@@ -1,0 +1,652 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
+using QuickPlayCSharp.Models;
+
+namespace QuickPlayCSharp.UI
+{
+    public partial class MainWindow : Window
+    {
+        // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
+        private List<GameRom> _allScannedRoms = new List<GameRom>();
+        // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
+        private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
+
+        // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
+        public class CustomPlatformConfig
+        {
+            public string Category { get; set; } = string.Empty;     // 四大大類之一
+            public string PlatformName { get; set; } = string.Empty; // 平台名稱 (例如: NES)
+
+            // ⭕ 【升級】支援多個掃描資料夾與多個允許的副檔名
+            public List<string> ScanDirectories { get; set; } = new List<string>();
+            public List<string> AllowedExtensions { get; set; } = new List<string>();
+
+            // 平台下擁有的多個模擬器清單
+            public List<QuickPlayCSharp.Models.Emulator> Emulators { get; set; } = new List<QuickPlayCSharp.Models.Emulator>();
+            public string DefaultEmulatorId { get; set; } = string.Empty;
+        }
+        private readonly string _cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
+
+        public MainWindow()
+        {
+            InitializeComponent();
+
+            // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
+            PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
+            RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+        }
+
+        // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            // ================= 1. 載入自訂平台與模擬器配置 =================
+            // ⭕ 1. 定義 dats 資料夾的絕對路徑
+            string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+
+            // 防呆：如果 dats 資料夾還不存在，程式一啟動就先全自動幫你建立好！
+            if (!System.IO.Directory.Exists(datsFolder))
+            {
+                System.IO.Directory.CreateDirectory(datsFolder);
+            }
+
+            // 2. 將 JSON 檔案鎖定在 dats 目錄下
+            string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
+            string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+            
+            try
+            {
+                if (System.IO.File.Exists(configPath))
+                {
+                    string json = System.IO.File.ReadAllText(configPath);
+                    var loadedPlatforms = System.Text.Json.JsonSerializer.Deserialize<List<CustomPlatformConfig>>(json);
+                    if (loadedPlatforms != null) _customPlatforms = loadedPlatforms;
+                }
+                else
+                {
+                    _customPlatforms = new List<CustomPlatformConfig>();
+                }
+
+                // 刷新左側樹狀圖介面（這時平台與它裡面的多個模擬器就安全進駐了）
+                UpdatePlatformTreeView();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"載入平台模擬器設定檔失敗: {ex.Message}");
+            }
+
+            // ================= 2. 載入歷史掃描的 ROM 遊戲清單快取 =================
+            try
+            {
+                // ⭕ 在每個存檔方法的 try 區塊最上方，統一改成這樣：
+                datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                if (!System.IO.Directory.Exists(datsFolder))
+                {
+                    System.IO.Directory.CreateDirectory(datsFolder);
+                }
+
+                cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json"); 
+                
+               if (System.IO.File.Exists(cachePath))
+                {
+                    string cacheJson = System.IO.File.ReadAllText(cachePath);
+                    // 還原歷史掃描出來的 GameRom 物件清單
+                    var loadedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(cacheJson);
+                    if (loadedRoms != null)
+                    {
+                        _allScannedRoms = loadedRoms;
+                    }
+                }
+                else
+                {
+                    _allScannedRoms = new List<GameRom>();
+                    // ⭕【核心實體對齊】：重新把遊戲跟「你剛剛讀回來的實體模擬器物件」綁在一起！
+                    // 避免因為 JSON 還原後物件位址不同，導致 WPF DataGrid 抓不到點點欄位
+                    // ⭕ 請將 Window_Loaded 裡面的 foreach (var rom in _allScannedRoms) 改成這樣：
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                        if (platConfig != null && platConfig.Emulators.Count > 0)
+                        {
+                            var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
+                            rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                        }
+                    }
+                }
+
+                TxtStatus.Text = $"系統滿血初始化成功！已讀取 {_customPlatforms.Count} 個自訂平台及 歷史掃描的 {_allScannedRoms.Count} 款遊戲快取！";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"載入遊戲歷史快取檔失敗: {ex.Message}");
+                _allScannedRoms = new List<GameRom>();
+            }
+            // ⭕【強制全自動校準刷新】
+            UpdatePlatformTreeView(); // 重新整理所有樹狀圖節點的括號數字
+
+            // 讓程式剛啟動時，自動選取樹狀圖的第一個項目（也就是全部遊戲）
+            if (PlatformTreeView.Items.Count > 0)
+            {
+                var firstNode = PlatformTreeView.Items[0] as TreeViewItem;
+                if (firstNode != null)
+                {
+                    firstNode.IsSelected = true; // 觸發 SelectionChanged，全自動把資料倒進 DataGrid
+                }
+            }
+        }
+
+        // 手動點擊「掃描 ROM」按鈕
+        private async void BtnScan_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 確認選中的平台
+            if (!(PlatformTreeView.SelectedItem is TreeViewItem selectedNode) || !selectedNode.Tag.ToString().StartsWith("PLAT_"))
+            {
+                MessageBox.Show("請先從左側樹狀圖選中一個你想掃描的具體平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string currentPlatform = selectedNode.Tag.ToString().Replace("PLAT_", "");
+            var targetPlatformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+            if (targetPlatformConfig == null || targetPlatformConfig.ScanDirectories.Count == 0)
+            {
+                MessageBox.Show("該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 2. 檢查模擬器配置數量
+            if (targetPlatformConfig.Emulators == null || targetPlatformConfig.Emulators.Count == 0)
+            {
+                MessageBox.Show("該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // ⭕【核心進化】：如果有多個模擬器，彈出選單讓使用者選
+            if (targetPlatformConfig.Emulators.Count > 1)
+            {
+                ContextMenu menu = new ContextMenu();
+
+                // 提示標頭項目 (唯讀)
+                MenuItem titleItem = new MenuItem { Header = "--- 請選擇本次掃描要指派的模擬器 ---", IsEnabled = false };
+                menu.Items.Add(titleItem);
+
+                foreach (var emu in targetPlatformConfig.Emulators)
+                {
+                    MenuItem item = new MenuItem { Header = emu.EmulatorName, Tag = emu };
+                    item.Click += async (s, args) =>
+                    {
+                        var selectedEmu = (QuickPlayCSharp.Models.Emulator)((MenuItem)s).Tag;
+                        // 呼叫核心掃描程序，並傳入指定的模擬器
+                        await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, selectedEmu);
+                    };
+                    menu.Items.Add(item);
+                }
+
+                // 讓選單精準彈在「掃描 ROM」按鈕的下方
+                menu.PlacementTarget = BtnScan;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
+            }
+            else
+            {
+                // 只有一個模擬器，直接無縫執行
+                await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, targetPlatformConfig.Emulators[0]);
+            }
+        }
+        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
+        private void UpdatePlatformTreeView()
+        {
+            PlatformTreeView.Items.Clear();
+
+            // ⭕ 1. 建立「全部遊戲」頂層節點，並即時帶入歷史快取數量
+            TreeViewItem allGamesNode = new TreeViewItem
+            {
+                Header = $"🎮 全部遊戲 ({_allScannedRoms.Count})", // 👈 這裡要動態反映全域快取數量
+                Tag = "ALL_GAMES",
+                IsExpanded = true
+            };
+            PlatformTreeView.Items.Add(allGamesNode);
+
+            // 2. 遍歷四大類別與自訂平台 (以下邏輯對齊你的樹狀圖刻法)
+            var categories = new[] { "大型電玩", "家用主機", "掌上型主機", "個人電腦" };
+            foreach (var cat in categories)
+            {
+                // 找出屬於這個大類的所有自訂平台配置
+                var platsInCat = _customPlatforms.FindAll(p => p.Category == cat);
+                if (platsInCat.Count == 0) continue; // 如果大類底下沒平台就先隱藏
+
+                // 計算這個大類底下的遊戲總數
+                int catGameCount = _allScannedRoms.Count(rom =>
+                    platsInCat.Any(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase)));
+
+                TreeViewItem catNode = new TreeViewItem
+                {
+                    Header = $"{cat} ({catGameCount})",
+                    Tag = $"CAT_{cat}",
+                    IsExpanded = true
+                };
+
+                // 建立具體平台子節點
+                foreach (var plat in platsInCat)
+                {
+                    // 計算這個具體平台在快取中有多少款遊戲
+                    int platGameCount = _allScannedRoms.Count(rom => rom.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase));
+
+                    TreeViewItem platNode = new TreeViewItem
+                    {
+                        Header = $"{plat.PlatformName} ({platGameCount})", // 👈 讓平台標題重開後也帶有正確數量
+                        Tag = $"PLAT_{plat.PlatformName}"
+                    };
+                    catNode.Items.Add(platNode);
+                }
+
+                PlatformTreeView.Items.Add(catNode);
+            }
+        }
+        // 點擊「儲存清單」按鈕
+/*        private async void BtnSave_Click(object sender, RoutedEventArgs e)
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+            {
+                MessageBox.Show("目前沒有任何遊戲資料可以儲存喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                // 實例化我們的 JSON 儲存庫大腦
+                QuickPlayCSharp.Data.ConfigRepository repository = new QuickPlayCSharp.Data.ConfigRepository();
+
+                // 將資料存入執行檔同目錄下的 roms_cache.json
+                string cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
+
+                await repository.SaveRomListAsync(cachePath, _allScannedRoms);
+
+                MessageBox.Show($"儲存成功！已將 598 筆清單快取至本地硬碟。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"儲存失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+*/
+        // 左邊 TreeView 點擊過濾事件
+        private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        {
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            {
+                string tagStr = selectedNode.Tag.ToString()!;
+
+                // 1. 檢視：全部遊戲
+                if (tagStr == "ALL_GAMES")
+                {
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = _allScannedRoms;
+                    TxtStatus.Text = $"當前檢視：全部遊戲，總共載入 {_allScannedRoms.Count} 款。";
+                    return;
+                }
+
+                // 2. ⭕【全新解鎖：點擊硬體大類別】(例如: CAT_家用主機)
+                if (tagStr.StartsWith("CAT_"))
+                {
+                    string currentCategory = tagStr.Replace("CAT_", "");
+
+                    // 找出在這個大類底下的所有平台名稱 (例如: NES, NDS)
+                    var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory)
+                                                     .Select(p => p.PlatformName)
+                                                     .ToList();
+
+                    // 從全域快取中，把屬於這些平台的遊戲通通撈出來！
+                    var categoryGames = _allScannedRoms.FindAll(rom =>
+                        platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = categoryGames;
+
+                    TxtStatus.Text = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {categoryGames.Count} 款遊戲。";
+                    return;
+                }
+
+                // 3. 檢視：具體平台 (例如: PLAT_Nintendo Entertainment System)
+                if (tagStr.StartsWith("PLAT_"))
+                {
+                    string currentPlatform = tagStr.Replace("PLAT_", "");
+                    var platformGames = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = platformGames;
+
+                    TxtStatus.Text = $"已載入平台 【{currentPlatform}】 的歷史快取遊戲，共 {platformGames.Count} 款。";
+                    return;
+                }
+            }
+
+            // 防呆：如果都沒選中，清空列表
+            RomDataGrid.ItemsSource = null;
+        }        // 雙擊啟動模擬器事件
+        private void RomDataGrid_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // ⭕ 只有在「非編輯狀態」下按下 Enter 鍵，才是要啟動遊戲
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                // 檢查目前有沒有儲存格正在編輯，如果正在編輯，讓 DataGrid 自己處理完成編輯，不啟動遊戲
+                var cell = RomDataGrid.CurrentCell;
+
+                // 這一行可以幫我們判斷是不是正在打字改名字
+                if (RomDataGrid.IsReadOnly == false && e.OriginalSource is System.Windows.Controls.TextBox)
+                {
+                    return; // 正在打字中，放行 Enter 讓它結束編輯，不啟動遊戲
+                }
+
+                if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                {
+                    e.Handled = true; // 攔截事件，防止 DataGrid 游標跳到下一行
+
+                    try
+                    {
+                        QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
+
+                        if (activeEmu == null)
+                        {
+                            var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+                            if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
+                            {
+                                activeEmu = targetPlatform.Emulators[0];
+                            }
+                        }
+
+                        if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                        {
+                            MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
+
+                        TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
+
+                        System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = activeEmu.ExecutablePath,
+                            Arguments = $"{activeEmu.BaseArguments} \"{selectedRom.RomPath}\"",
+                            UseShellExecute = true
+                        };
+
+                        System.Diagnostics.Process.Start(startInfo);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+        }
+        private async void BtnSettings_Click(object sender, RoutedEventArgs e)
+        {
+            // 打開管理中心，把整份帶有平台的配置丟進去
+            SettingsWindow settingsWin = new SettingsWindow(_customPlatforms);
+            settingsWin.Owner = this;
+
+            // ⭕ 關鍵：當使用者在設定視窗按下關閉/確定（DialogResult = true）回傳時
+            if (settingsWin.ShowDialog() == true)
+            {
+                try
+                {
+                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!System.IO.Directory.Exists(datsFolder))
+                    {
+                        System.IO.Directory.CreateDirectory(datsFolder);
+                    }
+
+                    string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
+
+                    string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
+
+                    // 立即將帶有新模擬器的資料強制寫入硬碟！
+                    await System.IO.File.WriteAllTextAsync(configPath, json);
+
+                    TxtStatus.Text = "全平台多模擬器配置已成功更新並寫入設定檔！";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"更新模擬器設定檔失敗: {ex.Message}", "警報", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+        private async void BtnAddPlatform_Click(object sender, RoutedEventArgs e)
+        {
+            AddPlatformWindow addWin = new AddPlatformWindow();
+            addWin.Owner = this;
+
+            if (addWin.ShowDialog() == true)
+            {
+                var newPlat = new CustomPlatformConfig
+                {
+                    Category = addWin.SelectedCategory,
+                    PlatformName = addWin.PlatformName,
+                    ScanDirectories = addWin.ParsedDirectories,
+                    AllowedExtensions = addWin.ParsedExtensions
+                };
+
+                _customPlatforms.RemoveAll(p => p.PlatformName.Equals(newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
+                _customPlatforms.Add(newPlat);
+
+                // ⭕【強制寫入檢查】：確保路徑是在 AppDomain.CurrentDomain.BaseDirectory
+                try
+                {
+                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!System.IO.Directory.Exists(datsFolder))
+                    {
+                        System.IO.Directory.CreateDirectory(datsFolder);
+                    }
+
+                    string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
+
+                    string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
+
+                    // 使用同步或非同步寫入，確保檔案有被穩穩寫進去
+                    await System.IO.File.WriteAllTextAsync(configPath, json);
+
+                    // 立即刷新介面
+                    UpdatePlatformTreeView();
+                    TxtStatus.Text = $"成功建立平台：{newPlat.PlatformName}，設定已成功寫入硬碟設定檔！";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"寫入設定檔失敗！錯誤訊息: {ex.Message}", "存檔失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+        private async void BtnEditPlatform_Click(object sender, RoutedEventArgs e)
+        {
+            // 檢查使用者有沒有在左邊樹狀圖選中某個平台節點
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag.ToString().StartsWith("PLAT_"))
+            {
+                string platName = selectedNode.Tag.ToString().Replace("PLAT_", "");
+                var targetConfig = _customPlatforms.Find(p => p.PlatformName.Equals(platName, StringComparison.OrdinalIgnoreCase));
+
+                if (targetConfig != null)
+                {
+                    // 打開修改模式的視窗，把舊設定丟進去回填
+                    AddPlatformWindow editWin = new AddPlatformWindow(targetConfig);
+                    editWin.Owner = this;
+
+                    if (editWin.ShowDialog() == true)
+                    {
+                        // 更新路徑與副檔名設定
+                        targetConfig.Category = editWin.SelectedCategory;
+                        targetConfig.ScanDirectories = editWin.ParsedDirectories;
+                        targetConfig.AllowedExtensions = editWin.ParsedExtensions;
+
+                        // 儲存至本地 JSON 存檔
+                        string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "platform_configs.json");
+                        string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
+                        await File.WriteAllTextAsync(configPath, json);
+
+                        UpdatePlatformTreeView();
+                        TxtStatus.Text = $"平台【{platName}】的掃描路徑與配置已更新完成！";
+                    }
+                }
+            }
+            else
+            {
+                MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」（例如 NES），再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform, QuickPlayCSharp.Models.Emulator assignedEmu)
+        {
+            BtnScan.IsEnabled = false;
+            ScanProgressBar.Visibility = Visibility.Visible;
+            ScanProgressBar.Value = 0;
+
+            // 清除全域清單中這個平台的舊遊戲
+            _allScannedRoms.RemoveAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+            try
+            {
+                RomScanner scanner = new RomScanner();
+                int currentFolderIndex = 1;
+                int totalFolders = targetPlatformConfig.ScanDirectories.Count;
+
+                foreach (var directory in targetPlatformConfig.ScanDirectories)
+                {
+                    TxtStatus.Text = $"正在掃描資料夾 ({currentFolderIndex}/{totalFolders}): {directory} [指派: {assignedEmu.EmulatorName}]...";
+
+                    var folderRoms = await scanner.ScanDirectoryAsync(directory, targetPlatformConfig.AllowedExtensions, currentPlatform);
+
+                    // ⭕【核心指定】：全面掛上剛剛使用者選定的那個模擬器物件！
+                    foreach (var rom in folderRoms)
+                    {
+                        rom.Emulator = assignedEmu;
+                    }
+
+                    _allScannedRoms.AddRange(folderRoms);
+                    currentFolderIndex++;
+                }
+
+                // ⭕【核心修正】：在重新畫樹狀圖之前，先記住當前是哪一個平台在發動掃描
+                string platformToReSelect = currentPlatform;
+                
+                // 刷新 UI
+                // ... 原本 ExecuteRomScanAsync 裡面整理 UI 的地方 ...
+                RomDataGrid.ItemsSource = null;
+                RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                UpdatePlatformTreeView();
+
+                // 3. 🔥【全新加入】：全自動找回剛才的平台並重新選取
+                ReSelectPlatformNode(platformToReSelect);
+                
+                // ⭕【全新加入：持久化遊戲快取】
+                try
+                {
+                    // ⭕ 在每個存檔方法的 try 區塊最上方，統一改成這樣：
+                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!System.IO.Directory.Exists(datsFolder))
+                    {
+                        System.IO.Directory.CreateDirectory(datsFolder);
+                    }
+
+                    string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json"); 
+                    
+                    cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rom_cache.json");
+                    string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
+                    await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"快取遊戲清單失敗: {ex.Message}");
+                }
+
+                TxtStatus.Text = $"掃描完成！【{currentPlatform}】全數指派給【{assignedEmu.EmulatorName}】，並已成功建立本地快取。";
+            }
+    // ... 後續原本的 catch 與 finally 不變 ...
+            catch (Exception ex)
+            {
+                MessageBox.Show($"掃描時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnScan.IsEnabled = true;
+                ScanProgressBar.Visibility = Visibility.Collapsed;
+            }
+        }
+        private void ReSelectPlatformNode(string platformName)
+        {
+            // 遍歷樹狀圖的第一層（全部遊戲、各大類別）
+            foreach (var item in PlatformTreeView.Items)
+            {
+                if (item is TreeViewItem firstLevelNode)
+                {
+                    // 檢查第一層節點（防呆）
+                    if (firstLevelNode.Tag != null && firstLevelNode.Tag.ToString() == $"PLAT_{platformName}")
+                    {
+                        firstLevelNode.IsSelected = true;
+                        firstLevelNode.Focus();
+                        return;
+                    }
+
+                    // 遍歷第二層（大類別底下的具體平台，如 家用主機 -> nes）
+                    foreach (var subItem in firstLevelNode.Items)
+                    {
+                        if (subItem is TreeViewItem secondLevelNode)
+                        {
+                            if (secondLevelNode.Tag != null && secondLevelNode.Tag.ToString() == $"PLAT_{platformName}")
+                            {
+                                // 找到了！強制展開父節點，並選取該平台
+                                firstLevelNode.IsExpanded = true;
+                                secondLevelNode.IsSelected = true;
+                                secondLevelNode.Focus(); // 讓焦點回到該節點上
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // ⭕ 全新加入：專門伺候「已通關」勾選框的即時存檔線路
+        // ⭕ 1. 勾選框（18+ 和 已通關）點擊時，立刻發動萬能存檔
+        private async void CheckBox_Click(object? sender, RoutedEventArgs e)
+        {
+            await SaveRomCacheToDiskAsync();
+        }
+
+        // ⭕ 2. 文字欄位（別名、公司等）原地編輯完按 Enter 或點旁邊離開時，也立刻發動萬能存檔
+        private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
+        {
+            // 延遲一小下，確保 WPF 內建的資料回填程序百分之百完成
+            await Dispatcher.InvokeAsync(async () =>
+            {
+                await SaveRomCacheToDiskAsync();
+            });
+        }
+
+        // ⭕ 3. 抽離出來的核心「萬能存檔引擎」
+        private async System.Threading.Tasks.Task SaveRomCacheToDiskAsync()
+        {
+            try
+            {
+                // 定義 dats 目錄
+                string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                if (!System.IO.Directory.Exists(datsFolder))
+                {
+                    System.IO.Directory.CreateDirectory(datsFolder);
+                }
+
+                string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+
+                // 序列化整份包含最新文字、18+、已通關狀態的清單
+                string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
+                await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
+
+                TxtStatus.Text = "⚡ 遊戲變更資料（含文字與勾選狀態）已成功即時同步至 dats 快取庫！";
+            }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = $"即時同步失敗: {ex.Message}";
+            }
+        }
+    }
+}

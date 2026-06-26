@@ -1,0 +1,39 @@
+﻿using System;
+using System.ComponentModel.DataAnnotations;
+
+namespace QuickPlayCSharp.Models
+{
+    public class Emulator
+    {
+        [Key]
+        public Guid Id { get; set; }
+        public string EmulatorName { get; set; }
+        public string ExecutablePath { get; set; }
+        public string BaseArguments { get; set; }
+        public string Platform { get; set; }
+        // ⭕ 【全新進階參數】
+        public bool MountDiscBeforeRun { get; set; } = false;              // 執行前掛載光碟
+        public bool UnmountDiscAfterExit { get; set; } = false;            // 執行後卸載光碟
+        public bool LaunchJoy2Key { get; set; } = false;                   // 開啟 Joy2Key
+        // 建構函式
+        public Emulator(string emulatorName, string executablePath, string baseArguments, string platform)
+        {
+            Id = Guid.NewGuid();
+            EmulatorName = emulatorName;
+            ExecutablePath = executablePath;
+            BaseArguments = baseArguments;
+            Platform = platform;
+        }
+
+        // 方法：生成啟動命令
+        public string GenerateLaunchCommand(string romPath)
+        {
+            if (string.IsNullOrEmpty(ExecutablePath) || string.IsNullOrEmpty(BaseArguments) || string.IsNullOrEmpty(romPath))
+            {
+                throw new ArgumentException("ExecutablePath, BaseArguments and romPath must be provided.");
+            }
+
+            return $"{ExecutablePath} {BaseArguments} \"{romPath}\"";
+        }
+    }
+}
