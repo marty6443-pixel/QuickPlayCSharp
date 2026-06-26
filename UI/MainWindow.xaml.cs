@@ -1,12 +1,13 @@
-﻿using System;
+﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
+using QuickPlayCSharp.Models;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using QuickPlayCSharp.Core;
-using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
-using QuickPlayCSharp.Models;
+using System.Windows.Media;
 
 namespace QuickPlayCSharp.UI
 {
@@ -40,6 +41,7 @@ namespace QuickPlayCSharp.UI
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+            RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
         }
 
         // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
@@ -647,6 +649,77 @@ namespace QuickPlayCSharp.UI
             {
                 TxtStatus.Text = $"即時同步失敗: {ex.Message}";
             }
+        }
+        private void RomDataGrid_HorizontalPreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // 只攔截左、右方向鍵
+            if (e.Key == System.Windows.Input.Key.Left || e.Key == System.Windows.Input.Key.Right)
+            {
+                // 如果使用者正在儲存格內打字，放行不攔截
+                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
+                // 挖出 DataGrid 內部的 ScrollViewer 物件
+                var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+                if (scrollViewer != null)
+                {
+                    e.Handled = true; // 徹底封鎖 WPF 預設的平滑滾動行為
+
+                    // 取得當前橫向已經滾動的像素總量
+                    double currentOffset = scrollViewer.HorizontalOffset;
+
+                    // 為了精準計算，我們需要跳過被凍結的「遊戲名稱」欄位 (FrozenColumnCount = 1)
+                    // 我們只去算後面會動的那些欄位寬度
+                    double targetOffset = currentOffset;
+                    double accumulatedWidth = 0;
+
+                    // 遍歷所有欄位
+                    foreach (var column in RomDataGrid.Columns)
+                    {
+                        // 跳過第一個被凍結的遊戲名稱欄位不計入滑動像素
+                        if (column == RomDataGrid.Columns[0]) continue;
+
+                        double colWidth = column.ActualWidth > 0 ? column.ActualWidth : column.Width.Value;
+
+                        if (e.Key == System.Windows.Input.Key.Right)
+                        {
+                            // 往右跳一欄：尋找第一個比當前 offset 還要大的欄位邊界
+                            accumulatedWidth += colWidth;
+                            if (accumulatedWidth > currentOffset + 1) // +1 防止浮點數誤差
+                            {
+                                targetOffset = accumulatedWidth;
+                                break;
+                            }
+                        }
+                        else if (e.Key == System.Windows.Input.Key.Left)
+                        {
+                            // 往左跳一欄：尋找前一個欄位的起始邊界
+                            if (accumulatedWidth + colWidth >= currentOffset - 1)
+                            {
+                                targetOffset = accumulatedWidth;
+                                break;
+                            }
+                            accumulatedWidth += colWidth;
+                        }
+                    }
+
+                    // 強制底層 ScrollViewer 的橫向坐標直接閃現（Snap）到目標像素位置
+                    scrollViewer.ScrollToHorizontalOffset(targetOffset);
+                }
+            }
+        }
+
+        // 輔助工具：在 WPF 的 UI 樹狀結構中深度挖掘指定類型的元件 (如 ScrollViewer)
+        private T? GetDescendantByType<T>(DependencyObject element) where T : DependencyObject
+        {
+            if (element == null) return null;
+            if (element is T target) return target;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            {
+                var child = VisualTreeHelper.GetChild(element, i);
+                var result = GetDescendantByType<T>(child);
+                if (result != null) return result;
+            }
+            return null;
         }
     }
 }

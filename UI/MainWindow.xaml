@@ -31,10 +31,19 @@
           CanUserAddRows="False" IsReadOnly="False" Margin="5,0,0,0"
           PreviewKeyDown="RomDataGrid_PreviewKeyDown"
           HorizontalScrollBarVisibility="Auto" 
-          VerticalScrollBarVisibility="Auto">
+          VerticalScrollBarVisibility="Auto"
+          FrozenColumnCount="1"
+          ScrollViewer.CanContentScroll="True"
+          VirtualizingPanel.ScrollUnit="Item">
+
+                <DataGrid.Resources>
+                    <Style TargetType="{x:Type ScrollViewer}">
+                        <Setter Property="CanContentScroll" Value="True"/>
+                    </Style>
+                </DataGrid.Resources>
+                
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="220"/>
-                    <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="220"/>
+                    <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
                     <DataGridTextColumn Header="類型" Binding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
                     <DataGridTextColumn Header="語言" Binding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                     <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
@@ -67,6 +76,7 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
+                    <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Grid>
