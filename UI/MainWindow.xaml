@@ -44,12 +44,54 @@
                 
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
-                    <DataGridTextColumn Header="類型" Binding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
-                    <DataGridTextColumn Header="語言" Binding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                    <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
+                        Header="類型" 
+                        SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
+                        Width="150">
+                        <DataGridComboBoxColumn.EditingElementStyle>
+                            <Style TargetType="ComboBox">
+                                <Setter Property="IsEditable" Value="False"/>
+                                <Setter Property="IsDropDownOpen" Value="True"/>
+                            </Style>
+                        </DataGridComboBoxColumn.EditingElementStyle>
+                    </DataGridComboBoxColumn>
+                    <DataGridComboBoxColumn x:Name="RomLanguageComboBoxColumn"
+                        Header="語言" 
+                        SelectedItemBinding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
+                        Width="100">
+                        <DataGridComboBoxColumn.EditingElementStyle>
+                            <Style TargetType="ComboBox">
+                                <Setter Property="IsEditable" Value="False"/>
+                                <Setter Property="IsDropDownOpen" Value="True"/>
+                            </Style>
+                        </DataGridComboBoxColumn.EditingElementStyle>
+                    </DataGridComboBoxColumn>
                     <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                     <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                     <DataGridTextColumn Header="運行平台" Binding="{Binding Platform, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
-                    <DataGridTextColumn Header="執行模擬器" Binding="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                    <DataGridTemplateColumn Header="執行模擬器" Width="140">
+
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
+                       VerticalAlignment="Center" 
+                       Padding="5,0,0,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+
+                        <DataGridTemplateColumn.CellEditingTemplate>
+                            <DataTemplate>
+                                <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
+                      DisplayMemberPath="EmulatorName"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Center"
+                      DropDownOpened="EmulatorComboBox_DropDownOpened"
+                      SelectionChanged="EmulatorComboBox_SelectionChanged"
+                      IsDropDownOpen="True"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellEditingTemplate>
+
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                     <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
                     

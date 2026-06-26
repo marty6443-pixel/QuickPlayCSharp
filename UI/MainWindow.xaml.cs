@@ -15,6 +15,10 @@ namespace QuickPlayCSharp.UI
     {
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
+        // ⭕ 存放從 type.txt 讀取出來的所有遊戲類型
+        private List<string> _gameTypes = new List<string>();
+        // ⭕ 存放從 language.txt 讀取出來的所有語言種類
+        private List<string> _languages = new List<string>();
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
 
@@ -57,6 +61,56 @@ namespace QuickPlayCSharp.UI
                 System.IO.Directory.CreateDirectory(datsFolder);
             }
 
+            // ⭕【全新加入】：載入自訂遊戲類型庫
+            string typeFilePath = System.IO.Path.Combine(datsFolder, "type.txt");
+            try
+            {
+                if (System.IO.File.Exists(typeFilePath))
+                {
+                    // 按行讀取所有類型，並剔除空白行
+                    _gameTypes = System.IO.File.ReadAllLines(typeFilePath)
+                                            .Select(line => line.Trim())
+                                            .Where(line => !string.IsNullOrEmpty(line))
+                                            .ToList();
+                }
+                else
+                {
+                    // 防呆：如果檔案不存在，給幾個預設基本款
+                    _gameTypes = new List<string> { "Action", "Adventure", "Platform", "RPG", "Shooter" };
+                }
+
+                // 🔥 關鍵：把讀好的清單，直接綁定給 DataGrid 的下拉選單資料源
+                RomTypeComboBoxColumn.ItemsSource = _gameTypes;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"載入 type.txt 失敗: {ex.Message}");
+            }
+            // ⭕ 在 Window_Loaded 裡接著補上：載入自訂語言庫
+            string languageFilePath = System.IO.Path.Combine(datsFolder, "language.txt");
+            try
+            {
+                if (System.IO.File.Exists(languageFilePath))
+                {
+                    // 按行讀取所有語言，並剔除空白行
+                    _languages = System.IO.File.ReadAllLines(languageFilePath)
+                                               .Select(line => line.Trim())
+                                               .Where(line => !string.IsNullOrEmpty(line))
+                                               .ToList();
+                }
+                else
+                {
+                    // 防呆：如果檔案不存在，給幾個預設基本款
+                    _languages = new List<string> { "Chinese", "English", "Japanese", "Korean" };
+                }
+
+                // 🔥 關鍵：把讀好的語言清單，綁定給 DataGrid 的語言下拉選單資料源
+                RomLanguageComboBoxColumn.ItemsSource = _languages;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"載入 language.txt 失敗: {ex.Message}");
+            }
             // 2. 將 JSON 檔案鎖定在 dats 目錄下
             string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
             string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
@@ -720,6 +774,34 @@ namespace QuickPlayCSharp.UI
                 if (result != null) return result;
             }
             return null;
+        }
+        private void EmulatorComboBox_DropDownOpened(object? sender, EventArgs e)
+        {
+            if (sender is ComboBox comboBox && comboBox.DataContext is GameRom currentRom)
+            {
+                // 根據這款遊戲記錄的平台名稱，去自訂平台配置清單中抓出對應的設定
+                var targetPlatformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(currentRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                if (targetPlatformConfig != null && targetPlatformConfig.Emulators != null)
+                {
+                    // 將這個 ComboBox 的資料源，精準限定為該平台目前擁有的所有模擬器物件！
+                    comboBox.ItemsSource = targetPlatformConfig.Emulators;
+                }
+                else
+                {
+                    comboBox.ItemsSource = null;
+                }
+            }
+        }
+        // 2. ⭕ 微調：當切換選單選項時
+        private void EmulatorComboBox_SelectionChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            // 如果使用者在下拉選單裡確實切換了項目，我們叫 DataGrid 提早結束編輯狀態（這會自動引發存檔）
+            if (sender is ComboBox comboBox && comboBox.IsDropDownOpen)
+            {
+                // 這一行可以強制讓 DataGrid 結束編輯狀態，把新模擬器寫回物件
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            }
         }
     }
 }
