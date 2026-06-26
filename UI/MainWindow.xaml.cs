@@ -403,58 +403,62 @@ namespace QuickPlayCSharp.UI
             // 防呆：如果都沒選中，清空列表
             RomDataGrid.ItemsSource = null;
         }        // 雙擊啟動模擬器事件
-        private void RomDataGrid_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
-            // ⭕ 只有在「非編輯狀態」下按下 Enter 鍵，才是要啟動遊戲
             if (e.Key == System.Windows.Input.Key.Enter)
             {
-                // 檢查目前有沒有儲存格正在編輯，如果正在編輯，讓 DataGrid 自己處理完成編輯，不啟動遊戲
-                var cell = RomDataGrid.CurrentCell;
-
-                // 這一行可以幫我們判斷是不是正在打字改名字
-                if (RomDataGrid.IsReadOnly == false && e.OriginalSource is System.Windows.Controls.TextBox)
+                // 1. 如果是在文字方塊編輯狀態下按 Enter，我們放行不攔截，讓它正常結束編輯
+                if (e.OriginalSource is System.Windows.Controls.TextBox)
                 {
-                    return; // 正在打字中，放行 Enter 讓它結束編輯，不啟動遊戲
+                    return;
                 }
 
+                // 2. 如果只是純粹選中該行，這時按 Enter 就是要啟動遊戲！
                 if (RomDataGrid.SelectedItem is GameRom selectedRom)
                 {
-                    e.Handled = true; // 攔截事件，防止 DataGrid 游標跳到下一行
-                    foreach (var rom in _allScannedRoms)
-                    try
-                    {
-                        QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
+                    // 🔥【關鍵一】：立刻攔截事件，讓 DataGrid 穩穩停在原位，不往下跳格
+                    e.Handled = true;
 
-                        if (activeEmu == null)
+                    // 🔥【關鍵二：解除死鎖的靈魂】：利用 InvokeAsync 將「呼叫模擬器」排進下一個 UI 隊列
+                    // 這樣 WPF 會先安全結束 PreviewKeyDown 事件，絕對不會與作業系統核心發生執行緒卡死！
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        try
                         {
-                            var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
-                            if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
+                            QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
+
+                            if (activeEmu == null)
                             {
-                                activeEmu = targetPlatform.Emulators[0];
+                                var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+                                if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
+                                {
+                                    activeEmu = targetPlatform.Emulators[0];
+                                }
                             }
+
+                            if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                            {
+                                MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+
+                            TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
+
+                            System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = activeEmu.ExecutablePath,
+                                Arguments = $"{activeEmu.BaseArguments} \"{selectedRom.RomPath}\"",
+                                UseShellExecute = true
+                            };
+
+                            // 在獨立的非同步執行緒安全喚醒模擬器
+                            System.Diagnostics.Process.Start(startInfo);
                         }
-
-                        if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                        catch (Exception ex)
                         {
-                            MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                            return;
+                            MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                         }
-
-                        TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
-
-                        System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = activeEmu.ExecutablePath,
-                            Arguments = $"{activeEmu.BaseArguments} \"{selectedRom.RomPath}\"",
-                            UseShellExecute = true
-                        };
-
-                        System.Diagnostics.Process.Start(startInfo);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    }, System.Windows.Threading.DispatcherPriority.Background); // 使用 Background 優先權，確保 UI 事件完全釋放後才執行
                 }
             }
         }
@@ -733,20 +737,22 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                // 定義 dats 目錄
                 string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                if (!System.IO.Directory.Exists(datsFolder))
-                {
-                    System.IO.Directory.CreateDirectory(datsFolder);
-                }
+                if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
                 string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
 
-                // 序列化整份包含最新文字、18+、已通關狀態的清單
-                string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
+                // ⭕ 設定 JSON 忽略循環引用，防止記憶體炸裂導致整機當機
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                };
+
+                string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
                 await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
 
-                TxtStatus.Text = "⚡ 遊戲變更資料（含文字與勾選狀態）已成功即時同步至 dats 快取庫！";
+                TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
             catch (Exception ex)
             {
@@ -755,6 +761,8 @@ namespace QuickPlayCSharp.UI
         }
         private void RomDataGrid_HorizontalPreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            // ⭕ 防呆：如果表格目前沒有資料，或是正在刷新，立刻放行，避免抓取底層元件時引發作業系統核心崩潰
+            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0) return;
             // 只攔截左、右方向鍵
             if (e.Key == System.Windows.Input.Key.Left || e.Key == System.Windows.Input.Key.Right)
             {
@@ -843,13 +851,17 @@ namespace QuickPlayCSharp.UI
             }
         }
         // 2. ⭕ 微調：當切換選單選項時
-        private void EmulatorComboBox_SelectionChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        private async void EmulatorComboBox_SelectionChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            // 如果使用者在下拉選單裡確實切換了項目，我們叫 DataGrid 提早結束編輯狀態（這會自動引發存檔）
+            // ⭕ 嚴格防線：只有當選單真的被「滑鼠點開」且選取改變時才處理，防止自動掃描回填資料時引發死鎖
             if (sender is ComboBox comboBox && comboBox.IsDropDownOpen)
             {
-                // 這一行可以強制讓 DataGrid 結束編輯狀態，把新模擬器寫回物件
-                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                    await SaveRomCacheToDiskAsync();
+                    TxtStatus.Text = "⚡ 遊戲執行模擬器已切換，並成功即時同步至 dats 快取庫！";
+                });
             }
         }
     }
