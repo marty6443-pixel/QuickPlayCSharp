@@ -101,14 +101,20 @@ namespace QuickPlayCSharp.Core
 
                         var fileName = Path.GetFileNameWithoutExtension(file);
                         string ext = Path.GetExtension(file).ToLower(); // 👈 補上這一行！
-                        
-                        // 修正：對齊你原來的 GameRom 建構函式設計 (5個參數)
-                        gameRoms.Add(new GameRom(
+
+                        // ⭕ 1. 先把物件建立出來
+                        var newRom = new GameRom(
                             romName: fileName,
                             romPath: file,
                             extension: ext,
                             platform: platformName
-                        ));
+                        );
+
+                        // ⭕ 2. 將同樣「沒有副檔名」的初始名稱，永久鎖定在 RomFileName 變數中！
+                        newRom.RomFileName = fileName;
+
+                        // 3. 塞入回傳清單
+                        gameRoms.Add(newRom);
                     }
                 }
 

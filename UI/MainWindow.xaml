@@ -68,7 +68,7 @@
                     </DataGridComboBoxColumn>
                     <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                     <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                    <DataGridTextColumn Header="運行平台" Binding="{Binding Platform, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                    <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="90"/>
                     <DataGridTemplateColumn Header="執行模擬器" Width="140">
 
                         <DataGridTemplateColumn.CellTemplate>

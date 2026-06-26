@@ -1,0 +1,53 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="進階 ROM 掃描配置面板" Width="450" Height="420" 
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Background="#FFF5F5F5">
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+            <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBlock Text="2. 確認掃描目標目錄 (預設配置)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TxtScanPath" Height="28" VerticalContentAlignment="Center" Background="White" Padding="5,0"/>
+                <Button Grid.Column="1" Content=" 瀏覽... " Width="70" Margin="5,0,0,0" Click="BtnBrowse_Click"/>
+            </Grid>
+        </StackPanel>
+
+        <Grid Grid.Row="2" Margin="0,0,0,15">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="3. 勾選要納入掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+            <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
+                <ListBox x:Name="LstExtensions" BorderThickness="0" Padding="5">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Extension}" Margin="3" FontSize="13"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content=" 開始掃描 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True"/>
+            <Button Content=" 取消 " Width="80" Height="30" IsCancel="True" Background="#E0E0E0" BorderThickness="0"/>
+        </StackPanel>
+    </Grid>
+</Window>

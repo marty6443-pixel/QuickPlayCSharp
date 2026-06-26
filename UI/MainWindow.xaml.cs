@@ -166,6 +166,22 @@ namespace QuickPlayCSharp.UI
                     // ⭕ 請將 Window_Loaded 裡面的 foreach (var rom in _allScannedRoms) 改成這樣：
                     foreach (var rom in _allScannedRoms)
                     {
+                        // 🔥【舊快取自動防漏修復】：如果發現這欄是空的
+                        if (string.IsNullOrEmpty(rom.RomFileName))
+                        {
+                            // 既然原始名稱就是沒副檔名的檔名，我們可以直接從實體路徑切出不帶副檔名的名稱來補回！
+                            if (!string.IsNullOrEmpty(rom.RomPath))
+                            {
+                                rom.RomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
+                            }
+                            else
+                            {
+                                // 如果連路徑都抓不到的極端狀況，就拿當前的 RomName 當備案
+                                rom.RomFileName = rom.RomName;
+                            }
+                        }
+
+                        // 以下是你原本就有的模擬器對齊綁定代碼（維持不變）...
                         var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
                         if (platConfig != null && platConfig.Emulators.Count > 0)
                         {
@@ -222,37 +238,39 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            // ⭕【核心進化】：如果有多個模擬器，彈出選單讓使用者選
-            if (targetPlatformConfig.Emulators.Count > 1)
-            {
-                ContextMenu menu = new ContextMenu();
+            await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
 
-                // 提示標頭項目 (唯讀)
-                MenuItem titleItem = new MenuItem { Header = "--- 請選擇本次掃描要指派的模擬器 ---", IsEnabled = false };
-                menu.Items.Add(titleItem);
+            /*            // ⭕【核心進化】：如果有多個模擬器，彈出選單讓使用者選
+                        if (targetPlatformConfig.Emulators.Count > 1)
+                        {
+                            ContextMenu menu = new ContextMenu();
 
-                foreach (var emu in targetPlatformConfig.Emulators)
-                {
-                    MenuItem item = new MenuItem { Header = emu.EmulatorName, Tag = emu };
-                    item.Click += async (s, args) =>
-                    {
-                        var selectedEmu = (QuickPlayCSharp.Models.Emulator)((MenuItem)s).Tag;
-                        // 呼叫核心掃描程序，並傳入指定的模擬器
-                        await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, selectedEmu);
-                    };
-                    menu.Items.Add(item);
-                }
+                            // 提示標頭項目 (唯讀)
+                            MenuItem titleItem = new MenuItem { Header = "--- 請選擇本次掃描要指派的模擬器 ---", IsEnabled = false };
+                            menu.Items.Add(titleItem);
 
-                // 讓選單精準彈在「掃描 ROM」按鈕的下方
-                menu.PlacementTarget = BtnScan;
-                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                menu.IsOpen = true;
-            }
-            else
-            {
-                // 只有一個模擬器，直接無縫執行
-                await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, targetPlatformConfig.Emulators[0]);
-            }
+                            foreach (var emu in targetPlatformConfig.Emulators)
+                            {
+                                MenuItem item = new MenuItem { Header = emu.EmulatorName, Tag = emu };
+                                item.Click += async (s, args) =>
+                                {
+                                    var selectedEmu = (QuickPlayCSharp.Models.Emulator)((MenuItem)s).Tag;
+                                    // 呼叫核心掃描程序，並傳入指定的模擬器
+                                    await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, selectedEmu);
+                                };
+                                menu.Items.Add(item);
+                            }
+
+                            // 讓選單精準彈在「掃描 ROM」按鈕的下方
+                            menu.PlacementTarget = BtnScan;
+                            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                            menu.IsOpen = true;
+                        }
+                        else
+                        {
+                            // 只有一個模擬器，直接無縫執行
+                            await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, targetPlatformConfig.Emulators[0]);
+                        }*/
         }
         // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
         private void UpdatePlatformTreeView()
@@ -402,7 +420,7 @@ namespace QuickPlayCSharp.UI
                 if (RomDataGrid.SelectedItem is GameRom selectedRom)
                 {
                     e.Handled = true; // 攔截事件，防止 DataGrid 游標跳到下一行
-
+                    foreach (var rom in _allScannedRoms)
                     try
                     {
                         QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
@@ -552,8 +570,22 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」（例如 NES），再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
-        private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform, QuickPlayCSharp.Models.Emulator assignedEmu)
+        private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
+            // ⭕【關鍵亮點：拋棄舊視窗，改為召喚高階掃描配置面板】
+            var advancedScanWin = new AdvancedScanWindow(targetPlatformConfig);
+            advancedScanWin.Owner = this;
+
+            if (advancedScanWin.ShowDialog() != true)
+            {
+                return; // 使用者按下取消，安全中斷離開
+            }
+
+            // ⭕【完美承接玩家客製化出來的掃描條件】
+            QuickPlayCSharp.Models.Emulator assignedEmu = advancedScanWin.SelectedEmulator;
+            string customScanPath = advancedScanWin.TargetScanDirectory;
+            List<string> customExtensions = advancedScanWin.FilteredExtensions;
+            
             BtnScan.IsEnabled = false;
             ScanProgressBar.Visibility = Visibility.Visible;
             ScanProgressBar.Value = 0;
@@ -569,7 +601,8 @@ namespace QuickPlayCSharp.UI
 
                 foreach (var directory in targetPlatformConfig.ScanDirectories)
                 {
-                    TxtStatus.Text = $"正在掃描資料夾 ({currentFolderIndex}/{totalFolders}): {directory} [指派: {assignedEmu.EmulatorName}]...";
+                    // ⭕ 調整為使用剛剛在視窗挑選的單一客製化路徑與過濾後的副檔名
+                    TxtStatus.Text = $"正在掃描指定目錄: {customScanPath} [指派: {assignedEmu.EmulatorName}]...";
 
                     var folderRoms = await scanner.ScanDirectoryAsync(directory, targetPlatformConfig.AllowedExtensions, currentPlatform);
 
@@ -615,6 +648,22 @@ namespace QuickPlayCSharp.UI
                 {
                     MessageBox.Show($"快取遊戲清單失敗: {ex.Message}");
                 }
+
+                // ⭕ 記憶目前掃描的平台名稱
+                platformToReSelect = currentPlatform;
+
+                // 1. 重新整理右邊 DataGrid 的顯示
+                RomDataGrid.ItemsSource = null;
+                RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(platformToReSelect, StringComparison.OrdinalIgnoreCase));
+
+                // 2. 刷新左側樹狀圖（這會更新括號內的數量）
+                UpdatePlatformTreeView();
+
+                // 3. 核心新增：全自動找回剛才的平台並重新選取高亮
+                ReSelectPlatformNode(platformToReSelect);
+
+                // 4. 🔥【核心防線】：掃描完成當下，立刻發動萬能存檔引擎，強制寫入硬碟！
+                await SaveRomCacheToDiskAsync();
 
                 TxtStatus.Text = $"掃描完成！【{currentPlatform}】全數指派給【{assignedEmu.EmulatorName}】，並已成功建立本地快取。";
             }

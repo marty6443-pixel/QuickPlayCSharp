@@ -21,6 +21,9 @@ namespace QuickPlayCSharp.Models
         public string Comment { get; set; } = string.Empty;         // 備註 / 心得 / 攻略提示
         public string Parameters { get; set; } = string.Empty;      // 該 ROM 專屬的獨立啟動參數
         public bool IsCompleted { get; set; } = false;
+        // ⭕ 新增：原始唯讀檔名（例如: Super Mario Bros (U).nes）
+        // 雖然有 set 讓 Json 讀取，但在 UI 表格上我們不提供任何修改管道，達到不可被修改的效果
+        public string RomFileName { get; set; } = string.Empty;
         // 3. ⭕ 【架構優化】移除 DiskLabel，並把 EmulatorPath 改成直接關聯 Emulator 物件
         public Emulator? Emulator { get; set; }
 
