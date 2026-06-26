@@ -864,5 +864,66 @@ namespace QuickPlayCSharp.UI
                 });
             }
         }
+        // ⭕ 全新加入：滑鼠雙擊整行直接啟動遊戲
+        private void RomDataGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // 防呆檢查 1：確保使用者雙擊的是 DataGrid 的「行 (Row)」，而不是點到最上排的欄位標頭 (Header)
+            var dependencyObject = e.OriginalSource as DependencyObject;
+            while (dependencyObject != null && !(dependencyObject is System.Windows.Controls.DataGridRow))
+            {
+                // 如果使用者點到的是 ScrollViewer 的捲軸或邊框，直接退出不觸發
+                if (dependencyObject is System.Windows.Controls.Primitives.DataGridColumnHeader) return;
+
+                dependencyObject = VisualTreeHelper.GetParent(dependencyObject);
+            }
+
+            // 防呆檢查 2：如果點到的不是有效的行，或者點擊時沒有選中游戲，則退出
+            if (dependencyObject == null) return;
+
+            // 檢查目前選中的是不是遊戲物件
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            {
+                // 🔥【核心防線】：利用 InvokeAsync 將啟動程序排入 UI 隊列後方，徹底杜絕整機死鎖！
+                Dispatcher.InvokeAsync(() =>
+                {
+                    try
+                    {
+                        QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
+
+                        // 如果這款遊戲沒有指派模擬器，自動去抓該平台的預設第一組模擬器
+                        if (activeEmu == null)
+                        {
+                            var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+                            if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
+                            {
+                                activeEmu = targetPlatform.Emulators[0];
+                            }
+                        }
+
+                        if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                        {
+                            MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
+
+                        TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
+
+                        System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = activeEmu.ExecutablePath,
+                            Arguments = $"{activeEmu.BaseArguments} \"{selectedRom.RomPath}\"",
+                            UseShellExecute = true
+                        };
+
+                        // 安全喚醒外部模擬器
+                        System.Diagnostics.Process.Start(startInfo);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }, System.Windows.Threading.DispatcherPriority.Background); // 使用 Background 優先權確保安全
+            }
+        }
     }
 }

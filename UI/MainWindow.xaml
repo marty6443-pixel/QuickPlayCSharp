@@ -30,6 +30,7 @@
             <DataGrid x:Name="RomDataGrid" Grid.Column="1" AutoGenerateColumns="False" 
           CanUserAddRows="False" IsReadOnly="False" Margin="5,0,0,0"
           PreviewKeyDown="RomDataGrid_PreviewKeyDown"
+          MouseDoubleClick="RomDataGrid_MouseDoubleClick"
           HorizontalScrollBarVisibility="Auto" 
           VerticalScrollBarVisibility="Auto"
           FrozenColumnCount="1"
