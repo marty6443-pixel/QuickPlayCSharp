@@ -40,6 +40,8 @@ namespace QuickPlayCSharp.UI
             public string DefaultEmulatorId { get; set; } = string.Empty;
         }
         private readonly string _cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
+        // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
+        private string _savedTargetTag = string.Empty;
 
         public MainWindow()
         {
@@ -49,10 +51,16 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
+            this.KeyDown += MainWindow_KeyDown;
+        }
+        public MainWindow(string savedTag) : this()
+        {
+            _savedTargetTag = savedTag;
         }
 
         // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
-        private void Window_Loaded(object sender, RoutedEventArgs e)
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             // ================= 1. 載入自訂平台與模擬器配置 =================
             // ⭕ 1. 定義 dats 資料夾的絕對路徑
@@ -133,6 +141,42 @@ namespace QuickPlayCSharp.UI
 
                 // 刷新左側樹狀圖介面（這時平台與它裡面的多個模擬器就安全進駐了）
                 UpdatePlatformTreeView();
+
+                // 🔥【全自動黏回焦點防線】：如果這架新視窗是轉生來的，且有帶密碼
+                if (!string.IsNullOrEmpty(_savedTargetTag))
+                {
+                    // 呼叫我們之前寫好的 ReSelectPlatformNode 方法（或是利用 Tag 來還原選取）
+                    // 註：如果你的標籤是 "ALL_ROMS"，直接傳入。如果是 "PLAT_MSX"，我們把它對齊還原選取。
+                    if (_savedTargetTag.StartsWith("PLAT_"))
+                    {
+                        string platformName = _savedTargetTag.Replace("PLAT_", "");
+                        ReSelectPlatformNode(platformName);
+                    }
+                    else
+                    {
+                        // 如果點的是大分類 (CAT_Console) 或全部遊戲 (ALL_ROMS)，利用走訪樹狀圖物件來還原高亮
+                        foreach (TreeViewItem rootNode in PlatformTreeView.Items)
+                        {
+                            if (rootNode.Tag?.ToString() == _savedTargetTag)
+                            {
+                                rootNode.IsSelected = true;
+                                rootNode.Focus();
+                                break;
+                            }
+                            // 走訪第二層大分類裡面的子節點
+                            foreach (TreeViewItem childNode in rootNode.Items)
+                            {
+                                if (childNode.Tag?.ToString() == _savedTargetTag)
+                                {
+                                    rootNode.IsExpanded = true; // 自動展開父節點
+                                    childNode.IsSelected = true;
+                                    childNode.Focus();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -204,16 +248,50 @@ namespace QuickPlayCSharp.UI
             // ⭕【強制全自動校準刷新】
             UpdatePlatformTreeView(); // 重新整理所有樹狀圖節點的括號數字
 
-            // 讓程式剛啟動時，自動選取樹狀圖的第一個項目（也就是全部遊戲）
-            if (PlatformTreeView.Items.Count > 0)
+            // 🔥【修正關鍵一】：將焦點還原防線，移到 Loaded 的最終末端，確保不被任何人蓋掉！
+            if (!string.IsNullOrEmpty(_savedTargetTag))
             {
-                var firstNode = PlatformTreeView.Items[0] as TreeViewItem;
-                if (firstNode != null)
+                if (_savedTargetTag.StartsWith("PLAT_"))
                 {
-                    firstNode.IsSelected = true; // 觸發 SelectionChanged，全自動把資料倒進 DataGrid
+                    string platformName = _savedTargetTag.Replace("PLAT_", "");
+                    ReSelectPlatformNode(platformName);
+                }
+                else
+                {
+                    foreach (TreeViewItem rootNode in PlatformTreeView.Items)
+                    {
+                        if (rootNode.Tag?.ToString() == _savedTargetTag)
+                        {
+                            rootNode.IsSelected = true;
+                            rootNode.Focus();
+                            break;
+                        }
+                        foreach (TreeViewItem childNode in rootNode.Items)
+                        {
+                            if (childNode.Tag?.ToString() == _savedTargetTag)
+                            {
+                                rootNode.IsExpanded = true;
+                                childNode.IsSelected = true;
+                                childNode.Focus();
+                                break;
+                            }
+                        }
+                    }
                 }
             }
-        }
+            else
+            {
+                // 🔥【修正關鍵二】：只有在「全新啟動(沒有記憶密碼)」時，才預設選取第一個節點！
+                if (PlatformTreeView.Items.Count > 0)
+                {
+                    var firstNode = PlatformTreeView.Items[0] as TreeViewItem;
+                    if (firstNode != null)
+                    {
+                        firstNode.IsSelected = true;
+                    }
+                }
+            }
+        } // 這裡是 Window_Loaded 的結束大括號        }
 
         // 手動點擊「掃描 ROM」按鈕
         private async void BtnScan_Click(object sender, RoutedEventArgs e)
@@ -971,6 +1049,8 @@ namespace QuickPlayCSharp.UI
         }
 
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態
+        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
+        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (100% 密碼對齊版)
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             MessageBoxResult result = MessageBox.Show(
@@ -985,13 +1065,13 @@ namespace QuickPlayCSharp.UI
                 {
                     if (!string.IsNullOrEmpty(_romsBackupJson))
                     {
-                        // 1. 還原記憶體資料
+                        // 1. 將備份的原始乾淨 JSON 還原回記憶體清單物件
                         var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson);
                         if (restoredRoms != null)
                         {
                             _allScannedRoms = restoredRoms;
 
-                            // 2. 還原模擬器連結
+                            // 2. 核心對齊：重新還原模擬器的實體物件連結
                             foreach (var rom in _allScannedRoms)
                             {
                                 var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
@@ -1002,57 +1082,27 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
 
-                            // 3. 實體寫入硬碟快取還原
+                            // 3. 把記憶體還原後的乾淨清單，立刻同步強制寫入硬碟
                             await SaveRomCacheToDiskAsync();
 
-                            // 4. 🔥【終極解構重繪】：澈底摧毀舊的 DataGrid，原地滿血復活全新的表格物件！
+                            _isEditingMode = false;
+
+                            // ⭕ 4. 【關鍵校準】：預設值改成與你樹狀圖一模一樣的 "ALL_GAMES"
+                            string currentTag = "ALL_GAMES";
                             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                             {
-                                string tagStr = selectedNode.Tag.ToString()!;
-
-                                // 🛑 拔除並摧毀卡死、反灰的舊 Grid 實體
-                                DataGridContainer.Child = null;
-
-                                // 🛑 建立一個100%全新、乾淨、毫無歷史反灰快取包袱的 DataGrid 物件
-                                var brandNewGrid = CreateFreshRomDataGrid();
-
-                                // 重新將全域成員指針對齊給這個新生的 Grid 實體，讓其他方法的 RomDataGrid 依然有效
-                                this.RomDataGrid = brandNewGrid;
-
-                                // 根據目前的分類，分配資料來源
-                                if (tagStr.StartsWith("PLAT_"))
-                                {
-                                    string currentPlatform = tagStr.Replace("PLAT_", "");
-                                    brandNewGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
-                                }
-                                else if (tagStr.StartsWith("CAT_"))
-                                {
-                                    string currentCategory = tagStr.Replace("CAT_", "");
-                                    var targetPlatforms = _customPlatforms.FindAll(p => p.Category.Equals(currentCategory, StringComparison.OrdinalIgnoreCase))
-                                                                          .Select(p => p.PlatformName)
-                                                                          .ToList();
-                                    brandNewGrid.ItemsSource = _allScannedRoms.FindAll(rom => targetPlatforms.Contains(rom.Platform));
-                                }
-                                else if (tagStr == "ALL_ROMS" || tagStr.StartsWith("ROOT"))
-                                {
-                                    // 情況 C：全部遊戲 (大數據量) ➡️ 這次是投喂給全新的乾淨元件，絕對是完美的初始原色！
-                                    brandNewGrid.ItemsSource = _allScannedRoms.ToArray();
-                                }
-
-                                // 5. 🔥 把滿血復活、100%乾淨的新 DataGrid 掛回外殼容器畫面上！
-                                DataGridContainer.Child = brandNewGrid;
-                                brandNewGrid.Items.Refresh();
+                                currentTag = selectedNode.Tag.ToString()!;
                             }
+
+                            // 🔥【密碼轉生】：帶上正解 Tag 密碼建立全新視窗
+                            MainWindow freshWindow = new MainWindow(currentTag);
+                            Application.Current.MainWindow = freshWindow;
+                            freshWindow.Show();
+
+                            this.Close();
+                            return;
                         }
                     }
-
-                    // 6. 強制退出編輯狀態，將防線重新鎖上
-                    _isEditingMode = false;
-                    BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                    BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
-                    BtnCancelEdit.Visibility = Visibility.Collapsed;
-
-                    TxtStatus.Text = "🔄 已安全放棄本次所有修改，遊戲資料與硬碟快取已完美同步還原！";
                 }
                 catch (Exception ex)
                 {
@@ -1060,58 +1110,42 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        // ⭕ 終極鐵證：動態生成全新 DataGrid 實體的方法，徹底粉碎 WPF 所有虛擬化反灰快取！
-        // ⭕ 終極鐵證：動態生成全新 DataGrid 實體，結合 XAML 資源，徹底解決所有編譯錯誤！
-        private DataGrid CreateFreshRomDataGrid()
+
+        // ⭕ 終極奧義：按 F5 直接發動全視窗重洗重載 (手動按 F5 也能同步記憶位置)
+        private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            var newGrid = new DataGrid
+            if (e.Key == System.Windows.Input.Key.F5)
             {
-                AutoGenerateColumns = false,
-                CanUserAddRows = false,
-                IsReadOnly = true, // 預設全面唯讀鎖定
-                Margin = new Thickness(5, 0, 0, 0),
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                FrozenColumnCount = 1
-            };
+                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
 
-            // 1. 綁定你之前寫好的所有核心事件
-            newGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
-            newGrid.MouseDoubleClick += RomDataGrid_MouseDoubleClick;
+                if (_isEditingMode)
+                {
+                    MessageBoxResult result = MessageBox.Show(
+                        "目前正處於「資料編輯模式」，按下 F5 重新整理將會放棄本次所有未鎖定的修改。確定要重新整理嗎？",
+                        "重新整理提示",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
 
-            // 2. 註冊橫向按欄滾動優化屬性
-            VirtualizingPanel.SetScrollUnit(newGrid, ScrollUnit.Item);
+                    if (result != MessageBoxResult.Yes) return;
+                }
 
-            // 3. 設定底層 ScrollViewer 資源樣式
-            var style = new Style(typeof(ScrollViewer));
-            style.Setters.Add(new Setter(ScrollViewer.CanContentScrollProperty, true));
-            newGrid.Resources.Add(typeof(ScrollViewer), style);
+                TxtStatus.Text = "⚡ 正在發動全視窗物理重載，清理 WPF 快取殘影...";
 
-            // 4. 【核心重構】：乾淨重建欄位
-            // 欄位 1：遊戲名稱 (唯讀凍結)
-            newGrid.Columns.Add(new DataGridTextColumn { Header = "遊戲名稱", Binding = new System.Windows.Data.Binding("RomName") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = 300, IsReadOnly = true });
+                // ⭕ 撈出當前選取的 Tag 密碼
+                string currentTag = "ALL_GAMES";
+                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                {
+                    currentTag = selectedNode.Tag.ToString()!;
+                }
 
-            // 欄位 2：平台 (唯讀)
-            newGrid.Columns.Add(new DataGridTextColumn { Header = "平台", Binding = new System.Windows.Data.Binding("Platform"), Width = 80, IsReadOnly = true });
+                // 🔥【密碼轉生】
+                MainWindow freshWindow = new MainWindow(currentTag);
+                Application.Current.MainWindow = freshWindow;
+                freshWindow.Show();
 
-            // 欄位 3：類型 (下拉選單 - 綁定全域遊戲類型庫)
-            newGrid.Columns.Add(new DataGridComboBoxColumn { Header = "類型", SelectedItemBinding = new System.Windows.Data.Binding("GameType") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, ItemsSource = _gameTypes, Width = 150 });
-
-            // 欄位 4：語言 (下拉選單 - 綁定全域語言庫)
-            newGrid.Columns.Add(new DataGridComboBoxColumn { Header = "語言", SelectedItemBinding = new System.Windows.Data.Binding("Language") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, ItemsSource = _languages, Width = 100 });
-
-            // 欄位 5：執行模擬器 (從 XAML 資源中直接抽出完美定義好的 Template)
-            var emuColumn = new DataGridTemplateColumn { Header = "執行模擬器", Width = 140 };
-
-            // 🔥 直接去 XAML 撈出安全、合法的範本套上，徹底告別 CS0117 錯誤！
-            emuColumn.CellTemplate = (DataTemplate)this.FindResource("DynamicEmulatorCellTemplate");
-            emuColumn.CellEditingTemplate = (DataTemplate)this.FindResource("DynamicEmulatorCellEditTemplate");
-
-            newGrid.Columns.Add(emuColumn);
-
-            // 💡 註：如果你還有「別名」、「備註」、「已通關」等其他欄位，記得在下方繼續 newGrid.Columns.Add 進來喔！
-
-            return newGrid;
+                this.Close();
+                e.Handled = true;
+            }
         }
     }
 }

@@ -4,22 +4,6 @@
         Title="Game Center - 復古遊戲管理前端"
         Width="1280" Height="1024" WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded">
-    <Window.Resources>
-        <DataTemplate x:Key="DynamicEmulatorCellTemplate">
-            <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
-                   VerticalAlignment="Center" Padding="5,0,0,0"/>
-        </DataTemplate>
-
-        <DataTemplate x:Key="DynamicEmulatorCellEditTemplate">
-            <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
-                  DisplayMemberPath="EmulatorName"
-                  HorizontalAlignment="Stretch"
-                  VerticalAlignment="Center"
-                  IsDropDownOpen="True"
-                  DropDownOpened="EmulatorComboBox_DropDownOpened"
-                  SelectionChanged="EmulatorComboBox_SelectionChanged"/>
-        </DataTemplate>
-    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
