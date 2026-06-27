@@ -4,6 +4,22 @@
         Title="Game Center - 復古遊戲管理前端"
         Width="1280" Height="1024" WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded">
+    <Window.Resources>
+        <DataTemplate x:Key="DynamicEmulatorCellTemplate">
+            <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
+                   VerticalAlignment="Center" Padding="5,0,0,0"/>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DynamicEmulatorCellEditTemplate">
+            <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
+                  DisplayMemberPath="EmulatorName"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Center"
+                  IsDropDownOpen="True"
+                  DropDownOpened="EmulatorComboBox_DropDownOpened"
+                  SelectionChanged="EmulatorComboBox_SelectionChanged"/>
+        </DataTemplate>
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -14,9 +30,11 @@
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
             <Button x:Name="BtnAddPlatform" Content=" ➕ 新增平台 " Margin="0,0,10,0" Padding="8,4" Click="BtnAddPlatform_Click"/>
             <Button x:Name="BtnEditPlatform" Content=" ✏️ 修改平台 " Margin="0,0,10,0" Padding="8,4" Click="BtnEditPlatform_Click"/>
-            <Button x:Name="BtnScan" Content=" 掃描 ROM " Margin="0,0,10,0" Padding="8,4" Click="BtnScan_Click"/>
             <Button x:Name="BtnSettings" Content=" 設定模擬器 " Margin="0,0,10,0" Padding="8,4" Click="BtnSettings_Click"/>
+            <Button x:Name="BtnScan" Content=" 掃描 ROM " Margin="0,0,10,0" Padding="8,4" Click="BtnScan_Click"/>
             <!--<Button x:Name="BtnSave" Content=" 儲存清單 " Margin="0,0,10,0" Padding="8,4" Click="BtnSave_Click"/>-->
+            <Button x:Name="BtnToggleEdit" Content=" 🔒 資料編輯 " Margin="0,0,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
+            <Button x:Name="BtnCancelEdit" Content=" 🔄 放棄修改 " Margin="0,0,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="10,0,10,10">
@@ -27,8 +45,9 @@
 
             <TreeView Grid.Column="0" x:Name="PlatformTreeView"/>
 
-            <DataGrid x:Name="RomDataGrid" Grid.Column="1" AutoGenerateColumns="False" 
-          CanUserAddRows="False" IsReadOnly="False" Margin="5,0,0,0"
+            <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,0,0">
+                <DataGrid x:Name="RomDataGrid" Grid.Column="1" AutoGenerateColumns="False" 
+          CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
           PreviewKeyDown="RomDataGrid_PreviewKeyDown"
           MouseDoubleClick="RomDataGrid_MouseDoubleClick"
           HorizontalScrollBarVisibility="Auto" 
@@ -37,91 +56,92 @@
           ScrollViewer.CanContentScroll="True"
           VirtualizingPanel.ScrollUnit="Item">
 
-                <DataGrid.Resources>
-                    <Style TargetType="{x:Type ScrollViewer}">
-                        <Setter Property="CanContentScroll" Value="True"/>
-                    </Style>
-                </DataGrid.Resources>
-                
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
-                    <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
+                    <DataGrid.Resources>
+                        <Style TargetType="{x:Type ScrollViewer}">
+                            <Setter Property="CanContentScroll" Value="True"/>
+                        </Style>
+                    </DataGrid.Resources>
+
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
+                        <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
                         Header="類型" 
                         SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
                         Width="150">
-                        <DataGridComboBoxColumn.EditingElementStyle>
-                            <Style TargetType="ComboBox">
-                                <Setter Property="IsEditable" Value="False"/>
-                                <Setter Property="IsDropDownOpen" Value="True"/>
-                            </Style>
-                        </DataGridComboBoxColumn.EditingElementStyle>
-                    </DataGridComboBoxColumn>
-                    <DataGridComboBoxColumn x:Name="RomLanguageComboBoxColumn"
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="IsEditable" Value="False"/>
+                                    <Setter Property="IsDropDownOpen" Value="True"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
+                        <DataGridComboBoxColumn x:Name="RomLanguageComboBoxColumn"
                         Header="語言" 
                         SelectedItemBinding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
                         Width="100">
-                        <DataGridComboBoxColumn.EditingElementStyle>
-                            <Style TargetType="ComboBox">
-                                <Setter Property="IsEditable" Value="False"/>
-                                <Setter Property="IsDropDownOpen" Value="True"/>
-                            </Style>
-                        </DataGridComboBoxColumn.EditingElementStyle>
-                    </DataGridComboBoxColumn>
-                    <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                    <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                    <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="90"/>
-                    <DataGridTemplateColumn Header="執行模擬器" Width="140">
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="IsEditable" Value="False"/>
+                                    <Setter Property="IsDropDownOpen" Value="True"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
+                        <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                        <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="90"/>
+                        <DataGridTemplateColumn Header="執行模擬器" Width="140">
 
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
                        VerticalAlignment="Center" 
                        Padding="5,0,0,0"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
 
-                        <DataGridTemplateColumn.CellEditingTemplate>
-                            <DataTemplate>
-                                <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
                       DisplayMemberPath="EmulatorName"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Center"
                       DropDownOpened="EmulatorComboBox_DropDownOpened"
                       SelectionChanged="EmulatorComboBox_SelectionChanged"
                       IsDropDownOpen="True"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
 
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                    <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
-                    
-                    <DataGridTemplateColumn Header="18+" Width="70">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <CheckBox IsChecked="{Binding Is18Plus, UpdateSourceTrigger=PropertyChanged}" 
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
+
+                        <DataGridTemplateColumn Header="18+" Width="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding Is18Plus, UpdateSourceTrigger=PropertyChanged}" 
                       HorizontalAlignment="Center" 
                       VerticalAlignment="Center"
                       Click="CheckBox_Click"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    
-                    <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                    <DataGridTemplateColumn Header="已通關" Width="70">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" 
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                        <DataGridTemplateColumn Header="已通關" Width="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" 
                       HorizontalAlignment="Center" 
                       VerticalAlignment="Center"
                       Click="CheckBox_Click"/>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
-                    <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
-                </DataGrid.Columns>
-            </DataGrid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
+                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
         </Grid>
         <StatusBar Grid.Row="2" Background="#FFF0F0F0" Padding="5,3">
             <StatusBarItem>

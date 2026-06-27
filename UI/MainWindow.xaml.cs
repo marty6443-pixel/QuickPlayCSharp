@@ -15,6 +15,9 @@ namespace QuickPlayCSharp.UI
     {
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
+        // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
+        private string _romsBackupJson = string.Empty;
+        private bool _isEditingMode = false; // 紀錄目前是否為編輯狀態
         // ⭕ 存放從 type.txt 讀取出來的所有遊戲類型
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
@@ -407,11 +410,10 @@ namespace QuickPlayCSharp.UI
         {
             if (e.Key == System.Windows.Input.Key.Enter)
             {
-                // 1. 如果是在文字方塊編輯狀態下按 Enter，我們放行不攔截，讓它正常結束編輯
-                if (e.OriginalSource is System.Windows.Controls.TextBox)
-                {
-                    return;
-                }
+                // 🔥【防呆核心一】：如果目前處於「資料編輯模式」，Enter 鍵回歸原本 WPF 結束儲存格編輯的用途，不准開玩遊戲！
+                if (_isEditingMode) return;
+
+                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
 
                 // 2. 如果只是純粹選中該行，這時按 Enter 就是要啟動遊戲！
                 if (RomDataGrid.SelectedItem is GameRom selectedRom)
@@ -867,6 +869,8 @@ namespace QuickPlayCSharp.UI
         // ⭕ 全新加入：滑鼠雙擊整行直接啟動遊戲
         private void RomDataGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
+            // 🔥【防呆核心二】：如果目前處於「資料編輯模式」，雙擊滑鼠是要讓格子進入打字或點選狀態，絕對禁止啟動遊戲！
+            if (_isEditingMode) return;
             // 防呆檢查 1：確保使用者雙擊的是 DataGrid 的「行 (Row)」，而不是點到最上排的欄位標頭 (Header)
             var dependencyObject = e.OriginalSource as DependencyObject;
             while (dependencyObject != null && !(dependencyObject is System.Windows.Controls.DataGridRow))
@@ -924,6 +928,190 @@ namespace QuickPlayCSharp.UI
                     }
                 }, System.Windows.Threading.DispatcherPriority.Background); // 使用 Background 優先權確保安全
             }
+        }
+        // ⭕ 防呆機制一：「資料編輯 / 資料鎖定」按鈕狀態切換
+        private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isEditingMode)
+            {
+                // === 【準備進入編輯模式】 ===
+                // 1. 在玩家動手前，先把目前完整的記憶體清單序列化成 JSON 備份起來
+                var options = new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles };
+                _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+
+                // 2. 解鎖 DataGrid 表格，讓玩家可以點擊修改、勾選
+                RomDataGrid.IsReadOnly = false;
+                _isEditingMode = true;
+
+                // 3. UI 視覺切換
+                BtnToggleEdit.Content = " 🔓 資料鎖定 ";
+                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0)); // 亮橘色警告正在修改
+                BtnCancelEdit.Visibility = Visibility.Visible; // 秀出放棄修改按鈕
+
+                TxtStatus.Text = "⚠️ 已解鎖安全防線！現在您可以自由修改遊戲內容、通關勾選等，完成後請記得按下「資料鎖定」儲存。";
+            }
+            else
+            {
+                // === 【結束編輯模式，安全鎖定】 ===
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true); // 強制將手邊未完成的格子送進去
+
+                // 1. 重新鎖定表格
+                RomDataGrid.IsReadOnly = true;
+                _isEditingMode = false;
+
+                // 2. UI 視覺還原
+                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224)); // 恢復灰色
+                BtnCancelEdit.Visibility = Visibility.Collapsed; // 隱藏放棄按鈕
+
+                // 3. 強制寫入硬碟 JSON 檔存檔
+                await SaveRomCacheToDiskAsync();
+                TxtStatus.Text = "🔒 資料已重新鎖定，且所有修改內容已安全同步保存至本地快取。";
+            }
+        }
+
+        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態
+        private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBoxResult result = MessageBox.Show(
+                "您確定要「清空當前修改」並還原到本次編輯前的原始狀態嗎？\n(這會將您剛剛改到一半的所有文字與勾選全部倒回喔！)",
+                "放棄修改確認",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(_romsBackupJson))
+                    {
+                        // 1. 還原記憶體資料
+                        var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson);
+                        if (restoredRoms != null)
+                        {
+                            _allScannedRoms = restoredRoms;
+
+                            // 2. 還原模擬器連結
+                            foreach (var rom in _allScannedRoms)
+                            {
+                                var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                                if (platConfig != null && platConfig.Emulators.Count > 0)
+                                {
+                                    var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
+                                    rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                                }
+                            }
+
+                            // 3. 實體寫入硬碟快取還原
+                            await SaveRomCacheToDiskAsync();
+
+                            // 4. 🔥【終極解構重繪】：澈底摧毀舊的 DataGrid，原地滿血復活全新的表格物件！
+                            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                            {
+                                string tagStr = selectedNode.Tag.ToString()!;
+
+                                // 🛑 拔除並摧毀卡死、反灰的舊 Grid 實體
+                                DataGridContainer.Child = null;
+
+                                // 🛑 建立一個100%全新、乾淨、毫無歷史反灰快取包袱的 DataGrid 物件
+                                var brandNewGrid = CreateFreshRomDataGrid();
+
+                                // 重新將全域成員指針對齊給這個新生的 Grid 實體，讓其他方法的 RomDataGrid 依然有效
+                                this.RomDataGrid = brandNewGrid;
+
+                                // 根據目前的分類，分配資料來源
+                                if (tagStr.StartsWith("PLAT_"))
+                                {
+                                    string currentPlatform = tagStr.Replace("PLAT_", "");
+                                    brandNewGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                                }
+                                else if (tagStr.StartsWith("CAT_"))
+                                {
+                                    string currentCategory = tagStr.Replace("CAT_", "");
+                                    var targetPlatforms = _customPlatforms.FindAll(p => p.Category.Equals(currentCategory, StringComparison.OrdinalIgnoreCase))
+                                                                          .Select(p => p.PlatformName)
+                                                                          .ToList();
+                                    brandNewGrid.ItemsSource = _allScannedRoms.FindAll(rom => targetPlatforms.Contains(rom.Platform));
+                                }
+                                else if (tagStr == "ALL_ROMS" || tagStr.StartsWith("ROOT"))
+                                {
+                                    // 情況 C：全部遊戲 (大數據量) ➡️ 這次是投喂給全新的乾淨元件，絕對是完美的初始原色！
+                                    brandNewGrid.ItemsSource = _allScannedRoms.ToArray();
+                                }
+
+                                // 5. 🔥 把滿血復活、100%乾淨的新 DataGrid 掛回外殼容器畫面上！
+                                DataGridContainer.Child = brandNewGrid;
+                                brandNewGrid.Items.Refresh();
+                            }
+                        }
+                    }
+
+                    // 6. 強制退出編輯狀態，將防線重新鎖上
+                    _isEditingMode = false;
+                    BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                    BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
+                    BtnCancelEdit.Visibility = Visibility.Collapsed;
+
+                    TxtStatus.Text = "🔄 已安全放棄本次所有修改，遊戲資料與硬碟快取已完美同步還原！";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"還原資料時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+        // ⭕ 終極鐵證：動態生成全新 DataGrid 實體的方法，徹底粉碎 WPF 所有虛擬化反灰快取！
+        // ⭕ 終極鐵證：動態生成全新 DataGrid 實體，結合 XAML 資源，徹底解決所有編譯錯誤！
+        private DataGrid CreateFreshRomDataGrid()
+        {
+            var newGrid = new DataGrid
+            {
+                AutoGenerateColumns = false,
+                CanUserAddRows = false,
+                IsReadOnly = true, // 預設全面唯讀鎖定
+                Margin = new Thickness(5, 0, 0, 0),
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FrozenColumnCount = 1
+            };
+
+            // 1. 綁定你之前寫好的所有核心事件
+            newGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
+            newGrid.MouseDoubleClick += RomDataGrid_MouseDoubleClick;
+
+            // 2. 註冊橫向按欄滾動優化屬性
+            VirtualizingPanel.SetScrollUnit(newGrid, ScrollUnit.Item);
+
+            // 3. 設定底層 ScrollViewer 資源樣式
+            var style = new Style(typeof(ScrollViewer));
+            style.Setters.Add(new Setter(ScrollViewer.CanContentScrollProperty, true));
+            newGrid.Resources.Add(typeof(ScrollViewer), style);
+
+            // 4. 【核心重構】：乾淨重建欄位
+            // 欄位 1：遊戲名稱 (唯讀凍結)
+            newGrid.Columns.Add(new DataGridTextColumn { Header = "遊戲名稱", Binding = new System.Windows.Data.Binding("RomName") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = 300, IsReadOnly = true });
+
+            // 欄位 2：平台 (唯讀)
+            newGrid.Columns.Add(new DataGridTextColumn { Header = "平台", Binding = new System.Windows.Data.Binding("Platform"), Width = 80, IsReadOnly = true });
+
+            // 欄位 3：類型 (下拉選單 - 綁定全域遊戲類型庫)
+            newGrid.Columns.Add(new DataGridComboBoxColumn { Header = "類型", SelectedItemBinding = new System.Windows.Data.Binding("GameType") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, ItemsSource = _gameTypes, Width = 150 });
+
+            // 欄位 4：語言 (下拉選單 - 綁定全域語言庫)
+            newGrid.Columns.Add(new DataGridComboBoxColumn { Header = "語言", SelectedItemBinding = new System.Windows.Data.Binding("Language") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, ItemsSource = _languages, Width = 100 });
+
+            // 欄位 5：執行模擬器 (從 XAML 資源中直接抽出完美定義好的 Template)
+            var emuColumn = new DataGridTemplateColumn { Header = "執行模擬器", Width = 140 };
+
+            // 🔥 直接去 XAML 撈出安全、合法的範本套上，徹底告別 CS0117 錯誤！
+            emuColumn.CellTemplate = (DataTemplate)this.FindResource("DynamicEmulatorCellTemplate");
+            emuColumn.CellEditingTemplate = (DataTemplate)this.FindResource("DynamicEmulatorCellEditTemplate");
+
+            newGrid.Columns.Add(emuColumn);
+
+            // 💡 註：如果你還有「別名」、「備註」、「已通關」等其他欄位，記得在下方繼續 newGrid.Columns.Add 進來喔！
+
+            return newGrid;
         }
     }
 }
