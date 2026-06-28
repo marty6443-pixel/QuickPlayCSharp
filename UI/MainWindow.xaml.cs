@@ -25,7 +25,7 @@ namespace QuickPlayCSharp.UI
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
-        private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "last_selected_rom.txt");
+        private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
         // ⭕ 連續按鍵搜尋緩衝區
         private string _searchPrefixBuffer = string.Empty;
         // ⭕ 用來倒數清空緩衝區的計時器
@@ -1305,13 +1305,26 @@ namespace QuickPlayCSharp.UI
             if (e.OriginalSource is System.Windows.Controls.TextBox) return;
 
             // 2. 將按鍵轉換為字串（只處理 A ~ Z 的英文字母）
+            char targetChar = '\0';
             string pressedKey = e.Key.ToString();
             if (pressedKey.Length == 1 && char.IsLetter(pressedKey[0]))
             {
-                char targetChar = char.ToUpper(pressedKey[0]);
+                targetChar = char.ToUpper(pressedKey[0]);
+            }
+            // 2. 🔥【全新支援】：處理主鍵盤數字鍵 (D0 - D9)
+            else if (pressedKey.Length == 2 && pressedKey.StartsWith("D") && char.IsDigit(pressedKey[1]))
+            {
+                targetChar = pressedKey[1];
+            }
+            // 3. 🔥【全新支援】：處理右側九宮格數字鍵 (NumPad0 - NumPad9)
+            else if (pressedKey.StartsWith("NumPad") && pressedKey.Length == 7 && char.IsDigit(pressedKey[6]))
+            {
+                targetChar = pressedKey[6]; // 抓取 "NumPadX" 的最後一個字元
+            }
+            if (RomDataGrid.ItemsSource == null) return;
 
-                if (RomDataGrid.ItemsSource == null) return;
-
+            if (targetChar != '\0')
+            { 
                 // 3. 核心計時重置防線：每次按鍵時先停掉舊的計時，並把新字元累加進去
                 _searchResetTimer?.Stop();
                 _searchPrefixBuffer += targetChar;
