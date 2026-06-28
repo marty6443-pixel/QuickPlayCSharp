@@ -24,7 +24,8 @@ namespace QuickPlayCSharp.UI
         private List<string> _languages = new List<string>();
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
-
+        // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
+        private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "last_selected_rom.txt");
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
         public class CustomPlatformConfig
         {
@@ -51,6 +52,8 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
+            RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.KeyDown += MainWindow_KeyDown;
         }
@@ -203,6 +206,14 @@ namespace QuickPlayCSharp.UI
                     if (loadedRoms != null)
                     {
                         _allScannedRoms = loadedRoms;
+                        // 🔥【就是加在這裡】：當載入 loadedRoms 成功後，立刻對全域變數進行名稱排序！
+                        _allScannedRoms.Sort((x, y) => string.Compare(x.RomName, y.RomName, StringComparison.CurrentCulture));
+                        // 🔥 2.【關鍵對齊】：手動尋找「遊戲名稱」欄位，並強制打上「正向排序(▲)」的視覺標記！
+                        // 假設「遊戲名稱」是你的第一個欄位 (Columns[0])，如果不是，請將 0 改為它正確的索引號
+                        if (RomDataGrid.Columns.Count > 0)
+                        {
+                            RomDataGrid.Columns[0].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+                        }
                     }
                 }
                 else
@@ -290,6 +301,40 @@ namespace QuickPlayCSharp.UI
                         firstNode.IsSelected = true;
                     }
                 }
+            }
+
+            // ==================================================
+            // 🔥【超神開機防線】：無縫黏回最後選擇的「分類」與「遊戲」
+            // ==================================================
+            if (File.Exists(_lastSelectedRomPathFile))
+            {
+                try
+                {
+                    string savedRomPath = File.ReadAllText(_lastSelectedRomPathFile);
+                    if (!string.IsNullOrEmpty(savedRomPath))
+                    {
+                        // 1. 從我們 5000 多條總庫中，撈出這款歷史遊戲的完整實體
+                        GameRom targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
+
+                        if (targetRom != null && !string.IsNullOrEmpty(targetRom.Platform))
+                        {
+                            // 2. ⚡【關鍵左轉】：如果這不是全視窗轉生(也就是剛開機 _savedTargetTag 為空)
+                            // 我們主動根據這款遊戲的 Platform 屬性，去強迫左邊樹狀圖跳到對應平台！
+                            if (string.IsNullOrEmpty(_savedTargetTag))
+                            {
+                                // 呼叫你程式碼中原有的 ReSelectPlatformNode 方法，讓左邊樹狀圖自動高亮展開該平台
+                                ReSelectPlatformNode(targetRom.Platform);
+                            }
+                        }
+
+                        // 3. 💡 延遲一個微秒，確保左邊切換平台導致的 DataGrid 重新綁定完成後，發動右邊精準定位與焦點鎖死
+                        this.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            FocusAndScrollToRom(savedRomPath);
+                        }), System.Windows.Threading.DispatcherPriority.Background);
+                    }
+                }
+                catch { /* 防呆放行 */ }
             }
         } // 這裡是 Window_Loaded 的結束大括號        }
 
@@ -1145,6 +1190,73 @@ namespace QuickPlayCSharp.UI
 
                 this.Close();
                 e.Handled = true;
+            }
+        }
+        // ⭕ 隨時將最後選取的遊戲路徑寫入硬碟，確保重啟也能讀取
+        private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.RomPath))
+            {
+                try
+                {
+                    // 將最後選取的遊戲實體路徑寫入 txt，做為永恆記憶指標
+                    File.WriteAllText(_lastSelectedRomPathFile, selectedRom.RomPath);
+                }
+                catch { /* 安全放行，避免頻繁點擊造成檔案暫時鎖定報錯 */ }
+            }
+        }
+        // ⭕ 終極定位：在 DataGrid 中找出指定的遊戲，高亮選取並自動捲動到該位置
+        // ⭕ 終極定位：在 DataGrid 中找出指定的遊戲，高亮選取、捲動、並強行鎖死鍵盤焦點以利按 Enter 啟動
+        private void FocusAndScrollToRom(string targetRomPath)
+        {
+            if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
+
+            // 1. 從目前 DataGrid 顯示的資料來源中，尋找路徑相符的遊戲物件
+            GameRom foundRom = null;
+            foreach (var item in RomDataGrid.ItemsSource)
+            {
+                if (item is GameRom rom && rom.RomPath == targetRomPath)
+                {
+                    foundRom = rom;
+                    break;
+                }
+            }
+
+            if (foundRom != null)
+            {
+                // 2. 讓 DataGrid 真正選中這筆資料
+                RomDataGrid.SelectedItem = foundRom;
+
+                // 3. 強迫 DataGrid 將捲軸滾動到該條目
+                RomDataGrid.ScrollIntoView(foundRom);
+
+                // 🔥 4.【雙重排程防線】：等待 WPF 把這一行的視覺元件生成完畢後，硬塞鍵盤焦點
+                this.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    // 嘗試抓取該行的 UI 容器
+                    DataGridRow row = (DataGridRow)RomDataGrid.ItemContainerGenerator.ContainerFromItem(foundRom);
+
+                    if (row != null)
+                    {
+                        // 讓這一行真正取得鍵盤操作焦點
+                        row.Focus();
+
+                        // 【黃金防線】：為了確保 Enter 鍵生效，我們把焦點更進一步逼入它的第一個儲存格
+                        if (RomDataGrid.Columns.Count > 0)
+                        {
+                            var cellContent = RomDataGrid.Columns[0].GetCellContent(row);
+                            if (cellContent != null && cellContent.Parent is DataGridCell cell)
+                            {
+                                cell.Focus(); // 真正鎖死在格子內
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // 如果因為 5000 條虛擬化回收太頑固導致 row 暫時為 null，先強迫 Grid 本體聚焦並選定索引
+                        RomDataGrid.Focus();
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Input); // 👈 使用 Input 優先權，確保排在鍵盤輸入事件的最前線
             }
         }
     }
