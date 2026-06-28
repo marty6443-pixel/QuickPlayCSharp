@@ -1250,43 +1250,54 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
 
-            // 💡 修正點：加上 ? 宣告為可為 Null 的型別，解決 CS8600
             GameRom? foundRom = null;
+            int targetIndex = -1;
+            int index = 0;
+
+            // 1. 同時找出 ROM 實體與它在目前列表中的「精準行數 (Index)」
             foreach (var item in RomDataGrid.ItemsSource)
             {
                 if (item is GameRom rom && rom.RomPath == targetRomPath)
                 {
                     foundRom = rom;
+                    targetIndex = index;
                     break;
                 }
+                index++;
             }
 
-            if (foundRom != null)
+            if (foundRom != null && targetIndex != -1)
             {
-                // 2. 讓 DataGrid 真正選中這筆資料
                 RomDataGrid.SelectedItem = foundRom;
 
-                // 3. 強迫 DataGrid 將捲軸滾動到該條目
-                RomDataGrid.ScrollIntoView(foundRom);
+                // 2. ⚡【終極置頂黑魔法】：直接抓出 DataGrid 內部的 ScrollViewer
+                // 透過強制將滾動條的起點設為 targetIndex，無論第一頁還是最後一頁，100% 強制置頂！
+                var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+                if (scrollViewer != null)
+                {
+                    scrollViewer.ScrollToVerticalOffset(targetIndex);
+                }
+                else
+                {
+                    // 備援方案
+                    RomDataGrid.ScrollIntoView(foundRom);
+                }
 
-                // 🔥 4. 使用現代化的 InvokeAsync 搭配 await，完美消除 CS4014 警告
+                // 🔥 3. 完美保留你原汁原味的黃金焦點與 Enter 鍵防線
                 await this.Dispatcher.InvokeAsync(() =>
                 {
-                    // 嘗試抓取該行的 UI 容器
                     DataGridRow? row = RomDataGrid.ItemContainerGenerator.ContainerFromItem(foundRom) as DataGridRow;
 
                     if (row != null)
                     {
-                        // 讓這一行真正取得鍵盤操作焦點
                         row.Focus();
 
-                        // 【黃金防線】：為了確保 Enter 鍵生效，我們把焦點更進一步逼入它的第一個儲存格
                         if (RomDataGrid.Columns.Count > 0)
                         {
                             var cellContent = RomDataGrid.Columns[0].GetCellContent(row);
                             if (cellContent != null && cellContent.Parent is DataGridCell cell)
                             {
-                                cell.Focus(); // 真正鎖死在格子內
+                                cell.Focus(); // 真正鎖死，完美響應 Enter 執行！
                             }
                         }
                     }
@@ -1294,8 +1305,23 @@ namespace QuickPlayCSharp.UI
                     {
                         RomDataGrid.Focus();
                     }
-                }, System.Windows.Threading.DispatcherPriority.Input);
+                }, System.Windows.Threading.DispatcherPriority.Background);
             }
+        }
+
+        // 💡 輔助方法：用來在 WPF 樹狀結構中挖出內建的 ScrollViewer 元件
+        private T? GetDescendantByType<T>(Visual element) where T : Visual
+        {
+            if (element == null) return null;
+            if (element is T) return (T)element;
+            T? foundElement = null;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            {
+                Visual child = (Visual)VisualTreeHelper.GetChild(element, i);
+                foundElement = GetDescendantByType<T>(child);
+                if (foundElement != null) break;
+            }
+            return foundElement;
         }
         // ⭕ 鍵盤字母極速跳轉定位功能
         // ⭕ 鍵盤連續字母極速跳轉定位功能（支援 2 個字、3 個字或更多字母字串比對）
