@@ -668,7 +668,21 @@ namespace QuickPlayCSharp.UI
                         string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
                         await File.WriteAllTextAsync(configPath, json);
 
-                        UpdatePlatformTreeView();
+                        //UpdatePlatformTreeView();
+                        // 1. 撈出目前的選取位置密碼 (就是當前的 PLAT_xxx)
+                        string currentTag = "ALL_GAMES";
+                        if (PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
+                        {
+                            currentTag = currentNode.Tag.ToString()!;
+                        }
+
+                        // 2. 🔥【物理轉生】：帶上目前的密碼，建立全新、乾淨、完全解除反灰鎖定的 MainWindow 視窗！
+                        MainWindow freshWindow = new MainWindow(currentTag);
+                        Application.Current.MainWindow = freshWindow;
+                        freshWindow.Show();
+
+                        // 3. 順暢關閉這個快取反灰的舊視窗
+                        this.Close();
                         TxtStatus.Text = $"平台【{platName}】的掃描路徑與配置已更新完成！";
                     }
                 }
