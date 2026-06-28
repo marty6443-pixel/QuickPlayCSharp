@@ -314,7 +314,7 @@ namespace QuickPlayCSharp.UI
                     if (!string.IsNullOrEmpty(savedRomPath))
                     {
                         // 1. 從我們 5000 多條總庫中，撈出這款歷史遊戲的完整實體
-                        GameRom targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
+                        GameRom? targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
 
                         if (targetRom != null && !string.IsNullOrEmpty(targetRom.Platform))
                         {
@@ -328,10 +328,12 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 3. 💡 延遲一個微秒，確保左邊切換平台導致的 DataGrid 重新綁定完成後，發動右邊精準定位與焦點鎖死
-                        this.Dispatcher.BeginInvoke(new Action(() =>
+                        // ⭕ 修正後的正確寫法：改用現代化 InvokeAsync，完美契合 Task 異步追蹤
+                        // 這能 100% 讓 CS4014 警告徹底從編譯清單中消失！
+                        await this.Dispatcher.InvokeAsync(async () =>
                         {
-                            FocusAndScrollToRom(savedRomPath);
-                        }), System.Windows.Threading.DispatcherPriority.Background);
+                            await FocusAndScrollToRom(savedRomPath);
+                        }, System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
                 catch { /* 防呆放行 */ }
@@ -339,16 +341,22 @@ namespace QuickPlayCSharp.UI
         } // 這裡是 Window_Loaded 的結束大括號        }
 
         // 手動點擊「掃描 ROM」按鈕
+        // ⭕ 手動點擊「掃描 ROM」按鈕 (100% 消除選取節點 CS8602 警告安全版)
         private async void BtnScan_Click(object sender, RoutedEventArgs e)
         {
+            // 💡 修正點一：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
+            var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
+            string nodeTag = selectedNode?.Tag?.ToString() ?? "";
+
             // 1. 確認選中的平台
-            if (!(PlatformTreeView.SelectedItem is TreeViewItem selectedNode) || !selectedNode.Tag.ToString().StartsWith("PLAT_"))
+            if (selectedNode == null || !nodeTag.StartsWith("PLAT_"))
             {
                 MessageBox.Show("請先從左側樹狀圖選中一個你想掃描的具體平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            string currentPlatform = selectedNode.Tag.ToString().Replace("PLAT_", "");
+            // 💡 修正點二：既然上面過濾完 nodeTag 必定不為空且帶有 PLAT_，這裡直接安全轉換
+            string currentPlatform = nodeTag.Replace("PLAT_", "");
             var targetPlatformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
             if (targetPlatformConfig == null || targetPlatformConfig.ScanDirectories.Count == 0)
@@ -357,7 +365,7 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            // 2. 檢查模擬器配置數量
+            // 2. 檢查模擬器配置數量 (以下維持你原本的 code 不動)
             if (targetPlatformConfig.Emulators == null || targetPlatformConfig.Emulators.Count == 0)
             {
                 MessageBox.Show("該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -365,40 +373,7 @@ namespace QuickPlayCSharp.UI
             }
 
             await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
-
-            /*            // ⭕【核心進化】：如果有多個模擬器，彈出選單讓使用者選
-                        if (targetPlatformConfig.Emulators.Count > 1)
-                        {
-                            ContextMenu menu = new ContextMenu();
-
-                            // 提示標頭項目 (唯讀)
-                            MenuItem titleItem = new MenuItem { Header = "--- 請選擇本次掃描要指派的模擬器 ---", IsEnabled = false };
-                            menu.Items.Add(titleItem);
-
-                            foreach (var emu in targetPlatformConfig.Emulators)
-                            {
-                                MenuItem item = new MenuItem { Header = emu.EmulatorName, Tag = emu };
-                                item.Click += async (s, args) =>
-                                {
-                                    var selectedEmu = (QuickPlayCSharp.Models.Emulator)((MenuItem)s).Tag;
-                                    // 呼叫核心掃描程序，並傳入指定的模擬器
-                                    await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, selectedEmu);
-                                };
-                                menu.Items.Add(item);
-                            }
-
-                            // 讓選單精準彈在「掃描 ROM」按鈕的下方
-                            menu.PlacementTarget = BtnScan;
-                            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                            menu.IsOpen = true;
-                        }
-                        else
-                        {
-                            // 只有一個模擬器，直接無縫執行
-                            await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform, targetPlatformConfig.Emulators[0]);
-                        }*/
-        }
-        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
+        }        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
         private void UpdatePlatformTreeView()
         {
             PlatformTreeView.Items.Clear();
@@ -665,10 +640,14 @@ namespace QuickPlayCSharp.UI
         }
         private async void BtnEditPlatform_Click(object sender, RoutedEventArgs e)
         {
+            // 💡 安全防禦：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
             // 檢查使用者有沒有在左邊樹狀圖選中某個平台節點
-            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag.ToString().StartsWith("PLAT_"))
+            // 💡 安全防禦：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
+            var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
+            string nodeTag = selectedNode?.Tag?.ToString() ?? "";
+            if (selectedNode != null && nodeTag.StartsWith("PLAT_"))
             {
-                string platName = selectedNode.Tag.ToString().Replace("PLAT_", "");
+                string platName = nodeTag.Replace("PLAT_", "");
                 var targetConfig = _customPlatforms.Find(p => p.PlatformName.Equals(platName, StringComparison.OrdinalIgnoreCase));
 
                 if (targetConfig != null)
@@ -696,7 +675,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」（例如 NES），再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
@@ -1207,12 +1186,13 @@ namespace QuickPlayCSharp.UI
         }
         // ⭕ 終極定位：在 DataGrid 中找出指定的遊戲，高亮選取並自動捲動到該位置
         // ⭕ 終極定位：在 DataGrid 中找出指定的遊戲，高亮選取、捲動、並強行鎖死鍵盤焦點以利按 Enter 啟動
-        private void FocusAndScrollToRom(string targetRomPath)
+        // ⭕ 終極定位：型別安全版 (完美消除 CS8600 警告與 CS4014 警告)
+        private async Task FocusAndScrollToRom(string targetRomPath)
         {
             if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
 
-            // 1. 從目前 DataGrid 顯示的資料來源中，尋找路徑相符的遊戲物件
-            GameRom foundRom = null;
+            // 💡 修正點：加上 ? 宣告為可為 Null 的型別，解決 CS8600
+            GameRom? foundRom = null;
             foreach (var item in RomDataGrid.ItemsSource)
             {
                 if (item is GameRom rom && rom.RomPath == targetRomPath)
@@ -1230,11 +1210,11 @@ namespace QuickPlayCSharp.UI
                 // 3. 強迫 DataGrid 將捲軸滾動到該條目
                 RomDataGrid.ScrollIntoView(foundRom);
 
-                // 🔥 4.【雙重排程防線】：等待 WPF 把這一行的視覺元件生成完畢後，硬塞鍵盤焦點
-                this.Dispatcher.BeginInvoke(new Action(() =>
+                // 🔥 4. 使用現代化的 InvokeAsync 搭配 await，完美消除 CS4014 警告
+                await this.Dispatcher.InvokeAsync(() =>
                 {
                     // 嘗試抓取該行的 UI 容器
-                    DataGridRow row = (DataGridRow)RomDataGrid.ItemContainerGenerator.ContainerFromItem(foundRom);
+                    DataGridRow? row = RomDataGrid.ItemContainerGenerator.ContainerFromItem(foundRom) as DataGridRow;
 
                     if (row != null)
                     {
@@ -1253,10 +1233,9 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
-                        // 如果因為 5000 條虛擬化回收太頑固導致 row 暫時為 null，先強迫 Grid 本體聚焦並選定索引
                         RomDataGrid.Focus();
                     }
-                }), System.Windows.Threading.DispatcherPriority.Input); // 👈 使用 Input 優先權，確保排在鍵盤輸入事件的最前線
+                }, System.Windows.Threading.DispatcherPriority.Input);
             }
         }
     }
