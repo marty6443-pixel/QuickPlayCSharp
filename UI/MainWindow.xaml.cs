@@ -26,6 +26,10 @@ namespace QuickPlayCSharp.UI
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
         private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "last_selected_rom.txt");
+        // ⭕ 連續按鍵搜尋緩衝區
+        private string _searchPrefixBuffer = string.Empty;
+        // ⭕ 用來倒數清空緩衝區的計時器
+        private System.Windows.Threading.DispatcherTimer? _searchResetTimer;
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
         public class CustomPlatformConfig
         {
@@ -56,6 +60,16 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.KeyDown += MainWindow_KeyDown;
+            // ⭕ 全新綁定：當使用者在右邊遊戲區域按下鍵盤按鍵時觸發
+            RomDataGrid.KeyDown += RomDataGrid_KeyDown;
+            // ⭕ 初始化計時器：1 秒內沒有再按鍵，就自動把搜尋字串洗掉，重新開始計數
+            _searchResetTimer = new System.Windows.Threading.DispatcherTimer();
+            _searchResetTimer.Interval = TimeSpan.FromSeconds(1.0); // 緩衝時間可自由調整（如 1.0 秒或 0.8 秒）
+            _searchResetTimer.Tick += (s, e) =>
+            {
+                _searchPrefixBuffer = string.Empty; // 倒數結束，清空緩衝
+                _searchResetTimer.Stop();           // 關閉計時
+            };
         }
         public MainWindow(string savedTag) : this()
         {
@@ -1250,6 +1264,56 @@ namespace QuickPlayCSharp.UI
                         RomDataGrid.Focus();
                     }
                 }, System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+        // ⭕ 鍵盤字母極速跳轉定位功能
+        // ⭕ 鍵盤連續字母極速跳轉定位功能（支援 2 個字、3 個字或更多字母字串比對）
+        private async void RomDataGrid_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            // 1. 物理防線：確保使用者此時「不是」在文字框（TextBox）裡編輯資料，否則打字會被誤觸
+            if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
+            // 2. 將按鍵轉換為字串（只處理 A ~ Z 的英文字母）
+            string pressedKey = e.Key.ToString();
+            if (pressedKey.Length == 1 && char.IsLetter(pressedKey[0]))
+            {
+                char targetChar = char.ToUpper(pressedKey[0]);
+
+                if (RomDataGrid.ItemsSource == null) return;
+
+                // 3. 核心計時重置防線：每次按鍵時先停掉舊的計時，並把新字元累加進去
+                _searchResetTimer?.Stop();
+                _searchPrefixBuffer += targetChar;
+                _searchResetTimer?.Start(); // 重新開始倒數 1 秒
+
+                string searchPattern = _searchPrefixBuffer;
+                TxtStatus.Text = $"🔍 正在尋找開頭為 \"{searchPattern}\" 的遊戲...";
+
+                // 4. 尋找第一個名稱（RomName）是以這串累積字母開頭的遊戲
+                GameRom? targetRom = null;
+                foreach (var item in RomDataGrid.ItemsSource)
+                {
+                    if (item is GameRom rom && !string.IsNullOrEmpty(rom.RomName))
+                    {
+                        string cleanName = rom.RomName.TrimStart();
+                        // 💡 改用 StartsWith 進行整串開頭比對，取代原本只能判斷 [0] 的限制
+                        if (cleanName.StartsWith(searchPattern, StringComparison.OrdinalIgnoreCase))
+                        {
+                            targetRom = rom;
+                            break; // 抓到第一款完全相符的就立刻停下
+                        }
+                    }
+                }
+
+                // 5. 🔥【神定位】：如果找到了，立刻發動高亮、捲動與焦點鎖死防線
+                if (targetRom != null && !string.IsNullOrEmpty(targetRom.RomPath))
+                {
+                    // 標記此事件已被處理，防止 WPF 觸發預設行為而搞丟焦點
+                    e.Handled = true;
+
+                    // 呼叫你的高強度非同步定位方法
+                    await FocusAndScrollToRom(targetRom.RomPath);
+                }
             }
         }
     }
