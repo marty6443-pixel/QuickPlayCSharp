@@ -1386,5 +1386,108 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        // ⭕ 【全新功能】：點擊「執行遊戲」按鈕事件
+        // ⭕ 點擊「執行遊戲」按鈕事件（修正 Lambda 閉包變數綁定陷阱）
+        private void BtnLaunchGame_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 檢查右邊 DataGrid 是否有選中遊戲
+            if (RomDataGrid.SelectedItem is not GameRom selectedRom)
+            {
+                MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(selectedRom.Platform))
+            {
+                MessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            // 2. 根據目前遊戲的平台，撈出該平台配置的所有模擬器
+            var platformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+            if (platformConfig == null || platformConfig.Emulators == null || platformConfig.Emulators.Count == 0)
+            {
+                MessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 3. 核心分流判斷
+            if (platformConfig.Emulators.Count == 1)
+            {
+                // 🎯【情境 A：只有一個模擬器】 -> 直接執行
+                var singleEmu = platformConfig.Emulators[0];
+                ExecuteRomWithEmulator(selectedRom, singleEmu);
+            }
+            else
+            {
+                // 🎯【情境 B：有多個模擬器】 -> 彈出下拉選單
+                ContextMenu emuMenu = new ContextMenu();
+
+                foreach (var emu in platformConfig.Emulators)
+                {
+                    // 🔥【黃金修正點】：在 loop 內部宣告一個區域變數
+                    // 確保 Lambda 表達式在點擊時，綁定的是「當前這一個」獨立的模擬器，而不是迴圈最後一個！
+                    var currentEmu = emu;
+
+                    MenuItem item = new MenuItem();
+                    item.Header = $"使用 {currentEmu.EmulatorName} 執行";
+
+                    // 綁定點擊事件
+                    item.Click += (s, args) =>
+                    {
+                        // 確保點下去時，能精準抓到對應的模擬器核心
+                        ExecuteRomWithEmulator(selectedRom, currentEmu);
+                    };
+
+                    emuMenu.Items.Add(item);
+                }
+
+                // 將選單錨定在「執行遊戲」按鈕的下方彈出
+                emuMenu.PlacementTarget = sender as Button;
+                emuMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                emuMenu.IsOpen = true;
+            }
+        }
+
+        // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
+        private void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
+        {
+            try
+            {
+                // 💡 1. 取得模擬器的實體執行檔路徑 (例如: D:\RetroArch\retroarch.exe)
+                // 備註：請將 .EmulatorPath 或 .Arguments 換成你專案中 EmulatorConfig 真正的屬性欄位名稱！
+                string emuExecutable = emu.ExecutablePath;
+                string emuArgs = emu.BaseArguments;
+
+                if (!System.IO.File.Exists(emuExecutable))
+                {
+                    MessageBox.Show($"找不到模擬器的執行檔，請檢查路徑是否正確：\n{emuExecutable}", "執行失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                // 💡 2. 組裝指令參數：通常格式為 [模擬器參數] "[ROM絕對路徑]"
+                string finalArguments = string.IsNullOrEmpty(emuArgs)
+                    ? $"\"{rom.RomPath}\""
+                    : $"{emuArgs} \"{rom.RomPath}\"";
+
+                // 💡 3. 透過 Windows Process 核心正式啟動模擬器並載入遊戲！
+                System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = emuExecutable,
+                    Arguments = finalArguments,
+                    UseShellExecute = true // 確保支援各種路徑調用
+                };
+
+                System.Diagnostics.Process.Start(startInfo);
+
+                // 更新底部狀態列文字
+                TxtStatus.Text = $"🚀 成功透過 【{emu.EmulatorName}】 啟動遊戲：{rom.RomName}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"啟動模擬器時發生未預期的錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 }
