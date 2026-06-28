@@ -63,6 +63,17 @@
         </Grid>
 
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+            
+            <Button Name="BtnDelete" 
+            Content="🗑️ 刪除此平台" 
+            Background="#FFF0F0" 
+            BorderBrush="#FFCCCC" 
+            Foreground="Red" 
+            Width="100" 
+            Margin="0,0,20,0" 
+            Visibility="Collapsed" 
+            Click="BtnDelete_Click"/>
+            
             <Button Content=" 確定儲存平台 " Width="100" Height="28" Margin="0,0,10,0" IsDefault="True" Click="BtnOk_Click"/>
             <Button Content=" 取消 " Width="75" Height="28" IsCancel="True" Click="BtnCancel_Click"/>
         </StackPanel>

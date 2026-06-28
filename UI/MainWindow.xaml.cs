@@ -652,11 +652,12 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        // ⭕ 點擊「修改平台」按鈕（完美整合「刪除平台」與「手動本地存檔」轉生版）
+        // ⭕ 點擊「修改平台」按鈕（徹底執行 .Remove 刪除平台修正版）
         private async void BtnEditPlatform_Click(object sender, RoutedEventArgs e)
         {
             // 💡 安全防禦：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
             // 檢查使用者有沒有在左邊樹狀圖選中某個平台節點
-            // 💡 安全防禦：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
             var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
             string nodeTag = selectedNode?.Tag?.ToString() ?? "";
             if (selectedNode != null && nodeTag.StartsWith("PLAT_"))
@@ -672,32 +673,62 @@ namespace QuickPlayCSharp.UI
 
                     if (editWin.ShowDialog() == true)
                     {
-                        // 更新路徑與副檔名設定
-                        targetConfig.Category = editWin.SelectedCategory;
-                        targetConfig.ScanDirectories = editWin.ParsedDirectories;
-                        targetConfig.AllowedExtensions = editWin.ParsedExtensions;
+                        // 🎯【核心分流防線】：判斷使用者在子視窗到底是按「刪除」還是「儲存」
+                        if (editWin.IsDeleted)
+                        {
+                            // 1. 真正從主視窗的全域清單中，把這個平台除名移除！
+                            _customPlatforms.Remove(targetConfig);
 
-                        // 儲存至本地 JSON 存檔
-                        string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "platform_configs.json");
+                            // 2. 嘗試物理清除該平台原本掃描出來的遊戲快取 JSON 檔案 (cache_平台名.json)，避免留下殘留資料
+                            try
+                            {
+                                string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
+                                if (File.Exists(cacheFilePath))
+                                {
+                                    File.Delete(cacheFilePath);
+                                }
+                            }
+                            catch { /* 容錯放行 */ }
+                        }
+                        else
+                        {
+                            // 3. 如果 IsDeleted 是 false，才執行修改覆蓋邏輯
+                            targetConfig.Category = editWin.SelectedCategory;
+                            targetConfig.ScanDirectories = editWin.ParsedDirectories;
+                            targetConfig.AllowedExtensions = editWin.ParsedExtensions;
+                        }
+
+                        // 💾【終極路徑修正】：完全校正回 dats 資料夾內，確保與你原本的載入機制 100% 同步！
+                        string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
                         string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
                         await File.WriteAllTextAsync(configPath, json);
 
-                        //UpdatePlatformTreeView();
-                        // 1. 撈出目前的選取位置密碼 (就是當前的 PLAT_xxx)
-                        string currentTag = "ALL_GAMES";
-                        if (PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
+                        // 1. 決定轉生後的預設選取節點
+                        string currentTag = "ALL_GAMES"; // 如果是刪除平台，預設回到「全部遊戲」
+
+                        // 如果只是單純修改配置，且剛才選取的節點依然有效，就維持在原平台
+                        if (!editWin.IsDeleted && PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
                         {
                             currentTag = currentNode.Tag.ToString()!;
                         }
 
-                        // 2. 🔥【物理轉生】：帶上目前的密碼，建立全新、乾淨、完全解除反灰鎖定的 MainWindow 視窗！
+                        // 2. 🔥【物理轉生】：建立全新、乾淨、完全解除反灰鎖定的 MainWindow 視窗！
                         MainWindow freshWindow = new MainWindow(currentTag);
                         Application.Current.MainWindow = freshWindow;
                         freshWindow.Show();
 
                         // 3. 順暢關閉這個快取反灰的舊視窗
                         this.Close();
-                        TxtStatus.Text = $"平台【{platName}】的掃描路徑與配置已更新完成！";
+
+                        // 依狀態更新狀態列提示文字
+                        if (editWin.IsDeleted)
+                        {
+                            TxtStatus.Text = $"平台【{platName}】已成功從系統中澈底刪除！";
+                        }
+                        else
+                        {
+                            TxtStatus.Text = $"平台【{platName}】的掃描路徑與配置已更新完成！";
+                        }
                     }
                 }
             }
