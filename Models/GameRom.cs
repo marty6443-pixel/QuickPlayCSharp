@@ -26,7 +26,30 @@ namespace QuickPlayCSharp.Models
         public string RomFileName { get; set; } = string.Empty;
         // 3. ⭕ 【架構優化】移除 DiskLabel，並把 EmulatorPath 改成直接關聯 Emulator 物件
         public Emulator? Emulator { get; set; }
+        // 🎯 【全新自訂參數】：未來功能擴充預留
+        public string Series { get; set; } = string.Empty;   // 遊戲隸屬的系列（例如：軒轅劍、太空戰士）
+        public bool IsFavorite { get; set; } = false;        // 是否為我的最愛
 
+        // 🎯 【狀態參數】：預設為 true。若為 false，則 DataGrid 整行變紅
+        private bool _isExecutable = true;
+        public bool IsExecutable
+        {
+            get => _isExecutable;
+            set
+            {
+                if (_isExecutable != value)
+                {
+                    _isExecutable = value;
+                    OnPropertyChanged(nameof(IsExecutable));
+                }
+            }
+        }
+        // 實作 INotifyPropertyChanged 的標準變數與方法
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        protected void OnPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));
+        }
         // 空建構函式：讓 JSON 序列化與資料綁定時更安全、自由
         public GameRom()
         {

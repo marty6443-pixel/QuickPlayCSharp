@@ -142,7 +142,7 @@ namespace QuickPlayCSharp.UI
             // 2. 將 JSON 檔案鎖定在 dats 目錄下
             string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
             string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
-            
+
             try
             {
                 if (System.IO.File.Exists(configPath))
@@ -210,9 +210,9 @@ namespace QuickPlayCSharp.UI
                     System.IO.Directory.CreateDirectory(datsFolder);
                 }
 
-                cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json"); 
-                
-               if (System.IO.File.Exists(cachePath))
+                cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+
+                if (System.IO.File.Exists(cachePath))
                 {
                     string cacheJson = System.IO.File.ReadAllText(cachePath);
                     // 還原歷史掃描出來的 GameRom 物件清單
@@ -438,32 +438,32 @@ namespace QuickPlayCSharp.UI
             }
         }
         // 點擊「儲存清單」按鈕
-/*        private async void BtnSave_Click(object sender, RoutedEventArgs e)
-        {
-            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
-            {
-                MessageBox.Show("目前沒有任何遊戲資料可以儲存喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+        /*        private async void BtnSave_Click(object sender, RoutedEventArgs e)
+                {
+                    if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                    {
+                        MessageBox.Show("目前沒有任何遊戲資料可以儲存喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
 
-            try
-            {
-                // 實例化我們的 JSON 儲存庫大腦
-                QuickPlayCSharp.Data.ConfigRepository repository = new QuickPlayCSharp.Data.ConfigRepository();
+                    try
+                    {
+                        // 實例化我們的 JSON 儲存庫大腦
+                        QuickPlayCSharp.Data.ConfigRepository repository = new QuickPlayCSharp.Data.ConfigRepository();
 
-                // 將資料存入執行檔同目錄下的 roms_cache.json
-                string cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
+                        // 將資料存入執行檔同目錄下的 roms_cache.json
+                        string cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
 
-                await repository.SaveRomListAsync(cachePath, _allScannedRoms);
+                        await repository.SaveRomListAsync(cachePath, _allScannedRoms);
 
-                MessageBox.Show($"儲存成功！已將 598 筆清單快取至本地硬碟。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"儲存失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-*/
+                        MessageBox.Show($"儲存成功！已將 598 筆清單快取至本地硬碟。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"儲存失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+        */
         // 左邊 TreeView 點擊過濾事件
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
@@ -752,7 +752,7 @@ namespace QuickPlayCSharp.UI
             QuickPlayCSharp.Models.Emulator assignedEmu = advancedScanWin.SelectedEmulator;
             string customScanPath = advancedScanWin.TargetScanDirectory;
             List<string> customExtensions = advancedScanWin.FilteredExtensions;
-            
+
             BtnScan.IsEnabled = false;
             ScanProgressBar.Visibility = Visibility.Visible;
             ScanProgressBar.Value = 0;
@@ -785,7 +785,7 @@ namespace QuickPlayCSharp.UI
 
                 // ⭕【核心修正】：在重新畫樹狀圖之前，先記住當前是哪一個平台在發動掃描
                 string platformToReSelect = currentPlatform;
-                
+
                 // 刷新 UI
                 // ... 原本 ExecuteRomScanAsync 裡面整理 UI 的地方 ...
                 RomDataGrid.ItemsSource = null;
@@ -794,7 +794,7 @@ namespace QuickPlayCSharp.UI
 
                 // 3. 🔥【全新加入】：全自動找回剛才的平台並重新選取
                 ReSelectPlatformNode(platformToReSelect);
-                
+
                 // ⭕【全新加入：持久化遊戲快取】
                 try
                 {
@@ -805,8 +805,8 @@ namespace QuickPlayCSharp.UI
                         System.IO.Directory.CreateDirectory(datsFolder);
                     }
 
-                    string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json"); 
-                    
+                    string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+
                     cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rom_cache.json");
                     string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
                     await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
@@ -834,7 +834,7 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = $"掃描完成！【{currentPlatform}】全數指派給【{assignedEmu.EmulatorName}】，並已成功建立本地快取。";
             }
-    // ... 後續原本的 catch 與 finally 不變 ...
+            // ... 後續原本的 catch 與 finally 不變 ...
             catch (Exception ex)
             {
                 MessageBox.Show($"掃描時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -1350,7 +1350,7 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.ItemsSource == null) return;
 
             if (targetChar != '\0')
-            { 
+            {
                 // 3. 核心計時重置防線：每次按鍵時先停掉舊的計時，並把新字元累加進去
                 _searchResetTimer?.Stop();
                 _searchPrefixBuffer += targetChar;
@@ -1487,6 +1487,71 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show($"啟動模擬器時發生未預期的錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        // ⭕ 【右鍵選單打開時】：動態判定目前遊戲狀態
+        private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            // 直接從 DataGrid 目前選中的遊戲來判斷
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            {
+                if (sender is ContextMenu menu)
+                {
+                    var menuItem = menu.Template.FindName("MenuToggleExecutable", menu) as MenuItem;
+                    if (menuItem == null)
+                    {
+                        foreach (var item in menu.Items)
+                        {
+                            if (item is MenuItem mi && mi.Name == "MenuToggleExecutable")
+                            {
+                                menuItem = mi;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (menuItem != null)
+                    {
+                        if (selectedRom.IsExecutable)
+                        {
+                            menuItem.Header = "❌ 標記為不可執行 (變紅)";
+                        }
+                        else
+                        {
+                            menuItem.Header = "⭕ 恢復為可執行 (還原)";
+                        }
+                    }
+                }
+            }
+        }
+
+        // ⭕ 【最純淨的右鍵切換】：只改狀態與存檔，外觀完全交給 XAML 控制，絕不留粗體病根
+        private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+
+            // 1. 反轉可執行狀態
+            selectedRom.IsExecutable = !selectedRom.IsExecutable;
+
+            // 2. 狀態列提示
+            if (!selectedRom.IsExecutable)
+                TxtStatus.Text = $"⚠️ 遊戲【{selectedRom.RomName}】已被標記為損壞/不可執行。";
+            else
+                TxtStatus.Text = $"✅ 遊戲【{selectedRom.RomName}】已重新恢復為可執行狀態。";
+
+            // 3. 🔥【通知重繪】：觸發 PropertyChanged 讓 XAML Trigger 自動抓取最新狀態
+            RomDataGrid.Items.Refresh();
+
+            // 4. 💾 精準寫入唯一的總快取大檔案
+            try
+            {
+                string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.json");
+                string json = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
+                await File.WriteAllTextAsync(cacheFilePath, json);
+            }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = $"💾 寫入 rom_cache.json 失敗: {ex.Message}";
             }
         }
     }

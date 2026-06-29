@@ -48,8 +48,30 @@
                         <Style TargetType="{x:Type ScrollViewer}">
                             <Setter Property="CanContentScroll" Value="True"/>
                         </Style>
+
+                        <Style TargetType="DataGridCell">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsExecutable}" Value="False">
+                                    <Setter Property="Foreground" Value="#D32F2F"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+
+                        <Style TargetType="DataGridRow">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsExecutable}" Value="False">
+                                    <Setter Property="Foreground" Value="#D32F2F"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
                     </DataGrid.Resources>
 
+                    <DataGrid.ContextMenu>
+                        <ContextMenu Opened="RomContextMenu_Opened">
+                            <MenuItem Name="MenuToggleExecutable" Header="標記為不可執行" Click="MenuToggleExecutable_Click"/>
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                    
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
                         <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
