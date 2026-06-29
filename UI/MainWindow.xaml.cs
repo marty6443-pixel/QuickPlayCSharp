@@ -15,6 +15,7 @@ namespace QuickPlayCSharp.UI
     {
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
+        private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
         // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
         private string _romsBackupJson = string.Empty;
         private bool _isEditingMode = false; // 紀錄目前是否為編輯狀態
@@ -352,6 +353,9 @@ namespace QuickPlayCSharp.UI
                 }
                 catch { /* 防呆放行 */ }
             }
+                // 🔥【解鎖防線】：所有開機定位全部大功告成，把鎖關掉！
+                // 從這微秒開始，玩家手動去點左邊樹狀圖，右邊才會跟著切換資料，開機時的靈異亂跳被完美物理封印！
+                _isInitializing = false;
         } // 這裡是 Window_Loaded 的結束大括號        }
 
         // 手動點擊「掃描 ROM」按鈕
@@ -391,6 +395,14 @@ namespace QuickPlayCSharp.UI
         private void UpdatePlatformTreeView()
         {
             PlatformTreeView.Items.Clear();
+
+            // 💡 請找到你後台初始化 TreeViewItem 的地方，補上這段：
+            TreeViewItem favNode = new TreeViewItem();
+            favNode.Header = "⭐ 我的最愛";
+            favNode.Tag = "FAVORITE_GAMES"; // 🎯 專屬的虛擬 Tag，用來給點擊事件辨識
+            PlatformTreeView.Items.Add(favNode); // 或者是塞在「全部遊戲」的同層級
+
+            UpdateFavoriteNodeHeader();
 
             // ⭕ 1. 建立「全部遊戲」頂層節點，並即時帶入歷史快取數量
             TreeViewItem allGamesNode = new TreeViewItem
@@ -437,41 +449,41 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.Items.Add(catNode);
             }
         }
-        // 點擊「儲存清單」按鈕
-        /*        private async void BtnSave_Click(object sender, RoutedEventArgs e)
-                {
-                    if (_allScannedRoms == null || _allScannedRoms.Count == 0)
-                    {
-                        MessageBox.Show("目前沒有任何遊戲資料可以儲存喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-
-                    try
-                    {
-                        // 實例化我們的 JSON 儲存庫大腦
-                        QuickPlayCSharp.Data.ConfigRepository repository = new QuickPlayCSharp.Data.ConfigRepository();
-
-                        // 將資料存入執行檔同目錄下的 roms_cache.json
-                        string cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
-
-                        await repository.SaveRomListAsync(cachePath, _allScannedRoms);
-
-                        MessageBox.Show($"儲存成功！已將 598 筆清單快取至本地硬碟。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"儲存失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-        */
         // 左邊 TreeView 點擊過濾事件
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
+            // 🔥【核心防線】：如果程式還在開機初始化，左邊樹狀圖不管是誰被選中，右邊格子通通不准換資料！
+            if (_isInitializing) return;
+            
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
                 string tagStr = selectedNode.Tag.ToString()!;
 
+
+                if (tagStr == "FAVORITE_GAMES")
+                {
+                    // 1. 撈出最新鮮的 2 款我的最愛遊戲
+                    var favRoms = _allScannedRoms.FindAll(r => r.IsFavorite);
+
+                    // 2. 🔥【極速重繪黑魔法】：先切斷綁定，強迫唯讀的 DataGrid 清空所有舊的虛擬化容器
+                    RomDataGrid.ItemsSource = null;
+
+                    // 3. ⚡ 利用 Dispatcher非同步將資料重新砸進去，給 WPF 的 Layout 引擎一個毫秒重新排版
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        RomDataGrid.ItemsSource = favRoms;
+
+                        // 選擇性：如果選單有資料，預設幫他選中第一款，操作更流暢
+                        if (RomDataGrid.Items.Count > 0)
+                        {
+                            RomDataGrid.SelectedIndex = 0;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+
+                    TxtStatus.Text = $"★ 目前已載入「我的最愛」歷史遊戲，共 {favRoms.Count} 款。";
+                }
                 // 1. 檢視：全部遊戲
+                
                 if (tagStr == "ALL_GAMES")
                 {
                     RomDataGrid.ItemsSource = null;
@@ -857,6 +869,9 @@ namespace QuickPlayCSharp.UI
                     {
                         firstLevelNode.IsSelected = true;
                         firstLevelNode.Focus();
+                        // 🔥【核心新增】：強迫右邊格子與左邊平台百分之百完全同步！
+                        var platformRoms = _allScannedRoms.FindAll(r => r.Platform.Equals(platformName, StringComparison.OrdinalIgnoreCase));
+                        RomDataGrid.ItemsSource = platformRoms;
                         return;
                     }
 
@@ -871,6 +886,11 @@ namespace QuickPlayCSharp.UI
                                 firstLevelNode.IsExpanded = true;
                                 secondLevelNode.IsSelected = true;
                                 secondLevelNode.Focus(); // 讓焦點回到該節點上
+
+                                // 🔥【核心新增】：強迫右邊格子與左邊平台百分之百完全同步！
+                                // 這樣就能完美打破「右邊格子卡在我的最愛」的 UI 物理衝突！
+                                var platformRoms = _allScannedRoms.FindAll(r => r.Platform.Equals(platformName, StringComparison.OrdinalIgnoreCase));
+                                RomDataGrid.ItemsSource = platformRoms;
                                 return;
                             }
                         }
@@ -1492,34 +1512,27 @@ namespace QuickPlayCSharp.UI
         // ⭕ 【右鍵選單打開時】：動態判定目前遊戲狀態
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
-            // 直接從 DataGrid 目前選中的遊戲來判斷
-            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            if (RomDataGrid.SelectedItem is GameRom selectedRom && sender is ContextMenu menu)
             {
-                if (sender is ContextMenu menu)
+                // ---- 1. 原有的不可執行判定 ----
+                var itemExec = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleExecutable") as MenuItem;
+                if (itemExec != null)
                 {
-                    var menuItem = menu.Template.FindName("MenuToggleExecutable", menu) as MenuItem;
-                    if (menuItem == null)
-                    {
-                        foreach (var item in menu.Items)
-                        {
-                            if (item is MenuItem mi && mi.Name == "MenuToggleExecutable")
-                            {
-                                menuItem = mi;
-                                break;
-                            }
-                        }
-                    }
+                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
+                }
 
-                    if (menuItem != null)
+                // ---- 2. 🌟【全新新增】：動態變更我的最愛文字 ----
+                var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
+                if (itemFav != null)
+                {
+                    // 🎯 根據目前的狀態決定右鍵選單顯示什麼
+                    if (selectedRom.IsFavorite)
                     {
-                        if (selectedRom.IsExecutable)
-                        {
-                            menuItem.Header = "❌ 標記為不可執行 (變紅)";
-                        }
-                        else
-                        {
-                            menuItem.Header = "⭕ 恢復為可執行 (還原)";
-                        }
+                        itemFav.Header = "❌ 移出我的最愛";
+                    }
+                    else
+                    {
+                        itemFav.Header = "⭐ 加入我的最愛";
                     }
                 }
             }
@@ -1552,6 +1565,77 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 TxtStatus.Text = $"💾 寫入 rom_cache.json 失敗: {ex.Message}";
+            }
+        }
+        // ⭕ 【右鍵選單打開時】：同時判定「不可執行」與「我的最愛」狀態
+
+        // ⭕ 【全新功能】：點擊加入/移出我的最愛事件
+        // ⭕ 【最愛切換完工版】：完美解決「遊戲沒有進到/移出我的最愛視圖」的死角
+        private async void MenuToggleFavorite_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+
+            // 1. 反轉最愛狀態 (True 變 False，False 變 True)
+            selectedRom.IsFavorite = !selectedRom.IsFavorite;
+
+            // 2. 狀態列提示文字
+            if (selectedRom.IsFavorite)
+                TxtStatus.Text = $"⭐ 已將遊戲【{selectedRom.RomName}】加入我的最愛！";
+            else
+                TxtStatus.Text = $"💔 已將遊戲【{selectedRom.RomName}】移出我的最愛。";
+
+            // 3. 🔥【動態視圖過濾防線】：解決點擊後視圖不更新的問題
+            if (PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
+            {
+                string currentTag = currentNode.Tag.ToString()!;
+
+                if (currentTag == "FAVORITE_GAMES")
+                {
+                    // 💡 如果目前正在「我的最愛」列表頁面操作：
+                    // 當某款遊戲被點擊「移出我的最愛」時，我們必須重新過濾一次清單丟給 ItemsSource
+                    // 這樣被移除的遊戲就會在滑鼠點完的瞬間，極其流暢地在右邊列表「瞬間消失」！
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                }
+                else
+                {
+                    // 如果是在一般平台或全部遊戲頁面操作，單純叫 DataGrid 重新渲染該行即可
+                    RomDataGrid.Items.Refresh();
+                }
+            }
+            else
+            {
+                RomDataGrid.Items.Refresh();
+            }
+
+            // 4. 💾【大路徑閉環】：100% 寫入唯一的總快取，確保重新轉生開機後最愛狀態不遺失
+            try
+            {
+                string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.json");
+                string json = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
+                await File.WriteAllTextAsync(cacheFilePath, json);
+            }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = $"💾 寫入最愛快取失敗: {ex.Message}";
+            }
+            // 🔥【核心新增】：點擊右鍵變更狀態的當下，立刻重新整理樹狀圖括號內的數量！
+            UpdateFavoriteNodeHeader();
+        }
+        // ⭕【全新功能】：動態計算並更新「我的最愛」樹狀節點的數量顯示
+        private void UpdateFavoriteNodeHeader()
+        {
+            // 1. 計算目前總庫中 IsFavorite 為 true 的遊戲數量
+            int favCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+
+            // 2. 在左側樹狀圖的所有第一層項目中，挖出我們設定的我的最愛節點
+            foreach (var item in PlatformTreeView.Items)
+            {
+                if (item is TreeViewItem node && node.Tag?.ToString() == "FAVORITE_GAMES")
+                {
+                    // 🎯 精準變更 Header 文字，完美對齊其他平台的 (數量) 格式！
+                    node.Header = $"⭐ 我的最愛 ({favCount})";
+                    break;
+                }
             }
         }
     }

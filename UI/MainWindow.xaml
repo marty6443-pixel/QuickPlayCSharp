@@ -69,6 +69,7 @@
                     <DataGrid.ContextMenu>
                         <ContextMenu Opened="RomContextMenu_Opened">
                             <MenuItem Name="MenuToggleExecutable" Header="標記為不可執行" Click="MenuToggleExecutable_Click"/>
+                            <MenuItem Name="MenuToggleFavorite" Header="加入我的最愛" Click="MenuToggleFavorite_Click"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     
