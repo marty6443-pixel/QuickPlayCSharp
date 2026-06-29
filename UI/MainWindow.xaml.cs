@@ -317,7 +317,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
-
+            //_lastSelectedRomPathFile
             // ==================================================
             // 🔥【超神開機防線】：無縫黏回最後選擇的「分類」與「遊戲」
             // ==================================================
@@ -325,37 +325,67 @@ namespace QuickPlayCSharp.UI
             {
                 try
                 {
-                    string savedRomPath = File.ReadAllText(_lastSelectedRomPathFile);
-                    if (!string.IsNullOrEmpty(savedRomPath))
+                    string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                    if (lines.Length > 0 && !string.IsNullOrEmpty(lines[0].Trim()))
                     {
-                        // 1. 從我們 5000 多條總庫中，撈出這款歷史遊戲的完整實體
+                        string savedRomPath = lines[0].Trim();
+                        string savedTag = lines.Length > 1 ? lines[1].Trim() : "";
+
                         GameRom? targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
 
-                        if (targetRom != null && !string.IsNullOrEmpty(targetRom.Platform))
+                        if (targetRom != null)
                         {
-                            // 2. ⚡【關鍵左轉】：如果這不是全視窗轉生(也就是剛開機 _savedTargetTag 為空)
-                            // 我們主動根據這款遊戲的 Platform 屬性，去強迫左邊樹狀圖跳到對應平台！
-                            if (string.IsNullOrEmpty(_savedTargetTag))
+                            // 1. 🔥【先斬後奏】：不管三七二十一，先讓右邊格子把正確的資料源裝載進去！
+                            if (savedTag == "FAVORITE_GAMES")
                             {
-                                // 呼叫你程式碼中原有的 ReSelectPlatformNode 方法，讓左邊樹狀圖自動高亮展開該平台
-                                ReSelectPlatformNode(targetRom.Platform);
+                                RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
                             }
-                        }
+                            else if (!string.IsNullOrEmpty(targetRom.Platform))
+                            {
+                                RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(targetRom.Platform, StringComparison.OrdinalIgnoreCase));
+                            }
 
-                        // 3. 💡 延遲一個微秒，確保左邊切換平台導致的 DataGrid 重新綁定完成後，發動右邊精準定位與焦點鎖死
-                        // ⭕ 修正後的正確寫法：改用現代化 InvokeAsync，完美契合 Task 異步追蹤
-                        // 這能 100% 讓 CS4014 警告徹底從編譯清單中消失！
-                        await this.Dispatcher.InvokeAsync(async () =>
-                        {
-                            await FocusAndScrollToRom(savedRomPath);
-                        }, System.Windows.Threading.DispatcherPriority.Background);
+                            // 2. 🔓【提前解鎖】：在調整樹狀圖視覺之前，先把初始化鎖關掉！
+                            _isInitializing = false;
+
+                            // 3. ⚡【非同步就位】：利用 Background 最低優先權，等新視窗 UI 全部出生完畢後，再讓左邊樹狀圖和滾輪選取「各就各位」！
+                            await this.Dispatcher.InvokeAsync(async () =>
+                            {
+                                if (savedTag == "FAVORITE_GAMES")
+                                {
+                                    // 讓左邊視覺切到我的最愛
+                                    foreach (var item in PlatformTreeView.Items)
+                                    {
+                                        if (item is TreeViewItem node && node.Tag?.ToString() == "FAVORITE_GAMES")
+                                        {
+                                            node.IsSelected = true;
+                                            node.Focus();
+                                            break;
+                                        }
+                                    }
+                                }
+                                else if (!string.IsNullOrEmpty(targetRom.Platform))
+                                {
+                                    // 讓左邊視覺切到原本平台
+                                    ReSelectPlatformNode(targetRom.Platform);
+                                }
+
+                                // 讓右邊格子強制聚焦、並完美捲動選中該遊戲，澈底破除反灰！
+                                RomDataGrid.Focus();
+                                await FocusAndScrollToRom(savedRomPath);
+
+                            }, System.Windows.Threading.DispatcherPriority.Background);
+                        }
                     }
                 }
-                catch { /* 防呆放行 */ }
+                catch { /* 防呆 */ }
+                finally
+                {
+                    // 確保萬一沒進 if 也能安全解鎖
+                    _isInitializing = false;
+                }
             }
-                // 🔥【解鎖防線】：所有開機定位全部大功告成，把鎖關掉！
-                // 從這微秒開始，玩家手動去點左邊樹狀圖，右邊才會跟著切換資料，開機時的靈異亂跳被完美物理封印！
-                _isInitializing = false;
+            _isInitializing = false;
         } // 這裡是 Window_Loaded 的結束大括號        }
 
         // 手動點擊「掃描 ROM」按鈕
@@ -1232,16 +1262,32 @@ namespace QuickPlayCSharp.UI
                     if (result != MessageBoxResult.Yes) return;
                 }
 
-                TxtStatus.Text = "⚡ 正在發動全視窗物理重載，清理 WPF 快取殘影...";
-
-                // ⭕ 撈出當前選取的 Tag 密碼
+                // 1. 🎯【全區唯一提取】：挖出當前左邊是選中誰 (例如 FAVORITE_GAMES)
                 string currentTag = "ALL_GAMES";
-                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                foreach (var item in PlatformTreeView.Items)
                 {
-                    currentTag = selectedNode.Tag.ToString()!;
+                    if (item is TreeViewItem node && node.IsSelected)
+                    {
+                        currentTag = node.Tag?.ToString() ?? "ALL_GAMES";
+                        break;
+                    }
                 }
 
-                // 🔥【密碼轉生】
+                // 2. 🎯【強制寫檔防線】：轉生前強迫把最新的狀態直接烙印進 txt 檔案
+                if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                {
+                    try
+                    {
+                        string historyContent = $"{selectedRom.RomPath}\n{currentTag}";
+                        string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
+                        File.WriteAllText(lastRomFile, historyContent);
+                    }
+                    catch { /* 防呆 */ }
+                }
+
+                TxtStatus.Text = "⚡ 正在發動全視窗物理重載，清理 WPF 快取殘影...";
+
+                // 3. 🔥【物理重載轉生】
                 MainWindow freshWindow = new MainWindow(currentTag);
                 Application.Current.MainWindow = freshWindow;
                 freshWindow.Show();
@@ -1255,11 +1301,26 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.RomPath))
             {
-                try
-                {
-                    // 將最後選取的遊戲實體路徑寫入 txt，做為永恆記憶指標
-                    File.WriteAllText(_lastSelectedRomPathFile, selectedRom.RomPath);
-                }
+try
+    {
+        string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+        if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+
+        // 🎯 抓出目前左側樹狀圖真正選中的節點 Tag (例如 PLAT_nes 或者是 FAVORITE_GAMES)
+        string currentTag = "ALL_GAMES"; // 預設值
+        if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+        {
+            currentTag = selectedNode.Tag.ToString()!;
+        }
+
+        // 🌟 🔥【核心修正】：寫入兩行資料！
+        // 第一行：ROM 物理路徑
+        // 第二行：當時選取的視圖標籤 (Tag)
+        string historyContent = $"{selectedRom.RomPath}\n{currentTag}";
+
+                    string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
+                    File.WriteAllText(lastRomFile, historyContent);
+    }
                 catch { /* 安全放行，避免頻繁點擊造成檔案暫時鎖定報錯 */ }
             }
         }
