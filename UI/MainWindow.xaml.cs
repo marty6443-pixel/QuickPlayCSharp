@@ -638,14 +638,28 @@ namespace QuickPlayCSharp.UI
 
                 if (_isEditingMode)
                 {
-                    if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                    // 💡【核心修正一】：改用 SelectedItems 抓出所有被選取的遊戲清單
+                    if (RomDataGrid.SelectedItems != null && RomDataGrid.SelectedItems.Count > 0)
                     {
-                        // 1. 🔥 強行攔截 WPF 預設功能，改由我們接管
                         e.Handled = true;
 
+                        // 轉型為 List<GameRom> 方便後面處理
+                        var selectedRoms = new List<GameRom>();
+                        foreach (var item in RomDataGrid.SelectedItems)
+                        {
+                            if (item is GameRom rom) selectedRoms.Add(rom);
+                        }
+
+                        if (selectedRoms.Count == 0) return;
+
+                        // 提示訊息根據數量動態調整
+                        string msg = selectedRoms.Count == 1
+                            ? $"確定要將遊戲【{selectedRoms[0].RomName}】自目前的顯示清單中移除嗎？"
+                            : $"確定要將選中的【{selectedRoms.Count}】款遊戲自目前的顯示清單中整批移除嗎？";
+
                         MessageBoxResult result = MessageBox.Show(
-                            $"確定要將遊戲【{selectedRom.RomName}】自目前的顯示清單中移除嗎？\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
-                            "移除遊戲確認",
+                            msg + "\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
+                            "移除多筆遊戲確認",
                             MessageBoxButton.YesNo,
                             MessageBoxImage.Question);
 
@@ -656,8 +670,6 @@ namespace QuickPlayCSharp.UI
                                 RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
                                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
 
-                                string targetPathStr = selectedRom.RomPath;
-
                                 // 抓出目前左側樹狀圖真正選中的節點 Tag
                                 string currentTag = "ALL_GAMES";
                                 if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
@@ -665,22 +677,34 @@ namespace QuickPlayCSharp.UI
                                     currentTag = selectedNode.Tag.ToString()!;
                                 }
 
-                                // 💡【核心關鍵】：在畫面刪除前，先找出畫面上「下一行或上一行」要繼承焦點的替補遊戲
-                                GameRom? nextTargetRom = null;
-                                int currentIndex = RomDataGrid.SelectedIndex;
-                                if (RomDataGrid.Items.Count > 1)
+                                // 💡【核心修正二】：精準計算整批刪除後的「單一遞補遊戲」
+                                // 邏輯：找出目前被選中項目中，索引值（Index）最大跟最小的邊界
+                                int minSelectedIndex = RomDataGrid.Items.Count;
+                                int maxSelectedIndex = -1;
+                                foreach (var rom in selectedRoms)
                                 {
-                                    if (currentIndex < RomDataGrid.Items.Count - 1)
-                                        nextTargetRom = RomDataGrid.Items[currentIndex + 1] as GameRom; // 抓下一款
-                                    else if (currentIndex > 0)
-                                        nextTargetRom = RomDataGrid.Items[currentIndex - 1] as GameRom; // 下一行沒了，抓上一款
+                                    int idx = RomDataGrid.Items.IndexOf(rom);
+                                    if (idx < minSelectedIndex) minSelectedIndex = idx;
+                                    if (idx > maxSelectedIndex) maxSelectedIndex = idx;
                                 }
 
-                                // A. 從全域記憶體總庫中真正除名抹除（此時總庫已扣除，但硬碟 json 完好如初）
-                                _allScannedRoms.RemoveAll(rom => rom.RomPath == targetPathStr);
+                                GameRom? nextTargetRom = null;
+                                // 優先嘗試抓整批刪除列的「下一行」
+                                if (maxSelectedIndex < RomDataGrid.Items.Count - 1)
+                                {
+                                    nextTargetRom = RomDataGrid.Items[maxSelectedIndex + 1] as GameRom;
+                                }
+                                // 如果下一行到頂了（刪到最後一筆），就嘗試抓整批刪除列的「上一行」
+                                else if (minSelectedIndex > 0)
+                                {
+                                    nextTargetRom = RomDataGrid.Items[minSelectedIndex - 1] as GameRom;
+                                }
+
+                                // A. 建立選中遊戲的路徑雜湊表（Hash），大幅提升 RemoveAll 比對抹除的效能
+                                var targetPaths = new HashSet<string>(selectedRoms.Select(r => r.RomPath));
+                                _allScannedRoms.RemoveAll(rom => targetPaths.Contains(rom.RomPath));
 
                                 // B. 🔥【強制全新指派分流】：強迫 DataGrid 根據扣除後的總庫重新 FindAll 一次
-                                // 這樣能直接摧毀 WPF DataGrid 的編輯列緩衝，畫面上的遊戲保證免按 F5 當場蒸發！
                                 if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
                                 else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = _allScannedRoms;
                                 else if (currentTag.StartsWith("CAT_"))
@@ -695,15 +719,15 @@ namespace QuickPlayCSharp.UI
                                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
                                 }
 
-                                // C. 🎯【游標自動遞補與歷史寫入】
+                                // C. 🎯【整批游標自動遞補與覆寫歷史紀錄】
                                 string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
                                 if (nextTargetRom != null)
                                 {
-                                    // 讓畫面的選取游標自動跳到替補遊戲上
+                                    // 讓畫面的選取游標自動跳到完美的替補遊戲上
                                     RomDataGrid.SelectedItem = nextTargetRom;
                                     RomDataGrid.ScrollIntoView(nextTargetRom);
 
-                                    // 🔥 直接將替補遊戲的最新座標寫入歷史檔案，供後續 F5 轉生認親！
+                                    // 直接將替補遊戲的最新座標寫入歷史檔案，供後續 F5 轉生或放棄反悔認親！
                                     string historyContent = $"{nextTargetRom.RomPath}\n{currentTag}";
                                     File.WriteAllText(lastRomFile, historyContent);
                                 }
@@ -718,7 +742,11 @@ namespace QuickPlayCSharp.UI
                                 UpdatePlatformTreeView();
                                 ApplyDefaultSort();
 
-                                TxtStatus.Text = $"❌ 【暫存修改】已將遊戲【{selectedRom.RomName}】移出清單。您可以按「資料鎖定」儲存，或按「放棄修改」還原！";
+                                string successMsg = selectedRoms.Count == 1
+                                    ? $"❌ 【暫存修改】已將遊戲【{selectedRoms[0].RomName}】移出清單。"
+                                    : $"❌ 【暫存修改】已將【{selectedRoms.Count}】款遊戲整批移出清單。";
+
+                                TxtStatus.Text = $"{successMsg}您可以按「資料鎖定」儲存，或按「放棄修改」還原！";
                             }
                             catch (Exception ex)
                             {
@@ -728,7 +756,7 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
-                        TxtStatus.Text = "⚠️ 請先在右邊遊戲格子中選取一款要移除的遊戲。";
+                        TxtStatus.Text = "⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。";
                     }
                 }
                 else
