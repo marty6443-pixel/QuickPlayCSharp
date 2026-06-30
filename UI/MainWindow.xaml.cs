@@ -1864,5 +1864,118 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        /// <summary>
+        /// 🎯【智慧分流清除】：不需要在資料編輯模式下，一鍵物理清空「當前所在分類」的遊戲，並直接寫入硬碟
+        /// </summary>
+        private void BtnClearList_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 偵測目前左側樹狀圖到底選在哪個分類
+            string currentTag = "ALL_GAMES";
+            string platformDisplayName = "【全部遊戲】";
+
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            {
+                currentTag = selectedNode.Tag.ToString()!;
+                // 抓取節點畫面的文字（例如 "Nintendo Entertainment System (15)"），並切出乾淨的名稱
+                string headerStr = selectedNode.Header?.ToString() ?? "";
+                if (headerStr.Contains(" ("))
+                {
+                    platformDisplayName = "【" + headerStr.Substring(0, headerStr.LastIndexOf(" (")) + "】";
+                }
+                else
+                {
+                    platformDisplayName = $"【{headerStr}】";
+                }
+            }
+
+            // 2. 彈出客製化的分流確認 MessageBox
+            MessageBoxResult result = MessageBox.Show(
+                $"⚠️【嚴重警告】確定要清空目前在 {platformDisplayName} 分類下的所有遊戲快取嗎？\n\n這會直接將變動寫入硬碟，該分類的遊戲將會歸零！\n(注意：此動作不會刪除您硬碟裡的實體遊戲 ROM 檔案。)",
+                "分流清除列表確認",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    // 3. 中斷 DataGrid 任何可能殘留的編輯狀態
+                    RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
+                    RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+
+                    // 4. 🔥【核心分流抹除邏輯】：根據當前的標籤，從全域總庫中把符合該分類的遊戲「物理超渡」
+                    if (currentTag == "FAVORITE_GAMES")
+                    {
+                        // 清空我的最愛：把所有 IsFavorite 改為 false，或者直接剔除
+                        _allScannedRoms.RemoveAll(r => r.IsFavorite);
+                    }
+                    else if (currentTag == "ALL_GAMES")
+                    {
+                        // 清空全部遊戲
+                        _allScannedRoms.Clear();
+                    }
+                    else if (currentTag.StartsWith("CAT_"))
+                    {
+                        // 清空整個大類別（例如家用主機、掌風主機）
+                        string currentCategory = currentTag.Replace("CAT_", "");
+                        var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
+                        _allScannedRoms.RemoveAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                    }
+                    else if (currentTag.StartsWith("PLAT_"))
+                    {
+                        // 精準清空單一子平台（例如只清空 MSX 或 NES）
+                        string purePlatName = currentTag.Replace("PLAT_", "");
+                        _allScannedRoms.RemoveAll(rom => rom.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    // 5. 💾【物理即時寫檔】：將已經剔除該分類遊戲的最新總庫，強制壓進硬碟 json
+                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!System.IO.Directory.Exists(datsFolder))
+                    {
+                        System.IO.Directory.CreateDirectory(datsFolder);
+                    }
+                    string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+
+                    var options = new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true,
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                    };
+                    string updatedJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                    System.IO.File.WriteAllText(cachePath, updatedJson);
+
+                    // 6. 🔥【畫面即時蒸發】：讓當前 DataGrid 的 ItemsSource 重新 FindAll 一次，畫面當場歸零變空！
+                    if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = null;
+                    else if (currentTag.StartsWith("CAT_"))
+                    {
+                        string currentCategory = currentTag.Replace("CAT_", "");
+                        var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
+                        RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                    }
+                    else if (currentTag.StartsWith("PLAT_"))
+                    {
+                        string purePlatName = currentTag.Replace("PLAT_", "");
+                        RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    // 7. 🎯【即時動態刷新樹狀圖數量】：讓左側樹狀圖對應平台的括號數字即時刷新（歸零）
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.Items.Refresh();
+                    UpdatePlatformTreeView();
+                    ApplyDefaultSort();
+
+                    // 8. 同步更新編輯暫存
+                    _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+
+                    TxtStatus.Text = $"🗑️ 已成功物理清空 {platformDisplayName} 分類下的所有遊戲歷史快取！";
+                    MessageBox.Show($"{platformDisplayName} 列表快取已成功清除完畢！", "分流清除成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"分流清除列表時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
     }
 }

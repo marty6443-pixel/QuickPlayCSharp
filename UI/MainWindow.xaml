@@ -19,10 +19,8 @@
             <!--<Button x:Name="BtnSave" Content=" 儲存清單 " Margin="0,0,10,0" Padding="8,4" Click="BtnSave_Click"/>-->
             <Button x:Name="BtnToggleEdit" Content=" 🔒 資料編輯 " Margin="0,0,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
             <Button x:Name="BtnCancelEdit" Content=" 🔄 放棄修改 " Margin="0,0,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
-            <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲"  Margin="0,0,10,0" Padding="8,4" Click="BtnLaunchGame_Click" 
-        Background="#E1F5FE" 
-        BorderBrush="#0288D1" 
-        FontWeight="Bold"/>
+            <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲"  Margin="0,0,10,0" Padding="8,4" Click="BtnLaunchGame_Click"/>
+            <Button x:Name="BtnClearList" Content="🗑️ 清除列表"  Margin="0,0,10,0" Padding="8,4" Click="BtnClearList_Click"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="10,0,10,10">
