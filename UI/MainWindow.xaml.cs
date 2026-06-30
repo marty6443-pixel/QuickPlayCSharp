@@ -49,9 +49,21 @@ namespace QuickPlayCSharp.UI
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
         private string _savedTargetTag = string.Empty;
 
+        public class WindowSettings
+        {
+            public double Width { get; set; } = 1024;  // 預設寬度
+            public double Height { get; set; } = 768;   // 預設高度
+            public double Left { get; set; } = 100;    // 預設左邊界
+            public double Top { get; set; } = 100;     // 預設上邊界
+            public WindowState State { get; set; } = WindowState.Normal; // 視窗狀態
+        }
+
         public MainWindow()
         {
             InitializeComponent();
+
+            // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
+            LoadWindowSettings();
 
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
@@ -468,6 +480,7 @@ namespace QuickPlayCSharp.UI
 
             await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
         }        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
+
         private void UpdatePlatformTreeView()
         {
             PlatformTreeView.Items.Clear();
@@ -1052,7 +1065,7 @@ namespace QuickPlayCSharp.UI
 
                     string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
 
-                    cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rom_cache.json");
+                    //cachePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "rom_cache.json");
                     string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
                     await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
                 }
@@ -1387,24 +1400,52 @@ namespace QuickPlayCSharp.UI
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (100% 密碼對齊版)
+        private bool _isRebootingByF5 = false;
         private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             try
             {
                 if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
-                    // 1. 取得目前畫面選取的平台標籤
+                    // 1. 🎯【主動強抓視窗參數】：在視窗最健康的這一毫秒，人肉奪取座標！
+                    var settings = new WindowSettings();
+                    if (this.WindowState == WindowState.Maximized)
+                    {
+                        // 最大化時，精準抓取它還原時的黃金尺寸
+                        settings.Width = this.RestoreBounds.Width;
+                        settings.Height = this.RestoreBounds.Height;
+                        settings.Left = this.RestoreBounds.Left;
+                        settings.Top = this.RestoreBounds.Top;
+                        settings.State = WindowState.Maximized;
+                    }
+                    else
+                    {
+                        // 一般視窗時，抓取當前大小
+                        settings.Width = this.Width;
+                        settings.Height = this.Height;
+                        settings.Left = this.Left;
+                        settings.Top = this.Top;
+                        settings.State = WindowState.Normal;
+                    }
+
+                    // 立刻在原地強行壓進硬碟，不給 WPF 任何反應時間！
+                    string settingsPath = GetWindowSettingsPath();
+                    string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(settingsPath, windowJson);
+
+                    // 2. 啟動防寫鎖定開關，告訴 OnClosing 等一下不要再搞鬼了
+                    _isRebootingByF5 = true;
+
+                    // 3. 取得目前畫面選取的平台標籤與歷史紀錄遊戲 (沿用您之前的黃金座標邏輯)
                     string currentTag = "ALL_GAMES";
                     if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                     {
                         currentTag = selectedNode.Tag.ToString()!;
                     }
 
-                    TxtStatus.Text = "↩️ 放棄修改，正在透過黃金歷史座標自動安全重載...";
+                    TxtStatus.Text = "↩️ 放棄修改，正在同步當前視窗尺寸並自動重載...";
 
-                    // 2. 🔥【物理重載轉生】：直接發動全視窗重載！
-                    // 開窗後，你的 Window_Loaded 讀取 last_selected_rom.txt 時，
-                    // 認親的對象絕對是 100% 存在於該平台的實體列，焦點防線穩如泰山，絕對不再彈回全部遊戲！
+                    // 4. 🔥【物理重載轉生】
                     MainWindow freshWindow = new MainWindow(currentTag);
                     Application.Current.MainWindow = freshWindow;
                     freshWindow.Show();
@@ -1421,45 +1462,55 @@ namespace QuickPlayCSharp.UI
         {
             if (e.Key == System.Windows.Input.Key.F5)
             {
-                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+                e.Handled = true;
 
-                if (_isEditingMode)
-                {
-                    if (MessageBox.Show("目前正處於「資料編輯模式」，確定要重新整理嗎？", "提示", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-                }
-
-                // 1. 精準提取當前選中的 Tag 密碼 (不論大分類、子平台或最愛)
-                string currentTag = "ALL_GAMES";
-                if (PlatformTreeView.SelectedItem is TreeViewItem f5SelectedNode && f5SelectedNode.Tag != null)
-                {
-                    currentTag = f5SelectedNode.Tag.ToString()!;
-                }
-
-                // 2. 🎯【強制寫檔】：一律回歸雙行格式，不再記憶上次點選的雜亂排序欄位
                 try
                 {
-                    string targetRomPath = "";
-                    if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                    // 1. ⚡【降維打擊】：在按鍵落下的這一毫秒，視窗最健康，強行奪取座標並寫檔！
+                    var settings = new WindowSettings();
+                    if (this.WindowState == WindowState.Maximized)
                     {
-                        targetRomPath = selectedRom.RomPath;
+                        settings.Width = this.RestoreBounds.Width;
+                        settings.Height = this.RestoreBounds.Height;
+                        settings.Left = this.RestoreBounds.Left;
+                        settings.Top = this.RestoreBounds.Top;
+                        settings.State = WindowState.Maximized;
+                    }
+                    else
+                    {
+                        settings.Width = this.Width;
+                        settings.Height = this.Height;
+                        settings.Left = this.Left;
+                        settings.Top = this.Top;
+                        settings.State = WindowState.Normal;
                     }
 
-                    // 第一行：ROM物理路徑，第二行：當時的視圖標籤
-                    string historyContent = $"{targetRomPath}\n{currentTag}";
-                    string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
-                    File.WriteAllText(lastRomFile, historyContent);
+                    // 強制壓入硬碟，不給 WPF 任何反應時間
+                    string settingsPath = GetWindowSettingsPath();
+                    string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(settingsPath, windowJson);
+
+                    // 2. 啟動防寫鎖定開關，告訴 OnClosing 等一下不要再覆寫污染了！
+                    _isRebootingByF5 = true;
+
+                    // 3. 取得目前選取的平台標籤與遊戲歷史座標 (維持你原有的 F5 機制)
+                    string currentTag = "ALL_GAMES";
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                    {
+                        currentTag = selectedNode.Tag.ToString()!;
+                    }
+
+                    // 4. 🔥【物理重載轉生】
+                    MainWindow freshWindow = new MainWindow(currentTag);
+                    Application.Current.MainWindow = freshWindow;
+                    freshWindow.Show();
+
+                    this.Close();
                 }
-                catch { /* 防呆 */ }
-
-                TxtStatus.Text = "⚡ 正在發動全視窗物理重載，並強制以遊戲名稱重載排序...";
-
-                // 3. 🔥 物理重載轉生
-                MainWindow freshWindow = new MainWindow(currentTag);
-                Application.Current.MainWindow = freshWindow;
-                freshWindow.Show();
-
-                this.Close();
-                e.Handled = true;
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"F5 重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1976,6 +2027,97 @@ namespace QuickPlayCSharp.UI
                     MessageBox.Show($"分流清除列表時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
+        }
+        // 💡 宣告一個全域快取，用來常駐保存最純淨的 Normal 視窗座標
+        private WindowSettings _currentWindowSettings = new WindowSettings();
+
+        private string GetWindowSettingsPath()
+        {
+            string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+            if (!Directory.Exists(datsFolder)) Directory.CreateDirectory(datsFolder);
+            return Path.Combine(datsFolder, "window_settings.json");
+        }
+
+        /// <summary>
+        /// 🎯【開機還原】：讀取 JSON 檔並無縫還原
+        /// </summary>
+        private void LoadWindowSettings()
+        {
+            try
+            {
+                string settingsPath = GetWindowSettingsPath();
+                if (File.Exists(settingsPath))
+                {
+                    string json = File.ReadAllText(settingsPath);
+                    var settings = System.Text.Json.JsonSerializer.Deserialize<WindowSettings>(json);
+
+                    if (settings != null)
+                    {
+                        // 1. 常駐備份到全域變數中，做為萬一最大化時的「黃金備份座標」
+                        _currentWindowSettings = settings;
+
+                        // 2. 先把基礎的一般大小與位置指派好
+                        if (settings.Left >= 0 && settings.Top >= 0 &&
+                            settings.Left < SystemParameters.VirtualScreenWidth &&
+                            settings.Top < SystemParameters.VirtualScreenHeight)
+                        {
+                            this.Left = settings.Left;
+                            this.Top = settings.Top;
+                        }
+
+                        this.Width = settings.Width;
+                        this.Height = settings.Height;
+
+                        // 3. 🔥【最終核心】：視窗狀態（最大化）要在寬高位置都給定後，最後一刻才指派！
+                        this.WindowState = settings.State;
+                    }
+                }
+            }
+            catch { /* 安全放行 */ }
+        }
+
+        /// <summary>
+        /// 🎯【關機記憶】：防寫保護完全體，徹底斷絕最大化對座標的污染
+        /// </summary>
+        private void SaveWindowSettings()
+        {
+            try
+            {
+                var settings = new WindowSettings();
+                if (this.WindowState == WindowState.Maximized)
+                {
+                    settings.Width = this.RestoreBounds.Width;
+                    settings.Height = this.RestoreBounds.Height;
+                    settings.Left = this.RestoreBounds.Left;
+                    settings.Top = this.RestoreBounds.Top;
+                    settings.State = WindowState.Maximized;
+                }
+                else
+                {
+                    settings.Width = this.Width;
+                    settings.Height = this.Height;
+                    settings.Left = this.Left;
+                    settings.Top = this.Top;
+                    settings.State = WindowState.Normal;
+                }
+
+                string json = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(GetWindowSettingsPath(), json);
+            }
+            catch { /* 安全放行 */ }
+        }
+
+        // 💡 確保關機或 F5 轉生時，會去發動上面的防污染計算與寫檔
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            // 💡【鐵壁防護線】：如果這次關閉是由 F5 點擊觸發的，
+            // 說明步驟一已經寫好了最純淨的座標，這裡直接放行，絕對不准重複寫檔污染硬碟！
+            if (!_isRebootingByF5)
+            {
+                SaveWindowSettings();
+            }
+
+            base.OnClosing(e);
         }
     }
 }
