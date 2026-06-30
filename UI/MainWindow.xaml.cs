@@ -631,6 +631,112 @@ namespace QuickPlayCSharp.UI
         }
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            if (e.Key == System.Windows.Input.Key.Delete)
+            {
+                // 防呆：如果目前使用者正在 TextBox 編輯欄位裡打字，按 Delete 是要刪字，絕對不能誤刪遊戲！
+                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
+                if (_isEditingMode)
+                {
+                    if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                    {
+                        // 1. 🔥 強行攔截 WPF 預設功能，改由我們接管
+                        e.Handled = true;
+
+                        MessageBoxResult result = MessageBox.Show(
+                            $"確定要將遊戲【{selectedRom.RomName}】自目前的顯示清單中移除嗎？\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
+                            "移除遊戲確認",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
+
+                        if (result == MessageBoxResult.Yes)
+                        {
+                            try
+                            {
+                                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
+                                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+
+                                string targetPathStr = selectedRom.RomPath;
+
+                                // 抓出目前左側樹狀圖真正選中的節點 Tag
+                                string currentTag = "ALL_GAMES";
+                                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                                {
+                                    currentTag = selectedNode.Tag.ToString()!;
+                                }
+
+                                // 💡【核心關鍵】：在畫面刪除前，先找出畫面上「下一行或上一行」要繼承焦點的替補遊戲
+                                GameRom? nextTargetRom = null;
+                                int currentIndex = RomDataGrid.SelectedIndex;
+                                if (RomDataGrid.Items.Count > 1)
+                                {
+                                    if (currentIndex < RomDataGrid.Items.Count - 1)
+                                        nextTargetRom = RomDataGrid.Items[currentIndex + 1] as GameRom; // 抓下一款
+                                    else if (currentIndex > 0)
+                                        nextTargetRom = RomDataGrid.Items[currentIndex - 1] as GameRom; // 下一行沒了，抓上一款
+                                }
+
+                                // A. 從全域記憶體總庫中真正除名抹除（此時總庫已扣除，但硬碟 json 完好如初）
+                                _allScannedRoms.RemoveAll(rom => rom.RomPath == targetPathStr);
+
+                                // B. 🔥【強制全新指派分流】：強迫 DataGrid 根據扣除後的總庫重新 FindAll 一次
+                                // 這樣能直接摧毀 WPF DataGrid 的編輯列緩衝，畫面上的遊戲保證免按 F5 當場蒸發！
+                                if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                                else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = _allScannedRoms;
+                                else if (currentTag.StartsWith("CAT_"))
+                                {
+                                    string currentCategory = currentTag.Replace("CAT_", "");
+                                    var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
+                                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                                }
+                                else if (currentTag.StartsWith("PLAT_"))
+                                {
+                                    string purePlatName = currentTag.Replace("PLAT_", "");
+                                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                                }
+
+                                // C. 🎯【游標自動遞補與歷史寫入】
+                                string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
+                                if (nextTargetRom != null)
+                                {
+                                    // 讓畫面的選取游標自動跳到替補遊戲上
+                                    RomDataGrid.SelectedItem = nextTargetRom;
+                                    RomDataGrid.ScrollIntoView(nextTargetRom);
+
+                                    // 🔥 直接將替補遊戲的最新座標寫入歷史檔案，供後續 F5 轉生認親！
+                                    string historyContent = $"{nextTargetRom.RomPath}\n{currentTag}";
+                                    File.WriteAllText(lastRomFile, historyContent);
+                                }
+                                else
+                                {
+                                    // 沒替補代表該平台被刪光了，傳空路徑
+                                    RomDataGrid.SelectedItem = null;
+                                    File.WriteAllText(lastRomFile, $"\n{currentTag}");
+                                }
+
+                                RomDataGrid.Items.Refresh();
+                                UpdatePlatformTreeView();
+                                ApplyDefaultSort();
+
+                                TxtStatus.Text = $"❌ 【暫存修改】已將遊戲【{selectedRom.RomName}】移出清單。您可以按「資料鎖定」儲存，或按「放棄修改」還原！";
+                            }
+                            catch (Exception ex)
+                            {
+                                MessageBox.Show($"移除遊戲時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        TxtStatus.Text = "⚠️ 請先在右邊遊戲格子中選取一款要移除的遊戲。";
+                    }
+                }
+                else
+                {
+                    e.Handled = true;
+                    TxtStatus.Text = "🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。";
+                }
+            }
             if (e.Key == System.Windows.Input.Key.Enter)
             {
                 // 🔥【防呆核心一】：如果目前處於「資料編輯模式」，Enter 鍵回歸原本 WPF 結束儲存格編輯的用途，不准開玩遊戲！
@@ -1253,67 +1359,36 @@ namespace QuickPlayCSharp.UI
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (100% 密碼對齊版)
-        private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
+        private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult result = MessageBox.Show(
-                "您確定要「清空當前修改」並還原到本次編輯前的原始狀態嗎？\n(這會將您剛剛改到一半的所有文字與勾選全部倒回喔！)",
-                "放棄修改確認",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result == MessageBoxResult.Yes)
+            try
             {
-                try
+                if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
-                    if (!string.IsNullOrEmpty(_romsBackupJson))
+                    // 1. 取得目前畫面選取的平台標籤
+                    string currentTag = "ALL_GAMES";
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                     {
-                        // 1. 將備份的原始乾淨 JSON 還原回記憶體清單物件
-                        var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson);
-                        if (restoredRoms != null)
-                        {
-                            _allScannedRoms = restoredRoms;
-
-                            // 2. 核心對齊：重新還原模擬器的實體物件連結
-                            foreach (var rom in _allScannedRoms)
-                            {
-                                var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
-                                if (platConfig != null && platConfig.Emulators.Count > 0)
-                                {
-                                    var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
-                                    rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
-                                }
-                            }
-
-                            // 3. 把記憶體還原後的乾淨清單，立刻同步強制寫入硬碟
-                            await SaveRomCacheToDiskAsync();
-
-                            _isEditingMode = false;
-
-                            // ⭕ 4. 【關鍵校準】：預設值改成與你樹狀圖一模一樣的 "ALL_GAMES"
-                            string currentTag = "ALL_GAMES";
-                            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                            {
-                                currentTag = selectedNode.Tag.ToString()!;
-                            }
-
-                            // 🔥【密碼轉生】：帶上正解 Tag 密碼建立全新視窗
-                            MainWindow freshWindow = new MainWindow(currentTag);
-                            Application.Current.MainWindow = freshWindow;
-                            freshWindow.Show();
-
-                            this.Close();
-                            return;
-                        }
+                        currentTag = selectedNode.Tag.ToString()!;
                     }
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"還原資料時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                    TxtStatus.Text = "↩️ 放棄修改，正在透過黃金歷史座標自動安全重載...";
+
+                    // 2. 🔥【物理重載轉生】：直接發動全視窗重載！
+                    // 開窗後，你的 Window_Loaded 讀取 last_selected_rom.txt 時，
+                    // 認親的對象絕對是 100% 存在於該平台的實體列，焦點防線穩如泰山，絕對不再彈回全部遊戲！
+                    MainWindow freshWindow = new MainWindow(currentTag);
+                    Application.Current.MainWindow = freshWindow;
+                    freshWindow.Show();
+
+                    this.Close();
                 }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"還原放棄失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
-
-        // ⭕ 終極奧義：按 F5 直接發動全視窗重洗重載 (手動按 F5 也能同步記憶位置)
         private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key == System.Windows.Input.Key.F5)
@@ -1363,27 +1438,27 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.RomPath))
             {
-try
-    {
-        string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-        if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+                try
+                {
+                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
-        // 🎯 抓出目前左側樹狀圖真正選中的節點 Tag (例如 PLAT_nes 或者是 FAVORITE_GAMES)
-        string currentTag = "ALL_GAMES"; // 預設值
-        if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-        {
-            currentTag = selectedNode.Tag.ToString()!;
-        }
+                    // 🎯 抓出目前左側樹狀圖真正選中的節點 Tag (例如 PLAT_nes 或者是 FAVORITE_GAMES)
+                    string currentTag = "ALL_GAMES"; // 預設值
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                    {
+                        currentTag = selectedNode.Tag.ToString()!;
+                    }
 
-        // 🌟 🔥【核心修正】：寫入兩行資料！
-        // 第一行：ROM 物理路徑
-        // 第二行：當時選取的視圖標籤 (Tag)
-        string historyContent = $"{selectedRom.RomPath}\n{currentTag}";
+                    // 🌟 🔥【核心修正】：寫入兩行資料！
+                    // 第一行：ROM 物理路徑
+                    // 第二行：當時選取的視圖標籤 (Tag)
+                    string historyContent = $"{selectedRom.RomPath}\n{currentTag}";
 
-                    string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
-                    File.WriteAllText(lastRomFile, historyContent);
-    }
-                catch { /* 安全放行，避免頻繁點擊造成檔案暫時鎖定報錯 */ }
+                                string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
+                                File.WriteAllText(lastRomFile, historyContent);
+                }
+                 catch { /* 安全放行，避免頻繁點擊造成檔案暫時鎖定報錯 */ }
             }
         }
         // ⭕ 終極定位：在 DataGrid 中找出指定的遊戲，高亮選取並自動捲動到該位置
