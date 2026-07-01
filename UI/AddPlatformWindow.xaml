@@ -1,11 +1,12 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="➕ 配置自訂平台與掃描路徑" Height="300" Width="520"
+        Title="➕ 配置自訂平台與掃描路徑" Height="350" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
 
     <Grid Margin="20">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -46,10 +47,10 @@
                 <TextBlock Text="(多個請用 ; 隔開)" FontSize="10" Foreground="#FF888888"/>
             </StackPanel>
             <TextBox x:Name="TxtDirectories" Grid.Column="1" Padding="4,3" 
-                     ToolTip="例如: D:\nes\roms;E:\nes_backup"/>
+                     ToolTip="Examples: D:\nes\roms;E:\nes_backup"/>
         </Grid>
 
-        <Grid Grid.Row="3" Margin="0,0,0,15">
+        <Grid Grid.Row="3" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="95"/>
                 <ColumnDefinition Width="*"/>
@@ -58,22 +59,40 @@
                 <TextBlock Text="允許副檔名:"/>
                 <TextBlock Text="(用 ; 隔開)" FontSize="10" Foreground="#FF888888"/>
             </StackPanel>
-            <TextBox x:Name="TxtExtensions" Grid.Column="1" Padding="4,3" Text=".zip;.nes" 
+            <TextBox x:Name="TxtExtensions" Grid.Column="1" Padding="4,3" Text="" 
                      ToolTip="例如: .nes;.zip;.unf"/>
         </Grid>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-            
+        <Grid Grid.Row="4" Margin="0,0,0,15">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="95"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="平台專屬圖示:" VerticalAlignment="Center"/>
+            <Grid Grid.Column="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Image x:Name="ImgIconPreview" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
+
+                <ComboBox Grid.Column="1" x:Name="CboPlatformIcon" Padding="4,3" IsEditable="False" 
+                          SelectionChanged="CboPlatformIcon_SelectionChanged"/>
+            </Grid>
+        </Grid>
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
             <Button Name="BtnDelete" 
-            Content="🗑️ 刪除此平台" 
-            Background="#FFF0F0" 
-            BorderBrush="#FFCCCC" 
-            Foreground="Red" 
-            Width="100" 
-            Margin="0,0,20,0" 
-            Visibility="Collapsed" 
-            Click="BtnDelete_Click"/>
-            
+                    Content="🗑️ 刪除此平台" 
+                    Background="#FFF0F0" 
+                    BorderBrush="#FFCCCC" 
+                    Foreground="Red" 
+                    Width="100" 
+                    Margin="0,0,20,0" 
+                    Visibility="Collapsed" 
+                    Click="BtnDelete_Click"/>
+
             <Button Content=" 確定儲存平台 " Width="100" Height="28" Margin="0,0,10,0" IsDefault="True" Click="BtnOk_Click"/>
             <Button Content=" 取消 " Width="75" Height="28" IsCancel="True" Click="BtnCancel_Click"/>
         </StackPanel>

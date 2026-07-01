@@ -44,6 +44,8 @@ namespace QuickPlayCSharp.UI
             // 平台下擁有的多個模擬器清單
             public List<QuickPlayCSharp.Models.Emulator> Emulators { get; set; } = new List<QuickPlayCSharp.Models.Emulator>();
             public string DefaultEmulatorId { get; set; } = string.Empty;
+            // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
+            public string PlatformIcon { get; set; } = "UI/icons/series.ico";
         }
         private readonly string _cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
@@ -483,60 +485,165 @@ namespace QuickPlayCSharp.UI
 
         private void UpdatePlatformTreeView()
         {
+            // 💡 防止初始化或重刷時閃爍，先備份當前選取的節點 Tag
+            string? savedSelectedTag = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
+
             PlatformTreeView.Items.Clear();
 
-            // 💡 請找到你後台初始化 TreeViewItem 的地方，補上這段：
-            TreeViewItem favNode = new TreeViewItem();
-            favNode.Header = "⭐ 我的最愛";
-            favNode.Tag = "FAVORITE_GAMES"; // 🎯 專屬的虛擬 Tag，用來給點擊事件辨識
-            PlatformTreeView.Items.Add(favNode); // 或者是塞在「全部遊戲」的同層級
+            // ==========================================================
+            // 🌟 1. 建立「我的最愛」節點
+            // ==========================================================
+            int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+            var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({favoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
+            PlatformTreeView.Items.Add(favoriteNode);
 
-            UpdateFavoriteNodeHeader();
-
-            // ⭕ 1. 建立「全部遊戲」頂層節點，並即時帶入歷史快取數量
-            TreeViewItem allGamesNode = new TreeViewItem
-            {
-                Header = $"🎮 全部遊戲 ({_allScannedRoms.Count})", // 👈 這裡要動態反映全域快取數量
-                Tag = "ALL_GAMES",
-                IsExpanded = true
-            };
+            // ==========================================================
+            // 🌟 2. 建立「全部遊戲」節點
+            // ==========================================================
+            var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({_allScannedRoms.Count})", "ALL_GAMES", "UI/icons/All.ico");
             PlatformTreeView.Items.Add(allGamesNode);
 
-            // 2. 遍歷四大類別與自訂平台 (以下邏輯對齊你的樹狀圖刻法)
-            var categories = new[] { "大型電玩", "家用主機", "掌上型主機", "個人電腦" };
+            // ==========================================================
+            // 🌟 3. 建立「四大分類」與其底下的「子平台」節點
+            // ==========================================================
+            var categories = new List<string> { "大型電玩", "家用主機", "掌上型主機", "個人電腦" };
+
+            // 定義四大分類對應的固定圖示路徑
+            var categoryIcons = new Dictionary<string, string>
+            {
+                { "大型電玩", "UI/icons/arcade.ico" },
+                { "家用主機", "UI/icons/console.ico" },
+                { "掌上型主機", "UI/icons/handheld.ico" },
+                { "個人電腦", "UI/icons/pc.ico" }
+            };
+
             foreach (var cat in categories)
             {
-                // 找出屬於這個大類的所有自訂平台配置
+                // 計算該大分類底下的遊戲總數
                 var platsInCat = _customPlatforms.FindAll(p => p.Category == cat);
-                if (platsInCat.Count == 0) continue; // 如果大類底下沒平台就先隱藏
+                var platNamesInCat = platsInCat.Select(p => p.PlatformName).ToList();
+                int catGameCount = _allScannedRoms.FindAll(rom => platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase)).Count;
 
-                // 計算這個大類底下的遊戲總數
-                int catGameCount = _allScannedRoms.Count(rom =>
-                    platsInCat.Any(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase)));
+                // 建立大分類大節點
+                string catIcon = categoryIcons.ContainsKey(cat) ? categoryIcons[cat] : "UI/icons/series.ico";
+                var catNode = CreateIconicTreeViewItem($"{cat} ({catGameCount})", $"CAT_{cat}", catIcon);
+                catNode.IsExpanded = true; // 預設展開四大目錄
 
-                TreeViewItem catNode = new TreeViewItem
-                {
-                    Header = $"{cat} ({catGameCount})",
-                    Tag = $"CAT_{cat}",
-                    IsExpanded = true
-                };
-
-                // 建立具體平台子節點
+                // 尋找屬於這個大分類的子平台
                 foreach (var plat in platsInCat)
                 {
-                    // 計算這個具體平台在快取中有多少款遊戲
-                    int platGameCount = _allScannedRoms.Count(rom => rom.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase));
+                    int platGameCount = _allScannedRoms.FindAll(r => r.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase)).Count;
 
-                    TreeViewItem platNode = new TreeViewItem
+                    // 🎯【修改防線】：子平台存的是純檔名，我們將它拼回實體的 icons 資料夾路徑
+                    string iconName = string.IsNullOrWhiteSpace(plat.PlatformIcon) ? "series.ico" : Path.GetFileName(plat.PlatformIcon);
+                    string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", iconName);
+
+                    string platIconPath;
+                    if (File.Exists(localDiskPath))
                     {
-                        Header = $"{plat.PlatformName} ({platGameCount})", // 👈 讓平台標題重開後也帶有正確數量
-                        Tag = $"PLAT_{plat.PlatformName}"
-                    };
+                        // 🌟【關鍵核心修正】：將實體硬碟路徑包裝成 "file:///" 絕對協議網址
+                        // 如此一來才能精準觸發 CreateIconicTreeViewItem 中的外置實體檔案加載器！
+                        platIconPath = new Uri(localDiskPath).AbsoluteUri;
+                    }
+                    else
+                    {
+                        platIconPath = "UI/icons/series.ico"; // 如果實體檔案失蹤，走專案內置內嵌資源路徑
+                    }
+
+                    var platNode = CreateIconicTreeViewItem($"{plat.PlatformName} ({platGameCount})", $"PLAT_{plat.PlatformName}", platIconPath);
                     catNode.Items.Add(platNode);
                 }
 
                 PlatformTreeView.Items.Add(catNode);
             }
+
+            // ==========================================================
+            // ⚡ 焦點防線自動還原
+            // ==========================================================
+            if (!string.IsNullOrEmpty(savedSelectedTag))
+            {
+                RestoreTreeViewSelectionByTag(PlatformTreeView.Items, savedSelectedTag);
+            }
+        }
+        // 🎯【全新核心輔助方法】：專門用來光速生成帶有 Icon 與 Text 的樹狀圖節點項目
+        // 🎯【鐵壁完全體】：同時相容內嵌資源 (pack://) 與外部實體硬碟檔案 (file:///) 的節點產生器
+        private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
+        {
+            var item = new TreeViewItem { Tag = tagValue };
+
+            // 建立橫排打包容器
+            var stack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+
+            // 1. 動態建立 Image
+            try
+            {
+                var img = new Image
+                {
+                    Width = 16,
+                    Height = 16,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                    // 💡 修正點：原本這裡有偷跑的一行 Source 指派已徹底拔除，避免 premature 報錯！
+                };
+
+                // 🌟【智慧解碼防線】：根據傳入的路徑前綴發動無誤分流
+                if (iconRelativePath.StartsWith("file://", StringComparison.OrdinalIgnoreCase) ||
+                    iconRelativePath.Contains(":") ||
+                    System.IO.Path.IsPathRooted(iconRelativePath))
+                {
+                    // 📁 情況 A：外部實體硬碟檔案 (自訂子平台圖示)
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    // 如果原本就是 file:/// 網址就直接用，如果是純 C:\ 絕對路徑則用 Uri 包裹轉型
+                    bitmap.UriSource = iconRelativePath.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
+                        ? new Uri(iconRelativePath)
+                        : new Uri(iconRelativePath);
+
+                    // 💡 開啟 OnLoad 快取，強迫當下解碼釋放檔案控制權，確保更換圖示時不互鎖
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.EndInit();
+                    img.Source = bitmap;
+                }
+                else
+                {
+                    // 📦 情況 B：專案內置內嵌資源 (我的最愛、全部遊戲、四大目錄)
+                    img.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri($"pack://application:,,,/{iconRelativePath}"));
+                }
+
+                stack.Children.Add(img);
+            }
+            catch { /* 防污染兜底，圖片加載失敗時直接略過，不讓全程式崩潰 */ }
+
+            // 2. 建立文字 TextBlock
+            var textBlock = new TextBlock
+            {
+                Text = headerText,
+                VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 13
+            };
+            stack.Children.Add(textBlock);
+
+            // 指派給節點的 Header
+            item.Header = stack;
+            return item;
+        }
+        // 🎯【焦點重繫結輔助方法】：確保重繪數量後，高亮焦點依然在原位
+        private bool RestoreTreeViewSelectionByTag(ItemCollection items, string targetTag)
+        {
+            foreach (TreeViewItem item in items)
+            {
+                if (item.Tag?.ToString() == targetTag)
+                {
+                    item.IsSelected = true;
+                    item.Focus();
+                    return true;
+                }
+                if (item.Items.Count > 0)
+                {
+                    if (RestoreTreeViewSelectionByTag(item.Items, targetTag)) return true;
+                }
+            }
+            return false;
         }
         // 左邊 TreeView 點擊過濾事件
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -899,7 +1006,9 @@ namespace QuickPlayCSharp.UI
                     Category = addWin.SelectedCategory,
                     PlatformName = addWin.PlatformName,
                     ScanDirectories = addWin.ParsedDirectories,
-                    AllowedExtensions = addWin.ParsedExtensions
+                    AllowedExtensions = addWin.ParsedExtensions,
+                    // 🎯 核心接收：將新增視窗選好的 Icon 存入模型！
+                    PlatformIcon = addWin.SelectedPlatformIcon
                 };
 
                 _customPlatforms.RemoveAll(p => p.PlatformName.Equals(newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
@@ -972,6 +1081,8 @@ namespace QuickPlayCSharp.UI
                             targetConfig.Category = editWin.SelectedCategory;
                             targetConfig.ScanDirectories = editWin.ParsedDirectories;
                             targetConfig.AllowedExtensions = editWin.ParsedExtensions;
+                            // 🎯 核心接收：將修改視窗變更後的 Icon 路徑進行覆蓋更新！
+                            targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
                         }
 
                         // 💾【終極路徑修正】：完全校正回 dats 資料夾內，確保與你原本的載入機制 100% 同步！

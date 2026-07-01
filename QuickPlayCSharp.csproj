@@ -18,17 +18,46 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Remove="UI\icons\44.ico" />
     <None Remove="UI\icons\502.ico" />
     <None Remove="UI\icons\613.ico" />
+    <None Remove="UI\icons\All.ico" />
+    <None Remove="UI\icons\arcade.ico" />
+    <None Remove="UI\icons\console.ico" />
+    <None Remove="UI\icons\handheld.ico" />
+    <None Remove="UI\icons\PC.ico" />
     <None Remove="UI\icons\QuickPlayCSharp.ico" />
+    <None Remove="UI\icons\series.ico" />
+    <Resource Include="UI\icons\44.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
     <Resource Include="UI\icons\502.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
     <Resource Include="UI\icons\613.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
+    <Resource Include="UI\icons\All.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\arcade.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\console.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\handheld.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\PC.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
 
     <Resource Include="UI\icons\QuickPlayCSharp.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+
+    <Resource Include="UI\icons\series.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
   </ItemGroup>
