@@ -54,8 +54,43 @@
                             <Setter Property="Foreground" Value="#333333"/>
                             <Setter Property="FontWeight" Value="Bold"/>
                             <Setter Property="Padding" Value="8,5"/>
-                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                            <Setter Property="BorderBrush" Value="#E0E0E0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="DataGridColumnHeader">
+                                        <Grid Background="{TemplateBinding Background}">
+                                            <Border BorderThickness="0,0,0,1" BorderBrush="#E0E0E0" Padding="{TemplateBinding Padding}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+
+                                                    <Path x:Name="SortArrow"
+                                                          Visibility="Collapsed"
+                                                          Data="M 0,0 L 4,4 L 8,0 Z" 
+                                                          Fill="#FF333333"
+                                                          Margin="5,0,0,0"
+                                                          VerticalAlignment="Center"
+                                                          RenderTransformOrigin="0.5,0.5"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="SortDirection" Value="Ascending">
+                                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="SortArrow" Property="RenderTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="180"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                            <Trigger Property="SortDirection" Value="Descending">
+                                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
                         </Style>
                         <Style TargetType="DataGridCell">
                             <Setter Property="BorderThickness" Value="0"/>
@@ -85,7 +120,37 @@
                     </DataGrid.ContextMenu>
                     
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="遊戲名稱" Binding="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
+                        <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="RomName">
+
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,0,0">
+                                        <Image x:Name="GridStatusIcon" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <Image.Style>
+                                                <Style TargetType="Image">
+                                                    <Setter Property="Source" Value="pack://application:,,,/UI/icons/613.ico"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsExecutable}" Value="False">
+                                                            <Setter Property="Source" Value="pack://application:,,,/UI/icons/502.ico"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Image.Style>
+                                        </Image>
+                                        <TextBlock Text="{Binding RomName}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <TextBox Text="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" 
+                                             FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}"
+                                             VerticalAlignment="Center" BorderThickness="0" Padding="2,0"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+
+                        </DataGridTemplateColumn>
                         <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
                         Header="類型" 
                         SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 

@@ -18,7 +18,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Remove="UI\icons\502.ico" />
+    <None Remove="UI\icons\613.ico" />
     <None Remove="UI\icons\QuickPlayCSharp.ico" />
+    <Resource Include="UI\icons\502.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\613.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
 
     <Resource Include="UI\icons\QuickPlayCSharp.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
