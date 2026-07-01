@@ -1,52 +1,114 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="進階 ROM 掃描配置面板" Width="450" Height="420" 
+        Title="進階 ROM 掃描設定" Width="500" Height="520" 
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Background="#FFF5F5F5">
-    <Grid Margin="15">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-            <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
-        </StackPanel>
+        <TabControl x:Name="TabScanMode" Grid.Row="0" Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="#CCCCCC">
 
-        <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <TextBlock Text="2. 確認掃描目標目錄 (預設配置)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtScanPath" Height="28" VerticalContentAlignment="Center" Background="White" Padding="5,0"/>
-                <Button Grid.Column="1" Content=" 瀏覽... " Width="70" Margin="5,0,0,0" Click="BtnBrowse_Click"/>
-            </Grid>
-        </StackPanel>
+            <TabItem Header=" 自動掃描 ROM " Padding="12,5" FontSize="13" FontWeight="Bold">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-        <Grid Grid.Row="2" Margin="0,0,0,15">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <TextBlock Text="3. 勾選要納入掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-            <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
-                <ListBox x:Name="LstExtensions" BorderThickness="0" Padding="5">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Extension}" Margin="3" FontSize="13"/>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Border>
-        </Grid>
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
+                    </StackPanel>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content=" 開始掃描 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True"/>
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                        <TextBlock Text="2. 確認掃描目標目錄 (預設配置)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtScanPath" Height="28" VerticalContentAlignment="Center" Background="White" Padding="5,0" TextChanged="TxtScanPath_TextChanged"/>
+                            <Button Grid.Column="1" Content=" 瀏覽... " Width="70" Margin="5,0,0,0" Click="BtnBrowse_Click"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" Margin="0,0,0,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="3. 勾選要納入掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
+                            <ListBox x:Name="LstExtensions" BorderThickness="0" Padding="5">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Extension}" Click="CheckBoxExt_Click" Margin="3" FontSize="13"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="TabManual" Header=" 手動增加 ROM " Padding="12,5" FontSize="13" FontWeight="Bold">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="核心指派：" FontWeight="Bold" VerticalAlignment="Center" Width="70"/>
+                        <ComboBox Grid.Column="1" x:Name="CboEmulatorManual" DisplayMemberPath="EmulatorName" Height="26" VerticalContentAlignment="Center"/>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="目標目錄：" FontWeight="Bold" VerticalAlignment="Center" Width="70"/>
+                        <TextBox Grid.Column="1" x:Name="TxtScanPathManual" Height="26" VerticalContentAlignment="Center" Background="White" Padding="5,0" TextChanged="TxtScanPath_TextChanged"/>
+                        <Button Grid.Column="2" Content=" 瀏覽... " Width="65" Margin="5,0,0,0" Click="BtnBrowseManual_Click"/>
+                    </Grid>
+
+                    <Grid Grid.Row="2" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="副檔名過濾：" FontWeight="Bold" VerticalAlignment="Center" Width="75"/>
+                        <TextBlock Grid.Column="1" x:Name="TxtExtsTip" Foreground="#FF666666" VerticalAlignment="Center" FontStyle="Italic" Text="請至自動掃描頁勾選副檔名"/>
+                    </Grid>
+
+                    <Grid Grid.Row="3" Margin="0,4,0,5">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="4. 請選取欲手動加入的 ROM 檔案 (可按 Ctrl / Shift 複選)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF005BB7"/>
+                        <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
+                            <ListBox x:Name="LstManualFiles" BorderThickness="0" Padding="3" SelectionMode="Extended" DisplayMemberPath="FileName"/>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="BtnConfirm" Content=" 確定新增 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True"/>
             <Button Content=" 取消 " Width="80" Height="30" IsCancel="True" Background="#E0E0E0" BorderThickness="0"/>
         </StackPanel>
     </Grid>

@@ -997,7 +997,6 @@ namespace QuickPlayCSharp.UI
         }
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
-            // ⭕【完美承接客製化面板】
             var advancedScanWin = new AdvancedScanWindow(targetPlatformConfig);
             advancedScanWin.Owner = this;
 
@@ -1006,6 +1005,7 @@ namespace QuickPlayCSharp.UI
                 return; // 使用者按下取消，安全中斷離開
             }
 
+            // 完美承接玩家客製化出來的掃描條件
             QuickPlayCSharp.Models.Emulator assignedEmu = advancedScanWin.SelectedEmulator;
             string customScanPath = advancedScanWin.TargetScanDirectory;
             List<string> customExtensions = advancedScanWin.FilteredExtensions;
@@ -1014,78 +1014,93 @@ namespace QuickPlayCSharp.UI
             ScanProgressBar.Visibility = Visibility.Visible;
             ScanProgressBar.Value = 0;
 
-            // 🛑【增量掃描第一步】：絕對不要 RemoveAll！把原本該平台的舊遊戲留著！
-            // _allScannedRoms.RemoveAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)); // 👈 這一行殘忍的清除已永久封印
-
             try
             {
-                RomScanner scanner = new RomScanner();
-                int currentFolderIndex = 1;
-
-                // 💡【神級優化】：將目前全域總庫中已經存在的所有 ROM 物理路徑做成 HashSet 雜湊表，達到 0 毫秒極速比對
+                // 💡【增量核心】：建立目前全域總庫已存在的 HashSet 雜湊表，達到 0 毫秒極速防重複比對
                 var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
-
                 int newCount = 0;
                 int skipCount = 0;
 
-                foreach (var directory in targetPlatformConfig.ScanDirectories)
+                // 🎯【大分流】：判斷目前使用者究竟是用哪一個分頁送出成果的
+                if (advancedScanWin.IsManualMode)
                 {
-                    TxtStatus.Text = $"正在增量掃描指定目錄: {customScanPath} [指派: {assignedEmu.EmulatorName}]...";
+                    // ======================= 【手動增加 ROM 分流模式】 =======================
+                    TxtStatus.Text = $"正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...";
+                    ScanProgressBar.Value = 20;
 
-                    // 呼叫你的 scanner 掃描實體檔案 (這裡維持帶入 AllowedExtensions 或過濾後的副檔名)
-                    var folderRoms = await scanner.ScanDirectoryAsync(directory, targetPlatformConfig.AllowedExtensions, currentPlatform);
-
-                    // 🛑【增量掃描第二步】：逐筆過濾。只有「原本不存在」的遊戲路徑，才允許塞入總庫！
-                    foreach (var rom in folderRoms)
+                    foreach (string file in advancedScanWin.SelectedManualRomPaths)
                     {
-                        if (existingPaths.Contains(rom.RomPath))
+                        // 🛑【增量檢查】：如果此檔案路徑早就在列表裡了，跳過！不覆蓋原資料！
+                        if (existingPaths.Contains(file))
                         {
-                            skipCount++; // 發現老朋友，默默記錄並跳過，保留原本手改的所有資料！
+                            skipCount++;
                             continue;
                         }
 
-                        // ✨ 真正的新遊戲，才幫它掛上選定的模擬器
-                        rom.Emulator = assignedEmu;
-                        _allScannedRoms.Add(rom);
+                        var fileName = System.IO.Path.GetFileNameWithoutExtension(file);
+                        string ext = System.IO.Path.GetExtension(file).ToLower();
 
-                        // 同步加進雜湊表，防止本次掃描目錄內有重複檔案
-                        existingPaths.Add(rom.RomPath);
+                        var newRom = new GameRom(
+                            romName: fileName,
+                            romPath: file,
+                            extension: ext,
+                            platform: currentPlatform
+                        );
+                        newRom.RomFileName = fileName;
+                        newRom.Emulator = assignedEmu;
+
+                        _allScannedRoms.Add(newRom);
+                        existingPaths.Add(file); // 同步加入雜湊防止本次名單重複
                         newCount++;
                     }
+                    ScanProgressBar.Value = 100;
+                }
+                else
+                {
+                    // ======================= 【自動掃描 ROM 原本分流模式】 =======================
+                    RomScanner scanner = new RomScanner();
 
-                    currentFolderIndex++;
+                    foreach (var directory in targetPlatformConfig.ScanDirectories)
+                    {
+                        TxtStatus.Text = $"正在全自動掃描目錄: {customScanPath}...";
+
+                        var folderRoms = await scanner.ScanDirectoryAsync(directory, targetPlatformConfig.AllowedExtensions, currentPlatform);
+
+                        foreach (var rom in folderRoms)
+                        {
+                            if (existingPaths.Contains(rom.RomPath))
+                            {
+                                skipCount++;
+                                continue;
+                            }
+
+                            rom.Emulator = assignedEmu;
+                            _allScannedRoms.Add(rom);
+                            existingPaths.Add(rom.RomPath);
+                            newCount++;
+                        }
+                    }
                 }
 
-                // 🎯【名稱預設排序】：將加入新遊戲後的總庫重新按遊戲名稱正向排序
+                // 按遊戲名稱進行預設排序
                 _allScannedRoms.Sort((x, y) => string.Compare(x.RomName, y.RomName, StringComparison.CurrentCulture));
 
-                TxtStatus.Text = $"整理 UI 介面與鎖定快取檔中...";
-
-                // =======================================================
-                // ⚡【精簡優化區】：刪除原本重複呼叫兩次的 UI 與存檔程式碼，一次閉環
-                // =======================================================
-
-                // 1. 刷新右邊 DataGrid 的顯示（過濾出該平台最新狀態）
+                // 重新刷新 UI 與樹狀圖
                 RomDataGrid.ItemsSource = null;
                 RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
-
-                // 2. 刷新左側樹狀圖（這會自動重新計算各平台括號內的最新數量）
                 UpdatePlatformTreeView();
-
-                // 3. 全自動找回剛才發動掃描的平台節點，並重新高亮聚焦
                 ReSelectPlatformNode(currentPlatform);
 
-                // 4. 🔥【持久化防線】：直接呼叫你寫好的 SaveRomCacheToDiskAsync，安全鎖進 dats/rom_cache.json
+                // 強制立刻同步鎖定、持久化快取寫入硬碟 JSON 檔 (採用先前的黃金安全路徑)
                 await SaveRomCacheToDiskAsync();
-
-                // 5. 🎯【排序箭頭視覺還原】：確保遊戲名稱的向上箭頭老實釘住
                 ApplyDefaultSort();
 
-                TxtStatus.Text = $"🔍 增量掃描完畢！新加入 {newCount} 款遊戲，安全保留 {skipCount} 款已修改的老遊戲資料！";
+                string scanTypeStr = advancedScanWin.IsManualMode ? "精準手動挑選" : "資料夾全自動掃描";
+                TxtStatus.Text = $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"掃描時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"掃描或新增時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
