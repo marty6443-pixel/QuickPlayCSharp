@@ -755,6 +755,27 @@ namespace QuickPlayCSharp.UI
                                 UpdatePlatformTreeView();
                                 ApplyDefaultSort();
 
+                                // 🔥【全新加入：鐵壁焦點黏回防線】
+                                // 強迫 TreeView 重新高亮並實質選取當前平台，徹底封堵因 DataGrid ItemsSource 刷新造成的斷線漏水漏洞！
+                                if (currentTag.StartsWith("PLAT_"))
+                                {
+                                    string purePlatName = currentTag.Replace("PLAT_", "");
+                                    ReSelectPlatformNode(purePlatName); // 呼叫你的原廠還原聚焦方法
+                                }
+                                else
+                                {
+                                    // 如果是大分類（CAT_）或全部遊戲（ALL_GAMES），手動走訪第一層根節點進行強制選取鎖死
+                                    foreach (TreeViewItem rootNode in PlatformTreeView.Items)
+                                    {
+                                        if (rootNode.Tag?.ToString() == currentTag)
+                                        {
+                                            rootNode.IsSelected = true;
+                                            rootNode.Focus();
+                                            break;
+                                        }
+                                    }
+                                }
+
                                 string successMsg = selectedRoms.Count == 1
                                     ? $"❌ 【暫存修改】已將遊戲【{selectedRoms[0].RomName}】移出清單。"
                                     : $"❌ 【暫存修改】已將【{selectedRoms.Count}】款遊戲整批移出清單。";
@@ -915,9 +936,9 @@ namespace QuickPlayCSharp.UI
         private async void BtnEditPlatform_Click(object sender, RoutedEventArgs e)
         {
             // 💡 安全防禦：利用 ?. 與 ?? 安全撈出 Tag 字串，若為 null 則給予空字串 ""，澈底消除 CS8602
-            // 檢查使用者有沒有在左邊樹狀圖選中某個平台節點
             var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
             string nodeTag = selectedNode?.Tag?.ToString() ?? "";
+
             if (selectedNode != null && nodeTag.StartsWith("PLAT_"))
             {
                 string platName = nodeTag.Replace("PLAT_", "");
@@ -934,10 +955,8 @@ namespace QuickPlayCSharp.UI
                         // 🎯【核心分流防線】：判斷使用者在子視窗到底是按「刪除」還是「儲存」
                         if (editWin.IsDeleted)
                         {
-                            // 1. 真正從主視窗的全域清單中，把這個平台除名移除！
                             _customPlatforms.Remove(targetConfig);
 
-                            // 2. 嘗試物理清除該平台原本掃描出來的遊戲快取 JSON 檔案 (cache_平台名.json)，避免留下殘留資料
                             try
                             {
                                 string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
@@ -950,7 +969,6 @@ namespace QuickPlayCSharp.UI
                         }
                         else
                         {
-                            // 3. 如果 IsDeleted 是 false，才執行修改覆蓋邏輯
                             targetConfig.Category = editWin.SelectedCategory;
                             targetConfig.ScanDirectories = editWin.ParsedDirectories;
                             targetConfig.AllowedExtensions = editWin.ParsedExtensions;
@@ -961,13 +979,15 @@ namespace QuickPlayCSharp.UI
                         string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
                         await File.WriteAllTextAsync(configPath, json);
 
-                        // 1. 決定轉生後的預設選取節點
+                        // =======================================================
+                        // 🔥【核心修正】：徹底拋棄容易斷線的 TreeView.SelectedItem！
+                        // =======================================================
                         string currentTag = "ALL_GAMES"; // 如果是刪除平台，預設回到「全部遊戲」
 
-                        // 如果只是單純修改配置，且剛才選取的節點依然有效，就維持在原平台
-                        if (!editWin.IsDeleted && PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
+                        // 💡 降維打擊：如果只是單純修改配置（沒刪除），我們直接使用方法最一開始抓到、100% 絕對正確的 nodeTag！
+                        if (!editWin.IsDeleted && !string.IsNullOrEmpty(nodeTag))
                         {
-                            currentTag = currentNode.Tag.ToString()!;
+                            currentTag = nodeTag; // 釘牢黃金座標，無視任何 WPF 的 UI 重新整理沖刷！
                         }
 
                         // 2. 🔥【物理轉生】：建立全新、乾淨、完全解除反灰鎖定的 MainWindow 視窗！
