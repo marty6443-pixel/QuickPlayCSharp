@@ -48,7 +48,7 @@ namespace QuickPlayCSharp.UI
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
-                this.Title = "✏️ 修改自訂平台配置";
+                this.Title = "修改自訂平台配置";
                 TxtPlatformName.Text = existingConfig.PlatformName;
                 TxtPlatformName.IsReadOnly = true;
                 TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);

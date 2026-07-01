@@ -1,7 +1,7 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="➕ 配置自訂平台與掃描路徑" Height="350" Width="520"
+        Title="配置自訂平台與掃描路徑" Height="350" Width="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
 
     <Grid Margin="20">
