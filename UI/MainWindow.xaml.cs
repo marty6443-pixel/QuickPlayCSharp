@@ -1864,7 +1864,7 @@ namespace QuickPlayCSharp.UI
                     var currentEmu = emu;
 
                     MenuItem item = new MenuItem();
-                    item.Header = $"使用 {currentEmu.EmulatorName} 執行";
+                    item.Header = $"▶ 使用 {currentEmu.EmulatorName} 執行";
 
                     // 綁定點擊事件
                     item.Click += (s, args) =>
@@ -1881,6 +1881,35 @@ namespace QuickPlayCSharp.UI
                 emuMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
                 emuMenu.IsOpen = true;
             }
+        }
+        private void BtnLaunchGame_RightClick(object sender, RoutedEventArgs e)
+        {
+            // 1. 檢查右邊 DataGrid 是否有選中遊戲
+            if (RomDataGrid.SelectedItem is not GameRom selectedRom)
+            {
+                MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(selectedRom.Platform))
+            {
+                MessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            // 2. 根據目前遊戲的平台，撈出該平台配置的所有模擬器
+            var platformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+            if (platformConfig == null || platformConfig.Emulators == null || platformConfig.Emulators.Count == 0)
+            {
+                MessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 3. 🎯【直發防線】：不再判斷 Count == 1 還是大於 1！
+            // 一律直接撈取清單中的第一顆 (Index 0) 作為預設模擬器，直接全速執行，不再彈出選單干擾！
+            var defaultEmu = platformConfig.Emulators[0];
+            ExecuteRomWithEmulator(selectedRom, defaultEmu);
         }
 
         // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
@@ -1927,18 +1956,76 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid.SelectedItem is GameRom selectedRom && sender is ContextMenu menu)
             {
+                // ==========================================================
+                // 🌟【全新擴充】：功能 1 & 2 - 最上層的動態執行防線
+                // ==========================================================
+                var itemLaunch = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuDirectLaunch") as MenuItem;
+                var itemLaunchWith = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuLaunchWith") as MenuItem;
+
+                if (itemLaunch != null && itemLaunchWith != null)
+                {
+                    // 💡 防呆控制：如果遊戲已經被標記為不可執行，最上面的兩個啟動按鈕直接禁用（變灰）
+                    itemLaunch.IsEnabled = selectedRom.IsExecutable;
+                    itemLaunchWith.IsEnabled = selectedRom.IsExecutable;
+
+                    // 每次滑鼠右鍵打開時，先清空上一次留下來的延伸模擬器子清單，避免重複疊加
+                    itemLaunchWith.Items.Clear();
+
+                    if (selectedRom.IsExecutable)
+                    {
+                        // 🔍 尋找這個遊戲目前所屬的平台設定 (CustomPlatformConfig)
+                        var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
+                            p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                        // 如果有找到平台，且該平台在設定裡有綁定模擬器
+                        if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
+                        {
+                            foreach (var emu in currentPlatformConfig.Emulators)
+                            {
+                                // 為每一顆模擬器建立二級延伸子選單項目
+                                var emuItem = new MenuItem
+                                {
+                                    Header = $"▶ 使用 {emu.EmulatorName} 啟動",
+                                    Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
+                                };
+
+                                // 綁定子選單點擊開火事件
+                                emuItem.Click += (subSender, subE) =>
+                                {
+                                    if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
+                                    {
+                                        // 🎯【完美共用核心】：精準呼叫你原本寫好的執行方法！
+                                        ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                                    }
+                                };
+
+                                itemLaunchWith.Items.Add(emuItem);
+                            }
+                        }
+                        else
+                        {
+                            // 平台沒設定模擬器的防呆空提示
+                            var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
+                            itemLaunchWith.Items.Add(noEmuItem);
+                        }
+                    }
+                }
+
+                // ==========================================================
                 // ---- 1. 原有的不可執行判定 ----
+                // ==========================================================
                 var itemExec = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleExecutable") as MenuItem;
                 if (itemExec != null)
                 {
                     itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
                 }
 
-                // ---- 2. 🌟【全新新增】：動態變更我的最愛文字 ----
+                // ==========================================================
+                // ---- 2. 原有的我的最愛文字變更 ----
+                // ==========================================================
                 var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
                 if (itemFav != null)
                 {
-                    // 🎯 根據目前的狀態決定右鍵選單顯示什麼
                     if (selectedRom.IsFavorite)
                     {
                         itemFav.Header = "❌ 移出我的最愛";

@@ -112,13 +112,28 @@
                         </Style>
                     </DataGrid.Resources>
 
+                    <!-- 🎯 升級版右鍵選單：支援最上層的即時執行與動態指定模擬器延伸選單 -->
                     <DataGrid.ContextMenu>
                         <ContextMenu Opened="RomContextMenu_Opened">
+
+                            <!-- 🌟 1. 執行遊戲 (最上層預設執行) -->
+                            <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
+
+                            <!-- 🌟 2. 使用指定模擬器執行 (延伸選單的母容器) -->
+                            <!-- 💡 我們這裡先保留它，稍後在 C# 後端動態把所有設定好的模擬器塞進它的肚子裡 -->
+                            <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行">
+                                <!-- 這裡留空，等待後端動態生成子項目 -->
+                            </MenuItem>
+
+                            <!-- 美觀的分隔線 -->
+                            <Separator/>
+
+                            <!-- 原本的功能項目 -->
                             <MenuItem Name="MenuToggleExecutable" Header="標記為不可執行" Click="MenuToggleExecutable_Click"/>
                             <MenuItem Name="MenuToggleFavorite" Header="加入我的最愛" Click="MenuToggleFavorite_Click"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
-                    
+
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="RomName">
 
