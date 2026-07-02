@@ -2342,5 +2342,137 @@ namespace QuickPlayCSharp.UI
 
             base.OnClosing(e);
         }
+        // 🎯【搜尋功能核心入口】：點擊搜尋按鈕事件
+        private void BtnSearchRom_Click(object sender, RoutedEventArgs e)
+        {
+            string keyword = TxtSearchKey.Text.Trim();
+
+            // 💡 貼心設定：如果關鍵字是空的，直接觸發左側樹狀圖的「原定切換事件」，全自動恢復成該平台的完整清單！
+            if (string.IsNullOrEmpty(keyword))
+            {
+                // 🎯 用實體 object 代替 null，100% 繞過 Null 檢查，消滅兩條 CS8625 警告！
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                TxtStatus.Text = "關鍵字已清空，已還原當前平台的完整遊戲清單。";
+                return;
+            }
+
+            // 彈出二級特選清單 ContextMenu，錨定在按鈕下方
+            ContextMenu searchMenu = new ContextMenu();
+
+            // 1. 遊戲名稱模式（含路徑、別名複合搜尋）
+            MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
+            mName.Click += (s, ex) => FilterRomList("GameNameComposite", keyword);
+            searchMenu.Items.Add(mName);
+
+            // 2. 公司模式
+            MenuItem mCompany = new MenuItem { Header = "以「發行公司」搜尋" };
+            mCompany.Click += (s, ex) => FilterRomList("Company", keyword);
+            searchMenu.Items.Add(mCompany);
+
+            // 3. 年份模式
+            MenuItem mYear = new MenuItem { Header = "以「發行年份」搜尋" };
+            mYear.Click += (s, ex) => FilterRomList("Year", keyword);
+            searchMenu.Items.Add(mYear);
+
+            // 4. 類型模式
+            MenuItem mType = new MenuItem { Header = "以「遊戲類型」搜尋" };
+            mType.Click += (s, ex) => FilterRomList("Type", keyword);
+            searchMenu.Items.Add(mType);
+
+            // 彈出並定位在按鈕正下方
+            searchMenu.PlacementTarget = sender as Button;
+            searchMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            searchMenu.IsOpen = true;
+        }
+
+        // 🎯【多維度模糊過濾引擎】：精準比對並抽換 DataGrid 的數據源
+        // 🎯【多維度模糊過濾引擎】：精準比對並抽換 DataGrid 的數據源（完美修復 CS0019 錯誤）
+        // 🎯【多維度模糊過濾引擎】：僅限左邊所選的平台/分類範圍內進行二次搜尋
+        private void FilterRomList(string criteria, string keyword)
+        {
+            // 🌟 核心防線 1：先確認目前「左側選單所呈現的基礎遊戲清單」是什麼
+            // 我們可以直接利用一個全域變數，或是動態去抓目前選取平台/分類後的乾淨清單。
+            // 💡 註：這裡假設您有一個全域變數叫做 _currentPlatformRoms（代表目前左邊選中分類的全部原始 ROM）。
+            // 如果沒有，我們可以直接拿 _allScannedRoms 配合「當前選取樹狀圖 Tag」做第一層範圍上鎖：
+
+            List<GameRom> baseScopeRoms = new List<GameRom>();
+
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode)
+            {
+                string currentTag = selectedNode.Tag?.ToString() ?? "";
+
+                if (currentTag == "ALL_GAMES")
+                {
+                    // 情況 A：左邊選「全部遊戲」，範圍就是全部
+                    baseScopeRoms = _allScannedRoms;
+                }
+                else if (currentTag == "FAVORITE_GAMES")
+                {
+                    // 情況 B：左邊選「我的最愛」，範圍就是我的最愛
+                    baseScopeRoms = _allScannedRoms.Where(r => r.IsFavorite).ToList();
+                }
+                else if (currentTag.StartsWith("CAT_"))
+                {
+                    // 情況 C：左邊選「大分類」（如 大型電玩）
+                    string catName = currentTag.Replace("CAT_", "");
+                    var platNamesInCat = _customPlatforms.Where(p => p.Category == catName).Select(p => p.PlatformName).ToList();
+                    baseScopeRoms = _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase)).ToList();
+                }
+                else if (currentTag.StartsWith("PLAT_"))
+                {
+                    // 情況 D：左邊選「單一子平台」（如 Famicom）
+                    string platName = currentTag.Replace("PLAT_", "");
+                    baseScopeRoms = _allScannedRoms.Where(rom => rom.Platform.Equals(platName, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
+            }
+            else
+            {
+                // 如果什麼都沒選（防呆兜底），才使用全部遊戲
+                baseScopeRoms = _allScannedRoms;
+            }
+
+            if (baseScopeRoms == null || baseScopeRoms.Count == 0) return;
+
+            // 🌟 核心防線 2：在上面鎖定好的「基礎範圍 baseScopeRoms」內，進行二次模糊搜尋
+            List<GameRom> filteredResults = new List<GameRom>();
+
+            switch (criteria)
+            {
+                case "GameNameComposite":
+                    filteredResults = baseScopeRoms.Where(rom =>
+                        (!string.IsNullOrEmpty(rom.RomName) && rom.RomName.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrEmpty(rom.RomPath) && rom.RomPath.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrEmpty(rom.AlternativeName) && rom.AlternativeName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                    ).ToList();
+                    break;
+
+                case "Company":
+                    filteredResults = baseScopeRoms.Where(rom =>
+                        !string.IsNullOrEmpty(rom.Company) && rom.Company.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    ).ToList();
+                    break;
+
+                case "Year":
+                    filteredResults = baseScopeRoms.Where(rom =>
+                        !string.IsNullOrEmpty(rom.PublishYear) && rom.PublishYear.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    ).ToList();
+                    break;
+
+                case "Type":
+                    filteredResults = baseScopeRoms.Where(rom =>
+                        !string.IsNullOrEmpty(rom.GameType) && rom.GameType.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    ).ToList();
+                    break;
+            }
+
+            // ⚡ 動態將過濾後的黃金清單渲染到右側 DataGrid 上
+            RomDataGrid.ItemsSource = null;
+            RomDataGrid.ItemsSource = filteredResults;
+
+            // 底部狀態列回報
+            TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {filteredResults.Count} 款相符的遊戲。";
+        }
     }
 }

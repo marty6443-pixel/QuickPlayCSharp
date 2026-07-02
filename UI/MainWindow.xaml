@@ -18,9 +18,13 @@
             <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,0,10,0" Padding="8,4" Click="BtnSettings_Click"/>
             <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,0,10,0" Padding="8,4" Click="BtnScan_Click"/>
             <!--<Button x:Name="BtnSave" Content=" 儲存清單 " Margin="0,0,10,0" Padding="8,4" Click="BtnSave_Click"/>-->
+            <!-- 🎯 搜尋金三角防線：輸入框 + 搜尋彈出鈕 -->
+            <TextBlock Text=" 🔍 關鍵字:" VerticalAlignment="Center" Margin="5,0,5,0" FontWeight="Bold"/>
+            <TextBox x:Name="TxtSearchKey" Width="150" Height="26" VerticalContentAlignment="Center" Padding="4,0" Margin="0,0,6,0" ToolTip="請輸入想搜尋的關鍵字"/>
+            <Button x:Name="BtnSearch" Content=" 🔍 搜尋 ROM " Margin="0,0,10,0" Padding="8,4" Click="BtnSearchRom_Click"/>
+            <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲"  Margin="0,0,10,0" Padding="8,4" Click="BtnLaunchGame_Click"/>
             <Button x:Name="BtnToggleEdit" Content="🔒 資料編輯 " Margin="0,0,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
             <Button x:Name="BtnCancelEdit" Content="🔄 放棄修改 " Margin="0,0,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
-            <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲"  Margin="0,0,10,0" Padding="8,4" Click="BtnLaunchGame_Click"/>
             <Button x:Name="BtnClearList" Content="🗑️ 清除列表"  Margin="0,0,10,0" Padding="8,4" Click="BtnClearList_Click"/>
         </StackPanel>
 
