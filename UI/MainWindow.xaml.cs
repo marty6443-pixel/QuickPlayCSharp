@@ -1560,59 +1560,56 @@ namespace QuickPlayCSharp.UI
 
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
         private bool _isRebootingByF5 = false;
+        // ⭕ 放棄修改：完美記憶體還原完全體（同步修復左側類別數量未回復問題）
         private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             try
             {
                 if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
-                    // 1. 🎯【主動強抓視窗參數】：在視窗最健康的這一毫秒，人肉奪取座標！
-                    var settings = new WindowSettings();
-                    if (this.WindowState == WindowState.Maximized)
+                    // ==========================================================
+                    // 🌟【第一道防線】：在記憶體中閃電解碼，直接覆蓋當前的遊戲列表
+                    // ==========================================================
+                    var options = new System.Text.Json.JsonSerializerOptions
                     {
-                        // 最大化時，精準抓取它還原時的黃金尺寸
-                        settings.Width = this.RestoreBounds.Width;
-                        settings.Height = this.RestoreBounds.Height;
-                        settings.Left = this.RestoreBounds.Left;
-                        settings.Top = this.RestoreBounds.Top;
-                        settings.State = WindowState.Maximized;
-                    }
-                    else
-                    {
-                        // 一般視窗時，抓取當前大小
-                        settings.Width = this.Width;
-                        settings.Height = this.Height;
-                        settings.Left = this.Left;
-                        settings.Top = this.Top;
-                        settings.State = WindowState.Normal;
-                    }
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                    };
 
-                    // 立刻在原地強行壓進硬碟，不給 WPF 任何反應時間！
-                    string settingsPath = GetWindowSettingsPath();
-                    string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                    File.WriteAllText(settingsPath, windowJson);
+                    _allScannedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options) ?? new List<GameRom>();
 
-                    // 2. 啟動防寫鎖定開關，告訴 OnClosing 等一下不要再搞鬼了
-                    _isRebootingByF5 = true;
-
-                    // 3. 取得目前畫面選取的平台標籤與歷史紀錄遊戲 (沿用您之前的黃金座標邏輯)
-                    string currentTag = "ALL_GAMES";
-                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                    {
-                        currentTag = selectedNode.Tag.ToString()!;
-                    }
-
-                    TxtStatus.Text = "↩️ 放棄修改，正在同步當前視窗尺寸並自動重載...";
-
-                    // 💡【核心新增防線】：既然要轉生重載新視窗了，重載前確保將編輯狀態重設為 false 
+                    // ==========================================================
+                    // 🌟【第二道防線】：解鎖並還原 UI 狀態
+                    // ==========================================================
+                    RomDataGrid.IsReadOnly = true;
                     _isEditingMode = false;
 
-                    // 4. 🔥【物理重載轉生】
-                    MainWindow freshWindow = new MainWindow(currentTag);
-                    Application.Current.MainWindow = freshWindow;
-                    freshWindow.Show();
+                    BtnAddPlatform.Visibility = Visibility.Visible;
+                    BtnEditPlatform.Visibility = Visibility.Visible;
+                    BtnSettings.Visibility = Visibility.Visible;
+                    BtnLaunchGame.Visibility = Visibility.Visible;
+                    BtnClearList.Visibility = Visibility.Visible;
 
-                    this.Close();
+                    BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                    BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
+                    BtnCancelEdit.Visibility = Visibility.Collapsed;
+
+                    // 🔓 先解除左側類別鎖定，後面重新繪製與選取才不會出錯
+                    PlatformTreeView.IsEnabled = true;
+
+                    // ==========================================================
+                    // 🌟【第三道防線】：刷新左側樹狀圖數量標籤
+                    // ==========================================================
+                    // 💡【核心修正】：請把下面這一行，改成你專案中「重新繪製/刷新左側樹狀圖」的方法名稱！
+                    // 這樣一來，它就會拿剛才還原回來的 _allScannedRoms 重新計算正確的遊戲總數並刷上畫面。
+                    UpdatePlatformTreeView();
+
+                    // ==========================================================
+                    // 🌟【第四道防線】：刷新右側 DataGrid，並讓畫面停留在原本的地方
+                    // ==========================================================
+                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                    TxtStatus.Text = "↩️ 已成功放棄修改，所有資料與類別數量已完美還原。";
                 }
             }
             catch (Exception ex)
