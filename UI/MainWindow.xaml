@@ -218,7 +218,22 @@
                         </DataGridComboBoxColumn>
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                        <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="90"/>
+                        <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="200"/>
+
+                        <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
+
+                        <DataGridTemplateColumn Header="18+" Width="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding Is18Plus, UpdateSourceTrigger=PropertyChanged}" 
+                      HorizontalAlignment="Center" 
+                      VerticalAlignment="Center"
+                      Click="CheckBox_Click"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
                         <DataGridTemplateColumn Header="執行模擬器" Width="140">
 
                             <DataGridTemplateColumn.CellTemplate>
@@ -241,21 +256,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
 
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
-
-                        <DataGridTemplateColumn Header="18+" Width="70">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <CheckBox IsChecked="{Binding Is18Plus, UpdateSourceTrigger=PropertyChanged}" 
-                      HorizontalAlignment="Center" 
-                      VerticalAlignment="Center"
-                      Click="CheckBox_Click"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-
+                        </DataGridTemplateColumn>                        
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                         <DataGridTemplateColumn Header="已通關" Width="70">
                             <DataGridTemplateColumn.CellTemplate>
