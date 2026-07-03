@@ -58,6 +58,25 @@ namespace QuickPlayCSharp.Models
         }
         // 實作 INotifyPropertyChanged 的標準變數與方法
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        // 🎯【群組強制黏著排序權杖】
+        public string SortWeight
+        {
+            get
+            {
+                // 如果它是子遊戲，且能找到老大，它的排序基準就依附在老大的名字後面
+                if (IsGroupChild && !string.IsNullOrEmpty(GroupId))
+                {
+                    // 注意：這裡的 _allScannedRoms 如果要在 Model 裡讀取，可以透過全域靜態訪問，
+                    // 或者在建立群組與開機載入時，直接將老大的名字存進子遊戲的另一個實體變數（例如 ParentGroupName）中。
+                    // 為了改動最小、最安全，我們在下面步驟 2 與 3「直接在賦值時填入」，這裡先給予一個基礎防線：
+                    return $"{ParentGroupName ?? RomName}\uFFFF{RomName}";
+                }
+                return RomName;
+            }
+        }
+
+        // 📌 配合使用的輔助欄位（用來快取老大的名字，方便子遊戲隨身攜帶）
+        public string? ParentGroupName { get; set; } = null;
         protected void OnPropertyChanged(string propertyName)
         {
             PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));

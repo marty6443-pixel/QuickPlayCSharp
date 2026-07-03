@@ -80,15 +80,19 @@ namespace QuickPlayCSharp.UI
                 IsFavorite = defaultRom.IsFavorite
             };
 
+            // (前段建立 GroupResult 邏輯維持不變)
+
             // ==========================================================
             // 4. 將原本選取的遊戲全部打上子群組標籤，並隱藏
             // ==========================================================
+            string parentName = TxtGroupName.Text.Trim(); // 抓取老大名字
             foreach (var rom in _selectedRoms)
             {
                 rom.IsGroupChild = true;
                 rom.GroupId = groupId;
-                rom.IsVisibleOnList = false;     // 🎯 預設隱藏不顯示
-                rom.DisplayMargin = "24,0,0,0";   // 🎯 留白縮進
+                rom.ParentGroupName = parentName; // 🌟【核心指派】：讓孩子記住老大的名字！
+                rom.IsVisibleOnList = false;
+                rom.DisplayMargin = "24,0,0,0";
             }
             UpdatedChildren = _selectedRoms;
 

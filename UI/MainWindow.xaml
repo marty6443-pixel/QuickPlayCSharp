@@ -148,7 +148,7 @@
                     </DataGrid.ContextMenu>
 
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="遊戲名稱" Width="400" SortMemberPath="RomName">
+                        <DataGridTemplateColumn Header="遊戲名稱" Width="400" SortMemberPath="SortWeight">
 
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>

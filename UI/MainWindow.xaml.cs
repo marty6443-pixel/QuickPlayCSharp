@@ -244,19 +244,23 @@ namespace QuickPlayCSharp.UI
                         // ==========================================================
                         foreach (var rom in _allScannedRoms)
                         {
-                            if (rom.IsGroupChild)
-                            {
-                                // 1. 確保重啟後，子遊戲預設是收合不顯示的
-                                rom.IsVisibleOnList = false;
-                                // 2. 確保留白縮進的 Margin 參數沒有丟失
-                                rom.DisplayMargin = "24,0,0,0";
-                            }
                             if (rom.IsGroupParent)
                             {
-                                // 3. 確保大頭目預設是收合狀態，且 Icon 牢牢鎖定為 500.ico
                                 rom.IsGroupExpanded = false;
                                 rom.IsVisibleOnList = true;
                                 rom.IconPath = "UI\\icons\\500.ico";
+
+                                // 🌟【核心新增】：順便把目前群組內的所有孩子撈出來，灌入老大的名字！
+                                var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                                foreach (var child in children)
+                                {
+                                    child.ParentGroupName = rom.RomName;
+                                }
+                            }
+                            if (rom.IsGroupChild)
+                            {
+                                rom.IsVisibleOnList = false;
+                                rom.DisplayMargin = "24,0,0,0";
                             }
                         }
                         // ==========================================================
@@ -441,7 +445,8 @@ namespace QuickPlayCSharp.UI
                                     nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
 
                                     view.SortDescriptions.Clear();
-                                    view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameColumn.SortMemberPath, System.ComponentModel.ListSortDirection.Ascending));
+                                    // 🌟【關鍵修改】：這裡同步對齊改為 "SortWeight" 排序
+                                    view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
                                     view.Refresh();
                                 }
                             }
@@ -765,19 +770,19 @@ namespace QuickPlayCSharp.UI
                 bool hasExistingSort = RomDataGrid.Columns.Any(c => c.SortDirection.HasValue);
                 if (!hasExistingSort)
                 {
-                    // 💡 改用最高優先權的 Render 級別或立即執行，穿透 WPF 換頁洗滌，強制把遊戲名稱排序鎖死
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
                         if (nameColumn != null)
                         {
-                            // 1. 點亮外觀小箭頭
                             nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
 
-                            // 2. 注入官方 CollectionView 排序
                             var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
                             view.SortDescriptions.Clear();
-                            view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameColumn.SortMemberPath, System.ComponentModel.ListSortDirection.Ascending));
+
+                            // 🌟【關鍵修改】：將原來的 nameColumn.SortMemberPath (也就是 RomName) 
+                            // 換成我們全新定義、帶有 Unicode 權重的 "SortWeight"！
+                            view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
                             view.Refresh();
                         }
                     }), System.Windows.Threading.DispatcherPriority.Render);
