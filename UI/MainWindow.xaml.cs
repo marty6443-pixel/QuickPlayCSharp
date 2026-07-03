@@ -2074,7 +2074,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-
         // ⭕ 【最純淨的右鍵切換】：只改狀態與存檔，外觀完全交給 XAML 控制，絕不留粗體病根
         private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
         {
