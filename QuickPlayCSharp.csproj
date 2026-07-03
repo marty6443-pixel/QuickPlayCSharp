@@ -19,7 +19,9 @@
 
   <ItemGroup>
     <None Remove="UI\icons\44.ico" />
+    <None Remove="UI\icons\500.ico" />
     <None Remove="UI\icons\502.ico" />
+    <None Remove="UI\icons\507.ico" />
     <None Remove="UI\icons\613.ico" />
     <None Remove="UI\icons\All.ico" />
     <None Remove="UI\icons\arcade.ico" />
@@ -31,7 +33,13 @@
     <Resource Include="UI\icons\44.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
+    <Resource Include="UI\icons\500.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
     <Resource Include="UI\icons\502.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="UI\icons\507.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
     <Resource Include="UI\icons\613.ico">

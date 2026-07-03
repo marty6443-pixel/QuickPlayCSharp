@@ -128,7 +128,16 @@
                             <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行">
                                 <!-- 這裡留空，等待後端動態生成子項目 -->
                             </MenuItem>
+                           
+                            <!-- 美觀的分隔線 -->
+                            <Separator/>
 
+                            <!-- 📁 群組專屬動態選單區 -->
+                            <!-- 💡 這裡的名字與 Click 事件完全與 C# 後端引擎對齊！ -->
+                            <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
+                            <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
+                            <MenuItem Name="MenuUngroup" Header="🔓 取消遊戲群組" Click="MenuUngroup_Click" Visibility="Collapsed"/>
+                            
                             <!-- 美觀的分隔線 -->
                             <Separator/>
 
@@ -143,19 +152,34 @@
 
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="5,0,0,0">
+                                    <!-- 🎯 精準對齊防線：透過綁定 DisplayMargin 控制子群組前方的空白縮進 -->
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
+
                                         <Image x:Name="GridStatusIcon" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Image.Style>
                                                 <Style TargetType="Image">
+                                                    <!-- 預設顯示狀態：613.ico -->
                                                     <Setter Property="Source" Value="pack://application:,,,/UI/icons/613.ico"/>
                                                     <Style.Triggers>
+                                                        <!-- 觸發器 1：如果不可執行，換成 502.ico -->
                                                         <DataTrigger Binding="{Binding IsExecutable}" Value="False">
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/502.ico"/>
+                                                        </DataTrigger>
+
+                                                        <!-- 🌟 觸發器 2：如果是群組主體大頭，圖示強制改使用 500.ico -->
+                                                        <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
+                                                            <Setter Property="Source" Value="pack://application:,,,/UI/icons/500.ico"/>
+                                                        </DataTrigger>
+
+                                                        <!-- 🌟 觸發器 3：如果是群組內的子遊戲，徹底隱藏圖示不顯示，完美留出空間 -->
+                                                        <DataTrigger Binding="{Binding IsGroupChild}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </Image.Style>
                                         </Image>
+
                                         <TextBlock Text="{Binding RomName}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>

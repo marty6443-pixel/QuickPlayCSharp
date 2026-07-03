@@ -32,6 +32,18 @@ namespace QuickPlayCSharp.Models
 
         // 🎯 【狀態參數】：預設為 true。若為 false，則 DataGrid 整行變紅
         private bool _isExecutable = true;
+
+        // 🎯【群組核心欄位】
+        public bool IsGroupParent { get; set; } = false;       // 是否為群組主體
+        public bool IsGroupChild { get; set; } = false;        // 是否為群組內的子遊戲
+        public string? GroupId { get; set; } = null;           // 用來綁定同一群組的唯一識別碼 (Guid)
+        public string? DefaultLaunchRomPath { get; set; }     // 群組預設啟動的 ROM 路徑
+
+        // 🎯【UI 控制欄位】
+        public bool IsGroupExpanded { get; set; } = false;     // 群組目前是否展開
+        public bool IsVisibleOnList { get; set; } = true;      // 目前是否應該顯示在 DataGrid 上
+        public string DisplayMargin { get; set; } = "0,0,0,0";  // 控制子遊戲名稱前方的空白縮進
+        public string IconPath { get; set; } = "UI\\icons\\default.ico"; // 預設 Icon 欄位
         public bool IsExecutable
         {
             get => _isExecutable;

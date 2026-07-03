@@ -92,6 +92,7 @@ namespace QuickPlayCSharp.UI
         }
 
         // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
+        // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             // ================= 1. 載入自訂平台與模擬器配置 =================
@@ -235,10 +236,32 @@ namespace QuickPlayCSharp.UI
                     if (loadedRoms != null)
                     {
                         _allScannedRoms = loadedRoms;
-                        // 🔥【就是加在這裡】：當載入 loadedRoms 成功後，立刻對全域變數進行名稱排序！
+                        // 🔥當載入 loadedRoms 成功後，立刻對全域變數進行名稱排序！
                         _allScannedRoms.Sort((x, y) => string.Compare(x.RomName, y.RomName, StringComparison.CurrentCulture));
+
+                        // ==========================================================
+                        // 🌟【鐵壁關鍵】：開機/F5 轉生時，全自動校準群組物件的記憶體狀態！
+                        // ==========================================================
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            if (rom.IsGroupChild)
+                            {
+                                // 1. 確保重啟後，子遊戲預設是收合不顯示的
+                                rom.IsVisibleOnList = false;
+                                // 2. 確保留白縮進的 Margin 參數沒有丟失
+                                rom.DisplayMargin = "24,0,0,0";
+                            }
+                            if (rom.IsGroupParent)
+                            {
+                                // 3. 確保大頭目預設是收合狀態，且 Icon 牢牢鎖定為 500.ico
+                                rom.IsGroupExpanded = false;
+                                rom.IsVisibleOnList = true;
+                                rom.IconPath = "UI\\icons\\500.ico";
+                            }
+                        }
+                        // ==========================================================
+
                         // 🔥 2.【關鍵對齊】：手動尋找「遊戲名稱」欄位，並強制打上「正向排序(▲)」的視覺標記！
-                        // 假設「遊戲名稱」是你的第一個欄位 (Columns[0])，如果不是，請將 0 改為它正確的索引號
                         if (RomDataGrid.Columns.Count > 0)
                         {
                             RomDataGrid.Columns[0].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
@@ -248,33 +271,30 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     _allScannedRoms = new List<GameRom>();
-                    // ⭕【核心實體對齊】：重新把遊戲跟「你剛剛讀回來的實體模擬器物件」綁在一起！
-                    // 避免因為 JSON 還原後物件位址不同，導致 WPF DataGrid 抓不到點點欄位
-                    // ⭕ 請將 Window_Loaded 裡面的 foreach (var rom in _allScannedRoms) 改成這樣：
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        // 🔥【舊快取自動防漏修復】：如果發現這欄是空的
-                        if (string.IsNullOrEmpty(rom.RomFileName))
-                        {
-                            // 既然原始名稱就是沒副檔名的檔名，我們可以直接從實體路徑切出不帶副檔名的名稱來補回！
-                            if (!string.IsNullOrEmpty(rom.RomPath))
-                            {
-                                rom.RomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
-                            }
-                            else
-                            {
-                                // 如果連路徑都抓不到的極端狀況，就拿當前的 RomName 當備案
-                                rom.RomFileName = rom.RomName;
-                            }
-                        }
+                }
 
-                        // 以下是你原本就有的模擬器對齊綁定代碼（維持不變）...
-                        var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
-                        if (platConfig != null && platConfig.Emulators.Count > 0)
+                // ⭕【核心實體對齊】：重新把遊戲跟「你剛剛讀回來的實體模擬器物件」綁在一起！
+                foreach (var rom in _allScannedRoms)
+                {
+                    // 🔥【舊快取自動防漏修復】：如果發現這欄是空的
+                    if (string.IsNullOrEmpty(rom.RomFileName))
+                    {
+                        if (!string.IsNullOrEmpty(rom.RomPath))
                         {
-                            var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
-                            rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                            rom.RomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
                         }
+                        else
+                        {
+                            rom.RomFileName = rom.RomName;
+                        }
+                    }
+
+                    // 模擬器對齊綁定代碼
+                    var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                    if (platConfig != null && platConfig.Emulators.Count > 0)
+                    {
+                        var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
+                        rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
                     }
                 }
 
@@ -331,7 +351,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
-            //_lastSelectedRomPathFile
+
             // ==================================================
             // 🔥【超神開機防線】：無縫黏回最後選擇的「分類」與「遊戲」
             // ==================================================
@@ -347,14 +367,14 @@ namespace QuickPlayCSharp.UI
 
                         GameRom? targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
 
-                        // 1. 先斬後奏精準注入資料源，防止反灰墊底
+                        // 1. 精準注入資料源時，同步套用群組過濾機制（排除未展開的子遊戲）
                         if (savedTag == "FAVORITE_GAMES")
                         {
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
                         }
                         else if (savedTag == "ALL_GAMES")
                         {
-                            RomDataGrid.ItemsSource = _allScannedRoms;
+                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
                         }
                         else if (savedTag.StartsWith("CAT_"))
                         {
@@ -363,14 +383,14 @@ namespace QuickPlayCSharp.UI
                             if (_customPlatforms != null && _customPlatforms.Count > 0)
                             {
                                 var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                                categoryGames = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                                categoryGames = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && (!rom.IsGroupChild || rom.IsVisibleOnList));
                             }
-                            RomDataGrid.ItemsSource = (categoryGames != null && categoryGames.Count > 0) ? categoryGames : _allScannedRoms;
+                            RomDataGrid.ItemsSource = (categoryGames != null && categoryGames.Count > 0) ? categoryGames : _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
                         }
                         else if (savedTag.StartsWith("PLAT_"))
                         {
                             string purePlatName = savedTag.Replace("PLAT_", "");
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase) && (!r.IsGroupChild || r.IsVisibleOnList));
                         }
 
                         // 2. 🔓 提前解鎖
@@ -409,7 +429,6 @@ namespace QuickPlayCSharp.UI
                             }
 
                             // B. 🎯【遊戲名稱箭頭全制霸】
-                            // 給 WPF 給一個微小的 Layout 渲染刷新空檔，然後 100% 把「遊戲名稱」的向上箭頭硬釘上去！
                             await System.Threading.Tasks.Task.Delay(60);
 
                             if (RomDataGrid.ItemsSource != null)
@@ -418,11 +437,9 @@ namespace QuickPlayCSharp.UI
                                 var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
                                 if (nameColumn != null)
                                 {
-                                    // 1. 強制清空全域其他欄位的箭頭殘影，把唯一的向上箭頭留給遊戲名稱
                                     foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
                                     nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
 
-                                    // 2. 注入官方 CollectionView 排序
                                     view.SortDescriptions.Clear();
                                     view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameColumn.SortMemberPath, System.ComponentModel.ListSortDirection.Ascending));
                                     view.Refresh();
@@ -446,7 +463,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
             _isInitializing = false;
-        } // 這裡是 Window_Loaded 的結束大括號        }
+        } // 這裡是 Window_Loaded 的結束大括號     }
 
         // 手動點擊「掃描 ROM」按鈕
         // ⭕ 手動點擊「掃描 ROM」按鈕 (100% 消除選取節點 CS8602 警告安全版)
@@ -483,6 +500,7 @@ namespace QuickPlayCSharp.UI
             await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
         }        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
 
+        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
         private void UpdatePlatformTreeView()
         {
             // 💡 防止初始化或重刷時閃爍，先備份當前選取的節點 Tag
@@ -493,14 +511,17 @@ namespace QuickPlayCSharp.UI
             // ==========================================================
             // 🌟 1. 建立「我的最愛」節點
             // ==========================================================
-            int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+            // 🎯【群組數量修正】：我的最愛也要排除子遊戲計數
+            int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
             var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({favoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
             PlatformTreeView.Items.Add(favoriteNode);
 
             // ==========================================================
             // 🌟 2. 建立「全部遊戲」節點
             // ==========================================================
-            var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({_allScannedRoms.Count})", "ALL_GAMES", "UI/icons/All.ico");
+            // 🎯【群組數量修正】：全部遊戲的總數排除子遊戲
+            int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
+            var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({allGamesCount})", "ALL_GAMES", "UI/icons/All.ico");
             PlatformTreeView.Items.Add(allGamesNode);
 
             // ==========================================================
@@ -522,7 +543,10 @@ namespace QuickPlayCSharp.UI
                 // 計算該大分類底下的遊戲總數
                 var platsInCat = _customPlatforms.FindAll(p => p.Category == cat);
                 var platNamesInCat = platsInCat.Select(p => p.PlatformName).ToList();
-                int catGameCount = _allScannedRoms.FindAll(rom => platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase)).Count;
+
+                // 🎯【群組數量修正】：大分類總數排除子遊戲
+                int catGameCount = _allScannedRoms.FindAll(rom =>
+                    platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && !rom.IsGroupChild).Count;
 
                 // 建立大分類大節點
                 string catIcon = categoryIcons.ContainsKey(cat) ? categoryIcons[cat] : "UI/icons/series.ico";
@@ -532,7 +556,9 @@ namespace QuickPlayCSharp.UI
                 // 尋找屬於這個大分類的子平台
                 foreach (var plat in platsInCat)
                 {
-                    int platGameCount = _allScannedRoms.FindAll(r => r.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase)).Count;
+                    // 🎯【群組數量修正】：單一子平台的總數排除子遊戲（5個Disk包成一組只算1顆）
+                    int platGameCount = _allScannedRoms.FindAll(r =>
+                        r.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase) && !r.IsGroupChild).Count;
 
                     // 🎯【修改防線】：子平台存的是純檔名，我們將它拼回實體的 icons 資料夾路徑
                     string iconName = string.IsNullOrWhiteSpace(plat.PlatformIcon) ? "series.ico" : Path.GetFileName(plat.PlatformIcon);
@@ -646,6 +672,7 @@ namespace QuickPlayCSharp.UI
             return false;
         }
         // 左邊 TreeView 點擊過濾事件
+        // 左邊 TreeView 點擊過濾事件
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
             // 🔥【核心防線】：如果程式還在開機初始化，左邊樹狀圖不管是誰被選中，右邊格子通通不准換資料！
@@ -658,7 +685,8 @@ namespace QuickPlayCSharp.UI
                 // 🌟【虛擬節點】：我的最愛
                 if (tagStr == "FAVORITE_GAMES")
                 {
-                    var favRoms = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    // 🎯【群組過濾】：我的最愛清單，只顯示一般遊戲、群組頭，或是被展開的子遊戲
+                    var favRoms = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = favRoms;
 
@@ -669,7 +697,6 @@ namespace QuickPlayCSharp.UI
 
                     TxtStatus.Text = $"★ 目前已載入「我的最愛」歷史遊戲，共 {favRoms.Count} 款。";
 
-                    // 🎯 核心修正：補上關鍵 return，防止點擊最愛時繼續向下執行
                     ApplyDefaultSort();
                     return;
                 }
@@ -677,9 +704,11 @@ namespace QuickPlayCSharp.UI
                 // 1. 檢視：全部遊戲
                 if (tagStr == "ALL_GAMES")
                 {
+                    // 🎯【群組過濾】：全部遊戲清單，排除未展開的子遊戲
+                    var allVisibleRoms = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
                     RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = _allScannedRoms;
-                    TxtStatus.Text = $"當前檢視：全部遊戲，總共載入 {_allScannedRoms.Count} 款。";
+                    RomDataGrid.ItemsSource = allVisibleRoms;
+                    TxtStatus.Text = $"當前檢視：全部遊戲，總共載入 {allVisibleRoms.Count} 款。";
                     ApplyDefaultSort();
                     return;
                 }
@@ -694,9 +723,11 @@ namespace QuickPlayCSharp.UI
                                                      .Select(p => p.PlatformName)
                                                      .ToList();
 
-                    // 從全域快取中，把屬於這些平台的遊戲通通撈出來！
+                    // 从全域快取中撈出資料
+                    // 🎯【群組過濾】：大分類清單，排除未展開的子遊戲
                     var categoryGames = _allScannedRoms.FindAll(rom =>
-                        platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                        platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) &&
+                        (!rom.IsGroupChild || rom.IsVisibleOnList));
 
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = categoryGames;
@@ -710,7 +741,11 @@ namespace QuickPlayCSharp.UI
                 if (tagStr.StartsWith("PLAT_"))
                 {
                     string currentPlatform = tagStr.Replace("PLAT_", "");
-                    var platformGames = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+                    // 🎯【群組過濾】：具體平台清單，排除未展開的子遊戲
+                    var platformGames = _allScannedRoms.FindAll(rom =>
+                        rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
+                        (!rom.IsGroupChild || rom.IsVisibleOnList));
 
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = platformGames;
@@ -1977,8 +2012,52 @@ namespace QuickPlayCSharp.UI
         // ⭕ 【右鍵選單打開時】：動態判定目前遊戲狀態
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is GameRom selectedRom && sender is ContextMenu menu)
+            // 🎯【群組核心擴充】：同時抓取多選清單與單選物件
+            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            if (selectedItems.Count == 0) return;
+
+            var selectedRom = selectedItems.First(); // 拿第一個當作單選判定參考
+
+            if (sender is ContextMenu menu)
             {
+                // 1. 撈取所有群組相關的右鍵選單項目（請確保您的 XAML 有定義這些 Name）
+                var itemCreateGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuCreateGroup") as MenuItem;
+                var itemUngroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuUngroup") as MenuItem;
+                var itemToggleGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleGroup") as MenuItem;
+
+                // ==========================================================
+                // 📁 【群組動態顯示分流防線】
+                // ==========================================================
+                if (selectedItems.Count > 1)
+                {
+                    // 情況 A：選取了 2 個以上的遊戲 ➡️ 只能建立群組，隱藏取消與展開
+                    if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Visible;
+                    if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
+                    if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    // 情況 B：只選取單一遊戲
+                    if (selectedRom.IsGroupParent)
+                    {
+                        // 它是群組大頭 ➡️ 隱藏建立群組，改秀「取消群組」與「展開/收合」
+                        if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Collapsed;
+                        if (itemUngroup != null) itemUngroup.Visibility = Visibility.Visible;
+                        if (itemToggleGroup != null)
+                        {
+                            itemToggleGroup.Visibility = Visibility.Visible;
+                            itemToggleGroup.Header = selectedRom.IsGroupExpanded ? "📁 收合群組" : "📂 展開群組";
+                        }
+                    }
+                    else
+                    {
+                        // 它是一般遊戲 ➡️ 隱藏所有群組專屬選項
+                        if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Collapsed;
+                        if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
+                        if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
+                    }
+                }
+
                 // ==========================================================
                 // 🌟【全新擴充】：功能 1 & 2 - 最上層的動態執行防線
                 // ==========================================================
@@ -1995,50 +2074,59 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     // B 情況：正常非編輯模式，確保它們恢復顯示（Visible），並開始計算延伸選單
-                    if (itemLaunch != null) itemLaunch.Visibility = Visibility.Visible;
-                    if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Visible;
-
-                    if (itemLaunch != null && itemLaunchWith != null)
+                    // 💡 注意：如果選取多個遊戲，或者選中群組內的子遊戲，通常不提供直接執行
+                    if (selectedItems.Count > 1 || selectedRom.IsGroupChild)
                     {
-                        // 每次滑鼠右鍵打開時，先清空上一次留下來的延伸模擬器子清單，避免重複疊加
-                        itemLaunchWith.Items.Clear();
+                        if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
+                        if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        if (itemLaunch != null) itemLaunch.Visibility = Visibility.Visible;
+                        if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Visible;
 
-                        if (selectedRom.IsExecutable)
+                        if (itemLaunch != null && itemLaunchWith != null)
                         {
-                            // 🔍 尋找這個遊戲目前所屬的平台設定 (CustomPlatformConfig)
-                            var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
-                                p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+                            // 每次滑鼠右鍵打開時，先清空上一次留下來的延伸模擬器子清單，避免重複疊加
+                            itemLaunchWith.Items.Clear();
 
-                            // 如果有找到平台，且該平台在設定裡有綁定模擬器
-                            if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
+                            if (selectedRom.IsExecutable)
                             {
-                                foreach (var emu in currentPlatformConfig.Emulators)
+                                // 🔍 尋找這個遊戲目前所屬的平台設定 (CustomPlatformConfig)
+                                var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
+                                    p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                                // 如果有找到平台，且該平台在設定裡有綁定模擬器
+                                if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
                                 {
-                                    // 為每一顆模擬器建立二級延伸子選單項目
-                                    var emuItem = new MenuItem
+                                    foreach (var emu in currentPlatformConfig.Emulators)
                                     {
-                                        Header = $"▶ 使用 {emu.EmulatorName} 啟動",
-                                        Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
-                                    };
-
-                                    // 綁定子選單點擊開火事件
-                                    emuItem.Click += (subSender, subE) =>
-                                    {
-                                        if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
+                                        // 為每一顆模擬器建立二級延伸子選單項目
+                                        var emuItem = new MenuItem
                                         {
-                                            // 🎯【完美共用核心】：精準呼叫你原本寫好的執行方法！
-                                            ExecuteRomWithEmulator(selectedRom, selectedEmu);
-                                        }
-                                    };
+                                            Header = $"▶ 使用 {emu.EmulatorName} 啟動",
+                                            Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
+                                        };
 
-                                    itemLaunchWith.Items.Add(emuItem);
+                                        // 綁定子選單點擊開火事件
+                                        emuItem.Click += (subSender, subE) =>
+                                        {
+                                            if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
+                                            {
+                                                // 🎯【完美共用核心】：精準呼叫你原本寫好的執行方法！
+                                                ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                                            }
+                                        };
+
+                                        itemLaunchWith.Items.Add(emuItem);
+                                    }
                                 }
-                            }
-                            else
-                            {
-                                // 平台沒設定模擬器的防呆空提示
-                                var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
-                                itemLaunchWith.Items.Add(noEmuItem);
+                                else
+                                {
+                                    // 平台沒設定模擬器的防呆空提示
+                                    var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
+                                    itemLaunchWith.Items.Add(noEmuItem);
+                                }
                             }
                         }
                     }
@@ -2046,12 +2134,13 @@ namespace QuickPlayCSharp.UI
 
                 // ==========================================================
                 // ---- 1. 原有的不可執行判定 ----
-                // 🌟【修正大亮點】：現在不論是不是編輯模式，這段文字更換都會完美命中，不再錯亂！
                 // ==========================================================
                 var itemExec = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleExecutable") as MenuItem;
                 if (itemExec != null)
                 {
-                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
+                    // 如果選了多個就不顯示此設定文字
+                    itemExec.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
+                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可記憶型態";
                 }
 
                 // ==========================================================
@@ -2060,6 +2149,7 @@ namespace QuickPlayCSharp.UI
                 var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
                 if (itemFav != null)
                 {
+                    itemFav.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
                     if (selectedRom.IsFavorite)
                     {
                         itemFav.Header = "❌ 移出我的最愛";
@@ -2069,6 +2159,87 @@ namespace QuickPlayCSharp.UI
                         itemFav.Header = "⭐ 加入我的最愛";
                     }
                 }
+            }
+        }
+        // 🎯 點擊【建立群組】
+        // 🎯 點擊【建立群組】
+        // 🎯 點擊【建立群組】（加入強制存檔防線）
+        private async void MenuCreateGroup_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            GroupWindow diag = new GroupWindow(selectedRoms);
+            diag.Owner = this;
+            if (diag.ShowDialog() == true && diag.GroupResult != null)
+            {
+                // 把新群組頭塞進大清單
+                _allScannedRoms.Add(diag.GroupResult);
+
+                // 1. 刷新左側樹狀圖數量標籤
+                UpdatePlatformTreeView();
+
+                // 2. 強制觸發當前視圖刷新
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                // 🌟【核心新增】：建立成功立刻強制壓入硬碟快取，防止 F5 或重啟後消失！
+                await SaveRomCacheToDiskAsync();
+            }
+        }
+
+        // 🎯 點擊【取消群組】（加入強制存檔防線）
+        private async void MenuUngroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is GameRom parentRom && parentRom.IsGroupParent)
+            {
+                var result = MessageBox.Show($"確定要解除「{parentRom.RomName}」的群組關係嗎？\n解除後內部的遊戲將重新獨立顯示。", "確認取消群組", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result == MessageBoxResult.Yes)
+                {
+                    // 1. 把隸屬這個群組的所有子遊戲恢復原狀
+                    var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild);
+                    foreach (var child in children)
+                    {
+                        child.IsGroupChild = false;
+                        child.GroupId = null;
+                        child.IsVisibleOnList = true;
+                        child.DisplayMargin = "0,0,0,0";
+                    }
+
+                    // 2. 移除群組大頭目本身
+                    _allScannedRoms.Remove(parentRom);
+
+                    UpdatePlatformTreeView();
+
+                    // 3. 刷新視圖
+                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                    // 🌟【核心新增】：取消成功也立刻同步硬碟，讓快取乾淨解鎖！
+                    await SaveRomCacheToDiskAsync();
+                }
+            }
+        }
+        // 🎯 點擊【展開 / 收合群組】
+        // 🎯 點擊【展開 / 收合群組】事件
+        private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is GameRom parentRom && parentRom.IsGroupParent)
+            {
+                // 1. 切換展開狀態
+                parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
+
+                // 2. 找出這個群組底下的所有 Disk 子遊戲
+                var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild);
+                foreach (var child in children)
+                {
+                    // 根據大頭目的展開狀態，動態決定孩子要不要露臉
+                    child.IsVisibleOnList = parentRom.IsGroupExpanded;
+                }
+
+                // 3. 🌟【無縫刷新關鍵】：直接呼叫你現有的樹狀圖選取更新事件，逼 DataGrid 當場重繪列表！
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                TxtStatus.Text = parentRom.IsGroupExpanded ? $"已展開群組【{parentRom.RomName}】。" : $"已收合群組【{parentRom.RomName}】。";
             }
         }
         // ⭕ 【最純淨的右鍵切換】：只改狀態與存檔，外觀完全交給 XAML 控制，絕不留粗體病根
@@ -2423,13 +2594,9 @@ namespace QuickPlayCSharp.UI
         // 🎯【多維度模糊過濾引擎】：精準比對並抽換 DataGrid 的數據源
         // 🎯【多維度模糊過濾引擎】：精準比對並抽換 DataGrid 的數據源（完美修復 CS0019 錯誤）
         // 🎯【多維度模糊過濾引擎】：僅限左邊所選的平台/分類範圍內進行二次搜尋
+        // 🎯【多維度模糊過濾引擎】：僅限左邊所選的平台/分類範圍內進行二次搜尋
         private void FilterRomList(string criteria, string keyword)
         {
-            // 🌟 核心防線 1：先確認目前「左側選單所呈現的基礎遊戲清單」是什麼
-            // 我們可以直接利用一個全域變數，或是動態去抓目前選取平台/分類後的乾淨清單。
-            // 💡 註：這裡假設您有一個全域變數叫做 _currentPlatformRoms（代表目前左邊選中分類的全部原始 ROM）。
-            // 如果沒有，我們可以直接拿 _allScannedRoms 配合「當前選取樹狀圖 Tag」做第一層範圍上鎖：
-
             List<GameRom> baseScopeRoms = new List<GameRom>();
 
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode)
@@ -2438,37 +2605,31 @@ namespace QuickPlayCSharp.UI
 
                 if (currentTag == "ALL_GAMES")
                 {
-                    // 情況 A：左邊選「全部遊戲」，範圍就是全部
                     baseScopeRoms = _allScannedRoms;
                 }
                 else if (currentTag == "FAVORITE_GAMES")
                 {
-                    // 情況 B：左邊選「我的最愛」，範圍就是我的最愛
                     baseScopeRoms = _allScannedRoms.Where(r => r.IsFavorite).ToList();
                 }
                 else if (currentTag.StartsWith("CAT_"))
                 {
-                    // 情況 C：左邊選「大分類」（如 大型電玩）
                     string catName = currentTag.Replace("CAT_", "");
                     var platNamesInCat = _customPlatforms.Where(p => p.Category == catName).Select(p => p.PlatformName).ToList();
                     baseScopeRoms = _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase)).ToList();
                 }
                 else if (currentTag.StartsWith("PLAT_"))
                 {
-                    // 情況 D：左邊選「單一子平台」（如 Famicom）
                     string platName = currentTag.Replace("PLAT_", "");
                     baseScopeRoms = _allScannedRoms.Where(rom => rom.Platform.Equals(platName, StringComparison.OrdinalIgnoreCase)).ToList();
                 }
             }
             else
             {
-                // 如果什麼都沒選（防呆兜底），才使用全部遊戲
                 baseScopeRoms = _allScannedRoms;
             }
 
             if (baseScopeRoms == null || baseScopeRoms.Count == 0) return;
 
-            // 🌟 核心防線 2：在上面鎖定好的「基礎範圍 baseScopeRoms」內，進行二次模糊搜尋
             List<GameRom> filteredResults = new List<GameRom>();
 
             switch (criteria)
@@ -2500,12 +2661,33 @@ namespace QuickPlayCSharp.UI
                     break;
             }
 
-            // ⚡ 動態將過濾後的黃金清單渲染到右側 DataGrid 上
+            // ==========================================================
+            // 🌟【群組過濾核心擴充】：根據群組展開/收合狀態，決定搜尋結果的生死
+            // ==========================================================
+            var finalFiltered = filteredResults.Where(rom =>
+            {
+                // 情況 1：如果不是群組內部的子遊戲（是一般遊戲或群組主體大頭），只要符合關鍵字就直接顯示
+                if (!rom.IsGroupChild) return true;
+
+                // 情況 2：如果是群組內的子遊戲（例如 Disk B、Disk C 等）
+                // 🔍 往回尋找這個子遊戲所屬的群組大頭
+                var parentGroup = _allScannedRoms.FirstOrDefault(p => p.GroupId == rom.GroupId && p.IsGroupParent);
+                if (parentGroup != null)
+                {
+                    // 🌟 如果群組目前是「展開」狀態，子遊戲才允許出現在搜尋結果中！
+                    // 🌟 如果群組是「收合」狀態，子遊戲在搜尋中直接隱藏，保持介面高質感整潔！
+                    return parentGroup.IsGroupExpanded;
+                }
+
+                return false;
+            }).ToList();
+
+            // ⚡ 動態將最終精確過濾後的黃金清單渲染到右側 DataGrid 上
             RomDataGrid.ItemsSource = null;
-            RomDataGrid.ItemsSource = filteredResults;
+            RomDataGrid.ItemsSource = finalFiltered;
 
             // 底部狀態列回報
-            TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {filteredResults.Count} 款相符的遊戲。";
+            TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
         }
     }
 }

@@ -1,0 +1,99 @@
+﻿using QuickPlayCSharp.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using static QuickPlayCSharp.UI.MainWindow;
+
+namespace QuickPlayCSharp.UI
+{
+
+    public partial class GroupWindow : Window
+    {
+        private List<GameRom> _selectedRoms;
+        public GameRom? GroupResult { get; private set; }
+        public List<GameRom>? UpdatedChildren { get; private set; }
+
+        public GroupWindow(List<GameRom> selectedRoms)
+        {
+            InitializeComponent();
+            _selectedRoms = selectedRoms;
+
+            // 預設第一個遊戲名稱
+            TxtGroupName.Text = _selectedRoms.FirstOrDefault()?.RomName ?? "未命名群組";
+
+            // 綁定下拉選單
+            CboDefaultRom.ItemsSource = _selectedRoms;
+            CboDefaultRom.SelectedIndex = 0;
+        }
+
+        private void BtnConfirm_Click(object sender, RoutedEventArgs e)
+        {
+            string groupId = Guid.NewGuid().ToString();
+            var defaultRom = CboDefaultRom.SelectedItem as GameRom;
+
+            if (defaultRom == null)
+            {
+                MessageBox.Show("請選擇一個預設啟動的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // ==========================================================
+            // 🌟【完全體認親防線】：透過複製預設遊戲，100% 完整繼承所有欄位資料
+            // ==========================================================
+            GroupResult = new GameRom
+            {
+                // 1. 🎯 改用你指定的群組名稱與群組標記
+                RomName = TxtGroupName.Text.Trim(),
+                IsGroupParent = true,
+                GroupId = groupId,
+                IconPath = "UI\\icons\\500.ico", // 🎯 指定專屬 500.ico
+                IsVisibleOnList = true,
+
+                // 2. 🎮【核心修正】：將預設執行遊戲的所有實體物件欄位完整拓印過來！
+                RomPath = defaultRom.RomPath,
+                RomFileName = defaultRom.RomFileName,
+                Platform = defaultRom.Platform,
+                Emulator = defaultRom.Emulator, // 💡 關鍵：把實體模擬器物件塞過去，欄位就不會再反白失蹤！
+
+                // 3. 📝 其餘多維度遊戲核心參數完美對齊
+                Company = defaultRom.Company,
+                PublishYear = defaultRom.PublishYear,
+                GameType = defaultRom.GameType,
+                Language = defaultRom.Language,
+                MaxPlayers = defaultRom.MaxPlayers,
+                Is18Plus = defaultRom.Is18Plus,
+                IsCompleted = defaultRom.IsCompleted,
+                Comment = defaultRom.Comment,
+                AlternativeName = defaultRom.AlternativeName,
+                Parameters = defaultRom.Parameters,
+                IsExecutable = defaultRom.IsExecutable,
+                IsFavorite = defaultRom.IsFavorite
+            };
+
+            // ==========================================================
+            // 4. 將原本選取的遊戲全部打上子群組標籤，並隱藏
+            // ==========================================================
+            foreach (var rom in _selectedRoms)
+            {
+                rom.IsGroupChild = true;
+                rom.GroupId = groupId;
+                rom.IsVisibleOnList = false;     // 🎯 預設隱藏不顯示
+                rom.DisplayMargin = "24,0,0,0";   // 🎯 留白縮進
+            }
+            UpdatedChildren = _selectedRoms;
+
+            DialogResult = true;
+        }
+        private void BtnCancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+    }
+}
