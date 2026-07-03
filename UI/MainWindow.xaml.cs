@@ -1432,8 +1432,14 @@ namespace QuickPlayCSharp.UI
         // ⭕ 全新加入：滑鼠雙擊整行直接啟動遊戲
         private void RomDataGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
+            // 💡 核心攔截：如果正在資料編輯中，直接沒收此點擊訊號，使其無法觸發雙擊執行！
+            if (_isEditingMode)
+            {
+                e.Handled = true;
+                return;
+            }
             // 🔥【防呆核心二】：如果目前處於「資料編輯模式」，雙擊滑鼠是要讓格子進入打字或點選狀態，絕對禁止啟動遊戲！
-            if (_isEditingMode) return;
+            //if (_isEditingMode) return;
             // 防呆檢查 1：確保使用者雙擊的是 DataGrid 的「行 (Row)」，而不是點到最上排的欄位標頭 (Header)
             var dependencyObject = e.OriginalSource as DependencyObject;
             while (dependencyObject != null && !(dependencyObject is System.Windows.Controls.DataGridRow))
@@ -1511,7 +1517,17 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0)); // 亮橘色警告正在修改
                 BtnCancelEdit.Visibility = Visibility.Visible; // 秀出放棄修改按鈕
 
-                TxtStatus.Text = "⚠️ 已解鎖安全防線！現在您可以自由修改遊戲內容、通關勾選等，完成後請記得按下「資料鎖定」儲存。";
+                // 🎯【核心新增：編輯狀態 UI 封鎖防線】
+                // 除了搜尋遊戲相關的物件（TxtSearchKey, BtnScan 外），隱藏其餘功能按鈕，並鎖定左側樹狀圖
+                BtnAddPlatform.Visibility = Visibility.Collapsed;
+                BtnEditPlatform.Visibility = Visibility.Collapsed;
+                BtnSettings.Visibility = Visibility.Collapsed;
+                BtnLaunchGame.Visibility = Visibility.Collapsed;
+                BtnClearList.Visibility = Visibility.Collapsed;
+
+                PlatformTreeView.IsEnabled = false; // 🔒 鎖定左側類別，禁止切換
+
+                TxtStatus.Text = "⚠️ 已解鎖安全防線！現在類別與執行功能已鎖定。您可以自由修改遊戲內容、通關勾選等，完成後請記得按下「資料鎖定」儲存。";
             }
             else
             {
@@ -1522,10 +1538,19 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
 
-                // 2. UI 視覺還原
+                // 2. UI 視覺與功能完全還原
                 BtnToggleEdit.Content = " 🔒 資料編輯 ";
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224)); // 恢復灰色
                 BtnCancelEdit.Visibility = Visibility.Collapsed; // 隱藏放棄按鈕
+
+                // 🎯【核心新增：恢復所有隱藏的按鈕與左側樹狀圖】
+                BtnAddPlatform.Visibility = Visibility.Visible;
+                BtnEditPlatform.Visibility = Visibility.Visible;
+                BtnSettings.Visibility = Visibility.Visible;
+                BtnLaunchGame.Visibility = Visibility.Visible;
+                BtnClearList.Visibility = Visibility.Visible;
+
+                PlatformTreeView.IsEnabled = true; // 🔓 解除左側類別鎖定
 
                 // 3. 強制寫入硬碟 JSON 檔存檔
                 await SaveRomCacheToDiskAsync();
@@ -1533,9 +1558,7 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
-        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (100% 密碼對齊版)
         private bool _isRebootingByF5 = false;
         private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
@@ -1580,6 +1603,9 @@ namespace QuickPlayCSharp.UI
                     }
 
                     TxtStatus.Text = "↩️ 放棄修改，正在同步當前視窗尺寸並自動重載...";
+
+                    // 💡【核心新增防線】：既然要轉生重載新視窗了，重載前確保將編輯狀態重設為 false 
+                    _isEditingMode = false;
 
                     // 4. 🔥【物理重載轉生】
                     MainWindow freshWindow = new MainWindow(currentTag);
@@ -1962,57 +1988,68 @@ namespace QuickPlayCSharp.UI
                 var itemLaunch = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuDirectLaunch") as MenuItem;
                 var itemLaunchWith = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuLaunchWith") as MenuItem;
 
-                if (itemLaunch != null && itemLaunchWith != null)
+                // 🎯【智慧分流防線】：用 if-else 代替強行 return，讓編輯狀態與狀態文字刷新並存
+                if (_isEditingMode)
                 {
-                    // 💡 防呆控制：如果遊戲已經被標記為不可執行，最上面的兩個啟動按鈕直接禁用（變灰）
-                    itemLaunch.IsEnabled = selectedRom.IsExecutable;
-                    itemLaunchWith.IsEnabled = selectedRom.IsExecutable;
+                    // A 情況：如果正在編輯中，強制隱藏這兩個執行選單，且「跳過」中間撈取模擬器的計算
+                    if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
+                    if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    // B 情況：正常非編輯模式，確保它們恢復顯示（Visible），並開始計算延伸選單
+                    if (itemLaunch != null) itemLaunch.Visibility = Visibility.Visible;
+                    if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Visible;
 
-                    // 每次滑鼠右鍵打開時，先清空上一次留下來的延伸模擬器子清單，避免重複疊加
-                    itemLaunchWith.Items.Clear();
-
-                    if (selectedRom.IsExecutable)
+                    if (itemLaunch != null && itemLaunchWith != null)
                     {
-                        // 🔍 尋找這個遊戲目前所屬的平台設定 (CustomPlatformConfig)
-                        var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
-                            p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+                        // 每次滑鼠右鍵打開時，先清空上一次留下來的延伸模擬器子清單，避免重複疊加
+                        itemLaunchWith.Items.Clear();
 
-                        // 如果有找到平台，且該平台在設定裡有綁定模擬器
-                        if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
+                        if (selectedRom.IsExecutable)
                         {
-                            foreach (var emu in currentPlatformConfig.Emulators)
+                            // 🔍 尋找這個遊戲目前所屬的平台設定 (CustomPlatformConfig)
+                            var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
+                                p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                            // 如果有找到平台，且該平台在設定裡有綁定模擬器
+                            if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
                             {
-                                // 為每一顆模擬器建立二級延伸子選單項目
-                                var emuItem = new MenuItem
+                                foreach (var emu in currentPlatformConfig.Emulators)
                                 {
-                                    Header = $"▶ 使用 {emu.EmulatorName} 啟動",
-                                    Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
-                                };
-
-                                // 綁定子選單點擊開火事件
-                                emuItem.Click += (subSender, subE) =>
-                                {
-                                    if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
+                                    // 為每一顆模擬器建立二級延伸子選單項目
+                                    var emuItem = new MenuItem
                                     {
-                                        // 🎯【完美共用核心】：精準呼叫你原本寫好的執行方法！
-                                        ExecuteRomWithEmulator(selectedRom, selectedEmu);
-                                    }
-                                };
+                                        Header = $"▶ 使用 {emu.EmulatorName} 啟動",
+                                        Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
+                                    };
 
-                                itemLaunchWith.Items.Add(emuItem);
+                                    // 綁定子選單點擊開火事件
+                                    emuItem.Click += (subSender, subE) =>
+                                    {
+                                        if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
+                                        {
+                                            // 🎯【完美共用核心】：精準呼叫你原本寫好的執行方法！
+                                            ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                                        }
+                                    };
+
+                                    itemLaunchWith.Items.Add(emuItem);
+                                }
                             }
-                        }
-                        else
-                        {
-                            // 平台沒設定模擬器的防呆空提示
-                            var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
-                            itemLaunchWith.Items.Add(noEmuItem);
+                            else
+                            {
+                                // 平台沒設定模擬器的防呆空提示
+                                var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
+                                itemLaunchWith.Items.Add(noEmuItem);
+                            }
                         }
                     }
                 }
 
                 // ==========================================================
                 // ---- 1. 原有的不可執行判定 ----
+                // 🌟【修正大亮點】：現在不論是不是編輯模式，這段文字更換都會完美命中，不再錯亂！
                 // ==========================================================
                 var itemExec = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleExecutable") as MenuItem;
                 if (itemExec != null)
