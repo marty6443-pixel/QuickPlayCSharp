@@ -32,6 +32,8 @@ namespace QuickPlayCSharp.UI
         // ⭕ 用來倒數清空緩衝區的計時器
         private System.Windows.Threading.DispatcherTimer? _searchResetTimer;
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
+        private List<CustomSeriesConfig> _customSeries = new List<CustomSeriesConfig>();
+        private readonly string _seriesConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "series_configs.json");
         public class CustomPlatformConfig
         {
             public string Category { get; set; } = string.Empty;     // 四大大類之一
@@ -46,6 +48,11 @@ namespace QuickPlayCSharp.UI
             public string DefaultEmulatorId { get; set; } = string.Empty;
             // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
             public string PlatformIcon { get; set; } = "UI/icons/series.ico";
+        }
+        public class CustomSeriesConfig
+        {
+            public string SeriesName { get; set; } = string.Empty; // 系列名稱
+            public string SeriesIcon { get; set; } = "UI/icons/series.ico"; // 系列圖示，預設為 series.ico
         }
         private readonly string _cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
@@ -93,6 +100,7 @@ namespace QuickPlayCSharp.UI
 
         // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
         // ?? 【核心新增】當視窗一打開，全自動載入快取 ??
+        // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             // ================= 1. 載入自訂平台與模擬器配置 =================
@@ -172,14 +180,20 @@ namespace QuickPlayCSharp.UI
                     _customPlatforms = new List<CustomPlatformConfig>();
                 }
 
-                // 刷新左側樹狀圖介面（這時平台與它裡面的多個模擬器就安全進駐了）
+                // 🌟 【全新功能加載】：開機同步讀取客製化經典系列配置
+                if (File.Exists(_seriesConfigPath))
+                {
+                    string sJson = File.ReadAllText(_seriesConfigPath);
+                    var loadedSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(sJson);
+                    if (loadedSeries != null) _customSeries = loadedSeries;
+                }
+
+                // 刷新左側樹狀圖介面（這時平台、系列與模擬器全數進駐）
                 UpdatePlatformTreeView();
 
                 // 🔥【全自動黏回焦點防線】：如果這架新視窗是轉生來的，且有帶密碼
                 if (!string.IsNullOrEmpty(_savedTargetTag))
                 {
-                    // 呼叫我們之前寫好的 ReSelectPlatformNode 方法（或是利用 Tag 來還原選取）
-                    // 註：如果你的標籤是 "ALL_ROMS"，直接傳入。如果是 "PLAT_MSX"，我們把它對齊還原選取。
                     if (_savedTargetTag.StartsWith("PLAT_"))
                     {
                         string platformName = _savedTargetTag.Replace("PLAT_", "");
@@ -187,7 +201,6 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
-                        // 如果點的是大分類 (CAT_Console) 或全部遊戲 (ALL_ROMS)，利用走訪樹狀圖物件來還原高亮
                         foreach (TreeViewItem rootNode in PlatformTreeView.Items)
                         {
                             if (rootNode.Tag?.ToString() == _savedTargetTag)
@@ -196,12 +209,11 @@ namespace QuickPlayCSharp.UI
                                 rootNode.Focus();
                                 break;
                             }
-                            // 走訪第二層大分類裡面的子節點
                             foreach (TreeViewItem childNode in rootNode.Items)
                             {
                                 if (childNode.Tag?.ToString() == _savedTargetTag)
                                 {
-                                    rootNode.IsExpanded = true; // 自動展開父節點
+                                    rootNode.IsExpanded = true;
                                     childNode.IsSelected = true;
                                     childNode.Focus();
                                     break;
@@ -219,7 +231,6 @@ namespace QuickPlayCSharp.UI
             // ================= 2. 載入歷史掃描的 ROM 遊戲清單快取 =================
             try
             {
-                // ⭕ 在每個存檔方法的 try 區塊最上方，統一改成這樣：
                 datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
                 if (!System.IO.Directory.Exists(datsFolder))
                 {
@@ -231,16 +242,13 @@ namespace QuickPlayCSharp.UI
                 if (System.IO.File.Exists(cachePath))
                 {
                     string cacheJson = System.IO.File.ReadAllText(cachePath);
-                    // 還原歷史掃描出來的 GameRom 物件清單
                     var loadedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(cacheJson);
                     if (loadedRoms != null)
                     {
                         _allScannedRoms = loadedRoms;
-                        // 🔥當載入 loadedRoms 成功後，立刻對全域變數進行名稱排序！
-                        _allScannedRoms.Sort((x, y) => string.Compare(x.RomName, y.RomName, StringComparison.CurrentCulture));
 
                         // ==========================================================
-                        // 🌟【鐵壁關鍵】：開機/F5 轉生時，全自動校準群組物件的記憶體狀態！
+                        // 🌟【鐵壁關鍵一】：開機/F5 轉生時，全自動綁定群組老大的名字快取
                         // ==========================================================
                         foreach (var rom in _allScannedRoms)
                         {
@@ -250,11 +258,10 @@ namespace QuickPlayCSharp.UI
                                 rom.IsVisibleOnList = true;
                                 rom.IconPath = "UI\\icons\\500.ico";
 
-                                // 🌟【核心新增】：順便把目前群組內的所有孩子撈出來，灌入老大的名字！
                                 var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
                                 foreach (var child in children)
                                 {
-                                    child.ParentGroupName = rom.RomName;
+                                    child.ParentGroupName = rom.RomName; // 鎖定老大的血緣關係
                                 }
                             }
                             if (rom.IsGroupChild)
@@ -263,9 +270,13 @@ namespace QuickPlayCSharp.UI
                                 rom.DisplayMargin = "24,0,0,0";
                             }
                         }
-                        // ==========================================================
 
-                        // 🔥 2.【關鍵對齊】：手動尋找「遊戲名稱」欄位，並強制打上「正向排序(▲)」的視覺標記！
+                        // ==========================================================
+                        // 🌟【鐵壁關鍵二】：底層清單排序全方位升級為 SortWeight 權重排序！
+                        // 如此一來，展開群組時，Disk 遊戲才會被磁鐵強制吸回老大的正下方！
+                        // ==========================================================
+                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
                         if (RomDataGrid.Columns.Count > 0)
                         {
                             RomDataGrid.Columns[0].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
@@ -277,10 +288,9 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms = new List<GameRom>();
                 }
 
-                // ⭕【核心實體對齊】：重新把遊戲跟「你剛剛讀回來的實體模擬器物件」綁在一起！
+                // ⭕【核心實體對齊】：重新把遊戲跟實體模擬器物件綁在一起
                 foreach (var rom in _allScannedRoms)
                 {
-                    // 🔥【舊快取自動防漏修復】：如果發現這欄是空的
                     if (string.IsNullOrEmpty(rom.RomFileName))
                     {
                         if (!string.IsNullOrEmpty(rom.RomPath))
@@ -293,7 +303,6 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 模擬器對齊綁定代碼
                     var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
                     if (platConfig != null && platConfig.Emulators.Count > 0)
                     {
@@ -309,10 +318,10 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"載入遊戲歷史快取檔失敗: {ex.Message}");
                 _allScannedRoms = new List<GameRom>();
             }
-            // ⭕【強制全自動校準刷新】
+
             UpdatePlatformTreeView(); // 重新整理所有樹狀圖節點的括號數字
 
-            // 🔥【修正關鍵一】：將焦點還原防線，移到 Loaded 的最終末端，確保不被任何人蓋掉！
+            // 🔥【焦點還原防線】
             if (!string.IsNullOrEmpty(_savedTargetTag))
             {
                 if (_savedTargetTag.StartsWith("PLAT_"))
@@ -345,7 +354,6 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // 🔥【修正關鍵二】：只有在「全新啟動(沒有記憶密碼)」時，才預設選取第一個節點！
                 if (PlatformTreeView.Items.Count > 0)
                 {
                     var firstNode = PlatformTreeView.Items[0] as TreeViewItem;
@@ -371,7 +379,7 @@ namespace QuickPlayCSharp.UI
 
                         GameRom? targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
 
-                        // 1. 精準注入資料源時，同步套用群組過濾機制（排除未展開的子遊戲）
+                        // 1. 精準注入資料源時，同步將群組過濾與經典系列融合過濾
                         if (savedTag == "FAVORITE_GAMES")
                         {
                             RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
@@ -379,6 +387,15 @@ namespace QuickPlayCSharp.UI
                         else if (savedTag == "ALL_GAMES")
                         {
                             RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
+                        }
+                        else if (savedTag == "MAIN_SERIES")
+                        {
+                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
+                        }
+                        else if (savedTag.StartsWith("SERIES_"))
+                        {
+                            string pureSeriesName = savedTag.Replace("SERIES_", "");
+                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) && (!r.IsGroupChild || r.IsVisibleOnList));
                         }
                         else if (savedTag.StartsWith("CAT_"))
                         {
@@ -397,10 +414,9 @@ namespace QuickPlayCSharp.UI
                             RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase) && (!r.IsGroupChild || r.IsVisibleOnList));
                         }
 
-                        // 2. 🔓 提前解鎖
                         _isInitializing = false;
 
-                        // 3. ⚡ 最低優先權視覺與「遊戲名稱」排序釘死還原
+                        // 3. ⚡ 最低優先權將視圖排序完全死釘至 "SortWeight"
                         await this.Dispatcher.InvokeAsync(async () =>
                         {
                             // A. 還原左側樹狀圖選取視覺高亮
@@ -432,7 +448,7 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
 
-                            // B. 🎯【遊戲名稱箭頭全制霸】
+                            // B. 🎯【SortWeight 權重排序全制霸】
                             await System.Threading.Tasks.Task.Delay(60);
 
                             if (RomDataGrid.ItemsSource != null)
@@ -445,7 +461,7 @@ namespace QuickPlayCSharp.UI
                                     nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
 
                                     view.SortDescriptions.Clear();
-                                    // 🌟【關鍵修改】：這裡同步對齊改為 "SortWeight" 排序
+                                    // 🌟 鐵壁綁定：CollectionView 排序與底層陣列一致同步，徹底防禦字母拆散 Bug
                                     view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
                                     view.Refresh();
                                 }
@@ -468,7 +484,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
             _isInitializing = false;
-        } // 這裡是 Window_Loaded 的結束大括號     }
+        } // 這裡是 Window_Loaded 的結束大括號
 
         // 手動點擊「掃描 ROM」按鈕
         // ⭕ 手動點擊「掃描 ROM」按鈕 (100% 消除選取節點 CS8602 警告安全版)
@@ -589,6 +605,28 @@ namespace QuickPlayCSharp.UI
             }
 
             // ==========================================================
+            // 🌟 【全新擴充】：建立「經典系列」常駐大目錄
+            // ==========================================================
+            int totalSeriesGamesCount = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
+            var mainSeriesNode = CreateIconicTreeViewItem($"經典系列 ({totalSeriesGamesCount})", "MAIN_SERIES", "UI/icons/series.ico");
+            mainSeriesNode.IsExpanded = true;
+
+            foreach (var series in _customSeries)
+            {
+                // 計算隸屬該系列的遊戲總數（排除子群組）
+                int seriesGameCount = _allScannedRoms.Count(r =>
+                    !string.IsNullOrEmpty(r.Series) &&
+                    r.Series.Equals(series.SeriesName, StringComparison.OrdinalIgnoreCase) &&
+                    !r.IsGroupChild);
+
+                string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, series.SeriesIcon);
+                string seriesIconPath = File.Exists(localDiskPath) ? new Uri(localDiskPath).AbsoluteUri : "UI/icons/series.ico";
+
+                var subSeriesNode = CreateIconicTreeViewItem($"{series.SeriesName} ({seriesGameCount})", $"SERIES_{series.SeriesName}", seriesIconPath);
+                mainSeriesNode.Items.Add(subSeriesNode);
+            }
+            PlatformTreeView.Items.Add(mainSeriesNode);
+            // ==========================================================
             // ⚡ 焦點防線自動還原
             // ==========================================================
             if (!string.IsNullOrEmpty(savedSelectedTag))
@@ -686,6 +724,33 @@ namespace QuickPlayCSharp.UI
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
                 string tagStr = selectedNode.Tag.ToString()!;
+
+                // 🌟【全新功能】：檢視經典大系列目錄
+                if (tagStr == "MAIN_SERIES")
+                {
+                    var seriesGames = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = seriesGames;
+                    TxtStatus.Text = $"當前檢視：所有已加入經典系列的遊戲，共 {seriesGames.Count} 款。";
+                    ApplyDefaultSort();
+                    return;
+                }
+
+                // 🌟【全新功能】：檢視單一客製化系列 (例如: SERIES_1942系列)
+                if (tagStr.StartsWith("SERIES_"))
+                {
+                    string pureSeriesName = tagStr.Replace("SERIES_", "");
+                    var seriesGames = _allScannedRoms.FindAll(r =>
+                        !string.IsNullOrEmpty(r.Series) &&
+                        r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) &&
+                        (!r.IsGroupChild || r.IsVisibleOnList));
+
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = seriesGames;
+                    TxtStatus.Text = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {seriesGames.Count} 款。";
+                    ApplyDefaultSort();
+                    return;
+                }
 
                 // 🌟【虛擬節點】：我的最愛
                 if (tagStr == "FAVORITE_GAMES")
@@ -2164,6 +2229,59 @@ namespace QuickPlayCSharp.UI
                         itemFav.Header = "⭐ 加入我的最愛";
                     }
                 }
+
+                // ==========================================================
+                // 📂 【經典系列二鍵多選指派防線】
+                // ==========================================================
+                var itemAddToSeries = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuAddToSeries") as MenuItem;
+                var itemRemoveFromSeries = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuRemoveFromSeries") as MenuItem;
+
+                if (itemAddToSeries != null)
+                {
+                    itemAddToSeries.Items.Clear(); // 清空舊殘影
+
+                    if (_customSeries.Count == 0)
+                    {
+                        var noSeriesItem = new MenuItem { Header = "(目前尚未建立任何系列)", IsEnabled = false };
+                        itemAddToSeries.Items.Add(noSeriesItem);
+                    }
+                    else
+                    {
+                        foreach (var series in _customSeries)
+                        {
+                            var subItem = new MenuItem { Header = $"⭐ {series.SeriesName}", Tag = series.SeriesName };
+
+                            // 點擊後不論單選或多選，整批打上該系列印記
+                            subItem.Click += async (subSender, subE) =>
+                            {
+                                if (subSender is MenuItem clickItem && clickItem.Tag != null)
+                                {
+                                    string targetSeries = clickItem.Tag.ToString()!;
+                                    foreach (var rom in selectedItems)
+                                    {
+                                        rom.Series = targetSeries; // 指派系列
+                                    }
+                                    UpdatePlatformTreeView(); // 刷新數量
+
+                                    // 重新整理目前的視圖
+                                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                                    await SaveRomCacheToDiskAsync(); // 強制即時儲存快取
+                                    TxtStatus.Text = $"✅ 已將【{selectedItems.Count}】款項目成功加入經典系列：{targetSeries}";
+                                }
+                            };
+                            itemAddToSeries.Items.Add(subItem);
+                        }
+                    }
+                }
+
+                // 📌 判定「移出經典系列」顯示時機：只要被選中的遊戲中，有任何一款已經身在系列中，就開放移出選項
+                if (itemRemoveFromSeries != null)
+                {
+                    bool anyHasSeries = selectedItems.Any(r => !string.IsNullOrEmpty(r.Series));
+                    itemRemoveFromSeries.Visibility = anyHasSeries ? Visibility.Visible : Visibility.Collapsed;
+                }
             }
         }
         // 🎯 點擊【建立群組】
@@ -2693,6 +2811,145 @@ namespace QuickPlayCSharp.UI
 
             // 底部狀態列回報
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
+        }
+        private void SaveSeriesConfigToDisk()
+        {
+            try
+            {
+                string json = System.Text.Json.JsonSerializer.Serialize(_customSeries, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_seriesConfigPath, json);
+            }
+            catch (Exception ex) { TxtStatus.Text = $"儲存系列設定失敗: {ex.Message}"; }
+        }
+        // ➕ 點擊「新增系列」
+        private void BtnAddSeries_Click(object sender, RoutedEventArgs e)
+        {
+            SeriesWindow win = new SeriesWindow();
+            win.Owner = this;
+            if (win.ShowDialog() == true)
+            {
+                if (_customSeries.Any(s => s.SeriesName.Equals(win.SeriesNameResult, StringComparison.OrdinalIgnoreCase)))
+                {
+                    MessageBox.Show("此系列名稱已經存在了！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                _customSeries.Add(new CustomSeriesConfig
+                {
+                    SeriesName = win.SeriesNameResult,
+                    SeriesIcon = $"icons/{win.SeriesIconResult}"
+                });
+
+                SaveSeriesConfigToDisk();
+                UpdatePlatformTreeView(); // 重新整理樹狀圖
+                TxtStatus.Text = $"🎉 成功建立經典系列：{win.SeriesNameResult}";
+            }
+        }
+
+        // ✏️ 點擊「修改系列」
+        // ✏️ 點擊「修改系列」（完全體記憶體無縫還原版，徹底根除 rom_cache.json 鎖定錯誤）
+        private async void BtnEditSeries_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
+            string nodeTag = selectedNode?.Tag?.ToString() ?? "";
+
+            if (selectedNode == null || !nodeTag.StartsWith("SERIES_"))
+            {
+                MessageBox.Show("請先從左側樹狀圖點選你想修改或刪除的「經典系列」！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string targetSeriesName = nodeTag.Replace("SERIES_", "");
+            var targetConfig = _customSeries.Find(s => s.SeriesName.Equals(targetSeriesName, StringComparison.OrdinalIgnoreCase));
+
+            if (targetConfig != null)
+            {
+                SeriesWindow editWin = new SeriesWindow(targetConfig);
+                editWin.Owner = this;
+
+                if (editWin.ShowDialog() == true)
+                {
+                    if (editWin.IsDeleted)
+                    {
+                        // 🗑️ 分流 A：刪除系列
+                        _customSeries.Remove(targetConfig);
+
+                        // 將全域遊戲總庫裡，Series 參數符合的全部洗空
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            if (rom.Series != null && rom.Series.Equals(targetSeriesName, StringComparison.OrdinalIgnoreCase))
+                                rom.Series = null;
+                        }
+                        TxtStatus.Text = $"❌ 經典系列【{targetSeriesName}】已成功刪除。";
+                    }
+                    else
+                    {
+                        // 💾 分流 B：修改系列名稱或圖示
+                        string newName = editWin.SeriesNameResult;
+
+                        // 連動更新防線：如果系列名字有變，所有旗下遊戲的 Series 參數全自動同步改名！
+                        if (!targetSeriesName.Equals(newName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var rom in _allScannedRoms)
+                            {
+                                if (rom.Series != null && rom.Series.Equals(targetSeriesName, StringComparison.OrdinalIgnoreCase))
+                                    rom.Series = newName;
+                            }
+                        }
+
+                        targetConfig.SeriesName = newName;
+                        targetConfig.SeriesIcon = $"icons/{editWin.SeriesIconResult}";
+                        TxtStatus.Text = $"✏️ 經典系列【{newName}】更新完畢。";
+                    }
+
+                    // ==========================================================
+                    // 🌟【鐵壁防線】：先確保硬碟存檔動作「100% 寫完」才往下走
+                    // ==========================================================
+                    SaveSeriesConfigToDisk();
+                    await SaveRomCacheToDiskAsync(); // 💡 使用 await 等待檔案完全寫入並關閉
+
+                    // ==========================================================
+                    // 🌟【無縫刷新】：原地重新計算、點亮全部遊戲，不需要再重開視窗！
+                    // ==========================================================
+                    // 1. 強制左側樹狀圖依照最新記憶體狀態重新繪製與計算數量
+                    UpdatePlatformTreeView();
+
+                    // 2. 讓滑鼠游標焦點自動安全退回「全部遊戲」節點
+                    foreach (var item in PlatformTreeView.Items)
+                    {
+                        if (item is TreeViewItem rootNode && rootNode.Tag?.ToString() == "ALL_GAMES")
+                        {
+                            rootNode.IsSelected = true;
+                            rootNode.Focus();
+                            break;
+                        }
+                    }
+
+                    // 3. 強制觸發選取切換，讓右邊 DataGrid 當場刷新列表渲染，洗掉被刪除或修改的系列視覺
+                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                }
+            }
+        }
+        // ❌ 點擊「移出經典系列」
+        private async void MenuRemoveFromSeries_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            if (selectedItems.Count == 0) return;
+
+            foreach (var rom in selectedItems)
+            {
+                rom.Series = null; // 清空系列印記
+            }
+
+            UpdatePlatformTreeView(); // 刷新左側樹狀圖數字
+
+            // 畫面就地刷新
+            var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+            PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+            await SaveRomCacheToDiskAsync();
+            TxtStatus.Text = $"❌ 已將【{selectedItems.Count}】款項目自經典系列中移出。";
         }
     }
 }

@@ -15,6 +15,8 @@
         <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
             <Button x:Name="BtnAddPlatform" Content="➕ 新增平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddPlatform_Click"/>
             <Button x:Name="BtnEditPlatform" Content="✏️ 修改平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditPlatform_Click"/>
+            <Button x:Name="BtnAddSeries" Content="➕ 新增系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddSeries_Click"/>
+            <Button x:Name="BtnEditSeries" Content="✏️ 修改系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditSeries_Click"/>
             <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,5,10,0" Padding="8,4" Click="BtnSettings_Click"/>
             <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnScan_Click"/>
             <!--<Button x:Name="BtnSave" Content=" 儲存清單 " Margin="0,0,10,0" Padding="8,4" Click="BtnSave_Click"/>-->
@@ -144,6 +146,14 @@
                             <!-- 原本的功能項目 -->
                             <MenuItem Name="MenuToggleExecutable" Header="標記為不可執行" Click="MenuToggleExecutable_Click"/>
                             <MenuItem Name="MenuToggleFavorite" Header="加入我的最愛" Click="MenuToggleFavorite_Click"/>
+                            
+                            <!-- 美觀的分隔線 -->
+                            <Separator/>
+
+                            <MenuItem Name="MenuAddToSeries" Header="⭐ 加入經典系列">
+                                <!-- 這裡留空，等待後端動態生成已新增的系列延伸子選單 -->
+                            </MenuItem>
+                            <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
 
