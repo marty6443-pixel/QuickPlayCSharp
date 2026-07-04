@@ -50,11 +50,10 @@
           ScrollViewer.CanContentScroll="True"
           VirtualizingPanel.ScrollUnit="Item"
           GridLinesVisibility="None"
-          GotFocus="RomDataGrid_GotFocus"
           SelectionMode="Single" 
           SelectionUnit="CellOrRowHeader"
-                          HeadersVisibility="Column">
-
+          HeadersVisibility="Column">
+                    
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type ScrollViewer}">
                             <Setter Property="CanContentScroll" Value="True"/>
@@ -271,30 +270,19 @@
 
                         </DataGridTemplateColumn>
 
-                        <!-- 🎯【精準修正】：在最外層加上 SortMemberPath="Emulator.EmulatorName" 物理防線 -->
-                        <DataGridTemplateColumn Header="執行模擬器" Width="140" SortMemberPath="Emulator.EmulatorName">
-
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
-                       VerticalAlignment="Center" 
-                       Padding="5,0,0,0"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-
-                            <DataGridTemplateColumn.CellEditingTemplate>
-                                <DataTemplate>
-                                    <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
-                      DisplayMemberPath="EmulatorName"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Center"
-                      DropDownOpened="EmulatorComboBox_DropDownOpened"
-                      SelectionChanged="EmulatorComboBox_SelectionChanged"
-                      IsDropDownOpen="True"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellEditingTemplate>
-
-                        </DataGridTemplateColumn>
+                        <!-- 🎯 比照類型欄位，用最純粹的 DataGridComboBoxColumn 一把抓 -->
+                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn"
+                                                Header="執行模擬器" 
+                                                SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
+                                                DisplayMemberPath="EmulatorName"
+                                                Width="140">
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="IsEditable" Value="False"/>
+                                    <Setter Property="IsDropDownOpen" Value="True"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
 
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                         <!-- 🎯 已通關 欄位：鎖定時純顯示綠色 ✔，編輯時顯示 CheckBox -->

@@ -3,12 +3,12 @@ using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 Config
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics; // 確保 Process 可以使用
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Diagnostics; // 確保 Process 可以使用
 
 namespace QuickPlayCSharp.UI
 {
@@ -721,8 +721,6 @@ namespace QuickPlayCSharp.UI
             }
             return false;
         }
-        // 左邊 TreeView 點擊過濾事件
-        // 左邊 TreeView 點擊過濾事件
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
             // 🔥【核心防線】：如果程式還在開機初始化，左邊樹狀圖不管是誰被選中，右邊格子通通不准換資料！
@@ -735,6 +733,14 @@ namespace QuickPlayCSharp.UI
                 // 🌟【全新功能】：檢視經典大系列目錄
                 if (tagStr == "MAIN_SERIES")
                 {
+                    // 🎯【全域分流】：跨平台視圖，直接撈出系統「全域所有模擬器」作為下拉選單來源
+                    var allEmus = new List<QuickPlayCSharp.Models.Emulator>();
+                    if (_customPlatforms != null)
+                    {
+                        foreach (var p in _customPlatforms) if (p.Emulators != null) allEmus.AddRange(p.Emulators);
+                    }
+                    RomEmulatorComboBoxColumn.ItemsSource = allEmus;
+
                     var seriesGames = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = seriesGames;
@@ -746,6 +752,14 @@ namespace QuickPlayCSharp.UI
                 // 🌟【全新功能】：檢視單一客製化系列 (例如: SERIES_1942系列)
                 if (tagStr.StartsWith("SERIES_"))
                 {
+                    // 🎯【全域分流】：跨平台視圖，直接撈出系統「全域所有模擬器」
+                    var allEmus = new List<QuickPlayCSharp.Models.Emulator>();
+                    if (_customPlatforms != null)
+                    {
+                        foreach (var p in _customPlatforms) if (p.Emulators != null) allEmus.AddRange(p.Emulators);
+                    }
+                    RomEmulatorComboBoxColumn.ItemsSource = allEmus;
+
                     string pureSeriesName = tagStr.Replace("SERIES_", "");
                     var seriesGames = _allScannedRoms.FindAll(r =>
                         !string.IsNullOrEmpty(r.Series) &&
@@ -762,7 +776,14 @@ namespace QuickPlayCSharp.UI
                 // 🌟【虛擬節點】：我的最愛
                 if (tagStr == "FAVORITE_GAMES")
                 {
-                    // 🎯【群組過濾】：我的最愛清單，只顯示一般遊戲、群組頭，或是被展開的子遊戲
+                    // 🎯【全域分流】：跨平台視圖，直接撈出系統「全域所有模擬器」
+                    var allEmus = new List<QuickPlayCSharp.Models.Emulator>();
+                    if (_customPlatforms != null)
+                    {
+                        foreach (var p in _customPlatforms) if (p.Emulators != null) allEmus.AddRange(p.Emulators);
+                    }
+                    RomEmulatorComboBoxColumn.ItemsSource = allEmus;
+
                     var favRoms = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = favRoms;
@@ -773,7 +794,6 @@ namespace QuickPlayCSharp.UI
                     }
 
                     TxtStatus.Text = $"★ 目前已載入「我的最愛」歷史遊戲，共 {favRoms.Count} 款。";
-
                     ApplyDefaultSort();
                     return;
                 }
@@ -781,7 +801,14 @@ namespace QuickPlayCSharp.UI
                 // 1. 檢視：全部遊戲
                 if (tagStr == "ALL_GAMES")
                 {
-                    // 🎯【群組過濾】：全部遊戲清單，排除未展開的子遊戲
+                    // 🎯【全域分流】：跨平台視圖，直接撈出系統「全域所有模擬器」
+                    var allEmus = new List<QuickPlayCSharp.Models.Emulator>();
+                    if (_customPlatforms != null)
+                    {
+                        foreach (var p in _customPlatforms) if (p.Emulators != null) allEmus.AddRange(p.Emulators);
+                    }
+                    RomEmulatorComboBoxColumn.ItemsSource = allEmus;
+
                     var allVisibleRoms = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = allVisibleRoms;
@@ -800,8 +827,15 @@ namespace QuickPlayCSharp.UI
                                                      .Select(p => p.PlatformName)
                                                      .ToList();
 
-                    // 从全域快取中撈出資料
-                    // 🎯【群組過濾】：大分類清單，排除未展開的子遊戲
+                    // 🎯【類別分流】：撈出屬於「這個大硬體類別」底下的所有平台模擬器
+                    var catEmus = new List<QuickPlayCSharp.Models.Emulator>();
+                    if (_customPlatforms != null)
+                    {
+                        var plats = _customPlatforms.FindAll(p => p.Category == currentCategory);
+                        foreach (var p in plats) if (p.Emulators != null) catEmus.AddRange(p.Emulators);
+                    }
+                    RomEmulatorComboBoxColumn.ItemsSource = catEmus;
+
                     var categoryGames = _allScannedRoms.FindAll(rom =>
                         platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) &&
                         (!rom.IsGroupChild || rom.IsVisibleOnList));
@@ -819,7 +853,18 @@ namespace QuickPlayCSharp.UI
                 {
                     string currentPlatform = tagStr.Replace("PLAT_", "");
 
-                    // 🎯【群組過濾】：具體平台清單，排除未展開的子遊戲
+                    // 🎯【最精準裝填】：因為選中具體平台，直接在 _customPlatforms 找出該平台的專屬配置！
+                    var targetPlatformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    if (targetPlatformConfig != null && targetPlatformConfig.Emulators != null)
+                    {
+                        // 💡 針孔注入：把這個平台設定的模擬器直接拍進 ComboBoxColumn 的 ItemsSource 裡！
+                        RomEmulatorComboBoxColumn.ItemsSource = targetPlatformConfig.Emulators;
+                    }
+                    else
+                    {
+                        RomEmulatorComboBoxColumn.ItemsSource = null;
+                    }
+
                     var platformGames = _allScannedRoms.FindAll(rom =>
                         rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
                         (!rom.IsGroupChild || rom.IsVisibleOnList));
@@ -833,7 +878,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-
         // 🎯【輔助方法】：抽取出來的官方排序釘死防線，確保切換任何分類（大類、小類、最愛）100% 亮起遊戲名稱箭頭
         private void ApplyDefaultSort()
         {
@@ -1508,24 +1552,6 @@ namespace QuickPlayCSharp.UI
                 if (result != null) return result;
             }
             return null;
-        }
-        private void EmulatorComboBox_DropDownOpened(object? sender, EventArgs e)
-        {
-            if (sender is ComboBox comboBox && comboBox.DataContext is GameRom currentRom)
-            {
-                // 根據這款遊戲記錄的平台名稱，去自訂平台配置清單中抓出對應的設定
-                var targetPlatformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(currentRom.Platform, StringComparison.OrdinalIgnoreCase));
-
-                if (targetPlatformConfig != null && targetPlatformConfig.Emulators != null)
-                {
-                    // 將這個 ComboBox 的資料源，精準限定為該平台目前擁有的所有模擬器物件！
-                    comboBox.ItemsSource = targetPlatformConfig.Emulators;
-                }
-                else
-                {
-                    comboBox.ItemsSource = null;
-                }
-            }
         }
         // 2. ⭕ 微調：當切換選單選項時
         private async void EmulatorComboBox_SelectionChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -3205,19 +3231,6 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
-            }
-        }
-        // ⚡ 滑鼠單擊立刻自動觸發 DataGrid 編輯模式
-        private void RomDataGrid_GotFocus(object sender, RoutedEventArgs e)
-        {
-            // 確保被點擊的是 DataGrid 的儲存格 (DataGridCell)
-            if (e.OriginalSource is DataGridCell cell)
-            {
-                // 🎯 如果該欄位是唯讀的就放行，如果是可編輯欄位，一碰就立刻發動進入編輯模式！
-                if (!cell.IsReadOnly && !cell.IsEditing)
-                {
-                    RomDataGrid.BeginEdit();
-                }
             }
         }
     }
