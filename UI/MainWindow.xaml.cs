@@ -539,7 +539,6 @@ namespace QuickPlayCSharp.UI
             // ==========================================================
             // 🌟 1. 建立「我的最愛」節點
             // ==========================================================
-            // 🎯【群組數量修正】：我的最愛也要排除子遊戲計數
             int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
             var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({favoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
             PlatformTreeView.Items.Add(favoriteNode);
@@ -547,17 +546,15 @@ namespace QuickPlayCSharp.UI
             // ==========================================================
             // 🌟 2. 建立「全部遊戲」節點
             // ==========================================================
-            // 🎯【群組數量修正】：全部遊戲的總數排除子遊戲
             int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
             var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({allGamesCount})", "ALL_GAMES", "UI/icons/All.ico");
             PlatformTreeView.Items.Add(allGamesNode);
 
             // ==========================================================
-            // 🌟 3. 建立「四大分類」與其底下的「子平台」節點
+            // 🌟 3. 建立「四大分類」與其底下的「子平台」節點 (升級：子平台 A~Z 排序)
             // ==========================================================
             var categories = new List<string> { "大型電玩", "家用主機", "掌上型主機", "個人電腦" };
 
-            // 定義四大分類對應的固定圖示路徑
             var categoryIcons = new Dictionary<string, string>
             {
                 { "大型電玩", "UI/icons/arcade.ico" },
@@ -568,40 +565,33 @@ namespace QuickPlayCSharp.UI
 
             foreach (var cat in categories)
             {
-                // 計算該大分類底下的遊戲總數
                 var platsInCat = _customPlatforms.FindAll(p => p.Category == cat);
                 var platNamesInCat = platsInCat.Select(p => p.PlatformName).ToList();
 
-                // 🎯【群組數量修正】：大分類總數排除子遊戲
                 int catGameCount = _allScannedRoms.FindAll(rom =>
                     platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && !rom.IsGroupChild).Count;
 
-                // 建立大分類大節點
                 string catIcon = categoryIcons.ContainsKey(cat) ? categoryIcons[cat] : "UI/icons/series.ico";
                 var catNode = CreateIconicTreeViewItem($"{cat} ({catGameCount})", $"CAT_{cat}", catIcon);
-                catNode.IsExpanded = true; // 預設展開四大目錄
+                catNode.IsExpanded = true;
 
-                // 尋找屬於這個大分類的子平台
-                foreach (var plat in platsInCat)
+                // 🎯【子母排序防線】：使用 OrderBy 強迫子平台依照 PlatformName 進行 A~Z 排序！
+                foreach (var plat in platsInCat.OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase))
                 {
-                    // 🎯【群組數量修正】：單一子平台的總數排除子遊戲（5個Disk包成一組只算1顆）
                     int platGameCount = _allScannedRoms.FindAll(r =>
                         r.Platform.Equals(plat.PlatformName, StringComparison.OrdinalIgnoreCase) && !r.IsGroupChild).Count;
 
-                    // 🎯【修改防線】：子平台存的是純檔名，我們將它拼回實體的 icons 資料夾路徑
                     string iconName = string.IsNullOrWhiteSpace(plat.PlatformIcon) ? "series.ico" : Path.GetFileName(plat.PlatformIcon);
                     string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", iconName);
 
                     string platIconPath;
                     if (File.Exists(localDiskPath))
                     {
-                        // 🌟【關鍵核心修正】：將實體硬碟路徑包裝成 "file:///" 絕對協議網址
-                        // 如此一來才能精準觸發 CreateIconicTreeViewItem 中的外置實體檔案加載器！
                         platIconPath = new Uri(localDiskPath).AbsoluteUri;
                     }
                     else
                     {
-                        platIconPath = "UI/icons/series.ico"; // 如果實體檔案失蹤，走專案內置內嵌資源路徑
+                        platIconPath = "UI/icons/series.ico";
                     }
 
                     var platNode = CreateIconicTreeViewItem($"{plat.PlatformName} ({platGameCount})", $"PLAT_{plat.PlatformName}", platIconPath);
@@ -612,15 +602,15 @@ namespace QuickPlayCSharp.UI
             }
 
             // ==========================================================
-            // 🌟 【全新擴充】：建立「經典系列」常駐大目錄
+            // 🌟 4. 建立「經典系列」常駐大目錄 (升級：子系列 A~Z 排序)
             // ==========================================================
             int totalSeriesGamesCount = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
             var mainSeriesNode = CreateIconicTreeViewItem($"經典系列 ({totalSeriesGamesCount})", "MAIN_SERIES", "UI/icons/series.ico");
             mainSeriesNode.IsExpanded = true;
 
-            foreach (var series in _customSeries)
+            // 🎯【子母排序防線】：使用 OrderBy 強迫子系列依照 SeriesName 進行 A~Z 排序！
+            foreach (var series in _customSeries.OrderBy(s => s.SeriesName, StringComparer.OrdinalIgnoreCase))
             {
-                // 計算隸屬該系列的遊戲總數（排除子群組）
                 int seriesGameCount = _allScannedRoms.Count(r =>
                     !string.IsNullOrEmpty(r.Series) &&
                     r.Series.Equals(series.SeriesName, StringComparison.OrdinalIgnoreCase) &&
@@ -633,6 +623,7 @@ namespace QuickPlayCSharp.UI
                 mainSeriesNode.Items.Add(subSeriesNode);
             }
             PlatformTreeView.Items.Add(mainSeriesNode);
+
             // ==========================================================
             // ⚡ 焦點防線自動還原
             // ==========================================================
