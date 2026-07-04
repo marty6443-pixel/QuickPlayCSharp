@@ -133,7 +133,7 @@ namespace QuickPlayCSharp.UI
             }
 
             // 新增一個乾淨的模擬器
-            Emulator newEmu = new Emulator("新模擬器", "", "", _selectedPlatform.PlatformName);
+            Emulator newEmu = new Emulator("新模擬器", "", "%ROM%", _selectedPlatform.PlatformName);
             _selectedPlatform.Emulators.Add(newEmu);
 
             _hasChanges = true; // 標記異動
