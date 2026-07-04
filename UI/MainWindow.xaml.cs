@@ -189,6 +189,21 @@ namespace QuickPlayCSharp.UI
                     _customPlatforms = new List<CustomPlatformConfig>();
                 }
 
+                // 🌟【終極回歸與類型看齊】：既然平台已經成功載入，在此直接拼裝全域模擬器大清單！
+                var allGlobalEmulators = new List<QuickPlayCSharp.Models.Emulator>();
+                if (_customPlatforms != null)
+                {
+                    foreach (var p in _customPlatforms)
+                    {
+                        if (p.Emulators != null)
+                        {
+                            allGlobalEmulators.AddRange(p.Emulators);
+                        }
+                    }
+                }
+                // 🔥 灌入選單！讓它開機就擁有完整的資料源
+                RomEmulatorComboBoxColumn.ItemsSource = allGlobalEmulators;
+
                 // 🌟 【全新功能加載】：開機同步讀取客製化經典系列配置
                 if (File.Exists(_seriesConfigPath))
                 {
@@ -493,7 +508,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
             _isInitializing = false;
-        } // 這裡是 Window_Loaded 的結束大括號
+        }
 
         // 手動點擊「掃描 ROM」按鈕
         // ⭕ 手動點擊「掃描 ROM」按鈕 (100% 消除選取節點 CS8602 警告安全版)
@@ -1498,20 +1513,6 @@ namespace QuickPlayCSharp.UI
             return null;
         }
         // 2. ⭕ 微調：當切換選單選項時
-        private async void EmulatorComboBox_SelectionChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            // ⭕ 嚴格防線：只有當選單真的被「滑鼠點開」且選取改變時才處理，防止自動掃描回填資料時引發死鎖
-            if (sender is ComboBox comboBox && comboBox.IsDropDownOpen)
-            {
-                await Dispatcher.InvokeAsync(async () =>
-                {
-                    RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
-                    await SaveRomCacheToDiskAsync();
-                    TxtStatus.Text = "⚡ 遊戲執行模擬器已切換，並成功即時同步至 dats 快取庫！";
-                });
-            }
-        }
-        // ⭕ 全新加入：滑鼠雙擊整行直接啟動遊戲
         private void RomDataGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             // 💡 核心攔截：如果正在資料編輯中，直接沒收此點擊訊號，使其無法觸發雙擊執行！
@@ -3175,29 +3176,6 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
-            }
-        }
-        // ⚡【大道至簡版】：點開選單時，直接把系統全域現有的模擬器列表灌進去，不搞任何複雜比對與時序！
-        private void EmulatorComboBox_DropDownOpened(object sender, EventArgs e)
-        {
-            if (sender is ComboBox comboBox)
-            {
-                var allAvailableEmulators = new List<QuickPlayCSharp.Models.Emulator>();
-
-                // 只要 _customPlatforms 裡面有設定模擬器，通通搜集起來
-                if (_customPlatforms != null)
-                {
-                    foreach (var p in _customPlatforms)
-                    {
-                        if (p.Emulators != null)
-                        {
-                            allAvailableEmulators.AddRange(p.Emulators);
-                        }
-                    }
-                }
-
-                // 物理餵食！這樣做 100% 穩定、絕不閃爍、也絕對不可能空白
-                comboBox.ItemsSource = allAvailableEmulators;
             }
         }
     }

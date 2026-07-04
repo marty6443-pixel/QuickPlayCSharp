@@ -271,30 +271,20 @@
 
                         </DataGridTemplateColumn>
 
-                        <!-- 🎯 還原你最精美的 TemplateColumn 寫法，絕不動搖你的模型參照 -->
-                        <DataGridTemplateColumn Header="執行模擬器" Width="140" SortMemberPath="Emulator.EmulatorName">
+                        <!-- 🎯 完全複製類型欄位的正宗做法，用 DataGridComboBoxColumn 一把抓 -->
+                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn"
+                                                Header="執行模擬器" 
+                                                SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
+                                                DisplayMemberPath="EmulatorName"
+                                                Width="140">
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="IsEditable" Value="False"/>
+                                    <Setter Property="IsDropDownOpen" Value="True"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
 
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Emulator.EmulatorName, UpdateSourceTrigger=PropertyChanged}" 
-                       VerticalAlignment="Center" 
-                       Padding="5,0,0,0"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-
-                            <DataGridTemplateColumn.CellEditingTemplate>
-                                <DataTemplate>
-                                    <!-- 這裡保持這樣，下面我們用最簡單、百分之百不干涉 UI 的正宗 WPF 做法餵資料 -->
-                                    <ComboBox SelectedItem="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}"
-                      DisplayMemberPath="EmulatorName"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Center"
-                      DropDownOpened="EmulatorComboBox_DropDownOpened"
-                      SelectionChanged="EmulatorComboBox_SelectionChanged"/>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellEditingTemplate>
-
-                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                         <!-- 🎯 已通關 欄位：鎖定時純顯示綠色 ✔，編輯時顯示 CheckBox -->
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
