@@ -1,6 +1,7 @@
 ﻿using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel; // 🎯 引入動態同步集合
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -13,10 +14,13 @@ namespace QuickPlayCSharp.UI
     {
         // 供主視窗讀取的公用引數成果
         public Emulator SelectedEmulator { get; private set; } = null!;
-        public string TargetScanDirectory { get; private set; } = string.Empty;
+
+        // 🎯【多目錄全面進化】：主視窗改讀此公開列表來獲取這 5~10 個所有要掃描的目錄
+        public List<string> TargetScanDirectories { get; private set; } = new List<string>();
+        public string TargetScanDirectory { get; private set; } = string.Empty; // 保持舊版相容性（回傳第一個目錄）
         public List<string> FilteredExtensions { get; private set; } = new List<string>();
 
-        // 🎯 新增：是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清難
+        // 🎯 是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清單
         public bool IsManualMode { get; private set; } = false;
         public List<string> SelectedManualRomPaths { get; private set; } = new List<string>();
 
@@ -36,6 +40,9 @@ namespace QuickPlayCSharp.UI
         private List<ExtItem> _extList = new List<ExtItem>();
         private bool _isBindingReady = false; // 防靠開機連動載入報錯的開關
 
+        // 🎯【核心大改裝】：宣告一個動態同步的字串集合，專門與 XAML 的 LstTargetFolders 物理連動
+        private ObservableCollection<string> _scanFolderList = new ObservableCollection<string>();
+
         public AdvancedScanWindow(CustomPlatformConfig config)
         {
             InitializeComponent();
@@ -49,12 +56,31 @@ namespace QuickPlayCSharp.UI
                 CboEmulatorManual.SelectedIndex = 0;
             }
 
-            // 2. 填入預設路徑 (兩邊同步綁定)
+            // 2. 🎯【多目錄初始化】：將 LstTargetFolders 資料源繫結至 _scanFolderList
+            LstTargetFolders.ItemsSource = _scanFolderList;
+
+            // 讀取該平台設定檔裡原本存過的所有歷史目錄
             if (config.ScanDirectories != null && config.ScanDirectories.Count > 0)
             {
-                TxtScanPath.Text = config.ScanDirectories[0];
+                foreach (var folder in config.ScanDirectories)
+                {
+                    if (!string.IsNullOrWhiteSpace(folder) && !_scanFolderList.Contains(folder))
+                    {
+                        _scanFolderList.Add(folder);
+                    }
+                }
+                // 手動分頁如果是單一資料夾，預設先帶第一個目錄進去
                 TxtScanPathManual.Text = config.ScanDirectories[0];
             }
+
+            // 🎯 監聽多目錄列表選取異動，當使用者在自動分頁點擊不同目錄時，手動分頁的預設路徑跟著走！
+            LstTargetFolders.SelectionChanged += (s, e) =>
+            {
+                if (LstTargetFolders.SelectedItem is string selectedPath)
+                {
+                    TxtScanPathManual.Text = selectedPath;
+                }
+            };
 
             // 3. 解析並填入副檔名
             if (config.AllowedExtensions != null)
@@ -82,7 +108,17 @@ namespace QuickPlayCSharp.UI
             try
             {
                 // 決定要抓哪一頁的路徑字串
-                string activePath = TabScanMode.SelectedItem == TabManual ? TxtScanPathManual.Text : TxtScanPath.Text;
+                string activePath = "";
+                if (TabScanMode.SelectedItem == TabManual)
+                {
+                    activePath = TxtScanPathManual.Text;
+                }
+                else
+                {
+                    // 🎯【多目錄調配】：如果是自動掃描頁面，手動清單優先抓取玩家點選高亮的那一條路徑；若沒選，就抓清單第一條
+                    activePath = LstTargetFolders.SelectedItem is string sel ? sel : _scanFolderList.FirstOrDefault() ?? "";
+                }
+
                 activePath = activePath?.Trim() ?? "";
 
                 // 收集目前被勾選的所有副檔名格式
@@ -126,13 +162,9 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // 當文字框路徑改變時，觸發即時連動刷新
+        // 當手動分頁的文字框路徑改變時，依然保持即時刷新連動
         private void TxtScanPath_TextChanged(object sender, TextChangedEventArgs e)
         {
-            // 當其中一邊手改時，同步把數值倒給另一邊，保持同步
-            if (sender == TxtScanPath && TxtScanPathManual != null) TxtScanPathManual.Text = TxtScanPath.Text;
-            if (sender == TxtScanPathManual && TxtScanPath != null) TxtScanPath.Text = TxtScanPathManual.Text;
-
             RefreshManualFileList();
         }
 
@@ -142,19 +174,56 @@ namespace QuickPlayCSharp.UI
             RefreshManualFileList();
         }
 
-        private void BtnBrowse_Click(object sender, RoutedEventArgs e)
+        // ➕ 🎯【全新加入】：「＋」按鈕點擊，開啟資料夾瀏覽並加入列表
+        private void BtnAddFolder_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog();
-            if (!string.IsNullOrEmpty(TxtScanPath.Text) && Directory.Exists(TxtScanPath.Text))
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
-                dialog.InitialDirectory = TxtScanPath.Text;
+                Description = "請選擇欲加入掃描列表的遊戲 ROM 目錄",
+                ShowNewFolderButton = false
+            };
+
+            // 如果列表已經有路徑，預設幫他開啟最後一個路徑，省去從頭翻找的麻煩
+            if (_scanFolderList.Count > 0 && Directory.Exists(_scanFolderList.Last()))
+            {
+                dialog.SelectedPath = _scanFolderList.Last();
             }
-            if (dialog.ShowDialog() == true)
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
-                TxtScanPath.Text = dialog.FolderName;
+                string selectedPath = dialog.SelectedPath.Trim();
+
+                // 鐵壁防呆：不准重複加入
+                if (_scanFolderList.Contains(selectedPath))
+                {
+                    MessageBox.Show("該目錄路徑已經存在於下方的掃描清單中！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 物理進表，畫面即時同步
+                _scanFolderList.Add(selectedPath);
+
+                // 全自動幫他高亮點選最新加入的這一行
+                LstTargetFolders.SelectedItem = selectedPath;
+                RefreshManualFileList();
             }
         }
 
+        // ➖ 🎯【全新加入】：「－」按鈕點擊，將選中目錄從列表抹除
+        private void BtnRemoveFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstTargetFolders.SelectedItem is string selectedPath)
+            {
+                _scanFolderList.Remove(selectedPath);
+                RefreshManualFileList();
+            }
+            else
+            {
+                MessageBox.Show("請先在左側列表中點選您想要移出的目錄路徑！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        // 手動分頁專用的舊瀏覽按鈕（保持原樣，僅微調名稱防止報錯）
         private void BtnBrowseManual_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog();
@@ -165,15 +234,14 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog() == true)
             {
                 TxtScanPathManual.Text = dialog.FolderName;
+                RefreshManualFileList();
             }
         }
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
-            // 判斷目前究竟停留在哪一個分頁
             bool isManual = TabScanMode.SelectedItem == TabManual;
             Emulator emu = isManual ? (CboEmulatorManual.SelectedItem as Emulator)! : (CboEmulator.SelectedItem as Emulator)!;
-            string pathStr = isManual ? TxtScanPathManual.Text.Trim() : TxtScanPath.Text.Trim();
 
             if (emu == null)
             {
@@ -181,10 +249,23 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(pathStr) || !Directory.Exists(pathStr))
+            // 🎯【多目錄驗證防線】：根據分頁採取不同的路徑安全檢查
+            if (!isManual)
             {
-                MessageBox.Show("請確認選擇的路徑是否有效且實體存在！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                if (_scanFolderList.Count == 0)
+                {
+                    MessageBox.Show("掃描目錄列表不能為空！請至少按【＋】加入一個目標目錄。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+            else
+            {
+                string manualPath = TxtScanPathManual.Text.Trim();
+                if (string.IsNullOrWhiteSpace(manualPath) || !Directory.Exists(manualPath))
+                {
+                    MessageBox.Show("請確認手動選擇的目錄路徑是否有效且實體存在！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             var activeExts = _extList.Where(item => item.IsSelected).Select(item => item.Extension).ToList();
@@ -194,7 +275,7 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            // 🎯【手動分頁專用防線】：如果是手動模式，必須確認使用者真的有在清單內挑選檔案！
+            // 🎯【手動分頁專用防線】
             if (isManual)
             {
                 if (LstManualFiles.SelectedItems == null || LstManualFiles.SelectedItems.Count == 0)
@@ -203,7 +284,6 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                // 收集所有選中列的完整實體路徑
                 var pathList = new List<string>();
                 foreach (var item in LstManualFiles.SelectedItems)
                 {
@@ -212,15 +292,22 @@ namespace QuickPlayCSharp.UI
 
                 IsManualMode = true;
                 SelectedManualRomPaths = pathList;
+
+                // 手動模式回傳單一路徑
+                TargetScanDirectory = TxtScanPathManual.Text.Trim();
+                TargetScanDirectories = new List<string> { TargetScanDirectory };
             }
             else
             {
                 IsManualMode = false;
+
+                // 🎯【多目錄最終打包】：把 LstBox 內存下的所有目錄通通搜集回傳給主視窗
+                TargetScanDirectories = _scanFolderList.ToList();
+                TargetScanDirectory = _scanFolderList[0]; // 貼心相容舊版：第一條路徑釘給 TargetScanDirectory
             }
 
-            // 賦值通用變數，讓主視窗相容舊格式
+            // 賦值通用變數
             SelectedEmulator = emu;
-            TargetScanDirectory = pathStr;
             FilteredExtensions = activeExts;
 
             DialogResult = true;

@@ -24,17 +24,59 @@
                         <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
-                        <TextBlock Text="2. 確認掃描目標目錄 (預設配置)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtScanPath" Height="28" VerticalContentAlignment="Center" Background="White" Padding="5,0" TextChanged="TxtScanPath_TextChanged"/>
-                            <Button Grid.Column="1" Content=" 瀏覽... " Width="70" Margin="5,0,0,0" Click="BtnBrowse_Click"/>
-                        </Grid>
-                    </StackPanel>
+                    <!-- 📂 🎯【終極進化】：多目錄增刪動態列表區（物理防禦：完美融入 520 高度不跑位） -->
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="110"/>
+                            <!-- 黃金高度：完美容納多行且防窗體擠壓 -->
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="50"/>
+                            <!-- 右邊放置精緻控制按鈕 -->
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 標題提示 -->
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="2. 確認掃描目標目錄列表 (支援複選多目錄)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+
+                        <!-- 📂 實體多目錄清單容器 -->
+                        <ListBox x:Name="LstTargetFolders" 
+                                 Grid.Row="1" 
+                                 Grid.Column="0" 
+                                 Background="White" 
+                                 BorderBrush="#CCCCCC" 
+                                 BorderThickness="1"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 FontSize="12"/>
+
+                        <!-- 🕹️ 右側微型增刪按鈕面板 -->
+                        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Top" Margin="8,0,0,0">
+                            <!-- 增加目錄按鈕 -->
+                            <Button x:Name="BtnAddFolder" 
+                                    Content="＋" 
+                                    FontSize="15" 
+                                    FontWeight="Bold" 
+                                    Height="32" 
+                                    Margin="0,0,0,8"
+                                    Background="#FFF0F0F0"
+                                    BorderBrush="#CCCCCC"
+                                    Click="BtnAddFolder_Click"
+                                    ToolTip="點擊加入新掃描目錄"/>
+
+                            <!-- 刪除目錄按鈕 -->
+                            <Button x:Name="BtnRemoveFolder" 
+                                    Content="－" 
+                                    FontSize="15" 
+                                    FontWeight="Bold" 
+                                    Height="32" 
+                                    Background="#FFF0F0F0"
+                                    BorderBrush="#CCCCCC"
+                                    Click="BtnRemoveFolder_Click"
+                                    ToolTip="將選中目錄從清單移出"/>
+                        </StackPanel>
+                    </Grid>
 
                     <Grid Grid.Row="2" Margin="0,0,0,10">
                         <Grid.RowDefinitions>

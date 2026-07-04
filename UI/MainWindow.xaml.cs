@@ -1257,6 +1257,13 @@ namespace QuickPlayCSharp.UI
                 return; // 使用者按下取消，安全中斷離開
             }
 
+            // ====================================================================
+            // 🎯【臨時分流防線】：將視窗中「本次剩下」的目錄列表，僅覆蓋至記憶體變數中！
+            // 💥 注意：這裡我們「徹底拔除」了寫入 platform_configs.json 的 File.WriteAllText 代碼！
+            // 這樣硬碟裡的預設目錄就不會被洗掉，下一次開窗就會自動回復成完好的預設狀態！
+            // ====================================================================
+            List<string> activeFoldersToScan = advancedScanWin.TargetScanDirectories;
+
             // 完美承接玩家客製化出來的掃描條件
             QuickPlayCSharp.Models.Emulator assignedEmu = advancedScanWin.SelectedEmulator;
             string customScanPath = advancedScanWin.TargetScanDirectory;
@@ -1282,7 +1289,6 @@ namespace QuickPlayCSharp.UI
 
                     foreach (string file in advancedScanWin.SelectedManualRomPaths)
                     {
-                        // 🛑【增量檢查】：如果此檔案路徑早就在列表裡了，跳過！不覆蓋原資料！
                         if (existingPaths.Contains(file))
                         {
                             skipCount++;
@@ -1302,21 +1308,22 @@ namespace QuickPlayCSharp.UI
                         newRom.Emulator = assignedEmu;
 
                         _allScannedRoms.Add(newRom);
-                        existingPaths.Add(file); // 同步加入雜湊防止本次名單重複
+                        existingPaths.Add(file);
                         newCount++;
                     }
                     ScanProgressBar.Value = 100;
                 }
                 else
                 {
-                    // ======================= 【自動掃描 ROM 原本分流模式】 =======================
+                    // ======================= 【自動掃描 ROM 分流模式】 =======================
                     RomScanner scanner = new RomScanner();
 
-                    foreach (var directory in targetPlatformConfig.ScanDirectories)
+                    // 🎯【鐵壁精準迴圈】：改為直接遍歷本次畫面上真正剩下的臨時 activeFoldersToScan 清單！
+                    foreach (var directory in activeFoldersToScan)
                     {
-                        TxtStatus.Text = $"正在全自動掃描目錄: {customScanPath}...";
+                        TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
 
-                        var folderRoms = await scanner.ScanDirectoryAsync(directory, targetPlatformConfig.AllowedExtensions, currentPlatform);
+                        var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions, currentPlatform);
 
                         foreach (var rom in folderRoms)
                         {
