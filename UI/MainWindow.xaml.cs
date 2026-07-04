@@ -3207,5 +3207,18 @@ namespace QuickPlayCSharp.UI
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
             }
         }
+        // ⚡ 滑鼠單擊立刻自動觸發 DataGrid 編輯模式
+        private void RomDataGrid_GotFocus(object sender, RoutedEventArgs e)
+        {
+            // 確保被點擊的是 DataGrid 的儲存格 (DataGridCell)
+            if (e.OriginalSource is DataGridCell cell)
+            {
+                // 🎯 如果該欄位是唯讀的就放行，如果是可編輯欄位，一碰就立刻發動進入編輯模式！
+                if (!cell.IsReadOnly && !cell.IsEditing)
+                {
+                    RomDataGrid.BeginEdit();
+                }
+            }
+        }
     }
 }

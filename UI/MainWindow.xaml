@@ -50,6 +50,9 @@
           ScrollViewer.CanContentScroll="True"
           VirtualizingPanel.ScrollUnit="Item"
           GridLinesVisibility="None"
+          GotFocus="RomDataGrid_GotFocus"
+          SelectionMode="Single" 
+          SelectionUnit="CellOrRowHeader"
                           HeadersVisibility="Column">
 
                     <DataGrid.Resources>
@@ -234,13 +237,38 @@
                         <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
 
-                        <!-- 🎯 1. 18+ 欄位修正：指派 SortMemberPath -->
-                        <DataGridTemplateColumn Header="18+" Width="50" SortMemberPath="IsAdult">
+                        <!-- 🔞 18+ 欄位：鎖定時純顯示紅色 ✔，編輯時顯示 CheckBox -->
+                        <DataGridTemplateColumn Header="18+" Width="50" SortMemberPath="Is18Plus">
+
+                            <!-- 🔒 鎖定模式 (純顯示紅色禁止符號) -->
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsAdult, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" 
+                                               Foreground="#FF4444" FontSize="13" FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value=""/>
+                                                <Style.Triggers>
+                                                    <!-- 🎯【核心修正】：明確指定 Path=IsAdult -->
+                                                    <DataTrigger Binding="{Binding Path=Is18Plus}" Value="True">
+                                                        <Setter Property="Text" Value="🔞"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
+
+                            <!-- ✏️ 編輯模式 -->
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <!-- 🎯【核心修正】：明確指定 Path=IsAdult -->
+                                    <CheckBox IsChecked="{Binding Path=Is18Plus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+
                         </DataGridTemplateColumn>
 
                         <!-- 🎯【精準修正】：在最外層加上 SortMemberPath="Emulator.EmulatorName" 物理防線 -->
@@ -269,13 +297,36 @@
                         </DataGridTemplateColumn>
 
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                        <!-- 🎯 3. 已通關 欄位修正：指派 SortMemberPath -->
+                        <!-- 🎯 已通關 欄位：鎖定時純顯示綠色 ✔，編輯時顯示 CheckBox -->
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
+
+                            <!-- 🔒 鎖定模式 (純顯示文字勾勾) -->
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                    <!-- 已通關給它一個質感的綠色 -->
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value=""/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                        <Setter Property="Text" Value="✔"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
+
+                            <!-- ✏️ 編輯模式 (顯示可互動的 CheckBox) -->
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" 
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+
                         </DataGridTemplateColumn>
                         <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
                         <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
