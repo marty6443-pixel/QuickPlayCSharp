@@ -43,6 +43,7 @@
                 <!-- 🎯【終極修正】： SelectionUnit 修正為 FullRow（整行選取），並確保 IsReadOnly="True" -->
                 <DataGrid x:Name="RomDataGrid" Grid.Column="1" AutoGenerateColumns="False" 
           CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
+          Background="White"
           PreviewKeyDown="RomDataGrid_PreviewKeyDown"
           MouseDoubleClick="RomDataGrid_MouseDoubleClick"
           HorizontalScrollBarVisibility="Auto" 

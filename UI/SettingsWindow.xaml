@@ -94,7 +94,7 @@
                         <TextBlock Text="高級外掛腳本控制:" FontWeight="Bold" Foreground="#FF555555" Margin="0,0,0,8"/>
                         <CheckBox x:Name="ChkMount" Content="執行模擬器前掛載光碟 (Mount Disc)" Margin="0,0,0,8"/>
                         <CheckBox x:Name="ChkUnmount" Content="執行模擬器後卸載光碟 (Unmount Disc)" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="ChkJoy2Key" Content="啟動遊戲時同步開啟 Joy2Key 對載鍵盤對照" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="ChkJoy2Key" Content="啟動遊戲時同步開啟 JoyToKey 作搖桿與鍵盤對照" Margin="0,0,0,8"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

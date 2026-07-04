@@ -327,15 +327,21 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
-                    if (platConfig != null && platConfig.Emulators.Count > 0)
+                    // 🎯【防護線一】：加上 _customPlatforms != null 判定，防止空參考警告
+                    if (_customPlatforms != null)
                     {
-                        var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
-                        rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                        var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                        // 🎯【防護線二】：platConfig.Emulators 也加上 ? 確保安全
+                        if (platConfig != null && platConfig.Emulators?.Count > 0)
+                        {
+                            var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
+                            rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                        }
                     }
                 }
 
-                TxtStatus.Text = $"系統滿血初始化成功！已讀取 {_customPlatforms.Count} 個自訂平台及 歷史掃描的 {_allScannedRoms.Count} 款遊戲快取！";
+                // 🎯【防護線三】：使用 ?.Count ?? 0，就算為 null 也能優雅地吐出 0
+                TxtStatus.Text = $"系統滿血初始化成功！已讀取 {_customPlatforms?.Count ?? 0} 個自訂平台及 歷史掃描的 {_allScannedRoms.Count} 款遊戲快取！";
             }
             catch (Exception ex)
             {
