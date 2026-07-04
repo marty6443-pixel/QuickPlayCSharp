@@ -54,6 +54,7 @@
           GridLinesVisibility="None"
           SelectionMode="Single" 
           SelectionUnit="FullRow"
+          PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
           HeadersVisibility="Column">
 
                     <DataGrid.Resources>

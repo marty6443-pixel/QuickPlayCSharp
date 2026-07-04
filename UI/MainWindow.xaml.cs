@@ -3261,5 +3261,42 @@ namespace QuickPlayCSharp.UI
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
             }
         }
+        // ⚡【精準平台過濾防線】：當玩家點開選單時，動態抽換該格資料源，只顯示符合該遊戲平台的模擬器！
+        private void RomDataGrid_PreparingCellForEdit(object sender, DataGridPreparingCellForEditEventArgs e)
+        {
+            // 1. 確認當前進入編輯模式的是不是「執行模擬器」這一欄
+            if (e.Column.Header?.ToString() == "執行模擬器")
+            {
+                // 2. 正規的 DataGridComboBoxColumn 在編輯時，它的 EditingElement 就是一個實體的 ComboBox
+                if (e.EditingElement is ComboBox comboBox)
+                {
+                    // 3. 透過 DataContext 物理挖出當前這一列的 GameRom 遊戲物件
+                    if (comboBox.DataContext is GameRom currentRom)
+                    {
+                        // 4. 根據這款遊戲目前的 Platform 平台名稱，去 _customPlatforms 撈出它專屬的配置
+                        var targetPlatformConfig = _customPlatforms?.Find(p => p.PlatformName.Equals(currentRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                        if (targetPlatformConfig != null && targetPlatformConfig.Emulators != null && targetPlatformConfig.Emulators.Count > 0)
+                        {
+                            // 🎯【一擊必殺】：只把這個平台註冊的模擬器名單塞進去！
+                            comboBox.ItemsSource = targetPlatformConfig.Emulators;
+                        }
+                        else
+                        {
+                            // 防呆分流：萬一遊戲身上平台名稱打錯沒對到，不給它空白，維持退回全域大清單
+                            var allGlobalEmulators = new List<QuickPlayCSharp.Models.Emulator>();
+                            if (_customPlatforms != null)
+                            {
+                                foreach (var p in _customPlatforms)
+                                {
+                                    if (p.Emulators != null) allGlobalEmulators.AddRange(p.Emulators);
+                                }
+                            }
+                            comboBox.ItemsSource = allGlobalEmulators;
+                        }
+                    }
+                }
+            }
+        }
     }
 }
