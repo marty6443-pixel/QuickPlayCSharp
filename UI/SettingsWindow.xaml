@@ -1,7 +1,7 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="全平台模擬器管理中心" Height="480" Width="750"
+        Title="全平台模擬器管理中心" Height="520" Width="750"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
 
     <Grid Margin="15">
@@ -90,11 +90,64 @@
                 <CheckBox x:Name="ChkUseShell" Content="使用 shell 呼叫命令列" Margin="0,0,0,8"/>
                 
                 <Border BorderBrush="#FFE0E0E0" BorderThickness="0,1,0,0" Padding="0,10,0,0">
-                    <StackPanel>
-                        <TextBlock Text="高級外掛腳本控制:" FontWeight="Bold" Foreground="#FF555555" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="ChkMount" Content="執行模擬器前掛載光碟 (Mount Disc)" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="ChkUnmount" Content="執行模擬器後卸載光碟 (Unmount Disc)" Margin="0,0,0,8"/>
-                        <CheckBox x:Name="ChkJoy2Key" Content="啟動遊戲時同步開啟 JoyToKey 作搖桿與鍵盤對照" Margin="0,0,0,8"/>
+                    <!-- 🎯 模擬器自動化與掛載進階核心設定區 -->
+                    <StackPanel Margin="10,5,10,10">
+
+                        <!-- 💾 1. 執行模擬器前掛載光碟 -->
+                        <CheckBox x:Name="ChkMount" 
+              Content="執行模擬器前掛載光碟" 
+              FontWeight="Bold" 
+              Margin="0,5,0,0" />
+                        <Grid Margin="20,5,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="掛載命令列：" VerticalAlignment="Center" Foreground="#666666" Margin="0,0,5,0"/>
+                            <!-- 💡 密碼防線：IsEnabled 物理連動 CheckBox 勾選狀態 -->
+                            <TextBox x:Name="TxtMountCommand" 
+                 Grid.Column="1" 
+                 Padding="4"
+                 IsEnabled="{Binding IsChecked, ElementName=ChkMountDisc}"
+                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -mount M, &quot;{rom_path}&quot;"/>
+                        </Grid>
+
+                        <!-- 💿 2. 執行模擬器後卸載光碟 -->
+                        <CheckBox x:Name="ChkUnmount" 
+              Content="執行模擬器後卸載光碟" 
+              FontWeight="Bold" 
+              Margin="0,5,0,0" />
+                        <Grid Margin="20,5,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="卸載命令列：" VerticalAlignment="Center" Foreground="#666666" Margin="0,0,5,0"/>
+                            <TextBox x:Name="TxtUnmountCommand" 
+                 Grid.Column="1" 
+                 Padding="4"
+                 IsEnabled="{Binding IsChecked, ElementName=ChkUnmountDisc}"
+                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -unmount M"/>
+                        </Grid>
+
+                        <!-- 🕹️ 3. 啟動遊戲同步開啟 JoyToKey -->
+                        <CheckBox x:Name="ChkJoy2Key" 
+              Content="啟動遊戲同步開啟 JoyToKey 作搖桿鍵盤對照" 
+              FontWeight="Bold" 
+              Margin="0,5,0,0" />
+                        <Grid Margin="20,5,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="JoyToKey命令列：" VerticalAlignment="Center" Foreground="#666666" Margin="0,0,5,0"/>
+                            <TextBox x:Name="TxtJoyToKeyCommand" 
+                 Grid.Column="1" 
+                 Padding="4"
+                 IsEnabled="{Binding IsChecked, ElementName=ChkEnableJoyToKey}"
+                 ToolTip="例如: C:\Tools\JoyToKey\JoyToKey.exe -r &quot;PC98_Config&quot;"/>
+                        </Grid>
+
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -80,6 +80,16 @@ namespace QuickPlayCSharp.UI
                 ChkMount.IsChecked = emu.MountDiscBeforeRun;
                 ChkUnmount.IsChecked = emu.UnmountDiscAfterExit;
                 ChkJoy2Key.IsChecked = emu.LaunchJoy2Key;
+                // 🎯【全新加入】：自動化命令列文字框資料回填防線
+                TxtMountCommand.Text = emu.MountCommand ?? string.Empty;
+                TxtUnmountCommand.Text = emu.UnmountCommand ?? string.Empty;
+                TxtJoyToKeyCommand.Text = emu.JoyToKeyCommand ?? string.Empty;
+            }
+            else
+            {
+                _selectedEmulator = null;
+                GridDetails.IsEnabled = false;
+                ClearDetailsFields();
             }
         }
 
@@ -180,6 +190,11 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.LaunchJoy2Key = ChkJoy2Key.IsChecked ?? false;
             _selectedEmulator.UseShellExecute = ChkUseShell.IsChecked ?? false; // 🌟 收回物件暫存
 
+            // 🎯【全新擴充】：將三個命令列文字框的輸入內容，精準回存到物件欄位中
+            _selectedEmulator.MountCommand = TxtMountCommand.Text.Trim();
+            _selectedEmulator.UnmountCommand = TxtUnmountCommand.Text.Trim();
+            _selectedEmulator.JoyToKeyCommand = TxtJoyToKeyCommand.Text.Trim();
+            
             // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
             _hasChanges = true; // 標記異動
 
@@ -220,6 +235,10 @@ namespace QuickPlayCSharp.UI
             TxtEmuName.Clear(); TxtEmuPath.Clear(); TxtEmuArgs.Clear();
             ChkMount.IsChecked = false; ChkUnmount.IsChecked = false; ChkJoy2Key.IsChecked = false;
             ChkUseShell.IsChecked = false; // 🌟 清空時恢復預設打勾
+                                           // 🎯【全新加入】：沒選模擬器時，同步把命令列文字框洗乾淨
+            TxtMountCommand.Text = string.Empty;
+            TxtUnmountCommand.Text = string.Empty;
+            TxtJoyToKeyCommand.Text = string.Empty;
         }
     }
 }

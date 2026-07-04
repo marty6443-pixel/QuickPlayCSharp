@@ -2027,107 +2027,184 @@ namespace QuickPlayCSharp.UI
         // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
         // 🚀 實體物理執行遊戲核心方法（升級：%ROM% 與 %ROMNAME% 萬用字元解析引擎）
         // 🚀 實體物理執行遊戲核心方法（完全體：啟動隱藏介面、結束全自動無縫彈回）
-        private void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
+        private async void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
         {
+            if (rom == null || emu == null) return;
+
             try
             {
-                string emuExecutable = emu.ExecutablePath;
-                string emuArgs = emu.BaseArguments ?? string.Empty;
+                // 🎯【全方位巨集大對齊】：先將這款遊戲的乾淨檔名與完整路徑準備好
+                string fullRomPath = rom.RomPath;
+                string pureRomName = !string.IsNullOrEmpty(rom.RomFileName)
+                    ? rom.RomFileName
+                    : System.IO.Path.GetFileNameWithoutExtension(fullRomPath);
 
-                if (!System.IO.File.Exists(emuExecutable))
+                TxtStatus.Text = $"正在整備自動化環境，準備啟動遊戲【{rom.RomName}】...";
+
+                // ====================================================================
+                // 🕹️ 【第一順位】：啟動遊戲同步開啟 JoyToKey
+                // ====================================================================
+                if (emu.LaunchJoy2Key && !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
                 {
-                    MessageBox.Show($"找不到模擬器的執行檔，請檢查路徑是否正確：\n{emuExecutable}", "執行失敗", MessageBoxButton.OK, MessageBoxImage.Error);
-                    return;
-                }
-
-                // 【萬用字元字串代換邏輯】
-                string finalArguments = emuArgs;
-                string fullRomPathWithQuotes = $"\"{rom.RomPath}\"";
-                string pureRomFileName = rom.RomFileName ?? string.Empty;
-
-                if (string.IsNullOrEmpty(pureRomFileName) && !string.IsNullOrEmpty(rom.RomPath))
-                {
-                    pureRomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
-                }
-
-                if (finalArguments.Contains("%ROM%", StringComparison.OrdinalIgnoreCase))
-                {
-                    finalArguments = System.Text.RegularExpressions.Regex.Replace(finalArguments, "%ROM%", fullRomPathWithQuotes, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                }
-                if (finalArguments.Contains("%ROMNAME%", StringComparison.OrdinalIgnoreCase))
-                {
-                    finalArguments = System.Text.RegularExpressions.Regex.Replace(finalArguments, "%ROMNAME%", pureRomFileName, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                }
-
-                // ==========================================================
-                // 🌟【開關動態判定防線】：從模型讀取玩家的 Shell 開關設定
-                // ==========================================================
-                bool finalUseShell = emu.UseShellExecute ?? false;
-
-                // 🎯【新增物理起跑點防線】：精準抓出模擬器 .exe 所在的實體資料夾路徑
-                string emuWorkingDirectory = System.IO.Path.GetDirectoryName(emuExecutable) ?? string.Empty;
-
-                System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = emuExecutable,
-                    Arguments = finalArguments,
-
-                    UseShellExecute = finalUseShell,
-
-                    // 💡【核心修正】：強制指派工作目錄！不論是用不用 Shell，都強迫模擬器回到它自己的老家發動
-                    WorkingDirectory = emuWorkingDirectory,
-
-                    // 如果是不走 Shell 的純粹命令列模式，全自動將難看的小黑框物理隱形
-                    CreateNoWindow = !finalUseShell
-                };
-
-                // ==========================================================
-                // 🌟【全新無縫潛航防線】：接管 Process 監聽
-                // ==========================================================
-                Process emuProcess = new Process();
-                emuProcess.StartInfo = startInfo;
-
-                // 🔥 核心關鍵：開啟作業系統事件監聽，允許程序退出時通知我們的程式碼！
-                emuProcess.EnableRaisingEvents = true;
-
-                // 註冊當模擬器被玩家關閉（Exited）時的開火事件
-                emuProcess.Exited += (processSender, processArgs) =>
-                {
-                    // 💡 注意：外部執行緒要動 UI，必須透過 Dispatcher 派發回主執行緒安全執行
-                    this.Dispatcher.Invoke(() =>
+                    try
                     {
-                        // 1. 讓主介面重新滿血復活！
-                        this.Show();
+                        // 🎯 物理替換所有可能出現的巨集
+                        string j2kCmd = emu.JoyToKeyCommand
+                            .Replace("%ROM%", fullRomPath)
+                            .Replace("%ROMNAME%", pureRomName)
+                            .Replace("{rom_path}", fullRomPath)
+                            .Trim();
 
-                        // 2. 貼心還原玩家原本的視窗縮放狀態 (最大化就維持最大化，Normal 就 Normal)
-                        if (_currentWindowSettings != null)
-                        {
-                            this.WindowState = _currentWindowSettings.State;
-                        }
-                        else
-                        {
-                            this.WindowState = WindowState.Normal;
-                        }
+                        ExecuteCommandHidden(j2kCmd);
+                        TxtStatus.Text = "🕹️ JoyToKey 已發動，等待搖桿環境就緒...";
+                        await System.Threading.Tasks.Task.Delay(400);
+                    }
+                    catch (Exception ex)
+                    {
+                        TxtStatus.Text = $"⚠️ JoyToKey 啟動失敗: {ex.Message}";
+                    }
+                }
 
-                        this.Activate(); // 物理抓回焦點，讓鍵盤上下鍵定位能立刻無縫接著用
-                        TxtStatus.Text = $"🎮 模擬器已關閉，主視窗已安全彈回。最後遊玩：{rom.RomName}";
-                    });
+                // ====================================================================
+                // 💿 【第二順位】：執行模擬器前掛載光碟
+                // ====================================================================
+                if (emu.MountDiscBeforeRun && !string.IsNullOrWhiteSpace(emu.MountCommand))
+                {
+                    try
+                    {
+                        // 🎯 物理替換所有可能出現的巨集（%ROM% 很多時候在掛載工具裡代表 ISO 檔案路徑）
+                        string mountCmd = emu.MountCommand
+                            .Replace("%ROM%", fullRomPath)
+                            .Replace("%ROMNAME%", pureRomName)
+                            .Replace("{rom_path}", fullRomPath)
+                            .Trim();
+
+                        ExecuteCommandHidden(mountCmd);
+                        TxtStatus.Text = "💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...";
+                        await System.Threading.Tasks.Task.Delay(1800);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"虛擬光碟掛載失敗，模擬器仍將嘗試開啟：\n{ex.Message}", "自動化警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+
+                // ====================================================================
+                // 🚀 【第三順位】：正式執行模擬器
+                // ====================================================================
+                TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
+
+                string emuPath = emu.ExecutablePath;
+                string arguments = $"{emu.BaseArguments} \"{fullRomPath}\"";
+
+                var emuStartInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = emuPath,
+                    Arguments = arguments,
+                    UseShellExecute = emu.UseShellExecute ?? false,
+                    WorkingDirectory = System.IO.Path.GetDirectoryName(emuPath)
                 };
 
-                // 正式物理發動模擬器
-                emuProcess.Start();
-
-                // 🎯【重磅隱藏】：在模擬器開起來的這一微秒，主介面「啪」地一聲直接隱藏蒸發！
                 this.Hide();
 
-                // 更新底部狀態列文字（雖然隱藏了，但留著記錄依然是好習慣）
-                TxtStatus.Text = $"🚀 成功透過 【{emu.EmulatorName}】 啟動遊戲：{rom.RomName}，主介面已進入隱藏守候模式。";
+                using (var emuProcess = System.Diagnostics.Process.Start(emuStartInfo))
+                {
+                    if (emuProcess != null)
+                    {
+                        await System.Threading.Tasks.Task.Run(() => emuProcess.WaitForExit());
+                    }
+                }
+
+                this.Show();
+                this.Focus();
+                TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
+
+                // ====================================================================
+                // 🛑 【退場機制】：執行模擬器後卸載光碟
+                // ====================================================================
+                if (emu.UnmountDiscAfterExit && !string.IsNullOrWhiteSpace(emu.UnmountCommand))
+                {
+                    try
+                    {
+                        TxtStatus.Text = "♻️ 正在執行光碟退場機制，清理虛擬光碟機...";
+
+                        // 🎯 物理替換所有可能出現的巨集
+                        string unmountCmd = emu.UnmountCommand
+                            .Replace("%ROM%", fullRomPath)
+                            .Replace("%ROMNAME%", pureRomName)
+                            .Replace("{rom_path}", fullRomPath)
+                            .Trim();
+
+                        ExecuteCommandHidden(unmountCmd);
+                    }
+                    catch (Exception ex)
+                    {
+                        TxtStatus.Text = $"⚠️ 虛擬光碟卸載失敗: {ex.Message}";
+                    }
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"啟動模擬器時發生未預期的錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-                // 萬一啟動失敗炸掉了，強迫主視窗立刻安全現形，防止軟體直接變植物人
                 this.Show();
+                MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        // 🛠️ 輔助小工具：在背景安安靜靜執行命令列（不彈出黑色 CMD 視窗打擾玩家）
+        // 🎯【終極執行防線】：不再透過 cmd.exe 轉手，直接物理呼叫執行檔，徹底解決雙引號被吞噬的 Bug！
+        private void ExecuteCommandHidden(string fullCommand)
+        {
+            if (string.IsNullOrWhiteSpace(fullCommand)) return;
+
+            try
+            {
+                string exePath = string.Empty;
+                string arguments = string.Empty;
+
+                // 💡 智慧解析：如果命令是以雙引號開頭（例如 "C:\Program Files\...\DTCommandLine.exe" ...）
+                if (fullCommand.StartsWith("\""))
+                {
+                    int nextQuote = fullCommand.IndexOf("\"", 1);
+                    if (nextQuote > 0)
+                    {
+                        exePath = fullCommand.Substring(1, nextQuote - 1);
+                        arguments = fullCommand.Substring(nextQuote + 1).Trim();
+                    }
+                }
+                else
+                {
+                    // 如果沒有雙引號，代表路徑沒有空格，直接用第一個空格切開
+                    int firstSpace = fullCommand.IndexOf(" ");
+                    if (firstSpace > 0)
+                    {
+                        exePath = fullCommand.Substring(0, firstSpace);
+                        arguments = fullCommand.Substring(firstSpace + 1).Trim();
+                    }
+                    else
+                    {
+                        exePath = fullCommand;
+                    }
+                }
+
+                // 防呆：如果切出來的執行檔路徑是空的，就退回原有的執行方式
+                if (string.IsNullOrWhiteSpace(exePath)) return;
+
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = exePath,        // 🎯 直接把 "DTCommandLine.exe" 填在這裡
+                    Arguments = arguments,      // 🎯 把剩下的參數填在這裡
+                    CreateNoWindow = true,     // 依安安靜靜在背景執行
+                    UseShellExecute = false,
+                    WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
+                };
+
+                using (var proc = System.Diagnostics.Process.Start(startInfo))
+                {
+                    // 讓外部掛載程式在背景跑完
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[自動化命令發動失敗]: {ex.Message}");
             }
         }
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
