@@ -2082,11 +2082,26 @@ namespace QuickPlayCSharp.UI
                     finalArguments = System.Text.RegularExpressions.Regex.Replace(finalArguments, "%ROMNAME%", pureRomFileName, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 }
 
+                // ==========================================================
+                // 🌟【開關動態判定防線】：從模型讀取玩家的 Shell 開關設定
+                // ==========================================================
+                bool finalUseShell = emu.UseShellExecute ?? false;
+
+                // 🎯【新增物理起跑點防線】：精準抓出模擬器 .exe 所在的實體資料夾路徑
+                string emuWorkingDirectory = System.IO.Path.GetDirectoryName(emuExecutable) ?? string.Empty;
+
                 System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = emuExecutable,
                     Arguments = finalArguments,
-                    UseShellExecute = true
+
+                    UseShellExecute = finalUseShell,
+
+                    // 💡【核心修正】：強制指派工作目錄！不論是用不用 Shell，都強迫模擬器回到它自己的老家發動
+                    WorkingDirectory = emuWorkingDirectory,
+
+                    // 如果是不走 Shell 的純粹命令列模式，全自動將難看的小黑框物理隱形
+                    CreateNoWindow = !finalUseShell
                 };
 
                 // ==========================================================

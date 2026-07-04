@@ -15,6 +15,7 @@ namespace QuickPlayCSharp.Models
         public bool MountDiscBeforeRun { get; set; } = false;              // 執行前掛載光碟
         public bool UnmountDiscAfterExit { get; set; } = false;            // 執行後卸載光碟
         public bool LaunchJoy2Key { get; set; } = false;                   // 開啟 Joy2Key
+        public bool? UseShellExecute { get; set; } = true;                  // 是否使用 ShellExecute 啟動
         // 建構函式
         public Emulator(string emulatorName, string executablePath, string baseArguments, string platform)
         {

@@ -86,6 +86,9 @@
                 <TextBlock Text="預設啟動參數 (Arguments):" Margin="0,0,0,3"/>
                 <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15" Text="%ROM%"/>
 
+                <!-- 🎯 將提示文字改為預設關閉 -->
+                <CheckBox x:Name="ChkUseShell" Content="使用 shell 呼叫命令列" Margin="0,0,0,8"/>
+                
                 <Border BorderBrush="#FFE0E0E0" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                     <StackPanel>
                         <TextBlock Text="高級外掛腳本控制:" FontWeight="Bold" Foreground="#FF555555" Margin="0,0,0,8"/>

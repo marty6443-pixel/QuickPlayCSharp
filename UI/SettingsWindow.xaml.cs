@@ -70,6 +70,8 @@ namespace QuickPlayCSharp.UI
             {
                 _selectedEmulator = emu;
                 GridDetails.IsEnabled = true; // 解鎖右邊表格
+                                              // 填入右邊對照
+                ChkUseShell.IsChecked = emu.UseShellExecute ?? false; // 🌟 預設勾選防線
 
                 // 將數值填入右邊
                 TxtEmuName.Text = emu.EmulatorName;
@@ -135,6 +137,7 @@ namespace QuickPlayCSharp.UI
             // 新增一個乾淨的模擬器
             Emulator newEmu = new Emulator("新模擬器", "", "%ROM%", _selectedPlatform.PlatformName);
             _selectedPlatform.Emulators.Add(newEmu);
+            newEmu.UseShellExecute = false; // 🌟 新增時預設為 true
 
             _hasChanges = true; // 標記異動
 
@@ -175,6 +178,7 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.MountDiscBeforeRun = ChkMount.IsChecked ?? false;
             _selectedEmulator.UnmountDiscAfterExit = ChkUnmount.IsChecked ?? false;
             _selectedEmulator.LaunchJoy2Key = ChkJoy2Key.IsChecked ?? false;
+            _selectedEmulator.UseShellExecute = ChkUseShell.IsChecked ?? false; // 🌟 收回物件暫存
 
             // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
             _hasChanges = true; // 標記異動
@@ -215,6 +219,7 @@ namespace QuickPlayCSharp.UI
         {
             TxtEmuName.Clear(); TxtEmuPath.Clear(); TxtEmuArgs.Clear();
             ChkMount.IsChecked = false; ChkUnmount.IsChecked = false; ChkJoy2Key.IsChecked = false;
+            ChkUseShell.IsChecked = false; // 🌟 清空時恢復預設打勾
         }
     }
 }

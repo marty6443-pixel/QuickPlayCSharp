@@ -234,18 +234,17 @@
                         <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
 
-                        <DataGridTemplateColumn Header="18+" Width="70">
+                        <!-- 🎯 1. 18+ 欄位修正：指派 SortMemberPath -->
+                        <DataGridTemplateColumn Header="18+" Width="50" SortMemberPath="IsAdult">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding Is18Plus, UpdateSourceTrigger=PropertyChanged}" 
-                      HorizontalAlignment="Center" 
-                      VerticalAlignment="Center"
-                      Click="CheckBox_Click"/>
+                                    <CheckBox IsChecked="{Binding IsAdult, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="執行模擬器" Width="140">
+                        <!-- 🎯【精準修正】：在最外層加上 SortMemberPath="Emulator.EmulatorName" 物理防線 -->
+                        <DataGridTemplateColumn Header="執行模擬器" Width="140" SortMemberPath="Emulator.EmulatorName">
 
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -267,15 +266,14 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
 
-                        </DataGridTemplateColumn>                        
+                        </DataGridTemplateColumn>
+
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                        <DataGridTemplateColumn Header="已通關" Width="70">
+                        <!-- 🎯 3. 已通關 欄位修正：指派 SortMemberPath -->
+                        <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" 
-                      HorizontalAlignment="Center" 
-                      VerticalAlignment="Center"
-                      Click="CheckBox_Click"/>
+                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
