@@ -15,11 +15,17 @@ namespace QuickPlayCSharp.UI
         private CustomPlatformConfig? _selectedPlatform = null;
         private Emulator? _selectedEmulator = null;
 
+        // 🌟【新增安全防線】：記錄這個視窗內有沒有發生過任何異動（包含排序、新增、刪除、修改）
+        private bool _hasChanges = false;
+
         public SettingsWindow(List<CustomPlatformConfig> platforms)
         {
             InitializeComponent();
             _allPlatforms = platforms;
             LoadPlatformComboBox();
+
+            // 🌟 監聽視窗關閉事件：不論玩家點右下角關閉還是右上角的 X，只要有改過東西，就強制作戰同步
+            this.Closing += SettingsWindow_Closing;
         }
 
         // 初始化平台的下拉選單
@@ -46,9 +52,11 @@ namespace QuickPlayCSharp.UI
         // 刷新左下角的模擬器清單
         private void RefreshEmulatorList()
         {
+            // 🎯【強制破壞性刷新】：先清空，迫使 WPF 斷開快取，才能百分之百感應到 List 內部的順序改變！
             LstEmulators.ItemsSource = null;
             if (_selectedPlatform != null)
             {
+                LstEmulators.DisplayMemberPath = "EmulatorName"; // 確保繫結正確
                 LstEmulators.ItemsSource = _selectedPlatform.Emulators;
             }
             GridDetails.IsEnabled = false; // 先把右邊鎖定
@@ -73,6 +81,48 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // 🔼 點擊「上移」模擬器按鈕
+        private void BtnMoveUp_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedEmu = LstEmulators.SelectedItem as Emulator;
+            if (selectedEmu == null || _selectedPlatform == null || _selectedPlatform.Emulators == null) return;
+
+            int currentIndex = _selectedPlatform.Emulators.IndexOf(selectedEmu);
+            if (currentIndex <= 0) return; // 已經在最頂端了
+
+            // 實體置換順序
+            _selectedPlatform.Emulators.RemoveAt(currentIndex);
+            _selectedPlatform.Emulators.Insert(currentIndex - 1, selectedEmu);
+
+            _hasChanges = true; // 標記異動
+
+            // 強制刷新介面並維持選取狀態
+            RefreshEmulatorList();
+            LstEmulators.SelectedItem = selectedEmu;
+            LstEmulators.Focus();
+        }
+
+        // 🔽 點擊「下移」模擬器按鈕
+        private void BtnMoveDown_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedEmu = LstEmulators.SelectedItem as Emulator;
+            if (selectedEmu == null || _selectedPlatform == null || _selectedPlatform.Emulators == null) return;
+
+            int currentIndex = _selectedPlatform.Emulators.IndexOf(selectedEmu);
+            if (currentIndex < 0 || currentIndex >= _selectedPlatform.Emulators.Count - 1) return; // 已經在最底端了
+
+            // 實體置換順序
+            _selectedPlatform.Emulators.RemoveAt(currentIndex);
+            _selectedPlatform.Emulators.Insert(currentIndex + 1, selectedEmu);
+
+            _hasChanges = true; // 標記異動
+
+            // 強制刷新介面並維持選取狀態
+            RefreshEmulatorList();
+            LstEmulators.SelectedItem = selectedEmu;
+            LstEmulators.Focus();
+        }
+
         // 點擊「增加模擬器」
         private void BtnAddEmu_Click(object sender, RoutedEventArgs e)
         {
@@ -85,6 +135,8 @@ namespace QuickPlayCSharp.UI
             // 新增一個乾淨的模擬器
             Emulator newEmu = new Emulator("新模擬器", "", "", _selectedPlatform.PlatformName);
             _selectedPlatform.Emulators.Add(newEmu);
+
+            _hasChanges = true; // 標記異動
 
             RefreshEmulatorList();
             LstEmulators.SelectedItem = newEmu; // 自動選取它，讓使用者直接去右邊編輯
@@ -99,6 +151,7 @@ namespace QuickPlayCSharp.UI
                 if (result == MessageBoxResult.Yes)
                 {
                     _selectedPlatform.Emulators.Remove(emu);
+                    _hasChanges = true; // 標記異動
                     RefreshEmulatorList();
                 }
             }
@@ -123,15 +176,31 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.UnmountDiscAfterExit = ChkUnmount.IsChecked ?? false;
             _selectedEmulator.LaunchJoy2Key = ChkJoy2Key.IsChecked ?? false;
 
-            // 告訴 MainWindow 有做變更
-            this.DialogResult = true;
+            // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
+            _hasChanges = true; // 標記異動
 
             // 刷新左邊清單的顯示名稱
-            var temp = LstEmulators.SelectedItem;
+            var temp = _selectedEmulator;
             RefreshEmulatorList();
             LstEmulators.SelectedItem = temp;
 
-            //MessageBox.Show("資料已成功暫存，別忘了在主畫面點擊「儲存清單」進行永久寫入喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show($"模擬器【{temp.EmulatorName}】參數已暫存成功！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        // 🌟【鐵壁同步防線】：當視窗關閉時，只要有發生過任何變更，強制將 DialogResult 設為 true 傳回 MainWindow！
+        private void SettingsWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (_hasChanges)
+            {
+                try
+                {
+                    this.DialogResult = true; // 物理引導 MainWindow 執行 JSON 實體檔案覆寫
+                }
+                catch
+                {
+                    // 防止重複指派時的異常兜底
+                }
+            }
         }
 
         private string TmuArgsFix() => TxtEmuArgs.Text.Trim();

@@ -10,35 +10,56 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
+        <!-- 左側：平台與清單區域 -->
         <Grid Grid.Column="0" Margin="0,0,10,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <!-- 1. 選取平台 -->
                 <RowDefinition Height="*"/>
+                <!-- 2. 模擬器清單與排序 -->
                 <RowDefinition Height="Auto"/>
+                <!-- 增加/移除按鈕 -->
             </Grid.RowDefinitions>
 
+            <!-- 1. 選取平台 -->
             <StackPanel Grid.Row="0" Margin="0,0,0,10">
                 <TextBlock Text="1. 選取平台類型:" FontWeight="Bold" Margin="0,0,0,5"/>
                 <ComboBox x:Name="CboPlatformSelect" SelectionChanged="CboPlatformSelect_SelectionChanged"/>
             </StackPanel>
 
+            <!-- 2. 模擬器清單區塊 (內部切割，防重疊死穴) -->
             <Grid Grid.Row="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <!-- 標題 -->
+                    <RowDefinition Height="Auto"/>
+                    <!-- 上移/下移按鈕 -->
                     <RowDefinition Height="*"/>
+                    <!-- ListBox -->
                 </Grid.RowDefinitions>
+
                 <TextBlock Grid.Row="0" Text="2. 模擬器清單:" FontWeight="Bold" Margin="0,0,0,5"/>
-                <ListBox x:Name="LstEmulators" Grid.Row="1" DisplayMemberPath="EmulatorName" SelectionChanged="LstEmulators_SelectionChanged"/>
+
+                <!-- 🎯【排版防線】：上移下移橫排並列，擁有獨立的 Row 行，絕不壓字、不亂飄 -->
+                <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,5">
+                    <Button x:Name="BtnMoveUp" Content="🔼 上移" Margin="0,0,3,0" Height="24" Click="BtnMoveUp_Click"/>
+                    <Button x:Name="BtnMoveDown" Content="🔽 下移" Margin="3,0,0,0" Height="24" Click="BtnMoveDown_Click"/>
+                </UniformGrid>
+
+                <ListBox x:Name="LstEmulators" Grid.Row="2" DisplayMemberPath="EmulatorName" SelectionChanged="LstEmulators_SelectionChanged"/>
             </Grid>
 
+            <!-- 按鈕區域 -->
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
                 <Button Content="➕ 增加模擬器" Width="100" Height="26" Margin="0,0,10,0" Click="BtnAddEmu_Click"/>
                 <Button Content="❌ 移除" Width="80" Height="26" Click="BtnDeleteEmu_Click"/>
             </StackPanel>
         </Grid>
 
+        <!-- 分割線 -->
         <Border Grid.Column="0" BorderBrush="#FFCCCCCC" BorderThickness="0,0,1,0" Margin="0,0,0,0" HorizontalAlignment="Right"/>
 
+        <!-- 右側：詳細設定區域 -->
         <Grid Grid.Column="1" Margin="15,0,0,0" x:Name="GridDetails" IsEnabled="False">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -63,7 +84,7 @@
                 </Grid>
 
                 <TextBlock Text="預設啟動參數 (Arguments):" Margin="0,0,0,3"/>
-                <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15"/>
+                <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15" Text="%ROM%"/>
 
                 <Border BorderBrush="#FFE0E0E0" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                     <StackPanel>
@@ -75,6 +96,7 @@
                 </Border>
             </StackPanel>
 
+            <!-- 🎯 儲存按鈕 -->
             <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" VerticalAlignment="Bottom"/>
         </Grid>
     </Grid>
