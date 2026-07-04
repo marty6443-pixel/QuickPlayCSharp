@@ -1111,8 +1111,13 @@ namespace QuickPlayCSharp.UI
         }
         private async void BtnSettings_Click(object sender, RoutedEventArgs e)
         {
-            // 打開管理中心，把整份帶有平台的配置丟進去
-            SettingsWindow settingsWin = new SettingsWindow(_customPlatforms);
+            // 🎯【字母排序防線】：在把平台配置丟進管理視窗前，強迫內容物先按照 PlatformName A~Z 完美排好隊！
+            var sortedPlatforms = _customPlatforms
+                .OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // 打開管理中心，把我們精心排好序的平台配置丟進去
+            SettingsWindow settingsWin = new SettingsWindow(sortedPlatforms);
             settingsWin.Owner = this;
 
             // ⭕ 關鍵：當使用者在設定視窗按下關閉/確定（DialogResult = true）回傳時
@@ -1128,6 +1133,7 @@ namespace QuickPlayCSharp.UI
 
                     string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
 
+                    // 💾 存檔時依然保持 _customPlatforms 的參考同步更新
                     string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
 
                     // 立即將帶有新模擬器的資料強制寫入硬碟！
