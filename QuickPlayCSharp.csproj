@@ -6,10 +6,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-
+    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>UI\icons\QuickPlayCSharp.ico</ApplicationIcon>
   </PropertyGroup>
-
+  <!-- 🌟【重磅加入這段防線】：強制沒收 WinForms 的全域全自動 using 污染！ -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  
   <ItemGroup>
     <Compile Remove="icons\**" />
     <EmbeddedResource Remove="icons\**" />

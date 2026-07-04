@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Diagnostics; // 確保 Process 可以使用
 
 namespace QuickPlayCSharp.UI
 {
@@ -34,6 +35,8 @@ namespace QuickPlayCSharp.UI
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
         private List<CustomSeriesConfig> _customSeries = new List<CustomSeriesConfig>();
         private readonly string _seriesConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "series_configs.json");
+        // 🌟【全域變數宣告】：加上完整前綴，劃清界線
+        private System.Windows.Forms.NotifyIcon? _notifyIcon;
         public class CustomPlatformConfig
         {
             public string Category { get; set; } = string.Empty;     // 四大大類之一
@@ -92,6 +95,10 @@ namespace QuickPlayCSharp.UI
                 _searchPrefixBuffer = string.Empty; // 倒數結束，清空緩衝
                 _searchResetTimer.Stop();           // 關閉計時
             };
+            // ==========================================================
+            // 🌟【核心常駐】：初始化右下角通知區域 Icon
+            // ==========================================================
+            InitNotifyIcon();
         }
         public MainWindow(string savedTag) : this()
         {
@@ -646,7 +653,7 @@ namespace QuickPlayCSharp.UI
             // 1. 動態建立 Image
             try
             {
-                var img = new Image
+                var img = new System.Windows.Controls.Image
                 {
                     Width = 16,
                     Height = 16,
@@ -1057,7 +1064,7 @@ namespace QuickPlayCSharp.UI
                             };
 
                             // 在獨立的非同步執行緒安全喚醒模擬器
-                            System.Diagnostics.Process.Start(startInfo);
+                            ExecuteRomWithEmulator(selectedRom, activeEmu);
                         }
                         catch (Exception ex)
                         {
@@ -1594,7 +1601,7 @@ namespace QuickPlayCSharp.UI
                         };
 
                         // 安全喚醒外部模擬器
-                        System.Diagnostics.Process.Start(startInfo);
+                        ExecuteRomWithEmulator(selectedRom, activeEmu);
                     }
                     catch (Exception ex)
                     {
@@ -2041,14 +2048,14 @@ namespace QuickPlayCSharp.UI
         }
 
         // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
+        // 🚀 實體物理執行遊戲核心方法（升級：%ROM% 與 %ROMNAME% 萬用字元解析引擎）
+        // 🚀 實體物理執行遊戲核心方法（完全體：啟動隱藏介面、結束全自動無縫彈回）
         private void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
         {
             try
             {
-                // 💡 1. 取得模擬器的實體執行檔路徑 (例如: D:\RetroArch\retroarch.exe)
-                // 備註：請將 .EmulatorPath 或 .Arguments 換成你專案中 EmulatorConfig 真正的屬性欄位名稱！
                 string emuExecutable = emu.ExecutablePath;
-                string emuArgs = emu.BaseArguments;
+                string emuArgs = emu.BaseArguments ?? string.Empty;
 
                 if (!System.IO.File.Exists(emuExecutable))
                 {
@@ -2056,30 +2063,81 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                // 💡 2. 組裝指令參數：通常格式為 [模擬器參數] "[ROM絕對路徑]"
-                string finalArguments = string.IsNullOrEmpty(emuArgs)
-                    ? $"\"{rom.RomPath}\""
-                    : $"{emuArgs} \"{rom.RomPath}\"";
+                // 【萬用字元字串代換邏輯】
+                string finalArguments = emuArgs;
+                string fullRomPathWithQuotes = $"\"{rom.RomPath}\"";
+                string pureRomFileName = rom.RomFileName ?? string.Empty;
 
-                // 💡 3. 透過 Windows Process 核心正式啟動模擬器並載入遊戲！
+                if (string.IsNullOrEmpty(pureRomFileName) && !string.IsNullOrEmpty(rom.RomPath))
+                {
+                    pureRomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
+                }
+
+                if (finalArguments.Contains("%ROM%", StringComparison.OrdinalIgnoreCase))
+                {
+                    finalArguments = System.Text.RegularExpressions.Regex.Replace(finalArguments, "%ROM%", fullRomPathWithQuotes, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                }
+                if (finalArguments.Contains("%ROMNAME%", StringComparison.OrdinalIgnoreCase))
+                {
+                    finalArguments = System.Text.RegularExpressions.Regex.Replace(finalArguments, "%ROMNAME%", pureRomFileName, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                }
+
                 System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = emuExecutable,
                     Arguments = finalArguments,
-                    UseShellExecute = true // 確保支援各種路徑調用
+                    UseShellExecute = true
                 };
 
-                System.Diagnostics.Process.Start(startInfo);
+                // ==========================================================
+                // 🌟【全新無縫潛航防線】：接管 Process 監聽
+                // ==========================================================
+                Process emuProcess = new Process();
+                emuProcess.StartInfo = startInfo;
 
-                // 更新底部狀態列文字
-                TxtStatus.Text = $"🚀 成功透過 【{emu.EmulatorName}】 啟動遊戲：{rom.RomName}";
+                // 🔥 核心關鍵：開啟作業系統事件監聽，允許程序退出時通知我們的程式碼！
+                emuProcess.EnableRaisingEvents = true;
+
+                // 註冊當模擬器被玩家關閉（Exited）時的開火事件
+                emuProcess.Exited += (processSender, processArgs) =>
+                {
+                    // 💡 注意：外部執行緒要動 UI，必須透過 Dispatcher 派發回主執行緒安全執行
+                    this.Dispatcher.Invoke(() =>
+                    {
+                        // 1. 讓主介面重新滿血復活！
+                        this.Show();
+
+                        // 2. 貼心還原玩家原本的視窗縮放狀態 (最大化就維持最大化，Normal 就 Normal)
+                        if (_currentWindowSettings != null)
+                        {
+                            this.WindowState = _currentWindowSettings.State;
+                        }
+                        else
+                        {
+                            this.WindowState = WindowState.Normal;
+                        }
+
+                        this.Activate(); // 物理抓回焦點，讓鍵盤上下鍵定位能立刻無縫接著用
+                        TxtStatus.Text = $"🎮 模擬器已關閉，主視窗已安全彈回。最後遊玩：{rom.RomName}";
+                    });
+                };
+
+                // 正式物理發動模擬器
+                emuProcess.Start();
+
+                // 🎯【重磅隱藏】：在模擬器開起來的這一微秒，主介面「啪」地一聲直接隱藏蒸發！
+                this.Hide();
+
+                // 更新底部狀態列文字（雖然隱藏了，但留著記錄依然是好習慣）
+                TxtStatus.Text = $"🚀 成功透過 【{emu.EmulatorName}】 啟動遊戲：{rom.RomName}，主介面已進入隱藏守候模式。";
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"啟動模擬器時發生未預期的錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                // 萬一啟動失敗炸掉了，強迫主視窗立刻安全現形，防止軟體直接變植物人
+                this.Show();
             }
         }
-        // ⭕ 【右鍵選單打開時】：動態判定目前遊戲狀態
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
             // 🎯【群組核心擴充】：同時抓取多選清單與單選物件
@@ -2660,11 +2718,16 @@ namespace QuickPlayCSharp.UI
         // 💡 確保關機或 F5 轉生時，會去發動上面的防污染計算與寫檔
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // 💡【鐵壁防護線】：如果這次關閉是由 F5 點擊觸發的，
-            // 說明步驟一已經寫好了最純淨的座標，這裡直接放行，絕對不准重複寫檔污染硬碟！
             if (!_isRebootingByF5)
             {
                 SaveWindowSettings();
+            }
+
+            // 🌟【精準檢查 3】：確保這裡的呼叫和變數名稱與前面完全一致
+            if (_notifyIcon != null)
+            {
+                _notifyIcon.Visible = false;
+                _notifyIcon.Dispose();
             }
 
             base.OnClosing(e);
@@ -3074,6 +3137,59 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        private void InitNotifyIcon()
+        {
+            try
+            {
+                _notifyIcon = new System.Windows.Forms.NotifyIcon();
+
+                // ==========================================================
+                // 🌟【完美回歸原本 Icon】：優先讀取專案內嵌的 WPF 黃金資源流
+                // ==========================================================
+                try
+                {
+                    // 🎯 直接利用 pack:// 語法向 WPF 核心借用原本的內置資源流
+                    var uri = new Uri("pack://application:,,,/UI/icons/All.ico");
+                    var streamInfo = System.Windows.Application.GetResourceStream(uri);
+                    if (streamInfo != null && streamInfo.Stream != null)
+                    {
+                        // 無縫轉裝成 WinForms NotifyIcon 認得的實體 System.Drawing.Icon
+                        _notifyIcon.Icon = new System.Drawing.Icon(streamInfo.Stream);
+                    }
+                }
+                catch
+                {
+                    // 📁【備援分流】：萬一內嵌資源讀取失敗，退回尋找實體執行目錄下的 icons 資料夾
+                    string localIconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "All.ico");
+                    if (File.Exists(localIconPath))
+                    {
+                        _notifyIcon.Icon = new System.Drawing.Icon(localIconPath);
+                    }
+                    else
+                    {
+                        // 系統最後的兜底
+                        _notifyIcon.Icon = System.Drawing.SystemIcons.Information;
+                    }
+                }
+
+                _notifyIcon.Text = "QuickPlay C# 遊戲管理中心";
+                _notifyIcon.Visible = true;
+
+                _notifyIcon.DoubleClick += (s, e) =>
+                {
+                    this.Dispatcher.Invoke(() =>
+                    {
+                        this.Show();
+                        this.WindowState = WindowState.Normal;
+                        this.Activate();
+                    });
+                };
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
             }
         }
     }

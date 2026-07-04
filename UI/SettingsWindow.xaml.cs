@@ -131,7 +131,7 @@ namespace QuickPlayCSharp.UI
             RefreshEmulatorList();
             LstEmulators.SelectedItem = temp;
 
-            MessageBox.Show("資料已成功暫存，別忘了在主畫面點擊「儲存清單」進行永久寫入喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            //MessageBox.Show("資料已成功暫存，別忘了在主畫面點擊「儲存清單」進行永久寫入喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private string TmuArgsFix() => TxtEmuArgs.Text.Trim();
