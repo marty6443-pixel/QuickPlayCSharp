@@ -2878,7 +2878,7 @@ namespace QuickPlayCSharp.UI
                         foreach (var rom in _allScannedRoms)
                         {
                             if (rom.Series != null && rom.Series.Equals(targetSeriesName, StringComparison.OrdinalIgnoreCase))
-                                rom.Series = null;
+                                rom.Series = string.Empty;
                         }
                         TxtStatus.Text = $"❌ 經典系列【{targetSeriesName}】已成功刪除。";
                     }
@@ -2939,7 +2939,7 @@ namespace QuickPlayCSharp.UI
 
             foreach (var rom in selectedItems)
             {
-                rom.Series = null; // 清空系列印記
+                rom.Series = string.Empty; // 清空系列印記
             }
 
             UpdatePlatformTreeView(); // 刷新左側樹狀圖數字
@@ -2950,6 +2950,131 @@ namespace QuickPlayCSharp.UI
 
             await SaveRomCacheToDiskAsync();
             TxtStatus.Text = $"❌ 已將【{selectedItems.Count}】款項目自經典系列中移出。";
+        }
+        // 📥 點擊「匯入舊版 INI」功能
+        private async void BtnImportIni_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 彈出檔案選取視窗讓使用者指名舊版的 INI 檔
+            var openFileDialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "QuickPlay 匯出檔 (*.ini)|*.ini|所有檔案 (*.*)|*.*",
+                Title = "請選擇原本 QuickPlay 匯出的 INI 檔案"
+            };
+
+            if (openFileDialog.ShowDialog() != true) return;
+
+            string iniPath = openFileDialog.FileName;
+            TxtStatus.Text = "正在解析 INI 檔案結構中...";
+
+            try
+            {
+                // 2. ⚡【高效能記憶體雙軌解析技術】：將 INI 快取進 Dictionary，避免巢狀迴圈造成 O(N^2) 卡死
+                // 結構：Dictionary<RomFileName, Dictionary<Key, Value>>
+                var iniData = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+                string currentSection = string.Empty;
+                var lines = await File.ReadAllLinesAsync(iniPath);
+
+                foreach (var rawLine in lines)
+                {
+                    string line = rawLine.Trim();
+                    if (string.IsNullOrEmpty(line) || line.StartsWith(";") || line.StartsWith("#")) continue; // 跳過空白與註解
+
+                    // 偵測 [區段名稱]
+                    if (line.StartsWith("[") && line.EndsWith("]"))
+                    {
+                        currentSection = line.Substring(1, line.Length - 2).Trim();
+                        if (!iniData.ContainsKey(currentSection))
+                        {
+                            iniData[currentSection] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(currentSection) && line.Contains("="))
+                    {
+                        // 拆解 Key = Value
+                        int idx = line.IndexOf('=');
+                        string key = line.Substring(0, idx).Trim();
+                        string val = line.Substring(idx + 1).Trim();
+
+                        iniData[currentSection][key] = val;
+                    }
+                }
+
+                // 3. 🎯【全網通物理指派防線】：走訪全域大清單進行數據回填
+                int matchCount = 0;
+                foreach (var rom in _allScannedRoms)
+                {
+                    // 核心要求：用列表中遊戲的 RomFileName 與 INI 的區段名稱做精準比對
+                    if (!string.IsNullOrEmpty(rom.RomFileName) && iniData.TryGetValue(rom.RomFileName, out var iniFields))
+                    {
+                        // A. ini的 Name 值匯入該遊戲資料的 RomName
+                        if (iniFields.TryGetValue("Name", out var nameVal) && !string.IsNullOrWhiteSpace(nameVal))
+                            rom.RomName = nameVal;
+
+                        // B. ini的 Company 值匯入該遊戲資料的 Company
+                        if (iniFields.TryGetValue("Company", out var compVal))
+                            rom.Company = compVal;
+
+                        // C. ini的 Type 值匯入該遊戲資料的 GameType
+                        if (iniFields.TryGetValue("Type", out var typeVal))
+                            rom.GameType = typeVal;
+
+                        // D. ini的 Language 值匯入該遊戲資料的 Language
+                        if (iniFields.TryGetValue("Language", out var langVal))
+                            rom.Language = langVal;
+
+                        // E. ini的 Year 值匯入該遊戲資料的 PublishYear
+                        if (iniFields.TryGetValue("Year", out var yearVal))
+                            rom.PublishYear = yearVal;
+
+                        // F. ini的 Players 值匯入該遊戲資料的 MaxPlayers
+                        if (iniFields.TryGetValue("Players", out var playVal))
+                        {
+                            if (int.TryParse(playVal, out int parsedPlayers))
+                            {
+                                rom.MaxPlayers = parsedPlayers; // 🎯【精準修正】：成功轉成 int 後再行指派，徹底粉碎 CS0029！
+                            }
+                        }
+
+                        // 🌟【全新補上】：ini 的 Comment 值匯入該遊戲資料的 Comment
+                        if (iniFields.TryGetValue("Comment", out var commentVal))
+                        {
+                            rom.Comment = commentVal; // 🎯 將 INI 備註無縫注入全域遊戲快取！
+                        }
+
+                        matchCount++;
+                    }
+                }
+
+                if (matchCount > 0)
+                {
+                    // 4. 💾 強制重新整理視圖，並即時將最新黃金成果壓入硬碟
+                    RomDataGrid.Items.Refresh();
+                    UpdatePlatformTreeView(); // 重新整理左邊數量
+
+                    // 原地觸發當前選取分類的刷新
+                    if (PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
+                    {
+                        var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                        PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                    }
+
+                    await SaveRomCacheToDiskAsync(); // 寫入 rom_cache.json 快取庫
+                    ApplyDefaultSort();
+
+                    MessageBox.Show($"🎉 匯入成功！共比對並升級了 【{matchCount}】 款遊戲的歷史詮釋資料！", "匯入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    TxtStatus.Text = $"📥 INI 匯入完成，成功為 {matchCount} 款遊戲注入舊版 QuickPlay 詮釋資料。";
+                }
+                else
+                {
+                    MessageBox.Show("INI 匯入完成，但目前的遊戲清單中，沒有任何遊戲的 RomFileName 與 INI 內的區段名稱相符。", "比對結果為0", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TxtStatus.Text = "⚠️ INI 匯入未套用任何資料（比對相符項目為 0 筆）。";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 }

@@ -28,6 +28,7 @@
             <Button x:Name="BtnToggleEdit" Content="🔒 資料編輯 " Margin="0,5,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
             <Button x:Name="BtnCancelEdit" Content="🔄 放棄修改 " Margin="0,5,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
             <Button x:Name="BtnClearList" Content="🗑️ 清除列表"  Margin="0,5,10,0" Padding="8,4" Click="BtnClearList_Click"/>
+            <Button x:Name="BtnImportIni" Content="📥 匯入舊版 INI" Margin="0,5,10,0" Padding="8,4" Click="BtnImportIni_Click"/>
         </WrapPanel>
 
         <Grid Grid.Row="1" Margin="10,0,10,10">
