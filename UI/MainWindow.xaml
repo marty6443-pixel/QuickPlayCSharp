@@ -52,7 +52,7 @@
           ScrollViewer.CanContentScroll="True"
           VirtualizingPanel.ScrollUnit="Item"
           GridLinesVisibility="None"
-          SelectionMode="Single" 
+          SelectionMode="Extended" 
           SelectionUnit="FullRow"
           PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
           HeadersVisibility="Column">

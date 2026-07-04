@@ -940,18 +940,63 @@ namespace QuickPlayCSharp.UI
                                 _allScannedRoms.RemoveAll(rom => targetPaths.Contains(rom.RomPath));
 
                                 // B. 🔥【強制全新指派分流】：強迫 DataGrid 根據扣除後的總庫重新 FindAll 一次
-                                if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
-                                else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = _allScannedRoms;
+                                List<GameRom> filteredScope = new List<GameRom>();
+
+                                if (currentTag == "FAVORITE_GAMES") filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite);
+                                else if (currentTag == "ALL_GAMES") filteredScope = _allScannedRoms;
                                 else if (currentTag.StartsWith("CAT_"))
                                 {
                                     string currentCategory = currentTag.Replace("CAT_", "");
                                     var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                                    filteredScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
                                 }
                                 else if (currentTag.StartsWith("PLAT_"))
                                 {
                                     string purePlatName = currentTag.Replace("PLAT_", "");
-                                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                                    filteredScope = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                                }
+
+                                // ====================================================================
+                                // 🎯【全新視覺補正防線】：強迫所有子遊戲的顯示狀態，100% 聽從老大的展開/收合記憶！
+                                // ====================================================================
+                                foreach (var rom in _allScannedRoms)
+                                {
+                                    if (rom.IsGroupParent)
+                                    {
+                                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                                        foreach (var child in children)
+                                        {
+                                            child.IsVisibleOnList = rom.IsGroupExpanded;
+                                        }
+                                    }
+                                }
+
+                                // 真正將新清單餵給介面（這時會觸發 WPF 內部的 CollectionView 重建）
+                                RomDataGrid.ItemsSource = filteredScope;
+
+                                // ====================================================================
+                                // 🎯【終極引線清除防線】：物理扒光所有欄位的 A~Z 排序箭頭，防止 UI 強行拆散群組！
+                                // ====================================================================
+                                foreach (var col in RomDataGrid.Columns)
+                                {
+                                    col.SortDirection = null; // 💥 拔掉所有欄位的排序狀態（如遊戲名稱、公司等）
+                                }
+
+                                // 尋找「遊戲名稱」這一欄，強迫把它的小箭頭指回「正向排序」做視覺偽裝
+                                var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
+                                if (nameColumn != null)
+                                {
+                                    nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+                                }
+
+                                // 透過 CollectionView 施展強制磁鐵磁場
+                                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                                if (view != null)
+                                {
+                                    view.SortDescriptions.Clear();
+                                    // 🌟 核心硬封鎖：不准用 RomName 排！100% 強制綁定 SortWeight 權重！
+                                    view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
+                                    view.Refresh();
                                 }
 
                                 // C. 🎯【整批游標自動遞補與覆寫歷史紀錄】
