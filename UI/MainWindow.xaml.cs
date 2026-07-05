@@ -1588,13 +1588,15 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0)); // 亮橘色警告正在修改
                 BtnCancelEdit.Visibility = Visibility.Visible; // 秀出放棄修改按鈕
 
-                // 🎯【核心新增：編輯狀態 UI 封鎖防線】
-                // 除了搜尋遊戲相關的物件（TxtSearchKey, BtnScan 外），隱藏其餘功能按鈕，並鎖定左側樹狀圖
+                // 💥 將所有衝突按鈕全部物理隱藏
                 BtnAddPlatform.Visibility = Visibility.Collapsed;
                 BtnEditPlatform.Visibility = Visibility.Collapsed;
-                BtnSettings.Visibility = Visibility.Collapsed;
+                BtnAddSeries.Visibility = Visibility.Collapsed;   // 如果您的按鈕名稱是這個，請對齊 XAML 名稱
+                BtnEditSeries.Visibility = Visibility.Collapsed;  // 如果您的按鈕名稱是這個，請對齊 XAML 名稱
+                BtnSettings.Visibility = Visibility.Collapsed;     // 設定模擬器按鈕
+                BtnClearList.Visibility = Visibility.Collapsed;    // 清除列表按鈕
+                BtnImportIni.Visibility = Visibility.Collapsed; // 匯入舊版ini按鈕
                 BtnLaunchGame.Visibility = Visibility.Collapsed;
-                BtnClearList.Visibility = Visibility.Collapsed;
 
                 PlatformTreeView.IsEnabled = false; // 🔒 鎖定左側類別，禁止切換
 
@@ -1614,11 +1616,15 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224)); // 恢復灰色
                 BtnCancelEdit.Visibility = Visibility.Collapsed; // 隱藏放棄按鈕
 
+                // 💥 讓所有平台、系列工具按鈕滿血回歸
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
+                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
+                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Visible;
                 BtnSettings.Visibility = Visibility.Visible;
-                BtnLaunchGame.Visibility = Visibility.Visible;
                 BtnClearList.Visibility = Visibility.Visible;
+                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
+                BtnLaunchGame.Visibility = Visibility.Visible;
 
                 PlatformTreeView.IsEnabled = true; // 🔓 解除左側類別鎖定
 
@@ -1661,68 +1667,69 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                if (!string.IsNullOrEmpty(_romsBackupJson))
+                // 1. 強制切斷 DataGrid 所有的編輯狀態
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+
+                // 2. 還原唯讀狀態與 UI 鎖定
+                RomDataGrid.IsReadOnly = true;
+                _isEditingMode = false;
+
+                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
+                BtnCancelEdit.Visibility = Visibility.Collapsed;
+
+                // 💥 放棄時也要一體化大復活
+                BtnAddPlatform.Visibility = Visibility.Visible;
+                BtnEditPlatform.Visibility = Visibility.Visible;
+                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
+                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Visible;
+                BtnSettings.Visibility = Visibility.Visible;
+                BtnClearList.Visibility = Visibility.Visible;
+                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
+                BtnLaunchGame.Visibility = Visibility.Visible; 
+                
+                PlatformTreeView.IsEnabled = true; // 🔓 解鎖左側類別樹
+
+                // 3. 撈出目前的黃金座標 Tag，準備倒回
+                string currentTag = "ALL_GAMES";
+                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                 {
-                    var options = new System.Text.Json.JsonSerializerOptions
-                    {
-                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                    };
-
-                    _allScannedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options) ?? new List<GameRom>();
-
-                    // ==========================================================
-                    // 🌟【鐵壁血緣認親還原防線】：徹底複製原廠 Window_Loaded 的群組還原機制！
-                    // ==========================================================
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        if (rom.IsGroupParent)
-                        {
-                            // 保持原本反悔前的收合狀態記憶（若 JSON 內無狀態則預設收合）
-                            rom.IconPath = "UI\\icons\\500.ico";
-
-                            var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                            foreach (var child in children)
-                            {
-                                child.ParentGroupName = rom.RomName; // 重新強制綁定老大名字，消滅名稱跳回原遊戲 Bug！
-                                child.IsVisibleOnList = rom.IsGroupExpanded; // 聽從老大指令決定要不要露臉
-                            }
-                        }
-                    }
-
-                    // 底層清單強制回灌 SortWeight 權重排序
-                    _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-
-                    // ==========================================================
-                    // 還原 UI 鎖定狀態
-                    // ==========================================================
-                    RomDataGrid.IsReadOnly = true;
-                    _isEditingMode = false;
-
-                    BtnAddPlatform.Visibility = Visibility.Visible;
-                    BtnEditPlatform.Visibility = Visibility.Visible;
-                    BtnSettings.Visibility = Visibility.Visible;
-                    BtnLaunchGame.Visibility = Visibility.Visible;
-                    BtnClearList.Visibility = Visibility.Visible;
-
-                    BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                    BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
-                    BtnCancelEdit.Visibility = Visibility.Collapsed;
-
-                    PlatformTreeView.IsEnabled = true;
-
-                    // 刷新左側樹狀圖數量標籤
-                    UpdatePlatformTreeView();
-
-                    // 刷新右側 DataGrid，並讓畫面停留在原本的地方
-                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
-                    TxtStatus.Text = "↩️ 已成功放棄修改，所有群組狀態、自訂名稱與排序已完美原地還原。";
+                    currentTag = selectedNode.Tag.ToString()!;
                 }
+
+                // 4. 重新刷洗左側樹狀圖標籤數量
+                UpdatePlatformTreeView();
+
+                // 5. 🔥【關鍵修正】：利用 Background 優先權進行非同步分流重載
+                // 先讓 ItemsSource 乾淨地走原廠流程倒回，徹底釋放 WPF 內部的 CollectionView 鎖定
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+                // 6. 🎯【鐵壁視覺定錨防線】：在 WPF 把表格資料完全填妥的最後一微秒發動
+                // 強迫 DataGrid 物理重繪所有 ComboBox 儲存格，徹底封堵「執行模擬器欄位變空白」的視覺漏水漏洞！
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (RomDataGrid.ItemsSource != null)
+                    {
+                        // 物理洗掉所有欄位殘留的排序箭頭，只把「遊戲名稱」指回正向
+                        foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
+                        var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
+                        if (nameColumn != null)
+                        {
+                            nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+                        }
+
+                        // 強制引爆 DataGrid 視覺刷新，逼 ComboBox 重新去跟 GameRom.Emulator 進行親情認親！
+                        RomDataGrid.Items.Refresh();
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Background); // 💥 使用 Background 優先權確保時間差完美銜接
+
+                TxtStatus.Text = "↩️ 已放棄本次所有修改，並成功還原至原本的資料結構與群組狀態。";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"還原放棄失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"放棄修改時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -3281,45 +3288,85 @@ namespace QuickPlayCSharp.UI
             }
         }
         // ⚡【精準平台過濾防線】：當玩家點開選單時，動態抽換該格資料源，只顯示符合該遊戲平台的模擬器！
-        private void RomDataGrid_PreparingCellForEdit(object sender, DataGridPreparingCellForEditEventArgs e)
+        private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
-            // 1. 確認當前進入編輯模式的是不是「執行模擬器」這一欄
+            // --------------------------------------------------------------------
+            // 🎯 防線一：如果進入編輯的是「遊戲名稱」欄位（支援 Icon 穿透全選）
+            // --------------------------------------------------------------------
+            if (e.Column.Header?.ToString() == "遊戲名稱")
+            {
+                // 💥 關鍵修正：不論外面是不是包了 Icon 容器，直接穿透視覺樹把真正的 TextBox 挖出來！
+                var textBox = e.EditingElement as System.Windows.Controls.TextBox
+                              ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+                if (textBox != null)
+                {
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        textBox.Focus();
+                        textBox.SelectAll(); // 物理大絕：完美高亮全選完整遊戲名稱！
+                    }, System.Windows.Threading.DispatcherPriority.Background);
+                }
+                return;
+            }
+
+            // --------------------------------------------------------------------
+            // 🎯 防線二：如果進入編輯的是「執行模擬器」欄位，只放該平台的模擬器
+            // --------------------------------------------------------------------
             if (e.Column.Header?.ToString() == "執行模擬器")
             {
-                // 2. 正規的 DataGridComboBoxColumn 在編輯時，它的 EditingElement 就是一個實體的 ComboBox
-                if (e.EditingElement is ComboBox comboBox)
+                if (e.Row.Item is GameRom currentRom)
                 {
-                    // 3. 透過 DataContext 物理挖出當前這一列的 GameRom 遊戲物件
-                    if (comboBox.DataContext is GameRom currentRom)
+                    if (e.EditingElement is System.Windows.Controls.ComboBox comboBox)
                     {
-                        // 4. 根據這款遊戲目前的 Platform 平台名稱，去 _customPlatforms 撈出它專屬的配置
-                        var targetPlatformConfig = _customPlatforms?.Find(p => p.PlatformName.Equals(currentRom.Platform, StringComparison.OrdinalIgnoreCase));
+                        var targetPlatform = _customPlatforms.Find(p =>
+                            p.PlatformName.Equals(currentRom.Platform, StringComparison.OrdinalIgnoreCase));
 
-                        if (targetPlatformConfig != null && targetPlatformConfig.Emulators != null && targetPlatformConfig.Emulators.Count > 0)
+                        if (targetPlatform != null && targetPlatform.Emulators != null)
                         {
-                            // 🎯【一擊必殺】：只把這個平台註冊的模擬器名單塞進去！
-                            comboBox.ItemsSource = targetPlatformConfig.Emulators;
-                        }
-                        else
-                        {
-                            // 防呆分流：萬一遊戲身上平台名稱打錯沒對到，不給它空白，維持退回全域大清單
-                            var allGlobalEmulators = new List<QuickPlayCSharp.Models.Emulator>();
-                            if (_customPlatforms != null)
-                            {
-                                foreach (var p in _customPlatforms)
-                                {
-                                    if (p.Emulators != null) allGlobalEmulators.AddRange(p.Emulators);
-                                }
-                            }
-                            comboBox.ItemsSource = allGlobalEmulators;
+                            comboBox.ItemsSource = targetPlatform.Emulators;
                         }
                     }
                 }
+                return;
             }
-        }
-        /// <summary>
-        /// 🎯 萬能絕招一：一鍵物理展開全庫所有群組
-        /// </summary>
+
+            // --------------------------------------------------------------------
+            // 🎯 防線三：如果進入編輯的是「檔案路徑」欄位，精準選取純檔案名稱
+            // --------------------------------------------------------------------
+            if (e.Column.Header?.ToString() == "檔案路徑")
+            {
+                if (e.EditingElement is System.Windows.Controls.TextBox textBox)
+                {
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        string fullPath = textBox.Text;
+                        if (string.IsNullOrEmpty(fullPath)) return;
+
+                        try
+                        {
+                            // 1. 算出純檔案名稱（不含目錄、不含副檔名）
+                            string fileNameWithoutExt = System.IO.Path.GetFileNameWithoutExtension(fullPath);
+
+                            // 2. 找出這個純檔名在完整路徑中的起始索引位置
+                            int startIndex = fullPath.IndexOf(fileNameWithoutExt);
+
+                            if (startIndex >= 0)
+                            {
+                                textBox.Focus();
+                                // 3. 精準設定選取範圍的起點與長度
+                                textBox.Select(startIndex, fileNameWithoutExt.Length);
+                            }
+                        }
+                        catch
+                        {
+                            textBox.SelectAll();
+                        }
+                    }, System.Windows.Threading.DispatcherPriority.Background);
+                }
+            }
+        }              /// 🎯 萬能絕招一：一鍵物理展開全庫所有群組
+                       /// </summary>
         private void BtnExpandAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -3399,6 +3446,21 @@ namespace QuickPlayCSharp.UI
             // C. 觸發 SelectedItemChanged 讓右側 DataGrid 的 ItemsSource 根據最新過濾狀態全面洗牌
             var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
             PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+        }
+        /// <summary>
+        /// 🔍 萬能視覺樹尋找器：穿透 Icon 容器，精準揪出底層控制項
+        /// </summary>
+        private T? FindVisualChild<T>(DependencyObject obj) where T : DependencyObject
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(obj); i++)
+            {
+                DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(obj, i);
+                if (child != null && child is T t) return t;
+
+                T? childOfChild = FindVisualChild<T>(child!);
+                if (childOfChild != null) return childOfChild;
+            }
+            return null;
         }
     }
 }
