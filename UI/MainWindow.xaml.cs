@@ -1244,8 +1244,15 @@ namespace QuickPlayCSharp.UI
                             continue;
                         }
 
+                        // 手動模式相容無副檔名判定
                         var fileName = System.IO.Path.GetFileNameWithoutExtension(file);
                         string ext = System.IO.Path.GetExtension(file).ToLower();
+
+                        // 如果完全沒副檔名，GetFileNameWithoutExtension 算出來會是空的，此時直接用完整檔名
+                        if (string.IsNullOrEmpty(fileName))
+                        {
+                            fileName = System.IO.Path.GetFileName(file);
+                        }
 
                         var newRom = new GameRom(
                             romName: fileName,
@@ -1272,7 +1279,9 @@ namespace QuickPlayCSharp.UI
                     {
                         TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
 
-                        var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions, currentPlatform);
+                        // 1. 先跑原廠 Scanner 撈出符合一般副檔名的遊戲
+                        // ⭕ 加上 ?? 防線，澈底粉碎 CS8604 警告！
+                        var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform);
 
                         foreach (var rom in folderRoms)
                         {
@@ -1287,11 +1296,61 @@ namespace QuickPlayCSharp.UI
                             existingPaths.Add(rom.RomPath);
                             newCount++;
                         }
+
+                        // ====================================================================
+                        // 🌟【全新擴充：無副檔名檔案實體加撈防線】
+                        // 如果該平台的允許副檔名設定裡包含 ".*"、"noext"、或空字串 ""
+                        // ====================================================================
+                        if (customExtensions != null && customExtensions.Any(ext => string.IsNullOrWhiteSpace(ext) || ext == "." || ext.Equals("noext", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            try
+                            {
+                                if (System.IO.Directory.Exists(directory))
+                                {
+                                    // 物理性地抓出該資料夾（含子目錄）內的所有檔案
+                                    var allFiles = System.IO.Directory.GetFiles(directory, "*.*", System.IO.SearchOption.AllDirectories);
+
+                                    foreach (var file in allFiles)
+                                    {
+                                        // 💥 關鍵死鎖判定：只抓取「完全沒有副檔名」的硬碟檔案！
+                                        if (string.IsNullOrEmpty(System.IO.Path.GetExtension(file)))
+                                        {
+                                            if (existingPaths.Contains(file))
+                                            {
+                                                skipCount++;
+                                                continue;
+                                            }
+
+                                            // 沒有副檔名的話，純檔名就是檔案全名
+                                            var fileName = System.IO.Path.GetFileName(file);
+                                            if (string.IsNullOrEmpty(fileName)) continue;
+
+                                            var newRom = new GameRom(
+                                                romName: fileName,
+                                                romPath: file,
+                                                extension: "", // 副檔名給予乾淨空字串
+                                                platform: currentPlatform
+                                            );
+                                            newRom.RomFileName = fileName;
+                                            newRom.Emulator = assignedEmu;
+
+                                            _allScannedRoms.Add(newRom);
+                                            existingPaths.Add(file);
+                                            newCount++;
+                                        }
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[無副檔名增量掃描容錯]: {ex.Message}");
+                            }
+                        }
                     }
                 }
 
                 // 按遊戲名稱進行預設排序
-                _allScannedRoms.Sort((x, y) => string.Compare(x.RomName, y.RomName, StringComparison.CurrentCulture));
+                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
 
                 // 重新刷新 UI 與樹狀圖
                 RomDataGrid.ItemsSource = null;
