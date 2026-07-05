@@ -902,63 +902,22 @@ namespace QuickPlayCSharp.UI
                         {
                             try
                             {
+                                // 1. 物理強行切斷目前 DataGrid 的一切編輯與格子鎖定
                                 RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
                                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
 
-                                // 抓出目前左側樹狀圖真正選中的節點 Tag
+                                // 2. 撈出目前的黃金座標 Tag
                                 string currentTag = "ALL_GAMES";
                                 if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                                 {
                                     currentTag = selectedNode.Tag.ToString()!;
                                 }
 
-                                // 💡【核心修正二】：精準計算整批刪除後的「單一遞補遊戲」
-                                // 邏輯：找出目前被選中項目中，索引值（Index）最大跟最小的邊界
-                                int minSelectedIndex = RomDataGrid.Items.Count;
-                                int maxSelectedIndex = -1;
-                                foreach (var rom in selectedRoms)
-                                {
-                                    int idx = RomDataGrid.Items.IndexOf(rom);
-                                    if (idx < minSelectedIndex) minSelectedIndex = idx;
-                                    if (idx > maxSelectedIndex) maxSelectedIndex = idx;
-                                }
-
-                                GameRom? nextTargetRom = null;
-                                // 優先嘗試抓整批刪除列的「下一行」
-                                if (maxSelectedIndex < RomDataGrid.Items.Count - 1)
-                                {
-                                    nextTargetRom = RomDataGrid.Items[maxSelectedIndex + 1] as GameRom;
-                                }
-                                // 如果下一行到頂了（刪到最後一筆），就嘗試抓整批刪除列的「上一行」
-                                else if (minSelectedIndex > 0)
-                                {
-                                    nextTargetRom = RomDataGrid.Items[minSelectedIndex - 1] as GameRom;
-                                }
-
-                                // A. 建立選中遊戲的路徑雜湊表（Hash），大幅提升 RemoveAll 比對抹除的效能
+                                // 3. 🎯【純記憶體物理抹除】：只對底層陣列做事情，絕不當場碰觸 ItemsSource！
                                 var targetPaths = new HashSet<string>(selectedRoms.Select(r => r.RomPath));
                                 _allScannedRoms.RemoveAll(rom => targetPaths.Contains(rom.RomPath));
 
-                                // B. 🔥【強制全新指派分流】：強迫 DataGrid 根據扣除後的總庫重新 FindAll 一次
-                                List<GameRom> filteredScope = new List<GameRom>();
-
-                                if (currentTag == "FAVORITE_GAMES") filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite);
-                                else if (currentTag == "ALL_GAMES") filteredScope = _allScannedRoms;
-                                else if (currentTag.StartsWith("CAT_"))
-                                {
-                                    string currentCategory = currentTag.Replace("CAT_", "");
-                                    var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                                    filteredScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
-                                }
-                                else if (currentTag.StartsWith("PLAT_"))
-                                {
-                                    string purePlatName = currentTag.Replace("PLAT_", "");
-                                    filteredScope = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
-                                }
-
-                                // ====================================================================
-                                // 🎯【全新視覺補正防線】：強迫所有子遊戲的顯示狀態，100% 聽從老大的展開/收合記憶！
-                                // ====================================================================
+                                // 4. 🎯【群組血緣即時重繫結】：強迫總庫裡剩下的所有群組與子遊戲重新認親、核對顯示生死
                                 foreach (var rom in _allScannedRoms)
                                 {
                                     if (rom.IsGroupParent)
@@ -966,83 +925,22 @@ namespace QuickPlayCSharp.UI
                                         var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
                                         foreach (var child in children)
                                         {
-                                            child.IsVisibleOnList = rom.IsGroupExpanded;
+                                            child.ParentGroupName = rom.RomName; // 鎖定血緣
+                                            child.IsVisibleOnList = rom.IsGroupExpanded; // 嚴格聽從老大的展開/收合記憶
                                         }
                                     }
                                 }
 
-                                // 真正將新清單餵給介面（這時會觸發 WPF 內部的 CollectionView 重建）
-                                RomDataGrid.ItemsSource = filteredScope;
+                                // 5. 🎯【磁鐵權重物理回灌】：強迫記憶體陣列重新排好 SortWeight
+                                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
 
-                                // ====================================================================
-                                // 🎯【終極引線清除防線】：物理扒光所有欄位的 A~Z 排序箭頭，防止 UI 強行拆散群組！
-                                // ====================================================================
-                                foreach (var col in RomDataGrid.Columns)
-                                {
-                                    col.SortDirection = null; // 💥 拔掉所有欄位的排序狀態（如遊戲名稱、公司等）
-                                }
-
-                                // 尋找「遊戲名稱」這一欄，強迫把它的小箭頭指回「正向排序」做視覺偽裝
-                                var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
-                                if (nameColumn != null)
-                                {
-                                    nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
-                                }
-
-                                // 透過 CollectionView 施展強制磁鐵磁場
-                                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-                                if (view != null)
-                                {
-                                    view.SortDescriptions.Clear();
-                                    // 🌟 核心硬封鎖：不准用 RomName 排！100% 強制綁定 SortWeight 權重！
-                                    view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
-                                    view.Refresh();
-                                }
-
-                                // C. 🎯【整批游標自動遞補與覆寫歷史紀錄】
-                                string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
-                                if (nextTargetRom != null)
-                                {
-                                    // 讓畫面的選取游標自動跳到完美的替補遊戲上
-                                    RomDataGrid.SelectedItem = nextTargetRom;
-                                    RomDataGrid.ScrollIntoView(nextTargetRom);
-
-                                    // 直接將替補遊戲的最新座標寫入歷史檔案，供後續 F5 轉生或放棄反悔認親！
-                                    string historyContent = $"{nextTargetRom.RomPath}\n{currentTag}";
-                                    File.WriteAllText(lastRomFile, historyContent);
-                                }
-                                else
-                                {
-                                    // 沒替補代表該平台被刪光了，傳空路徑
-                                    RomDataGrid.SelectedItem = null;
-                                    File.WriteAllText(lastRomFile, $"\n{currentTag}");
-                                }
-
-                                RomDataGrid.Items.Refresh();
+                                // 6. 🔥【物理重載大發動】：利用你原廠最純淨的樹狀圖與選取切換事件，強迫表格全面重繪！
                                 UpdatePlatformTreeView();
-                                ApplyDefaultSort();
 
-                                // 🔥【全新加入：鐵壁焦點黏回防線】
-                                // 強迫 TreeView 重新高亮並實質選取當前平台，徹底封堵因 DataGrid ItemsSource 刷新造成的斷線漏水漏洞！
-                                if (currentTag.StartsWith("PLAT_"))
-                                {
-                                    string purePlatName = currentTag.Replace("PLAT_", "");
-                                    ReSelectPlatformNode(purePlatName); // 呼叫你的原廠還原聚焦方法
-                                }
-                                else
-                                {
-                                    // 如果是大分類（CAT_）或全部遊戲（ALL_GAMES），手動走訪第一層根節點進行強制選取鎖死
-                                    foreach (TreeViewItem rootNode in PlatformTreeView.Items)
-                                    {
-                                        if (rootNode.Tag?.ToString() == currentTag)
-                                        {
-                                            rootNode.IsSelected = true;
-                                            rootNode.Focus();
-                                            break;
-                                        }
-                                    }
-                                }
+                                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
 
+                                // 7. 視覺化狀態列同步更新
                                 string successMsg = selectedRoms.Count == 1
                                     ? $"❌ 【暫存修改】已將遊戲【{selectedRoms[0].RomName}】移出清單。"
                                     : $"❌ 【暫存修改】已將【{selectedRoms.Count}】款遊戲整批移出清單。";
@@ -1111,7 +1009,7 @@ namespace QuickPlayCSharp.UI
                                 UseShellExecute = true
                             };
 
-                            // 在獨立的非同步執行緒安全喚醒模擬器
+                            // 在 independent 的非同步執行緒安全喚醒模擬器
                             ExecuteRomWithEmulator(selectedRom, activeEmu);
                         }
                         catch (Exception ex)
@@ -1461,15 +1359,47 @@ namespace QuickPlayCSharp.UI
         }
 
         // ⭕ 2. 文字欄位（別名、公司等）原地編輯完按 Enter 或點旁邊離開時，也立刻發動萬能存檔
+        // ⭕ 2. 文字欄位（別名、公司等）原地編輯完按 Enter 或點旁邊離開時，也立刻發動萬能存檔
         private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
         {
-            // 延遲一小下，確保 WPF 內建的資料回填程序百分之百完成
             await Dispatcher.InvokeAsync(async () =>
             {
+                // 1. 純粹執行硬碟快取寫入
                 await SaveRomCacheToDiskAsync();
+
+                // 2. ⚡【強效定錨】：編輯格子結束時，只針對當下 Item 刷新，絕不呼叫全域重排
+                if (RomDataGrid.ItemsSource != null)
+                {
+                    // 重新將全庫血緣再鎖定一次
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        if (rom.IsGroupParent)
+                        {
+                            var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                            foreach (var child in children)
+                            {
+                                child.IsVisibleOnList = rom.IsGroupExpanded;
+                            }
+                        }
+                    }
+
+                    // 清乾淨欄位殘影箭頭
+                    foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
+
+                    var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
+                    if (nameColumn != null) nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+
+                    // 重新宣示主權：用 SortWeight 刷新檢視，不准自作聰明
+                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                    if (view != null)
+                    {
+                        view.SortDescriptions.Clear();
+                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
+                        view.Refresh();
+                    }
+                }
             });
         }
-
         // ⭕ 3. 抽離出來的核心「萬能存檔引擎」
         private async System.Threading.Tasks.Task SaveRomCacheToDiskAsync()
         {
@@ -1684,7 +1614,6 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224)); // 恢復灰色
                 BtnCancelEdit.Visibility = Visibility.Collapsed; // 隱藏放棄按鈕
 
-                // 🎯【核心新增：恢復所有隱藏的按鈕與左側樹狀圖】
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
                 BtnSettings.Visibility = Visibility.Visible;
@@ -1693,9 +1622,35 @@ namespace QuickPlayCSharp.UI
 
                 PlatformTreeView.IsEnabled = true; // 🔓 解除左側類別鎖定
 
+                // ====================================================================
+                // 🎯【資料鎖定物理重整防線】：鎖定當下，強制重洗記憶體血緣與 SortWeight 排序！
+                // 徹底解決「按資料鎖定，群組不會收合、排序錯亂」的最後死角！
+                // ====================================================================
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsGroupParent)
+                    {
+                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                        foreach (var child in children)
+                        {
+                            child.ParentGroupName = rom.RomName; // 綁定名字
+                            child.IsVisibleOnList = rom.IsGroupExpanded; // 物理校正收合與露臉狀態
+                        }
+                    }
+                }
+
+                // 重新灌入磁鐵權重排序
+                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+                // 強制觸發左側樹狀圖與右側 DataGrid 一體刷新重繪
+                UpdatePlatformTreeView();
+
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
                 // 3. 強制寫入硬碟 JSON 檔存檔
                 await SaveRomCacheToDiskAsync();
-                TxtStatus.Text = "🔒 資料已重新鎖定，且所有修改內容已安全同步保存至本地快取。";
+                TxtStatus.Text = "🔒 資料已重新鎖定，且所有群組狀態與修改內容已完美同步保存。";
             }
         }
 
@@ -1708,9 +1663,6 @@ namespace QuickPlayCSharp.UI
             {
                 if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
-                    // ==========================================================
-                    // 🌟【第一道防線】：在記憶體中閃電解碼，直接覆蓋當前的遊戲列表
-                    // ==========================================================
                     var options = new System.Text.Json.JsonSerializerOptions
                     {
                         ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
@@ -1719,7 +1671,29 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options) ?? new List<GameRom>();
 
                     // ==========================================================
-                    // 🌟【第二道防線】：解鎖並還原 UI 狀態
+                    // 🌟【鐵壁血緣認親還原防線】：徹底複製原廠 Window_Loaded 的群組還原機制！
+                    // ==========================================================
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        if (rom.IsGroupParent)
+                        {
+                            // 保持原本反悔前的收合狀態記憶（若 JSON 內無狀態則預設收合）
+                            rom.IconPath = "UI\\icons\\500.ico";
+
+                            var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                            foreach (var child in children)
+                            {
+                                child.ParentGroupName = rom.RomName; // 重新強制綁定老大名字，消滅名稱跳回原遊戲 Bug！
+                                child.IsVisibleOnList = rom.IsGroupExpanded; // 聽從老大指令決定要不要露臉
+                            }
+                        }
+                    }
+
+                    // 底層清單強制回灌 SortWeight 權重排序
+                    _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+                    // ==========================================================
+                    // 還原 UI 鎖定狀態
                     // ==========================================================
                     RomDataGrid.IsReadOnly = true;
                     _isEditingMode = false;
@@ -1734,23 +1708,16 @@ namespace QuickPlayCSharp.UI
                     BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
                     BtnCancelEdit.Visibility = Visibility.Collapsed;
 
-                    // 🔓 先解除左側類別鎖定，後面重新繪製與選取才不會出錯
                     PlatformTreeView.IsEnabled = true;
 
-                    // ==========================================================
-                    // 🌟【第三道防線】：刷新左側樹狀圖數量標籤
-                    // ==========================================================
-                    // 💡【核心修正】：請把下面這一行，改成你專案中「重新繪製/刷新左側樹狀圖」的方法名稱！
-                    // 這樣一來，它就會拿剛才還原回來的 _allScannedRoms 重新計算正確的遊戲總數並刷上畫面。
+                    // 刷新左側樹狀圖數量標籤
                     UpdatePlatformTreeView();
 
-                    // ==========================================================
-                    // 🌟【第四道防線】：刷新右側 DataGrid，並讓畫面停留在原本的地方
-                    // ==========================================================
+                    // 刷新右側 DataGrid，並讓畫面停留在原本的地方
                     var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                     PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
 
-                    TxtStatus.Text = "↩️ 已成功放棄修改，所有資料與類別數量已完美還原。";
+                    TxtStatus.Text = "↩️ 已成功放棄修改，所有群組狀態、自訂名稱與排序已完美原地還原。";
                 }
             }
             catch (Exception ex)
