@@ -2171,7 +2171,20 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
 
                 string emuPath = emu.ExecutablePath;
-                string arguments = $"{emu.BaseArguments} \"{fullRomPath}\"";
+                // 🎯 核心修正：判斷參數內是否有我們定義的 %ROM% 巨集
+                string arguments = "";
+                if (!string.IsNullOrWhiteSpace(emu.BaseArguments) && emu.BaseArguments.Contains("%ROM%"))
+                {
+                    // 💥 物理代換：將 %ROM% 精準替換為帶雙引號的實體檔案完整路徑
+                    arguments = emu.BaseArguments.Replace("%ROM%", $"\"{fullRomPath}\"");
+                }
+                else
+                {
+                    // 備援方案：若參數內沒寫 %ROM%，就自動在最尾端補上安全空格與雙引號路徑
+                    string baseArgs = emu.BaseArguments ?? "";
+                    if (baseArgs.Length > 0 && !baseArgs.EndsWith(" ")) baseArgs += " ";
+                    arguments = $"{baseArgs}\"{fullRomPath}\"";
+                }
 
                 var emuStartInfo = new System.Diagnostics.ProcessStartInfo
                 {
