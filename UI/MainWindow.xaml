@@ -153,13 +153,13 @@
                             <Separator/>
 
                             <!-- 原本的功能項目 -->
-                            <MenuItem Name="MenuToggleExecutable" Header="標記為不可執行" Click="MenuToggleExecutable_Click"/>
-                            <MenuItem Name="MenuToggleFavorite" Header="加入我的最愛" Click="MenuToggleFavorite_Click"/>
+                            <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
+                            <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
                             
                             <!-- 美觀的分隔線 -->
                             <Separator/>
 
-                            <MenuItem Name="MenuAddToSeries" Header="⭐ 加入經典系列">
+                            <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列">
                                 <!-- 這裡留空，等待後端動態生成已新增的系列延伸子選單 -->
                             </MenuItem>
                             <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
@@ -180,6 +180,14 @@
                                                     <!-- 預設顯示狀態：613.ico -->
                                                     <Setter Property="Source" Value="pack://application:,,,/UI/icons/613.ico"/>
                                                     <Style.Triggers>
+                                                        <!-- 💥【最高優先權：遺失檔案防線】：如果 IsFileMissing 為 True，不論是誰一律強制灌成 510.ico！ -->
+                                                        <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
+                                                            <!-- 註：WPF 寫法對齊 -->
+                                                            <Setter Property="Source" Value="pack://application:,,,/UI/icons/510.ico"/>
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                            <!-- 確保即便是子遊戲也會現形警告 -->
+                                                        </DataTrigger>
+
                                                         <!-- 觸發器 1：如果不可執行，換成 502.ico -->
                                                         <DataTrigger Binding="{Binding IsExecutable}" Value="False">
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/502.ico"/>

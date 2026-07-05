@@ -743,101 +743,99 @@ namespace QuickPlayCSharp.UI
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
                 string tagStr = selectedNode.Tag.ToString()!;
+                List<GameRom>? filteredScope = null;
+                string statusText = "";
 
                 // 🌟【全新功能】：檢視經典大系列目錄
                 if (tagStr == "MAIN_SERIES")
                 {
-                    var seriesGames = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = seriesGames;
-                    TxtStatus.Text = $"當前檢視：所有已加入經典系列的遊戲，共 {seriesGames.Count} 款。";
-                    ApplyDefaultSort();
-                    return;
+                    filteredScope = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
+                    statusText = $"當前檢視：所有已加入經典系列的遊戲，共 {filteredScope.Count} 款。";
                 }
-
                 // 🌟【全新功能】：檢視單一客製化系列 (例如: SERIES_1942系列)
-                if (tagStr.StartsWith("SERIES_"))
+                else if (tagStr.StartsWith("SERIES_"))
                 {
                     string pureSeriesName = tagStr.Replace("SERIES_", "");
-                    var seriesGames = _allScannedRoms.FindAll(r =>
+                    filteredScope = _allScannedRoms.FindAll(r =>
                         !string.IsNullOrEmpty(r.Series) &&
                         r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) &&
                         (!r.IsGroupChild || r.IsVisibleOnList));
 
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = seriesGames;
-                    TxtStatus.Text = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {seriesGames.Count} 款。";
-                    ApplyDefaultSort();
-                    return;
+                    statusText = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {filteredScope.Count} 款。";
                 }
-
                 // 🌟【虛擬節點】：我的最愛
-                if (tagStr == "FAVORITE_GAMES")
+                else if (tagStr == "FAVORITE_GAMES")
                 {
-                    var favRoms = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = favRoms;
-
-                    if (RomDataGrid.Items.Count > 0)
-                    {
-                        RomDataGrid.SelectedIndex = 0;
-                    }
-
-                    TxtStatus.Text = $"★ 目前已載入「我的最愛」歷史遊戲，共 {favRoms.Count} 款。";
-                    ApplyDefaultSort();
-                    return;
+                    filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
+                    statusText = $"★ 目前已載入「我的最愛」歷史遊戲，共 {filteredScope.Count} 款。";
                 }
-
                 // 1. 檢視：全部遊戲
-                if (tagStr == "ALL_GAMES")
+                else if (tagStr == "ALL_GAMES")
                 {
-                    var allVisibleRoms = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = allVisibleRoms;
-                    TxtStatus.Text = $"當前檢視：全部遊戲，總共載入 {allVisibleRoms.Count} 款。";
-                    ApplyDefaultSort();
-                    return;
+                    filteredScope = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
+                    statusText = $"當前檢視：全部遊戲，總共載入 {filteredScope.Count} 款。";
                 }
-
                 // 2. ⭕【點擊硬體大類別】(例如: CAT_家用主機)
-                if (tagStr.StartsWith("CAT_"))
+                else if (tagStr.StartsWith("CAT_"))
                 {
                     string currentCategory = tagStr.Replace("CAT_", "");
-
                     var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory)
                                                      .Select(p => p.PlatformName)
                                                      .ToList();
 
-                    var categoryGames = _allScannedRoms.FindAll(rom =>
+                    filteredScope = _allScannedRoms.FindAll(rom =>
                         platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) &&
                         (!rom.IsGroupChild || rom.IsVisibleOnList));
 
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = categoryGames;
-
-                    TxtStatus.Text = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {categoryGames.Count} 款遊戲。";
-                    ApplyDefaultSort();
-                    return;
+                    statusText = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {filteredScope.Count} 款遊戲。";
                 }
-
                 // 3. 檢視：具體平台 (例如: PLAT_Nintendo Entertainment System)
-                if (tagStr.StartsWith("PLAT_"))
+                else if (tagStr.StartsWith("PLAT_"))
                 {
                     string currentPlatform = tagStr.Replace("PLAT_", "");
-
-                    var platformGames = _allScannedRoms.FindAll(rom =>
+                    filteredScope = _allScannedRoms.FindAll(rom =>
                         rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
                         (!rom.IsGroupChild || rom.IsVisibleOnList));
 
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = platformGames;
+                    statusText = $"已載入平台 【{currentPlatform}】 的歷史快取遊戲，共 {filteredScope.Count} 款。";
+                }
 
-                    TxtStatus.Text = $"已載入平台 【{currentPlatform}】 的歷史快取遊戲，共 {platformGames.Count} 款。";
+                // ====================================================================
+                // 🎯【實體資料大會審】：在回填畫面之前，物理檢查檔案生死與替換警告 Icon
+                // ====================================================================
+                if (filteredScope != null)
+                {
+                    foreach (var rom in filteredScope)
+                    {
+                        // 自動掃描實體硬碟路徑是否存在
+                        if (string.IsNullOrWhiteSpace(rom.RomPath) || !System.IO.File.Exists(rom.RomPath))
+                        {
+                            // 🔴 檔案已不存在：啟動最高優先權觸發開關，逼 XAML 換成 510.ico
+                            rom.IsFileMissing = true;
+                        }
+                        else
+                        {
+                            // 🟢 檔案健康存在：維持原廠開關
+                            rom.IsFileMissing = false;
+                        }
+                    }
+
+                    // 將安全會審過後的資料倒回介面
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = filteredScope;
+                    TxtStatus.Text = statusText;
+
+                    // 特殊處理：我的最愛預設選中第一行
+                    if (tagStr == "FAVORITE_GAMES" && RomDataGrid.Items.Count > 0)
+                    {
+                        RomDataGrid.SelectedIndex = 0;
+                    }
+
+                    // 執行原廠預設排序
                     ApplyDefaultSort();
-                    return;
                 }
             }
-        }
+        }        
         private void ApplyDefaultSort()
         {
             if (RomDataGrid.ItemsSource != null)
@@ -976,6 +974,14 @@ namespace QuickPlayCSharp.UI
                 {
                     // 🔥【關鍵一】：立刻攔截事件，讓 DataGrid 穩穩停在原位，不往下跳格
                     e.Handled = true;
+
+                    // 💥【Enter 生死攔截防線】：如果硬碟檔案不存在，禁止做任何執行遊戲的動作！
+                    if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+                    {
+                        TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+                        System.Media.SystemSounds.Hand.Play(); // 播放系統警告音
+                        return; // 鋼鐵切斷，絕對不執行後續的模擬器喚醒流程
+                    }
 
                     // 🔥【關鍵二：解除死鎖的靈魂】：利用 InvokeAsync 將「呼叫模擬器」排進下一個 UI 隊列
                     // 這樣 WPF 會先安全結束 PreviewKeyDown 事件，絕對不會與作業系統核心發生執行緒卡死！
@@ -1527,6 +1533,14 @@ namespace QuickPlayCSharp.UI
             // 檢查目前選中的是不是遊戲物件
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
+                // 💥【滑鼠雙擊生死攔截防線】：只要檔案被判定不存在，全面禁止執行！
+                if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+                {
+                    e.Handled = true; // 拦截事件
+                    TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+                    System.Media.SystemSounds.Hand.Play();
+                    return; // 物理死鎖
+                }
                 // 🔥【核心防線】：利用 InvokeAsync 將啟動程序排入 UI 隊列後方，徹底杜絕整機死鎖！
                 Dispatcher.InvokeAsync(() =>
                 {
@@ -1663,6 +1677,7 @@ namespace QuickPlayCSharp.UI
         // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
         private bool _isRebootingByF5 = false;
         // ⭕ 放棄修改：完美記憶體還原完全體（同步修復左側類別數量未回復問題）
+        // ⭕ 放棄修改：完美記憶體還原完全體（同步修復記憶體髒資料未回復、子選單變空問題）
         private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1670,6 +1685,37 @@ namespace QuickPlayCSharp.UI
                 // 1. 強制切斷 DataGrid 所有的編輯狀態
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+
+                // ====================================================================
+                // 🎯【核心修正：記憶體 JSON 物理重灌還原】
+                // 之前取消失敗是因為大庫殘留了髒資料，我們必須把剛進入編輯時備份的 JSON 重新灌回總庫！
+                // ====================================================================
+                if (!string.IsNullOrEmpty(_romsBackupJson))
+                {
+                    var options = new System.Text.Json.JsonSerializerOptions
+                    {
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                    };
+                    var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options);
+                    if (restoredRoms != null)
+                    {
+                        _allScannedRoms = restoredRoms;
+
+                        // 重新繫結還原後遊戲與實體模擬器的映射關係，防止模擬器下拉選單變空
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            if (_customPlatforms != null)
+                            {
+                                var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                                if (platConfig != null && platConfig.Emulators?.Count > 0)
+                                {
+                                    var matchedEmu = platConfig.Emulators.Find(em => em.EmulatorName == rom.Emulator?.EmulatorName);
+                                    rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // 2. 還原唯讀狀態與 UI 鎖定
                 RomDataGrid.IsReadOnly = true;
@@ -1679,7 +1725,7 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
 
-                // 💥 放棄時也要一體化大復活
+                // 💥 放棄時讓所有隱藏的按鈕一體化大復活
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
                 if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
@@ -1687,8 +1733,8 @@ namespace QuickPlayCSharp.UI
                 BtnSettings.Visibility = Visibility.Visible;
                 BtnClearList.Visibility = Visibility.Visible;
                 if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
-                BtnLaunchGame.Visibility = Visibility.Visible; 
-                
+                BtnLaunchGame.Visibility = Visibility.Visible;
+
                 PlatformTreeView.IsEnabled = true; // 🔓 解鎖左側類別樹
 
                 // 3. 撈出目前的黃金座標 Tag，準備倒回
@@ -1698,21 +1744,18 @@ namespace QuickPlayCSharp.UI
                     currentTag = selectedNode.Tag.ToString()!;
                 }
 
-                // 4. 重新刷洗左側樹狀圖標籤數量
+                // 4. 重新刷洗左側樹狀圖標籤數量（讓刪除後的括號數字無縫還原原樣）
                 UpdatePlatformTreeView();
 
-                // 5. 🔥【關鍵修正】：利用 Background 優先權進行非同步分流重載
-                // 先讓 ItemsSource 乾淨地走原廠流程倒回，徹底釋放 WPF 內部的 CollectionView 鎖定
+                // 5. 🔥【物理分流更新】：強迫右側資料源走標準重新載入，套用乾淨的還原陣列
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
 
-                // 6. 🎯【鐵壁視覺定錨防線】：在 WPF 把表格資料完全填妥的最後一微秒發動
-                // 強迫 DataGrid 物理重繪所有 ComboBox 儲存格，徹底封堵「執行模擬器欄位變空白」的視覺漏水漏洞！
+                // 6. 🎯【鐵壁視覺定錨防線】：在 UI 就位的最後一微秒，強迫 ComboBox 視覺刷新
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (RomDataGrid.ItemsSource != null)
                     {
-                        // 物理洗掉所有欄位殘留的排序箭頭，只把「遊戲名稱」指回正向
                         foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
                         var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
                         if (nameColumn != null)
@@ -1720,16 +1763,15 @@ namespace QuickPlayCSharp.UI
                             nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
                         }
 
-                        // 強制引爆 DataGrid 視覺刷新，逼 ComboBox 重新去跟 GameRom.Emulator 進行親情認親！
-                        RomDataGrid.Items.Refresh();
+                        RomDataGrid.Items.Refresh(); // 逼迫所有儲存格重新渲染
                     }
-                }), System.Windows.Threading.DispatcherPriority.Background); // 💥 使用 Background 優先權確保時間差完美銜接
+                }), System.Windows.Threading.DispatcherPriority.Background);
 
-                TxtStatus.Text = "↩️ 已放棄本次所有修改，並成功還原至原本的資料結構與群組狀態。";
+                TxtStatus.Text = "↩️ 已成功放棄本次所有修改，記憶體與遊戲群組清單已完美無縫還原！";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"放棄修改時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"放棄修改時發生未預期錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -1958,7 +2000,7 @@ namespace QuickPlayCSharp.UI
             }
         }
         // ⭕ 【全新功能】：點擊「執行遊戲」按鈕事件
-        // ⭕ 點擊「執行遊戲」按鈕事件（修正 Lambda 閉包變數綁定陷阱）
+        // ⭕ 點擊「執行遊戲」按鈕事件（修正 Lambda 閉包變數綁定陷阱，並加入失效檔案死鎖防線）
         private void BtnLaunchGame_Click(object sender, RoutedEventArgs e)
         {
             // 1. 檢查右邊 DataGrid 是否有選中遊戲
@@ -1966,6 +2008,14 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
+            }
+
+            // 💥【鐵壁生死防線】：如果硬碟實體檔案不存在，禁止做任何執行遊戲的動作！
+            if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+            {
+                TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+                System.Media.SystemSounds.Hand.Play(); // 播放系統警告音
+                return; // 鋼鐵攔截，物理斷後，絕對不准往下讀取模擬器配置與開檔
             }
 
             if (string.IsNullOrEmpty(selectedRom.Platform))
@@ -2020,6 +2070,7 @@ namespace QuickPlayCSharp.UI
                 emuMenu.IsOpen = true;
             }
         }
+
         private void BtnLaunchGame_RightClick(object sender, RoutedEventArgs e)
         {
             // 1. 檢查右邊 DataGrid 是否有選中遊戲
@@ -2049,7 +2100,6 @@ namespace QuickPlayCSharp.UI
             var defaultEmu = platformConfig.Emulators[0];
             ExecuteRomWithEmulator(selectedRom, defaultEmu);
         }
-
         // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
         // 🚀 實體物理執行遊戲核心方法（升級：%ROM% 與 %ROMNAME% 萬用字元解析引擎）
         // 🚀 實體物理執行遊戲核心方法（完全體：啟動隱藏介面、結束全自動無縫彈回）
@@ -2241,6 +2291,22 @@ namespace QuickPlayCSharp.UI
 
             var selectedRom = selectedItems.First(); // 拿第一個當作單選判定參考
 
+            // ====================================================================
+            // 💥【最高優先權：右鍵物理蒸發防線】
+            // 如果目前選中的遊戲檔案在硬碟上不存在，直接沒收右鍵訊號，徹底不跳選單！
+            // ====================================================================
+            if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+            {
+                e.Handled = true; // 沒收此事件，告訴 WPF 不要開窗
+                if (sender is ContextMenu errorMenu)
+                {
+                    errorMenu.IsOpen = false; // 強制將選單閉合
+                }
+                TxtStatus.Text = $"⚠️ 檔案已不存在：{selectedRom.RomPath}，右鍵選單已安全封鎖。";
+                System.Media.SystemSounds.Hand.Play();
+                return; // 直接攔截退場
+            }
+
             if (sender is ContextMenu menu)
             {
                 // 1. 撈取所有群組相關的右鍵選單項目（請確保您的 XAML 有定義這些 Name）
@@ -2330,7 +2396,13 @@ namespace QuickPlayCSharp.UI
                                             Header = $"▶ 使用 {emu.EmulatorName} 啟動",
                                             Tag = emu // 💡 將實體模擬器物件藏在 Tag 裡
                                         };
-
+                                        // 💥【鐵壁生死防線】：如果硬碟實體檔案不存在，禁止做任何執行遊戲的動作！
+                                        if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+                                        {
+                                            TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+                                            System.Media.SystemSounds.Hand.Play(); // 播放系統警告音
+                                            return; // 鋼鐵攔截，物理斷後，絕對不准往下讀取模擬器配置與開檔
+                                        }
                                         // 綁定子選單點擊開火事件
                                         emuItem.Click += (subSender, subE) =>
                                         {
@@ -2363,7 +2435,7 @@ namespace QuickPlayCSharp.UI
                 {
                     // 如果選了多個就不顯示此設定文字
                     itemExec.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
-                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可記憶型態";
+                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
                 }
 
                 // ==========================================================

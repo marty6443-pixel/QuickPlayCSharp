@@ -44,6 +44,7 @@ namespace QuickPlayCSharp.Models
         public bool IsVisibleOnList { get; set; } = true;      // 目前是否應該顯示在 DataGrid 上
         public string DisplayMargin { get; set; } = "0,0,0,0";  // 控制子遊戲名稱前方的空白縮進
         public string IconPath { get; set; } = "UI\\icons\\default.ico"; // 預設 Icon 欄位
+        public bool IsFileMissing { get; set; } = false;
         public bool IsExecutable
         {
             get => _isExecutable;
