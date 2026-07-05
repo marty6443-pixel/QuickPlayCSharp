@@ -3317,5 +3317,88 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        /// <summary>
+        /// 🎯 萬能絕招一：一鍵物理展開全庫所有群組
+        /// </summary>
+        private void BtnExpandAllGroups_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 1. 直接對記憶體總庫發動全體轟炸，將所有 Parent 的展開記憶強灌為 true
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsGroupParent)
+                    {
+                        rom.IsGroupExpanded = true;
+
+                        // 同步宣誓主權：強制旗下所有 Disk 子遊戲 100% 露臉
+                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                        foreach (var child in children)
+                        {
+                            child.IsVisibleOnList = true;
+                        }
+                    }
+                }
+
+                // 2. 撈出目前的黃金座標 Tag，強迫觸派原廠重繪
+                RefreshCurrentViewData();
+
+                TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"展開所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 🎯 萬能絕招二：一鍵物理收合全庫所有群組
+        /// </summary>
+        private void BtnCollapseAllGroups_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 1. 直接對記憶體總庫發動全體收網，將所有 Parent 的展開記憶強灌為 false
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsGroupParent)
+                    {
+                        rom.IsGroupExpanded = false;
+
+                        // 同步連動親情枷鎖：強制旗下所有 Disk 子遊戲 100% 隱形，退回老大肚子裡
+                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
+                        foreach (var child in children)
+                        {
+                            child.IsVisibleOnList = false;
+                        }
+                    }
+                }
+
+                // 2. 撈出目前的黃金座標 Tag，強迫觸派原廠重繪
+                RefreshCurrentViewData();
+
+                TxtStatus.Text = "🔒 已成功將顯示清單中的所有遊戲群組完美收合！";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 💡 輔助核心：封裝原廠最乾淨的「樹狀圖走訪與重繪更新流水線」
+        /// </summary>
+        private void RefreshCurrentViewData()
+        {
+            // A. 大庫重新依照最健康的 SortWeight 磁鐵排序做實體對齊
+            _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+            // B. 刷新左側數量標籤
+            UpdatePlatformTreeView();
+
+            // C. 觸發 SelectedItemChanged 讓右側 DataGrid 的 ItemsSource 根據最新過濾狀態全面洗牌
+            var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+            PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+        }
     }
 }
