@@ -2584,6 +2584,7 @@ namespace QuickPlayCSharp.UI
         // 🎯 點擊【建立群組】
         // 🎯 點擊【建立群組】
         // 🎯 點擊【建立群組】（加入強制存檔防線）
+        // 🎯 點擊【建立群組】（加入強制存檔與搜尋狀態記憶維持防線）
         private async void MenuCreateGroup_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
@@ -2597,11 +2598,29 @@ namespace QuickPlayCSharp.UI
                 // 1. 刷新左側樹狀圖數量標籤
                 UpdatePlatformTreeView();
 
-                // 2. 強制觸發當前視圖刷新
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                // ====================================================================
+                // 🎯【核心修正：搜尋狀態定錨鎖定線】
+                // 建立群組前如果正在進行關鍵字搜尋，建立後自動鎖定狀態，絕不跳出搜尋！
+                // ====================================================================
+                string searchKeyword = TxtSearchKey?.Text?.Trim() ?? "";
 
-                // 🌟【核心新增】：建立成功立刻強制壓入硬碟快取，防止 F5 或重啟後消失！
+                if (!string.IsNullOrEmpty(searchKeyword))
+                {
+                    // 📁 情況 A：目前處於搜尋結果狀態。我們「不」調用會洗掉畫面的 SelectedItemChanged！
+                    // 直接撈取目前右鍵選單開啟時被記錄的 ContextMenu 搜尋類別。
+                    // 為了防呆，我們直接使用最萬能的 "GameNameComposite" (綜合名稱搜尋) 重新發動過濾。
+                    FilterRomList("GameNameComposite", searchKeyword);
+
+                    TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，並自動維持當前搜尋結果狀態。";
+                }
+                else
+                {
+                    // 📁 情況 B：平常狀態，沒有進行搜尋，走回原廠標準切換重繪流程
+                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                }
+
+                // 2. 建立成功立刻強制壓入硬碟快取，防止 F5 或重啟後消失！
                 await SaveRomCacheToDiskAsync();
             }
         }
