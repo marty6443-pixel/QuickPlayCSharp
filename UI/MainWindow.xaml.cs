@@ -2162,17 +2162,26 @@ namespace QuickPlayCSharp.UI
         // ⭕ 實體物理執行遊戲核心方法（請確保欄位名稱與你專案中定義的完全對齊）
         // 🚀 實體物理執行遊戲核心方法（升級：%ROM% 與 %ROMNAME% 萬用字元解析引擎）
         // 🚀 實體物理執行遊戲核心方法（完全體：啟動隱藏介面、結束全自動無縫彈回）
+        // ⭕ 實體物理執行遊戲核心方法（完全體：啟動隱藏介面、結束全自動無縫彈回、新增 %ROMNOEXT% 巨集支援）
         private async void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
         {
             if (rom == null || emu == null) return;
 
             try
             {
-                // 🎯【全方位巨集大對齊】：先將這款遊戲的乾淨檔名與完整路徑準備好
+                // 🎯【全方位巨集大對齊】：準備原本的基礎路徑
                 string fullRomPath = rom.RomPath;
                 string pureRomName = !string.IsNullOrEmpty(rom.RomFileName)
                     ? rom.RomFileName
                     : System.IO.Path.GetFileNameWithoutExtension(fullRomPath);
+
+                // ====================================================================
+                // 🌟【全新擴充：物理提取無副檔名完整路徑】
+                // 透過 Path.ChangeExtension(..., null) 物理抹除點與尾巴，只保留 [磁碟機:\目錄\檔名]
+                // ====================================================================
+                string romNoExtPath = string.IsNullOrWhiteSpace(fullRomPath)
+                    ? ""
+                    : System.IO.Path.ChangeExtension(fullRomPath, null);
 
                 TxtStatus.Text = $"正在整備自動化環境，準備啟動遊戲【{rom.RomName}】...";
 
@@ -2183,7 +2192,6 @@ namespace QuickPlayCSharp.UI
                 {
                     try
                     {
-                        // 🎯 物理替換所有可能出現的巨集
                         string j2kCmd = emu.JoyToKeyCommand
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
@@ -2201,14 +2209,15 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // ====================================================================
-                // 💿 【第二順位】：執行模擬器前掛載光碟
+                // 💿 【第二順位】：執行模擬器前掛載光碟（新增 %ROMNOEXT% 支援）
                 // ====================================================================
                 if (emu.MountDiscBeforeRun && !string.IsNullOrWhiteSpace(emu.MountCommand))
                 {
                     try
                     {
-                        // 🎯 物理替換所有可能出現的巨集（%ROM% 很多時候在掛載工具裡代表 ISO 檔案路徑）
+                        // 🎯 執行鏈結代換，加入全新的 %ROMNOEXT% 鋼鐵物理替換線
                         string mountCmd = emu.MountCommand
+                            .Replace("%ROMNOEXT%", romNoExtPath) // 💥 先行高優先權替換，防止被 %ROM% 誤切
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
                             .Replace("{rom_path}", fullRomPath)
@@ -2225,30 +2234,41 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // ====================================================================
-                // 🚀 【第三順位】：正式執行模擬器
+                // 🚀 【第三順位】：正式執行模擬器（新增 %ROMNOEXT% 支援）
                 // ====================================================================
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
 
                 string emuPath = emu.ExecutablePath;
-                // 🎯 核心修正：判斷參數內是否有我們定義的 %ROM% 巨集
                 string arguments = "";
-                if (!string.IsNullOrWhiteSpace(emu.BaseArguments) && emu.BaseArguments.Contains("%ROM%"))
+
+                // 🎯 判斷參數內是否有玩家自訂的巨集
+                if (!string.IsNullOrWhiteSpace(emu.BaseArguments))
                 {
-                    // 💥 物理代換：將 %ROM% 精準替換為帶雙引號的實體檔案完整路徑
-                    arguments = emu.BaseArguments.Replace("%ROM%", $"\"{fullRomPath}\"");
+                    string baseArgs = emu.BaseArguments;
+
+                    if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%"))
+                    {
+                        // 💥 物理代換：完美支援你自訂的參數結構（如: -cue "%ROMNOEXT%.cue" 或 -dvd_path %ROM%）
+                        arguments = baseArgs
+                            .Replace("%ROMNOEXT%", $"\"{romNoExtPath}\"") // 強制補上安全的雙引號保護
+                            .Replace("%ROM%", $"\"{fullRomPath}\"");
+                    }
+                    else
+                    {
+                        // 備援方案：如果沒寫任何巨集標籤，維持原本習慣，直接在最尾端追加標準帶副檔名路徑
+                        if (baseArgs.Length > 0 && !baseArgs.EndsWith(" ")) baseArgs += " ";
+                        arguments = $"{baseArgs}\"{fullRomPath}\"";
+                    }
                 }
                 else
                 {
-                    // 備援方案：若參數內沒寫 %ROM%，就自動在最尾端補上安全空格與雙引號路徑
-                    string baseArgs = emu.BaseArguments ?? "";
-                    if (baseArgs.Length > 0 && !baseArgs.EndsWith(" ")) baseArgs += " ";
-                    arguments = $"{baseArgs}\"{fullRomPath}\"";
+                    arguments = $"\"{fullRomPath}\"";
                 }
 
                 var emuStartInfo = new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = emuPath,
-                    Arguments = arguments,
+                    Arguments = arguments, // 🎯 灌入我們智慧取代後的完全體參數！
                     UseShellExecute = emu.UseShellExecute ?? false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(emuPath)
                 };
@@ -2268,7 +2288,7 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
 
                 // ====================================================================
-                // 🛑 【退場機制】：執行模擬器後卸載光碟
+                // 🛑 【退場機制】：執行模擬器後卸載光碟（同步相容 %ROMNOEXT%）
                 // ====================================================================
                 if (emu.UnmountDiscAfterExit && !string.IsNullOrWhiteSpace(emu.UnmountCommand))
                 {
@@ -2276,8 +2296,8 @@ namespace QuickPlayCSharp.UI
                     {
                         TxtStatus.Text = "♻️ 正在執行光碟退場機制，清理虛擬光碟機...";
 
-                        // 🎯 物理替換所有可能出現的巨集
                         string unmountCmd = emu.UnmountCommand
+                            .Replace("%ROMNOEXT%", romNoExtPath) // 💥 卸載命令也完美支援
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
                             .Replace("{rom_path}", fullRomPath)

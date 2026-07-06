@@ -36,38 +36,42 @@
 
         <Grid Grid.Row="1" Margin="10,0,10,10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="320"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <TreeView Grid.Column="0" x:Name="PlatformTreeView"/>
 
             <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,0,0">
-                <!-- 🎯【終極修正】： SelectionUnit 修正為 FullRow（整行選取），並確保 IsReadOnly="True" -->
-                <DataGrid x:Name="RomDataGrid" Grid.Column="1" AutoGenerateColumns="False" 
-          CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
-          Background="White"
-          PreviewKeyDown="RomDataGrid_PreviewKeyDown"
-          MouseDoubleClick="RomDataGrid_MouseDoubleClick"
-          HorizontalScrollBarVisibility="Auto" 
-          VerticalScrollBarVisibility="Auto"
-          FrozenColumnCount="1"
-          ScrollViewer.CanContentScroll="True"
-          VirtualizingPanel.ScrollUnit="Item"
-          GridLinesVisibility="None"
-          SelectionMode="Extended" 
-          SelectionUnit="FullRow"
-          PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
-          HeadersVisibility="Column">
+                <!-- 🎯【終極修正】：全域 FontSize="13" 繼承，與左側分類表字型大小絕對對齊 -->
+                <DataGrid x:Name="RomDataGrid" AutoGenerateColumns="False" 
+                          CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
+                          Background="White"
+                          FontSize="13"
+                          PreviewKeyDown="RomDataGrid_PreviewKeyDown"
+                          MouseDoubleClick="RomDataGrid_MouseDoubleClick"
+                          HorizontalScrollBarVisibility="Auto" 
+                          VerticalScrollBarVisibility="Auto"
+                          FrozenColumnCount="1"
+                          ScrollViewer.CanContentScroll="True"
+                          VirtualizingPanel.ScrollUnit="Item"
+                          GridLinesVisibility="None"
+                          SelectionMode="Extended" 
+                          SelectionUnit="FullRow"
+                          PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
+                          HeadersVisibility="Column">
 
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type ScrollViewer}">
                             <Setter Property="CanContentScroll" Value="True"/>
                         </Style>
+
+                        <!-- 🎯 標頭字體也對齊 13 號加粗 -->
                         <Style TargetType="DataGridColumnHeader">
                             <Setter Property="Background" Value="#F0F0F0"/>
                             <Setter Property="Foreground" Value="#333333"/>
                             <Setter Property="FontWeight" Value="Bold"/>
+                            <Setter Property="FontSize" Value="13"/>
                             <Setter Property="Padding" Value="8,5"/>
                             <Setter Property="HorizontalContentAlignment" Value="Left"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -79,7 +83,6 @@
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-
                                                     <Path x:Name="SortArrow"
                                                           Visibility="Collapsed"
                                                           Data="M 0,0 L 4,4 L 8,0 Z" 
@@ -107,6 +110,7 @@
                                 </Setter.Value>
                             </Setter>
                         </Style>
+
                         <Style TargetType="DataGridCell">
                             <Setter Property="BorderThickness" Value="0"/>
                             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -127,38 +131,20 @@
                         </Style>
                     </DataGrid.Resources>
 
-                    <!-- 🎯 升級版右鍵選單：支援最上層的即時執行與動態指定模擬器延伸選單 -->
                     <DataGrid.ContextMenu>
                         <ContextMenu Opened="RomContextMenu_Opened">
-
-                            <!-- 🌟 1. 執行遊戲 (最上層預設執行) -->
                             <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
-
-                            <!-- 🌟 2. 使用指定模擬器執行 (延伸選單的母容器) -->
-                            <!-- 💡 我們這裡先保留它，稍後在 C# 後端動態把所有設定好的模擬器塞進它的肚子裡 -->
                             <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行">
                                 <!-- 這裡留空，等待後端動態生成子項目 -->
                             </MenuItem>
-                           
-                            <!-- 美觀的分隔線 -->
                             <Separator/>
-
-                            <!-- 📁 群組專屬動態選單區 -->
-                            <!-- 💡 這裡的名字與 Click 事件完全與 C# 後端引擎對齊！ -->
                             <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
                             <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
                             <MenuItem Name="MenuUngroup" Header="🔓 取消遊戲群組" Click="MenuUngroup_Click" Visibility="Collapsed"/>
-                            
-                            <!-- 美觀的分隔線 -->
                             <Separator/>
-
-                            <!-- 原本的功能項目 -->
                             <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
                             <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
-                            
-                            <!-- 美觀的分隔線 -->
                             <Separator/>
-
                             <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列">
                                 <!-- 這裡留空，等待後端動態生成已新增的系列延伸子選單 -->
                             </MenuItem>
@@ -168,37 +154,24 @@
 
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="遊戲名稱" Width="400" SortMemberPath="SortWeight">
-
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <!-- 🎯 精準對齊防線：透過綁定 DisplayMargin 控制子群組前方的空白縮進 -->
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
-
                                         <Image x:Name="GridStatusIcon" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Image.Style>
                                                 <Style TargetType="Image">
-                                                    <!-- 預設顯示狀態：613.ico -->
                                                     <Setter Property="Source" Value="pack://application:,,,/UI/icons/613.ico"/>
                                                     <Style.Triggers>
-                                                        <!-- 💥【最高優先權：遺失檔案防線】：如果 IsFileMissing 為 True，不論是誰一律強制灌成 510.ico！ -->
                                                         <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
-                                                            <!-- 註：WPF 寫法對齊 -->
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/510.ico"/>
                                                             <Setter Property="Visibility" Value="Visible"/>
-                                                            <!-- 確保即便是子遊戲也會現形警告 -->
                                                         </DataTrigger>
-
-                                                        <!-- 觸發器 1：如果不可執行，換成 502.ico -->
                                                         <DataTrigger Binding="{Binding IsExecutable}" Value="False">
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/502.ico"/>
                                                         </DataTrigger>
-
-                                                        <!-- 🌟 觸發器 2：如果是群組主體大頭，圖示強制改使用 500.ico -->
                                                         <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/500.ico"/>
                                                         </DataTrigger>
-
-                                                        <!-- 🌟 觸發器 3：如果是群組內的子遊戲，徹底隱藏圖示不顯示，完美留出空間 -->
                                                         <DataTrigger Binding="{Binding IsGroupChild}" Value="True">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
                                                         </DataTrigger>
@@ -206,63 +179,53 @@
                                                 </Style>
                                             </Image.Style>
                                         </Image>
-
-                                        <TextBlock Text="{Binding RomName}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="13"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
-
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
                                     <TextBox Text="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" 
                                              FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}"
-                                             VerticalAlignment="Center" BorderThickness="0" Padding="2,0"/>
+                                             VerticalAlignment="Center" BorderThickness="0" Padding="2,0" FontSize="13"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
-
                         </DataGridTemplateColumn>
-                        <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn"
-                        Header="類型" 
-                        SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
-                        Width="150">
+
+                        <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn" Header="類型" SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" Width="150">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
+                                    <Setter Property="FontSize" Value="13"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
-                        <DataGridComboBoxColumn x:Name="RomLanguageComboBoxColumn"
-                        Header="語言" 
-                        SelectedItemBinding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
-                        Width="100">
+
+                        <DataGridComboBoxColumn x:Name="RomLanguageComboBoxColumn" Header="語言" SelectedItemBinding="{Binding Language, UpdateSourceTrigger=PropertyChanged}" Width="100">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
+                                    <Setter Property="FontSize" Value="13"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
+
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                         <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="200"/>
-
                         <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
 
-                        <!-- 🔞 18+ 欄位：鎖定時純顯示紅色 ✔，編輯時顯示 CheckBox -->
                         <DataGridTemplateColumn Header="18+" Width="50" SortMemberPath="Is18Plus">
-
-                            <!-- 🔒 鎖定模式 (純顯示紅色禁止符號) -->
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" 
-                                               Foreground="#FF4444" FontSize="13" FontWeight="Bold">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FF4444" FontSize="13" FontWeight="Bold">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value=""/>
                                                 <Style.Triggers>
-                                                    <!-- 🎯【核心修正】：明確指定 Path=IsAdult -->
                                                     <DataTrigger Binding="{Binding Path=Is18Plus}" Value="True">
                                                         <Setter Property="Text" Value="🔞"/>
                                                     </DataTrigger>
@@ -272,41 +235,29 @@
                                     </TextBlock>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
-
-                            <!-- ✏️ 編輯模式 -->
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
-                                    <!-- 🎯【核心修正】：明確指定 Path=IsAdult -->
-                                    <CheckBox IsChecked="{Binding Path=Is18Plus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <CheckBox IsChecked="{Binding Path=Is18Plus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
-
                         </DataGridTemplateColumn>
 
-                        <!-- 🎯 完全複製類型欄位的正宗做法，用 DataGridComboBoxColumn 一把抓 -->
-                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn"
-                                                Header="執行模擬器" 
-                                                SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
-                                                DisplayMemberPath="EmulatorName"
-                                                Width="140">
+                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" Header="執行模擬器" SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" DisplayMemberPath="EmulatorName" Width="140">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
+                                    <Setter Property="FontSize" Value="13"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
 
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-                        <!-- 🎯 已通關 欄位：鎖定時純顯示綠色 ✔，編輯時顯示 CheckBox -->
-                        <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
 
-                            <!-- 🔒 鎖定模式 (純顯示文字勾勾) -->
+                        <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <!-- 已通關給它一個質感的綠色 -->
-                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold" FontSize="13">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value=""/>
@@ -320,16 +271,13 @@
                                     </TextBlock>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
-
-                            <!-- ✏️ 編輯模式 (顯示可互動的 CheckBox) -->
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" 
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
-
                         </DataGridTemplateColumn>
+
                         <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
                         <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
                     </DataGrid.Columns>
