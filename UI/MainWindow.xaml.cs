@@ -2234,41 +2234,57 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // ====================================================================
-                // 🚀 【第三順位】：正式執行模擬器（新增 %ROMNOEXT% 支援）
+                // 🚀 【第三順位】：正式執行模擬器（已升級：%ROM% / %ROMNOEXT% 代換 + 專屬參數尾隨鏈結防線）
                 // ====================================================================
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
 
                 string emuPath = emu.ExecutablePath;
                 string arguments = "";
 
-                // 🎯 判斷參數內是否有玩家自訂的巨集
+                // 🎯 1. 優先處理模擬器本體的基礎參數與 %ROM% 巨集代換
                 if (!string.IsNullOrWhiteSpace(emu.BaseArguments))
                 {
                     string baseArgs = emu.BaseArguments;
 
                     if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%"))
                     {
-                        // 💥 物理代換：完美支援你自訂的參數結構（如: -cue "%ROMNOEXT%.cue" 或 -dvd_path %ROM%）
+                        // 💥 物理代換：將 %ROMNOEXT% 與 %ROM% 轉為實體路徑（自動包覆雙引號）
                         arguments = baseArgs
-                            .Replace("%ROMNOEXT%", $"\"{romNoExtPath}\"") // 強制補上安全的雙引號保護
+                            .Replace("%ROMNOEXT%", $"\"{romNoExtPath}\"")
                             .Replace("%ROM%", $"\"{fullRomPath}\"");
                     }
                     else
                     {
-                        // 備援方案：如果沒寫任何巨集標籤，維持原本習慣，直接在最尾端追加標準帶副檔名路徑
+                        // 備援方案：若參數內沒寫巨集，自動在尾端補上安全空格，並黏上帶副檔名的完整路徑
                         if (baseArgs.Length > 0 && !baseArgs.EndsWith(" ")) baseArgs += " ";
                         arguments = $"{baseArgs}\"{fullRomPath}\"";
                     }
                 }
                 else
                 {
+                    // 模擬器完全沒設定預設參數時，預設帶入 ROM 實體路徑
                     arguments = $"\"{fullRomPath}\"";
                 }
 
+                // ====================================================================
+                // 💥【全新擴充：專屬參數物理鏈結防線】
+                // 如果目前這款遊戲在 DataGrid 列表中有被玩家設定「專屬參數」，
+                // 鐵壁般將其精準接在「模擬器預設參數 + ROM路徑」的最後面！
+                // ====================================================================
+                if (!string.IsNullOrWhiteSpace(rom.Parameters))
+                {
+                    string customParam = rom.Parameters.Trim();
+                    // 確保前方有空格隔開，防止字串黏在一起導致模擬器不認得
+                    if (!arguments.EndsWith(" ")) arguments += " ";
+
+                    arguments += customParam;
+                }
+
+                // 🎯 灌入我們組裝完成的「終極完全體命令列」
                 var emuStartInfo = new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = emuPath,
-                    Arguments = arguments, // 🎯 灌入我們智慧取代後的完全體參數！
+                    Arguments = arguments,
                     UseShellExecute = emu.UseShellExecute ?? false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(emuPath)
                 };
