@@ -145,7 +145,7 @@
 
                     <DataGrid.Columns>
                         <!-- 🎯【智慧防線】：遊戲名稱 — 支援省略號與滑鼠懸停 ToolTip -->
-                        <DataGridTemplateColumn Header="遊戲名稱" Width="400" SortMemberPath="SortWeight">
+                        <DataGridTemplateColumn Header="遊戲名稱" Width="450" SortMemberPath="SortWeight">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
@@ -186,7 +186,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn" Header="類型" SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" Width="150">
+                        <DataGridComboBoxColumn x:Name="RomTypeComboBoxColumn" Header="類型" SelectedItemBinding="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" Width="200">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
@@ -211,7 +211,7 @@
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
                         <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="200"/>
-                        <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                        <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="40"/>
 
                         <!-- 🎯【智慧防線】：檔案路徑 — 支援省略號與滑鼠懸停 ToolTip -->
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450">
@@ -257,8 +257,15 @@
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
 
-                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
-
+                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding Parameters}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
