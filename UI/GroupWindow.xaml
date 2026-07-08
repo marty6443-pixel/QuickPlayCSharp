@@ -5,17 +5,26 @@
         Width="380" 
         SizeToContent="Height" 
         ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner">
-        <StackPanel Margin="15">
-            <TextBlock Text="群組名稱 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold"/>
-            <TextBox x:Name="TxtGroupName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+        WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=TxtGroupName}">
+    <StackPanel Margin="15">
+        <TextBlock Text="群組名稱 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold"/>
+        <TextBox x:Name="TxtGroupName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
 
-            <TextBlock Text="群組預設啟動遊戲:" Margin="0,0,0,5" FontWeight="Bold"/>
-            <ComboBox x:Name="CboDefaultRom" DisplayMemberPath="RomName" SelectedValuePath="RomPath" Height="26" Margin="0,0,0,20"/>
+        <TextBlock Text="群組預設啟動遊戲:" Margin="0,0,0,5" FontWeight="Bold"/>
+        <ComboBox x:Name="CboDefaultRom" DisplayMemberPath="RomName" SelectedValuePath="RomPath" Height="26" Margin="0,0,0,20"/>
 
-            <UniformGrid Columns="2">
-                <Button Content="確定建立群組" Click="BtnConfirm_Click" Margin="0,0,10,0" Padding="5"/>
-                <Button Content="取消" Click="BtnCancel_Click" Padding="5"/>
-            </UniformGrid>
-        </StackPanel>
+        <UniformGrid Columns="2">
+            <Button Content="確定建立群組" 
+                        Click="BtnConfirm_Click" 
+                        IsDefault="True" 
+                        Margin="0,0,10,0" 
+                        Padding="5"/>
+
+            <Button Content="取消" 
+                        Click="BtnCancel_Click" 
+                        IsCancel="True" 
+                        Padding="5"/>
+        </UniformGrid>
+    </StackPanel>
 </Window>
