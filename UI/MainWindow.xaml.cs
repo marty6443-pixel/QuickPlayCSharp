@@ -3213,31 +3213,46 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.ItemsSource = finalFiltered;
 
             // ====================================================================
-            // 🎯【終極攻頂與焦點定錨防線】：徹底根治搜尋後捲軸亂跳、表格不吃鍵盤的死角！
+            // 🎯【鋼鐵初次開機攻頂防線】：解決剛開啟程式時實體 Row 未生成導致亂跳的死角！
             // ====================================================================
-            RomDataGrid.SelectedItem = null; // 1. 先強制清空所有舊選取狀態，徹底打斷 WPF 引擎的盲目追蹤與抽搐
+            RomDataGrid.SelectedItem = null; // 1. 先強制歸零，打斷 WPF 的無腦追蹤
 
             if (RomDataGrid.Items.Count > 0)
             {
-                // 2. 抓出過濾後的全新第一款遊戲
                 var firstItem = RomDataGrid.Items[0];
 
-                // 3. 物理選取第一行，將藍色高亮條死死鎖在最頂端
+                // 2. 物理先選取第一行，把資料層先定住
                 RomDataGrid.SelectedItem = firstItem;
 
-                // 4. 物理命令捲動軸強制拉回最上方，絕對不允許滾動條卡在中間
-                RomDataGrid.ScrollIntoView(firstItem);
-
-                // 5. 💥【超強細節】：將系統的鍵盤輸入焦點從 ContextMenu 或按鈕上，物理砸回 DataGrid 容器本體！
-                // 這樣搜尋完後，玩家可以直接用鍵盤的「上下鍵」或「Enter」流暢挑選並執行遊戲，免去滑鼠多點一下的尷尬！
-                var _ = Dispatcher.BeginInvoke(new Action(() =>
+                // 3. 💥【破案核心】：如果是在剛開啟程式的第一次搜尋，等待 LayoutUpdated 骨肉生成後才發動物理攻頂！
+                EventHandler layoutHandler = null!;
+                layoutHandler = (s, args) =>
                 {
+                    // 執行一次後立刻取消訂閱，防止平時捲動時重複觸發
+                    RomDataGrid.LayoutUpdated -= layoutHandler;
+
+                    // 物理捲動軸強行扯回最頂端
+                    RomDataGrid.ScrollIntoView(firstItem);
+
+                    // 砸回鍵盤焦點
                     RomDataGrid.Focus();
 
-                    // 進階防線：如果能抓到實體 Row，把焦點逼入 Row 的骨肉裡
-                    var rowContainer = RomDataGrid.ItemContainerGenerator.ContainerFromItem(firstItem) as System.Windows.Controls.DataGridRow;
-                    rowContainer?.Focus();
-                }), System.Windows.Threading.DispatcherPriority.Background);
+                    // 如果能抓到實體容器，把鍵盤高亮定錨進去
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(firstItem) is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.Focus();
+                    }
+                };
+
+                // 註冊 UI 佈局繪製完畢事件
+                RomDataGrid.LayoutUpdated += layoutHandler;
+
+                // 4. 雙保險：背景 Dispatcher 補刀（防止 UI 已經繪製完畢沒吃到 LayoutUpdated）
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RomDataGrid.ScrollIntoView(firstItem);
+                    RomDataGrid.Focus();
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
             }
 
             // 底部狀態列回報
