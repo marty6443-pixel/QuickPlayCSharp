@@ -3212,6 +3212,34 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.ItemsSource = null;
             RomDataGrid.ItemsSource = finalFiltered;
 
+            // ====================================================================
+            // 🎯【終極攻頂與焦點定錨防線】：徹底根治搜尋後捲軸亂跳、表格不吃鍵盤的死角！
+            // ====================================================================
+            RomDataGrid.SelectedItem = null; // 1. 先強制清空所有舊選取狀態，徹底打斷 WPF 引擎的盲目追蹤與抽搐
+
+            if (RomDataGrid.Items.Count > 0)
+            {
+                // 2. 抓出過濾後的全新第一款遊戲
+                var firstItem = RomDataGrid.Items[0];
+
+                // 3. 物理選取第一行，將藍色高亮條死死鎖在最頂端
+                RomDataGrid.SelectedItem = firstItem;
+
+                // 4. 物理命令捲動軸強制拉回最上方，絕對不允許滾動條卡在中間
+                RomDataGrid.ScrollIntoView(firstItem);
+
+                // 5. 💥【超強細節】：將系統的鍵盤輸入焦點從 ContextMenu 或按鈕上，物理砸回 DataGrid 容器本體！
+                // 這樣搜尋完後，玩家可以直接用鍵盤的「上下鍵」或「Enter」流暢挑選並執行遊戲，免去滑鼠多點一下的尷尬！
+                var _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RomDataGrid.Focus();
+
+                    // 進階防線：如果能抓到實體 Row，把焦點逼入 Row 的骨肉裡
+                    var rowContainer = RomDataGrid.ItemContainerGenerator.ContainerFromItem(firstItem) as System.Windows.Controls.DataGridRow;
+                    rowContainer?.Focus();
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            }
+
             // 底部狀態列回報
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
         }
