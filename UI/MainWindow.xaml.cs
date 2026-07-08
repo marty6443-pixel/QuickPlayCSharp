@@ -1427,6 +1427,14 @@ namespace QuickPlayCSharp.UI
         // ⭕ 2. 文字欄位（別名、公司等）原地編輯完按 Enter 或點旁邊離開時，也立刻發動萬能存檔
         private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
         {
+            // ====================================================================
+            // 💥【終極防護緊箍咒】：如果目前處於「資料編輯模式」，
+            // 絕對禁止背景自動存檔偷跑去寫硬碟！把硬碟實體完全凍結在乾淨狀態！
+            // ====================================================================
+            if (_isEditingMode)
+            {
+                return; // 鋼鐵攔截，就地安全退場，不准碰硬碟！
+            }
             await Dispatcher.InvokeAsync(async () =>
             {
                 // 1. 純粹執行硬碟快取寫入
@@ -1643,53 +1651,63 @@ namespace QuickPlayCSharp.UI
             }
         }
         // ⭕ 防呆機制一：「資料編輯 / 資料鎖定」按鈕狀態切換
+        // 🔒 點擊【資料編輯 / 鎖定儲存】按鈕（滿血加固深拷貝防線）
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
             if (!_isEditingMode)
             {
                 // === 【準備進入編輯模式】 ===
-                // 1. 在玩家動手前，先把目前完整的記憶體清單序列化成 JSON 備份起來
-                var options = new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles };
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true); // 防呆
+
+                // ====================================================================
+                // 🎯【黃金靈魂快照防線】：一定要用全新的乾淨 Options 進行「完全脫離關係」的深拷貝！
+                // 這樣不論玩家之後在畫面上怎麼改，_romsBackupJson 這串純文字絕對不會被同步污染！
+                // ====================================================================
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                };
+
+                // 💥 拍下當前大庫 100% 乾淨的純文字遺照
                 _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
 
-                // 2. 解鎖 DataGrid 表格，讓玩家可以點擊修改、勾選
+                // 解鎖表格
                 RomDataGrid.IsReadOnly = false;
                 _isEditingMode = true;
 
-                // 3. UI 視覺切換
+                // UI 視覺切換
                 BtnToggleEdit.Content = " 🔓 資料鎖定 ";
-                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0)); // 亮橘色警告正在修改
-                BtnCancelEdit.Visibility = Visibility.Visible; // 秀出放棄修改按鈕
+                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0));
+                BtnCancelEdit.Visibility = Visibility.Visible;
 
-                // 💥 將所有衝突按鈕全部物理隱藏
+                // 物理隱藏衝突按鈕
                 BtnAddPlatform.Visibility = Visibility.Collapsed;
                 BtnEditPlatform.Visibility = Visibility.Collapsed;
-                BtnAddSeries.Visibility = Visibility.Collapsed;   // 如果您的按鈕名稱是這個，請對齊 XAML 名稱
-                BtnEditSeries.Visibility = Visibility.Collapsed;  // 如果您的按鈕名稱是這個，請對齊 XAML 名稱
-                BtnSettings.Visibility = Visibility.Collapsed;     // 設定模擬器按鈕
-                BtnClearList.Visibility = Visibility.Collapsed;    // 清除列表按鈕
-                BtnImportIni.Visibility = Visibility.Collapsed; // 匯入舊版ini按鈕
+                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Collapsed;
+                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Collapsed;
+                BtnSettings.Visibility = Visibility.Collapsed;
+                BtnClearList.Visibility = Visibility.Collapsed;
+                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Collapsed;
                 BtnLaunchGame.Visibility = Visibility.Collapsed;
 
-                PlatformTreeView.IsEnabled = false; // 🔒 鎖定左側類別，禁止切換
+                PlatformTreeView.IsEnabled = false; // 🔒 鎖定左側類別
 
-                TxtStatus.Text = "⚠️ 已解鎖安全防線！現在類別與執行功能已鎖定。您可以自由修改遊戲內容、通關勾選等，完成後請記得按下「資料鎖定」儲存。";
+                TxtStatus.Text = "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
             }
             else
             {
-                // === 【結束編輯模式，安全鎖定】 ===
-                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true); // 強制將手邊未完成的格子送進去
+                // === 【結束編輯模式，安全鎖定儲存】 ===
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
 
-                // 1. 重新鎖定表格
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
 
-                // 2. UI 視覺與功能完全還原
+                // UI 還原
                 BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224)); // 恢復灰色
-                BtnCancelEdit.Visibility = Visibility.Collapsed; // 隱藏放棄按鈕
+                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
+                BtnCancelEdit.Visibility = Visibility.Collapsed;
 
-                // 💥 讓所有平台、系列工具按鈕滿血回歸
+                // 按鈕大復活
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
                 if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
@@ -1699,12 +1717,9 @@ namespace QuickPlayCSharp.UI
                 if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
                 BtnLaunchGame.Visibility = Visibility.Visible;
 
-                PlatformTreeView.IsEnabled = true; // 🔓 解除左側類別鎖定
+                PlatformTreeView.IsEnabled = true;
 
-                // ====================================================================
-                // 🎯【資料鎖定物理重整防線】：鎖定當下，強制重洗記憶體血緣與 SortWeight 排序！
-                // 徹底解決「按資料鎖定，群組不會收合、排序錯亂」的最後死角！
-                // ====================================================================
+                // 同步群組狀態
                 foreach (var rom in _allScannedRoms)
                 {
                     if (rom.IsGroupParent)
@@ -1712,43 +1727,50 @@ namespace QuickPlayCSharp.UI
                         var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
                         foreach (var child in children)
                         {
-                            child.ParentGroupName = rom.RomName; // 綁定名字
-                            child.IsVisibleOnList = rom.IsGroupExpanded; // 物理校正收合與露臉狀態
+                            child.ParentGroupName = rom.RomName;
+                            child.IsVisibleOnList = rom.IsGroupExpanded;
                         }
                     }
                 }
 
-                // 重新灌入磁鐵權重排序
-                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-
-                // 強制觸發左側樹狀圖與右側 DataGrid 一體刷新重繪
+                ApplyDefaultSort();
                 UpdatePlatformTreeView();
 
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
 
-                // 3. 強制寫入硬碟 JSON 檔存檔
+                // 3. 真正持久化存入硬碟
                 await SaveRomCacheToDiskAsync();
-                TxtStatus.Text = "🔒 資料已重新鎖定，且所有群組狀態與修改內容已完美同步保存。";
+                TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
         }
 
-        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
-        private bool _isRebootingByF5 = false;
-        // ⭕ 放棄修改：完美記憶體還原完全體（同步修復左側類別數量未回復問題）
-        // ⭕ 放棄修改：完美記憶體還原完全體（同步修復記憶體髒資料未回復、子選單變空問題）
-        private void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
+        // ⭕ 放棄修改：完美記憶體還原完全體（同步強制洗白硬碟快取與斷開綁定）
+        // 🔄 放棄修改：完美記憶體還原完全體（已加裝：GPS 檔案座標視覺自動定錨防線）
+        private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
+            var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (boxResult != MessageBoxResult.Yes) return;
+
             try
             {
-                // 1. 強制切斷 DataGrid 所有的編輯狀態
-                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
-                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+                TxtStatus.Text = "🔄 正在發動還原線，回滾記憶體與硬碟檔案數據...";
 
                 // ====================================================================
-                // 🎯【核心修正：記憶體 JSON 物理重灌還原】
-                // 之前取消失敗是因為大庫殘留了髒資料，我們必須把剛進入編輯時備份的 JSON 重新灌回總庫！
+                // 🎯【GPS 座標定位線】：在清空畫面之前，先把玩家目前選中的那款遊戲「記憶路徑」抓下來！
                 // ====================================================================
+                string? targetRomPathToFocus = null;
+                if (RomDataGrid.SelectedItem is GameRom currentlySelectedRom)
+                {
+                    targetRomPathToFocus = currentlySelectedRom.RomPath; // 用絕對不重複的檔案路徑當作 GPS 導航錨點
+                }
+
+                // 1. 強制切斷 DataGrid 當前可能正在進行的所有格子打字與 row 編輯
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+                RomDataGrid.ItemsSource = null; // 核心絕招：先一槍斷開雙向綁定！防止重灌時 UI 事件又在背景觸發存檔
+
+                // 2. 【鋼鐵重灌】：解析我們 100% 乾淨的備份字串，原地洗白總庫！
                 if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
                     var options = new System.Text.Json.JsonSerializerOptions
@@ -1758,10 +1780,10 @@ namespace QuickPlayCSharp.UI
                     var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options);
                     if (restoredRoms != null)
                     {
-                        _allScannedRoms = restoredRoms;
+                        _allScannedRoms.Clear(); // 澈底清空被污染的髒總庫
 
-                        // 重新繫結還原後遊戲與實體模擬器的映射關係，防止模擬器下拉選單變空
-                        foreach (var rom in _allScannedRoms)
+                        // 重新繫結還原後遊戲與實體模擬器的映射關係
+                        foreach (var rom in restoredRoms)
                         {
                             if (_customPlatforms != null)
                             {
@@ -1772,11 +1794,12 @@ namespace QuickPlayCSharp.UI
                                     rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
                                 }
                             }
+                            _allScannedRoms.Add(rom); // 安全裝填回正宗的總大庫
                         }
                     }
                 }
 
-                // 2. 還原唯讀狀態與 UI 鎖定
+                // 3. 還原唯讀狀態與 UI 鎖定
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
 
@@ -1784,7 +1807,7 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
 
-                // 💥 放棄時讓所有隱藏的按鈕一體化大復活
+                // 隱藏按鈕大復活
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
                 if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
@@ -1794,45 +1817,68 @@ namespace QuickPlayCSharp.UI
                 if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
                 BtnLaunchGame.Visibility = Visibility.Visible;
 
-                PlatformTreeView.IsEnabled = true; // 🔓 解鎖左側類別樹
+                PlatformTreeView.IsEnabled = true;
 
-                // 3. 撈出目前的黃金座標 Tag，準備倒回
-                string currentTag = "ALL_GAMES";
-                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                {
-                    currentTag = selectedNode.Tag.ToString()!;
-                }
+                // 4. 【終極物理洗白存檔】：覆蓋硬碟 JSON
+                await SaveRomCacheToDiskAsync();
 
-                // 4. 重新刷洗左側樹狀圖標籤數量（讓刪除後的括號數字無縫還原原樣）
+                // 5. 重新整理類別數量
                 UpdatePlatformTreeView();
 
-                // 5. 🔥【物理分流更新】：強迫右側資料源走標準重新載入，套用乾淨的還原陣列
+                // 6. 強迫右側資料源走標準重新載入，此時 DataGrid 重新拿到乾淨的 ItemsSource
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
 
-                // 6. 🎯【鐵壁視覺定錨防線】：在 UI 就位的最後一微秒，強迫 ComboBox 視覺刷新
-                Dispatcher.BeginInvoke(new Action(() =>
+                // ====================================================================
+                // 🎯【鐵壁視覺定錨防線】：在 UI 重新綁定就緒的最後一微秒，自動追蹤定位並捲動！
+                // ====================================================================
+                var _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (RomDataGrid.ItemsSource != null)
                     {
+                        // A. 清乾淨欄位箭頭，強行灌入排序
                         foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
                         var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
                         if (nameColumn != null)
                         {
                             nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
                         }
-
                         RomDataGrid.Items.Refresh(); // 逼迫所有儲存格重新渲染
+
+                        // B. 💥【GPS 物理咬死回滾焦點】：開始在大庫清單中，尋找剛才記錄下來的那款遊戲物件！
+                        if (!string.IsNullOrEmpty(targetRomPathToFocus))
+                        {
+                            // 遍歷 DataGrid 目前顯示的所有行項目
+                            foreach (var item in RomDataGrid.Items)
+                            {
+                                if (item is GameRom rowRom && rowRom.RomPath == targetRomPathToFocus)
+                                {
+                                    // 1. 物理高亮選取該行
+                                    RomDataGrid.SelectedItem = item;
+
+                                    // 2. 物理強迫 DataGrid 滾動卷軸，直達該款遊戲所在的視覺高度
+                                    RomDataGrid.ScrollIntoView(item);
+
+                                    // 3. 把鍵盤輸入焦點砸在該 Row 上，方便玩家立刻繼續用鍵盤操作
+                                    var rowContainer = RomDataGrid.ItemContainerGenerator.ContainerFromItem(item) as System.Windows.Controls.DataGridRow;
+                                    rowContainer?.Focus();
+
+                                    break; // 定位成功，收兵！
+                                }
+                            }
+                        }
                     }
                 }), System.Windows.Threading.DispatcherPriority.Background);
 
-                TxtStatus.Text = "↩️ 已成功放棄本次所有修改，記憶體與遊戲群組清單已完美無縫還原！";
+                TxtStatus.Text = "↩️ 放棄修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"放棄修改時發生未預期錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+        // ⭕ 防呆機制二：「放棄修改」一鍵倒回原始狀態 (記憶位置全自動對齊版)
+        private bool _isRebootingByF5 = false;
         private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key == System.Windows.Input.Key.F5)
@@ -3486,6 +3532,9 @@ namespace QuickPlayCSharp.UI
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
             }
         }
+        // 🎯 智慧下拉選單字母特搜專用：長字串連續輸入累加緩衝區與時間定錨器
+        private string _searchBuffer = "";
+        private DateTime _lastSearchTime = DateTime.MinValue;
         // ⚡【精準平台過濾防線】：當玩家點開選單時，動態抽換該格資料源，只顯示符合該遊戲平台的模擬器！
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
@@ -3494,7 +3543,6 @@ namespace QuickPlayCSharp.UI
             // --------------------------------------------------------------------
             if (e.Column.Header?.ToString() == "遊戲名稱")
             {
-                // 💥 關鍵修正：不論外面是不是包了 Icon 容器，直接穿透視覺樹把真正的 TextBox 挖出來！
                 var textBox = e.EditingElement as System.Windows.Controls.TextBox
                               ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
 
@@ -3503,14 +3551,14 @@ namespace QuickPlayCSharp.UI
                     Dispatcher.InvokeAsync(() =>
                     {
                         textBox.Focus();
-                        textBox.SelectAll(); // 物理大絕：完美高亮全選完整遊戲名稱！
+                        textBox.SelectAll();
                     }, System.Windows.Threading.DispatcherPriority.Background);
                 }
                 return;
             }
 
             // --------------------------------------------------------------------
-            // 🎯 防線二：如果進入編輯的是「執行模擬器」欄位，只放該平台的模擬器
+            // 🎯 防線二：如果進入編輯的是「執行模擬器」欄位
             // --------------------------------------------------------------------
             if (e.Column.Header?.ToString() == "執行模擬器")
             {
@@ -3525,7 +3573,37 @@ namespace QuickPlayCSharp.UI
                         {
                             comboBox.ItemsSource = targetPlatform.Emulators;
                         }
+
+                        // 💥【鋼鐵智慧手動特搜線】：掛載手動字母搜尋器
+                        comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
+                        comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
+
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            comboBox.Focus();
+                            System.Windows.Input.Keyboard.Focus(comboBox);
+                        }), System.Windows.Threading.DispatcherPriority.Input);
                     }
+                }
+                return;
+            }
+
+            // --------------------------------------------------------------------
+            // 🎯 防線二.五：如果進入編輯的是「類型」或「語言」這兩個 ComboBox 欄位
+            // --------------------------------------------------------------------
+            if (e.Column.Header?.ToString() == "類型" || e.Column.Header?.ToString() == "語言")
+            {
+                if (e.EditingElement is System.Windows.Controls.ComboBox comboBox)
+                {
+                    // 💥【鋼鐵智慧手動特搜線】：同樣掛載手動字母搜尋器
+                    comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
+                    comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
+
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        comboBox.Focus();
+                        System.Windows.Input.Keyboard.Focus(comboBox);
+                    }), System.Windows.Threading.DispatcherPriority.Input);
                 }
                 return;
             }
@@ -3544,16 +3622,12 @@ namespace QuickPlayCSharp.UI
 
                         try
                         {
-                            // 1. 算出純檔案名稱（不含目錄、不含副檔名）
                             string fileNameWithoutExt = System.IO.Path.GetFileNameWithoutExtension(fullPath);
-
-                            // 2. 找出這個純檔名在完整路徑中的起始索引位置
                             int startIndex = fullPath.IndexOf(fileNameWithoutExt);
 
                             if (startIndex >= 0)
                             {
                                 textBox.Focus();
-                                // 3. 精準設定選取範圍的起點與長度
                                 textBox.Select(startIndex, fileNameWithoutExt.Length);
                             }
                         }
@@ -3564,8 +3638,131 @@ namespace QuickPlayCSharp.UI
                     }, System.Windows.Threading.DispatcherPriority.Background);
                 }
             }
-        }              /// 🎯 萬能絕招一：一鍵物理展開全庫所有群組
-                       /// </summary>
+        }
+
+        // ====================================================================
+        // 💥【終極智慧核心】：純下拉模式專用 — 支援多字元連續累加搜尋與訊號完全隔離引擎
+        // ====================================================================
+        private void ComboBox_ManualSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (sender is System.Windows.Controls.ComboBox comboBox && comboBox.IsDropDownOpen)
+            {
+                // 1. 放行正常的下拉選單方向鍵、確認鍵、離開鍵，並在離開時順便重設緩衝區
+                if (e.Key == System.Windows.Input.Key.Enter ||
+                    e.Key == System.Windows.Input.Key.Escape ||
+                    e.Key == System.Windows.Input.Key.Tab ||
+                    e.Key == System.Windows.Input.Key.Up ||
+                    e.Key == System.Windows.Input.Key.Down)
+                {
+                    _searchBuffer = ""; // 清空長字串快取
+                    return;
+                }
+
+                // 2. 判定按鍵是否為標準英文字母 (A ~ Z) 或是數字鍵 (D0~D9, NumPad0~NumPad9)
+                if ((e.Key >= System.Windows.Input.Key.A && e.Key <= System.Windows.Input.Key.Z) ||
+                    (e.Key >= System.Windows.Input.Key.D0 && e.Key <= System.Windows.Input.Key.D9) ||
+                    (e.Key >= System.Windows.Input.Key.NumPad0 && e.Key <= System.Windows.Input.Key.NumPad9))
+                {
+                    // 💥 物理吃掉訊號！外面的 DataGrid 全線封鎖，絕對不允許外流觸發遊戲名稱搜尋！
+                    e.Handled = true;
+
+                    // 轉換按鍵字元 (處理 A-Z、與將數字鍵轉為純數字字串)
+                    string pressedChar = "";
+                    if (e.Key >= System.Windows.Input.Key.A && e.Key <= System.Windows.Input.Key.Z)
+                    {
+                        pressedChar = e.Key.ToString().ToUpper();
+                    }
+                    else if (e.Key >= System.Windows.Input.Key.D0 && e.Key <= System.Windows.Input.Key.D9)
+                    {
+                        pressedChar = (e.Key - System.Windows.Input.Key.D0).ToString();
+                    }
+                    else if (e.Key >= System.Windows.Input.Key.NumPad0 && e.Key <= System.Windows.Input.Key.NumPad9)
+                    {
+                        pressedChar = (e.Key - System.Windows.Input.Key.NumPad0).ToString();
+                    }
+
+                    if (string.IsNullOrEmpty(pressedChar)) return;
+
+                    // ⏳【智慧緩衝時間判定防線】：仿造微軟原生 1 秒鐘的打字緩衝計時機制
+                    DateTime now = DateTime.Now;
+                    if ((now - _lastSearchTime).TotalMilliseconds > 1000)
+                    {
+                        // 超過 1 秒沒打字了，代表是全新的搜尋，重設為當前字母
+                        _searchBuffer = pressedChar;
+                    }
+                    else
+                    {
+                        // 1 秒內連續打字，進入長字串累加模式（例如：S + P = SP）
+                        _searchBuffer += pressedChar;
+                    }
+                    _lastSearchTime = now; // 刷新最後打字時間點
+
+                    // 狀態列即時回饋目前盲打的進度，極客感十足 (可選)
+                    TxtStatus.Text = $"⌨️ 欄位快速盲打特搜中:「{_searchBuffer}」";
+
+                    if (comboBox.ItemsSource != null)
+                    {
+                        int targetIndex = -1;
+                        int index = 0;
+
+                        // 開始地毯式搜索匹配項
+                        foreach (var item in comboBox.ItemsSource)
+                        {
+                            string itemText = "";
+
+                            // 📁 情況 A：如果綁定的是「執行模擬器」 (讀取 EmulatorName)
+                            if (item is QuickPlayCSharp.Models.Emulator emu)
+                            {
+                                itemText = emu.EmulatorName ?? "";
+                            }
+                            // 📁 情況 B：如果是「類型」或「語言」 (純字串清單)
+                            else
+                            {
+                                itemText = item?.ToString() ?? "";
+                            }
+
+                            // 🎯 升級特搜判定：改用我們客製化累加出來的 _searchBuffer 長字串進行精準比對！
+                            if (itemText.Trim().StartsWith(_searchBuffer, StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetIndex = index;
+                                break; // 尋找到最完美的先頭部隊即收兵
+                            }
+                            index++;
+                        }
+
+                        // 🚀 物理指針移動：如果找到了，直接命令 ComboBox 把指針滑過去高亮選取！
+                        if (targetIndex >= 0)
+                        {
+                            comboBox.SelectedIndex = targetIndex;
+                        }
+                    }
+                }
+            }
+        }        // ====================================================================
+        // 💥 防線 B：處理文字輸入流事件（已修正 CS1061 參數不匹配錯誤）
+        // ====================================================================
+        private void ComboBox_Search_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
+        {
+            if (sender is System.Windows.Controls.ComboBox comboBox && comboBox.IsDropDownOpen)
+            {
+                // 當英文字母轉換為純文字輸入流時，強行就地斬斷，絕對不允許流出給外面的 DataGrid 或搜尋框
+                e.Handled = true;
+
+                var textSearch = typeof(System.Windows.Controls.ComboBox)
+                    .GetMethod("OnTextInput", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+                if (textSearch != null)
+                {
+                    // 💡 修正點：將 e.KeyboardDevice 改為 e.Device，完美對齊 WPF 原廠建構子定義！
+                    var dummyArgs = new System.Windows.Input.TextCompositionEventArgs(e.Device, e.TextComposition)
+                    {
+                        RoutedEvent = System.Windows.Input.TextCompositionManager.TextInputEvent
+                    };
+                    textSearch.Invoke(comboBox, new object[] { dummyArgs });
+                }
+            }
+        }
+        /// </summary>
         private void BtnExpandAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
