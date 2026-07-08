@@ -6,12 +6,16 @@
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
     <Grid>
+        <!-- 🎯 回歸最乾淨的 3 列結構：按鈕列、主資料列、狀態列 -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- ==================================================================== -->
+        <!-- 頂部工具列 (保持原樣) -->
+        <!-- ==================================================================== -->
         <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
             <Button x:Name="BtnAddPlatform" Content="➕ 新增平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddPlatform_Click"/>
             <Button x:Name="BtnEditPlatform" Content="✏️ 修改平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditPlatform_Click"/>
@@ -19,8 +23,6 @@
             <Button x:Name="BtnEditSeries" Content="✏️ 修改系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditSeries_Click"/>
             <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,5,10,0" Padding="8,4" Click="BtnSettings_Click"/>
             <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnScan_Click"/>
-            <!--<Button x:Name="BtnSave" Content=" 儲存清單 " Margin="0,0,10,0" Padding="8,4" Click="BtnSave_Click"/>-->
-            <!-- 🎯 搜尋金三角防線：輸入框 + 搜尋彈出鈕 -->
             <TextBlock Text=" 🔍 關鍵字:" VerticalAlignment="Center" Margin="5,5,5,0" FontWeight="Bold"/>
             <TextBox x:Name="TxtSearchKey" Width="150" Height="26" VerticalContentAlignment="Center" Padding="4,0" Margin="0,5,6,0" ToolTip="請輸入想搜尋的關鍵字"/>
             <Button x:Name="BtnSearch" Content=" 🔍 搜尋 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnSearchRom_Click"/>
@@ -29,11 +31,13 @@
             <Button x:Name="BtnCancelEdit" Content="🔄 放棄修改 " Margin="0,5,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
             <Button x:Name="BtnClearList" Content="🗑️ 清除列表"  Margin="0,5,10,0" Padding="8,4" Click="BtnClearList_Click"/>
             <Button x:Name="BtnImportIni" Content="📥 匯入舊版 INI" Margin="0,5,10,0" Padding="8,4" Click="BtnImportIni_Click"/>
-            <!-- 🎯 萬能群組批次控制鍵 -->
             <Button x:Name="BtnExpandAllGroups" Content=" 📂 展開所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnExpandAllGroups_Click"/>
             <Button x:Name="BtnCollapseAllGroups" Content=" 📁 收合所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnCollapseAllGroups_Click"/>
         </WrapPanel>
 
+        <!-- ==================================================================== -->
+        <!-- 中間資料展示主體 (Grid.Row="1") -->
+        <!-- ==================================================================== -->
         <Grid Grid.Row="1" Margin="10,0,10,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="320"/>
@@ -43,11 +47,10 @@
             <TreeView Grid.Column="0" x:Name="PlatformTreeView"/>
 
             <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,0,0">
-                <!-- 🎯【終極修正】：全域 FontSize="13" 繼承，與左側分類表字型大小絕對對齊 -->
                 <DataGrid x:Name="RomDataGrid" AutoGenerateColumns="False" 
                           CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
                           Background="White"
-                          FontSize="13"
+                          FontSize="12"
                           PreviewKeyDown="RomDataGrid_PreviewKeyDown"
                           MouseDoubleClick="RomDataGrid_MouseDoubleClick"
                           HorizontalScrollBarVisibility="Auto" 
@@ -65,13 +68,11 @@
                         <Style TargetType="{x:Type ScrollViewer}">
                             <Setter Property="CanContentScroll" Value="True"/>
                         </Style>
-
-                        <!-- 🎯 標頭字體也對齊 13 號加粗 -->
                         <Style TargetType="DataGridColumnHeader">
                             <Setter Property="Background" Value="#F0F0F0"/>
                             <Setter Property="Foreground" Value="#333333"/>
                             <Setter Property="FontWeight" Value="Bold"/>
-                            <Setter Property="FontSize" Value="13"/>
+                            <Setter Property="FontSize" Value="12"/>
                             <Setter Property="Padding" Value="8,5"/>
                             <Setter Property="HorizontalContentAlignment" Value="Left"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -83,13 +84,7 @@
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                                                    <Path x:Name="SortArrow"
-                                                          Visibility="Collapsed"
-                                                          Data="M 0,0 L 4,4 L 8,0 Z" 
-                                                          Fill="#FF333333"
-                                                          Margin="5,0,0,0"
-                                                          VerticalAlignment="Center"
-                                                          RenderTransformOrigin="0.5,0.5"/>
+                                                    <Path x:Name="SortArrow" Visibility="Collapsed" Data="M 0,0 L 4,4 L 8,0 Z" Fill="#FF333333" Margin="5,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
@@ -134,9 +129,7 @@
                     <DataGrid.ContextMenu>
                         <ContextMenu Opened="RomContextMenu_Opened">
                             <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
-                            <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行">
-                                <!-- 這裡留空，等待後端動態生成子項目 -->
-                            </MenuItem>
+                            <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行"></MenuItem>
                             <Separator/>
                             <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
                             <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
@@ -145,14 +138,13 @@
                             <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
                             <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
                             <Separator/>
-                            <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列">
-                                <!-- 這裡留空，等待後端動態生成已新增的系列延伸子選單 -->
-                            </MenuItem>
+                            <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>
                             <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
 
                     <DataGrid.Columns>
+                        <!-- 🎯【智慧防線】：遊戲名稱 — 支援省略號與滑鼠懸停 ToolTip -->
                         <DataGridTemplateColumn Header="遊戲名稱" Width="400" SortMemberPath="SortWeight">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -179,7 +171,9 @@
                                                 </Style>
                                             </Image.Style>
                                         </Image>
-                                        <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="13"/>
+                                        <!-- 💥 加上 TextTrimming 與 ToolTip -->
+                                        <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -187,7 +181,7 @@
                                 <DataTemplate>
                                     <TextBox Text="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" 
                                              FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}"
-                                             VerticalAlignment="Center" BorderThickness="0" Padding="2,0" FontSize="13"/>
+                                             VerticalAlignment="Center" BorderThickness="0" Padding="2,0" FontSize="12"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
@@ -197,7 +191,7 @@
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
-                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="FontSize" Value="12"/>
                                     <Setter Property="IsTextSearchEnabled" Value="True"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
@@ -208,22 +202,31 @@
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
-                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="FontSize" Value="12"/>
                                     <Setter Property="IsTextSearchEnabled" Value="True"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
 
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
                         <DataGridTextColumn Header="運行平台" Binding="{Binding Platform}" IsReadOnly="True" Width="200"/>
                         <DataGridTextColumn Header="最大人數" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450"/>
+
+                        <!-- 🎯【智慧防線】：檔案路徑 — 支援省略號與滑鼠懸停 ToolTip -->
+                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding RomPath}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
 
                         <DataGridTemplateColumn Header="18+" Width="50" SortMemberPath="Is18Plus">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FF4444" FontSize="13" FontWeight="Bold">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FF4444" FontSize="12" FontWeight="Bold">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value=""/>
@@ -249,7 +252,7 @@
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
                                     <Setter Property="IsDropDownOpen" Value="True"/>
-                                    <Setter Property="FontSize" Value="13"/>
+                                    <Setter Property="FontSize" Value="12"/>
                                 </Style>
                             </DataGridComboBoxColumn.EditingElementStyle>
                         </DataGridComboBoxColumn>
@@ -259,7 +262,7 @@
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold" FontSize="13">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold" FontSize="12">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value=""/>
@@ -280,12 +283,33 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250"/>
-                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300"/>
+                        <!-- 🎯【智慧防線】：備註說明 — 支援省略號與滑鼠懸停 ToolTip -->
+                        <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding Comment}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- 🎯【智慧防線】：別名/譯名 — 支援省略號與滑鼠懸停 ToolTip -->
+                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding AlternativeName}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
         </Grid>
+
+        <!-- ==================================================================== -->
+        <!-- 底部狀態列 (Grid.Row="2") -->
+        <!-- ==================================================================== -->
         <StatusBar Grid.Row="2" Background="#FFF0F0F0" Padding="5,3">
             <StatusBarItem>
                 <TextBlock x:Name="TxtStatus" Text="Ready" Foreground="#FF333333"/>
