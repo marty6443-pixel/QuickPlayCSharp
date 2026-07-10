@@ -39,6 +39,10 @@ namespace QuickPlayCSharp.UI
         private readonly string _seriesConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "series_configs.json");
         // 🌟【全域變數宣告】：加上完整前綴，劃清界線
         private System.Windows.Forms.NotifyIcon? _notifyIcon;
+        // 🎯 記住當前是否處於搜尋模式，以及當時的搜尋條件
+        private bool _isSearching = false;
+        private string _currentSearchCriteria = "";
+        private string _currentSearchKeyword = "";
         public class CustomPlatformConfig
         {
             public string Category { get; set; } = string.Empty;     // 四大大類之一
@@ -549,6 +553,11 @@ namespace QuickPlayCSharp.UI
             }
 
             await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
+
+            // ====================================================================
+            // 🎯【終極狀態定錨】：掃描完美落幕！立刻發動維持搜尋模式刷新
+            // ====================================================================
+            RefreshListKeepSearchMode();
         }        // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
 
         // ?? 【共用方法】抽取出來的 TreeView 節點更新邏輯 ??
@@ -737,6 +746,14 @@ namespace QuickPlayCSharp.UI
         }
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
+            // 🎯【狀態解除】：只要玩家點擊了左側樹狀圖切換平台，就代表他想看該平台的完整清單，必須解除搜尋模式
+            _isSearching = false;
+
+            // 💡 貼心同步：順手把文字輸入框也清空，這樣介面看起來最直覺、乾淨！
+            if (TxtSearchKey != null && !string.IsNullOrEmpty(TxtSearchKey.Text))
+            {
+                TxtSearchKey.Text = "";
+            }
             // 🔥【核心防線】：如果程式還在開機初始化，左邊樹狀圖不管是誰被選中，右邊格子通通不准換資料！
             if (_isInitializing) return;
 
@@ -1063,6 +1080,7 @@ namespace QuickPlayCSharp.UI
                     MessageBox.Show($"更新模擬器設定檔失敗: {ex.Message}", "警報", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
+            RefreshListKeepSearchMode();
         }
         private async void BtnAddPlatform_Click(object sender, RoutedEventArgs e)
         {
@@ -1109,6 +1127,7 @@ namespace QuickPlayCSharp.UI
                     MessageBox.Show($"寫入設定檔失敗！錯誤訊息: {ex.Message}", "存檔失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
+            RefreshListKeepSearchMode();
         }
         // ⭕ 點擊「修改平台」按鈕（完美整合「刪除平台」與「手動本地存檔」轉生版）
         // ⭕ 點擊「修改平台」按鈕（徹底執行 .Remove 刪除平台修正版）
@@ -1195,6 +1214,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+            RefreshListKeepSearchMode();
         }
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
@@ -1652,6 +1672,7 @@ namespace QuickPlayCSharp.UI
         }
         // ⭕ 防呆機制一：「資料編輯 / 資料鎖定」按鈕狀態切換
         // 🔒 點擊【資料編輯 / 鎖定儲存】按鈕（滿血加固深拷貝防線）
+        // 🔒 點擊【資料編輯 / 鎖定儲存】按鈕（維持搜尋視野完全體）
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
             if (!_isEditingMode)
@@ -1659,16 +1680,12 @@ namespace QuickPlayCSharp.UI
                 // === 【準備進入編輯模式】 ===
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true); // 防呆
 
-                // ====================================================================
-                // 🎯【黃金靈魂快照防線】：一定要用全新的乾淨 Options 進行「完全脫離關係」的深拷貝！
-                // 這樣不論玩家之後在畫面上怎麼改，_romsBackupJson 這串純文字絕對不會被同步污染！
-                // ====================================================================
                 var options = new System.Text.Json.JsonSerializerOptions
                 {
                     ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
                 };
 
-                // 💥 拍下當前大庫 100% 乾淨的純文字遺照
+                // 拍下當前大庫 100% 乾淨的純文字遺照
                 _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
 
                 // 解鎖表格
@@ -1734,19 +1751,22 @@ namespace QuickPlayCSharp.UI
                 }
 
                 ApplyDefaultSort();
-                UpdatePlatformTreeView();
 
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                // ❌ 物理刪除：UpdatePlatformTreeView(); ➔ 防止間接觸發 TreeView 切換
+                // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged 相關指令 ➔ 防止重置搜尋
 
                 // 3. 真正持久化存入硬碟
                 await SaveRomCacheToDiskAsync();
                 TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
+
+            // ====================================================================
+            // 🎯【全域定錨】：不管是解鎖還是鎖定，都在最後一刻完美鎖死當前的搜尋視野！
+            // ====================================================================
+            RefreshListKeepSearchMode();
         }
 
-        // ⭕ 放棄修改：完美記憶體還原完全體（同步強制洗白硬碟快取與斷開綁定）
-        // 🔄 放棄修改：完美記憶體還原完全體（已加裝：GPS 檔案座標視覺自動定錨防線）
+        // 🔄 放棄修改：完美記憶體還原完全體（維持搜尋視野完全體）
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -1756,19 +1776,17 @@ namespace QuickPlayCSharp.UI
             {
                 TxtStatus.Text = "🔄 正在發動還原線，回滾記憶體與硬碟檔案數據...";
 
-                // ====================================================================
                 // 🎯【GPS 座標定位線】：在清空畫面之前，先把玩家目前選中的那款遊戲「記憶路徑」抓下來！
-                // ====================================================================
                 string? targetRomPathToFocus = null;
                 if (RomDataGrid.SelectedItem is GameRom currentlySelectedRom)
                 {
-                    targetRomPathToFocus = currentlySelectedRom.RomPath; // 用絕對不重複的檔案路徑當作 GPS 導航錨點
+                    targetRomPathToFocus = currentlySelectedRom.RomPath;
                 }
 
                 // 1. 強制切斷 DataGrid 當前可能正在進行的所有格子打字與 row 編輯
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
-                RomDataGrid.ItemsSource = null; // 核心絕招：先一槍斷開雙向綁定！防止重灌時 UI 事件又在背景觸發存檔
+                RomDataGrid.ItemsSource = null; // 核心絕招：斷開雙向綁定，防止背景回寫
 
                 // 2. 【鋼鐵重灌】：解析我們 100% 乾淨的備份字串，原地洗白總庫！
                 if (!string.IsNullOrEmpty(_romsBackupJson))
@@ -1822,12 +1840,14 @@ namespace QuickPlayCSharp.UI
                 // 4. 【終極物理洗白存檔】：覆蓋硬碟 JSON
                 await SaveRomCacheToDiskAsync();
 
-                // 5. 重新整理類別數量
-                UpdatePlatformTreeView();
+                // ❌ 物理刪除：UpdatePlatformTreeView(); ➔ 拔除内鬼指令
+                // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged 相關代碼 ➔ 徹底切斷重置訊號
 
-                // 6. 強迫右側資料源走標準重新載入，此時 DataGrid 重新拿到乾淨的 ItemsSource
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                // ====================================================================
+                // 🎯【核心修正】：在 UI 重新加載資料前，直接用 RefreshListKeepSearchMode 代替 TreeView 切換！
+                // 這樣大庫還原的同時，畫面依然死死固定在搜尋範圍內！
+                // ====================================================================
+                RefreshListKeepSearchMode();
 
                 // ====================================================================
                 // 🎯【鐵壁視覺定錨防線】：在 UI 重新綁定就緒的最後一微秒，自動追蹤定位並捲動！
@@ -1845,25 +1865,19 @@ namespace QuickPlayCSharp.UI
                         }
                         RomDataGrid.Items.Refresh(); // 逼迫所有儲存格重新渲染
 
-                        // B. 💥【GPS 物理咬死回滾焦點】：開始在大庫清單中，尋找剛才記錄下來的那款遊戲物件！
+                        // B. 【GPS 物理咬死回滾焦點】
                         if (!string.IsNullOrEmpty(targetRomPathToFocus))
                         {
-                            // 遍歷 DataGrid 目前顯示的所有行項目
                             foreach (var item in RomDataGrid.Items)
                             {
                                 if (item is GameRom rowRom && rowRom.RomPath == targetRomPathToFocus)
                                 {
-                                    // 1. 物理高亮選取該行
                                     RomDataGrid.SelectedItem = item;
-
-                                    // 2. 物理強迫 DataGrid 滾動卷軸，直達該款遊戲所在的視覺高度
                                     RomDataGrid.ScrollIntoView(item);
 
-                                    // 3. 把鍵盤輸入焦點砸在該 Row 上，方便玩家立刻繼續用鍵盤操作
                                     var rowContainer = RomDataGrid.ItemContainerGenerator.ContainerFromItem(item) as System.Windows.Controls.DataGridRow;
                                     rowContainer?.Focus();
-
-                                    break; // 定位成功，收兵！
+                                    break;
                                 }
                             }
                         }
@@ -2636,25 +2650,37 @@ namespace QuickPlayCSharp.UI
                                 if (subSender is MenuItem clickItem && clickItem.Tag != null)
                                 {
                                     string targetSeries = clickItem.Tag.ToString()!;
+
+                                    TxtStatus.Text = $"📦 正在將【{selectedItems.Count}】款項目加入經典系列【{targetSeries}】...";
+
                                     foreach (var rom in selectedItems)
                                     {
                                         rom.Series = targetSeries; // 指派系列
                                     }
-                                    UpdatePlatformTreeView(); // 刷新數量
 
-                                    // 重新整理目前的視圖
-                                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                                    // ❌ 物理閹割：UpdatePlatformTreeView(); ➔ 徹底切斷觸發 TreeView 偷跑清空搜尋的元兇！
+                                    // ❌ 物理閹割：PlatformTreeView_SelectedItemChanged(...); ➔ 拔除重置編輯與搜尋狀態的內鬼！
 
-                                    await SaveRomCacheToDiskAsync(); // 強制即時儲存快取
-                                    TxtStatus.Text = $"✅ 已將【{selectedItems.Count}】款項目成功加入經典系列：{targetSeries}";
+                                    // 1. 💾 物理持久化存檔，保存變更至硬碟快取
+                                    await SaveRomCacheToDiskAsync();
+
+                                    // ====================================================================
+                                    // 🎯【全域定錨防線】：改由 RefreshListKeepSearchMode 接管全局！
+                                    // 這樣加入新系列成功的瞬間，不論是在正常模式還是辛苦輸入的關鍵字搜尋與資料編輯中，
+                                    // 遊戲清單依然會死死釘在當前的視野世界線裡，絕對不會跳脫或解鎖！
+                                    // ====================================================================
+                                    RefreshListKeepSearchMode();
+
+                                    // 2. 🔥【數量標籤同步】：等畫面依搜尋狀態定錨刷新完畢後，最後再補上左側樹狀圖數字的更新
+                                    UpdatePlatformTreeView();
+
+                                    TxtStatus.Text = $"✅ 已將【{selectedItems.Count}】款項目成功加入經典系列：{targetSeries}，並維持當前視野。";
                                 }
                             };
                             itemAddToSeries.Items.Add(subItem);
                         }
                     }
                 }
-
                 // 📌 判定「移出經典系列」顯示時機：只要被選中的遊戲中，有任何一款已經身在系列中，就開放移出選項
                 if (itemRemoveFromSeries != null)
                 {
@@ -2672,41 +2698,26 @@ namespace QuickPlayCSharp.UI
             var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
             GroupWindow diag = new GroupWindow(selectedRoms);
             diag.Owner = this;
+
             if (diag.ShowDialog() == true && diag.GroupResult != null)
             {
                 // 把新群組頭塞進大清單
                 _allScannedRoms.Add(diag.GroupResult);
 
-                // 1. 刷新左側樹狀圖數量標籤
-                UpdatePlatformTreeView();
+                // ❌ 物理刪除：UpdatePlatformTreeView(); ➔ 這行是觸發 TreeView 偷跑、洗掉編輯狀態與搜尋的頭號內鬼！
 
-                // ====================================================================
-                // 🎯【核心修正：搜尋狀態定錨鎖定線】
-                // 建立群組前如果正在進行關鍵字搜尋，建立後自動鎖定狀態，絕不跳出搜尋！
-                // ====================================================================
-                string searchKeyword = TxtSearchKey?.Text?.Trim() ?? "";
-
-                if (!string.IsNullOrEmpty(searchKeyword))
-                {
-                    // 📁 情況 A：目前處於搜尋結果狀態。我們「不」調用會洗掉畫面的 SelectedItemChanged！
-                    // 直接撈取目前右鍵選單開啟時被記錄的 ContextMenu 搜尋類別。
-                    // 為了防呆，我們直接使用最萬能的 "GameNameComposite" (綜合名稱搜尋) 重新發動過濾。
-                    FilterRomList("GameNameComposite", searchKeyword);
-
-                    TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，並自動維持當前搜尋結果狀態。";
-                }
-                else
-                {
-                    // 📁 情況 B：平常狀態，沒有進行搜尋，走回原廠標準切換重繪流程
-                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-                }
-
-                // 2. 建立成功立刻強制壓入硬碟快取，防止 F5 或重啟後消失！
+                // 1. 建立成功立刻強制壓入硬碟快取，防止 F5 或重啟後消失！
                 await SaveRomCacheToDiskAsync();
+
+                // ====================================================================
+                // 🎯【全域定錨】：徹底切斷 TreeView 內鬼事件，改由 RefreshListKeepSearchMode 接管全局！
+                // 這樣不管是處於平常狀態還是搜尋模式，建立完群組後，都能 100% 鋼鐵鎖死當前的「搜尋」與「資料編輯」模式！
+                // ====================================================================
+                RefreshListKeepSearchMode();
+
+                TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
             }
         }
-
         // 🎯 點擊【取消群組】（加入強制存檔防線）
         private async void MenuUngroup_Click(object sender, RoutedEventArgs e)
         {
@@ -2715,6 +2726,8 @@ namespace QuickPlayCSharp.UI
                 var result = MessageBox.Show($"確定要解除「{parentRom.RomName}」的群組關係嗎？\n解除後內部的遊戲將重新獨立顯示。", "確認取消群組", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
+                    TxtStatus.Text = "🔓 正在解散遊戲群組並恢復獨立檔案血緣...";
+
                     // 1. 把隸屬這個群組的所有子遊戲恢復原狀
                     var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild);
                     foreach (var child in children)
@@ -2728,14 +2741,19 @@ namespace QuickPlayCSharp.UI
                     // 2. 移除群組大頭目本身
                     _allScannedRoms.Remove(parentRom);
 
-                    UpdatePlatformTreeView();
+                    // ❌ 物理刪除：UpdatePlatformTreeView(); ➔ 徹底切斷觸發 TreeView 偷跑清空搜尋的元兇！
+                    // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged(...); ➔ 拔除重置編輯狀態的內鬼！
 
-                    // 3. 刷新視圖
-                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
-                    // 🌟【核心新增】：取消成功也立刻同步硬碟，讓快取乾淨解鎖！
+                    // 3. 💥 取消成功立刻強制壓入硬碟快取，讓快取乾淨解鎖！
                     await SaveRomCacheToDiskAsync();
+
+                    // ====================================================================
+                    // 🎯【終極狀態定錨】：徹底切斷 TreeView 內鬼事件，改由 RefreshListKeepSearchMode 接管全局！
+                    // 這樣一來，群組解散、子遊戲重新獨立解放出來的當下，畫面依然死死鎖定在「搜尋」與「編輯模式」中！
+                    // ====================================================================
+                    RefreshListKeepSearchMode();
+
+                    TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
                 }
             }
         }
@@ -2756,11 +2774,15 @@ namespace QuickPlayCSharp.UI
                     child.IsVisibleOnList = parentRom.IsGroupExpanded;
                 }
 
-                // 3. 🌟【無縫刷新關鍵】：直接呼叫你現有的樹狀圖選取更新事件，逼 DataGrid 當場重繪列表！
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged 相關代碼 ➔ 徹底切斷重置編輯與搜尋狀態的內鬼！
 
-                TxtStatus.Text = parentRom.IsGroupExpanded ? $"已展開群組【{parentRom.RomName}】。" : $"已收合群組【{parentRom.RomName}】。";
+                // ====================================================================
+                // 🎯【終極狀態定錨】：改由 RefreshListKeepSearchMode 接管全局！
+                // 這樣一來，單個群組在右鍵切換展開/收合的瞬間，畫面依然死死釘在「搜尋」與「編輯模式」中！
+                // ====================================================================
+                RefreshListKeepSearchMode();
+
+                TxtStatus.Text = parentRom.IsGroupExpanded ? $"已展開群組【{parentRom.RomName}】並維持當前視野。" : $"已收合群組【{parentRom.RomName}】並維持當前視野。";
             }
         }
         // ⭕ 【最純淨的右鍵切換】：只改狀態與存檔，外觀完全交給 XAML 控制，絕不留粗體病根
@@ -2777,20 +2799,15 @@ namespace QuickPlayCSharp.UI
             else
                 TxtStatus.Text = $"✅ 遊戲【{selectedRom.RomName}】已重新恢復為可執行狀態。";
 
-            // 3. 🔥【通知重繪】：觸發 PropertyChanged 讓 XAML Trigger 自動抓取最新狀態
-            RomDataGrid.Items.Refresh();
+            // 3. 💾 物理持久化存檔：統一調用你的中央非同步存檔大權，乾淨俐落！
+            await SaveRomCacheToDiskAsync();
 
-            // 4. 💾 精準寫入唯一的總快取大檔案
-            try
-            {
-                string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.json");
-                string json = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
-                await File.WriteAllTextAsync(cacheFilePath, json);
-            }
-            catch (Exception ex)
-            {
-                TxtStatus.Text = $"💾 寫入 rom_cache.json 失敗: {ex.Message}";
-            }
+            // ====================================================================
+            // 🎯【全域定錨】：用我們中央控制的維持搜尋刷新，接管最後的畫面渲染！
+            // 這樣不但能觸發重繪（讓不可執行的紅色字體 Trigger 瞬間亮起），
+            // 還能完美鎖死當前的搜尋視野與資料編輯狀態，手感穩如泰山！
+            // ====================================================================
+            RefreshListKeepSearchMode();
         }
         // ⭕ 【右鍵選單打開時】：同時判定「不可執行」與「我的最愛」狀態
 
@@ -2809,41 +2826,17 @@ namespace QuickPlayCSharp.UI
             else
                 TxtStatus.Text = $"💔 已將遊戲【{selectedRom.RomName}】移出我的最愛。";
 
-            // 3. 🔥【動態視圖過濾防線】：解決點擊後視圖不更新的問題
-            if (PlatformTreeView.SelectedItem is TreeViewItem currentNode && currentNode.Tag != null)
-            {
-                string currentTag = currentNode.Tag.ToString()!;
+            // 3. 💾 物理持久化存檔：統一調用你的中央非同步存檔大權
+            await SaveRomCacheToDiskAsync();
 
-                if (currentTag == "FAVORITE_GAMES")
-                {
-                    // 💡 如果目前正在「我的最愛」列表頁面操作：
-                    // 當某款遊戲被點擊「移出我的最愛」時，我們必須重新過濾一次清單丟給 ItemsSource
-                    // 這樣被移除的遊戲就會在滑鼠點完的瞬間，極其流暢地在右邊列表「瞬間消失」！
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
-                }
-                else
-                {
-                    // 如果是在一般平台或全部遊戲頁面操作，單純叫 DataGrid 重新渲染該行即可
-                    RomDataGrid.Items.Refresh();
-                }
-            }
-            else
-            {
-                RomDataGrid.Items.Refresh();
-            }
+            // ====================================================================
+            // 🎯【全域定錨防線】：交給中央維持搜尋機制接管！
+            // 這樣一來，如果在「我的最愛」標籤頁下操作，被移出的遊戲會自動流暢地消失；
+            // 如果在搜尋模式或編輯模式下操作，視野跟關鍵字也絕對被鋼鐵鎖定，絕對不漏水！
+            // ====================================================================
+            RefreshListKeepSearchMode();
 
-            // 4. 💾【大路徑閉環】：100% 寫入唯一的總快取，確保重新轉生開機後最愛狀態不遺失
-            try
-            {
-                string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.json");
-                string json = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms);
-                await File.WriteAllTextAsync(cacheFilePath, json);
-            }
-            catch (Exception ex)
-            {
-                TxtStatus.Text = $"💾 寫入最愛快取失敗: {ex.Message}";
-            }
-            // 🔥【核心新增】：點擊右鍵變更狀態的當下，立刻重新整理樹狀圖括號內的數量！
+            // 4. 🔥【數量標籤同步】：等畫面依搜尋狀態定錨刷新完畢後，最後再補上樹狀圖最愛數量的更新
             UpdateFavoriteNodeHeader();
         }
         // ⭕【全新功能】：動態計算並更新「我的最愛」樹狀節點的數量顯示
@@ -3080,6 +3073,8 @@ namespace QuickPlayCSharp.UI
             // 💡 貼心設定：如果關鍵字是空的，直接觸發左側樹狀圖的「原定切換事件」，全自動恢復成該平台的完整清單！
             if (string.IsNullOrEmpty(keyword))
             {
+                // 🎯【狀態解除】：既然玩家清空了關鍵字，就代表主動退出搜尋模式！
+                _isSearching = false;
                 // 🎯 用實體 object 代替 null，100% 繞過 Null 檢查，消滅兩條 CS8625 警告！
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
@@ -3123,6 +3118,11 @@ namespace QuickPlayCSharp.UI
         // 🎯【多維度模糊過濾引擎】：僅限左邊所選的平台/分類範圍內進行二次搜尋
         private void FilterRomList(string criteria, string keyword)
         {
+            // 🎯 只要進入這個方法，就代表開啟並記住了目前的搜尋模式
+            _isSearching = true;
+            _currentSearchCriteria = criteria;
+            _currentSearchKeyword = keyword;
+            
             List<GameRom> baseScopeRoms = new List<GameRom>();
 
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode)
@@ -3290,6 +3290,7 @@ namespace QuickPlayCSharp.UI
                 UpdatePlatformTreeView(); // 重新整理樹狀圖
                 TxtStatus.Text = $"🎉 成功建立經典系列：{win.SeriesNameResult}";
             }
+            RefreshListKeepSearchMode();
         }
 
         // ✏️ 點擊「修改系列」
@@ -3376,6 +3377,7 @@ namespace QuickPlayCSharp.UI
                     PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
                 }
             }
+            RefreshListKeepSearchMode();
         }
         // ❌ 點擊「移出經典系列」
         private async void MenuRemoveFromSeries_Click(object sender, RoutedEventArgs e)
@@ -3383,19 +3385,30 @@ namespace QuickPlayCSharp.UI
             var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
             if (selectedItems.Count == 0) return;
 
+            TxtStatus.Text = $"❌ 正在將【{selectedItems.Count}】款項目自經典系列中移出...";
+
             foreach (var rom in selectedItems)
             {
                 rom.Series = string.Empty; // 清空系列印記
             }
 
-            UpdatePlatformTreeView(); // 刷新左側樹狀圖數字
+            // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged 相關代碼 ➔ 徹底切斷重置編輯與搜尋狀態的內鬼！
+            // ❌ 物理搬移：UpdatePlatformTreeView(); ➔ 往後挪，避免在畫面刷新前引發 TreeView 重繪抽搐
 
-            // 畫面就地刷新
-            var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-            PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
+            // 1. 💾 物理持久化存檔
             await SaveRomCacheToDiskAsync();
-            TxtStatus.Text = $"❌ 已將【{selectedItems.Count}】款項目自經典系列中移出。";
+
+            // ====================================================================
+            // 🎯【全域定錨防線】：改由 RefreshListKeepSearchMode 接管全局！
+            // 這樣一來，不論是在平常狀態還是在搜尋與編輯模式下操作，
+            // 被移出系列的遊戲依然會死死釘在當前的視野世界線裡，絕不漏水！
+            // ====================================================================
+            RefreshListKeepSearchMode();
+
+            // 2. 🔥【數量標籤同步】：等畫面依搜尋狀態定錨刷新完畢後，最後再補上左側樹狀圖數字的更新
+            UpdatePlatformTreeView();
+
+            TxtStatus.Text = $"❌ 已成功將【{selectedItems.Count}】款項目自經典系列中移出，並維持當前視野。";
         }
         // 📥 點擊「匯入舊版 INI」功能
         private async void BtnImportIni_Click(object sender, RoutedEventArgs e)
@@ -3521,6 +3534,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+            RefreshListKeepSearchMode();
         }
         private void InitNotifyIcon()
         {
@@ -3826,8 +3840,13 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 2. 撈出目前的黃金座標 Tag，強迫觸派原廠重繪
-                RefreshCurrentViewData();
+                // ❌ 物理刪除：RefreshCurrentViewData(); ➔ 這行是觸發 TreeView 偷跑清空搜尋的元兇！
+
+                // ====================================================================
+                // 🎯【鋼鐵防線】：直接在 try 肚子裡、狀態沒被污染前，呼叫維持搜尋刷新！
+                // 這樣展開的子遊戲（Disk B/C/D）就會極速在當前搜尋結果中現身，且絕對不跳出編輯模式！
+                // ====================================================================
+                RefreshListKeepSearchMode();
 
                 TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！";
             }
@@ -3860,8 +3879,13 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 2. 撈出目前的黃金座標 Tag，強迫觸派原廠重繪
-                RefreshCurrentViewData();
+                // ❌ 物理刪除：RefreshCurrentViewData(); ➔ 徹底切斷觸發 TreeView 偷跑清空搜尋的元兇！
+
+                // ====================================================================
+                // 🎯【鋼鐵防線】：直接在 try 內、狀態完好如初時，發動維持搜尋刷新！
+                // 這樣一來，群組收合的同時，畫面依然會死死釘在搜尋與編輯模式中，絕不漏水！
+                // ====================================================================
+                RefreshListKeepSearchMode();
 
                 TxtStatus.Text = "🔒 已成功將顯示清單中的所有遊戲群組完美收合！";
             }
@@ -3870,7 +3894,6 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-
         /// <summary>
         /// 💡 輔助核心：封裝原廠最乾淨的「樹狀圖走訪與重繪更新流水線」
         /// </summary>
@@ -3900,6 +3923,32 @@ namespace QuickPlayCSharp.UI
                 if (childOfChild != null) return childOfChild;
             }
             return null;
+        }
+        /// <summary>
+        /// 🎯 全專案中央控制器：在執行完任何按鈕或右鍵動作後呼叫，用來完美維持當前的搜尋/編輯視野
+        /// </summary>
+        private void RefreshListKeepSearchMode()
+        {
+            if (_isSearching)
+            {
+                // 如果目前是搜尋模式，帶著原本的關鍵字與維度再跑一次過濾，資料更新的同時畫面也不會亂跳
+                FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
+            }
+            else
+            {
+                // 如果原本就不是搜尋模式，走標準平台清單載入邏輯
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+            }
+
+            // ====================================================================
+            // 🎯【鋼鐵編輯鎖】：防禦 DataGrid 因為 ItemsSource 刷新而自動跳脫編輯狀態的終極 Bug！
+            // ====================================================================
+            if (RomDataGrid != null)
+            {
+                // 根據我們全域的 _isEditingMode 狀態，強行在刷新後灌回 IsReadOnly 指令
+                RomDataGrid.IsReadOnly = !_isEditingMode;
+            }
         }
     }
 }
