@@ -23,6 +23,7 @@ namespace QuickPlayCSharp.UI
         private string _romsBackupJson = string.Empty;
         private bool _isEditingMode = false; // 紀錄目前是否為編輯狀態
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
+        private bool _isSavingToDisk = false; // 💾 硬碟防撞安全鎖：當正在寫入 JSON 快取時，此值為 true
         // ⭕ 存放從 type.txt 讀取出來的所有遊戲類型
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
@@ -1735,11 +1736,15 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.IsEnabled = false; // 🔒 鎖定左側類別
 
                 TxtStatus.Text = "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
+
+                RefreshListKeepSearchMode();
             }
             else
             {
                 // === 【結束編輯模式，安全鎖定儲存】 ===
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                RomDataGrid.Focus();
 
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
@@ -1777,20 +1782,30 @@ namespace QuickPlayCSharp.UI
 
                 ApplyDefaultSort();
 
-                // ❌ 物理刪除：UpdatePlatformTreeView(); ➔ 防止間接觸發 TreeView 切換
-                // ❌ 物理刪除：PlatformTreeView_SelectedItemChanged 相關指令 ➔ 防止重置搜尋
+                try
+                {
+                    // 🔒【安全加固】：硬碟寫入大門關閉，通告全域「此時不准讀取檔案」
+                    _isSavingToDisk = true;
+                    TxtStatus.Text = "⏳ 正在安全寫入遊戲快取檔案，請稍候...";
 
-                // 3. 真正持久化存入硬碟
-                await SaveRomCacheToDiskAsync();
+                    // 3. 真正持久化存入硬碟
+                    await SaveRomCacheToDiskAsync();
+                }
+                finally
+                {
+                    // 🔓【解除鎖定】：寫入已 100% 完成，無論成功或失敗都重新對 F5 放行
+                    _isSavingToDisk = false;
+                }
+
                 TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
+
+                // 後續在背景安全刷新視野
+                _ = Dispatcher.InvokeAsync(() =>
+                {
+                    RefreshListKeepSearchMode();
+                }, System.Windows.Threading.DispatcherPriority.Background);
             }
-
-            // ====================================================================
-            // 🎯【全域定錨】：不管是解鎖還是鎖定，都在最後一刻完美鎖死當前的搜尋視野！
-            // ====================================================================
-            RefreshListKeepSearchMode();
         }
-
         // 🔄 放棄修改：完美記憶體還原完全體（維持搜尋視野完全體）
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
@@ -1924,6 +1939,16 @@ namespace QuickPlayCSharp.UI
             {
                 e.Handled = true;
 
+                // ====================================================================
+                // 🛡️【F5 轉生安全盾】：如果舊視窗還在背景寫入硬碟快取，直接物理攔截！
+                // 絕不允許新視窗提早出生去撞車讀取還沒寫完的 json！
+                // ====================================================================
+                if (_isSavingToDisk)
+                {
+                    TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
+                    return; // 💥 物理沒收！就地安全退場，保護檔案與新視窗的生命安全
+                }
+
                 try
                 {
                     // 1. ⚡【降維打擊】：在按鍵落下的這一毫秒，視窗最健康，強行奪取座標並寫檔！
@@ -1953,7 +1978,7 @@ namespace QuickPlayCSharp.UI
                     // 2. 啟動防寫鎖定開關，告訴 OnClosing 等一下不要再覆寫污染了！
                     _isRebootingByF5 = true;
 
-                    // 3. 取得目前選取的平台標籤與遊戲歷史座標 (維持你原有的 F5 機制)
+                    // 3. 取得目前選取的平台標籤與遊戲歷史座標
                     string currentTag = "ALL_GAMES";
                     if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                     {
