@@ -105,6 +105,7 @@ namespace QuickPlayCSharp.UI
             // 🌟【核心常駐】：初始化右下角通知區域 Icon
             // ==========================================================
             InitNotifyIcon();
+
         }
         public MainWindow(string savedTag) : this()
         {
@@ -3949,6 +3950,28 @@ namespace QuickPlayCSharp.UI
                 // 根據我們全域的 _isEditingMode 狀態，強行在刷新後灌回 IsReadOnly 指令
                 RomDataGrid.IsReadOnly = !_isEditingMode;
             }
+        }
+        // 1. 當打字時，動態決定 × 按鈕要不要出來
+        private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (BtnClearSearch != null)
+            {
+                BtnClearSearch.Visibility = string.IsNullOrEmpty(TxtSearchKey.Text)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
+            }
+        }
+
+        // 2. 點擊 × 按鈕，瞬間物理退出搜尋
+        private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            _isSearching = false;
+            TxtSearchKey.Text = ""; // 這會自動觸發 TextChanged 讓按鈕隱藏
+
+            var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+            PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+
+            TxtStatus.Text = "🧹 已清空關鍵字並還原遊戲清單。";
         }
     }
 }

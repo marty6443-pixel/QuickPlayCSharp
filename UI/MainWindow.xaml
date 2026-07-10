@@ -24,7 +24,17 @@
             <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,5,10,0" Padding="8,4" Click="BtnSettings_Click"/>
             <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnScan_Click"/>
             <TextBlock Text=" 🔍 關鍵字:" VerticalAlignment="Center" Margin="5,5,5,0" FontWeight="Bold"/>
-            <TextBox x:Name="TxtSearchKey" Width="150" Height="26" VerticalContentAlignment="Center" Padding="4,0" Margin="0,5,6,0" ToolTip="請輸入想搜尋的關鍵字"/>
+            <Grid Margin="0,5,6,0">
+                <TextBox x:Name="TxtSearchKey" Width="150" Height="26" 
+             VerticalContentAlignment="Center" Padding="4,0" 
+             TextChanged="TxtSearchKey_TextChanged" ToolTip="請輸入想搜尋的關鍵字"/>
+
+                <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" 
+            HorizontalAlignment="Right" Margin="0,0,4,0" 
+            Background="Transparent" BorderThickness="0" Foreground="#999" 
+            FontWeight="Bold" Cursor="Hand" Visibility="Collapsed"
+            Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
+            </Grid>
             <Button x:Name="BtnSearch" Content=" 🔍 搜尋 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnSearchRom_Click"/>
             <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲"  Margin="0,5,10,0" Padding="8,4" Click="BtnLaunchGame_Click"/>
             <Button x:Name="BtnToggleEdit" Content="🔒 資料編輯 " Margin="0,5,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
