@@ -721,7 +721,7 @@ namespace QuickPlayCSharp.UI
             {
                 Text = headerText,
                 VerticalAlignment = VerticalAlignment.Center,
-                FontSize = 13
+                FontSize = 12
             };
             stack.Children.Add(textBlock);
 

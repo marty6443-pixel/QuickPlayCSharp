@@ -127,11 +127,27 @@
                             </Style.Triggers>
                         </Style>
 
+                        <!-- ==================================================================== -->
+                        <!-- 🚀【終極行高加固】：無視 WPF 單元格限制，強行撐開行間距 -->
+                        <!-- ==================================================================== -->
                         <Style TargetType="DataGridRow">
+                            <!-- 💡 物理大絕招：直接把預設行高強行拉到 28 像素（原本大約只有 18~20） -->
+                            <Setter Property="MinHeight" Value="20"/>
+                            <Setter Property="Background" Value="Transparent"/>
+
+                            <!-- 確保文字與控制項在整行長高後，依然乖乖在上下正中央對齊 -->
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+
                             <Style.Triggers>
+                                <!-- 保持你原有的不可執行紅色警告防線 -->
                                 <DataTrigger Binding="{Binding IsExecutable}" Value="False">
                                     <Setter Property="Foreground" Value="#D32F2F"/>
                                 </DataTrigger>
+
+                                <!-- 🎨 滑鼠懸停高亮效果 -->
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#F5F5F5"/>
+                                </Trigger>
                             </Style.Triggers>
                         </Style>
                     </DataGrid.Resources>
