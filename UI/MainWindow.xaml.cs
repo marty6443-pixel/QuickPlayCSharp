@@ -3136,6 +3136,11 @@ namespace QuickPlayCSharp.UI
             // 彈出二級特選清單 ContextMenu，錨定在按鈕下方
             ContextMenu searchMenu = new ContextMenu();
 
+            // 0. 遊戲名稱模式（含路徑、別名複合搜尋）
+            MenuItem mRomName = new MenuItem { Header = "以「遊戲名稱」搜尋" };
+            mRomName.Click += (s, ex) => FilterRomList("RomName", keyword);
+            searchMenu.Items.Add(mRomName);
+            
             // 1. 遊戲名稱模式（含路徑、別名複合搜尋）
             MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
             mName.Click += (s, ex) => FilterRomList("GameNameComposite", keyword);
@@ -3172,7 +3177,7 @@ namespace QuickPlayCSharp.UI
             _isSearching = true;
             _currentSearchCriteria = criteria;
             _currentSearchKeyword = keyword;
-            
+
             List<GameRom> baseScopeRoms = new List<GameRom>();
 
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode)
@@ -3210,6 +3215,15 @@ namespace QuickPlayCSharp.UI
 
             switch (criteria)
             {
+                // ====================================================================
+                // 🎯【全新 case】：放在第一位，只針對「純遊戲名稱」欄位進行嚴格盲搜！
+                // ====================================================================
+                case "RomName":
+                    filteredResults = baseScopeRoms.Where(rom =>
+                        !string.IsNullOrEmpty(rom.RomName) && rom.RomName.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    ).ToList();
+                    break;
+
                 case "GameNameComposite":
                     filteredResults = baseScopeRoms.Where(rom =>
                         (!string.IsNullOrEmpty(rom.RomName) && rom.RomName.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
@@ -3237,12 +3251,12 @@ namespace QuickPlayCSharp.UI
                     break;
             }
 
-            // ==========================================================
-            // 🌟【群組過濾核心擴充】：根據群組展開/收合狀態，決定搜尋結果的生死
-            // ==========================================================
+            // ====================================================================
+            // 🌟【群組過濾核心擴充】：滿足嚴格篩選，且收合群組的孩子絕不穿透顯示！
+            // ====================================================================
             var finalFiltered = filteredResults.Where(rom =>
             {
-                // 情況 1：如果不是群組內部的子遊戲（是一般遊戲或群組主體大頭），只要符合關鍵字就直接顯示
+                // 情況 1：如果不是群組內部的子遊戲（是一般遊戲或群組主體大頭），只要符合關鍵字就直接通過
                 if (!rom.IsGroupChild) return true;
 
                 // 情況 2：如果是群組內的子遊戲（例如 Disk B、Disk C 等）
@@ -3257,6 +3271,35 @@ namespace QuickPlayCSharp.UI
 
                 return false;
             }).ToList();
+
+            // ====================================================================
+            // 🔒【終極加固：同步更新大庫狀態】
+            // 這是阻止沒中標的老大被 WPF 撈出來的最關鍵一步！
+            // 我們直接將大庫中每個物件的 IsVisibleOnList 連動 finalFiltered 的內容！
+            // ====================================================================
+            var finalSet = finalFiltered.ToHashSet();
+            foreach (var rom in _allScannedRoms)
+            {
+                if (string.IsNullOrEmpty(keyword))
+                {
+                    // 沒搜東西時走原本的預設展開邏輯
+                    if (rom.IsGroupChild)
+                    {
+                        var parent = _allScannedRoms.FirstOrDefault(p => p.GroupId == rom.GroupId && p.IsGroupParent);
+                        rom.IsVisibleOnList = parent != null && parent.IsGroupExpanded;
+                    }
+                    else
+                    {
+                        rom.IsVisibleOnList = true;
+                    }
+                }
+                else
+                {
+                    // 🎯 有搜尋字串時，死生狀態完全依照 finalFiltered 名單！
+                    // 不存在於清單裡的雜質老大或收合孩子，其 IsVisibleOnList 通通設為 false！
+                    rom.IsVisibleOnList = finalSet.Contains(rom);
+                }
+            }
 
             // ⚡ 動態將最終精確過濾後的黃金清單渲染到右側 DataGrid 上
             RomDataGrid.ItemsSource = null;
