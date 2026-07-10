@@ -22,6 +22,7 @@ namespace QuickPlayCSharp.UI
         // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
         private string _romsBackupJson = string.Empty;
         private bool _isEditingMode = false; // 紀錄目前是否為編輯狀態
+        private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
         // ⭕ 存放從 type.txt 讀取出來的所有遊戲類型
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
@@ -1449,6 +1450,25 @@ namespace QuickPlayCSharp.UI
         private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
         {
             // ====================================================================
+            // 🎯【鋼鐵字串與物件雙重暴力回填防線】：如果玩家按下 ESC
+            // ====================================================================
+            if (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Escape))
+            {
+                // 1. 找出當前正在打字的那個文字框，將畫面上的字強制洗回去
+                var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+                if (activeTextBox != null)
+                {
+                    activeTextBox.Text = _editingCellOriginalValue; // 畫面物理還原
+                }
+
+                // 3. 貼心回報狀態並直接沒收事件，不准它去碰下方的自動存檔邏輯
+                TxtStatus.Text = "↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！";
+                return; // 就地安全退場
+            }
+
+            // ====================================================================
             // 💥【終極防護緊箍咒】：如果目前處於「資料編輯模式」，
             // 絕對禁止背景自動存檔偷跑去寫硬碟！把硬碟實體完全凍結在乾淨狀態！
             // ====================================================================
@@ -1456,6 +1476,10 @@ namespace QuickPlayCSharp.UI
             {
                 return; // 鋼鐵攔截，就地安全退場，不准碰硬碟！
             }
+
+            // --------------------------------------------------------------------
+            // ⬇️ 以下是你在一般檢視模式下（非資料編輯模式），改完格子後的正常存檔邏輯
+            // --------------------------------------------------------------------
             await Dispatcher.InvokeAsync(async () =>
             {
                 // 1. 純粹執行硬碟快取寫入
@@ -3596,6 +3620,16 @@ namespace QuickPlayCSharp.UI
         // ⚡【精準平台過濾防線】：當玩家點開選單時，動態抽換該格資料源，只顯示符合該遊戲平台的模擬器！
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
+            // ====================================================================
+            // 🎯【全新鋼鐵記憶體防線】：在格子剛生出來的瞬間，把還沒改的舊字串暫存起來！
+            // ====================================================================
+            var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                                ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+            if (activeTextBox != null)
+            {
+                _editingCellOriginalValue = activeTextBox.Text ?? string.Empty; // 💾 秒存原始字串
+            }
             // --------------------------------------------------------------------
             // 🎯 防線一：如果進入編輯的是「遊戲名稱」欄位（支援 Icon 穿透全選）
             // --------------------------------------------------------------------
