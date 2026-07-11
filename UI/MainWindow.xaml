@@ -72,7 +72,8 @@
                           SelectionMode="Extended" 
                           SelectionUnit="FullRow"
                           PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
-                          HeadersVisibility="Column">
+                          HeadersVisibility="Column"
+                          Sorting="RomDataGrid_Sorting">
 
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type ScrollViewer}">
