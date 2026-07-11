@@ -2178,9 +2178,11 @@ namespace QuickPlayCSharp.UI
                     if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%") || baseArgs.Contains("%ROMNAME%"))
                     {
                         arguments = baseArgs
-                            .Replace("%ROMNOEXT%", $"\"{romNoExtPath}\"")
-                            .Replace("%ROMNAME%", $"\"{pureRomName}\"")
-                            .Replace("%ROM%", $"\"{fullRomPath}\"");
+                            .Replace("%ROMNOEXT%", romNoExtPath)
+                            .Replace("%ROM%", fullRomPath)
+                            .Replace("%ROMNAME%", pureRomName)
+                            .Replace("{rom_path}", fullRomPath)
+                            .Trim();
                     }
                     else
                     {
