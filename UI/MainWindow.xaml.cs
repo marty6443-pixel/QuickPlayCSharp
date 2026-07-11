@@ -3167,9 +3167,17 @@ namespace QuickPlayCSharp.UI
                 {
                     if (!string.IsNullOrEmpty(rom.RomFileName) && iniData.TryGetValue(rom.RomFileName, out var iniFields))
                     {
-                        if (iniFields.TryGetValue("Name", out var nameVal) && !string.IsNullOrWhiteSpace(nameVal))
-                            rom.RomName = nameVal;
+                        // ====================================================================
+                        // 🔒【群組名稱鋼鐵防線】：只有當這款項目「不是群組老大」時，才允許覆寫 RomName！
+                        // 如此一來，不論 INI 如何沖刷比對，你手動建立的群組外殼名稱都絕對不會變動！
+                        // ====================================================================
+                        if (!rom.IsGroupParent)
+                        {
+                            if (iniFields.TryGetValue("Name", out var nameVal) && !string.IsNullOrWhiteSpace(nameVal))
+                                rom.RomName = nameVal;
+                        }
 
+                        // 💡 以下其他歷史詮釋資料不影響群組名稱結構，維持正常匯入升級
                         if (iniFields.TryGetValue("Company", out var compVal))
                             rom.Company = compVal;
 
@@ -3228,7 +3236,6 @@ namespace QuickPlayCSharp.UI
             }
             RefreshListKeepSearchMode();
         }
-
         private void InitNotifyIcon()
         {
             try
