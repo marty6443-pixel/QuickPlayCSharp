@@ -1993,23 +1993,26 @@ namespace QuickPlayCSharp.UI
                             var cellContent = RomDataGrid.Columns[0].GetCellContent(row);
                             if (cellContent != null && cellContent.Parent is DataGridCell cell)
                             {
-                                // 1. 設定目前活動儲存格
+                                // 1. 先設定目前活動的單元格，讓 DataGrid 知道游標在哪裡
                                 var currentCellInfo = new System.Windows.Controls.DataGridCellInfo(cell);
                                 RomDataGrid.CurrentCell = currentCellInfo;
 
-                                // 2. 砸入鍵盤焦點
-                                cell.Focus();
-
-                                // 3. 💥【選取矩陣實體定錨黑魔法】：
-                                // 不要用滑鼠事件去騙它了，我們直接利用 DataGrid 原生的 SelectedCells 集合，
-                                // 強制把這一個儲存格直接「灌進」多選矩陣的起點中！
-                                // 這樣微軟多選引擎的 SelectionInfo 就會被迫承認這一行就是多選的合法 Anchor！
+                                // 2. 💥【反射強制多選定錨黑魔法】：直接戳破微軟底層防線
+                                // 強行把 DataGridSelectionAnchorRowHeader 的定錨點釘死在當前的 row 實體上！
                                 try
                                 {
-                                    RomDataGrid.SelectedCells.Clear();
-                                    RomDataGrid.SelectedCells.Add(currentCellInfo);
+                                    var anchorProperty = typeof(System.Windows.Controls.DataGrid)
+                                        .GetProperty("AnchorRowHeader", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+                                    if (anchorProperty != null)
+                                    {
+                                        anchorProperty.SetValue(RomDataGrid, row);
+                                    }
                                 }
-                                catch { /* 容錯兜底 */ }
+                                catch { /* 容錯兜底，不影響正常對焦 */ }
+
+                                // 3. 砸入核心焦點
+                                cell.Focus();
                             }
                         }
                     }
@@ -2020,7 +2023,6 @@ namespace QuickPlayCSharp.UI
                 }, System.Windows.Threading.DispatcherPriority.Background);
             }
         }
-
         private T? GetDescendantByType<T>(Visual element) where T : Visual
         {
             if (element == null) return null;
