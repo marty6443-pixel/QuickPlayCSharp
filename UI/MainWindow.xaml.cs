@@ -2175,10 +2175,11 @@ namespace QuickPlayCSharp.UI
                 {
                     string baseArgs = emu.BaseArguments;
 
-                    if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%"))
+                    if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%") || baseArgs.Contains("%ROMNAME%"))
                     {
                         arguments = baseArgs
                             .Replace("%ROMNOEXT%", $"\"{romNoExtPath}\"")
+                            .Replace("%ROMNAME%", $"\"{pureRomName}\"")
                             .Replace("%ROM%", $"\"{fullRomPath}\"");
                     }
                     else
@@ -2191,6 +2192,8 @@ namespace QuickPlayCSharp.UI
                 {
                     arguments = $"\"{fullRomPath}\"";
                 }
+
+                //TxtStatus.Text = $"Test:{arguments}...";
 
                 if (!string.IsNullOrWhiteSpace(rom.Parameters))
                 {
@@ -3709,6 +3712,20 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
+            }
+        }
+        // 1. 攔截 Enter 鍵，強制彈出選單取代原本的直接搜尋
+        private void TxtSearchKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                // 確保關鍵字不為空
+                if (string.IsNullOrWhiteSpace(TxtSearchKey.Text)) return;
+
+                // 觸發顯示選單 (呼叫原有的 BtnSearchRom_Click)
+                BtnSearchRom_Click(BtnSearch, new System.Windows.RoutedEventArgs());
+
+                e.Handled = true; // 阻止預設搜尋行為
             }
         }
     }
