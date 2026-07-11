@@ -56,6 +56,15 @@ namespace QuickPlayCSharp.UI
         // 🌟【新增】全域排序鎖定器
         private string _activeSortPropertyName = "SortWeight"; // 預設權重排序
         private System.ComponentModel.ListSortDirection _activeSortDirection = System.ComponentModel.ListSortDirection.Ascending;
+        /// <summary>
+        /// 協助向上查找視覺樹，找到指定型別的父容器
+        /// </summary>
+        private T? FindVisualParent<T>(DependencyObject? obj) where T : DependencyObject
+        {
+            while (obj != null && !(obj is T))
+                obj = System.Windows.Media.VisualTreeHelper.GetParent(obj);
+            return obj as T;
+        }
         public class CustomPlatformConfig
         {
             public string Category { get; set; } = string.Empty;     // 四大大類之一
@@ -1949,77 +1958,12 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
 
-            GameRom? foundRom = null;
-            int targetIndex = -1;
-            int index = 0;
+            var foundRom = _allScannedRoms.FirstOrDefault(r => r.RomPath == targetRomPath);
+            if (foundRom == null) return;
 
-            foreach (var item in RomDataGrid.ItemsSource)
-            {
-                if (item is GameRom rom && rom.RomPath == targetRomPath)
-                {
-                    foundRom = rom;
-                    targetIndex = index;
-                    break;
-                }
-                index++;
-            }
-
-            if (foundRom != null && targetIndex != -1)
-            {
-                RomDataGrid.SelectedItem = foundRom;
-
-                var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
-                if (scrollViewer != null)
-                {
-                    scrollViewer.ScrollToVerticalOffset(targetIndex);
-                }
-                else
-                {
-                    RomDataGrid.ScrollIntoView(foundRom);
-                }
-
-                await this.Dispatcher.InvokeAsync(() =>
-                {
-                    DataGridRow? row = RomDataGrid.ItemContainerGenerator.ContainerFromItem(foundRom) as DataGridRow;
-
-                    if (row != null)
-                    {
-                        row.Focus();
-
-                        if (RomDataGrid.Columns.Count > 0)
-                        {
-                            var cellContent = RomDataGrid.Columns[0].GetCellContent(row);
-                            if (cellContent != null && cellContent.Parent is DataGridCell cell)
-                            {
-                                // 1. 先設定目前活動的單元格，讓 DataGrid 知道游標在哪裡
-                                var currentCellInfo = new System.Windows.Controls.DataGridCellInfo(cell);
-                                RomDataGrid.CurrentCell = currentCellInfo;
-
-                                // 2. 💥【反射強制多選定錨黑魔法】：直接戳破微軟底層防線
-                                // 強行把 DataGridSelectionAnchorRowHeader 的定錨點釘死在當前的 row 實體上！
-                                try
-                                {
-                                    var anchorProperty = typeof(System.Windows.Controls.DataGrid)
-                                        .GetProperty("AnchorRowHeader", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-
-                                    if (anchorProperty != null)
-                                    {
-                                        anchorProperty.SetValue(RomDataGrid, row);
-                                    }
-                                }
-                                catch { /* 容錯兜底，不影響正常對焦 */ }
-
-                                // 3. 砸入核心焦點
-                                cell.Focus();
-                            }
-                        }
-                    }
-                    else
-                    {
-                        RomDataGrid.Focus();
-                    }
-                }, System.Windows.Threading.DispatcherPriority.Background);
-            }
+            // 單純做好選取與滾動，不要觸發任何多選定錨的魔法，交給 PreviewMouseDown 去處理 Shift
+            RomDataGrid.SelectedItem = foundRom;
+            RomDataGrid.ScrollIntoView(foundRom);
         }
         private T? GetDescendantByType<T>(Visual element) where T : Visual
         {
@@ -3730,6 +3674,40 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     col.SortDirection = null; // 清除其他欄位的箭頭
+                }
+            }
+        }
+        private void RomDataGrid_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // 只在 Shift 被按下時接管
+            if (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.LeftShift) ||
+                System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.RightShift))
+            {
+                // 查找點擊到的行
+                var row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
+                if (row != null && RomDataGrid.SelectedItem is GameRom startRom)
+                {
+                    var endRom = row.Item as GameRom;
+                    if (endRom != null)
+                    {
+                        int startIndex = RomDataGrid.Items.IndexOf(startRom);
+                        int endIndex = RomDataGrid.Items.IndexOf(endRom);
+
+                        if (startIndex != -1 && endIndex != -1)
+                        {
+                            // 執行範圍選取
+                            RomDataGrid.SelectedItems.Clear();
+                            int min = Math.Min(startIndex, endIndex);
+                            int max = Math.Max(startIndex, endIndex);
+
+                            for (int i = min; i <= max; i++)
+                            {
+                                RomDataGrid.SelectedItems.Add(RomDataGrid.Items[i]);
+                            }
+
+                            e.Handled = true; // 告訴 WPF 這件事我處理了，不需要你的預設引擎介入
+                        }
+                    }
                 }
             }
         }
