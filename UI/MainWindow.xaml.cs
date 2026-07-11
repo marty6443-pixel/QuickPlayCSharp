@@ -3614,22 +3614,74 @@ namespace QuickPlayCSharp.UI
             }
             return null;
         }
+        /// <summary>
+        /// 🎯 全專案中央控制器：在執行完任何按鈕或右鍵動作後呼叫，用來完美維持當前的搜尋/編輯視野
+        /// </summary>
         private void RefreshListKeepSearchMode()
         {
+            // 🌟【鋼鐵防線】：在 ItemsSource 即將被洗牌前，先抓出目前大庫中預計留在畫面上的「第一行」
+            GameRom? topItem = null;
+            if (RomDataGrid != null && RomDataGrid.Items.Count > 0)
+            {
+                topItem = RomDataGrid.Items[0] as GameRom;
+            }
+
+            // 1. 執行原有的分流資料清洗與繫結
             if (_isSearching)
             {
+                // 如果目前是搜尋模式，帶著原本的關鍵字與維度再跑一次過濾
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
             }
             else
             {
+                // 🎯【破案點】：如果原本就不是搜尋模式，走標準平台清單載入邏輯（也會引發 ItemsSource 洗牌）
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
             }
 
             if (RomDataGrid != null)
             {
+                // 根據我們全域的 _isEditingMode 狀態，強行在刷新後灌回 IsReadOnly 指令
                 RomDataGrid.IsReadOnly = !_isEditingMode;
+
+                // ====================================================================
+                // 🚀【長官級佈局鎖定置頂防線】：不管是搜尋還是普通分流，只要經由中央刷新，
+                // 一律等 WPF 骨肉全部生成、準備渲染的最後一微秒，強制將滾動條 Snap 回最頂端！
+                // ====================================================================
+                EventHandler? layoutHandler = null;
+                layoutHandler = async (s, args) =>
+                {
+                    // 💥 務必第一時間解開訂閱，防止平時使用者手動滾動滑鼠時重複觸發
+                    RomDataGrid.LayoutUpdated -= layoutHandler;
+
+                    // A. 抓出最新渲染出來的第一行物件（如果原本有抓到新群組老大或首行，優先用它）
+                    var firstItem = (RomDataGrid.Items.Count > 0 ? RomDataGrid.Items[0] : topItem) as GameRom;
+
+                    if (firstItem != null && !string.IsNullOrEmpty(firstItem.RomPath))
+                    {
+                        // B. 物理將資料層強制選中第一行
+                        RomDataGrid.SelectedItem = firstItem;
+
+                        // C. 💥【重心咬死】：直接把滾動條的垂直像素坐標強行扯回 0（絕對最頂端）！
+                        var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+                        if (scrollViewer != null)
+                        {
+                            scrollViewer.ScrollToVerticalOffset(0);
+                        }
+                        else
+                        {
+                            RomDataGrid.ScrollIntoView(firstItem);
+                        }
+
+                        // D. 呼叫你滿血加固的「選取矩陣實體定錨版」方法，注入核心鍵盤焦點與多選 Anchor！
+                        await FocusAndScrollToRom(firstItem.RomPath);
+                    }
+                };
+
+                // 正式掛載這道中央佈局置頂神盾
+                RomDataGrid.LayoutUpdated += layoutHandler;
             }
+
             // ====================================================================
             // 🎯【兩全其美終極補刀】：在刷新完 DataGrid 的最後一微秒，發動安全版樹狀圖重算！
             // ====================================================================
