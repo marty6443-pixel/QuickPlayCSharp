@@ -575,7 +575,104 @@ namespace QuickPlayCSharp.UI
 
         private void UpdatePlatformTreeView()
         {
-            // 💡 防止初始化或重刷時閃爍，先備份當前選取的節點 Tag
+            // ====================================================================
+            // 🔒【兩全其美鋼鐵防線】：如果正處於關鍵字搜尋模式，絕對禁止 Items.Clear()！
+            // 我們改用遍歷目前現有的節點結構，就地刷洗數量文字，完美防禦 WPF 重置焦點的 Bug。
+            // ====================================================================
+            if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
+            {
+                // 1. 在背景光速重算最健康的真實大庫資料（對齊你下方的計算邏輯）
+                int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
+                int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
+
+                // 2. 開始穿透目前畫面上的樹狀結構進行局部翻轉
+                foreach (var rootItem in PlatformTreeView.Items)
+                {
+                    if (rootItem is TreeViewItem rootNode && rootNode.Tag != null)
+                    {
+                        string tagStr = rootNode.Tag.ToString()!;
+
+                        // 🎯 A. 翻轉「我的最愛」數量文字
+                        if (tagStr == "FAVORITE_GAMES" && rootNode.Header is StackPanel favStack)
+                        {
+                            var textBlock = favStack.Children.OfType<TextBlock>().FirstOrDefault();
+                            if (textBlock != null) textBlock.Text = $"我的最愛 ({favoriteCount})";
+                        }
+                        // 🎯 B. 翻轉「全部遊戲」數量文字
+                        else if (tagStr == "ALL_GAMES" && rootNode.Header is StackPanel allStack)
+                        {
+                            var textBlock = allStack.Children.OfType<TextBlock>().FirstOrDefault();
+                            if (textBlock != null) textBlock.Text = $"全部遊戲 ({allGamesCount})";
+                        }
+                        // 🎯 C. 翻轉「四大分類」與其底下的「子平台」數量文字
+                        else if (tagStr.StartsWith("CAT_"))
+                        {
+                            string catName = tagStr.Replace("CAT_", "");
+                            var platsInCat = _customPlatforms.FindAll(p => p.Category == catName);
+                            var platNamesInCat = platsInCat.Select(p => p.PlatformName).ToList();
+                            int catGameCount = _allScannedRoms.FindAll(rom =>
+                                platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && !rom.IsGroupChild).Count;
+
+                            if (rootNode.Header is StackPanel catStack)
+                            {
+                                var textBlock = catStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                if (textBlock != null) textBlock.Text = $"{catName} ({catGameCount})";
+                            }
+
+                            // 深入子平台節點直接刷洗
+                            foreach (var subItem in rootNode.Items)
+                            {
+                                if (subItem is TreeViewItem platNode && platNode.Tag != null && platNode.Tag.ToString()!.StartsWith("PLAT_"))
+                                {
+                                    string platName = platNode.Tag.ToString()!.Replace("PLAT_", "");
+                                    int platGameCount = _allScannedRoms.FindAll(r =>
+                                        r.Platform.Equals(platName, StringComparison.OrdinalIgnoreCase) && !r.IsGroupChild).Count;
+
+                                    if (platNode.Header is StackPanel platStack)
+                                    {
+                                        var textBlock = platStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                        if (textBlock != null) textBlock.Text = $"{platName} ({platGameCount})";
+                                    }
+                                }
+                            }
+                        }
+                        // 🎯 D. 翻轉「經典系列」與「子系列」數量文字
+                        else if (tagStr == "MAIN_SERIES")
+                        {
+                            int totalSeriesGamesCount = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
+                            if (rootNode.Header is StackPanel mainSeriesStack)
+                            {
+                                var textBlock = mainSeriesStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                if (textBlock != null) textBlock.Text = $"經典系列 ({totalSeriesGamesCount})";
+                            }
+
+                            foreach (var subItem in rootNode.Items)
+                            {
+                                if (subItem is TreeViewItem seriesNode && seriesNode.Tag != null && seriesNode.Tag.ToString()!.StartsWith("SERIES_"))
+                                {
+                                    string seriesName = seriesNode.Tag.ToString()!.Replace("SERIES_", "");
+                                    int seriesGameCount = _allScannedRoms.Count(r =>
+                                        !string.IsNullOrEmpty(r.Series) &&
+                                        r.Series.Equals(seriesName, StringComparison.OrdinalIgnoreCase) &&
+                                        !r.IsGroupChild);
+
+                                    if (seriesNode.Header is StackPanel seriesStack)
+                                    {
+                                        var textBlock = seriesStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                        if (textBlock != null) textBlock.Text = $"{seriesName} ({seriesGameCount})";
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return; // 💥 核心防禦成功！就地打道回府，絕不碰觸下方的 Items.Clear()！
+            }
+
+            // ====================================================================
+            // ⬇️ 以下是你原本完好無損的普通重繪舊邏輯（在非搜尋模式下，允許 Clear 重新建置）
+            // ====================================================================
             string? savedSelectedTag = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
 
             PlatformTreeView.Items.Clear();
@@ -583,15 +680,15 @@ namespace QuickPlayCSharp.UI
             // ==========================================================
             // 🌟 1. 建立「我的最愛」節點
             // ==========================================================
-            int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
-            var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({favoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
+            int normalFavoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
+            var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({normalFavoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
             PlatformTreeView.Items.Add(favoriteNode);
 
             // ==========================================================
             // 🌟 2. 建立「全部遊戲」節點
             // ==========================================================
-            int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
-            var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({allGamesCount})", "ALL_GAMES", "UI/icons/All.ico");
+            int normalAllGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
+            var allGamesNode = CreateIconicTreeViewItem($"全部遊戲 ({normalAllGamesCount})", "ALL_GAMES", "UI/icons/All.ico");
             PlatformTreeView.Items.Add(allGamesNode);
 
             // ==========================================================
@@ -619,7 +716,6 @@ namespace QuickPlayCSharp.UI
                 var catNode = CreateIconicTreeViewItem($"{cat} ({catGameCount})", $"CAT_{cat}", catIcon);
                 catNode.IsExpanded = true;
 
-                // 🎯【子母排序防線】：使用 OrderBy 強迫子平台依照 PlatformName 進行 A~Z 排序！
                 foreach (var plat in platsInCat.OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase))
                 {
                     int platGameCount = _allScannedRoms.FindAll(r =>
@@ -628,15 +724,7 @@ namespace QuickPlayCSharp.UI
                     string iconName = string.IsNullOrWhiteSpace(plat.PlatformIcon) ? "series.ico" : Path.GetFileName(plat.PlatformIcon);
                     string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", iconName);
 
-                    string platIconPath;
-                    if (File.Exists(localDiskPath))
-                    {
-                        platIconPath = new Uri(localDiskPath).AbsoluteUri;
-                    }
-                    else
-                    {
-                        platIconPath = "UI/icons/series.ico";
-                    }
+                    string platIconPath = File.Exists(localDiskPath) ? new Uri(localDiskPath).AbsoluteUri : "UI/icons/series.ico";
 
                     var platNode = CreateIconicTreeViewItem($"{plat.PlatformName} ({platGameCount})", $"PLAT_{plat.PlatformName}", platIconPath);
                     catNode.Items.Add(platNode);
@@ -648,11 +736,10 @@ namespace QuickPlayCSharp.UI
             // ==========================================================
             // 🌟 4. 建立「經典系列」常駐大目錄 (升級：子系列 A~Z 排序)
             // ==========================================================
-            int totalSeriesGamesCount = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
-            var mainSeriesNode = CreateIconicTreeViewItem($"經典系列 ({totalSeriesGamesCount})", "MAIN_SERIES", "UI/icons/series.ico");
+            int totalSeriesGamesCountNormal = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
+            var mainSeriesNode = CreateIconicTreeViewItem($"經典系列 ({totalSeriesGamesCountNormal})", "MAIN_SERIES", "UI/icons/series.ico");
             mainSeriesNode.IsExpanded = true;
 
-            // 🎯【子母排序防線】：使用 OrderBy 強迫子系列依照 SeriesName 進行 A~Z 排序！
             foreach (var series in _customSeries.OrderBy(s => s.SeriesName, StringComparer.OrdinalIgnoreCase))
             {
                 int seriesGameCount = _allScannedRoms.Count(r =>
@@ -676,7 +763,6 @@ namespace QuickPlayCSharp.UI
                 RestoreTreeViewSelectionByTag(PlatformTreeView.Items, savedSelectedTag);
             }
         }
-
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
         {
             var item = new TreeViewItem { Tag = tagValue };
@@ -3460,6 +3546,10 @@ namespace QuickPlayCSharp.UI
             {
                 RomDataGrid.IsReadOnly = !_isEditingMode;
             }
+            // ====================================================================
+            // 🎯【兩全其美終極補刀】：在刷新完 DataGrid 的最後一微秒，發動安全版樹狀圖重算！
+            // ====================================================================
+            UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
         {
