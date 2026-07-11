@@ -1993,7 +1993,23 @@ namespace QuickPlayCSharp.UI
                             var cellContent = RomDataGrid.Columns[0].GetCellContent(row);
                             if (cellContent != null && cellContent.Parent is DataGridCell cell)
                             {
+                                // 1. 設定目前活動儲存格
+                                var currentCellInfo = new System.Windows.Controls.DataGridCellInfo(cell);
+                                RomDataGrid.CurrentCell = currentCellInfo;
+
+                                // 2. 砸入鍵盤焦點
                                 cell.Focus();
+
+                                // 3. 💥【選取矩陣實體定錨黑魔法】：
+                                // 不要用滑鼠事件去騙它了，我們直接利用 DataGrid 原生的 SelectedCells 集合，
+                                // 強制把這一個儲存格直接「灌進」多選矩陣的起點中！
+                                // 這樣微軟多選引擎的 SelectionInfo 就會被迫承認這一行就是多選的合法 Anchor！
+                                try
+                                {
+                                    RomDataGrid.SelectedCells.Clear();
+                                    RomDataGrid.SelectedCells.Add(currentCellInfo);
+                                }
+                                catch { /* 容錯兜底 */ }
                             }
                         }
                     }
@@ -2530,6 +2546,15 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
                 UpdatePlatformTreeView();
+
+                // ====================================================================
+                // 🚀【鋼鐵補刀對焦線】：既然群組建立成功了，我們立刻主動呼叫對焦定位！
+                // 這樣微軟多選引擎就會瞬間在這個新誕生的群組老大頭上踩下最合法的多選 Anchor！
+                // ====================================================================
+                if (diag.GroupResult != null && !string.IsNullOrEmpty(diag.GroupResult.RomPath))
+                {
+                    await FocusAndScrollToRom(diag.GroupResult.RomPath);
+                }
             }
         }
 
@@ -2558,6 +2583,18 @@ namespace QuickPlayCSharp.UI
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
                     UpdatePlatformTreeView();
+
+                    // ====================================================================
+                    // 🚀【解散首行對焦線】：群組被打散後，我們撈出畫面上最新產生的首行遊戲，
+                    // 透過 FocusAndScrollToRom 把多選定錨腳印重新踩好，徹底粉碎多選失效魔魔咒！
+                    // ====================================================================
+                    if (RomDataGrid.Items.Count > 0 && RomDataGrid.Items[0] is GameRom firstRom)
+                    {
+                        if (!string.IsNullOrEmpty(firstRom.RomPath))
+                        {
+                            await FocusAndScrollToRom(firstRom.RomPath);
+                        }
+                    }
                 }
             }
         }
@@ -2992,6 +3029,27 @@ namespace QuickPlayCSharp.UI
             }
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
+
+            // ====================================================================
+            // 🚀【搜尋首行多選定錨線】：解決搜尋完畢後，首行無法直接按組合鍵多選的死角！
+            // ====================================================================
+            RomDataGrid.SelectedItem = null; // 先強制歸零，打斷 WPF 的無腦追蹤
+
+            if (RomDataGrid.Items.Count > 0)
+            {
+                var firstItem = RomDataGrid.Items[0] as GameRom;
+
+                if (firstItem != null && !string.IsNullOrEmpty(firstItem.RomPath))
+                {
+                    // 💥【核心修正】：拋棄舊版僅具備視覺捲動的 LayoutUpdated 補刀，
+                    // 直接在背景 Layout 預備就緒的第一微秒，調用你滿血加固的「選取矩陣實體定錨版」方法！
+                    // 這樣一來，搜尋完的當下，多選狀態機（SelectionInfo）就會在第一行踩下合法的 Anchor！
+                    Dispatcher.BeginInvoke(new Action(async () =>
+                    {
+                        await FocusAndScrollToRom(firstItem.RomPath);
+                    }), System.Windows.Threading.DispatcherPriority.Loaded);
+                }
+            }
         }
 
         // ====================================================================
