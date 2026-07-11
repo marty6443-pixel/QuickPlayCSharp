@@ -2766,6 +2766,7 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
 
                 TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
+                UpdatePlatformTreeView(); // 👈 請替換成你專案中實際負責重新載入 TreeView 的方法名稱
             }
         }
         // 🎯 點擊【取消群組】（加入強制存檔防線）
@@ -2804,6 +2805,7 @@ namespace QuickPlayCSharp.UI
                     RefreshListKeepSearchMode();
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
+                    UpdatePlatformTreeView(); // 👈 請替換成你專案中實際負責重新載入 TreeView 的方法名稱
                 }
             }
         }
