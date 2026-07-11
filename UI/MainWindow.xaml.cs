@@ -1097,8 +1097,26 @@ namespace QuickPlayCSharp.UI
                 .OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
+            // 🎯【全新智慧連動防線】：物理偵測左側樹狀圖目前選取了哪一個平台
+            string? autoSelectedPlatformName = null;
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            {
+                string nodeTag = selectedNode.Tag.ToString()!;
+                if (nodeTag.StartsWith("PLAT_"))
+                {
+                    // 精準剝離前綴，抓出純平台名稱 (例如: MSX, NES)
+                    autoSelectedPlatformName = nodeTag.Replace("PLAT_", "");
+                }
+            }
+
             SettingsWindow settingsWin = new SettingsWindow(sortedPlatforms);
             settingsWin.Owner = this;
+
+            // 🎯【密碼灌注】：如果左側此時正停留在某個具體平台，直接將名字藏在子視窗的 Tag 傳遞過去
+            if (!string.IsNullOrEmpty(autoSelectedPlatformName))
+            {
+                settingsWin.Tag = autoSelectedPlatformName;
+            }
 
             if (settingsWin.ShowDialog() == true)
             {
@@ -1127,7 +1145,6 @@ namespace QuickPlayCSharp.UI
             }
             RefreshListKeepSearchMode();
         }
-
         // ====================================================================
         // 💾【模組加固點 2】：新增平台與路徑存檔
         // ====================================================================

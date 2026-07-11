@@ -24,6 +24,27 @@ namespace QuickPlayCSharp.UI
             _allPlatforms = platforms;
             LoadPlatformComboBox();
 
+            // ====================================================================
+            // 🎯【智慧連動接收防線】：一開窗立刻解析從 MainWindow 傳來的平台密碼！
+            // ====================================================================
+            this.Loaded += (s, e) =>
+            {
+                if (this.Tag is string targetPlatformName && !string.IsNullOrEmpty(targetPlatformName))
+                {
+                    // 遍歷現有下拉選單的純字串項目
+                    for (int i = 0; i < CboPlatformSelect.Items.Count; i++)
+                    {
+                        var itemStr = CboPlatformSelect.Items[i]?.ToString();
+                        if (string.Equals(itemStr, targetPlatformName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            // 🚀 物理指針直接咬死！讓預設值與主視窗左側選取的平台 100% 保持一致
+                            CboPlatformSelect.SelectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+            };
+
             // 🌟 監聽視窗關閉事件：不論玩家點右下角關閉還是右上角的 X，只要有改過東西，就強制作戰同步
             this.Closing += SettingsWindow_Closing;
         }
@@ -78,6 +99,7 @@ namespace QuickPlayCSharp.UI
                 TxtEmuPath.Text = emu.ExecutablePath;
                 TxtEmuArgs.Text = emu.BaseArguments;
                 ChkMount.IsChecked = emu.MountDiscBeforeRun;
+                ChkUnmount.IsChecked = emu.UnmountDiscAfterExit;
                 ChkUnmount.IsChecked = emu.UnmountDiscAfterExit;
                 ChkJoy2Key.IsChecked = emu.LaunchJoy2Key;
                 // 🎯【全新加入】：自動化命令列文字框資料回填防線
@@ -194,7 +216,7 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.MountCommand = TxtMountCommand.Text.Trim();
             _selectedEmulator.UnmountCommand = TxtUnmountCommand.Text.Trim();
             _selectedEmulator.JoyToKeyCommand = TxtJoyToKeyCommand.Text.Trim();
-            
+
             // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
             _hasChanges = true; // 標記異動
 
