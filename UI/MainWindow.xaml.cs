@@ -51,11 +51,30 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Forms.NotifyIcon? _notifyIcon;
         // 🎯 記住當前是否處於搜尋模式，以及當時的搜尋條件
         private bool _isSearching = false;
-        private string _currentSearchCriteria = "";
         private string _currentSearchKeyword = "";
         // 🌟【新增】全域排序鎖定器
         private string _activeSortPropertyName = "SortWeight"; // 預設權重排序
         private System.ComponentModel.ListSortDirection _activeSortDirection = System.ComponentModel.ListSortDirection.Ascending;
+        // 在 MainWindow 類別中加入
+        private string _currentSearchCriteria = "RomName"; // 預設模式
+        private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
+
+        // 使用屬性確保它是唯讀且不為 Null
+        private System.Windows.Threading.DispatcherTimer SearchDebounceTimer =>
+            _searchDebounceTimer ??= CreateSearchTimer();
+
+        private System.Windows.Threading.DispatcherTimer CreateSearchTimer()
+        {
+            var timer = new System.Windows.Threading.DispatcherTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(200);
+            timer.Tick += (s, e) =>
+            {
+                _searchDebounceTimer?.Stop();
+                string keyword = TxtSearchKey.Text.Trim();
+                FilterRomList(_currentSearchCriteria, keyword);
+            };
+            return timer;
+        }
         /// <summary>
         /// 協助向上查找視覺樹，找到指定型別的父容器
         /// </summary>
@@ -2962,46 +2981,59 @@ namespace QuickPlayCSharp.UI
 
         private void BtnSearchRom_Click(object sender, RoutedEventArgs e)
         {
-            string keyword = TxtSearchKey.Text.Trim();
-
-            if (string.IsNullOrEmpty(keyword))
-            {
-                _isSearching = false;
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
-                TxtStatus.Text = "關鍵字已清空，已還原當前平台的完整遊戲清單。";
-                return;
-            }
-
+            // 移除阻擋空字串的 return 邏輯，讓選單無論如何都會彈出
             ContextMenu searchMenu = new ContextMenu();
 
             MenuItem mRomName = new MenuItem { Header = "以「遊戲名稱」搜尋" };
-            mRomName.Click += (s, ex) => FilterRomList("RomName", keyword);
+            mRomName.Click += (s, ex) => {
+                _currentSearchCriteria = "RomName";
+                UpdateSearchButtonLabel("RomName");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("RomName", TxtSearchKey.Text.Trim(), true);
+            };
             searchMenu.Items.Add(mRomName);
 
             MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
-            mName.Click += (s, ex) => FilterRomList("GameNameComposite", keyword);
+            mName.Click += (s, ex) => {
+                _currentSearchCriteria = "GameNameComposite";
+                UpdateSearchButtonLabel("GameNameComposite");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("GameNameComposite", TxtSearchKey.Text.Trim(), true);
+            };
             searchMenu.Items.Add(mName);
 
             MenuItem mCompany = new MenuItem { Header = "以「發行公司」搜尋" };
-            mCompany.Click += (s, ex) => FilterRomList("Company", keyword);
+            mCompany.Click += (s, ex) => {
+                _currentSearchCriteria = "Company";
+                UpdateSearchButtonLabel("Company");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("Company", TxtSearchKey.Text.Trim(), true);
+            };
             searchMenu.Items.Add(mCompany);
 
             MenuItem mYear = new MenuItem { Header = "以「發行年份」搜尋" };
-            mYear.Click += (s, ex) => FilterRomList("Year", keyword);
+            mYear.Click += (s, ex) => {
+                _currentSearchCriteria = "Year";
+                UpdateSearchButtonLabel("Year");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("Year", TxtSearchKey.Text.Trim(), true);
+            };
             searchMenu.Items.Add(mYear);
 
             MenuItem mType = new MenuItem { Header = "以「遊戲類型」搜尋" };
-            mType.Click += (s, ex) => FilterRomList("Type", keyword);
+            mType.Click += (s, ex) => {
+                _currentSearchCriteria = "Type";
+                UpdateSearchButtonLabel("Type");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("Type", TxtSearchKey.Text.Trim(), true);
+            };
             searchMenu.Items.Add(mType);
 
             searchMenu.PlacementTarget = sender as Button;
             searchMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             searchMenu.IsOpen = true;
         }
-
-        private void FilterRomList(string criteria, string keyword)
+        private void FilterRomList(string criteria, string keyword, bool transferFocus = false)
         {
             _isSearching = true;
             _currentSearchCriteria = criteria;
@@ -3115,15 +3147,16 @@ namespace QuickPlayCSharp.UI
 
             ApplySortVisualSync();
 
-            if (RomDataGrid.Items.Count > 0)
+            // 只有明確要求 transferFocus 時，才執行聚焦與選取邏輯
+            if (transferFocus && RomDataGrid.Items.Count > 0)
             {
                 var firstItem = RomDataGrid.Items[0];
                 RomDataGrid.SelectedItem = firstItem;
 
-                EventHandler layoutHandler = null!;
-                layoutHandler = (s, args) =>
+                // 移除原有的 LayoutUpdated 註冊，因為在即時搜尋中不需要它
+                // 只有 transferFocus 為 true 時才進行後續的聚焦動作
+                Dispatcher.BeginInvoke(new Action(async () =>
                 {
-                    RomDataGrid.LayoutUpdated -= layoutHandler;
                     RomDataGrid.ScrollIntoView(firstItem);
                     RomDataGrid.Focus();
 
@@ -3131,15 +3164,15 @@ namespace QuickPlayCSharp.UI
                     {
                         row.Focus();
                     }
-                };
 
-                RomDataGrid.LayoutUpdated += layoutHandler;
-
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    RomDataGrid.ScrollIntoView(firstItem);
-                    RomDataGrid.Focus();
+                    // 執行你原本的定錨加固
+                    await FocusAndScrollToRom(((GameRom)firstItem).RomPath);
                 }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+            else if (RomDataGrid.Items.Count > 0)
+            {
+                // 即時搜尋模式下：僅選取但不搶焦點
+                RomDataGrid.SelectedItem = RomDataGrid.Items[0];
             }
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
@@ -3158,10 +3191,14 @@ namespace QuickPlayCSharp.UI
                     // 💥【核心修正】：拋棄舊版僅具備視覺捲動的 LayoutUpdated 補刀，
                     // 直接在背景 Layout 預備就緒的第一微秒，調用你滿血加固的「選取矩陣實體定錨版」方法！
                     // 這樣一來，搜尋完的當下，多選狀態機（SelectionInfo）就會在第一行踩下合法的 Anchor！
-                    Dispatcher.BeginInvoke(new Action(async () =>
+                    // 只有在明確要求轉移焦點時 (例如按下 Enter)，才執行定錨與焦點轉移
+                    if (transferFocus)
                     {
-                        await FocusAndScrollToRom(firstItem.RomPath);
-                    }), System.Windows.Threading.DispatcherPriority.Loaded);
+                        Dispatcher.BeginInvoke(new Action(async () =>
+                        {
+                            await FocusAndScrollToRom(firstItem.RomPath);
+                        }), System.Windows.Threading.DispatcherPriority.Loaded);
+                    }
                 }
             }
         }
@@ -3796,12 +3833,23 @@ namespace QuickPlayCSharp.UI
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (BtnClearSearch != null)
+            string keyword = TxtSearchKey.Text.Trim();
+
+            if (string.IsNullOrEmpty(keyword))
             {
-                BtnClearSearch.Visibility = string.IsNullOrEmpty(TxtSearchKey.Text)
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
+                // 只有當 timer 已經被建立過才需要 stop
+                _searchDebounceTimer?.Stop();
+                _isSearching = false; // 💡 關鍵修正：告知系統搜尋模式已結束
+                RefreshListKeepSearchMode();
+                BtnClearSearch.Visibility = Visibility.Collapsed;
+                return;
             }
+
+            BtnClearSearch.Visibility = Visibility.Visible;
+
+            // 這裡存取 SearchDebounceTimer 屬性，第一次會自動呼叫 CreateSearchTimer()
+            SearchDebounceTimer.Stop();
+            SearchDebounceTimer.Start();
         }
 
         private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
@@ -3882,15 +3930,21 @@ namespace QuickPlayCSharp.UI
         // 1. 攔截 Enter 鍵，強制彈出選單取代原本的直接搜尋
         private void TxtSearchKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
+            // 當按下 Enter 時
             if (e.Key == System.Windows.Input.Key.Enter)
             {
-                // 確保關鍵字不為空
-                if (string.IsNullOrWhiteSpace(TxtSearchKey.Text)) return;
+                // 1. 停止防抖動計時器，避免還沒處理完就又觸發搜尋
+                _searchDebounceTimer?.Stop();
 
-                // 觸發顯示選單 (呼叫原有的 BtnSearchRom_Click)
-                BtnSearchRom_Click(BtnSearch, new System.Windows.RoutedEventArgs());
+                // 2. 取得當前關鍵字
+                string keyword = TxtSearchKey.Text.Trim();
 
-                e.Handled = true; // 阻止預設搜尋行為
+                // 3. 直接呼叫 FilterRomList 並傳入 transferFocus = true
+                // 這樣既會篩選，也會把焦點轉移給 DataGrid，且不會彈出任何選單
+                FilterRomList(_currentSearchCriteria, keyword, true);
+
+                // 4. 阻止預設行為 (例如 TextBox 換行)
+                e.Handled = true;
             }
         }
         private bool ValidateEmulatorLaunch(Emulator emu)
@@ -3919,6 +3973,47 @@ namespace QuickPlayCSharp.UI
             }
 
             return true;
+        }
+        private void InitializeSearchTimer()
+        {
+            _searchDebounceTimer = new System.Windows.Threading.DispatcherTimer();
+            _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(200); // 延遲 200ms 觸發
+            _searchDebounceTimer.Tick += (s, e) =>
+            {
+                _searchDebounceTimer.Stop();
+                string keyword = TxtSearchKey.Text.Trim();
+                FilterRomList(_currentSearchCriteria, keyword);
+            };
+        }
+        // 在 FilterRomList 方法開頭加入
+        private void UpdateSearchButtonLabel(string criteria)
+        {
+            string label = criteria switch
+            {
+                "RomName" => "🔍 遊戲名稱",
+                "GameNameComposite" => "🔍 綜合搜尋",
+                "Company" => "🔍 發行公司",
+                "Year" => "🔍 發行年份",
+                "Type" => "🔍 遊戲類型",
+                _ => "🔍 搜尋"
+            };
+            BtnSearch.Content = $" {label} ";
+        }
+        private void TxtSearchKey_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                // 停止計時器避免重複觸發
+                _searchDebounceTimer?.Stop();
+
+                string keyword = TxtSearchKey.Text.Trim();
+
+                // 傳入 true，告訴 FilterRomList：我打完字了，請幫我把焦點送去 DataGrid 第一行！
+                FilterRomList(_currentSearchCriteria, keyword, true);
+
+                // 防止這聲「咚」的錯誤音效
+                e.Handled = true;
+            }
         }
     }
 }
