@@ -284,7 +284,12 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" Header="執行模擬器" SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" DisplayMemberPath="EmulatorName" Width="140">
+                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" 
+                        Header="執行模擬器" 
+                        SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
+                        DisplayMemberPath="EmulatorName" 
+                        SortMemberPath="Emulator.EmulatorName" 
+                        Width="140">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>

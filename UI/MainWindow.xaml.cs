@@ -245,6 +245,15 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.Emulator != null && !string.IsNullOrEmpty(rom.Emulator.EmulatorName))
+                    {
+                        // 嘗試從全域配置中找回正確的模擬器物件實體
+                        var matched = allGlobalEmulators.FirstOrDefault(e => e.EmulatorName == rom.Emulator.EmulatorName);
+                        if (matched != null) rom.Emulator = matched;
+                    }
+                }
                 // 🔥 灌入選單！讓它開機就擁有完整的資料源
                 RomEmulatorComboBoxColumn.ItemsSource = allGlobalEmulators;
 
@@ -965,15 +974,26 @@ namespace QuickPlayCSharp.UI
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+
+                // 1. 清除舊排序
                 view.SortDescriptions.Clear();
 
-                // 🌟 這裡使用我們鎖定的全域變數來排序
-                view.SortDescriptions.Add(new System.ComponentModel.SortDescription(
-                    _activeSortPropertyName,
-                    _activeSortDirection
-                ));
+                // 2. 決定排序路徑：若是 "Emulator" 欄位，強制改排 "Emulator.EmulatorName" 字串
+                string sortPath = (_activeSortPropertyName == "Emulator") ? "Emulator.EmulatorName" : _activeSortPropertyName;
 
-                view.Refresh();
+                if (!string.IsNullOrEmpty(sortPath))
+                {
+                    try
+                    {
+                        // 使用基礎排序，不需要 CustomSort，字串可以直接排序
+                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(sortPath, _activeSortDirection));
+                        view.Refresh();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"排序失敗: {ex.Message}");
+                    }
+                }
             }), System.Windows.Threading.DispatcherPriority.Render);
         }
 
