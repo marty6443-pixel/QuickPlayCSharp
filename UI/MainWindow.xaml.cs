@@ -4015,5 +4015,13 @@ namespace QuickPlayCSharp.UI
                 e.Handled = true;
             }
         }
+        private void BtnSelectAllSearch_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 強制讓搜尋框取得焦點
+            TxtSearchKey.Focus();
+
+            // 2. 執行全選，這會無視中間的空格或符號
+            TxtSearchKey.SelectAll();
+        }
     }
 }
