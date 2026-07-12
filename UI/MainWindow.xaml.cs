@@ -2308,46 +2308,57 @@ namespace QuickPlayCSharp.UI
             if (!emu.UseShortcutLaunch)
             {
                 if (initialProcess != null) await System.Threading.Tasks.Task.Run(() => initialProcess.WaitForExit());
-                return;
             }
-
-            TxtStatus.Text = "🔍 正在監控遊戲進程...";
-
-            // 1. 記錄啟動前的快照 (排除常見的啟動器)
-            var launcherExclusions = new HashSet<string> { "steam", "epicgameslauncher", "explorer" };
-            var beforeProcesses = System.Diagnostics.Process.GetProcesses()
-                .Select(p => p.ProcessName.ToLower())
-                .ToHashSet();
-
-            // 2. 給予遊戲啟動時間
-            await System.Threading.Tasks.Task.Delay(8000);
-
-            // 3. 找出啟動後產生的「新進程」
-            string targetProcessName = "";
-            var afterProcesses = System.Diagnostics.Process.GetProcesses();
-
-            foreach (var p in afterProcesses)
+            else
             {
-                string pName = p.ProcessName.ToLower();
-                if (!beforeProcesses.Contains(pName) && !launcherExclusions.Contains(pName))
+                TxtStatus.Text = "🔍 正在監控遊戲進程...";
+
+                // 1. 記錄啟動前的快照 (排除常見的啟動器)
+                var launcherExclusions = new HashSet<string> { "steam", "epicgameslauncher", "explorer" };
+                var beforeProcesses = System.Diagnostics.Process.GetProcesses()
+                    .Select(p => p.ProcessName.ToLower())
+                    .ToHashSet();
+
+                // 2. 給予遊戲啟動時間
+                await System.Threading.Tasks.Task.Delay(8000);
+
+                // 3. 找出啟動後產生的「新進程」
+                string targetProcessName = "";
+                var afterProcesses = System.Diagnostics.Process.GetProcesses();
+
+                foreach (var p in afterProcesses)
                 {
-                    targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
-                    break;
+                    string pName = p.ProcessName.ToLower();
+                    if (!beforeProcesses.Contains(pName) && !launcherExclusions.Contains(pName))
+                    {
+                        targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
+                        break;
+                    }
+                }
+
+                // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
+                if (string.IsNullOrEmpty(targetProcessName))
+                {
+                    targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
+                }
+
+                TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
+
+                // 5. 輪詢監控
+                while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
+                {
+                    await System.Threading.Tasks.Task.Delay(3000);
                 }
             }
-
-            // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
-            if (string.IsNullOrEmpty(targetProcessName))
+            // 遊戲進程消失，現在執行 JoyToKey 清理
+            if (emu.LaunchJoy2Key && !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
             {
-                targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
-            }
-
-            TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
-
-            // 5. 輪詢監控
-            while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
-            {
-                await System.Threading.Tasks.Task.Delay(3000);
+                var jtkProcesses = System.Diagnostics.Process.GetProcessesByName("JoyToKey");
+                foreach (var p in jtkProcesses)
+                {
+                    try { p.Kill(); await p.WaitForExitAsync(); } catch { }
+                }
+                TxtStatus.Text = "🎮 遊戲結束，JoyToKey 已卸載。";
             }
         }
 
