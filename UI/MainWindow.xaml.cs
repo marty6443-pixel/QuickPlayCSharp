@@ -1055,6 +1055,7 @@ namespace QuickPlayCSharp.UI
                 {
                     e.Handled = true;
 
+                    // 1. 檢查 ROM 本身是否存在 (外部檢查)
                     if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
                     {
                         TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
@@ -1068,6 +1069,7 @@ namespace QuickPlayCSharp.UI
                         {
                             QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
 
+                            // 取得預設模擬器邏輯
                             if (activeEmu == null)
                             {
                                 var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
@@ -1077,9 +1079,11 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
 
-                            if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                            // 2. 使用檢查哨驗證模擬器 (內部檢查)
+                            // 這包含了對捷徑模式與執行檔路徑的嚴謹校驗
+                            if (activeEmu == null || !ValidateEmulatorLaunch(activeEmu))
                             {
-                                MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                // 若失敗，ValidateEmulatorLaunch 內部已有警告訊息
                                 return;
                             }
 
@@ -1617,6 +1621,7 @@ namespace QuickPlayCSharp.UI
                 e.Handled = true;
                 return;
             }
+
             var dependencyObject = e.OriginalSource as DependencyObject;
             while (dependencyObject != null && !(dependencyObject is System.Windows.Controls.DataGridRow))
             {
@@ -1628,6 +1633,7 @@ namespace QuickPlayCSharp.UI
 
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
+                // 檢查 ROM 本身是否存在
                 if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
                 {
                     e.Handled = true;
@@ -1635,12 +1641,14 @@ namespace QuickPlayCSharp.UI
                     System.Media.SystemSounds.Hand.Play();
                     return;
                 }
+
                 Dispatcher.InvokeAsync(() =>
                 {
                     try
                     {
                         QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
 
+                        // 取得預設模擬器
                         if (activeEmu == null)
                         {
                             var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
@@ -1650,9 +1658,11 @@ namespace QuickPlayCSharp.UI
                             }
                         }
 
-                        if (activeEmu == null || string.IsNullOrWhiteSpace(activeEmu.ExecutablePath))
+                        // 🎯【防呆整合點】：使用新的 ValidateEmulatorLaunch 進行檢查
+                        // 此處會涵蓋：捷徑模式檢查、路徑有效性檢查
+                        if (activeEmu == null || !ValidateEmulatorLaunch(activeEmu))
                         {
-                            MessageBox.Show($"無法啟動！遊戲【{selectedRom.RomName}】尚未指派有效的執行模擬器或路徑。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            // 若 ValidateEmulatorLaunch 回傳 false，它內部已經處理過 MessageBox 了
                             return;
                         }
 
@@ -1666,7 +1676,6 @@ namespace QuickPlayCSharp.UI
                 }, System.Windows.Threading.DispatcherPriority.Background);
             }
         }
-
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
             if (!_isEditingMode)
@@ -2059,10 +2068,18 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 🎯 執行啟動的共用輔助函式
+            void LaunchSelectedEmulator(Emulator emu)
+            {
+                // 統一呼叫檢查哨，若未通過則直接返回
+                if (!ValidateEmulatorLaunch(emu)) return;
+
+                ExecuteRomWithEmulator(selectedRom, emu);
+            }
+
             if (platformConfig.Emulators.Count == 1)
             {
-                var singleEmu = platformConfig.Emulators[0];
-                ExecuteRomWithEmulator(selectedRom, singleEmu);
+                LaunchSelectedEmulator(platformConfig.Emulators[0]);
             }
             else
             {
@@ -2072,7 +2089,8 @@ namespace QuickPlayCSharp.UI
                     var currentEmu = emu;
                     MenuItem item = new MenuItem();
                     item.Header = $"▶ 使用 {currentEmu.EmulatorName} 執行";
-                    item.Click += (s, args) => { ExecuteRomWithEmulator(selectedRom, currentEmu); };
+                    // 這裡改用包裝好的 LaunchSelectedEmulator
+                    item.Click += (s, args) => { LaunchSelectedEmulator(currentEmu); };
                     emuMenu.Items.Add(item);
                 }
 
@@ -2104,10 +2122,17 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 取得預設模擬器
             var defaultEmu = platformConfig.Emulators[0];
+
+            // 🎯【檢查哨】：右鍵啟動同樣需要驗證模擬器有效性
+            if (!ValidateEmulatorLaunch(defaultEmu))
+            {
+                return; // 若路徑無效或捷徑缺失，直接終止啟動，並由檢查哨發出警告
+            }
+
             ExecuteRomWithEmulator(selectedRom, defaultEmu);
         }
-
         private async void ExecuteRomWithEmulator(GameRom rom, Emulator emu)
         {
             if (rom == null || emu == null) return;
@@ -2400,11 +2425,18 @@ namespace QuickPlayCSharp.UI
                                             System.Media.SystemSounds.Hand.Play();
                                             return;
                                         }
+                                        // 💡 注意：原本這裡有個冗餘的 ROM 檔案檢查，可以保留或視需要移除
+                                        // 我們將啟動邏輯改為呼叫檢查哨
                                         emuItem.Click += (subSender, subE) =>
                                         {
                                             if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
                                             {
-                                                ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                                                // 🎯【檢查哨】：右鍵動態選單啟動，同樣需通過驗證
+                                                // 注意：我們不需要額外檢查 ROMPath，因為上面已經有整體檢核了
+                                                if (ValidateEmulatorLaunch(selectedEmu))
+                                                {
+                                                    ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                                                }
                                             }
                                         };
 
@@ -3729,6 +3761,33 @@ namespace QuickPlayCSharp.UI
 
                 e.Handled = true; // 阻止預設搜尋行為
             }
+        }
+        private bool ValidateEmulatorLaunch(Emulator emu)
+        {
+            // 1. 基本空值防呆
+            if (emu == null)
+            {
+                MessageBox.Show("模擬器設定無效，無法啟動遊戲。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+
+            // 捷徑模式：此處不需要再檢查 ROM 路徑，只需確保路徑不為空即可
+            if (emu.UseShortcutLaunch) return true;
+
+            // 3. 一般模擬器模式檢查
+            if (string.IsNullOrWhiteSpace(emu.ExecutablePath))
+            {
+                MessageBox.Show("尚未設定模擬器執行檔路徑。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            if (!System.IO.File.Exists(emu.ExecutablePath))
+            {
+                MessageBox.Show($"找不到模擬器執行檔：\n{emu.ExecutablePath}\n請檢查路徑設定是否正確。", "找不到檔案", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
+
+            return true;
         }
     }
 }
