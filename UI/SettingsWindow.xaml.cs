@@ -106,6 +106,9 @@ namespace QuickPlayCSharp.UI
                 TxtMountCommand.Text = emu.MountCommand ?? string.Empty;
                 TxtUnmountCommand.Text = emu.UnmountCommand ?? string.Empty;
                 TxtJoyToKeyCommand.Text = emu.JoyToKeyCommand ?? string.Empty;
+                ChkUseShortcut.IsChecked = emu.UseShortcutLaunch; // 讀取狀態
+                // 🚨【關鍵】：手動觸發一次狀態更新，確保 UI 狀態與資料同步
+                ChkUseShortcut_Changed(ChkUseShortcut, new RoutedEventArgs());
             }
             else
             {
@@ -216,7 +219,7 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.MountCommand = TxtMountCommand.Text.Trim();
             _selectedEmulator.UnmountCommand = TxtUnmountCommand.Text.Trim();
             _selectedEmulator.JoyToKeyCommand = TxtJoyToKeyCommand.Text.Trim();
-
+            _selectedEmulator.UseShortcutLaunch = ChkUseShortcut.IsChecked ?? false; // 儲存狀態
             // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
             _hasChanges = true; // 標記異動
 
@@ -261,6 +264,22 @@ namespace QuickPlayCSharp.UI
             TxtMountCommand.Text = string.Empty;
             TxtUnmountCommand.Text = string.Empty;
             TxtJoyToKeyCommand.Text = string.Empty;
+            ChkUseShortcut.IsChecked = false; // 清空時重置
+        }
+        private void ChkUseShortcut_Changed(object sender, RoutedEventArgs e)
+        {
+            // 根據勾選狀態，動態切換 UI 狀態
+            bool isShortcut = ChkUseShortcut.IsChecked ?? false;
+
+            // 當勾選時，停用這些欄位
+            TxtEmuPath.IsEnabled = !isShortcut;
+            BtnBrowse.IsEnabled = !isShortcut; // 需確認你在 XAML 中該按鈕有定義 x:Name="BtnBrowse"
+
+            // 2. 防呆機制：若勾選捷徑，強制清空執行檔路徑，避免舊資料干擾
+            if (isShortcut)
+            {
+                TxtEmuPath.Text = string.Empty;
+            }
         }
     }
 }

@@ -20,6 +20,7 @@ namespace QuickPlayCSharp.Models
         public string MountCommand { get; set; } = string.Empty;
         public string UnmountCommand { get; set; } = string.Empty;
         public string JoyToKeyCommand { get; set; } = string.Empty;
+        public bool UseShortcutLaunch { get; set; } = false; // 記錄是否使用捷徑模式
         // 建構函式
         public Emulator(string emulatorName, string executablePath, string baseArguments, string platform)
         {
@@ -28,6 +29,7 @@ namespace QuickPlayCSharp.Models
             ExecutablePath = executablePath;
             BaseArguments = baseArguments;
             Platform = platform;
+            UseShortcutLaunch = false;
         }
 
         // 方法：生成啟動命令
