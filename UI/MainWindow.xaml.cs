@@ -1233,11 +1233,21 @@ namespace QuickPlayCSharp.UI
                             {
                                 _customPlatforms.Remove(targetConfig);
 
+                                // 1. 🚨 【核心修正】：從全域遊戲清單中剔除該平台的殘留 ROM
+                                int removedCount = _allScannedRoms.RemoveAll(r =>
+                                    r.Platform.Equals(targetConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
+
+                                // 2. 💾 立即將更新後的 _allScannedRoms 寫回全域快取檔
+                                // 確保以後掃描時，不會因為這些殘留的 ROM 路徑而跳過
+                                await SaveRomCacheToDiskAsync();
+
+                                // 3. 清理平台專屬快取檔案 (你原本寫的)
                                 string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
                                 if (File.Exists(cacheFilePath))
                                 {
                                     File.Delete(cacheFilePath);
                                 }
+                                System.Diagnostics.Debug.WriteLine($"已刪除平台 {targetConfig.PlatformName}，並清理了 {removedCount} 筆殘留遊戲紀錄。");
                             }
                             else
                             {
@@ -1292,6 +1302,20 @@ namespace QuickPlayCSharp.UI
 
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
+            // --- 🚨 【排查點/修正點】：清理舊平台殘留的孤兒 ROM ---
+            // 檢查現有的平台清單名稱
+            var validPlatforms = _customPlatforms.Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // 移除那些平台名稱已經不存在於 _customPlatforms 中的 ROM
+            int removedCount = _allScannedRoms.RemoveAll(r => !validPlatforms.Contains(r.Platform));
+            if (removedCount > 0)
+            {
+                System.Diagnostics.Debug.WriteLine($"發現並移除了 {removedCount} 個殘留的孤兒 ROM。");
+                await SaveRomCacheToDiskAsync(); // 同步更新檔案
+            }
+            // ---------------------------------------------------
+
+
             var advancedScanWin = new AdvancedScanWindow(targetPlatformConfig);
             advancedScanWin.Owner = this;
 
