@@ -2192,59 +2192,40 @@ namespace QuickPlayCSharp.UI
                 }
 
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
+                this.Hide();
 
-                string emuPath = emu.ExecutablePath;
-                string arguments = "";
+                // 2. 核心啟動邏輯重構
+                System.Diagnostics.Process? gameProcess = null;
 
-                if (!string.IsNullOrWhiteSpace(emu.BaseArguments))
+                if (emu.UseShortcutLaunch)
                 {
-                    string baseArgs = emu.BaseArguments;
-
-                    if (baseArgs.Contains("%ROMNOEXT%") || baseArgs.Contains("%ROM%") || baseArgs.Contains("%ROMNAME%"))
+                    // 捷徑模式：使用 Shell 啟動
+                    var startInfo = new System.Diagnostics.ProcessStartInfo
                     {
-                        arguments = baseArgs
-                            .Replace("%ROMNOEXT%", romNoExtPath)
-                            .Replace("%ROM%", fullRomPath)
-                            .Replace("%ROMNAME%", pureRomName)
-                            .Replace("{rom_path}", fullRomPath)
-                            .Trim();
-                    }
-                    else
-                    {
-                        if (baseArgs.Length > 0 && !baseArgs.EndsWith(" ")) baseArgs += " ";
-                        arguments = $"{baseArgs}\"{fullRomPath}\"";
-                    }
+                        FileName = fullRomPath, // 直接啟動捷徑
+                        UseShellExecute = true,
+                        WorkingDirectory = System.IO.Path.GetDirectoryName(fullRomPath)
+                    };
+                    gameProcess = System.Diagnostics.Process.Start(startInfo);
                 }
                 else
                 {
-                    arguments = $"\"{fullRomPath}\"";
-                }
-
-                //TxtStatus.Text = $"Test:{arguments}...";
-
-                if (!string.IsNullOrWhiteSpace(rom.Parameters))
-                {
-                    string customParam = rom.Parameters.Trim();
-                    if (!arguments.EndsWith(" ")) arguments += " ";
-                    arguments += customParam;
-                }
-
-                var emuStartInfo = new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = emuPath,
-                    Arguments = arguments,
-                    UseShellExecute = emu.UseShellExecute ?? false,
-                    WorkingDirectory = System.IO.Path.GetDirectoryName(emuPath)
-                };
-
-                this.Hide();
-
-                using (var emuProcess = System.Diagnostics.Process.Start(emuStartInfo))
-                {
-                    if (emuProcess != null)
+                    // 原生模擬器模式：組裝參數
+                    string arguments = BuildEmulatorArguments(emu, rom, fullRomPath, romNoExtPath, pureRomName);
+                    var startInfo = new System.Diagnostics.ProcessStartInfo
                     {
-                        await System.Threading.Tasks.Task.Run(() => emuProcess.WaitForExit());
-                    }
+                        FileName = emu.ExecutablePath,
+                        Arguments = arguments,
+                        UseShellExecute = emu.UseShellExecute ?? false,
+                        WorkingDirectory = System.IO.Path.GetDirectoryName(emu.ExecutablePath)
+                    };
+                    gameProcess = System.Diagnostics.Process.Start(startInfo);
+                }
+
+                // 3. 監控邏輯：無論是哪種啟動方式，統一等待
+                if (gameProcess != null)
+                {
+                    await WaitForGameExit(gameProcess, emu, rom, fullRomPath);
                 }
 
                 this.Show();
@@ -2278,7 +2259,133 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+        // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
+        private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
+        {
+            if (!emu.UseShortcutLaunch)
+            {
+                if (initialProcess != null) await System.Threading.Tasks.Task.Run(() => initialProcess.WaitForExit());
+                return;
+            }
 
+            TxtStatus.Text = "🔍 正在監控遊戲進程...";
+
+            // 1. 記錄啟動前的快照 (排除常見的啟動器)
+            var launcherExclusions = new HashSet<string> { "steam", "epicgameslauncher", "explorer" };
+            var beforeProcesses = System.Diagnostics.Process.GetProcesses()
+                .Select(p => p.ProcessName.ToLower())
+                .ToHashSet();
+
+            // 2. 給予遊戲啟動時間
+            await System.Threading.Tasks.Task.Delay(8000);
+
+            // 3. 找出啟動後產生的「新進程」
+            string targetProcessName = "";
+            var afterProcesses = System.Diagnostics.Process.GetProcesses();
+
+            foreach (var p in afterProcesses)
+            {
+                string pName = p.ProcessName.ToLower();
+                if (!beforeProcesses.Contains(pName) && !launcherExclusions.Contains(pName))
+                {
+                    targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
+                    break;
+                }
+            }
+
+            // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
+            if (string.IsNullOrEmpty(targetProcessName))
+            {
+                targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
+            }
+
+            TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
+
+            // 5. 輪詢監控
+            while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
+            {
+                await System.Threading.Tasks.Task.Delay(3000);
+            }
+        }
+
+        // 輔助函式：解析捷徑真實目標
+        private string GetShortcutTarget(string shortcutPath)
+        {
+            // 如果是 .url 檔案 (Steam/Epic)，直接回傳檔名作為兜底
+            if (shortcutPath.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+                return System.IO.Path.GetFileNameWithoutExtension(shortcutPath);
+
+            // 如果是 .lnk，這裡執行你的解析路徑邏輯...
+            // (若不想用 COM，請使用先前提供的二進位 BinaryReader 解析法)
+            return shortcutPath;
+        }
+
+        private string GetSteamGameId(string urlFilePath)
+        {
+            // Steam 捷徑內容範例:
+            // [InternetShortcut]
+            // URL=steam://rungameid/1448440
+            try
+            {
+                var lines = System.IO.File.ReadAllLines(urlFilePath);
+                foreach (var line in lines)
+                {
+                    if (line.StartsWith("URL=steam://rungameid/"))
+                    {
+                        return line.Replace("URL=steam://rungameid/", "").Trim();
+                    }
+                }
+            }
+            catch { }
+            return string.Empty;
+        }
+
+        private string GetEpicGameId(string urlFilePath)
+        {
+            try
+            {
+                var lines = System.IO.File.ReadAllLines(urlFilePath);
+                foreach (var line in lines)
+                {
+                    // 解析格式：com.epicgames.launcher://apps/遊戲ID?action=launch...
+                    if (line.Contains("com.epicgames.launcher://apps/"))
+                    {
+                        string startPart = "com.epicgames.launcher://apps/";
+                        int startIndex = line.IndexOf(startPart) + startPart.Length;
+                        int endIndex = line.IndexOf("?", startIndex);
+                        if (endIndex == -1) endIndex = line.Length;
+
+                        return line.Substring(startIndex, endIndex - startIndex).Trim();
+                    }
+                }
+            }
+            catch { }
+            return string.Empty;
+        }
+
+        // 🎯 輔助：將參數組裝邏輯獨立出來，讓 ExecuteRomWithEmulator 更簡潔
+        private string BuildEmulatorArguments(Emulator emu, GameRom rom, string fullRomPath, string romNoExtPath, string pureRomName)
+        {
+            string args = "";
+            if (!string.IsNullOrWhiteSpace(emu.BaseArguments))
+            {
+                args = emu.BaseArguments
+                    .Replace("%ROMNOEXT%", romNoExtPath)
+                    .Replace("%ROM%", fullRomPath)
+                    .Replace("%ROMNAME%", pureRomName)
+                    .Replace("{rom_path}", fullRomPath);
+            }
+            else
+            {
+                args = $"\"{fullRomPath}\"";
+            }
+
+            if (!string.IsNullOrWhiteSpace(rom.Parameters))
+            {
+                args = $"{args.Trim()} {rom.Parameters.Trim()}";
+            }
+            return args;
+        }
         private void ExecuteCommandHidden(string fullCommand)
         {
             if (string.IsNullOrWhiteSpace(fullCommand)) return;
