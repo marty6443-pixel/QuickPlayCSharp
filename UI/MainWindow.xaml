@@ -1,7 +1,7 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Game Center - 復古遊戲管理前端"
+        Title="Game Power Center - 復古遊戲管理前端"
         Width="1280" Height="1024" WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
