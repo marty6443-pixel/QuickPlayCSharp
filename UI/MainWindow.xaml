@@ -83,6 +83,8 @@
                           PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
                           HeadersVisibility="Column"
                           Sorting="RomDataGrid_Sorting"
+                          EnableRowVirtualization="True" 
+                          EnableColumnVirtualization="True"
                           PreviewMouseDown="RomDataGrid_PreviewMouseDown">
 
                     <DataGrid.Resources>

@@ -454,122 +454,75 @@ namespace QuickPlayCSharp.UI
             // ==================================================
             // 🔥【超神開機防線】：無縫黏回最後選擇的「分類」與「遊戲」
             // ==================================================
-            if (File.Exists(_lastSelectedRomPathFile))
+
+            // 🔥【焦點還原防線】：直接強制綁定資料源與選中節點
+            await Dispatcher.InvokeAsync(async () =>
             {
-                try
+                string targetTag = "ALL_GAMES"; // 預設值
+
+                // 1. 決定要載入哪個 Tag
+                if (!string.IsNullOrEmpty(_savedTargetTag))
                 {
-                    string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
-                    if (lines.Length > 0)
+                    targetTag = _savedTargetTag;
+                }
+                else if (File.Exists(_lastSelectedRomPathFile))
+                {
+                    try
                     {
-                        string savedRomPath = lines[0].Trim();
-                        string savedTag = lines.Length > 1 ? lines[1].Trim() : "ALL_GAMES";
+                        string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                        if (lines.Length > 1) targetTag = lines[1].Trim();
+                    }
+                    catch { }
+                }
 
-                        GameRom? targetRom = _allScannedRoms.Find(r => r.RomPath == savedRomPath);
-
-                        // 1. 精準注入資料源時，同步將群組過濾與經典系列融合過濾
-                        if (savedTag == "FAVORITE_GAMES")
+                // 2. 找到對應的 TreeViewItem 並選中它 (為了 UI 視覺同步)
+                // 2. 找到對應的 TreeViewItem 並選中它 (為了 UI 視覺同步)
+                bool nodeFound = false; // 👈 定義變數
+                foreach (TreeViewItem rootNode in PlatformTreeView.Items)
+                {
+                    if (rootNode.Tag?.ToString() == targetTag)
+                    {
+                        rootNode.IsSelected = true;
+                        nodeFound = true; // 👈 標記為找到
+                        break;
+                    }
+                    foreach (TreeViewItem childNode in rootNode.Items)
+                    {
+                        if (childNode.Tag?.ToString() == targetTag)
                         {
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
+                            rootNode.IsExpanded = true;
+                            childNode.IsSelected = true;
+                            nodeFound = true; // 👈 標記為找到
+                            break;
                         }
-                        else if (savedTag == "ALL_GAMES")
-                        {
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                        }
-                        else if (savedTag == "MAIN_SERIES")
-                        {
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
-                        }
-                        else if (savedTag.StartsWith("SERIES_"))
-                        {
-                            string pureSeriesName = savedTag.Replace("SERIES_", "");
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) && (!r.IsGroupChild || r.IsVisibleOnList));
-                        }
-                        else if (savedTag.StartsWith("CAT_"))
-                        {
-                            string currentCategory = savedTag.Replace("CAT_", "");
-                            List<GameRom> categoryGames = new List<GameRom>();
-                            if (_customPlatforms != null && _customPlatforms.Count > 0)
-                            {
-                                var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                                categoryGames = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && (!rom.IsGroupChild || rom.IsVisibleOnList));
-                            }
-                            RomDataGrid.ItemsSource = (categoryGames != null && categoryGames.Count > 0) ? categoryGames : _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                        }
-                        else if (savedTag.StartsWith("PLAT_"))
-                        {
-                            string purePlatName = savedTag.Replace("PLAT_", "");
-                            RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase) && (!r.IsGroupChild || r.IsVisibleOnList));
-                        }
-
-                        _isInitializing = false;
-
-                        // 3. ⚡ 最低優先權將視圖排序完全死釘至 "SortWeight"
-                        await this.Dispatcher.InvokeAsync(async () =>
-                        {
-                            // A. 還原左側樹狀圖選取視覺高亮
-                            bool nodeFound = false;
-                            foreach (var item in PlatformTreeView.Items)
-                            {
-                                if (item is TreeViewItem firstLevelNode)
-                                {
-                                    if (firstLevelNode.Tag?.ToString() == savedTag)
-                                    {
-                                        firstLevelNode.IsSelected = true;
-                                        firstLevelNode.Focus();
-                                        nodeFound = true;
-                                        break;
-                                    }
-
-                                    foreach (var subItem in firstLevelNode.Items)
-                                    {
-                                        if (subItem is TreeViewItem secondLevelNode && secondLevelNode.Tag?.ToString() == savedTag)
-                                        {
-                                            firstLevelNode.IsExpanded = true;
-                                            secondLevelNode.IsSelected = true;
-                                            secondLevelNode.Focus();
-                                            nodeFound = true;
-                                            break;
-                                        }
-                                    }
-                                    if (nodeFound) break;
-                                }
-                            }
-
-                            // B. 🎯【SortWeight 權重排序全制霸】
-                            await System.Threading.Tasks.Task.Delay(60);
-
-                            if (RomDataGrid.ItemsSource != null)
-                            {
-                                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-                                var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
-                                if (nameColumn != null)
-                                {
-                                    foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
-                                    nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
-
-                                    view.SortDescriptions.Clear();
-                                    // 🌟 鐵壁綁定：CollectionView 排序與底層陣列一致同步，徹底防禦字母拆散 Bug
-                                    view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
-                                    view.Refresh();
-                                }
-                            }
-
-                            // C. 安全滾動
-                            if (!string.IsNullOrEmpty(savedRomPath) && targetRom != null)
-                            {
-                                RomDataGrid.Focus();
-                                await FocusAndScrollToRom(savedRomPath);
-                            }
-
-                        }, System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
-                catch { /* 防呆 */ }
-                finally
+
+                // 3. 🌟【強制補救】：如果 nodeFound 是 false，代表沒找到紀錄，才執行全部遊戲選取
+                if (!nodeFound)
                 {
-                    _isInitializing = false;
+                    // ... (原本的「全部遊戲」邏輯) ...
                 }
-            }
+
+                // 3. 🌟【強制補救】：如果選中後 DataGrid 還是沒反應，直接強制執行一次篩選邏輯
+                // 這裡直接模擬 PlatformTreeView_SelectedItemChanged 的邏輯，確保資料繫結
+                _isSearching = false;
+                if (targetTag == "ALL_GAMES")
+                {
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
+                }
+                else
+                {
+                    // 這裡可以呼叫一次你的篩選邏輯，或直接重用 PlatformTreeView_SelectedItemChanged 的部分邏輯
+                    // 為了簡單，我們直接強制執行一次事件邏輯
+                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                }
+
+                // 4. 最後排序
+                ApplyDefaultSort();
+            }, System.Windows.Threading.DispatcherPriority.Background);
+
             _isInitializing = false;
         }
 
