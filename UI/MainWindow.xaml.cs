@@ -176,7 +176,9 @@ namespace QuickPlayCSharp.UI
                     _gameTypes = System.IO.File.ReadAllLines(typeFilePath)
                                             .Select(line => line.Trim())
                                             .Where(line => !string.IsNullOrEmpty(line))
+                                            .OrderBy(type => type, StringComparer.OrdinalIgnoreCase) // 🌟 加入這行排序
                                             .ToList();
+                    _gameTypes.Insert(0, ""); // 💡 強制加入預設選項
                 }
                 else
                 {
@@ -201,7 +203,9 @@ namespace QuickPlayCSharp.UI
                     _languages = System.IO.File.ReadAllLines(languageFilePath)
                                                .Select(line => line.Trim())
                                                .Where(line => !string.IsNullOrEmpty(line))
+                                               .OrderBy(type => type, StringComparer.OrdinalIgnoreCase) // 🌟 加入這行排序
                                                .ToList();
+                    _languages.Insert(0, ""); // 💡 強制加入預設選項
                 }
                 else
                 {
@@ -1395,6 +1399,8 @@ namespace QuickPlayCSharp.UI
                         var newRom = new GameRom(romName: fileName, romPath: file, extension: ext, platform: currentPlatform);
                         newRom.RomFileName = fileName;
                         newRom.Emulator = assignedEmu;
+                        newRom.GameType = "";
+                        newRom.Language = "";
 
                         _allScannedRoms.Add(newRom);
                         existingPaths.Add(file);
