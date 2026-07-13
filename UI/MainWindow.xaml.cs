@@ -451,79 +451,76 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // ==================================================
-            // 🔥【超神開機防線】：無縫黏回最後選擇的「分類」與「遊戲」
-            // ==================================================
+            // -----------------------------------------------------------------
+            // 🔥【最終開機定錨區】：確保所有節點已建立，再進行最後的選取與初始化
+            // -----------------------------------------------------------------
 
-            // 🔥【焦點還原防線】：直接強制綁定資料源與選中節點
+            // 1. 決定最後要選哪一個 Tag
+            string targetTag = "ALL_GAMES"; // 預設值
+
+            if (!string.IsNullOrEmpty(_savedTargetTag))
+            {
+                targetTag = _savedTargetTag;
+            }
+            else if (File.Exists(_lastSelectedRomPathFile))
+            {
+                try
+                {
+                    string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                    if (lines.Length > 1) targetTag = lines[1].Trim();
+                }
+                catch { }
+            }
+
+            // 2. 先關閉初始化旗標，允許事件正常觸發
+            _isInitializing = false;
+
+            // 3. 使用 Dispatcher 確保在 UI 渲染完成後才進行選取，並同步對焦
             await Dispatcher.InvokeAsync(async () =>
             {
-                string targetTag = "ALL_GAMES"; // 預設值
+                bool found = false;
 
-                // 1. 決定要載入哪個 Tag
-                if (!string.IsNullOrEmpty(_savedTargetTag))
-                {
-                    targetTag = _savedTargetTag;
-                }
-                else if (File.Exists(_lastSelectedRomPathFile))
-                {
-                    try
-                    {
-                        string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
-                        if (lines.Length > 1) targetTag = lines[1].Trim();
-                    }
-                    catch { }
-                }
-
-                // 2. 找到對應的 TreeViewItem 並選中它 (為了 UI 視覺同步)
-                // 2. 找到對應的 TreeViewItem 並選中它 (為了 UI 視覺同步)
-                bool nodeFound = false; // 👈 定義變數
+                // 搜尋並選中節點
                 foreach (TreeViewItem rootNode in PlatformTreeView.Items)
                 {
-                    if (rootNode.Tag?.ToString() == targetTag)
-                    {
-                        rootNode.IsSelected = true;
-                        nodeFound = true; // 👈 標記為找到
-                        break;
-                    }
+                    if (rootNode.Tag?.ToString() == targetTag) { rootNode.IsSelected = true; found = true; break; }
                     foreach (TreeViewItem childNode in rootNode.Items)
                     {
-                        if (childNode.Tag?.ToString() == targetTag)
-                        {
-                            rootNode.IsExpanded = true;
-                            childNode.IsSelected = true;
-                            nodeFound = true; // 👈 標記為找到
-                            break;
-                        }
+                        if (childNode.Tag?.ToString() == targetTag) { rootNode.IsExpanded = true; childNode.IsSelected = true; found = true; break; }
                     }
+                    if (found) break;
                 }
 
-                // 3. 🌟【強制補救】：如果 nodeFound 是 false，代表沒找到紀錄，才執行全部遊戲選取
-                if (!nodeFound)
+                // 4. 如果沒找到，強制選中 ALL_GAMES 並手動觸發一次事件，保證 Grid 有資料
+                if (!found)
                 {
-                    // ... (原本的「全部遊戲」邏輯) ...
+                    var allNode = PlatformTreeView.Items.Cast<TreeViewItem>().FirstOrDefault(n => n.Tag?.ToString() == "ALL_GAMES");
+                    if (allNode != null) allNode.IsSelected = true;
                 }
 
-                // 3. 🌟【強制補救】：如果選中後 DataGrid 還是沒反應，直接強制執行一次篩選邏輯
-                // 這裡直接模擬 PlatformTreeView_SelectedItemChanged 的邏輯，確保資料繫結
-                _isSearching = false;
-                if (targetTag == "ALL_GAMES")
+                // 5. 【關鍵補丁】：如果選取後 Grid 還是空的，手動確保資料繫結
+                if (RomDataGrid.ItemsSource == null)
                 {
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                }
-                else
-                {
-                    // 這裡可以呼叫一次你的篩選邏輯，或直接重用 PlatformTreeView_SelectedItemChanged 的部分邏輯
-                    // 為了簡單，我們直接強制執行一次事件邏輯
                     var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                     PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
                 }
 
-                // 4. 最後排序
-                ApplyDefaultSort();
+                // 6. 若有紀錄路徑，最後執行一次對焦滾動
+                if (File.Exists(_lastSelectedRomPathFile))
+                {
+                    try
+                    {
+                        string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                        if (lines.Length > 0)
+                        {
+                            string savedPath = lines[0].Trim();
+                            await Task.Delay(150); // 給 DataGrid 一點點時間填入資料
+                            await FocusAndScrollToRom(savedPath);
+                        }
+                    }
+                    catch { }
+                }
             }, System.Windows.Threading.DispatcherPriority.Background);
-
-            _isInitializing = false;
         }
 
         // ⭕ 手動點擊「掃描 ROM」按鈕
@@ -920,6 +917,16 @@ namespace QuickPlayCSharp.UI
                     }
 
                     ApplyDefaultSort();
+                    // 🎯【強制補救】：選中節點後，確保遊戲列表的選取狀態與滾動定位能完成
+                    if (!string.IsNullOrEmpty(_focusedRomPath))
+                    {
+                        Dispatcher.BeginInvoke(new Action(async () =>
+                        {
+                            // 給 DataGrid 一點時間渲染 Items
+                            await Task.Delay(100);
+                            await FocusAndScrollToRom(_focusedRomPath);
+                        }), System.Windows.Threading.DispatcherPriority.Background);
+                    }
                 }
             }
         }
