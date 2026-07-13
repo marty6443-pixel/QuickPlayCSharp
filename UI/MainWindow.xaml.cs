@@ -2271,9 +2271,9 @@ namespace QuickPlayCSharp.UI
                     // 捷徑模式：使用 Shell 啟動
                     var startInfo = new System.Diagnostics.ProcessStartInfo
                     {
-                        FileName = fullRomPath, // 直接啟動捷徑
-                        UseShellExecute = true,
-                        WorkingDirectory = System.IO.Path.GetDirectoryName(fullRomPath)
+                        FileName = "explorer.exe",
+                        Arguments = $"\"{fullRomPath}\"", // 這裡 fullRomPath 就是 .lnk 檔案的路徑
+                        UseShellExecute = true
                     };
                     gameProcess = System.Diagnostics.Process.Start(startInfo);
                 }
@@ -2333,7 +2333,24 @@ namespace QuickPlayCSharp.UI
         {
             if (!emu.UseShortcutLaunch)
             {
-                if (initialProcess != null) await System.Threading.Tasks.Task.Run(() => initialProcess.WaitForExit());
+                // 1. 緩衝期：給予啟動器(Crh.exe)足夠的時間啟動主程式(Clx.exe)
+                TxtStatus.Text = "🔍 正在整備監控環境...";
+                await Task.Delay(8000);
+
+                // 2. 獲取所有目前在執行中的進程名稱列表
+                // 這裡我們不鎖定單一名稱，而是進行「比對」
+                var gameProcesses = System.Diagnostics.Process.GetProcesses()
+                    .Where(p => p.ProcessName.Contains("Clx", StringComparison.OrdinalIgnoreCase)) // 這是針對宇峻遊戲的特徵
+                    .ToList();
+
+                // 3. 如果找不到，可能名稱不同，我們可以改用「偵測是否有新的進程」
+                // 或者簡單地詢問使用者/設定檔該遊戲的「主程序關鍵字」
+
+                TxtStatus.Text = "👁️ 監控中...";
+                while (System.Diagnostics.Process.GetProcessesByName("Clx").Length > 0)
+                {
+                    await Task.Delay(3000); // 每 3 秒檢查一次
+                }
             }
             else
             {
