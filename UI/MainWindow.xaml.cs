@@ -161,6 +161,11 @@ namespace QuickPlayCSharp.UI
                          ?? new LoadingWindow();
             if (!loader.IsVisible) loader.Show();
 
+            IProgress<int> progress = new Progress<int>(value => {
+                // 這裡的邏輯會自動在 UI 執行緒執行
+                loader.PbLoading.Value = value;
+            });
+
             try
             {
                 // 2. 🌟 背景執行：所有硬碟 IO、JSON 解析、邏輯計算
@@ -176,12 +181,16 @@ namespace QuickPlayCSharp.UI
                         : new List<string> { "Action", "Adventure", "Platform", "RPG", "Shooter" };
                     _gameTypes.Insert(0, "");
 
+                    progress.Report(10);
+
                     // --- 讀取 language.txt ---
                     string languageFilePath = System.IO.Path.Combine(datsFolder, "language.txt");
                     _languages = System.IO.File.Exists(languageFilePath)
                         ? System.IO.File.ReadAllLines(languageFilePath).Select(l => l.Trim()).Where(l => !string.IsNullOrEmpty(l)).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList()
                         : new List<string> { "Chinese", "English", "Japanese", "Korean" };
                     _languages.Insert(0, "");
+
+                    progress.Report(20);
 
                     // --- 讀取配置 JSON ---
                     string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
@@ -190,6 +199,8 @@ namespace QuickPlayCSharp.UI
                         string json = System.IO.File.ReadAllText(configPath);
                         _customPlatforms = System.Text.Json.JsonSerializer.Deserialize<List<CustomPlatformConfig>>(json) ?? new List<CustomPlatformConfig>();
                     }
+
+                    progress.Report(30);
 
                     // --- 讀取遊戲快取 JSON ---
                     string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
@@ -200,8 +211,12 @@ namespace QuickPlayCSharp.UI
                         if (loadedRoms != null) _allScannedRoms = loadedRoms;
                     }
 
+                    progress.Report(40);
+
                     // --- 處理群組與邏輯運算 (不涉及 UI) ---
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+                    progress.Report(50);
 
                     // 載入經典系列配置
                     if (File.Exists(_seriesConfigPath))
@@ -210,6 +225,7 @@ namespace QuickPlayCSharp.UI
                         var loadedSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(sJson);
                         if (loadedSeries != null) _customSeries = loadedSeries;
                     }
+                    progress.Report(60);
                 });
 
                 // 3. UI 執行緒：執行 UI 綁定與渲染
@@ -226,6 +242,7 @@ namespace QuickPlayCSharp.UI
                     UpdatePlatformTreeView();
                     _isInitializing = false;
                 });
+                progress.Report(70);
 
                 // 4. 焦點還原邏輯
                 await Dispatcher.InvokeAsync(async () =>
@@ -306,6 +323,8 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                progress.Report(100);
+
                 // 4. 顯示主視窗
                 this.Visibility = Visibility.Visible;
                 this.Activate();
