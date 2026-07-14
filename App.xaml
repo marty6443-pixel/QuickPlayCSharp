@@ -1,9 +1,6 @@
 ﻿<Application x:Class="QuickPlayCSharp.MainWindow"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:QuickPlayCSharp"
-             StartupUri="UI/MainWindow.xaml">
-    <Application.Resources>
-         
-    </Application.Resources>
+             StartupUri="UI/MainWindow.xaml"
+             ShutdownMode="OnExplicitShutdown">
 </Application>

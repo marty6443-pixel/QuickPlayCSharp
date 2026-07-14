@@ -309,7 +309,7 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        
+
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>

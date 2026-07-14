@@ -20,6 +20,10 @@
     <None Remove="icons\**" />
     <Page Remove="icons\**" />
   </ItemGroup>
+  
+  <ItemGroup>
+    <Compile Remove="UI\TestWindow.xaml.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Remove="UI\icons\44.ico" />
@@ -35,6 +39,7 @@
     <None Remove="UI\icons\PC.ico" />
     <None Remove="UI\icons\QuickPlayCSharp.ico" />
     <None Remove="UI\icons\series.ico" />
+    <Page Remove="UI\TestWindow.xaml" />
     <Resource Include="UI\icons\44.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
