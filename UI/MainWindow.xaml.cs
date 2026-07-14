@@ -12,6 +12,8 @@ using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Runtime.InteropServices; // 必須在檔案最上方引用
 using System.Windows.Media;
 
 namespace QuickPlayCSharp.UI
@@ -59,6 +61,8 @@ namespace QuickPlayCSharp.UI
         private string _currentSearchCriteria = "RomName"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
         private string? _focusedRomPath; // 用於記憶編輯前選中的遊戲路徑
+                                         // 狀態標記：系統自動監控遊戲運行狀態
+        private bool IsGameRunning { get; set; } = false;
         // 使用屬性確保它是唯讀且不為 Null
         private System.Windows.Threading.DispatcherTimer SearchDebounceTimer =>
             _searchDebounceTimer ??= CreateSearchTimer();
@@ -2045,6 +2049,8 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
+                // 遊戲啟動前：鎖定狀態
+                IsGameRunning = true;
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
                 this.Hide();
 
@@ -2081,7 +2087,8 @@ namespace QuickPlayCSharp.UI
                 {
                     await WaitForGameExit(gameProcess, emu, rom, fullRomPath);
                 }
-
+                // 遊戲結束後：解鎖狀態
+                IsGameRunning = false;
                 this.Show();
                 this.Focus();
                 TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
@@ -3316,12 +3323,19 @@ namespace QuickPlayCSharp.UI
 
                 _notifyIcon.DoubleClick += (s, e) =>
                 {
+                    // 增加一個狀態檢查：如果遊戲正在執行中，我們就完全忽略這次點擊
+                    if (IsGameRunning)
+                    {
+                        // 什麼都不做，直接返回，這樣使用者雙擊圖示就不會有任何反應
+                        return;
+                    }
+                    /*不需要用通知欄喚醒，因為我們已經在主視窗中處理了 Alt+Tab 的焦點問題
                     this.Dispatcher.Invoke(() =>
                     {
                         this.Show();
                         this.WindowState = WindowState.Normal;
                         this.Activate();
-                    });
+                    });*/
                 };
             }
             catch (Exception ex)
