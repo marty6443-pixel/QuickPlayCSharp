@@ -2049,6 +2049,16 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
+                // 啟動前：更新圖示提示文字
+                if (_notifyIcon != null)
+                {
+                    string status = $"正在運行 {rom.Platform} 平台的 {rom.RomName} 遊戲";
+                    if (status.Length > 63)
+                    {
+                        status = status.Substring(0, 60) + "..."; // 截斷並補上省略號
+                    }
+                    _notifyIcon.Text = status; // 確保指派的文字在合法範圍內
+                }
                 // 遊戲啟動前：鎖定狀態
                 IsGameRunning = true;
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
@@ -2089,6 +2099,11 @@ namespace QuickPlayCSharp.UI
                 }
                 // 遊戲結束後：解鎖狀態
                 IsGameRunning = false;
+                // 結束後：恢復預設提示文字
+                if (_notifyIcon != null)
+                {
+                    _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
+                }
                 this.Show();
                 this.Focus();
                 TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
@@ -2116,6 +2131,10 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
+                // 若發生錯誤，確保恢復文字
+                if (_notifyIcon != null)
+                    _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
+
                 this.Show();
                 MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -2127,21 +2146,38 @@ namespace QuickPlayCSharp.UI
             {
                 // 1. 緩衝期：給予啟動器(Crh.exe)足夠的時間啟動主程式(Clx.exe)
                 TxtStatus.Text = "🔍 正在整備監控環境...";
+                var beforeProcesses = System.Diagnostics.Process.GetProcesses()
+                    .Select(p => p.ProcessName.ToLower())
+                    .ToHashSet();
+                
                 await Task.Delay(8000);
 
-                // 2. 獲取所有目前在執行中的進程名稱列表
-                // 這裡我們不鎖定單一名稱，而是進行「比對」
-                var gameProcesses = System.Diagnostics.Process.GetProcesses()
-                    .Where(p => p.ProcessName.Contains("Clx", StringComparison.OrdinalIgnoreCase)) // 這是針對宇峻遊戲的特徵
-                    .ToList();
+                // 3. 找出啟動後產生的「新進程」
+                string targetProcessName = "";
+                var afterProcesses = System.Diagnostics.Process.GetProcesses();
 
-                // 3. 如果找不到，可能名稱不同，我們可以改用「偵測是否有新的進程」
-                // 或者簡單地詢問使用者/設定檔該遊戲的「主程序關鍵字」
-
-                TxtStatus.Text = "👁️ 監控中...";
-                while (System.Diagnostics.Process.GetProcessesByName("Clx").Length > 0)
+                foreach (var p in afterProcesses)
                 {
-                    await Task.Delay(3000); // 每 3 秒檢查一次
+                    string pName = p.ProcessName.ToLower();
+                    if (!beforeProcesses.Contains(pName))
+                    {
+                        targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
+                        break;
+                    }
+                }
+
+                // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
+                if (string.IsNullOrEmpty(targetProcessName))
+                {
+                    targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
+                }
+
+                TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
+
+                // 5. 輪詢監控
+                while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
+                {
+                    await System.Threading.Tasks.Task.Delay(3000);
                 }
             }
             else
@@ -3318,7 +3354,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                _notifyIcon.Text = "QuickPlay C# 遊戲管理中心";
+                _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
                 _notifyIcon.Visible = true;
 
                 _notifyIcon.DoubleClick += (s, e) =>
@@ -3901,6 +3937,35 @@ namespace QuickPlayCSharp.UI
                     row?.Focus();
                 }
             }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+
+            // 檢查轉換結果是否為 null
+            if (PresentationSource.FromVisual(this) is HwndSource source)
+            {
+                source.AddHook(WndProc);
+            }
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const int WM_SYSCOMMAND = 0x0112;
+            const int SC_RESTORE = 0xF120;
+
+            if (msg == WM_SYSCOMMAND)
+            {
+                int command = wParam.ToInt32() & 0xFFF0;
+
+                // 如果遊戲正在運行，攔截所有的「還原視窗」指令
+                if (IsGameRunning && command == SC_RESTORE)
+                {
+                    handled = true; // 告訴 Windows：這個動作我處理了(忽略它)
+                    return IntPtr.Zero;
+                }
+            }
+            return IntPtr.Zero;
         }
     }
 }
