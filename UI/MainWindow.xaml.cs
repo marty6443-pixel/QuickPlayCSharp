@@ -2350,56 +2350,99 @@ namespace QuickPlayCSharp.UI
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
         private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
         {
-            TxtStatus.Text = "🔍 正在整備監控環境...";
-
-            // 1. 取得執行檔所在的目錄，這就是我們的「核心監控區域」
-            string gameDir = System.IO.Path.GetDirectoryName(emu.ExecutablePath) ?? "";
-
-            // 2. 給予遊戲足夠的啟動時間 (冷靜期)
-            await Task.Delay(8000);
-
-            TxtStatus.Text = "👁️ 監控中 (路徑鎖定模式)...";
-
-            // 3. 輪詢監控：只要目錄內還有屬於該遊戲的進程，就保持執行狀態
-            while (true)
+            if (!emu.UseShortcutLaunch)
             {
-                bool isAlive = false;
+                TxtStatus.Text = "🔍 正在整備監控環境...";
 
-                try
+                // 1. 取得執行檔所在的目錄，這就是我們的「核心監控區域」
+                string gameDir = System.IO.Path.GetDirectoryName(emu.ExecutablePath) ?? "";
+
+                // 2. 給予遊戲足夠的啟動時間 (冷靜期)
+                await Task.Delay(8000);
+
+                TxtStatus.Text = "👁️ 監控中 (路徑鎖定模式)...";
+
+                // 3. 輪詢監控：只要目錄內還有屬於該遊戲的進程，就保持執行狀態
+                while (true)
                 {
-                    // 獲取所有執行中的進程
-                    var allProcesses = System.Diagnostics.Process.GetProcesses();
+                    bool isAlive = false;
 
-                    foreach (var p in allProcesses)
+                    try
                     {
-                        try
+                        // 獲取所有執行中的進程
+                        var allProcesses = System.Diagnostics.Process.GetProcesses();
+
+                        foreach (var p in allProcesses)
                         {
-                            // 若進程有 MainModule 且路徑在遊戲目錄下，視為遊戲仍在運行
-                            if (p.MainModule != null &&
-                                p.MainModule.FileName.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase))
+                            try
                             {
-                                isAlive = true;
-                                break; // 只要有一個進程存活，就判定遊戲還在玩
+                                // 若進程有 MainModule 且路徑在遊戲目錄下，視為遊戲仍在運行
+                                if (p.MainModule != null &&
+                                    p.MainModule.FileName.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    isAlive = true;
+                                    break; // 只要有一個進程存活，就判定遊戲還在玩
+                                }
+                            }
+                            catch
+                            {
+                                // 忽略權限不足的系統進程
+                                continue;
                             }
                         }
-                        catch
-                        {
-                            // 忽略權限不足的系統進程
-                            continue;
-                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"監控發生錯誤: {ex.Message}");
+                    }
+
+                    // 如果偵測不到任何路徑相符的進程，跳出迴圈
+                    if (!isAlive) break;
+
+                    await Task.Delay(3000); // 每 3 秒檢查一次
+                }
+            }
+            else
+            {
+                TxtStatus.Text = "🔍 正在監控遊戲進程...";
+
+                // 1. 記錄啟動前的快照 (排除常見的啟動器)
+                var launcherExclusions = new HashSet<string> { "steam", "epicgameslauncher", "explorer" };
+                var beforeProcesses = System.Diagnostics.Process.GetProcesses()
+                    .Select(p => p.ProcessName.ToLower())
+                    .ToHashSet();
+
+                // 2. 給予遊戲啟動時間
+                await System.Threading.Tasks.Task.Delay(8000);
+
+                // 3. 找出啟動後產生的「新進程」
+                string targetProcessName = "";
+                var afterProcesses = System.Diagnostics.Process.GetProcesses();
+
+                foreach (var p in afterProcesses)
+                {
+                    string pName = p.ProcessName.ToLower();
+                    if (!beforeProcesses.Contains(pName) && !launcherExclusions.Contains(pName))
+                    {
+                        targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
+                        break;
                     }
                 }
-                catch (Exception ex)
+
+                // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
+                if (string.IsNullOrEmpty(targetProcessName))
                 {
-                    System.Diagnostics.Debug.WriteLine($"監控發生錯誤: {ex.Message}");
+                    targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
                 }
 
-                // 如果偵測不到任何路徑相符的進程，跳出迴圈
-                if (!isAlive) break;
+                TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
 
-                await Task.Delay(3000); // 每 3 秒檢查一次
+                // 5. 輪詢監控
+                while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
+                {
+                    await System.Threading.Tasks.Task.Delay(3000);
+                }
             }
-
             // 4. 清理 JoyToKey
             if (emu.LaunchJoy2Key && !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
             {
