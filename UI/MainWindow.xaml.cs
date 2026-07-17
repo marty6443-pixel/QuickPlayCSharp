@@ -4188,5 +4188,11 @@ namespace QuickPlayCSharp.UI
             }
             return IntPtr.Zero;
         }
+        private void BtnOpenMameParser_Click(object sender, RoutedEventArgs e)
+        {
+            var parserWin = new MameXmlParserWindow();
+            parserWin.Owner = this;
+            parserWin.ShowDialog();
+        }
     }
 }

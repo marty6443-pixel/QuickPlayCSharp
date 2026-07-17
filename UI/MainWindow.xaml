@@ -52,6 +52,7 @@
             <Button x:Name="BtnImportIni" Content="📥 匯入舊版 INI" Margin="0,5,10,0" Padding="8,4" Click="BtnImportIni_Click"/>
             <Button x:Name="BtnExpandAllGroups" Content=" 📂 展開所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnExpandAllGroups_Click"/>
             <Button x:Name="BtnCollapseAllGroups" Content=" 📁 收合所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnCollapseAllGroups_Click"/>
+            <Button x:Name="BtnOpenMameParser" Content=" 🔎 分析 MAME.XML " Click="BtnOpenMameParser_Click" Margin="0,5,10,0" Padding="8,4"/>
         </WrapPanel>
 
         <!-- ==================================================================== -->
