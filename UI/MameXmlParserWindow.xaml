@@ -1,39 +1,56 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.MameXmlParserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-Title="MAME XML 資料庫產生器" Width="500" Height="220" WindowStartupLocation="CenterOwner">
-    <DockPanel Margin="15" LastChildFill="True">
-        <!-- 頂部區塊 -->
-        <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="選擇 MAME.xml 檔案:" FontWeight="Bold" Margin="0,0,0,5"/>
-            <Grid Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtXmlPath" FontSize="12" Height="28" VerticalContentAlignment="Center"/>
-                <Button Grid.Column="1" Content=" 瀏覽 " Margin="5,0,0,0" Padding="5,0" Click="BtnBrowse_Click"/>
-            </Grid>
+Title="MAME 資料庫產生器" Width="500" Height="300" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="15">
+        <!-- 分頁控制項 -->
+        <TabControl DockPanel.Dock="Top" Margin="0,0,0,15">
+            <!-- 第一頁：MAME -->
+            <TabItem Header="MAME">
+                <StackPanel Margin="10">
+                    <TextBlock Text="選擇 MAME.xml 檔案:" FontWeight="Bold" Margin="0,0,0,5"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtXmlPath" FontSize="12" Height="28" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content=" 瀏覽 " Margin="5,0,0,0" Padding="5,0" Click="BtnBrowseFile_Click"/>
+                    </Grid>
+                    <!-- 專屬命名：TxtDbVersionMame -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="現在 MAME 資料庫版本: " FontSize="12"/>
+                        <TextBlock x:Name="TxtDbVersionMame" Text="尚未建立" FontSize="12" FontWeight="Bold" Foreground="Gray"/>
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
 
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
-                <TextBlock Text="現在 MAME 資料庫版本: " FontSize="12"/>
-                <TextBlock x:Name="TxtDbVersion" Text="尚未建立資料庫" FontSize="12" FontWeight="Bold" Foreground="Gray"/>
-            </StackPanel>
-        </StackPanel>
+            <!-- 第二頁：MAME Softlist -->
+            <TabItem Header="MAME Softlist">
+                <StackPanel Margin="10">
+                    <TextBlock Text="選擇 MAME Softlist xml 資料夾:" FontWeight="Bold" Margin="0,0,0,5"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtSoftlistFolder" FontSize="12" Height="28" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content=" 瀏覽 " Margin="5,0,0,0" Padding="5,0" Click="BtnBrowseFolder_Click"/>
+                    </Grid>
+                    <!-- 專屬命名：TxtDbVersionSoftlist -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="現在 Softlist 資料庫版本: " FontSize="12"/>
+                        <TextBlock x:Name="TxtDbVersionSoftlist" Text="尚未建立" FontSize="12" FontWeight="Bold" Foreground="Gray"/>
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
 
-        <!-- 底部按鈕區塊 (靠下對齊) -->
-        <!-- 底部區域 (包含狀態文字與按鈕) -->
+        <!-- 底部共通區塊 -->
         <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
-
-            <!-- 1. 進度條區塊 -->
             <ProgressBar x:Name="PbParse" Height="20" Margin="0,0,0,15" Visibility="Collapsed"/>
-
-            <!-- 2. 下方主要操作區：文字靠左，按鈕靠右 -->
             <DockPanel Margin="0,0,0,5">
-                <!-- 狀態文字：靠左對齊 (DockPanel.Dock="Left") -->
                 <TextBlock x:Name="TxtParserStatus" Text="等待作業..." FontSize="12" VerticalAlignment="Center" Foreground="Gray"/>
-
-                <!-- 按鈕區：靠右對齊 (DockPanel.Dock="Right") -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="BtnGenerate" Content=" 產生資料庫 " Width="100" Margin="0,0,10,0" Click="BtnGenerate_Click"/>
                     <Button Content=" 取消 " Width="80" Click="BtnCancel_Click"/>

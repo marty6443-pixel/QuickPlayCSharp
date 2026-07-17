@@ -1,8 +1,8 @@
 ﻿using Microsoft.Win32;
 using System.IO;
-using System.Windows;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 
 namespace QuickPlayCSharp.UI
 {
@@ -66,6 +66,23 @@ namespace QuickPlayCSharp.UI
         {
             // 在這裡解析
             // 若要中斷，請在迴圈中檢查：token.ThrowIfCancellationRequested();
+        }
+        private void BtnBrowseFile_Click(object sender, RoutedEventArgs e)
+        {
+            var ofd = new Microsoft.Win32.OpenFileDialog { Filter = "XML files (*.xml)|*.xml" };
+            if (ofd.ShowDialog() == true) TxtXmlPath.Text = ofd.FileName;
+        }
+
+        private void BtnBrowseFolder_Click(object sender, RoutedEventArgs e)
+        {
+            // 使用 Windows Forms 的 FolderBrowserDialog
+            using (var fbd = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                if (fbd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    TxtSoftlistFolder.Text = fbd.SelectedPath;
+                }
+            }
         }
     }
 }
