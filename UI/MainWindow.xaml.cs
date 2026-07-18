@@ -1611,36 +1611,35 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         private async System.Threading.Tasks.Task SaveRomCacheToDiskAsync()
         {
-            await _writeLock.WaitAsync();
+            await _writeLock.WaitAsync(); // 🔒 塞車排隊隔離，其他寫入執行緒在此定錨等待
             try
             {
-                _isSavingToDisk = true;
-                string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                string cachePath = Path.Combine(datsFolder, "rom_cache.json");
-                string tempPath = cachePath + ".tmp"; // 創建一個暫存檔
+                _isSavingToDisk = true; // 🚧 升起安全旗標，禁止 F5 等讀取動作互撞
 
-                var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+                string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
+
+                string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                };
+
                 string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                await System.IO.File.WriteAllTextAsync(cachePath, cacheJson);
 
-                // 1. 先寫入暫存檔
-                await File.WriteAllTextAsync(tempPath, cacheJson);
-
-                // 2. 確保暫存檔寫入成功後，再進行覆蓋
-                // File.Replace 是原子操作，這能確保原本的檔案不會因為寫入中斷而損毀
-                if (File.Exists(cachePath))
-                    File.Replace(tempPath, cachePath, null);
-                else
-                    File.Move(tempPath, cachePath);
                 TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
             catch (Exception ex)
             {
-                TxtStatus.Text = $"同步失敗: {ex.Message}";
+                TxtStatus.Text = $"即時同步失敗: {ex.Message}";
             }
             finally
             {
-                _isSavingToDisk = false;
-                _writeLock.Release();
+                _isSavingToDisk = false; // 🔓 開放讀取
+                _writeLock.Release(); // 🔓 釋放排隊鎖
             }
         }
 
@@ -3098,24 +3097,27 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // 如果正在存檔，我們發出警示，但給予使用者選擇
-            if (_isSavingToDisk)
+            // 🚨 強迫主執行緒就地等待背景所有的 _writeLock 排隊釋放！
+            // 如此一來，硬碟裡的 json 快取不管多大，都保證被 100% 寫完才准放行退出
+            _writeLock.Wait();
+            try
             {
-                MessageBox.Show("系統正在完成最後的資料寫入，視窗即將關閉，請稍候片刻直到處理程序完全結束。",
-                                        "背景寫入中", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (!_isRebootingByF5)
+                {
+                    SaveWindowSettings();
+                }
+
+                if (_notifyIcon != null)
+                {
+                    _notifyIcon.Visible = false;
+                    _notifyIcon.Dispose();
+                }
+            }
+            finally
+            {
+                _writeLock.Release();
             }
 
-            if (!_isRebootingByF5)
-            {
-                SaveWindowSettings();
-            }
-
-            if (_notifyIcon != null)
-            {
-                _notifyIcon.Visible = false;
-                _notifyIcon.Dispose();
-            }
- 
             base.OnClosing(e);
         }
 
