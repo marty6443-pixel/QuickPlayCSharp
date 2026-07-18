@@ -869,7 +869,8 @@ namespace QuickPlayCSharp.UI
                 if (tagStr == "MAIN_SERIES")
                 {
                     filteredScope = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
-                    statusText = $"當前檢視：所有已加入經典系列的遊戲，共 {filteredScope.Count} 款。";
+                    var fullScope = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series));
+                    statusText = $"當前檢視：所有已加入經典系列的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr.StartsWith("SERIES_"))
                 {
@@ -879,30 +880,32 @@ namespace QuickPlayCSharp.UI
                         r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) &&
                         (!r.IsGroupChild || r.IsVisibleOnList));
 
-                    statusText = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {filteredScope.Count} 款。";
+                    var fullScope = _allScannedRoms.FindAll(r =>
+                        !string.IsNullOrEmpty(r.Series) &&
+                        r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase));
+
+                    statusText = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr == "FAVORITE_GAMES")
                 {
                     filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
-                    statusText = $"★ 目前已載入「我的最愛」歷史遊戲，共 {filteredScope.Count} 款。";
+                    var fullScope = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    statusText = $"★ 目前已載入「我的最愛」歷史遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr == "ALL_GAMES")
                 {
                     filteredScope = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                    statusText = $"當前檢視：全部遊戲，總共載入 {filteredScope.Count} 款。";
+                    statusText = $"當前檢視：全部遊戲，總共載入 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(_allScannedRoms)}個遊戲檔案)。";
                 }
                 else if (tagStr.StartsWith("CAT_"))
                 {
                     string currentCategory = tagStr.Replace("CAT_", "");
-                    var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory)
-                                                     .Select(p => p.PlatformName)
-                                                     .ToList();
+                    var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
 
-                    filteredScope = _allScannedRoms.FindAll(rom =>
-                        platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) &&
-                        (!rom.IsGroupChild || rom.IsVisibleOnList));
+                    filteredScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase) && (!rom.IsGroupChild || rom.IsVisibleOnList));
+                    var fullScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
 
-                    statusText = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {filteredScope.Count} 款遊戲。";
+                    statusText = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr.StartsWith("PLAT_"))
                 {
@@ -911,7 +914,10 @@ namespace QuickPlayCSharp.UI
                         rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
                         (!rom.IsGroupChild || rom.IsVisibleOnList));
 
-                    statusText = $"已載入平台 【{currentPlatform}】 的歷史快取遊戲，共 {filteredScope.Count} 款。";
+                    var fullScope = _allScannedRoms.FindAll(r =>
+                            r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+                    statusText = $"已載入平台 【{currentPlatform}】 的歷史快取遊戲，共 {filteredScope.Count}款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
 
                 if (filteredScope != null)
@@ -4226,6 +4232,13 @@ namespace QuickPlayCSharp.UI
             var parserWin = new MameXmlParserWindow();
             parserWin.Owner = this;
             parserWin.ShowDialog();
+        }
+        private int GetFileCountForScope(List<GameRom> scopeRoms)
+        {
+            // 總數量 - 群組老大數量 = 實際遊戲個體數
+            int total = scopeRoms.Count;
+            int parents = scopeRoms.Count(r => r.IsGroupParent);
+            return total - parents;
         }
     }
 }
