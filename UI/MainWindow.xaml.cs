@@ -1121,6 +1121,39 @@ namespace QuickPlayCSharp.UI
                     }, System.Windows.Threading.DispatcherPriority.Background);
                 }
             }
+            if (e.Key == System.Windows.Input.Key.Home)
+            {
+                if (RomDataGrid.Items.Count > 0)
+                {
+                    RomDataGrid.SelectedIndex = 0;
+                    RomDataGrid.ScrollIntoView(RomDataGrid.Items[0]);
+
+                    // 讓焦點轉移到該行，並強制選取
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(0) is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.Focus();
+                    }
+                    e.Handled = true; // 阻止預設行為
+                }
+            }
+
+            // 🌟 新增：處理 End 鍵 (跳至最下方)
+            else if (e.Key == System.Windows.Input.Key.End)
+            {
+                if (RomDataGrid.Items.Count > 0)
+                {
+                    int lastIndex = RomDataGrid.Items.Count - 1;
+                    RomDataGrid.SelectedIndex = lastIndex;
+                    RomDataGrid.ScrollIntoView(RomDataGrid.Items[lastIndex]);
+
+                    // 讓焦點轉移到該行
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(lastIndex) is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.Focus();
+                    }
+                    e.Handled = true; // 阻止預設行為
+                }
+            }
         }
 
         // ====================================================================
