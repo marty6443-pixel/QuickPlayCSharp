@@ -53,31 +53,60 @@ namespace QuickPlayCSharp.UI
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
-                this.Title = "修改自訂平台配置";
-                TxtPlatformName.Text = existingConfig.PlatformName;
-                TxtPlatformName.IsReadOnly = true;
-                TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);
-                TxtExtensions.Text = string.Join(";", existingConfig.AllowedExtensions);
-
-                // 回填舊有的 Icon 檔名（去掉原本可能帶有的路徑字串，只留純檔名）
-                string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
-                SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
-
-                // 讓 ComboBox 選中它
-                CboPlatformIcon.SelectedItem = SelectedPlatformIcon;
-
-                foreach (ComboBoxItem item in CboCategory.Items)
+                if (existingConfig.Category == "大型電玩")
                 {
-                    if (item.Content.ToString() == existingConfig.Category)
+                    GeneralPlatform.SelectedIndex = 1; // 切換到大型電玩分頁
+
+                    CboArcadeType.IsEnabled = false;
+                    // 將資料載入到對應的欄位
+                    TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
+                    TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
+
+                    // 嘗試設定下拉選單
+                    var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
+                                        .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
+                    if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
+
+                    string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+
+                    // 讓 ComboBox 選中它
+                    CboPlatformIcon_Arcade.SelectedItem = SelectedPlatformIcon;
+
+                    if (this.FindName("BtnDelete") is Button btnDelete)
                     {
-                        CboCategory.SelectedItem = item;
-                        break;
+                        btnDelete.Visibility = Visibility.Visible;
                     }
                 }
-
-                if (this.FindName("BtnDelete") is Button btnDelete)
+                else
                 {
-                    btnDelete.Visibility = Visibility.Visible;
+                    GeneralPlatform.SelectedIndex = 0; // 一般平台
+                    this.Title = "修改自訂平台配置";
+                    TxtPlatformName.Text = existingConfig.PlatformName;
+                    TxtPlatformName.IsReadOnly = true;
+                    TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);
+                    TxtExtensions.Text = string.Join(";", existingConfig.AllowedExtensions);
+
+                    // 回填舊有的 Icon 檔名（去掉原本可能帶有的路徑字串，只留純檔名）
+                    string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+
+                    // 讓 ComboBox 選中它
+                    CboPlatformIcon.SelectedItem = SelectedPlatformIcon;
+
+                    foreach (ComboBoxItem item in CboCategory.Items)
+                    {
+                        if (item.Content.ToString() == existingConfig.Category)
+                        {
+                            CboCategory.SelectedItem = item;
+                            break;
+                        }
+                    }
+
+                    if (this.FindName("BtnDelete") is Button btnDelete)
+                    {
+                        btnDelete.Visibility = Visibility.Visible;
+                    }
                 }
             }
             else
@@ -93,7 +122,7 @@ namespace QuickPlayCSharp.UI
                 else
                     CboPlatformIcon_Arcade.SelectedIndex = 0;
             }
-            GeneralPlatform.SelectedIndex = 0;
+            //GeneralPlatform.SelectedIndex = 0;
             UpdateIconPreview();
         }
 
@@ -132,29 +161,18 @@ namespace QuickPlayCSharp.UI
             }
             else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
             {
-                    SelectedCategory = "大型電玩";
-                    PlatformName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
+                SelectedCategory = "大型電玩";
+                PlatformName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
+                SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
 
-                    if (PlatformName == "Arcade")
-                        SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
-                    else if (PlatformName == "Softlist")
-                        SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "mess.ico";
+                // 匯出資料到類別層級的屬性，供外部呼叫者讀取
+                RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
+                RomExtensions = new List<string> { ".zip" };
 
-                    // 1. 處理 ROM 路徑與擴充
-                    ParsedDirectories = TxtRomDir.Text.Split(';')
-                                                  .Select(d => d.Trim())
-                                                  .Where(d => Directory.Exists(d))
-                                                  .ToList();
-                    ParsedExtensions = new List<string> { ".zip" }; // ROM 強制預設 .zip
-
-                    // 2. 處理 CHD 路徑與擴充
-                    // 這裡建議將 CHD 路徑存入一個新的屬性，或者透過分隔符號存在同一個屬性中
-                    ChdDirectories = TxtChdDir.Text.Split(';')
-                                             .Select(d => d.Trim())
-                                             .Where(d => Directory.Exists(d))
-                                             .ToList();
-                    ChdExtensions = new List<string> { ".chd" }; // CHD 強制預設 .chd
-                }
+                // 🎯 導入 CHD 資料
+                ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
+                ChdExtensions = new List<string> { ".chd" };
+            }
             this.DialogResult = true;
             this.Close();
         }

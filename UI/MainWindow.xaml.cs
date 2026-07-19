@@ -97,6 +97,9 @@ namespace QuickPlayCSharp.UI
             public List<string> ScanDirectories { get; set; } = new List<string>();
             public List<string> AllowedExtensions { get; set; } = new List<string>();
 
+            public List<string> ChdDirectories { get; set; } = new List<string>();
+            public List<string> ChdExtensions { get; set; } = new List<string>();
+
             // 平台下擁有的多個模擬器清單
             public List<QuickPlayCSharp.Models.Emulator> Emulators { get; set; } = new List<QuickPlayCSharp.Models.Emulator>();
             public string DefaultEmulatorId { get; set; } = string.Empty;
@@ -1237,6 +1240,14 @@ namespace QuickPlayCSharp.UI
                     PlatformIcon = addWin.SelectedPlatformIcon
                 };
 
+                if (newPlat.Category == "大型電玩")
+                {
+                    newPlat.ScanDirectories = addWin.RomDirectories; // 原本的 ScanDirectories 存 ROM 路徑
+                    newPlat.AllowedExtensions = addWin.RomExtensions;
+                    newPlat.ChdDirectories = addWin.ChdDirectories;  // 寫入 CHD 路徑
+                    newPlat.ChdExtensions = addWin.ChdExtensions;
+                }
+
                 _customPlatforms.RemoveAll(p => p.PlatformName.Equals(newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
                 _customPlatforms.Add(newPlat);
 
@@ -1299,15 +1310,23 @@ namespace QuickPlayCSharp.UI
                                 int removedCount = _allScannedRoms.RemoveAll(r =>
                                     r.Platform.Equals(targetConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
 
-                                // 2. 💾 立即將更新後的 _allScannedRoms 寫回全域快取檔
-                                // 確保以後掃描時，不會因為這些殘留的 ROM 路徑而跳過
-                                await SaveRomCacheToDiskAsync();
-
                                 // 3. 清理平台專屬快取檔案 (你原本寫的)
                                 string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
-                                if (File.Exists(cacheFilePath))
+                                // 2. 只有在真的移除過遊戲，或是確認有快取檔案時，才觸發昂貴的寫入操作
+                                if (removedCount > 0 || File.Exists(cacheFilePath))
                                 {
-                                    File.Delete(cacheFilePath);
+                                    // 💾 只有當有變更時，才寫回全域快取
+                                    await SaveRomCacheToDiskAsync();
+
+                                    // 清理平台專屬快取檔案
+                                    if (File.Exists(cacheFilePath))
+                                    {
+                                        File.Delete(cacheFilePath);
+                                    }
+                                }
+                                else
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"平台 {targetConfig.PlatformName} 為空，跳過全域快取寫入。");
                                 }
                                 System.Diagnostics.Debug.WriteLine($"已刪除平台 {targetConfig.PlatformName}，並清理了 {removedCount} 筆殘留遊戲紀錄。");
                             }
