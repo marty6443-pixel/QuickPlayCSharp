@@ -7,6 +7,8 @@ namespace QuickPlayCSharp.Models
         // 1. 原本保留的核心基本欄位
         public string RomName { get; set; } = string.Empty;
         public string RomPath { get; set; } = string.Empty;
+        // 🎯 新增欄位：專門儲存 MAME 的遊戲代號 (例如: "sf2", "pacman")
+        public string MameName { get; set; } = string.Empty;
         public string Extension { get; set; } = string.Empty;
         public string Platform { get; set; } = string.Empty;
 

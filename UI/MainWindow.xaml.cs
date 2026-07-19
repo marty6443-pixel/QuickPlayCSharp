@@ -2271,6 +2271,9 @@ namespace QuickPlayCSharp.UI
                 string romNoExtPath = string.IsNullOrWhiteSpace(fullRomPath)
                     ? ""
                     : System.IO.Path.ChangeExtension(fullRomPath, null);
+                string romMameName = string.IsNullOrWhiteSpace(rom.MameName)
+                    ? ""
+                    : System.IO.Path.ChangeExtension(rom.MameName, null);
 
                 TxtStatus.Text = $"正在整備自動化環境，準備啟動遊戲【{rom.RomName}】...";
 
@@ -2347,7 +2350,7 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     // 原生模擬器模式：組裝參數
-                    string arguments = BuildEmulatorArguments(emu, rom, fullRomPath, romNoExtPath, pureRomName);
+                    string arguments = BuildEmulatorArguments(emu, rom, fullRomPath, romNoExtPath, pureRomName, romMameName);
                     var startInfo = new System.Diagnostics.ProcessStartInfo
                     {
                         FileName = emu.ExecutablePath,
@@ -2568,7 +2571,7 @@ namespace QuickPlayCSharp.UI
         }
 
         // 🎯 輔助：將參數組裝邏輯獨立出來，讓 ExecuteRomWithEmulator 更簡潔
-        private string BuildEmulatorArguments(Emulator emu, GameRom rom, string fullRomPath, string romNoExtPath, string pureRomName)
+        private string BuildEmulatorArguments(Emulator emu, GameRom rom, string fullRomPath, string romNoExtPath, string pureRomName, string romMame)
         {
             string args = "";
             if (!string.IsNullOrWhiteSpace(emu.BaseArguments))
@@ -2577,6 +2580,7 @@ namespace QuickPlayCSharp.UI
                     .Replace("%ROMNOEXT%", romNoExtPath)
                     .Replace("%ROM%", fullRomPath)
                     .Replace("%ROMNAME%", pureRomName)
+                    .Replace("ROMMAMENAME", romMame)
                     .Replace("{rom_path}", fullRomPath);
             }
             else
