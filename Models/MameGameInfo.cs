@@ -6,6 +6,13 @@ using System.Threading.Tasks;
 
 namespace QuickPlayCSharp.Models
 {
+    public class MameDbRoot
+    {
+        public string MameVersion { get; set; } = "尚未建立";
+        public string LanguageVersion { get; set; } = "尚未建立";
+        public string CategoryVersion { get; set; } = "尚未建立";
+        public List<MameGameInfo> Games { get; set; } = new List<MameGameInfo>();
+    }
     public class MameGameInfo
     {
         // 🎯 核心識別與顯示資訊

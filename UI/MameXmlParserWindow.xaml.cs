@@ -13,8 +13,25 @@ namespace QuickPlayCSharp.UI
     public partial class MameXmlParserWindow : Window
     {
         private string _jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
-        public MameXmlParserWindow() => InitializeComponent();
-
+        public MameXmlParserWindow()
+        {
+            InitializeComponent();
+            LoadExistingDbInfo(); // 初始化時呼叫
+        }
+        private void LoadExistingDbInfo()
+        {
+            if (File.Exists(_jsonPath))
+            {
+                string jsonString = File.ReadAllText(_jsonPath);
+                var db = JsonSerializer.Deserialize<MameDbRoot>(jsonString);
+                if (db != null)
+                {
+                    TxtDbVersionMame.Text = db.MameVersion;
+                    TxtDbVersionLang.Text = db.LanguageVersion;
+                    TxtDbVersionCat.Text = db.CategoryVersion;
+                }
+            }
+        }
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog ofd = new OpenFileDialog { Filter = "XML files (*.xml)|*.xml" };
@@ -36,6 +53,12 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                // 1. 取得 XML 版本
+                string mameVer = GetMameXmlVersion(xmlPath);
+                // 2. 取得 INI 版本 (這裡共用一個解析方法，參數傳入路徑)
+                string langVer = GetIniVersion(langPath);
+                string catVer = GetIniVersion(catPath);
+
                 // 1. 先計算總數以精確計算百分比
                 int totalGames = await Task.Run(() => GetTotalGames(xmlPath));
 
@@ -77,7 +100,21 @@ namespace QuickPlayCSharp.UI
                 PbParse.Value = 100;
                 TxtParserStatus.Text = "解析完成！開始產生資料庫";
 
-                await SaveDbToJson(games, _jsonPath);
+                // 3. 封裝資料並儲存
+                var db = new MameDbRoot
+                {
+                    MameVersion = mameVer,
+                    LanguageVersion = langVer,
+                    CategoryVersion = catVer,
+                    Games = games
+                };
+
+                await SaveDbToJson(db, _jsonPath);
+                // 4. 更新 UI 顯示
+                TxtDbVersionMame.Text = mameVer;
+                TxtDbVersionLang.Text = langVer;
+                TxtDbVersionCat.Text = catVer;
+
                 MessageBox.Show("資料庫產生完成！");
                 this.Close();
             }
@@ -291,6 +328,52 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
+        }
+        private string GetMameXmlVersion(string xmlPath)
+        {
+            // 1. 建立並設定 XmlReaderSettings 以允許 DTD 處理
+            XmlReaderSettings settings = new XmlReaderSettings();
+            settings.DtdProcessing = DtdProcessing.Parse;
+
+            // 2. 將 settings 傳入 Create 方法
+            using (XmlReader reader = XmlReader.Create(xmlPath, settings))
+            {
+                while (reader.Read())
+                {
+                    if (reader.Name == "mame" && reader.NodeType == XmlNodeType.Element)
+                    {
+                        string? build = reader.GetAttribute("build"); // 修正型別宣告
+                        return (!string.IsNullOrEmpty(build) && build.Length >= 5) ? build.Substring(0, 5) : "未知";
+                    }
+                }
+            }
+            return "未知";
+        }
+
+        private string GetIniVersion(string iniPath)
+        {
+            if (!File.Exists(iniPath)) return "尚未建立";
+
+            // 讀取第五行 (索引為 4)
+            var lines = File.ReadAllLines(iniPath);
+            if (lines.Length >= 5)
+            {
+                string line = lines[4]; // 取得第五行
+                                        // 範例行: ;; languages.ini 0.287 / ...
+                                        // 我們用 '/' 來切分，或者直接尋找數字格式
+                var parts = line.Split(' ');
+
+                // 搜尋陣列中第一個符合版本格式 (例如: 0.287) 的字串
+                foreach (var part in parts)
+                {
+                    // 檢查是否為版本號 (簡單判斷: 是否包含 '.')
+                    if (part.Contains(".") && char.IsDigit(part[0]))
+                    {
+                        return part;
+                    }
+                }
+            }
+            return "未知";
         }
     }
 }
