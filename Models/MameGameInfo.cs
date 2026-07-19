@@ -32,6 +32,8 @@ namespace QuickPlayCSharp.Models
         public bool IsDevice { get; set; } = false;            // 是否為 Device
         public string Status { get; set; } = "good";           // 模擬狀態
 
+        public string DiskName { get; set; } = string.Empty; // 新增此屬性
+        public bool NoROMDISK { get; set; } = false; // 新增：預設為 false
         // 🎯 Softlist 三層結構自動化所需欄位
         public string PlatformName { get; set; } = "Arcade";     // 第二層：平台名稱
         public string SubPlatformName { get; set; } = string.Empty;  // 第三層：子平台名稱

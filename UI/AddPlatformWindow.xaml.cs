@@ -14,6 +14,10 @@ namespace QuickPlayCSharp.UI
         public string PlatformName { get; private set; } = string.Empty;
         public List<string> ParsedDirectories { get; private set; } = new List<string>();
         public List<string> ParsedExtensions { get; private set; } = new List<string>();
+        public List<string> RomDirectories { get; set; } = new List<string>();
+        public List<string> ChdDirectories { get; set; } = new List<string>();
+        public List<string> RomExtensions { get; set; } = new List<string>();
+        public List<string> ChdExtensions { get; set; } = new List<string>();
         public bool IsDeleted { get; private set; } = false;
 
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
@@ -44,6 +48,7 @@ namespace QuickPlayCSharp.UI
             }
 
             CboPlatformIcon.ItemsSource = iconFiles;
+            CboPlatformIcon_Arcade.ItemsSource = iconFiles;
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
@@ -82,41 +87,74 @@ namespace QuickPlayCSharp.UI
                     CboPlatformIcon.SelectedItem = "series.ico";
                 else
                     CboPlatformIcon.SelectedIndex = 0;
-            }
 
+                if (iconFiles.Contains("Mame.ico"))
+                    CboPlatformIcon_Arcade.SelectedItem = "Mame.ico";
+                else
+                    CboPlatformIcon_Arcade.SelectedIndex = 0;
+            }
+            GeneralPlatform.SelectedIndex = 0;
             UpdateIconPreview();
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(TxtPlatformName.Text))
+            // 判斷哪個分頁被選中
+            if (GeneralPlatform.SelectedIndex == 0) // 一般平台
             {
-                MessageBox.Show("請輸入平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                if (string.IsNullOrWhiteSpace(TxtPlatformName.Text))
+                {
+                    MessageBox.Show("請輸入平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                SelectedCategory = (CboCategory.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "家用主機";
+                PlatformName = TxtPlatformName.Text.Trim();
+
+                // 🎯 核心傳出：傳出選中的「純檔名」
+                SelectedPlatformIcon = CboPlatformIcon.SelectedItem?.ToString() ?? "series.ico";
+
+                ParsedDirectories = TxtDirectories.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                                                      .Select(d => d.Trim())
+                                                      .Where(d => Directory.Exists(d))
+                                                      .ToList();
+
+                ParsedExtensions = TxtExtensions.Text.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries)
+                                                     .Select(ext => ext.Trim().ToLower())
+                                                     .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                                                     .ToList();
+
+                if (ParsedDirectories.Count == 0)
+                {
+                    MessageBox.Show("請至少輸入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
+            else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
+            {
+                    SelectedCategory = "大型電玩";
+                    PlatformName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
 
-            SelectedCategory = (CboCategory.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "家用主機";
-            PlatformName = TxtPlatformName.Text.Trim();
+                    if (PlatformName == "Arcade")
+                        SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
+                    else if (PlatformName == "Softlist")
+                        SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "mess.ico";
 
-            // 🎯 核心傳出：傳出選中的「純檔名」
-            SelectedPlatformIcon = CboPlatformIcon.SelectedItem?.ToString() ?? "series.ico";
-
-            ParsedDirectories = TxtDirectories.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    // 1. 處理 ROM 路徑與擴充
+                    ParsedDirectories = TxtRomDir.Text.Split(';')
                                                   .Select(d => d.Trim())
                                                   .Where(d => Directory.Exists(d))
                                                   .ToList();
+                    ParsedExtensions = new List<string> { ".zip" }; // ROM 強制預設 .zip
 
-            ParsedExtensions = TxtExtensions.Text.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries)
-                                                 .Select(ext => ext.Trim().ToLower())
-                                                 .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
-                                                 .ToList();
-
-            if (ParsedDirectories.Count == 0)
-            {
-                MessageBox.Show("請至少輸入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
+                    // 2. 處理 CHD 路徑與擴充
+                    // 這裡建議將 CHD 路徑存入一個新的屬性，或者透過分隔符號存在同一個屬性中
+                    ChdDirectories = TxtChdDir.Text.Split(';')
+                                             .Select(d => d.Trim())
+                                             .Where(d => Directory.Exists(d))
+                                             .ToList();
+                    ChdExtensions = new List<string> { ".chd" }; // CHD 強制預設 .chd
+                }
             this.DialogResult = true;
             this.Close();
         }
@@ -145,24 +183,88 @@ namespace QuickPlayCSharp.UI
 
         private void UpdateIconPreview()
         {
-            if (ImgIconPreview == null || CboPlatformIcon == null) return;
+            int currentIndex = GeneralPlatform.SelectedIndex;
+            // 1. 處理一般平台分頁
+            if (currentIndex == 0)
+            {
+                if (ImgIconPreview == null || CboPlatformIcon == null) return;
+                UpdateImageSource(ImgIconPreview, CboPlatformIcon.SelectedItem?.ToString(), "series.ico");
+            }
+            // 2. 處理大型電玩分頁
+            else if (currentIndex == 1)
+            {
+                if (ImgIconPreview_Arcade == null || CboPlatformIcon_Arcade == null) return;
+
+                // 這裡不需要判斷 Arcade/Softlist，只需要讀取 ComboBox 選項
+                string selectedIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
+
+                // 如果是 Arcade 給 Mame.ico，Softlist 給 mess.ico
+                string defaultIcon = (CboArcadeType.Text == "Arcade") ? "Mame.ico" : "mess.ico";
+
+                UpdateImageSource(ImgIconPreview_Arcade, selectedIcon, defaultIcon);
+            }
+        }
+        // 建立一個共用的輔助方法，減少重複程式碼
+        private void UpdateImageSource(System.Windows.Controls.Image targetImage, string? fileName, string defaultIcon)
+        {
             try
             {
-                string? fileName = CboPlatformIcon.SelectedItem?.ToString();
-                if (!string.IsNullOrEmpty(fileName))
+                // 確保 icons 資料夾在執行檔目錄下
+                string iconsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons");
+
+                string localPath = string.IsNullOrEmpty(fileName)
+                    ? Path.Combine(iconsFolder, defaultIcon)
+                    : Path.Combine(iconsFolder, fileName);
+
+                if (File.Exists(localPath))
                 {
-                    // 💡 直接讀取執行檔目錄下 icons 資料夾內對應的實體圖片
-                    string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", fileName);
-                    if (File.Exists(localPath))
-                    {
-                        ImgIconPreview.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri(localPath));
-                        return;
-                    }
+                    // 使用 BitmapCacheOption.OnLoad 避免檔案被鎖定
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.UriSource = new Uri(localPath);
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.EndInit();
+                    targetImage.Source = bitmap;
                 }
-                // 兜底
-                ImgIconPreview.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/UI/icons/series.ico"));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("無法載入圖示: " + ex.Message);
+            }
+        }
+        private void CboArcadeType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CboPlatformIcon_Arcade == null) return;
+
+            string selected = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Arcade";
+            string targetIcon = (selected == "Arcade") ? "Mame.ico" : "Mess.ico";
+
+            // 1. 確保圖示列表內確實有我們想要的檔案名稱
+            // 有時候 Items 裡面存的是物件而非單純字串，這裡確保用 ToString() 比對
+            var match = CboPlatformIcon_Arcade.Items.Cast<object>()
+                        .FirstOrDefault(item => item.ToString() == targetIcon);
+
+            if (match != null)
+            {
+                // 2. 找到正確的項目後再設定
+                CboPlatformIcon_Arcade.SelectedItem = match;
+            }
+            else
+            {
+                // 3. 如果找不到，Log 出來檢查列表內容
+                System.Diagnostics.Debug.WriteLine($"找不到圖示: {targetIcon}");
+                CboPlatformIcon_Arcade.SelectedIndex = 0;
+            }
+
+            UpdateIconPreview();
+        }
+        private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // 確保只在分頁切換時執行，並觸發更新
+            if (e.Source is System.Windows.Controls.TabControl)
+            {
+                UpdateIconPreview();
+            }
         }
     }
 }

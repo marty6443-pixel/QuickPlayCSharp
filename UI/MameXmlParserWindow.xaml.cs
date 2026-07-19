@@ -237,6 +237,9 @@ namespace QuickPlayCSharp.UI
                         // 進入 machine 內部讀取描述、年份、公司
                         using (XmlReader subReader = reader.ReadSubtree())
                         {
+                            bool hasRom = false;
+                            bool hasDisk = false;
+
                             while (subReader.Read())
                             {
                                 if (subReader.NodeType == XmlNodeType.Element)
@@ -247,8 +250,17 @@ namespace QuickPlayCSharp.UI
                                         case "year": gameInfo.Year = subReader.ReadElementContentAsString(); break;
                                         case "manufacturer": gameInfo.Company = subReader.ReadElementContentAsString(); break;
                                         case "driver": gameInfo.Status = subReader.GetAttribute("status") ?? "good"; break;
+                                        case "rom": hasRom = true; break; // 偵測到 rom 標籤
+                                        case "disk":
+                                            hasDisk = true;
+                                            gameInfo.DiskName = subReader.GetAttribute("name") ?? "";
+                                            break;
                                     }
                                 }
+                            }
+                            if (!hasRom && !hasDisk)
+                            {
+                                gameInfo.NoROMDISK = true; // 若兩者皆無，則標記為 True
                             }
                             games.Add(gameInfo);
                             count++;

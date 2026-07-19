@@ -1,6 +1,0 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.TestWindow"
-        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="測試視窗" Height="200" Width="300">
-    <TextBlock Text="如果看到這個視窗，代表原視窗 XAML 有問題" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-</Window>
