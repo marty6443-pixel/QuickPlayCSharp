@@ -69,7 +69,12 @@
                         </StackPanel>
 
                         <!-- 進度條置於版本區與底部按鈕之間 -->
-                        <ProgressBar x:Name="PbParse" Height="12" Margin="0,5" Visibility="Collapsed" IsIndeterminate="True"/>
+                        <ProgressBar x:Name="PbParse" 
+                             Height="12" 
+                             Margin="0,5" 
+                             Visibility="Collapsed" 
+                             Minimum="0" 
+                             Maximum="100"/>
                         <TextBlock x:Name="TxtParserStatus" Text="等待作業..." Foreground="#555" FontSize="11" Margin="0,5,0,0"/>
                     </StackPanel>
                 </ScrollViewer>

@@ -13,8 +13,6 @@ namespace QuickPlayCSharp.UI
     public partial class MameXmlParserWindow : Window
     {
         private string _jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
-        private CancellationTokenSource? _cts;
-
         public MameXmlParserWindow() => InitializeComponent();
 
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
@@ -23,52 +21,97 @@ namespace QuickPlayCSharp.UI
             if (ofd.ShowDialog() == true) TxtXmlPath.Text = ofd.FileName;
         }
 
+        // 在 BtnGenerate_Click 中修改流程
         private async void BtnGenerate_Click(object sender, RoutedEventArgs e)
         {
             if (!File.Exists(TxtXmlPath.Text)) { MessageBox.Show("請選擇有效的 XML 檔案！"); return; }
 
             BtnGenerate.Visibility = Visibility.Collapsed;
             PbParse.Visibility = Visibility.Visible;
-            TxtParserStatus.Text = "正在解析 XML...";
-            //_cts = new CancellationTokenSource();
+            TxtParserStatus.Text = "解析中...";
+
+            string xmlPath = TxtXmlPath.Text;
+            string catPath = TxtCatIniPath.Text;
+            string langPath = TxtLangIniPath.Text;
 
             try
             {
-                string xmlPath = TxtXmlPath.Text;
-                string TypePath = TxtCatIniPath.Text;
-                string langPath = TxtLangIniPath.Text;
-                // 執行解析流程
+                // 1. 先計算總數以精確計算百分比
+                int totalGames = await Task.Run(() => GetTotalGames(xmlPath));
+
+                // 2. 建立進度回報機制
+                var progress = new Progress<int>(value => {
+                    PbParse.Value = Math.Min(value, 100);
+                });
 
                 var games = await Task.Run(() =>
                 {
-                    // 這裡執行解析
-                    var list = ParseMameXml(xmlPath, null);
+                    // 階段一：解析 XML (0% - 40%)
+                    var list = ParseMameXml(xmlPath, new Progress<int>(p => {
+                        int percent = (int)((p / (double)totalGames) * 40);
+                        ((IProgress<int>)progress).Report(percent);
+                    }));
 
-                    // 這裡執行 INI 補資料 (背景執行，不卡 UI)
-                    if (File.Exists(TypePath)) ApplyTypeData(list, TypePath);
-                    if (File.Exists(langPath)) ApplyLanguageData(list, langPath);
+                    // 階段二：解析 Category INI (40% - 70%)
+                    if (File.Exists(catPath))
+                    {
+                        // 這裡直接呼叫 ApplyTypeData，但你在該方法內部也需要修改以支援 IProgress
+                        ApplyTypeData(list, catPath, new Progress<int>(p => {
+                            int percent = 40 + (int)((p / (double)totalGames) * 30);
+                            ((IProgress<int>)progress).Report(percent);
+                        }));
+                    }
+
+                    // 階段三：解析 Language INI (70% - 100%)
+                    if (File.Exists(langPath))
+                    {
+                        // 這裡直接呼叫 ApplyTypeData，但你在該方法內部也需要修改以支援 IProgress
+                        ApplyTypeData(list, langPath, new Progress<int>(p => {
+                            int percent = 70 + (int)((p / (double)totalGames) * 30);
+                            ((IProgress<int>)progress).Report(percent);
+                        }));
+                    }
 
                     return list;
                 });
+                PbParse.Value = 100;
+                TxtParserStatus.Text = "解析完成！開始產生資料庫";
 
                 await SaveDbToJson(games, _jsonPath);
                 MessageBox.Show("資料庫產生完成！");
                 this.Close();
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+            finally { PbParse.Visibility = Visibility.Collapsed; BtnGenerate.Visibility = Visibility.Visible; }
+        }
+
+        // 輔助方法：計算總量[cite: 1]
+        private int GetTotalGames(string xmlPath)
+        {
+            int count = 0;
+
+            // 1. 建立並設定 XmlReaderSettings 以允許 DTD 處理
+            XmlReaderSettings settings = new XmlReaderSettings();
+            settings.DtdProcessing = DtdProcessing.Parse;
+
+            // 2. 將 settings 傳入 Create 方法
+            using (XmlReader reader = XmlReader.Create(xmlPath, settings))
             {
-                if (File.Exists(_jsonPath)) File.Delete(_jsonPath);
-                PbParse.Visibility = Visibility.Collapsed;
-                BtnGenerate.Visibility = Visibility.Visible;
-                TxtParserStatus.Text = "作業已取消。";
+                while (reader.Read())
+                {
+                    if (reader.NodeType == XmlNodeType.Element && reader.Name == "machine")
+                        count++;
+                }
             }
-            catch (Exception ex) // 處理儲存錯誤
-            {
-                MessageBox.Show(ex.Message);
-                PbParse.Visibility = Visibility.Collapsed;
-                BtnGenerate.Visibility = Visibility.Visible;
-            }
-            finally { _cts = null; }
+            return count;
+        }
+
+        // 輔助方法：統一處理 INI 的進度回報
+        private void ApplyDataWithProgress(List<MameGameInfo> games, string path, Action<int> reportProgress, Action<List<MameGameInfo>, string> applyAction)
+        {
+            // 將 progress 回報邏輯整合進去
+            applyAction(games, path);
+            reportProgress(games.Count); // 回報完成
         }
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
@@ -78,7 +121,7 @@ namespace QuickPlayCSharp.UI
                 var result = MessageBox.Show("確定終止產生 MAME 資料庫？", "確認", MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
-                    _cts?.Cancel(); // 觸發中斷
+
                 }
             }
             else
@@ -126,6 +169,7 @@ namespace QuickPlayCSharp.UI
         private List<MameGameInfo> ParseMameXml(string xmlPath, IProgress<int>? progress)
         {
             var games = new List<MameGameInfo>();
+            int count = 0; // 追蹤已處理數量
 
             // 1. 建立設定物件
             XmlReaderSettings settings = new XmlReaderSettings();
@@ -170,6 +214,8 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
                             games.Add(gameInfo);
+                            count++;
+                            progress?.Report(count);
                         }
                     }
                 }
@@ -192,9 +238,10 @@ namespace QuickPlayCSharp.UI
                 throw new Exception($"儲存資料庫時發生錯誤: {ex.Message}");
             }
         }
-        private void ApplyTypeData(List<MameGameInfo> games, string iniPath)
+        private void ApplyTypeData(List<MameGameInfo> games, string iniPath, IProgress<int> progress)
         {
             //Debug.WriteLine($"開始解析 INI: {iniPath}"); // 檢查路徑是否正確
+            int processedCount = 0;
             string currentType = "";
             foreach (var line in File.ReadLines(iniPath))
             {
@@ -209,12 +256,19 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     var game = games.FirstOrDefault(g => g.Name.Equals(trimmedLine, StringComparison.OrdinalIgnoreCase));
-                    if (game != null) game.Type = currentType;
+                    if (game != null)
+                    {
+                        game.Type = currentType;
+                        processedCount++;
+                        // 每處理一定數量回報一次，避免 UI 鎖死
+                        if (processedCount % 100 == 0) progress.Report(processedCount);
+                    }
                 }
             }
         }
-        private void ApplyLanguageData(List<MameGameInfo> games, string iniPath)
+        private void ApplyLanguageData(List<MameGameInfo> games, string iniPath, IProgress<int> progress)
         {
+            int processedCount = 0;
             string currentLanguage = "";
             foreach (var line in File.ReadLines(iniPath))
             {
@@ -228,7 +282,13 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     var game = games.FirstOrDefault(g => g.Name.Equals(trimmedLine, StringComparison.OrdinalIgnoreCase));
-                    if (game != null) game.Language = currentLanguage;
+                    if (game != null)
+                    {
+                        game.Language = currentLanguage;
+                        processedCount++;
+                        // 每處理一定數量回報一次，避免 UI 鎖死
+                        if (processedCount % 100 == 0) progress.Report(processedCount);
+                    }
                 }
             }
         }

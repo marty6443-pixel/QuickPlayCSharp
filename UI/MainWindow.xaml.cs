@@ -465,7 +465,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
-
+            progress.Report(100);
             // -----------------------------------------------------------------
             // 🔥【最終開機定錨區】：確保所有節點已建立，再進行最後的選取與初始化
             // -----------------------------------------------------------------
@@ -536,7 +536,6 @@ namespace QuickPlayCSharp.UI
                     catch { }
                 }
             }, System.Windows.Threading.DispatcherPriority.Background);
-            progress.Report(100);
 
             // 4. 顯示主視窗
             this.Visibility = Visibility.Visible;
