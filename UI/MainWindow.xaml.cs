@@ -3082,112 +3082,67 @@ namespace QuickPlayCSharp.UI
             _currentSearchCriteria = criteria;
             _currentSearchKeyword = keyword;
 
-            List<GameRom> baseScopeRoms = new List<GameRom>();
+            // 1. 預先建立父項查找表，避免搜尋時 O(N^2) 遍歷
+            var parentMap = _allScannedRoms.Where(r => r.IsGroupParent).ToDictionary(r => r.GroupId ?? "", r => r);
 
-            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode)
-            {
-                string currentTag = selectedNode.Tag?.ToString() ?? "";
-
-                if (currentTag == "ALL_GAMES")
-                {
-                    baseScopeRoms = _allScannedRoms;
-                }
-                else if (currentTag == "FAVORITE_GAMES")
-                {
-                    baseScopeRoms = _allScannedRoms.Where(r => r.IsFavorite).ToList();
-                }
-                else if (currentTag.StartsWith("CAT_"))
-                {
-                    string catName = currentTag.Replace("CAT_", "");
-                    var platNamesInCat = _customPlatforms.Where(p => p.Category == catName).Select(p => p.PlatformName).ToList();
-                    baseScopeRoms = _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase)).ToList();
-                }
-                else if (currentTag.StartsWith("PLAT_"))
-                {
-                    string platName = currentTag.Replace("PLAT_", "");
-                    baseScopeRoms = _allScannedRoms.Where(rom => rom.Platform.Equals(platName, StringComparison.OrdinalIgnoreCase)).ToList();
-                }
-            }
-            else
-            {
-                baseScopeRoms = _allScannedRoms;
-            }
-
+            // 2. 定義基礎篩選範圍
+            List<GameRom> baseScopeRoms = GetBaseScopeRoms(); // 假設這段邏輯抽出來，或是直接用你原本那段
             if (baseScopeRoms == null || baseScopeRoms.Count == 0) return;
 
-            List<GameRom> filteredResults = new List<GameRom>();
+            List<GameRom> finalFiltered;
 
-            switch (criteria)
+            if (string.IsNullOrEmpty(keyword))
             {
-                case "RomName":
-                    filteredResults = baseScopeRoms.Where(rom =>
-                        !string.IsNullOrEmpty(rom.RomName) && rom.RomName.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                    ).ToList();
-                    break;
-
-                case "GameNameComposite":
-                    filteredResults = baseScopeRoms.Where(rom =>
-                        (!string.IsNullOrEmpty(rom.RomName) && rom.RomName.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
-                        (!string.IsNullOrEmpty(rom.RomPath) && rom.RomPath.Contains(keyword, StringComparison.OrdinalIgnoreCase)) ||
-                        (!string.IsNullOrEmpty(rom.AlternativeName) && rom.AlternativeName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                    ).ToList();
-                    break;
-
-                case "Company":
-                    filteredResults = baseScopeRoms.Where(rom =>
-                        !string.IsNullOrEmpty(rom.Company) && rom.Company.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                    ).ToList();
-                    break;
-
-                case "Year":
-                    filteredResults = baseScopeRoms.Where(rom =>
-                        !string.IsNullOrEmpty(rom.PublishYear) && rom.PublishYear.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                    ).ToList();
-                    break;
-
-                case "Type":
-                    filteredResults = baseScopeRoms.Where(rom =>
-                        !string.IsNullOrEmpty(rom.GameType) && rom.GameType.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                    ).ToList();
-                    break;
+                // --- 瀏覽模式 ---
+                finalFiltered = baseScopeRoms.Where(rom =>
+                {
+                    if (!rom.IsGroupChild) { rom.IsVisibleOnList = true; return true; }
+                    var p = parentMap.TryGetValue(rom.GroupId ?? "", out var parent) ? parent : null;
+                    rom.IsVisibleOnList = p != null && p.IsGroupExpanded;
+                    return rom.IsVisibleOnList;
+                }).ToList();
             }
-
-            var finalFiltered = filteredResults.Where(rom =>
+            else // 搜尋模式
             {
-                if (!rom.IsGroupChild) return true;
-                var parentGroup = _allScannedRoms.FirstOrDefault(p => p.GroupId == rom.GroupId && p.IsGroupParent);
-                if (parentGroup != null)
-                {
-                    return parentGroup.IsGroupExpanded;
-                }
-                return false;
-            }).ToList();
+                // 1. 取得符合關鍵字的結果 (HashSet 提供 O(1) 查找)
+                var matches = baseScopeRoms.Where(rom => IsMatch(rom, criteria, keyword)).ToHashSet();
 
-            var finalSet = finalFiltered.ToHashSet();
-            foreach (var rom in _allScannedRoms)
-            {
-                if (string.IsNullOrEmpty(keyword))
+                // 2. 建立顯示集 (visibleSet)
+                var visibleSet = new HashSet<GameRom>();
+                foreach (var match in matches)
                 {
-                    if (rom.IsGroupChild)
+                    // 規則 A: 如果是父項目，直接顯示 (並展開)
+                    if (match.IsGroupParent)
                     {
-                        var parent = _allScannedRoms.FirstOrDefault(p => p.GroupId == rom.GroupId && p.IsGroupParent);
-                        rom.IsVisibleOnList = parent != null && parent.IsGroupExpanded;
+                        visibleSet.Add(match);
+                        // 若你要自動展開群組，可以在這裡設 match.IsGroupExpanded = true;
+                    }
+                    // 規則 B: 如果是子項目
+                    else if (match.IsGroupChild)
+                    {
+                        // 關鍵檢查：只有當父容器存在，且該父容器處於「展開狀態」時，才放入顯示集
+                        if (parentMap.TryGetValue(match.GroupId ?? "", out var p) && p.IsGroupExpanded)
+                        {
+                            visibleSet.Add(match);
+                            visibleSet.Add(p); // 同時確保父容器也在顯示集中
+                        }
                     }
                     else
                     {
-                        rom.IsVisibleOnList = true;
+                        // 獨立遊戲
+                        visibleSet.Add(match);
                     }
                 }
-                else
-                {
-                    rom.IsVisibleOnList = finalSet.Contains(rom);
-                }
+
+                // 3. 輸出結果
+                finalFiltered = baseScopeRoms.Where(rom => visibleSet.Contains(rom)).ToList();
             }
 
+            // 3. 更新 UI
             RomDataGrid.ItemsSource = null;
             RomDataGrid.ItemsSource = finalFiltered;
-            RomDataGrid.SelectedItem = null;
 
+            // 4. 清理狀態與定錨 (維持你原本的邏輯)
             ApplySortVisualSync();
 
             // 只有明確要求 transferFocus 時，才執行聚焦與選取邏輯
@@ -3244,6 +3199,56 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
+        }
+        private List<GameRom> GetBaseScopeRoms()
+        {
+            // 如果沒有選中任何節點，預設回傳全部遊戲
+            if (!(PlatformTreeView.SelectedItem is TreeViewItem selectedNode))
+            {
+                return _allScannedRoms;
+            }
+
+            string currentTag = selectedNode.Tag?.ToString() ?? "ALL_GAMES";
+
+            if (currentTag == "ALL_GAMES")
+            {
+                return _allScannedRoms;
+            }
+            else if (currentTag == "FAVORITE_GAMES")
+            {
+                return _allScannedRoms.Where(r => r.IsFavorite).ToList();
+            }
+            else if (currentTag.StartsWith("CAT_"))
+            {
+                string catName = currentTag.Replace("CAT_", "");
+                // 取得該分類下所有的平台名稱
+                var platNamesInCat = _customPlatforms
+                    .Where(p => p.Category == catName)
+                    .Select(p => p.PlatformName)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                return _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform)).ToList();
+            }
+            else if (currentTag.StartsWith("PLAT_"))
+            {
+                string platName = currentTag.Replace("PLAT_", "");
+                return _allScannedRoms.Where(rom => rom.Platform.Equals(platName, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
+            return _allScannedRoms;
+        }
+        // 輔助方法：搜尋比對邏輯 (建議抽離)
+        private bool IsMatch(GameRom rom, string criteria, string keyword)
+        {
+            return criteria switch
+            {
+                "RomName" => rom.RomName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
+                "GameNameComposite" => (rom.RomName + rom.RomPath + rom.AlternativeName).Contains(keyword, StringComparison.OrdinalIgnoreCase),
+                "Company" => rom.Company?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
+                "Year" => rom.PublishYear?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
+                "Type" => rom.GameType?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
+                _ => false
+            };
         }
 
         // ====================================================================
