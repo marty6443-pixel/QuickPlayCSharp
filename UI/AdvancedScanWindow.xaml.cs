@@ -26,6 +26,8 @@ namespace QuickPlayCSharp.UI
         public bool IsChdMergeType { get; private set; } = false;
         // 🎯 是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清單
         public bool IsManualMode { get; private set; } = false;
+        // 在類別內增加屬性
+        public bool IsAutoGroupEnabled { get; private set; } = false;
         public List<string> SelectedManualRomPaths { get; private set; } = new List<string>();
 
         // 供手動清單綁定顯示的資料小結構
@@ -295,6 +297,7 @@ namespace QuickPlayCSharp.UI
 
                 IsMergeType = (RadMerge.IsChecked == true);
                 IsChdMergeType = (RadChdMerge.IsChecked == true);
+                IsAutoGroupEnabled = (ChkAutoGroup.IsChecked == true); // 🎯 傳出勾選狀態
 
                 SelectedEmulator = emu_arcade;
             }

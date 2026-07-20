@@ -157,6 +157,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 1. 模擬器核心選擇 -->
@@ -206,6 +207,11 @@
                             <RadioButton x:Name="RadChdMerge" Content="Merge Type" GroupName="ChdMode" Margin="0,0,15,0" IsChecked="True"/>
                             <RadioButton x:Name="RadChdNonMerge" Content="Non-Merge Type" GroupName="ChdMode"/>
                         </StackPanel>
+                    </StackPanel>
+                    <!-- 在大型電玩分頁 Grid 的 Row="5" (依據之前的結構) -->
+                    <StackPanel Grid.Row="5" Margin="0,15,0,0">
+                        <TextBlock Text="6. ROM 整理：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <CheckBox x:Name="ChkAutoGroup" Content="自動群組化 (依據 MAME 代號)" Margin="5,0,0,0" IsChecked="True"/>
                     </StackPanel>
                 </Grid>
             </TabItem>

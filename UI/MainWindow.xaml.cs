@@ -1425,6 +1425,8 @@ namespace QuickPlayCSharp.UI
 
                     var dbRoot = System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath));
                     var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
+                    // 在 ExecuteRomScanAsync 的 MAME 掃描區塊前：
+                    HashSet<string> parentNamesToFlag = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                     foreach (var game in mameGames)
                     {
@@ -1478,7 +1480,7 @@ namespace QuickPlayCSharp.UI
 
                         if (!string.IsNullOrEmpty(foundPath))
                         {
-                            _allScannedRoms.Add(new GameRom
+                            var newRom = new GameRom
                             {
                                 RomName = game.Title,
                                 RomPath = foundPath,
@@ -1489,7 +1491,39 @@ namespace QuickPlayCSharp.UI
                                 GameType = game.Type,
                                 Emulator = assignedEmu,
                                 Platform = currentPlatform
-                            });
+                            };
+
+                            // 在 foreach (var game in mameGames) 迴圈內：
+                            if (!string.IsNullOrEmpty(game.ParentName))
+                            {
+                                // 收集所有出現過的 ParentName
+                                parentNamesToFlag.Add(game.ParentName);
+
+                                // 如果使用者勾選了自動群組，標記子項目
+                                if (advancedScanWin.IsAutoGroupEnabled)
+                                {
+                                    newRom.IsGroupChild = true;
+                                    newRom.GroupId = game.ParentName;
+                                }
+                            }
+                            _allScannedRoms.Add(newRom);
+                        }
+                    }
+
+                    // 🎯 掃描迴圈結束後，更新父項目
+                    if (advancedScanWin.IsAutoGroupEnabled)
+                    {
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            // 確保只處理當前平台且符合條件的項目
+                            if (rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase))
+                            {
+                                // 如果 MameName 出現在我們的 ParentName 列表中，它就是父項目
+                                if (parentNamesToFlag.Contains(rom.MameName))
+                                {
+                                    rom.IsGroupParent = true;
+                                }
+                            }
                         }
                     }
                     await SaveRomCacheToDiskAsync();
