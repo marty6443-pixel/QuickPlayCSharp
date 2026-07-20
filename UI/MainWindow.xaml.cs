@@ -1704,19 +1704,15 @@ namespace QuickPlayCSharp.UI
         {
             if (!_isEditingMode)
             {
+                // --- 進入編輯模式 ---
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                _focusedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
-                if (RomDataGrid.SelectedItem is GameRom selectedRom)
-                    _focusedRomPath = selectedRom.RomPath;
-                else
-                    _focusedRomPath = null;
-
-                var options = new System.Text.Json.JsonSerializerOptions
-                {
-                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                };
-
-                _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                // 非同步序列化備份，避免卡頓
+                await Task.Run(() => {
+                    var options = new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles };
+                    _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                });
 
                 RomDataGrid.IsReadOnly = false;
                 _isEditingMode = true;
@@ -1725,15 +1721,8 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0));
                 BtnCancelEdit.Visibility = Visibility.Visible;
 
-                BtnAddPlatform.Visibility = Visibility.Collapsed;
-                BtnEditPlatform.Visibility = Visibility.Collapsed;
-                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Collapsed;
-                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Collapsed;
-                BtnSettings.Visibility = Visibility.Collapsed;
-                BtnClearList.Visibility = Visibility.Collapsed;
-                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Collapsed;
-                BtnLaunchGame.Visibility = Visibility.Collapsed;
-
+                // 隱藏其他 UI
+                ToggleEditModeUI(false);
                 PlatformTreeView.IsEnabled = false;
                 TxtStatus.Text = "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
 
@@ -1741,10 +1730,9 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
+                // --- 退出編輯模式 ---
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
-                RomDataGrid.Focus();
-
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
 
@@ -1752,49 +1740,52 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
 
-                BtnAddPlatform.Visibility = Visibility.Visible;
-                BtnEditPlatform.Visibility = Visibility.Visible;
-                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
-                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Visible;
-                BtnSettings.Visibility = Visibility.Visible;
-                BtnClearList.Visibility = Visibility.Visible;
-                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
-                BtnLaunchGame.Visibility = Visibility.Visible;
-
+                // 恢復 UI
+                ToggleEditModeUI(true);
                 PlatformTreeView.IsEnabled = true;
 
-                foreach (var rom in _allScannedRoms)
-                {
-                    if (rom.IsGroupParent)
+                TxtStatus.Text = "⏳ 正在同步群組關係並儲存快取...";
+
+                // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)
+                await Task.Run(() => {
+                    foreach (var rom in _allScannedRoms)
                     {
-                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                        foreach (var child in children)
+                        if (rom.IsGroupParent && _groupMap.TryGetValue(rom.GroupId ?? "", out var children))
                         {
-                            child.ParentGroupName = rom.RomName;
-                            child.IsVisibleOnList = rom.IsGroupExpanded;
+                            foreach (var child in children)
+                            {
+                                child.ParentGroupName = rom.RomName;
+                                child.IsVisibleOnList = rom.IsGroupExpanded;
+                            }
                         }
                     }
-                }
+                });
 
+                // 儲存至硬碟
+                await SaveRomCacheToDiskAsync();
                 ApplyDefaultSort();
 
-                // ====================================================================
-                // 💾【模組加固點 5】：資料鎖定編輯完成，全面接管硬碟持久化保存
-                // ====================================================================
-                TxtStatus.Text = "⏳ 正在安全寫入遊戲快取檔案，請稍候...";
-                await SaveRomCacheToDiskAsync();
-                TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
-
-                _ = Dispatcher.InvokeAsync(() =>
-                {
-                    RefreshListKeepSearchMode();
-                }, System.Windows.Threading.DispatcherPriority.Background);
-
-                // 2. 恢復焦點：刷新後將焦點還原
+                // 強制刷新並對焦
+                RefreshListKeepSearchMode();
                 await RestoreFocusAfterRefresh();
+
+                TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
         }
 
+        // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
+        private void ToggleEditModeUI(bool isVisible)
+        {
+            var visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
+            BtnAddPlatform.Visibility = visibility;
+            BtnEditPlatform.Visibility = visibility;
+            if (BtnAddSeries != null) BtnAddSeries.Visibility = visibility;
+            if (BtnEditSeries != null) BtnEditSeries.Visibility = visibility;
+            BtnSettings.Visibility = visibility;
+            BtnClearList.Visibility = visibility;
+            if (BtnImportIni != null) BtnImportIni.Visibility = visibility;
+            BtnLaunchGame.Visibility = visibility;
+        }
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
             var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
