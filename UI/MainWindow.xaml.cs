@@ -698,23 +698,26 @@ namespace QuickPlayCSharp.UI
             {
                 var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
 
-                // 1. 清除舊排序
-                view.SortDescriptions.Clear();
-
-                // 2. 決定排序路徑：若是 "Emulator" 欄位，強制改排 "Emulator.EmulatorName" 字串
-                string sortPath = (_activeSortPropertyName == "Emulator") ? "Emulator.EmulatorName" : _activeSortPropertyName;
-
-                if (!string.IsNullOrEmpty(sortPath))
+                if (view != null) // 關鍵保護：確保 view 有實體才執行操作
                 {
-                    try
+                    // 1. 清除舊排序
+                    view.SortDescriptions.Clear();
+
+                    // 2. 決定排序路徑：若是 "Emulator" 欄位，強制改排 "Emulator.EmulatorName" 字串
+                    string sortPath = (_activeSortPropertyName == "Emulator") ? "Emulator.EmulatorName" : _activeSortPropertyName;
+
+                    if (!string.IsNullOrEmpty(sortPath))
                     {
-                        // 使用基礎排序，不需要 CustomSort，字串可以直接排序
-                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(sortPath, _activeSortDirection));
-                        view.Refresh();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"排序失敗: {ex.Message}");
+                        try
+                        {
+                            // 使用基礎排序，不需要 CustomSort，字串可以直接排序
+                            view.SortDescriptions.Add(new System.ComponentModel.SortDescription(sortPath, _activeSortDirection));
+                            view.Refresh();
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"排序失敗: {ex.Message}");
+                        }
                     }
                 }
             }), System.Windows.Threading.DispatcherPriority.Render);
@@ -3756,12 +3759,8 @@ namespace QuickPlayCSharp.UI
                     if (rom.IsGroupParent)
                     {
                         rom.IsGroupExpanded = true;
-                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                        foreach (var child in children)
-                        {
-                            child.IsVisibleOnList = true;
-                        }
                     }
+                    rom.IsVisibleOnList = true;
                 }
 
                 RefreshListKeepSearchMode();
@@ -3773,20 +3772,16 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
         private void BtnCollapseAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
             {
                 foreach (var rom in _allScannedRoms)
                 {
-                    if (rom.IsGroupParent)
+                    if (rom.IsGroupChild)
                     {
-                        rom.IsGroupExpanded = false;
-                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                        foreach (var child in children)
-                        {
-                            child.IsVisibleOnList = false;
-                        }
+                         rom.IsVisibleOnList = false;
                     }
                 }
 
@@ -3825,63 +3820,41 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid == null) return;
 
-            // 🌟 1.【焦點記憶】：在刷新前先記錄當前選中的遊戲路徑
+            // 1. 記錄焦點與排序狀態 (保持不變)
             string? savedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
-            // 🌟 2.【排序記憶】：記錄當前排序狀態
-            var currentView = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-            var sortDescriptions = currentView?.SortDescriptions.ToList();
-
-            // 🌟 3.【視野記憶】：萬一焦點消失，我們還有 topItem 備用
-            GameRom? topItem = (RomDataGrid.Items.Count > 0) ? RomDataGrid.Items[0] as GameRom : null;
-
-            // 4. 執行資料清洗與繫結
+            // 2. 清理排序 (確保我們在資料繫結前就處理好)
+            // 3. 執行資料來源更新
             if (_isSearching)
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
             else
-            {
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-            }
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, null!); // 移除 dummyArgs，使用 null 配合 null! 標記
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 5. 觸發重新排序與定位的佈局神盾
-            EventHandler? layoutHandler = null;
-            layoutHandler = async (s, args) =>
+            // 4. 改進定位邏輯：使用 Dispatcher.BeginInvoke 取代 LayoutUpdated
+            // 避免在 LayoutUpdated 這種會頻繁觸發的事件中執行定錨
+            Dispatcher.BeginInvoke(new Action(async () =>
             {
-                RomDataGrid.LayoutUpdated -= layoutHandler;
-
-                // A. 恢復排序邏輯
-                if (RomDataGrid.ItemsSource != null)
+                // A. 手動恢復排序 (不需要等到 LayoutUpdated)
+                if (RomDataGrid.ItemsSource != null && !string.IsNullOrEmpty(_activeSortPropertyName))
                 {
-                    var newView = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-                    newView.SortDescriptions.Clear();
-                    if (!string.IsNullOrEmpty(_activeSortPropertyName))
+                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                    if (view != null)
                     {
-                        newView.SortDescriptions.Add(new System.ComponentModel.SortDescription(_activeSortPropertyName, _activeSortDirection));
+                        view.SortDescriptions.Clear();
+                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(_activeSortPropertyName, _activeSortDirection));
+                        view.Refresh();
                     }
-
-                    foreach (var col in RomDataGrid.Columns)
-                    {
-                        col.SortDirection = (col.SortMemberPath == _activeSortPropertyName) ? _activeSortDirection : null;
-                    }
-                    newView.Refresh();
                 }
 
-                // B. 定位邏輯：優先找回剛剛的遊戲，找不到才回退到第一行
+                // B. 定位邏輯：直接在 DataGrid 更新後執行
                 GameRom? targetItem = null;
                 if (!string.IsNullOrEmpty(savedRomPath))
-                {
-                    // 在新的 Items 中尋找路徑相同的遊戲
                     targetItem = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
-                }
 
-                // 如果找不到記憶中的遊戲，就回退到原本的 topItem 或第一行
-                if (targetItem == null)
-                {
-                    targetItem = (RomDataGrid.Items.Count > 0 ? RomDataGrid.Items[0] : topItem) as GameRom;
-                }
+                if (targetItem == null && RomDataGrid.Items.Count > 0)
+                    targetItem = RomDataGrid.Items[0] as GameRom;
 
                 if (targetItem != null)
                 {
@@ -3889,8 +3862,9 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.ScrollIntoView(targetItem);
                     await FocusAndScrollToRom(targetItem.RomPath);
                 }
-            };
-            RomDataGrid.LayoutUpdated += layoutHandler;
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+
+            // 5. TreeView 更新應放在最後，且只在需要時更新 (若節點數量沒變，可考慮 skip)
             UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
