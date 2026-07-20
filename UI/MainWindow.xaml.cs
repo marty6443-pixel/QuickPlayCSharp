@@ -1511,21 +1511,57 @@ namespace QuickPlayCSharp.UI
                     }
 
                     // 🎯 掃描迴圈結束後，更新父項目
+                    // 🎯 掃描迴圈結束後，進行群組容器實體複製與關係重整
                     if (advancedScanWin.IsAutoGroupEnabled)
                     {
+                        // 1. 準備容器清單，避免在遍歷過程中修改 _allScannedRoms 導致錯誤
+                        List<GameRom> newContainers = new List<GameRom>();
+
+                        // 2. 遍歷所有已掃描到的 ROM
                         foreach (var rom in _allScannedRoms)
                         {
-                            // 確保只處理當前平台且符合條件的項目
-                            if (rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase))
+                            // 確保只處理當前平台
+                            if (!rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)) continue;
+
+                            // 如果這個 ROM 的 MameName 出現在 Parent 列表中，代表它是一個「父項目」
+                            if (parentNamesToFlag.Contains(rom.MameName))
                             {
-                                // 如果 MameName 出現在我們的 ParentName 列表中，它就是父項目
-                                if (parentNamesToFlag.Contains(rom.MameName))
+                                // 🚨 實體複製：建立一個新的「群組容器」
+                                var groupContainer = new GameRom
                                 {
-                                    rom.IsGroupParent = true;
-                                }
+                                    RomName = rom.RomName, // 加標籤以利識別
+                                    MameName = rom.MameName,
+                                    RomPath = rom.RomPath,
+                                    Platform = rom.Platform,
+                                    Emulator = rom.Emulator,
+                                    IsGroupParent = true, // 它是容器
+                                    IsGroupChild = false,
+                                    GroupId = rom.MameName, // 以其代號作為群組 ID
+                                                            // 複製其他必要詮釋資料...
+                                    Company = rom.Company,
+                                    PublishYear = rom.PublishYear,
+                                    GameType = rom.GameType,
+                                    Language = rom.Language
+                                };
+                                newContainers.Add(groupContainer);
+
+                                // 3. 將原本的父項目降級為「子項目」
+                                rom.IsGroupChild = true;
+                                rom.GroupId = rom.MameName; // 指向容器的 ID
+                                rom.ParentGroupName = groupContainer.RomName; // 鎖定血緣
+                                rom.IsGroupParent = false;
                             }
                         }
+
+                        // 4. 將新產生的容器加入總清單
+                        _allScannedRoms.AddRange(newContainers);
+
+                        // 5. 最後執行排序，確保容器與其子項緊密排列
+                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
                     }
+
+                    int count = _allScannedRoms.Count;
+
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
                 }
