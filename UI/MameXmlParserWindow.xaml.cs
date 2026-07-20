@@ -12,6 +12,8 @@ namespace QuickPlayCSharp.UI
 {
     public partial class MameXmlParserWindow : Window
     {
+        private CancellationTokenSource _cts = new CancellationTokenSource();
+
         private string _jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
         public MameXmlParserWindow()
         {
@@ -51,6 +53,8 @@ namespace QuickPlayCSharp.UI
             string catPath = TxtCatIniPath.Text;
             string langPath = TxtLangIniPath.Text;
 
+            var token = _cts.Token; // 取得 Token
+
             try
             {
                 // 1. 取得 XML 版本
@@ -69,12 +73,14 @@ namespace QuickPlayCSharp.UI
 
                 var games = await Task.Run(() =>
                 {
+                    //token.ThrowIfCancellationRequested();
                     // 階段一：解析 XML (0% - 40%)
                     var list = ParseMameXml(xmlPath, new Progress<int>(p => {
                         int percent = (int)((p / (double)totalGames) * 40);
                         ((IProgress<int>)progress).Report(percent);
                     }));
 
+                    //token.ThrowIfCancellationRequested();
                     // 階段二：解析 Category INI (40% - 70%)
                     if (File.Exists(catPath))
                     {
@@ -82,21 +88,24 @@ namespace QuickPlayCSharp.UI
                         ApplyTypeData(list, catPath, new Progress<int>(p => {
                             int percent = 40 + (int)((p / (double)totalGames) * 30);
                             ((IProgress<int>)progress).Report(percent);
-                        }));
+                        }), token);
                     }
-
+                    //token.ThrowIfCancellationRequested();
                     // 階段三：解析 Language INI (70% - 100%)
                     if (File.Exists(langPath))
                     {
-                        // 這裡直接呼叫 ApplyTypeData，但你在該方法內部也需要修改以支援 IProgress
-                        ApplyTypeData(list, langPath, new Progress<int>(p => {
+                        // 這裡直接呼叫 ApplyLanguageeData，但你在該方法內部也需要修改以支援 IProgress
+                        ApplyLanguageData(list, langPath, new Progress<int>(p => {
                             int percent = 70 + (int)((p / (double)totalGames) * 30);
                             ((IProgress<int>)progress).Report(percent);
-                        }));
+                        }), token);
                     }
 
                     return list;
-                });
+                }, token);
+
+                if (token.IsCancellationRequested) return;
+
                 PbParse.Value = 100;
                 TxtParserStatus.Text = "解析完成！開始產生資料庫";
 
@@ -158,7 +167,8 @@ namespace QuickPlayCSharp.UI
                 var result = MessageBox.Show("確定終止產生 MAME 資料庫？", "確認", MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
-
+                    _cts.Cancel(); // 觸發取消訊號！背景工作會在下一次檢查點自動停止
+                    this.Close();
                 }
             }
             else
@@ -226,12 +236,21 @@ namespace QuickPlayCSharp.UI
                         string cloneof = reader.GetAttribute("cloneof") ?? ""; // 修正為 cloneof
                         string romOf = reader.GetAttribute("romof") ?? "";     // 新增 romof 獲取
 
+                        string isBiosAttr = reader.GetAttribute("isbios") ?? "no";
+                        string isDeviceAttr = reader.GetAttribute("isdevice") ?? "no";
+                        string isMechAttr = reader.GetAttribute("ismechanical") ?? "no"; 
+                        string isRunnableAttr = reader.GetAttribute("runnable") ?? "yes";
+
                         var gameInfo = new MameGameInfo
                         {
                             Name = name,
                             ParentName = cloneof,
                             Source = romOf,
-                            PlatformName = "Arcade" // MAME 預設為 Arcade
+                            PlatformName = "Arcade", // MAME 預設為 Arcade
+                            IsBios = (isBiosAttr == "yes"),
+                            IsDevice = (isDeviceAttr == "yes"),
+                            IsMechanical = (isMechAttr == "yes"),
+                            IsRunnable = (isRunnableAttr == "yes")
                         };
 
                         // 進入 machine 內部讀取描述、年份、公司
@@ -287,13 +306,15 @@ namespace QuickPlayCSharp.UI
                 throw new Exception($"儲存資料庫時發生錯誤: {ex.Message}");
             }
         }
-        private void ApplyTypeData(List<MameGameInfo> games, string iniPath, IProgress<int> progress)
+        private void ApplyTypeData(List<MameGameInfo> games, string iniPath, IProgress<int> progress, CancellationToken token)
         {
             //Debug.WriteLine($"開始解析 INI: {iniPath}"); // 檢查路徑是否正確
             int processedCount = 0;
             string currentType = "";
             foreach (var line in File.ReadLines(iniPath))
             {
+                if (token.IsCancellationRequested) return;
+
                 //Debug.WriteLine($"讀取行: {line}");
                 string trimmedLine = line.Trim();
                 if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
@@ -315,12 +336,14 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        private void ApplyLanguageData(List<MameGameInfo> games, string iniPath, IProgress<int> progress)
+        private void ApplyLanguageData(List<MameGameInfo> games, string iniPath, IProgress<int> progress, CancellationToken token)
         {
             int processedCount = 0;
             string currentLanguage = "";
             foreach (var line in File.ReadLines(iniPath))
             {
+                if (token.IsCancellationRequested) return;
+
                 string trimmedLine = line.Trim();
                 if (string.IsNullOrWhiteSpace(trimmedLine)) continue;
 

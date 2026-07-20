@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Diagnostics; // 確保 Process 可以使用
 using System.IO;
 using System.Linq; // 補上 LINQ 支援
+using System.Net.Http.Json;
+using System.Runtime.InteropServices; // 必須在檔案最上方引用
 using System.Runtime.Intrinsics.Arm;
 using System.Security.Policy;
 using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
@@ -13,7 +15,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
-using System.Runtime.InteropServices; // 必須在檔案最上方引用
 using System.Windows.Media;
 
 namespace QuickPlayCSharp.UI
@@ -1402,9 +1403,11 @@ namespace QuickPlayCSharp.UI
 
             if (advancedScanWin.ShowDialog() != true) return;
 
+            var isArcade = (targetPlatformConfig.Category == "大型電玩");
             List<string> activeFoldersToScan = advancedScanWin.TargetScanDirectories;
             QuickPlayCSharp.Models.Emulator assignedEmu = advancedScanWin.SelectedEmulator;
             List<string> customExtensions = advancedScanWin.FilteredExtensions;
+            bool isMerge = advancedScanWin.IsMergeType;
 
             BtnScan.IsEnabled = false;
             ScanProgressBar.Visibility = Visibility.Visible;
@@ -1412,117 +1415,196 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
-                int newCount = 0;
-                int skipCount = 0;
-
-                if (advancedScanWin.IsManualMode)
+                if (isArcade)
                 {
-                    TxtStatus.Text = $"正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...";
-                    ScanProgressBar.Value = 20;
+                    string dbPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
 
-                    foreach (string file in advancedScanWin.SelectedManualRomPaths)
+                    var dbRoot = System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath));
+                    var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
+
+                    foreach (var game in mameGames)
                     {
-                        if (existingPaths.Contains(file))
+                        if (game.IsBios || game.IsDevice || !game.IsRunnable) continue;
+
+                        string foundPath = "";
+                        string targetName = (isMerge && game.Source!="") ? game.Source : game.Name;
+                        // 使用 advancedScanWin 傳過來的路徑屬性
+                        if (game.NoROMDISK)
                         {
-                            skipCount++;
-                            continue;
+                            // 模擬器路徑作為遊戲路徑
+                            foundPath = assignedEmu.ExecutablePath;
+                        }
+                        else if (string.IsNullOrEmpty(game.DiskName))
+                        {
+                            // 搜尋 ROM 路徑下的 Name.zip 或 Source.zip
+                            foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+                        }
+                        else
+                        {
+                            // 先搜 ROM 路徑
+                            foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+
+                            // 2. 搜不到則搜 CHD 路徑
+                            if (string.IsNullOrEmpty(foundPath))
+                            {
+                                // 將這些目標路徑動態加入一個暫時的目錄清單中
+                                List<string> targetChdPaths = new List<string>();
+
+                                foreach (var baseDir in advancedScanWin.ArcadeChdDirectories)
+                                {
+                                    // 根據模式決定是拼 Source 還是 Name
+                                    string subFolder = (advancedScanWin.IsChdMergeType && !string.IsNullOrEmpty(game.Source))
+                                                        ? game.Source
+                                                        : game.Name;
+
+                                    string fullChdPath = Path.Combine(baseDir, subFolder);
+
+                                    // 只有當目錄確實存在時才加入搜尋清單
+                                    if (Directory.Exists(fullChdPath))
+                                    {
+                                        targetChdPaths.Add(fullChdPath);
+                                    }
+                                }
+
+                                // 最後再用你原本寫好的 FindFileInDirectories 去搜這些處理好的路徑
+                                foundPath = FindFileInDirectories(targetChdPaths, $"{game.DiskName}.chd");
+                            }
+
                         }
 
-                        var fileName = System.IO.Path.GetFileNameWithoutExtension(file);
-                        string ext = System.IO.Path.GetExtension(file).ToLower();
-
-                        if (string.IsNullOrEmpty(fileName)) fileName = System.IO.Path.GetFileName(file);
-
-                        var newRom = new GameRom(romName: fileName, romPath: file, extension: ext, platform: currentPlatform);
-                        newRom.RomFileName = fileName;
-                        newRom.Emulator = assignedEmu;
-                        newRom.GameType = "";
-                        newRom.Language = "";
-
-                        _allScannedRoms.Add(newRom);
-                        existingPaths.Add(file);
-                        newCount++;
+                        if (!string.IsNullOrEmpty(foundPath))
+                        {
+                            _allScannedRoms.Add(new GameRom
+                            {
+                                RomName = game.Title,
+                                RomPath = foundPath,
+                                MameName = game.Name, // 🎯 關鍵：存入代號
+                                PublishYear = game.Year,
+                                Company = game.Company,
+                                Language = game.Language,
+                                GameType = game.Type,
+                                Emulator = assignedEmu,
+                                Platform = currentPlatform
+                            });
+                        }
                     }
-                    ScanProgressBar.Value = 100;
+                    await SaveRomCacheToDiskAsync();
+                    ApplyDefaultSort();
                 }
                 else
                 {
-                    RomScanner scanner = new RomScanner();
+                    var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
+                    int newCount = 0;
+                    int skipCount = 0;
 
-                    foreach (var directory in activeFoldersToScan)
+                    if (advancedScanWin.IsManualMode)
                     {
-                        TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
-                        var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform);
+                        TxtStatus.Text = $"正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...";
+                        ScanProgressBar.Value = 20;
 
-                        foreach (var rom in folderRoms)
+                        foreach (string file in advancedScanWin.SelectedManualRomPaths)
                         {
-                            if (existingPaths.Contains(rom.RomPath))
+                            if (existingPaths.Contains(file))
                             {
                                 skipCount++;
                                 continue;
                             }
 
-                            rom.Emulator = assignedEmu;
-                            _allScannedRoms.Add(rom);
-                            existingPaths.Add(rom.RomPath);
+                            var fileName = System.IO.Path.GetFileNameWithoutExtension(file);
+                            string ext = System.IO.Path.GetExtension(file).ToLower();
+
+                            if (string.IsNullOrEmpty(fileName)) fileName = System.IO.Path.GetFileName(file);
+
+                            var newRom = new GameRom(romName: fileName, romPath: file, extension: ext, platform: currentPlatform);
+                            newRom.RomFileName = fileName;
+                            newRom.Emulator = assignedEmu;
+                            newRom.GameType = "";
+                            newRom.Language = "";
+
+                            _allScannedRoms.Add(newRom);
+                            existingPaths.Add(file);
                             newCount++;
                         }
+                        ScanProgressBar.Value = 100;
+                    }
+                    else
+                    {
+                        RomScanner scanner = new RomScanner();
 
-                        if (customExtensions != null && customExtensions.Any(ext => string.IsNullOrWhiteSpace(ext) || ext == "." || ext.Equals("noext", StringComparison.OrdinalIgnoreCase)))
+                        foreach (var directory in activeFoldersToScan)
                         {
-                            try
+                            TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
+                            var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform);
+
+                            foreach (var rom in folderRoms)
                             {
-                                if (System.IO.Directory.Exists(directory))
+                                if (existingPaths.Contains(rom.RomPath))
                                 {
-                                    var allFiles = System.IO.Directory.GetFiles(directory, "*.*", System.IO.SearchOption.AllDirectories);
-                                    foreach (var file in allFiles)
+                                    skipCount++;
+                                    continue;
+                                }
+
+                                rom.Emulator = assignedEmu;
+                                _allScannedRoms.Add(rom);
+                                existingPaths.Add(rom.RomPath);
+                                newCount++;
+                            }
+
+                            if (customExtensions != null && customExtensions.Any(ext => string.IsNullOrWhiteSpace(ext) || ext == "." || ext.Equals("noext", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                try
+                                {
+                                    if (System.IO.Directory.Exists(directory))
                                     {
-                                        if (string.IsNullOrEmpty(System.IO.Path.GetExtension(file)))
+                                        var allFiles = System.IO.Directory.GetFiles(directory, "*.*", System.IO.SearchOption.AllDirectories);
+                                        foreach (var file in allFiles)
                                         {
-                                            if (existingPaths.Contains(file))
+                                            if (string.IsNullOrEmpty(System.IO.Path.GetExtension(file)))
                                             {
-                                                skipCount++;
-                                                continue;
+                                                if (existingPaths.Contains(file))
+                                                {
+                                                    skipCount++;
+                                                    continue;
+                                                }
+
+                                                var fileName = System.IO.Path.GetFileName(file);
+                                                if (string.IsNullOrEmpty(fileName)) continue;
+
+                                                var newRom = new GameRom(romName: fileName, romPath: file, extension: "", platform: currentPlatform);
+                                                newRom.RomFileName = fileName;
+                                                newRom.Emulator = assignedEmu;
+
+                                                _allScannedRoms.Add(newRom);
+                                                existingPaths.Add(file);
+                                                newCount++;
                                             }
-
-                                            var fileName = System.IO.Path.GetFileName(file);
-                                            if (string.IsNullOrEmpty(fileName)) continue;
-
-                                            var newRom = new GameRom(romName: fileName, romPath: file, extension: "", platform: currentPlatform);
-                                            newRom.RomFileName = fileName;
-                                            newRom.Emulator = assignedEmu;
-
-                                            _allScannedRoms.Add(newRom);
-                                            existingPaths.Add(file);
-                                            newCount++;
                                         }
                                     }
                                 }
-                            }
-                            catch (Exception ex)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"[無副檔名增量掃描容錯]: {ex.Message}");
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"[無副檔名增量掃描容錯]: {ex.Message}");
+                                }
                             }
                         }
                     }
+
+                    _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    UpdatePlatformTreeView();
+                    ReSelectPlatformNode(currentPlatform);
+
+                    // ====================================================================
+                    // 💾【模組加固點 4】：ROM 掃描落幕，強制安全鎖定寫入硬碟快取 JSON 檔
+                    // ====================================================================
+                    await SaveRomCacheToDiskAsync();
+                    ApplyDefaultSort();
+
+                    string scanTypeStr = advancedScanWin.IsManualMode ? "精準手動挑選" : "資料夾全自動掃描";
+                    TxtStatus.Text = $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
                 }
-
-                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-
-                RomDataGrid.ItemsSource = null;
-                RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
-                UpdatePlatformTreeView();
-                ReSelectPlatformNode(currentPlatform);
-
-                // ====================================================================
-                // 💾【模組加固點 4】：ROM 掃描落幕，強制安全鎖定寫入硬碟快取 JSON 檔
-                // ====================================================================
-                await SaveRomCacheToDiskAsync();
-                ApplyDefaultSort();
-
-                string scanTypeStr = advancedScanWin.IsManualMode ? "精準手動挑選" : "資料夾全自動掃描";
-                TxtStatus.Text = $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
             }
             catch (Exception ex)
             {
@@ -2580,7 +2662,7 @@ namespace QuickPlayCSharp.UI
                     .Replace("%ROMNOEXT%", romNoExtPath)
                     .Replace("%ROM%", fullRomPath)
                     .Replace("%ROMNAME%", pureRomName)
-                    .Replace("ROMMAMENAME", romMame)
+                    .Replace("%ROMMAMENAME%", romMame)
                     .Replace("{rom_path}", fullRomPath);
             }
             else
@@ -4259,6 +4341,16 @@ namespace QuickPlayCSharp.UI
             int total = scopeRoms.Count;
             int parents = scopeRoms.Count(r => r.IsGroupParent);
             return total - parents;
+        }
+        // 輔助搜尋方法
+        private string FindFileInDirectories(IEnumerable<string> directories, string fileName)
+        {
+            foreach (var dir in directories)
+            {
+                string fullPath = Path.Combine(dir, fileName);
+                if (File.Exists(fullPath)) return fullPath;
+            }
+            return string.Empty;
         }
     }
 }

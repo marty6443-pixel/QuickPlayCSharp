@@ -30,6 +30,8 @@ namespace QuickPlayCSharp.Models
         public string Source { get; set; } = string.Empty; //romof 關聯
         public bool IsBios { get; set; } = false;              // 是否為 BIOS
         public bool IsDevice { get; set; } = false;            // 是否為 Device
+        public bool IsMechanical { get; set; } = false;        // 是否為機械遊戲
+        public bool IsRunnable { get; set; } = true;
         public string Status { get; set; } = "good";           // 模擬狀態
 
         public string DiskName { get; set; } = string.Empty; // 新增此屬性

@@ -11,7 +11,7 @@
 
         <TabControl x:Name="TabScanMode" Grid.Row="0" Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="#CCCCCC">
 
-            <TabItem Header=" 自動掃描 ROM " Padding="12,5" FontSize="13" FontWeight="Bold">
+            <TabItem x:Name="TabAutoScan" Header=" 自動掃描 ROM " Padding="12,5" FontSize="13" FontWeight="Bold">
                 <Grid Margin="0,12,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -147,8 +147,70 @@
                     </Grid>
                 </Grid>
             </TabItem>
-        </TabControl>
 
+            <!-- 新增大型電玩分頁 -->
+            <TabItem x:Name="TabArcade" Header=" 大型電玩掃描 " Padding="12,5" FontSize="13" FontWeight="Bold">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- 1. 模擬器核心選擇 -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,15">
+                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <ComboBox x:Name="CboEmulatorArcade" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- 2. 確認掃描目標目錄 -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,15">
+                        <TextBlock Text="2. 確認掃描目標目錄(如有誤請至修改平台處修改)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,2">
+                            <TextBlock Text="ROM路徑：" FontWeight="Bold"/>
+                            <TextBlock x:Name="TxtRomPathDisplay" Foreground="Blue" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                            <TextBlock Text="CHD路徑：" FontWeight="Bold"/>
+                            <TextBlock x:Name="TxtChdPathDisplay" Foreground="Blue" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 3. 副檔名格式 -->
+                    <StackPanel Grid.Row="2" Margin="0,0,0,15">
+                        <TextBlock Text="3. 掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,2">
+                            <TextBlock Text="ROM的副檔名：" FontWeight="Bold"/>
+                            <TextBlock Text=".zip" Foreground="Blue"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                            <TextBlock Text="CHD的副檔名：" FontWeight="Bold"/>
+                            <TextBlock Text=".chd" Foreground="Blue"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 4. ROM 模式選擇 -->
+                    <StackPanel Grid.Row="3">
+                        <TextBlock Text="4. ROM 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                            <RadioButton x:Name="RadMerge" Content="Merge Type" GroupName="RomMode" Margin="0,0,15,0" IsChecked="True"/>
+                            <RadioButton x:Name="RadNonMerge" Content="Non-Merge Type" GroupName="RomMode"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- 在大型電玩分頁的 Grid 內，第 4 項下方 -->
+                    <StackPanel Grid.Row="4" Margin="0,15,0,0">
+                        <TextBlock Text="5. CHD 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                            <RadioButton x:Name="RadChdMerge" Content="Merge Type" GroupName="ChdMode" Margin="0,0,15,0" IsChecked="True"/>
+                            <RadioButton x:Name="RadChdNonMerge" Content="Non-Merge Type" GroupName="ChdMode"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+        
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button x:Name="BtnConfirm" Content=" 確定新增 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True"/>
             <Button Content=" 取消 " Width="80" Height="30" IsCancel="True" Background="#E0E0E0" BorderThickness="0"/>
