@@ -39,6 +39,8 @@ namespace QuickPlayCSharp.UI
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
         private List<string> _languages = new List<string>();
+        public List<string> GameTypes => _gameTypes;
+        public List<string> Languages => _languages;
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
@@ -129,6 +131,8 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
 
+            this.DataContext = this;
+
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
 
@@ -205,7 +209,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 🔥 關鍵：把讀好的清單，直接綁定給 DataGrid 的下拉選單資料源
-                RomTypeComboBoxColumn.ItemsSource = _gameTypes;
+                //RomTypeComboBoxColumn.ItemsSource = _gameTypes;
             }
             catch (Exception ex)
             {
@@ -232,7 +236,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 🔥 關鍵：把讀好的語言清單，綁定給 DataGrid 的語言下拉選單資料源
-                RomLanguageComboBoxColumn.ItemsSource = _languages;
+                //RomLanguageComboBoxColumn.ItemsSource = _languages;
             }
             catch (Exception ex)
             {
