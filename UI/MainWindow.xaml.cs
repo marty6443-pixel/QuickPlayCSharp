@@ -126,7 +126,15 @@ namespace QuickPlayCSharp.UI
             public double Top { get; set; } = 100;     // 預設上邊界
             public WindowState State { get; set; } = WindowState.Normal; // 視窗狀態
         }
+        private Dictionary<string, List<GameRom>> _groupMap = new Dictionary<string, List<GameRom>>();
 
+        private void BuildGroupIndex()
+        {
+            _groupMap = _allScannedRoms
+                .Where(r => r.IsGroupChild && !string.IsNullOrEmpty(r.GroupId))
+                .GroupBy(r => r.GroupId)
+                .ToDictionary(g => g.Key!, g => g.ToList());
+        }
         public MainWindow()
         {
             InitializeComponent();
@@ -239,7 +247,7 @@ namespace QuickPlayCSharp.UI
                 }
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
-
+            BuildGroupIndex();
             progress.Report(80);
             UpdatePlatformTreeView();
             _isInitializing = false;
@@ -2781,6 +2789,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
 
         private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
@@ -2788,17 +2797,24 @@ namespace QuickPlayCSharp.UI
             {
                 parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
 
-                var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild);
-                foreach (var child in children)
+                // 直接從索引表查找，瞬間完成
+                if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
                 {
-                    child.IsVisibleOnList = parentRom.IsGroupExpanded;
+                    foreach (var child in children)
+                    {
+                        child.IsVisibleOnList = parentRom.IsGroupExpanded;
+                    }
                 }
 
+                // 避免重複計算全域，這裡可以精簡刷新邏輯
+                // 若只有一個群組狀態改變，可以直接通知 DataGrid 刷新，不必重跑 FilterRomList
                 RefreshListKeepSearchMode();
-                TxtStatus.Text = parentRom.IsGroupExpanded ? $"已展開群組【{parentRom.RomName}】並維持當前視野。" : $"已收合群組【{parentRom.RomName}】並維持當前視野。";
+
+                TxtStatus.Text = parentRom.IsGroupExpanded
+                    ? $"已展開群組【{parentRom.RomName}】。"
+                    : $"已收合群組【{parentRom.RomName}】。";
             }
         }
-
         private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
         {
             if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
