@@ -322,6 +322,11 @@ namespace QuickPlayCSharp.UI
                 if (trimmedLine.StartsWith("[") && trimmedLine.EndsWith("]"))
                 {
                     currentType = trimmedLine.Substring(1, trimmedLine.Length - 2);
+                    string prefix = "Arcade: ";
+                    if (currentType.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        currentType = currentType.Substring(prefix.Length).Trim();
+                    }
                 }
                 else
                 {
