@@ -1163,6 +1163,12 @@ namespace QuickPlayCSharp.UI
                     var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
                     // 在 ExecuteRomScanAsync 的 MAME 掃描區塊前：
                     HashSet<string> parentNamesToFlag = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    int foundCount = 0;
+                    
+                    int totalDbCount = mameGames.Count(g => !g.IsBios && !g.IsDevice && g.IsRunnable);
+                    
+                    string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_lost.txt");
+                    List<string> lostlist = new List<string>();
 
                     foreach (var game in mameGames)
                     {
@@ -1180,6 +1186,10 @@ namespace QuickPlayCSharp.UI
                         {
                             // 搜尋 ROM 路徑下的 Name.zip 或 Source.zip
                             foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+                            if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
+                            {
+                                foundPath = assignedEmu.ExecutablePath;
+                            }
                         }
                         else
                         {
@@ -1210,8 +1220,11 @@ namespace QuickPlayCSharp.UI
 
                                 // 最後再用你原本寫好的 FindFileInDirectories 去搜這些處理好的路徑
                                 foundPath = FindFileInDirectories(targetChdPaths, $"{game.DiskName}.chd");
+                                if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
+                                {
+                                    foundPath = assignedEmu.ExecutablePath;
+                                }
                             }
-
                         }
 
                         if (!string.IsNullOrEmpty(foundPath))
@@ -1244,9 +1257,17 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
                             _allScannedRoms.Add(newRom);
+                            foundCount++; // 這裡計數
+                        }
+                        else
+                        {
+                            lostlist.Add(game.Name);
                         }
                     }
+                    File.WriteAllLines(lostFilePath, lostlist);
 
+                    int missingCount = totalDbCount - foundCount;
+                    TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
                     // 🎯 掃描迴圈結束後，更新父項目
                     // 🎯 掃描迴圈結束後，進行群組容器實體複製與關係重整
                     if (advancedScanWin.IsAutoGroupEnabled)

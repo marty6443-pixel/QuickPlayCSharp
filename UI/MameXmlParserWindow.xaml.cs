@@ -269,7 +269,14 @@ namespace QuickPlayCSharp.UI
                                         case "year": gameInfo.Year = subReader.ReadElementContentAsString(); break;
                                         case "manufacturer": gameInfo.Company = subReader.ReadElementContentAsString(); break;
                                         case "driver": gameInfo.Status = subReader.GetAttribute("status") ?? "good"; break;
-                                        case "rom": hasRom = true; break; // 偵測到 rom 標籤
+                                        case "rom": 
+                                            hasRom = true; 
+                                            gameInfo.Roms.Add(new MameGameInfo.RomInfo
+                                            {
+                                                Name = subReader.GetAttribute("name") ?? "",
+                                                Status = subReader.GetAttribute("status") ?? "good"
+                                            });
+                                            break; // 偵測到 rom 標籤
                                         case "disk":
                                             hasDisk = true;
                                             gameInfo.DiskName = subReader.GetAttribute("name") ?? "";
@@ -281,6 +288,7 @@ namespace QuickPlayCSharp.UI
                             {
                                 gameInfo.NoROMDISK = true; // 若兩者皆無，則標記為 True
                             }
+                            gameInfo.IsAllNoDump = !gameInfo.Roms.Any(r => !string.Equals(r.Status, "nodump", StringComparison.OrdinalIgnoreCase));
                             games.Add(gameInfo);
                             count++;
                             progress?.Report(count);

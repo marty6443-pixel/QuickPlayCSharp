@@ -33,7 +33,13 @@ namespace QuickPlayCSharp.Models
         public bool IsMechanical { get; set; } = false;        // 是否為機械遊戲
         public bool IsRunnable { get; set; } = true;
         public string Status { get; set; } = "good";           // 模擬狀態
-
+        public bool IsAllNoDump { get; set; } = true;
+        public List<RomInfo> Roms { get; set; } // 假設你有這個結構，包含 status 資訊
+        public class RomInfo
+        {
+            public string Name { get; set; } = string.Empty;
+            public string Status { get; set; } = "good";// 通常是 "good" 或 "nodump"
+        }
         public string DiskName { get; set; } = string.Empty; // 新增此屬性
         public bool NoROMDISK { get; set; } = false; // 新增：預設為 false
         // 🎯 Softlist 三層結構自動化所需欄位
@@ -44,6 +50,6 @@ namespace QuickPlayCSharp.Models
         public string CustomArgs { get; set; } = string.Empty;   // 特殊自訂參數
 
         // 建構子
-        public MameGameInfo() { }
+        public MameGameInfo() { Roms = new List<RomInfo>(); }
     }
 }
