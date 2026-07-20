@@ -255,7 +255,17 @@ namespace QuickPlayCSharp.UI
             // 3. 焦點還原與最後 UI 設定
             await Dispatcher.InvokeAsync(async () =>
             {
+                // 【修改點】：這裡讀取你之前實作的 last_selected_rom.txt，反推該屬於哪個平台
                 string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
+                try
+                {
+                    if (File.Exists(_lastSelectedRomPathFile))
+                    {
+                        var lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                        if (lines.Length >= 2) targetTag = lines[1].Trim(); // 假設第二行存的是 Tag
+                    }
+                }
+                catch { }
                 bool found = false;
                 foreach (TreeViewItem rootNode in PlatformTreeView.Items)
                 {
@@ -3851,51 +3861,46 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid == null) return;
 
-            // 1. 記錄焦點與排序狀態 (保持不變)
+            // 1. 記憶當前選取的 ROM 路徑
             string? savedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
-            // 2. 清理排序 (確保我們在資料繫結前就處理好)
-            // 3. 執行資料來源更新
+            // 2. 執行資料篩選/更新
             if (_isSearching)
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
             else
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, null!); // 移除 dummyArgs，使用 null 配合 null! 標記
+            {
+                // 確保選取節點後的資料更新
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
+                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+            }
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 4. 改進定位邏輯：使用 Dispatcher.BeginInvoke 取代 LayoutUpdated
-            // 避免在 LayoutUpdated 這種會頻繁觸發的事件中執行定錨
-            Dispatcher.BeginInvoke(new Action(async () =>
+            // 3. 恢復選取 (關鍵修改：確保 Grid 有內容後立刻執行)
+            Dispatcher.BeginInvoke(new Action(() =>
             {
-                // A. 手動恢復排序 (不需要等到 LayoutUpdated)
-                if (RomDataGrid.ItemsSource != null && !string.IsNullOrEmpty(_activeSortPropertyName))
+                if (RomDataGrid.Items.Count > 0)
                 {
-                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-                    if (view != null)
+                    GameRom? targetRom = null;
+
+                    // 如果有記錄到路徑，嘗試找回來
+                    if (!string.IsNullOrEmpty(savedRomPath))
                     {
-                        view.SortDescriptions.Clear();
-                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(_activeSortPropertyName, _activeSortDirection));
-                        view.Refresh();
+                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
                     }
-                }
 
-                // B. 定位邏輯：直接在 DataGrid 更新後執行
-                GameRom? targetItem = null;
-                if (!string.IsNullOrEmpty(savedRomPath))
-                    targetItem = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
+                    // 如果沒找到，或沒記錄，預設選第一行
+                    if (targetRom == null)
+                        targetRom = RomDataGrid.Items[0] as GameRom;
 
-                if (targetItem == null && RomDataGrid.Items.Count > 0)
-                    targetItem = RomDataGrid.Items[0] as GameRom;
-
-                if (targetItem != null)
-                {
-                    RomDataGrid.SelectedItem = targetItem;
-                    RomDataGrid.ScrollIntoView(targetItem);
-                    await FocusAndScrollToRom(targetItem.RomPath);
+                    if (targetRom != null)
+                    {
+                        RomDataGrid.SelectedItem = targetRom;
+                        RomDataGrid.ScrollIntoView(targetRom);
+                    }
                 }
             }), System.Windows.Threading.DispatcherPriority.Loaded);
 
-            // 5. TreeView 更新應放在最後，且只在需要時更新 (若節點數量沒變，可考慮 skip)
             UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
