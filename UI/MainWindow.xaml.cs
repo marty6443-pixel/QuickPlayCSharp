@@ -168,342 +168,87 @@ namespace QuickPlayCSharp.UI
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            // 1. 確保只有一個 Loading 視窗
-            var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault()
-                         ?? new LoadingWindow();
+            var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
             if (!loader.IsVisible) loader.Show();
 
-            IProgress<int> progress = new Progress<int>(value => {
-                // 這裡的邏輯會自動在 UI 執行緒執行
-                loader.PbLoading.Value = value;
-            });
+            IProgress<int> progress = new Progress<int>(value => { loader.PbLoading.Value = value; });
 
-            // ================= 1. 載入自訂平台與模擬器配置 =================
-            // ⭕ 1. 定義 dats 資料夾的絕對路徑
             string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+            if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
-            // 防呆：如果 dats 資料夾還不存在，程式一啟動就先全自動幫你建立好！
-            if (!System.IO.Directory.Exists(datsFolder))
-            {
-                System.IO.Directory.CreateDirectory(datsFolder);
-            }
-
-            // ⭕【全新加入】：載入自訂遊戲類型庫
-            string typeFilePath = System.IO.Path.Combine(datsFolder, "type.txt");
+            // 1. 載入基本資料與配置
             try
             {
-                if (System.IO.File.Exists(typeFilePath))
-                {
-                    // 按行讀取所有類型，並剔除空白行
-                    _gameTypes = System.IO.File.ReadAllLines(typeFilePath)
-                                            .Select(line => line.Trim())
-                                            .Where(line => !string.IsNullOrEmpty(line))
-                                            .OrderBy(type => type, StringComparer.OrdinalIgnoreCase) // 🌟 加入這行排序
-                                            .ToList();
-                    _gameTypes.Insert(0, ""); // 💡 強制加入預設選項
-                }
-                else
-                {
-                    // 防呆：如果檔案不存在，給幾個預設基本款
-                    _gameTypes = new List<string> { "Action", "Adventure", "Platform", "RPG", "Shooter" };
-                }
+                string typeFilePath = System.IO.Path.Combine(datsFolder, "type.txt");
+                _gameTypes = System.IO.File.Exists(typeFilePath) ? System.IO.File.ReadAllLines(typeFilePath).Select(l => l.Trim()).Where(l => !string.IsNullOrEmpty(l)).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList() : new List<string> { "Action", "Adventure", "Platform", "RPG", "Shooter" };
+                _gameTypes.Insert(0, "");
 
-                // 🔥 關鍵：把讀好的清單，直接綁定給 DataGrid 的下拉選單資料源
-                //RomTypeComboBoxColumn.ItemsSource = _gameTypes;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"載入 type.txt 失敗: {ex.Message}");
-            }
-            // ⭕ 在 Window_Loaded 裡接著補上：載入自訂語言庫
-            string languageFilePath = System.IO.Path.Combine(datsFolder, "language.txt");
-            try
-            {
-                if (System.IO.File.Exists(languageFilePath))
-                {
-                    // 按行讀取所有語言，並剔除空白行
-                    _languages = System.IO.File.ReadAllLines(languageFilePath)
-                                               .Select(line => line.Trim())
-                                               .Where(line => !string.IsNullOrEmpty(line))
-                                               .OrderBy(type => type, StringComparer.OrdinalIgnoreCase) // 🌟 加入這行排序
-                                               .ToList();
-                    _languages.Insert(0, ""); // 💡 強制加入預設選項
-                }
-                else
-                {
-                    // 防呆：如果檔案不存在，給幾個預設基本款
-                    _languages = new List<string> { "Chinese", "English", "Japanese", "Korean" };
-                }
+                string languageFilePath = System.IO.Path.Combine(datsFolder, "language.txt");
+                _languages = System.IO.File.Exists(languageFilePath) ? System.IO.File.ReadAllLines(languageFilePath).Select(l => l.Trim()).Where(l => !string.IsNullOrEmpty(l)).OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToList() : new List<string> { "Chinese", "English", "Japanese", "Korean" };
+                _languages.Insert(0, "");
 
-                // 🔥 關鍵：把讀好的語言清單，綁定給 DataGrid 的語言下拉選單資料源
-                //RomLanguageComboBoxColumn.ItemsSource = _languages;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"載入 language.txt 失敗: {ex.Message}");
-            }
-            // 2. 將 JSON 檔案鎖定在 dats 目錄下
-            string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
-            string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
-
-            try
-            {
+                string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
                 if (System.IO.File.Exists(configPath))
-                {
-                    string json = System.IO.File.ReadAllText(configPath);
-                    var loadedPlatforms = System.Text.Json.JsonSerializer.Deserialize<List<CustomPlatformConfig>>(json);
-                    if (loadedPlatforms != null) _customPlatforms = loadedPlatforms;
-                }
-                else
-                {
-                    _customPlatforms = new List<CustomPlatformConfig>();
-                }
+                    _customPlatforms = System.Text.Json.JsonSerializer.Deserialize<List<CustomPlatformConfig>>(System.IO.File.ReadAllText(configPath)) ?? new List<CustomPlatformConfig>();
+
                 progress.Report(20);
 
-                // 🌟【終極回歸與類型看齊】：既然平台已經成功載入，在此直接拼裝全域模擬器大清單！
-                var allGlobalEmulators = new List<QuickPlayCSharp.Models.Emulator>();
-                if (_customPlatforms != null)
-                {
-                    foreach (var p in _customPlatforms)
-                    {
-                        if (p.Emulators != null)
-                        {
-                            allGlobalEmulators.AddRange(p.Emulators);
-                        }
-                    }
-                }
-                foreach (var rom in _allScannedRoms)
-                {
-                    if (rom.Emulator != null && !string.IsNullOrEmpty(rom.Emulator.EmulatorName))
-                    {
-                        // 嘗試從全域配置中找回正確的模擬器物件實體
-                        var matched = allGlobalEmulators.FirstOrDefault(e => e.EmulatorName == rom.Emulator.EmulatorName);
-                        if (matched != null) rom.Emulator = matched;
-                    }
-                }
-                // 🔥 灌入選單！讓它開機就擁有完整的資料源
-                RomEmulatorComboBoxColumn.ItemsSource = allGlobalEmulators;
-
-                // 🌟 【全新功能加載】：開機同步讀取客製化經典系列配置
                 if (File.Exists(_seriesConfigPath))
-                {
-                    string sJson = File.ReadAllText(_seriesConfigPath);
-                    var loadedSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(sJson);
-                    if (loadedSeries != null) _customSeries = loadedSeries;
-                }
+                    _customSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(File.ReadAllText(_seriesConfigPath)) ?? new List<CustomSeriesConfig>();
 
-                // 刷新左側樹狀圖介面（這時平台、系列與模擬器全數進駐）
                 UpdatePlatformTreeView();
-
-                // 🔥【全自動黏回焦點防線】：如果這架新視窗是轉生來的，且有帶密碼
-                if (!string.IsNullOrEmpty(_savedTargetTag))
-                {
-                    if (_savedTargetTag.StartsWith("PLAT_"))
-                    {
-                        string platformName = _savedTargetTag.Replace("PLAT_", "");
-                        ReSelectPlatformNode(platformName);
-                    }
-                    else
-                    {
-                        foreach (TreeViewItem rootNode in PlatformTreeView.Items)
-                        {
-                            if (rootNode.Tag?.ToString() == _savedTargetTag)
-                            {
-                                rootNode.IsSelected = true;
-                                rootNode.Focus();
-                                break;
-                            }
-                            foreach (TreeViewItem childNode in rootNode.Items)
-                            {
-                                if (childNode.Tag?.ToString() == _savedTargetTag)
-                                {
-                                    rootNode.IsExpanded = true;
-                                    childNode.IsSelected = true;
-                                    childNode.Focus();
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
+                progress.Report(40);
             }
-            catch (Exception ex)
+            catch (Exception ex) { MessageBox.Show($"初始化失敗: {ex.Message}"); }
+
+            // 建立模擬器快速查找索引 (效能優化)
+            var emuLookup = new Dictionary<string, Emulator>(StringComparer.OrdinalIgnoreCase);
+            if (_customPlatforms != null)
             {
-                MessageBox.Show($"載入平台模擬器設定檔失敗: {ex.Message}");
+                foreach (var p in _customPlatforms.Where(p => p.Emulators != null))
+                    foreach (var emu in p.Emulators) emuLookup[$"{p.PlatformName}|{emu.EmulatorName}"] = emu;
+
+                RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms.SelectMany(p => p.Emulators ?? new List<Emulator>()).ToList();
             }
-            progress.Report(40);
-            // ================= 2. 載入歷史掃描的 ROM 遊戲清單快取 =================
-            try
-            {
-                datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                if (!System.IO.Directory.Exists(datsFolder))
-                {
-                    System.IO.Directory.CreateDirectory(datsFolder);
-                }
-
-                cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
-
-                if (System.IO.File.Exists(cachePath))
-                {
-                    string cacheJson = System.IO.File.ReadAllText(cachePath);
-                    var loadedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(cacheJson);
-                    if (loadedRoms != null)
-                    {
-                        _allScannedRoms = loadedRoms;
-
-                        // ==========================================================
-                        // 🌟【鐵壁關鍵一】：開機/F5 轉生時，全自動綁定群組老大的名字快取
-                        // ==========================================================
-                        foreach (var rom in _allScannedRoms)
-                        {
-                            if (rom.IsGroupParent)
-                            {
-                                rom.IsGroupExpanded = false;
-                                rom.IsVisibleOnList = true;
-                                rom.IconPath = "UI\\icons\\500.ico";
-
-                                var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                                foreach (var child in children)
-                                {
-                                    child.ParentGroupName = rom.RomName; // 鎖定老大的血緣關係
-                                }
-                            }
-                            if (rom.IsGroupChild)
-                            {
-                                rom.IsVisibleOnList = false;
-                                rom.DisplayMargin = "24,0,0,0";
-                            }
-                        }
-                        progress.Report(60);
-                        // ==========================================================
-                        // 🌟【鐵壁關鍵二】：底層清單排序全方位升級為 SortWeight 權重排序！
-                        // 如此一來，展開群組時，Disk 遊戲才會被磁鐵強制吸回老大的正下方！
-                        // ==========================================================
-                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-
-                        if (RomDataGrid.Columns.Count > 0)
-                        {
-                            RomDataGrid.Columns[0].SortDirection = System.ComponentModel.ListSortDirection.Ascending;
-                        }
-                    }
-                }
-                else
-                {
-                    _allScannedRoms = new List<GameRom>();
-                }
-
-                // ⭕【核心實體對齊】：重新把遊戲跟實體模擬器物件綁在一起
-                foreach (var rom in _allScannedRoms)
-                {
-                    if (string.IsNullOrEmpty(rom.RomFileName))
-                    {
-                        if (!string.IsNullOrEmpty(rom.RomPath))
-                        {
-                            rom.RomFileName = System.IO.Path.GetFileNameWithoutExtension(rom.RomPath);
-                        }
-                        else
-                        {
-                            rom.RomFileName = rom.RomName;
-                        }
-                    }
-
-                    // 🎯【防護線一】：加上 _customPlatforms != null 判定，防止空參考警告
-                    if (_customPlatforms != null)
-                    {
-                        var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
-                        // 🎯【防護線二】：platConfig.Emulators 也加上 ? 確保安全
-                        if (platConfig != null && platConfig.Emulators?.Count > 0)
-                        {
-                            var matchedEmu = platConfig.Emulators.Find(e => e.EmulatorName == rom.Emulator?.EmulatorName);
-                            rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
-                        }
-                    }
-                }
-
-                // 🎯【防護線三】：使用 ?.Count ?? 0，就算為 null 也能優雅地吐出 0
-                TxtStatus.Text = $"系統滿血初始化成功！已讀取 {_customPlatforms?.Count ?? 0} 個自訂平台及 歷史掃描的 {_allScannedRoms.Count} 款遊戲快取！";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"載入遊戲歷史快取檔失敗: {ex.Message}");
-                _allScannedRoms = new List<GameRom>();
-            }
-
-            UpdatePlatformTreeView(); // 重新整理所有樹狀圖節點的括號數字
-            progress.Report(80);
-            // 🔥【焦點還原防線】
-            if (!string.IsNullOrEmpty(_savedTargetTag))
-            {
-                if (_savedTargetTag.StartsWith("PLAT_"))
-                {
-                    string platformName = _savedTargetTag.Replace("PLAT_", "");
-                    ReSelectPlatformNode(platformName);
-                }
-                else
-                {
-                    foreach (TreeViewItem rootNode in PlatformTreeView.Items)
-                    {
-                        if (rootNode.Tag?.ToString() == _savedTargetTag)
-                        {
-                            rootNode.IsSelected = true;
-                            rootNode.Focus();
-                            break;
-                        }
-                        foreach (TreeViewItem childNode in rootNode.Items)
-                        {
-                            if (childNode.Tag?.ToString() == _savedTargetTag)
-                            {
-                                rootNode.IsExpanded = true;
-                                childNode.IsSelected = true;
-                                childNode.Focus();
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            else
-            {
-                if (PlatformTreeView.Items.Count > 0)
-                {
-                    var firstNode = PlatformTreeView.Items[0] as TreeViewItem;
-                    if (firstNode != null)
-                    {
-                        firstNode.IsSelected = true;
-                    }
-                }
-            }
-            progress.Report(100);
-            // -----------------------------------------------------------------
-            // 🔥【最終開機定錨區】：確保所有節點已建立，再進行最後的選取與初始化
-            // -----------------------------------------------------------------
-
-            // 1. 決定最後要選哪一個 Tag
-            string targetTag = "ALL_GAMES"; // 預設值
-
-            if (!string.IsNullOrEmpty(_savedTargetTag))
-            {
-                targetTag = _savedTargetTag;
-            }
-            else if (File.Exists(_lastSelectedRomPathFile))
+            // 2. 載入並處理 ROM 快取 (效能優化區)
+            string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
+            if (System.IO.File.Exists(cachePath))
             {
                 try
                 {
-                    string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
-                    if (lines.Length > 1) targetTag = lines[1].Trim();
+                    var loadedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(System.IO.File.ReadAllText(cachePath));
+                    if (loadedRoms != null)
+                    {
+                        _allScannedRoms = loadedRoms;
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            // 檔名補正
+                            if (string.IsNullOrEmpty(rom.RomFileName)) rom.RomFileName = !string.IsNullOrEmpty(rom.RomPath) ? System.IO.Path.GetFileNameWithoutExtension(rom.RomPath) : rom.RomName;
+
+                            // 模擬器對齊 (使用快速索引)
+                            if (rom.Emulator != null && !string.IsNullOrEmpty(rom.Platform))
+                                if (emuLookup.TryGetValue($"{rom.Platform}|{rom.Emulator.EmulatorName}", out var matchedEmu)) rom.Emulator = matchedEmu;
+
+                            // 群組邏輯初始化
+                            if (rom.IsGroupParent) { rom.IsGroupExpanded = false; rom.IsVisibleOnList = true; rom.IconPath = "UI\\icons\\500.ico"; }
+                            else if (rom.IsGroupChild) { rom.IsVisibleOnList = false; rom.DisplayMargin = "24,0,0,0"; }
+                        }
+                        progress.Report(60);
+                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+                    }
                 }
-                catch { }
+                catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
-            // 2. 先關閉初始化旗標，允許事件正常觸發
+            progress.Report(80);
+            UpdatePlatformTreeView();
             _isInitializing = false;
 
-            // 3. 使用 Dispatcher 確保在 UI 渲染完成後才進行選取，並同步對焦
+            // 3. 焦點還原與最後 UI 設定
             await Dispatcher.InvokeAsync(async () =>
             {
+                string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
                 bool found = false;
-
-                // 搜尋並選中節點
                 foreach (TreeViewItem rootNode in PlatformTreeView.Items)
                 {
                     if (rootNode.Tag?.ToString() == targetTag) { rootNode.IsSelected = true; found = true; break; }
@@ -514,38 +259,18 @@ namespace QuickPlayCSharp.UI
                     if (found) break;
                 }
 
-                // 4. 如果沒找到，強制選中 ALL_GAMES 並手動觸發一次事件，保證 Grid 有資料
                 if (!found)
                 {
                     var allNode = PlatformTreeView.Items.Cast<TreeViewItem>().FirstOrDefault(n => n.Tag?.ToString() == "ALL_GAMES");
                     if (allNode != null) allNode.IsSelected = true;
                 }
 
-                // 5. 【關鍵補丁】：如果選取後 Grid 還是空的，手動確保資料繫結
-                if (RomDataGrid.ItemsSource == null)
-                {
-                    var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                    PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-                }
-
-                // 6. 若有紀錄路徑，最後執行一次對焦滾動
                 if (File.Exists(_lastSelectedRomPathFile))
                 {
-                    try
-                    {
-                        string[] lines = File.ReadAllLines(_lastSelectedRomPathFile);
-                        if (lines.Length > 0)
-                        {
-                            string savedPath = lines[0].Trim();
-                            await Task.Delay(150); // 給 DataGrid 一點點時間填入資料
-                            await FocusAndScrollToRom(savedPath);
-                        }
-                    }
-                    catch { }
+                    try { string savedPath = System.IO.File.ReadAllLines(_lastSelectedRomPathFile)[0].Trim(); await Task.Delay(150); await FocusAndScrollToRom(savedPath); } catch { }
                 }
             }, System.Windows.Threading.DispatcherPriority.Background);
 
-            // 4. 顯示主視窗
             this.Visibility = Visibility.Visible;
             this.Activate();
             loader.Close();
