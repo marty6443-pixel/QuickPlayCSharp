@@ -1232,6 +1232,7 @@ namespace QuickPlayCSharp.UI
                                 {
                                     newRom.IsGroupChild = true;
                                     newRom.GroupId = game.ParentName;
+                                    newRom.IsVisibleOnList = false; // 預設隱藏子項目，除非容器展開
                                 }
                             }
                             _allScannedRoms.Add(newRom);
@@ -1278,6 +1279,8 @@ namespace QuickPlayCSharp.UI
                                 rom.GroupId = rom.MameName; // 指向容器的 ID
                                 rom.ParentGroupName = groupContainer.RomName; // 鎖定血緣
                                 rom.IsGroupParent = false;
+                                rom.IsVisibleOnList = false; // 預設隱藏子項目，除非容器展開
+
                             }
                         }
 
