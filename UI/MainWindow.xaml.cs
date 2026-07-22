@@ -108,6 +108,7 @@ namespace QuickPlayCSharp.UI
             public string DefaultEmulatorId { get; set; } = string.Empty;
             // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
             public string PlatformIcon { get; set; } = "UI/icons/series.ico";
+            public string? DeviceXmlPath { get; set; }
         }
         public class CustomSeriesConfig
         {
@@ -415,14 +416,12 @@ namespace QuickPlayCSharp.UI
 
                         if (hasSoftlistContainer)
                         {
-                            // 💡 當 Softlist 主容器存在時：過濾掉名字叫 Softlist 的容器與所有 -SL 平台，讓它們走下方獨立通道
                             return !name.Equals("Softlist", StringComparison.OrdinalIgnoreCase) &&
                                    !name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
                                    !category.Equals("SoftlistContainer", StringComparison.OrdinalIgnoreCase);
                         }
                         else
                         {
-                            // 💡 當 Softlist 主容器被刪除時：所有 -SL 平台一律不顯示
                             return !name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
                         }
                     });
@@ -437,7 +436,6 @@ namespace QuickPlayCSharp.UI
                     var catNode = CreateIconicTreeViewItem($"{cat} ({catGameCount})", $"CAT_{cat}", catIcon);
                     catNode.IsExpanded = true;
 
-                    // 🎯 抓出名為 "Softlist" 的容器所設定的圖示
                     var softlistContainerConfig = safePlatforms.FirstOrDefault(p =>
                         (p.Category ?? string.Empty).Equals(cat, StringComparison.OrdinalIgnoreCase) &&
                         (p.PlatformName ?? string.Empty).Equals("Softlist", StringComparison.OrdinalIgnoreCase));
@@ -446,7 +444,6 @@ namespace QuickPlayCSharp.UI
                     string localSlIconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", slIconName);
                     string slIconUri = File.Exists(localSlIconPath) ? new Uri(localSlIconPath).AbsoluteUri : "UI/icons/mess.ico";
 
-                    // 掛載傳統 Arcade 平台
                     foreach (var plat in platsInCat.OrderBy(p => p.PlatformName ?? string.Empty, StringComparer.OrdinalIgnoreCase))
                     {
                         int platGameCount = _allScannedRoms.FindAll(r =>
@@ -461,33 +458,71 @@ namespace QuickPlayCSharp.UI
                     }
 
                     // ==========================================================
-                    // 🎯【條件式 Softlist 渲染】：只有當 Softlist 主容器存在時才建立
+                    // 🎯【條件式 Softlist 渲染】：第四層出現後，第三層轉為純連結點
                     // ==========================================================
                     if (hasSoftlistContainer)
                     {
                         var softlistPlatforms = safePlatforms.FindAll(p =>
-                            (p.Category ?? string.Empty).Equals("大型電玩", StringComparison.OrdinalIgnoreCase) &&
                             (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
 
                         int softlistTotalCount = _allScannedRoms.FindAll(rom => rom.IsSoftlist == true && !rom.IsGroupChild).Count;
 
-                        // Tag 設為 PLAT_Softlist 讓點擊時能直接對應到該設定物件進行修改或刪除
                         var softlistMainNode = CreateIconicTreeViewItem($"Softlist ({softlistTotalCount})", "PLAT_Softlist", slIconUri);
-                        softlistMainNode.IsExpanded = true;
+                        softlistMainNode.IsExpanded = false;
 
-                        foreach (var softPlat in softlistPlatforms.OrderBy(p => p.PlatformName ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+                        var thirdLayerSoftlists = softlistPlatforms.Where(p => !p.PlatformName!.Contains(" - ")).ToList();
+
+                        foreach (var softPlat in thirdLayerSoftlists.OrderBy(p => p.PlatformName ?? string.Empty, StringComparer.OrdinalIgnoreCase))
                         {
-                            int subPlatGameCount = _allScannedRoms.FindAll(r =>
-                                (r.Platform ?? string.Empty).Equals(softPlat.PlatformName ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
-                                r.IsSoftlist == true &&
-                                !r.IsGroupChild).Count;
+                            string baseNameWithoutSl = softPlat.PlatformName!.Replace("-SL", "");
+
+                            var childDevicePlatforms = softlistPlatforms.Where(p =>
+                                p.PlatformName!.StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase)).ToList();
+
+                            bool hasChildren = childDevicePlatforms.Count > 0;
+
+                            int subPlatGameCount = 0;
+                            if (!hasChildren)
+                            {
+                                subPlatGameCount = _allScannedRoms.FindAll(r =>
+                                    (r.Platform ?? string.Empty).Equals(softPlat.PlatformName ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                                    r.IsSoftlist == true && !r.IsGroupChild).Count;
+                            }
+                            else
+                            {
+                                subPlatGameCount = _allScannedRoms.FindAll(r =>
+                                    childDevicePlatforms.Any(dev => (r.Platform ?? string.Empty).Equals(dev.PlatformName ?? string.Empty, StringComparison.OrdinalIgnoreCase)) &&
+                                    r.IsSoftlist == true && !r.IsGroupChild).Count;
+                            }
 
                             string iconName = string.IsNullOrWhiteSpace(softPlat.PlatformIcon) ? "series.ico" : Path.GetFileName(softPlat.PlatformIcon);
                             string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", iconName);
                             string subIconPath = File.Exists(localDiskPath) ? new Uri(localDiskPath).AbsoluteUri : "UI/icons/series.ico";
 
-                            string displayName = softPlat.PlatformName!.Replace("-SL", "");
-                            var platNode = CreateIconicTreeViewItem($"{displayName} ({subPlatGameCount})", $"PLAT_{softPlat.PlatformName}", subIconPath);
+                            var platNode = CreateIconicTreeViewItem($"{baseNameWithoutSl} ({subPlatGameCount})", $"PLAT_{softPlat.PlatformName}", subIconPath);
+
+                            foreach (var devicePlat in childDevicePlatforms.OrderBy(p => p.PlatformName ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+                            {
+                                int deviceGameCount = _allScannedRoms.FindAll(r =>
+                                    (r.Platform ?? string.Empty).Equals(devicePlat.PlatformName ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                                    r.IsSoftlist == true &&
+                                    !r.IsGroupChild).Count;
+
+                                string devIconName = string.IsNullOrWhiteSpace(devicePlat.PlatformIcon) ? "series.ico" : Path.GetFileName(devicePlat.PlatformIcon);
+                                string devLocalPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", devIconName);
+                                string devIconPath = File.Exists(devLocalPath) ? new Uri(devLocalPath).AbsoluteUri : "UI/icons/series.ico";
+
+                                string fullDevName = devicePlat.PlatformName ?? "";
+                                string devDisplayName = fullDevName;
+                                int lastDashIndex = fullDevName.LastIndexOf(" - ");
+                                if (lastDashIndex >= 0)
+                                {
+                                    devDisplayName = fullDevName.Substring(lastDashIndex + 3).Replace("-SL", "");
+                                }
+
+                                var devNode = CreateIconicTreeViewItem($"{devDisplayName} ({deviceGameCount})", $"PLAT_{devicePlat.PlatformName}", devIconPath);
+                                platNode.Items.Add(devNode);
+                            }
 
                             softlistMainNode.Items.Add(platNode);
                         }
@@ -546,7 +581,6 @@ namespace QuickPlayCSharp.UI
             }
             PlatformTreeView.Items.Add(mainSeriesNode);
 
-            // 🛡️ 核心防禦：如果 Softlist 容器不存在，絕對不允許任何帶有 Softlist 字眼的節點或 -SL 流竄到最外層
             if (!hasSoftlistContainer)
             {
                 for (int i = PlatformTreeView.Items.Count - 1; i >= 0; i--)
@@ -1073,12 +1107,19 @@ namespace QuickPlayCSharp.UI
                     PlatformIcon = addWin.SelectedPlatformIcon
                 };
 
-                if (newPlat.Category == "大型電玩")
+                // 🎯 判斷如果是大型電玩、第三層 Softlist 或第四層裝置平台，統一對應其專屬路徑結構
+                if (newPlat.Category == "大型電玩" || addWin.GeneralPlatform.SelectedIndex == 1 || addWin.GeneralPlatform.SelectedIndex == 2 || addWin.GeneralPlatform.SelectedIndex == 3)
                 {
-                    newPlat.ScanDirectories = addWin.RomDirectories; // 原本的 ScanDirectories 存 ROM 路徑
+                    newPlat.ScanDirectories = addWin.RomDirectories; // 統一對應共用的 ROM 路徑
                     newPlat.AllowedExtensions = addWin.RomExtensions;
-                    newPlat.ChdDirectories = addWin.ChdDirectories;  // 寫入 CHD 路徑
+                    newPlat.ChdDirectories = addWin.ChdDirectories;  // 統一對應共用的 CHD 路徑
                     newPlat.ChdExtensions = addWin.ChdExtensions;
+                }
+
+                // 🎯 如果是第四層裝置平台，把 DeviceXmlPath 帶進去
+                if (addWin.GeneralPlatform.SelectedIndex == 3)
+                {
+                    newPlat.DeviceXmlPath = addWin.DeviceXmlPath;
                 }
 
                 _customPlatforms.RemoveAll(p => p.PlatformName.Equals(newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
@@ -1092,7 +1133,7 @@ namespace QuickPlayCSharp.UI
                     if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
                     string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
-                    string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
+                    string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
                     await System.IO.File.WriteAllTextAsync(configPath, json);
                     UpdatePlatformTreeView();
@@ -1109,11 +1150,9 @@ namespace QuickPlayCSharp.UI
                 }
             }
             RefreshListKeepSearchMode();
-        }
-
-        // ====================================================================
-        // 💾【模組加固點 3】：修改或物理刪除平台與對應 cache 快取存檔
-        // ====================================================================
+        }        // ====================================================================
+                 // 💾【模組加固點 3】：修改或物理刪除平台與對應 cache 快取存檔
+                 // ====================================================================
         private async void BtnEditPlatform_Click(object sender, RoutedEventArgs e)
         {
             var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
@@ -1199,10 +1238,22 @@ namespace QuickPlayCSharp.UI
                             }
                             else
                             {
+                                // 🌟【更新一般與共用欄位】
                                 targetConfig.Category = editWin.SelectedCategory;
-                                targetConfig.ScanDirectories = editWin.ParsedDirectories;
-                                targetConfig.AllowedExtensions = editWin.ParsedExtensions;
+                                targetConfig.PlatformName = editWin.PlatformName; // 確保名稱（包含第四層的組合名稱）正確更新
+                                targetConfig.ScanDirectories = editWin.RomDirectories; // 統一對應共用的 ROM 路徑
+                                targetConfig.AllowedExtensions = editWin.RomExtensions;
                                 targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+
+                                // 🎯【補上漏掉的 CHD 路徑寫入】
+                                targetConfig.ChdDirectories = editWin.ChdDirectories;
+                                targetConfig.ChdExtensions = editWin.ChdExtensions;
+
+                                // 🎯【補上第四層專屬的 DeviceXmlPath 寫入】
+                                if (editWin.GeneralPlatform.SelectedIndex == 3)
+                                {
+                                    targetConfig.DeviceXmlPath = editWin.DeviceXmlPath;
+                                }
                             }
 
                             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");

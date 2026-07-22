@@ -19,6 +19,7 @@ namespace QuickPlayCSharp.UI
         public List<string> RomExtensions { get; set; } = new List<string>();
         public List<string> ChdExtensions { get; set; } = new List<string>();
         public bool IsDeleted { get; private set; } = false;
+        public string DeviceXmlPath { get; private set; } = string.Empty;
 
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
@@ -39,13 +40,43 @@ namespace QuickPlayCSharp.UI
                 TabSoftlist.Visibility = Visibility.Collapsed;
             }
 
+            // 🎯【更嚴格的第三層判定】：必須確實存在名稱為 "Softlist" 的容器，或是存在任何結尾為 "-SL" 的平台
+            bool hasThirdLayer = allPlatforms != null && allPlatforms.Any(p =>
+                (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+
+            // 判定是否為目前正在編輯第四層裝置平台的狀態
+           // bool isCurrentDeviceTarget = existingConfig != null && !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
+
+            // 只有當「確實有第三層」或者「目前正在編輯第四層」時才顯示第四頁，否則一律隱藏！
+            if (hasThirdLayer)// || isCurrentDeviceTarget)
+            {
+                TabDevice.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TabDevice.Visibility = Visibility.Collapsed;
+            }
+
+            // 🌟 2. 收集第三層的所有平台名稱作為硬體大類（自動去掉 -SL 後綴）
+            var thirdLayerPlatforms = allPlatforms?
+                .Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.PlatformName!.Replace("-SL", ""))
+                .Distinct()
+                .ToList() ?? new List<string>();
+
+            CboDeviceCategory.ItemsSource = thirdLayerPlatforms;
+            if (CboDeviceCategory.Items.Count > 0)
+            {
+                CboDeviceCategory.SelectedIndex = 0;
+            }
+
             // 🌟 1. 自動偵測程式根目錄下的 icons 資料夾並撈取所有 .ico 檔案
             string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons");
             var iconFiles = new List<string>();
 
             if (Directory.Exists(iconsDir))
             {
-                // 撈出所有 .ico 檔案，並只取「檔案名稱」（如 standard.ico）
+                // 撈出所有 .ico 檔案，並只取「檔案名稱」
                 iconFiles = Directory.GetFiles(iconsDir, "*.ico")
                                      .Select(Path.GetFileName)
                                      .Where(f => f != null)
@@ -53,7 +84,7 @@ namespace QuickPlayCSharp.UI
                                      .ToList();
             }
 
-            // 防呆：如果資料夾是空的或不存在，至少塞入幾顆預設的核心圖示，確保不會空白
+            // 防呆：如果資料夾是空的或不存在，至少塞入幾顆預設的核心圖示
             if (iconFiles.Count == 0)
             {
                 iconFiles.AddRange(new[] { "series.ico", "613.ico", "502.ico", "44.ico", "arcade.ico", "console.ico", "handheld.ico", "pc.ico" });
@@ -62,32 +93,72 @@ namespace QuickPlayCSharp.UI
             CboPlatformIcon.ItemsSource = iconFiles;
             CboPlatformIcon_Arcade.ItemsSource = iconFiles;
             CboPlatformIcon_Softlist.ItemsSource = iconFiles;
+            CboPlatformIcon_Device.ItemsSource = iconFiles; // 綁定第四頁圖示
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
                 string platName = existingConfig.PlatformName ?? string.Empty;
 
-                // 🎯【關鍵修正】：精準判斷是否為第三頁 Softlist 相關平台（包含 Softlist 容器或帶有 -SL 結尾的子平台）
+                // 🎯【第四層判定】：如果符合第四層裝置平台的條件 (可根據你的結構調整，例如有沒有 DeviceXmlPath 等)
+                bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
+
                 bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
                                        platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
 
-                if (isSoftlistTarget)
+                if (isDeviceTarget)
+                {
+                    GeneralPlatform.SelectedIndex = 3; // 切換到第四頁裝置平台分頁
+
+                    // 🎯【修改顯示規則】：將 "NES - Famicom Disk System-SL" 拆解，只取出第四層名稱 "Famicom Disk System"
+                    string fullPlatName = existingConfig.PlatformName ?? string.Empty;
+                    string deviceOnlyName = fullPlatName;
+                    int lastDash = fullPlatName.LastIndexOf(" - ");
+                    if (lastDash >= 0)
+                    {
+                        deviceOnlyName = fullPlatName.Substring(lastDash + 3).Replace("-SL", "");
+                    }
+
+                    TxtDeviceName.Text = deviceOnlyName; // 顯示乾淨的第四層名稱
+
+                    TxtDeviceName.IsReadOnly = true; // 🔒 裝置名稱不可編輯，由 XML 檔名決定
+
+                    TxtDeviceXmlDir.Text = existingConfig.DeviceXmlPath;
+                    TxtDeviceRomDir.Text = existingConfig.ScanDirectories != null ? string.Join(";", existingConfig.ScanDirectories) : "";
+                    TxtDeviceChdDir.Text = existingConfig.ChdDirectories != null ? string.Join(";", existingConfig.ChdDirectories) : "";
+
+                    foreach (var item in CboDeviceCategory.Items)
+                    {
+                        if (item.ToString() == existingConfig.Category)
+                        {
+                            CboDeviceCategory.SelectedItem = item;
+                            break;
+                        }
+                    }
+
+                    string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+                    CboPlatformIcon_Device.SelectedItem = SelectedPlatformIcon;
+
+                    if (this.FindName("BtnDelete") is Button btnDelete)
+                    {
+                        btnDelete.Visibility = Visibility.Visible;
+                    }
+                }
+                else if (isSoftlistTarget)
                 {
                     GeneralPlatform.SelectedIndex = 2; // 切換到第三頁 Softlist 平台分頁
 
-                    // 🎯【修正】：顯示名稱時自動移除 -SL 後綴，並鎖定欄位
                     if (this.FindName("TxtSoftlistCategory") is TextBox txtSoftlistCat)
                     {
                         string displayPlatformName = existingConfig.PlatformName ?? string.Empty;
-                        // 如果不是主容器，則把尾端的 -SL 拿掉，只顯示乾淨的平台名稱
                         if (!displayPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
                         {
                             displayPlatformName = displayPlatformName.Replace("-SL", "");
                         }
 
                         txtSoftlistCat.Text = displayPlatformName;
-                        txtSoftlistCat.IsReadOnly = true; // 🔒 依照規定鎖定
+                        txtSoftlistCat.IsReadOnly = true;
                     }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -104,19 +175,15 @@ namespace QuickPlayCSharp.UI
                     GeneralPlatform.SelectedIndex = 1; // 切換到傳統大型電玩分頁
 
                     CboArcadeType.IsEnabled = false;
-                    // 將資料載入到對應的欄位
                     TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
 
-                    // 嘗試設定下拉選單
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
                                         .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
-
-                    // 讓 ComboBox 選中它
                     CboPlatformIcon_Arcade.SelectedItem = SelectedPlatformIcon;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
@@ -133,11 +200,8 @@ namespace QuickPlayCSharp.UI
                     TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtExtensions.Text = string.Join(";", existingConfig.AllowedExtensions);
 
-                    // 回填舊有的 Icon 檔名
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
-
-                    // 讓 ComboBox 選中它
                     CboPlatformIcon.SelectedItem = SelectedPlatformIcon;
 
                     foreach (ComboBoxItem item in CboCategory.Items)
@@ -162,11 +226,13 @@ namespace QuickPlayCSharp.UI
                 {
                     CboPlatformIcon.SelectedItem = "series.ico";
                     CboPlatformIcon_Softlist.SelectedItem = "series.ico";
+                    CboPlatformIcon_Device.SelectedItem = "series.ico";
                 }
                 else
                 {
                     CboPlatformIcon.SelectedIndex = 0;
                     CboPlatformIcon_Softlist.SelectedIndex = 0;
+                    CboPlatformIcon_Device.SelectedIndex = 0;
                 }
 
                 if (iconFiles.Contains("Mame.ico"))
@@ -177,7 +243,6 @@ namespace QuickPlayCSharp.UI
 
             UpdateIconPreview();
         }
-
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             // 判斷哪個分頁被選中
@@ -244,6 +309,44 @@ namespace QuickPlayCSharp.UI
                 ChdDirectories = new List<string>();
                 ChdExtensions = new List<string> { ".chd" };
             }
+            else if (GeneralPlatform.SelectedIndex == 3) // 🌟 第四頁：裝置平台設定
+            {
+                string deviceName = TxtDeviceName.Text.Trim();
+                string xmlPath = TxtDeviceXmlDir.Text.Trim();
+
+                if (string.IsNullOrWhiteSpace(deviceName) || string.IsNullOrWhiteSpace(xmlPath))
+                {
+                    MessageBox.Show("請選擇 XML 檔案以自動帶入裝置名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                string thirdLayerBaseName = CboDeviceCategory.SelectedItem?.ToString() ?? "";
+                if (string.IsNullOrWhiteSpace(thirdLayerBaseName))
+                {
+                    MessageBox.Show("請選擇所屬的硬體大類（第三層名稱）！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 🎯 組合第四層的 PlatformName 規則：第三層名稱 + " - " + 第四層名稱 + "-SL"
+                PlatformName = $"{thirdLayerBaseName} - {deviceName}-SL";
+                SelectedCategory = thirdLayerBaseName; // 大類對應至該第三層
+                DeviceXmlPath = xmlPath;
+                SelectedPlatformIcon = CboPlatformIcon_Device.SelectedItem?.ToString() ?? "series.ico";
+
+                // 直接共用共用屬性接收 ROM 與 CHD 資料
+                RomDirectories = TxtDeviceRomDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                                                      .Select(d => d.Trim())
+                                                      .Where(d => Directory.Exists(d))
+                                                      .ToList();
+                RomExtensions = new List<string> { ".zip" };
+
+                ChdDirectories = TxtDeviceChdDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                                                       .Select(d => d.Trim())
+                                                       .Where(d => Directory.Exists(d))
+                                                       .ToList();
+                ChdExtensions = new List<string> { ".zip" };
+            }
+
             this.DialogResult = true;
             this.Close();
         }
@@ -360,6 +463,52 @@ namespace QuickPlayCSharp.UI
             if (e.Source is System.Windows.Controls.TabControl)
             {
                 UpdateIconPreview();
+            }
+        }
+        // 🌟 1. 第四頁專屬圖示變更與預覽事件
+        private void CboPlatformIcon_Device_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CboPlatformIcon_Device.SelectedItem is string selectedIcon)
+            {
+                SelectedPlatformIcon = selectedIcon;
+                string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", selectedIcon);
+
+                if (File.Exists(localPath) && ImgIconPreview_Device != null)
+                {
+                    try
+                    {
+                        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                        bitmap.BeginInit();
+                        bitmap.UriSource = new Uri(localPath);
+                        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bitmap.EndInit();
+                        ImgIconPreview_Device.Source = bitmap;
+                    }
+                    catch
+                    {
+                        // 圖片載入失敗時的防呆處理
+                    }
+                }
+            }
+        }
+
+        // 🌟 瀏覽 XML 檔案按鈕事件：選取檔案後自動將「檔名（不含 .xml）」填入裝置名稱文字框，並設為唯讀
+        private void BtnBrowseDeviceXml_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "選擇裝置專屬的 XML 檔案",
+                Filter = "XML 檔案 (*.xml)|*.xml|所有檔案 (*.*)|*.*"
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                // 1. 填入完整的 XML 檔案路徑到第三欄
+                TxtDeviceXmlDir.Text = openFileDialog.FileName;
+
+                // 2. 自動取得不含副檔名的檔名作為裝置名稱
+                string fileNameWithoutExt = Path.GetFileNameWithoutExtension(openFileDialog.FileName);
+                TxtDeviceName.Text = fileNameWithoutExt;
             }
         }
     }
