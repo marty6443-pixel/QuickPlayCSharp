@@ -23,9 +23,21 @@ namespace QuickPlayCSharp.UI
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
 
-        public AddPlatformWindow(CustomPlatformConfig? existingConfig = null)
+        public AddPlatformWindow(CustomPlatformConfig? existingConfig = null, List<CustomPlatformConfig>? allPlatforms = null)
         {
             InitializeComponent();
+
+            bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p => p.Category == "大型電玩" && p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase));
+
+            // 如果已經存在，或是目前編輯的剛好就是 Softlist，就讓第三個分頁顯示
+            if (hasSoftlistPlatform || (existingConfig != null && existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)))
+            {
+                TabSoftlist.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                TabSoftlist.Visibility = Visibility.Collapsed;
+            }
 
             // 🌟 1. 自動偵測程式根目錄下的 icons 資料夾並撈取所有 .ico 檔案
             string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons");
@@ -49,13 +61,47 @@ namespace QuickPlayCSharp.UI
 
             CboPlatformIcon.ItemsSource = iconFiles;
             CboPlatformIcon_Arcade.ItemsSource = iconFiles;
+            CboPlatformIcon_Softlist.ItemsSource = iconFiles;
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
-                if (existingConfig.Category == "大型電玩")
+                string platName = existingConfig.PlatformName ?? string.Empty;
+
+                // 🎯【關鍵修正】：精準判斷是否為第三頁 Softlist 相關平台（包含 Softlist 容器或帶有 -SL 結尾的子平台）
+                bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                                       platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+                if (isSoftlistTarget)
                 {
-                    GeneralPlatform.SelectedIndex = 1; // 切換到大型電玩分頁
+                    GeneralPlatform.SelectedIndex = 2; // 切換到第三頁 Softlist 平台分頁
+
+                    // 🎯【修正】：顯示名稱時自動移除 -SL 後綴，並鎖定欄位
+                    if (this.FindName("TxtSoftlistCategory") is TextBox txtSoftlistCat)
+                    {
+                        string displayPlatformName = existingConfig.PlatformName ?? string.Empty;
+                        // 如果不是主容器，則把尾端的 -SL 拿掉，只顯示乾淨的平台名稱
+                        if (!displayPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
+                        {
+                            displayPlatformName = displayPlatformName.Replace("-SL", "");
+                        }
+
+                        txtSoftlistCat.Text = displayPlatformName;
+                        txtSoftlistCat.IsReadOnly = true; // 🔒 依照規定鎖定
+                    }
+
+                    string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "mess.ico" : savedIcon;
+                    CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
+
+                    if (this.FindName("BtnDelete") is Button btnDelete)
+                    {
+                        btnDelete.Visibility = Visibility.Visible;
+                    }
+                }
+                else if (existingConfig.Category == "大型電玩")
+                {
+                    GeneralPlatform.SelectedIndex = 1; // 切換到傳統大型電玩分頁
 
                     CboArcadeType.IsEnabled = false;
                     // 將資料載入到對應的欄位
@@ -87,7 +133,7 @@ namespace QuickPlayCSharp.UI
                     TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtExtensions.Text = string.Join(";", existingConfig.AllowedExtensions);
 
-                    // 回填舊有的 Icon 檔名（去掉原本可能帶有的路徑字串，只留純檔名）
+                    // 回填舊有的 Icon 檔名
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
 
@@ -111,18 +157,24 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // 新增平台時，如果選單裡有 series.ico 就預設選它，沒有就選第一個
+                // 新增平台時的預設值處理
                 if (iconFiles.Contains("series.ico"))
+                {
                     CboPlatformIcon.SelectedItem = "series.ico";
+                    CboPlatformIcon_Softlist.SelectedItem = "series.ico";
+                }
                 else
+                {
                     CboPlatformIcon.SelectedIndex = 0;
+                    CboPlatformIcon_Softlist.SelectedIndex = 0;
+                }
 
                 if (iconFiles.Contains("Mame.ico"))
                     CboPlatformIcon_Arcade.SelectedItem = "Mame.ico";
                 else
                     CboPlatformIcon_Arcade.SelectedIndex = 0;
             }
-            //GeneralPlatform.SelectedIndex = 0;
+
             UpdateIconPreview();
         }
 
@@ -173,6 +225,25 @@ namespace QuickPlayCSharp.UI
                 ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
                 ChdExtensions = new List<string> { ".chd" };
             }
+            else if (GeneralPlatform.SelectedIndex == 2) // 第三頁：Softlist 平台
+            {
+                string rawName = TxtSoftlistCategory.Text.Trim();
+                if (string.IsNullOrWhiteSpace(rawName))
+                {
+                    MessageBox.Show("請輸入 Softlist 平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 🎯 絕對強制加上 "-SL" 尾綴，防止未帶尾綴的幽靈平台產生
+                PlatformName = rawName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ? rawName : rawName + "-SL";
+                SelectedCategory = "大型電玩";
+                SelectedPlatformIcon = CboPlatformIcon_Softlist.SelectedItem?.ToString() ?? "series.ico";
+
+                RomDirectories = new List<string>();
+                RomExtensions = new List<string> { ".zip" };
+                ChdDirectories = new List<string>();
+                ChdExtensions = new List<string> { ".chd" };
+            }
             this.DialogResult = true;
             this.Close();
         }
@@ -220,6 +291,13 @@ namespace QuickPlayCSharp.UI
                 string defaultIcon = (CboArcadeType.Text == "Arcade") ? "Mame.ico" : "mess.ico";
 
                 UpdateImageSource(ImgIconPreview_Arcade, selectedIcon, defaultIcon);
+            }
+            else if (currentIndex == 2) // 🎯 Softlist 分頁的預覽圖示更新 (預設為 series.ico)
+            {
+                if (ImgIconPreview_Softlist == null || CboPlatformIcon_Softlist == null) return;
+
+                string selectedIcon = CboPlatformIcon_Softlist.SelectedItem?.ToString() ?? "series.ico";
+                UpdateImageSource(ImgIconPreview_Softlist, selectedIcon, "series.ico");
             }
         }
         // 建立一個共用的輔助方法，減少重複程式碼

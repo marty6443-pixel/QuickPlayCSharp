@@ -32,6 +32,8 @@ namespace QuickPlayCSharp.Models
         public string Series { get; set; } = string.Empty;   // 遊戲隸屬的系列（例如：軒轅劍、太空戰士）
         public bool IsFavorite { get; set; } = false;        // 是否為我的最愛
 
+        public bool IsSoftlist { get; set; } = false;      // 是否為 Softlist 遊戲
+
         // 🎯 【狀態參數】：預設為 true。若為 false，則 DataGrid 整行變紅
         private bool _isExecutable = true;
 

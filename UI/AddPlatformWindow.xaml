@@ -133,6 +133,38 @@
                     
                 </StackPanel>
             </TabItem>
+
+            <!-- 🎯 新增：分頁 3：Softlist (只在大型電玩選擇 Softlist 時出現) -->
+            <TabItem x:Name="TabSoftlist" Header=" Softlist " Visibility="Collapsed">
+                <StackPanel Margin="15">
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="分類名稱:" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TxtSoftlistCategory" Grid.Column="1" Padding="4,3" ToolTip="例如: 軟體清單分類"/>
+                    </Grid>
+
+                    <!-- 🎯 新增：Softlist 專屬圖示選擇與預覽區 -->
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="專屬圖示:" VerticalAlignment="Center"/>
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Image x:Name="ImgIconPreview_Softlist" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
+                            <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Softlist" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged"/>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+            </TabItem>
+
         </TabControl>
 
         <!-- 底部按鈕區維持不變 -->
