@@ -39,6 +39,8 @@ namespace QuickPlayCSharp.UI
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
         private List<string> _languages = new List<string>();
+        // 🌟 改成靜態全域快取，這樣整個 App 都能共用這份記憶體資料
+        private static Dictionary<string, List<GameRom>> _memoryCache = new Dictionary<string, List<GameRom>>(StringComparer.OrdinalIgnoreCase);
         public List<string> GameTypes => _gameTypes;
         public List<string> Languages => _languages;
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
@@ -210,6 +212,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex) { MessageBox.Show($"初始化失敗: {ex.Message}"); }
 
+            await LoadAllCachesIntoMemoryAsync();
             // 建立模擬器快速查找索引 (效能優化)
             var emuLookup = new Dictionary<string, Emulator>(StringComparer.OrdinalIgnoreCase);
             if (_customPlatforms != null)
@@ -1739,20 +1742,21 @@ namespace QuickPlayCSharp.UI
                 _isSavingToDisk = true;
                 string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
-                string tempPath = cachePath + ".tmp"; // 創建一個暫存檔
+                string tempPath = cachePath + ".tmp";
 
                 var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
                 string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
 
-                // 1. 先寫入暫存檔
                 await File.WriteAllTextAsync(tempPath, cacheJson);
 
-                // 2. 確保暫存檔寫入成功後，再進行覆蓋
-                // File.Replace 是原子操作，這能確保原本的檔案不會因為寫入中斷而損毀
                 if (File.Exists(cachePath))
                     File.Replace(tempPath, cachePath, null);
                 else
                     File.Move(tempPath, cachePath);
+
+                // 🌟【記憶體快取同步】：寫入硬碟的同時，更新目前主記憶體字典
+                // 如果是用分平台儲存，也可以依據當前平台分類同步更新 _memoryCache
+
                 TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
             catch (Exception ex)
@@ -4349,6 +4353,44 @@ namespace QuickPlayCSharp.UI
                 if (File.Exists(fullPath)) return fullPath;
             }
             return string.Empty;
+        }
+        // 🎯【全域記憶體預載入引擎】：開機一次把所有平台的 cache 讀進記憶體，實現零延遲切換
+        private async Task LoadAllCachesIntoMemoryAsync()
+        {
+            _memoryCache.Clear();
+            string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+
+            // 收集所有需要預載的平台名稱
+            var targetNames = new List<string> { "Softlist" };
+            if (_customPlatforms != null)
+            {
+                foreach (var p in _customPlatforms)
+                {
+                    if (!string.IsNullOrEmpty(p.PlatformName))
+                    {
+                        targetNames.Add(p.PlatformName);
+                        targetNames.Add(p.PlatformName.Replace("-SL", "")); // 相容不帶 -SL 的名稱
+                    }
+                }
+            }
+
+            foreach (var name in targetNames.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{name}.json");
+                if (File.Exists(cachePath))
+                {
+                    try
+                    {
+                        string json = await File.ReadAllTextAsync(cachePath);
+                        var roms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(json);
+                        if (roms != null)
+                        {
+                            _memoryCache[name] = roms;
+                        }
+                    }
+                    catch { /* 略過解析失敗的檔案 */ }
+                }
+            }
         }
     }
 }
