@@ -1109,7 +1109,12 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         private async void BtnAddPlatform_Click(object sender, RoutedEventArgs e)
         {
-            AddPlatformWindow addWin = new AddPlatformWindow(null, _customPlatforms);
+            // 🎯 取得目前左側樹狀圖選中的節點 Tag
+            var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
+            string currentTag = selectedNode?.Tag?.ToString() ?? "";
+
+            // 將 currentTag 傳入 AddPlatformWindow
+            AddPlatformWindow addWin = new AddPlatformWindow(null, _customPlatforms, currentTag);
             addWin.Owner = this;
 
             if (addWin.ShowDialog() == true)

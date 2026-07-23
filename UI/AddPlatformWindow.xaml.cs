@@ -24,7 +24,7 @@ namespace QuickPlayCSharp.UI
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
 
-        public AddPlatformWindow(CustomPlatformConfig? existingConfig = null, List<CustomPlatformConfig>? allPlatforms = null)
+        public AddPlatformWindow(CustomPlatformConfig? existingConfig = null, List<CustomPlatformConfig>? allPlatforms = null, string? contextTag = null)
         {
             InitializeComponent();
 
@@ -44,11 +44,8 @@ namespace QuickPlayCSharp.UI
             bool hasThirdLayer = allPlatforms != null && allPlatforms.Any(p =>
                 (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
 
-            // 判定是否為目前正在編輯第四層裝置平台的狀態
-           // bool isCurrentDeviceTarget = existingConfig != null && !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
-
             // 只有當「確實有第三層」或者「目前正在編輯第四層」時才顯示第四頁，否則一律隱藏！
-            if (hasThirdLayer)// || isCurrentDeviceTarget)
+            if (hasThirdLayer)
             {
                 TabDevice.Visibility = Visibility.Visible;
             }
@@ -76,12 +73,11 @@ namespace QuickPlayCSharp.UI
 
             if (Directory.Exists(iconsDir))
             {
-                // 撈出所有 .ico 檔案，並只取「檔案名稱」
                 iconFiles = Directory.GetFiles(iconsDir, "*.ico")
-                                     .Select(Path.GetFileName)
-                                     .Where(f => f != null)
-                                     .Cast<string>()
-                                     .ToList();
+                                   .Select(Path.GetFileName)
+                                   .Where(f => f != null)
+                                   .Cast<string>()
+                                   .ToList();
             }
 
             // 防呆：如果資料夾是空的或不存在，至少塞入幾顆預設的核心圖示
@@ -93,16 +89,13 @@ namespace QuickPlayCSharp.UI
             CboPlatformIcon.ItemsSource = iconFiles;
             CboPlatformIcon_Arcade.ItemsSource = iconFiles;
             CboPlatformIcon_Softlist.ItemsSource = iconFiles;
-            CboPlatformIcon_Device.ItemsSource = iconFiles; // 綁定第四頁圖示
+            CboPlatformIcon_Device.ItemsSource = iconFiles;
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
                 string platName = existingConfig.PlatformName ?? string.Empty;
-
-                // 🎯【第四層判定】：如果符合第四層裝置平台的條件 (可根據你的結構調整，例如有沒有 DeviceXmlPath 等)
                 bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
-
                 bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
                                        platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
 
@@ -110,7 +103,6 @@ namespace QuickPlayCSharp.UI
                 {
                     GeneralPlatform.SelectedIndex = 3; // 切換到第四頁裝置平台分頁
 
-                    // 🎯【修改顯示規則】：將 "NES - Famicom Disk System-SL" 拆解，只取出第四層名稱 "Famicom Disk System"
                     string fullPlatName = existingConfig.PlatformName ?? string.Empty;
                     string deviceOnlyName = fullPlatName;
                     int lastDash = fullPlatName.LastIndexOf(" - ");
@@ -119,9 +111,8 @@ namespace QuickPlayCSharp.UI
                         deviceOnlyName = fullPlatName.Substring(lastDash + 3).Replace("-SL", "");
                     }
 
-                    TxtDeviceName.Text = deviceOnlyName; // 顯示乾淨的第四層名稱
-
-                    TxtDeviceName.IsReadOnly = true; // 🔒 裝置名稱不可編輯，由 XML 檔名決定
+                    TxtDeviceName.Text = deviceOnlyName;
+                    TxtDeviceName.IsReadOnly = true;
 
                     TxtDeviceXmlDir.Text = existingConfig.DeviceXmlPath;
                     TxtDeviceRomDir.Text = existingConfig.ScanDirectories != null ? string.Join(";", existingConfig.ScanDirectories) : "";
@@ -179,7 +170,7 @@ namespace QuickPlayCSharp.UI
                     TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
 
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
-                                        .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
+                                                    .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -221,7 +212,73 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // 新增平台時的預設值處理
+                // 🌟【新增平台模式】：根據主視窗傳進來的 contextTag 自動對應分頁與選單
+                if (!string.IsNullOrEmpty(contextTag))
+                {
+                    if (contextTag.StartsWith("CAT_"))
+                    {
+                        string catName = contextTag.Replace("CAT_", "");
+                        if (catName == "家用主機" || catName == "掌上型主機" || catName == "個人電腦")
+                        {
+                            GeneralPlatform.SelectedIndex = 0; // 第一頁
+                            foreach (ComboBoxItem item in CboCategory.Items)
+                            {
+                                if (item.Content.ToString() == catName)
+                                {
+                                    CboCategory.SelectedItem = item;
+                                    break;
+                                }
+                            }
+                        }
+                        else if (catName == "大型電玩")
+                        {
+                            GeneralPlatform.SelectedIndex = 1; // 第二頁
+                        }
+                        else
+                        {
+                            GeneralPlatform.SelectedIndex = 0;
+                        }
+                    }
+                    else if (contextTag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
+                    {
+                        GeneralPlatform.SelectedIndex = 2; // 第三頁：Softlist
+                    }
+                    else if (contextTag.StartsWith("PLAT_"))
+                    {
+                        string platName = contextTag.Replace("PLAT_", "");
+                        // 檢查是否為第三層平台容器（結尾是 -SL 且不含 " - "）
+                        bool isThirdLayerContainer = platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !platName.Contains(" - ");
+
+                        if (isThirdLayerContainer)
+                        {
+                            GeneralPlatform.SelectedIndex = 3; // 第四頁：裝置平台
+                            string cleanThirdName = platName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
+
+                            foreach (var item in CboDeviceCategory.Items)
+                            {
+                                if (item.ToString()?.Equals(cleanThirdName, StringComparison.OrdinalIgnoreCase) == true)
+                                {
+                                    CboDeviceCategory.SelectedItem = item;
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            GeneralPlatform.SelectedIndex = 0; // 預設
+                        }
+                    }
+                    else
+                    {
+                        GeneralPlatform.SelectedIndex = 0; // 其他預設
+                    }
+                }
+                else
+                {
+                    GeneralPlatform.SelectedIndex = 0;
+                }
+
+                // 新增平台時的預設圖示處理
                 if (iconFiles.Contains("series.ico"))
                 {
                     CboPlatformIcon.SelectedItem = "series.ico";
