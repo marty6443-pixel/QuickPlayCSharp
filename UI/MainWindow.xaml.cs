@@ -1047,8 +1047,24 @@ namespace QuickPlayCSharp.UI
                 string nodeTag = selectedNode.Tag.ToString()!;
                 if (nodeTag.StartsWith("PLAT_"))
                 {
-                    // 精準剝離前綴，抓出純平台名稱 (例如: MSX, NES)
+                    // 精準剝離前綴，抓出純平台名稱 (例如: MSX, NES-SL)
                     autoSelectedPlatformName = nodeTag.Replace("PLAT_", "");
+                }
+            }
+
+            // 🛑【防呆攔截機制】：如果點到的是第二層 Softlist 容器，或是底下有第四層裝置平台的第三層平台，直接擋下！
+            if (!string.IsNullOrEmpty(autoSelectedPlatformName))
+            {
+                bool isSoftlistContainer = autoSelectedPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+
+                // 檢查該第三層平台底下是否有衍生出第四層裝置平台 (格式為 "NES - ")
+                bool hasChildDevices = _customPlatforms.Any(p =>
+                    p.PlatformName != null && p.PlatformName.StartsWith(autoSelectedPlatformName.Replace("-SL", "") + " - ", StringComparison.OrdinalIgnoreCase));
+
+                if (isSoftlistContainer || hasChildDevices)
+                {
+                    MessageBox.Show("請至最後裝置設定模擬器！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return; // 🛑 攔截成功，不開啟設定視窗
                 }
             }
 

@@ -166,7 +166,7 @@
             </TabItem>
 
             <!-- 🌟 第四頁：裝置平台設定 -->
-            <TabItem x:Name="TabDevice" Header="裝置平台設定" Visibility="Collapsed">
+            <TabItem x:Name="TabDevice" Header="Softlist裝置平台設定" Visibility="Collapsed">
                 <Grid Margin="15">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120"/>

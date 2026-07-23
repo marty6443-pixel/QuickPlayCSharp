@@ -53,18 +53,38 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
 
-            // 🎯 根據平台類別決定分頁顯示
-            bool isArcade = config.Category == "大型電玩";
+            string category = config.Category ?? string.Empty;
+            string platName = config.PlatformName ?? string.Empty;
+
+            // 🎯【全方位大型電玩與 Softlist 判定】：只要是大類叫大型電玩、或者平台名稱結尾是 -SL、或者是 Softlist 容器、或是具備裝置 XML 路徑的，一律走大型電玩/Softlist 共用介面！
+            bool isArcade = category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase) ||
+                            platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                            platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                            !string.IsNullOrEmpty(config.DeviceXmlPath);
 
             if (isArcade)
             {
-                // 如果是大型電玩：只顯示大型電玩分頁
+                // 如果是大型電玩或 Softlist/第四層：只顯示大型電玩/Softlist 共用分頁
                 TabAutoScan.Visibility = Visibility.Collapsed;
                 TabManual.Visibility = Visibility.Collapsed;
                 TabArcade.Visibility = Visibility.Visible;
 
                 // 強制切換過去
                 TabArcade.IsSelected = true;
+
+                // 🌟 動態標題切換
+                bool isSoftlist = platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                                  platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                                  !string.IsNullOrEmpty(config.DeviceXmlPath);
+
+                if (isSoftlist)
+                {
+                    TabArcade.Header = "Softlist掃描";
+                }
+                else
+                {
+                    TabArcade.Header = "大型電玩掃描";
+                }
 
                 // 1. 設定模擬器選單
                 CboEmulatorArcade.ItemsSource = config.Emulators;
@@ -77,6 +97,30 @@ namespace QuickPlayCSharp.UI
                 // 顯示在 UI 上 (供使用者確認)
                 TxtRomPathDisplay.Text = string.Join("; ", ArcadeRomDirectories);
                 TxtChdPathDisplay.Text = string.Join("; ", ArcadeChdDirectories);
+                // 🎯【修正副檔名未讀取問題】：將設定檔內的副檔名正確載入並顯示在大型電玩/Softlist 掃描頁面上
+                // 假設你的介面上用來顯示副檔名的 TextBlock 或 ListBox 叫 TxtAllowedExtensions 或類似名稱（請依你 XAML 實際控制項名稱調整）
+                var allExtensions = new List<string>();
+                if (config.AllowedExtensions != null) allExtensions.AddRange(config.AllowedExtensions);
+                if (config.ChdExtensions != null) allExtensions.AddRange(config.ChdExtensions);
+
+                // 🎯【動態賦值副檔名】：從 config 讀取真實副檔名並顯示在畫面上
+                if (config.AllowedExtensions != null && config.AllowedExtensions.Count > 0)
+                {
+                    TxtRomExtDisplay.Text = string.Join(", ", config.AllowedExtensions);
+                }
+                else
+                {
+                    TxtRomExtDisplay.Text = ".zip";
+                }
+
+                if (config.ChdExtensions != null && config.ChdExtensions.Count > 0)
+                {
+                    TxtChdExtDisplay.Text = string.Join(", ", config.ChdExtensions);
+                }
+                else
+                {
+                    TxtChdExtDisplay.Text = ".chd";
+                }
             }
             else
             {
@@ -84,7 +128,6 @@ namespace QuickPlayCSharp.UI
                 TabAutoScan.Visibility = Visibility.Visible;
                 TabManual.Visibility = Visibility.Visible;
                 TabArcade.Visibility = Visibility.Collapsed;
-         
 
                 // 1. 填入模擬器資料源 (兩邊同步綁定)
                 CboEmulator.ItemsSource = config.Emulators;

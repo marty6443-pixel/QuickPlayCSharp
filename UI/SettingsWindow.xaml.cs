@@ -25,17 +25,20 @@ namespace QuickPlayCSharp.UI
             LoadPlatformComboBox();
 
             // ====================================================================
-            // 🎯【智慧連動接收防線】：一開窗立刻解析從 MainWindow 傳來的平台密碼！
+            // 🎯【智慧連動接收防線】：一開窗立刻解析從 MainWindow 傳來的平台名稱！
             // ====================================================================
             this.Loaded += (s, e) =>
             {
                 if (this.Tag is string targetPlatformName && !string.IsNullOrEmpty(targetPlatformName))
                 {
+                    // 🌟 核心修正：將傳進來的目標名稱也移除 "-SL"，使其能與下拉選單去除 "-SL"後的項目精準比對
+                    string normalizedTarget = targetPlatformName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
+
                     // 遍歷現有下拉選單的純字串項目
                     for (int i = 0; i < CboPlatformSelect.Items.Count; i++)
                     {
-                        var itemStr = CboPlatformSelect.Items[i]?.ToString();
-                        if (string.Equals(itemStr, targetPlatformName, StringComparison.OrdinalIgnoreCase))
+                        var itemStr = CboPlatformSelect.Items[i]?.ToString()?.Trim();
+                        if (string.Equals(itemStr, normalizedTarget, StringComparison.OrdinalIgnoreCase))
                         {
                             // 🚀 物理指針直接咬死！讓預設值與主視窗左側選取的平台 100% 保持一致
                             CboPlatformSelect.SelectedIndex = i;
@@ -55,7 +58,12 @@ namespace QuickPlayCSharp.UI
             CboPlatformSelect.Items.Clear();
             foreach (var p in _allPlatforms)
             {
-                CboPlatformSelect.Items.Add(p.PlatformName);
+                string platName = p.PlatformName ?? string.Empty;
+
+                // 🎯 將平台名稱中的 "-SL" 移除（不分大小寫），讓顯示名稱更乾淨
+                string displayName = platName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+
+                CboPlatformSelect.Items.Add(displayName);
             }
             if (CboPlatformSelect.Items.Count > 0) CboPlatformSelect.SelectedIndex = 0;
         }
@@ -64,9 +72,16 @@ namespace QuickPlayCSharp.UI
         private void CboPlatformSelect_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CboPlatformSelect.SelectedItem == null) return;
-            string platName = CboPlatformSelect.SelectedItem.ToString()!;
+            string selectedDisplayName = CboPlatformSelect.SelectedItem.ToString()!.Trim();
 
-            _selectedPlatform = _allPlatforms.Find(p => p.PlatformName == platName);
+            // 🎯 核心修正：將設定檔中的平台名稱也移除 "-SL" 後再與下拉選單的顯示名稱進行比對
+            _selectedPlatform = _allPlatforms.Find(p =>
+            {
+                string pName = p.PlatformName ?? string.Empty;
+                string normalizedPName = pName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
+                return string.Equals(normalizedPName, selectedDisplayName, StringComparison.OrdinalIgnoreCase);
+            });
+
             RefreshEmulatorList();
         }
 
