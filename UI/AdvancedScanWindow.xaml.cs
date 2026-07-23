@@ -416,6 +416,5 @@ namespace QuickPlayCSharp.UI
             DialogResult = true;
             Close();
         }
-        // 輔助搜尋方法
     }
 }

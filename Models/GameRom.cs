@@ -49,6 +49,9 @@ namespace QuickPlayCSharp.Models
         public string DisplayMargin { get; set; } = "0,0,0,0";  // 控制子遊戲名稱前方的空白縮進
         public string IconPath { get; set; } = "UI\\icons\\default.ico"; // 預設 Icon 欄位
         public bool IsFileMissing { get; set; } = false;
+        // 🌟 唯讀檢視屬性：專門給 UI 顯示用，不參與序列化存檔，資料架構保持 100% 不變
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string DisplayPlatform => Platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? "";
         public bool IsExecutable
         {
             get => _isExecutable;
