@@ -14,6 +14,7 @@ using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Xml;
@@ -162,6 +163,7 @@ namespace QuickPlayCSharp.UI
             // ⭕ 初始化計時器：1 秒內沒有再按鍵，就自動把搜尋字串洗掉，重新開始計數
             _searchResetTimer = new System.Windows.Threading.DispatcherTimer();
             _searchResetTimer.Interval = TimeSpan.FromSeconds(1.0); // 緩衝時間可自由調整（如 1.0 秒或 0.8 秒）
+            PlatformTreeView.PreviewMouseRightButtonDown += PlatformTreeView_PreviewMouseRightButtonDown;
             _searchResetTimer.Tick += (s, e) =>
             {
                 _searchPrefixBuffer = string.Empty; // 倒數結束，清空緩衝
@@ -4750,6 +4752,29 @@ namespace QuickPlayCSharp.UI
                 }
             }
             return false;
+        }
+        private void PlatformTreeView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // 取得滑鼠右鍵點擊當下的目標 TreeViewItem
+            var treeViewItem = VisualUpwardSearch(e.OriginalSource as DependencyObject);
+            if (treeViewItem != null)
+            {
+                treeViewItem.IsSelected = true;
+                treeViewItem.Focus();
+                e.Handled = false; // 讓右鍵選單 (ContextMenu) 順利彈出
+            }
+        }
+
+        // 輔助函式：向上尋找點擊到的 TreeViewItem
+        private TreeViewItem? VisualUpwardSearch(DependencyObject? source)
+        {
+            while (source != null && !object.ReferenceEquals(source, typeof(TreeViewItem)))
+            {
+                if (source is TreeViewItem treeViewItem)
+                    return treeViewItem;
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return null;
         }
     }
 }

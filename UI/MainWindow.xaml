@@ -5,6 +5,28 @@
         Width="1280" Height="1024" WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
+    <Window.Resources>
+        <!-- 🎯 強制指定系統選取時的背景色為深藍色 -->
+        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#0078D7"/>
+        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078D7"/>
+
+        <!-- 🎯 保留 100% 原生樹狀圖架構、縮排與箭頭，僅精準控制懸停與選取時的顏色 -->
+        <Style TargetType="TreeViewItem">
+            <Style.Triggers>
+                <!-- 1. 滑鼠懸停時：淺灰底黑字 -->
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#F5F5F5"/>
+                    <Setter Property="Foreground" Value="Black"/>
+                </Trigger>
+
+                <!-- 2. 被選取時（含右鍵點擊與失焦）：深藍底白字 -->
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#0078D7"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid>
         <!-- 🎯 回歸最乾淨的 3 列結構：按鈕列、主資料列、狀態列 -->
         <Grid.RowDefinitions>
@@ -68,25 +90,25 @@
 
             <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,0,0">
                 <DataGrid x:Name="RomDataGrid" AutoGenerateColumns="False" 
-                          CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
-                          Background="White"
-                          FontSize="12"
-                          PreviewKeyDown="RomDataGrid_PreviewKeyDown"
-                          MouseDoubleClick="RomDataGrid_MouseDoubleClick"
-                          HorizontalScrollBarVisibility="Auto" 
-                          VerticalScrollBarVisibility="Auto"
-                          FrozenColumnCount="1"
-                          ScrollViewer.CanContentScroll="True"
-                          VirtualizingPanel.ScrollUnit="Item"
-                          GridLinesVisibility="None"
-                          SelectionMode="Extended" 
-                          SelectionUnit="FullRow"
-                          PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
-                          HeadersVisibility="Column"
-                          Sorting="RomDataGrid_Sorting"
-                          EnableRowVirtualization="True" 
-                          EnableColumnVirtualization="True"
-                          PreviewMouseDown="RomDataGrid_PreviewMouseDown">
+                        CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
+                        Background="White"
+                        FontSize="12"
+                        PreviewKeyDown="RomDataGrid_PreviewKeyDown"
+                        MouseDoubleClick="RomDataGrid_MouseDoubleClick"
+                        HorizontalScrollBarVisibility="Auto" 
+                        VerticalScrollBarVisibility="Auto"
+                        FrozenColumnCount="1"
+                        ScrollViewer.CanContentScroll="True"
+                        VirtualizingPanel.ScrollUnit="Item"
+                        GridLinesVisibility="None"
+                        SelectionMode="Extended" 
+                        SelectionUnit="FullRow"
+                        PreparingCellForEdit="RomDataGrid_PreparingCellForEdit"
+                        HeadersVisibility="Column"
+                        Sorting="RomDataGrid_Sorting"
+                        EnableRowVirtualization="True" 
+                        EnableColumnVirtualization="True"
+                        PreviewMouseDown="RomDataGrid_PreviewMouseDown">
 
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type ScrollViewer}">
@@ -135,8 +157,9 @@
                             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                             <Style.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter Property="Background" Value="#E6F2FF"/>
-                                    <Setter Property="Foreground" Value="Black"/>
+                                    <!-- 🎯 右側選取深藍色 -->
+                                    <Setter Property="Background" Value="#0078D7"/>
+                                    <Setter Property="Foreground" Value="White"/>
                                 </Trigger>
                             </Style.Triggers>
                         </Style>
@@ -145,20 +168,14 @@
                         <!-- 🚀【終極行高加固】：無視 WPF 單元格限制，強行撐開行間距 -->
                         <!-- ==================================================================== -->
                         <Style TargetType="DataGridRow">
-                            <!-- 💡 物理大絕招：直接把預設行高強行拉到 28 像素（原本大約只有 18~20） -->
                             <Setter Property="MinHeight" Value="20"/>
                             <Setter Property="Background" Value="Transparent"/>
-
-                            <!-- 確保文字與控制項在整行長高後，依然乖乖在上下正中央對齊 -->
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
 
                             <Style.Triggers>
-                                <!-- 保持你原有的不可執行紅色警告防線 -->
                                 <DataTrigger Binding="{Binding IsExecutable}" Value="False">
                                     <Setter Property="Foreground" Value="#D32F2F"/>
                                 </DataTrigger>
-
-                                <!-- 🎨 滑鼠懸停高亮效果 -->
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="Background" Value="#F5F5F5"/>
                                 </Trigger>
@@ -211,9 +228,8 @@
                                                 </Style>
                                             </Image.Style>
                                         </Image>
-                                        <!-- 💥 加上 TextTrimming 與 ToolTip -->
                                         <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
+                                                 TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -229,16 +245,14 @@
                         <DataGridTemplateColumn Header="類型" Width="200" SortMemberPath="GameType">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <!-- 顯示模式：即使不在清單中，也能正確顯示文字 -->
                                     <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
-                                    <!-- 編輯模式：下拉選單，並允許編輯 -->
                                     <ComboBox ItemsSource="{Binding DataContext.GameTypes, RelativeSource={RelativeSource AncestorType=Window}}" 
-                      SelectedValue="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
-                      IsEditable="True"/>
+                                              SelectedValue="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
+                                              IsEditable="True"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
@@ -252,8 +266,8 @@
                             <DataGridTemplateColumn.CellEditingTemplate>
                                 <DataTemplate>
                                     <ComboBox ItemsSource="{Binding DataContext.Languages, RelativeSource={RelativeSource AncestorType=Window}}" 
-                      SelectedValue="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
-                      IsEditable="True"/>
+                                              SelectedValue="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
+                                              IsEditable="True"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
@@ -263,7 +277,6 @@
                         <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="240"/>
                         <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="40"/>
 
-                        <!-- 🎯【智慧防線】：檔案路徑 — 支援省略號與滑鼠懸停 ToolTip -->
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
@@ -298,11 +311,11 @@
                         </DataGridTemplateColumn>
 
                         <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" 
-                        Header="執行模擬器" 
-                        SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
-                        DisplayMemberPath="EmulatorName" 
-                        SortMemberPath="Emulator.EmulatorName" 
-                        Width="140">
+                                                Header="執行模擬器" 
+                                                SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
+                                                DisplayMemberPath="EmulatorName" 
+                                                SortMemberPath="Emulator.EmulatorName" 
+                                                Width="140">
                             <DataGridComboBoxColumn.EditingElementStyle>
                                 <Style TargetType="ComboBox">
                                     <Setter Property="IsEditable" Value="False"/>
@@ -345,7 +358,6 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- 🎯【智慧防線】：備註說明 — 支援省略號與滑鼠懸停 ToolTip -->
                         <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
@@ -355,7 +367,6 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- 🎯【智慧防線】：別名/譯名 — 支援省略號與滑鼠懸停 ToolTip -->
                         <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
