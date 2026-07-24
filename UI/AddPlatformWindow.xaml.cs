@@ -30,7 +30,7 @@ namespace QuickPlayCSharp.UI
 
             bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p => p.Category == "大型電玩" && p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase));
 
-            // 如果已經存在，或是目前編輯的剛好就是 Softlist，就讓第三個分頁顯示
+            // 如果已經存在，或是目前編輯的剛好就是 Softlist，就讓第三個分頁顯示（如果是修改模式會統一在下方過濾）
             if (hasSoftlistPlatform || (existingConfig != null && existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)))
             {
                 TabSoftlist.Visibility = Visibility.Visible;
@@ -44,7 +44,6 @@ namespace QuickPlayCSharp.UI
             bool hasThirdLayer = allPlatforms != null && allPlatforms.Any(p =>
                 (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
 
-            // 只有當「確實有第三層」或者「目前正在編輯第四層」時才顯示第四頁，否則一律隱藏！
             if (hasThirdLayer)
             {
                 TabDevice.Visibility = Visibility.Visible;
@@ -74,10 +73,10 @@ namespace QuickPlayCSharp.UI
             if (Directory.Exists(iconsDir))
             {
                 iconFiles = Directory.GetFiles(iconsDir, "*.ico")
-                                   .Select(Path.GetFileName)
-                                   .Where(f => f != null)
-                                   .Cast<string>()
-                                   .ToList();
+                                     .Select(Path.GetFileName)
+                                     .Where(f => f != null)
+                                     .Cast<string>()
+                                     .ToList();
             }
 
             // 防呆：如果資料夾是空的或不存在，至少塞入幾顆預設的核心圖示
@@ -94,6 +93,15 @@ namespace QuickPlayCSharp.UI
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
+                // 🔒【分頁過濾隔離】：修改模式下，先將所有分頁隱藏，只保留目標分頁
+                foreach (var item in GeneralPlatform.Items)
+                {
+                    if (item is TabItem tab)
+                    {
+                        tab.Visibility = Visibility.Collapsed;
+                    }
+                }
+
                 string platName = existingConfig.PlatformName ?? string.Empty;
                 bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
                 bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
@@ -102,6 +110,7 @@ namespace QuickPlayCSharp.UI
                 if (isDeviceTarget)
                 {
                     GeneralPlatform.SelectedIndex = 3; // 切換到第四頁裝置平台分頁
+                    TabDevice.Visibility = Visibility.Visible; // 只顯示這一頁
 
                     string fullPlatName = existingConfig.PlatformName ?? string.Empty;
                     string deviceOnlyName = fullPlatName;
@@ -139,6 +148,7 @@ namespace QuickPlayCSharp.UI
                 else if (isSoftlistTarget)
                 {
                     GeneralPlatform.SelectedIndex = 2; // 切換到第三頁 Softlist 平台分頁
+                    TabSoftlist.Visibility = Visibility.Visible; // 只顯示這一頁
 
                     if (this.FindName("TxtSoftlistCategory") is TextBox txtSoftlistCat)
                     {
@@ -164,13 +174,17 @@ namespace QuickPlayCSharp.UI
                 else if (existingConfig.Category == "大型電玩")
                 {
                     GeneralPlatform.SelectedIndex = 1; // 切換到傳統大型電玩分頁
+                    if (this.FindName("TabArcade") is TabItem tabArcade)
+                    {
+                        tabArcade.Visibility = Visibility.Visible; // 🎯 確保大型電玩分頁標籤顯示
+                    }
 
                     CboArcadeType.IsEnabled = false;
                     TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
 
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
-                                                    .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
+                                                            .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -185,6 +199,11 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     GeneralPlatform.SelectedIndex = 0; // 一般平台
+                    if (this.FindName("TabGeneral") is TabItem tabGeneral)
+                    {
+                        tabGeneral.Visibility = Visibility.Visible; // 🎯 確保一般平台分頁標籤顯示
+                    }
+
                     this.Title = "修改自訂平台配置";
                     TxtPlatformName.Text = existingConfig.PlatformName;
                     TxtPlatformName.IsReadOnly = true;
@@ -246,7 +265,6 @@ namespace QuickPlayCSharp.UI
                     else if (contextTag.StartsWith("PLAT_"))
                     {
                         string platName = contextTag.Replace("PLAT_", "");
-                        // 檢查是否為第三層平台容器（結尾是 -SL 且不含 " - "）
                         bool isThirdLayerContainer = platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !platName.Contains(" - ");
 
                         if (isThirdLayerContainer)

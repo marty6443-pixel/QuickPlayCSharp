@@ -12,7 +12,7 @@
 
         <TabControl x:Name="GeneralPlatform" Grid.Row="0" SelectionChanged="TabControl_SelectionChanged">
             <!-- 分頁 1：一般平台 (保留原本的邏輯) -->
-            <TabItem Header=" 一般平台 ">
+            <TabItem x:Name="TabGeneral" Header=" 一般平台 ">
                 <StackPanel Margin="15">
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
@@ -84,7 +84,7 @@
             </TabItem>
 
             <!-- 分頁 2：大型電玩 (Arcade / Softlist) -->
-            <TabItem Header=" 大型電玩 ">
+            <TabItem x:Name="TabArcade" Header=" 大型電玩 ">
                 <StackPanel Margin="15">
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
