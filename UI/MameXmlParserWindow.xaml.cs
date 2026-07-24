@@ -182,18 +182,6 @@ namespace QuickPlayCSharp.UI
             var ofd = new Microsoft.Win32.OpenFileDialog { Filter = "XML files (*.xml)|*.xml" };
             if (ofd.ShowDialog() == true) TxtXmlPath.Text = ofd.FileName;
         }
-
-        private void BtnBrowseFolder_Click(object sender, RoutedEventArgs e)
-        {
-            // 使用 Windows Forms 的 FolderBrowserDialog
-            using (var fbd = new System.Windows.Forms.FolderBrowserDialog())
-            {
-                if (fbd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                {
-                    TxtSoftlistFolder.Text = fbd.SelectedPath;
-                }
-            }
-        }
         private void BtnBrowseLangIni_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog openFileDialog = new OpenFileDialog();

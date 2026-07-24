@@ -80,20 +80,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- Softlist 分頁 -->
-            <TabItem Header=" MAME Softlist ">
-                <StackPanel Margin="15">
-                    <TextBlock Text="選擇 Softlist xml 資料夾：" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                    <Grid Height="30">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtSoftlistFolder" VerticalContentAlignment="Center" Padding="4,0"/>
-                        <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseFolder_Click"/>
-                    </Grid>
-                </StackPanel>
-            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

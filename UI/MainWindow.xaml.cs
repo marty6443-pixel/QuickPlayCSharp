@@ -718,12 +718,50 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEmu);
 
-                var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
-                mnuScan.Click += (s, e) => {
-                    item.IsSelected = true;
-                    BtnScan_Click(s, e);
-                };
-                menu.Items.Add(mnuScan);
+                // 🎯【新增】如果是 Arcade 平台，額外加入「分析 MAME.XML」
+                if (tagValue.Equals("PLAT_Arcade", StringComparison.OrdinalIgnoreCase) ||
+                    (item.Header?.ToString()?.Contains("Arcade") == true))
+                {
+                    var mnuMame = new MenuItem { Header = "🔎 分析 MAME.XML" };
+                    mnuMame.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnOpenMameParser_Click(s, e);
+                    };
+                    menu.Items.Add(mnuMame);
+
+                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    mnuScan.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnScan_Click(s, e);
+                    };
+                    menu.Items.Add(mnuScan);
+                }
+                else if (!tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - "))
+                {
+                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    mnuScan.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnScan_Click(s, e);
+                    };
+                    menu.Items.Add(mnuScan);
+
+                    // 🎯【新增】一般平台加入「匯入舊版 INI」
+                    var mnuIni = new MenuItem { Header = "📥 匯入舊版 INI" };
+                    mnuIni.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnImportIni_Click(s, e);
+                    };
+                    menu.Items.Add(mnuIni);
+                }
+                else
+                {
+                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    mnuScan.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnScan_Click(s, e);
+                    };
+                    menu.Items.Add(mnuScan);
+                }
 
                 hasMenu = true;
             }
@@ -2271,6 +2309,9 @@ namespace QuickPlayCSharp.UI
             BtnClearList.Visibility = visibility;
             if (BtnImportIni != null) BtnImportIni.Visibility = visibility;
             BtnLaunchGame.Visibility = visibility;
+            // 🎯 在這裡加入「分析 MAME XML」按鈕的同步隱藏/顯示控制
+            if (BtnOpenMameParser != null)
+                BtnOpenMameParser.Visibility = visibility;
         }
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
@@ -2339,6 +2380,7 @@ namespace QuickPlayCSharp.UI
                 BtnClearList.Visibility = Visibility.Visible;
                 if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
                 BtnLaunchGame.Visibility = Visibility.Visible;
+                BtnOpenMameParser.Visibility = Visibility.Visible;
 
                 PlatformTreeView.IsEnabled = true;
 
