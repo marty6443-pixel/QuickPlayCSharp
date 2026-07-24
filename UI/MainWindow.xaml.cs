@@ -657,9 +657,94 @@ namespace QuickPlayCSharp.UI
             stack.Children.Add(textBlock);
 
             item.Header = stack;
+
+            // ==========================================
+            // 🎯【右鍵選單配置】：根據 Tag 類型動態繫結對應功能
+            // ==========================================
+            ContextMenu menu = new ContextMenu();
+            bool hasMenu = false;
+
+            // 1. 大類節點：「大型電玩」、「家用主機」、「掌上型主機」、「個人電腦」
+            if (tagValue.StartsWith("CAT_"))
+            {
+                string catName = tagValue.Replace("CAT_", "");
+                if (catName == "家用主機" || catName == "掌上型主機" || catName == "個人電腦" || catName == "大型電玩")
+                {
+                    var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
+                    mnuAdd.Click += (s, e) => {
+                        item.IsSelected = true;
+                        BtnAddPlatform_Click(s, e);
+                    };
+                    menu.Items.Add(mnuAdd);
+                    hasMenu = true;
+                }
+            }
+            // 2. Softlist 第二層容器 ("PLAT_Softlist") 與 第三層 (-SL 平台)
+            else if (tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
+                     (tagValue.StartsWith("PLAT_") && tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - ")))
+            {
+                var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
+                mnuAdd.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnAddPlatform_Click(s, e);
+                };
+                menu.Items.Add(mnuAdd);
+
+                var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
+                mnuEdit.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnEditPlatform_Click(s, e);
+                };
+                menu.Items.Add(mnuEdit);
+
+                hasMenu = true;
+            }
+            // 3. 一般具體平台與第四層裝置平台（排除 Softlist 第二/三層）
+            else if (tagValue.StartsWith("PLAT_") && !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
+            {
+                var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
+                mnuEdit.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnEditPlatform_Click(s, e);
+                };
+                menu.Items.Add(mnuEdit);
+
+                var mnuEmu = new MenuItem { Header = "🎮 設定模擬器" };
+                mnuEmu.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnSettings_Click(s, e);
+                };
+                menu.Items.Add(mnuEmu);
+
+                var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                mnuScan.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnScan_Click(s, e);
+                };
+                menu.Items.Add(mnuScan);
+
+                hasMenu = true;
+            }
+            // 4. 「經典系列」裡面的子系列
+            else if (tagValue.StartsWith("SERIES_"))
+            {
+                var mnuEditSeries = new MenuItem { Header = "✏️ 修改系列" };
+                mnuEditSeries.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnEditSeries_Click(s, e);
+                };
+                menu.Items.Add(mnuEditSeries);
+
+                hasMenu = true;
+            }
+
+            if (hasMenu)
+            {
+                item.ContextMenu = menu;
+            }
+
             return item;
         }
-
         private bool RestoreTreeViewSelectionByTag(ItemCollection items, string targetTag)
         {
             foreach (TreeViewItem item in items)
@@ -1241,113 +1326,102 @@ namespace QuickPlayCSharp.UI
 
                 if (targetConfig != null)
                 {
-                    // 🔒【鎖定防線】：開啟修改視窗前，強制鎖定左側樹狀圖
-                    PlatformTreeView.IsEnabled = false;
+                    AddPlatformWindow editWin = new AddPlatformWindow(targetConfig, _customPlatforms);
+                    editWin.Owner = this;
 
-                    try
+                    if (editWin.ShowDialog() == true)
                     {
-                        AddPlatformWindow editWin = new AddPlatformWindow(targetConfig, _customPlatforms);
-                        editWin.Owner = this;
-
-                        if (editWin.ShowDialog() == true)
+                        await _writeLock.WaitAsync();
+                        try
                         {
-                            await _writeLock.WaitAsync();
-                            try
+                            _isSavingToDisk = true;
+                            if (editWin.IsDeleted)
                             {
-                                _isSavingToDisk = true;
-                                if (editWin.IsDeleted)
+                                bool isSoftlistContainer = targetConfig.PlatformName!.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+
+                                if (isSoftlistContainer)
                                 {
-                                    bool isSoftlistContainer = targetConfig.PlatformName!.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+                                    var allSlPlatforms = _customPlatforms.FindAll(p =>
+                                        (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
 
-                                    if (isSoftlistContainer)
+                                    _customPlatforms.Remove(targetConfig);
+                                    foreach (var slPlat in allSlPlatforms)
                                     {
-                                        var allSlPlatforms = _customPlatforms.FindAll(p =>
-                                            (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+                                        _customPlatforms.Remove(slPlat);
 
-                                        _customPlatforms.Remove(targetConfig);
-                                        foreach (var slPlat in allSlPlatforms)
-                                        {
-                                            _customPlatforms.Remove(slPlat);
+                                        string cacheFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName}.json");
+                                        if (File.Exists(cacheFile)) File.Delete(cacheFile);
 
-                                            string cacheFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName}.json");
-                                            if (File.Exists(cacheFile)) File.Delete(cacheFile);
-
-                                            string cacheFileRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName.Replace("-SL", "")}.json");
-                                            if (File.Exists(cacheFileRaw)) File.Delete(cacheFileRaw);
-                                        }
-
-                                        _allScannedRoms.RemoveAll(r => r.IsSoftlist == true);
-
-                                        string mainCache = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cache_Softlist.json");
-                                        if (File.Exists(mainCache)) File.Delete(mainCache);
+                                        string cacheFileRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName.Replace("-SL", "")}.json");
+                                        if (File.Exists(cacheFileRaw)) File.Delete(cacheFileRaw);
                                     }
-                                    else
-                                    {
-                                        _customPlatforms.Remove(targetConfig);
 
-                                        bool isSoftlist = targetConfig.PlatformName!.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
-                                        _allScannedRoms.RemoveAll(r =>
-                                            (r.Platform.Equals(targetConfig.PlatformName, StringComparison.OrdinalIgnoreCase) ||
-                                             r.Platform.Equals(targetConfig.PlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase)) &&
-                                            (isSoftlist ? r.IsSoftlist == true : (!r.IsSoftlist || r.IsSoftlist == false)));
+                                    _allScannedRoms.RemoveAll(r => r.IsSoftlist == true);
 
-                                        string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
-                                        if (File.Exists(cacheFilePath)) File.Delete(cacheFilePath);
-
-                                        string cacheFilePathRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName.Replace("-SL", "")}.json");
-                                        if (File.Exists(cacheFilePathRaw)) File.Delete(cacheFilePathRaw);
-                                    }
+                                    string mainCache = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cache_Softlist.json");
+                                    if (File.Exists(mainCache)) File.Delete(mainCache);
                                 }
                                 else
                                 {
-                                    // 🌟【更新一般與共用欄位】
-                                    targetConfig.Category = editWin.SelectedCategory;
-                                    targetConfig.PlatformName = editWin.PlatformName; // 確保名稱（包含第四層的組合名稱）正確更新
-                                    targetConfig.ScanDirectories = editWin.RomDirectories; // 統一對應共用的 ROM 路徑
-                                    targetConfig.AllowedExtensions = editWin.RomExtensions;
-                                    targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+                                    _customPlatforms.Remove(targetConfig);
 
-                                    // 🎯【補上漏掉的 CHD 路徑寫入】
-                                    targetConfig.ChdDirectories = editWin.ChdDirectories;
-                                    targetConfig.ChdExtensions = editWin.ChdExtensions;
+                                    bool isSoftlist = targetConfig.PlatformName!.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+                                    _allScannedRoms.RemoveAll(r =>
+                                        (r.Platform.Equals(targetConfig.PlatformName, StringComparison.OrdinalIgnoreCase) ||
+                                         r.Platform.Equals(targetConfig.PlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase)) &&
+                                        (isSoftlist ? r.IsSoftlist == true : (!r.IsSoftlist || r.IsSoftlist == false)));
 
-                                    // 🎯【補上第四層專屬的 DeviceXmlPath 寫入】
-                                    if (editWin.GeneralPlatform.SelectedIndex == 3)
-                                    {
-                                        targetConfig.DeviceXmlPath = editWin.DeviceXmlPath;
-                                    }
+                                    string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
+                                    if (File.Exists(cacheFilePath)) File.Delete(cacheFilePath);
+
+                                    string cacheFilePathRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName.Replace("-SL", "")}.json");
+                                    if (File.Exists(cacheFilePathRaw)) File.Delete(cacheFilePathRaw);
                                 }
-
-                                string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
-                                string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                                await File.WriteAllTextAsync(configPath, json);
                             }
-                            catch (Exception ex)
+                            else
                             {
-                                MessageBox.Show($"修改寫入硬碟失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-                            }
-                            finally
-                            {
-                                _isSavingToDisk = false;
-                                _writeLock.Release();
+                                // 🌟【更新一般與共用欄位】
+                                targetConfig.Category = editWin.SelectedCategory;
+                                targetConfig.PlatformName = editWin.PlatformName; // 確保名稱（包含第四層的組合名稱）正確更新
+                                targetConfig.ScanDirectories = editWin.RomDirectories; // 統一對應共用的 ROM 路徑
+                                targetConfig.AllowedExtensions = editWin.RomExtensions;
+                                targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+
+                                // 🎯【補上漏掉的 CHD 路徑寫入】
+                                targetConfig.ChdDirectories = editWin.ChdDirectories;
+                                targetConfig.ChdExtensions = editWin.ChdExtensions;
+
+                                // 🎯【補上第四層專屬的 DeviceXmlPath 寫入】
+                                if (editWin.GeneralPlatform.SelectedIndex == 3)
+                                {
+                                    targetConfig.DeviceXmlPath = editWin.DeviceXmlPath;
+                                }
                             }
 
-                            string currentTag = "ALL_GAMES";
-                            if (!editWin.IsDeleted && !string.IsNullOrEmpty(nodeTag))
-                            {
-                                currentTag = nodeTag;
-                            }
-
-                            MainWindow freshWindow = new MainWindow(currentTag);
-                            Application.Current.MainWindow = freshWindow;
-                            freshWindow.Show();
-                            this.Close();
+                            string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
+                            string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                            await File.WriteAllTextAsync(configPath, json);
                         }
-                    }
-                    finally
-                    {
-                        // 🔓【解鎖防線】：無論是儲存完畢、取消或中途關閉，最後一定會在此處將樹狀圖解鎖回復
-                        PlatformTreeView.IsEnabled = true;
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show($"修改寫入硬碟失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                        finally
+                        {
+                            _isSavingToDisk = false;
+                            _writeLock.Release();
+                        }
+
+                        string currentTag = "ALL_GAMES";
+                        if (!editWin.IsDeleted && !string.IsNullOrEmpty(nodeTag))
+                        {
+                            currentTag = nodeTag;
+                        }
+
+                        MainWindow freshWindow = new MainWindow(currentTag);
+                        Application.Current.MainWindow = freshWindow;
+                        freshWindow.Show();
+                        this.Close();
                     }
                 }
             }
