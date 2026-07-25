@@ -1241,13 +1241,15 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 🛑【防呆攔截機制】：如果點到的是第二層 Softlist 容器，或是底下有第四層裝置平台的第三層平台，直接擋下！
+            // 🛑【防呆攔截機制】：如果點到的是第二層 Softlist 容器，或是帶有 -SL 且底下有第四層裝置平台的第三層平台，直接擋下！
             if (!string.IsNullOrEmpty(autoSelectedPlatformName))
             {
                 bool isSoftlistContainer = autoSelectedPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
 
-                // 檢查該第三層平台底下是否有衍生出第四層裝置平台 (格式為 "NES - ")
-                bool hasChildDevices = _customPlatforms.Any(p =>
+                // 💡 關鍵修復：必須「名稱本身帶有 -SL」才可能是 Softlist 父節點，一般平台絕對不予誤殺！
+                bool isSoftlistParentNode = autoSelectedPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+                bool hasChildDevices = isSoftlistParentNode && _customPlatforms.Any(p =>
                     p.PlatformName != null && p.PlatformName.StartsWith(autoSelectedPlatformName.Replace("-SL", "") + " - ", StringComparison.OrdinalIgnoreCase));
 
                 if (isSoftlistContainer || hasChildDevices)
@@ -4845,6 +4847,49 @@ namespace QuickPlayCSharp.UI
                 source = VisualTreeHelper.GetParent(source);
             }
             return null;
+        }
+        private void BtnImageSettings_Click(object sender, RoutedEventArgs e)
+        {
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            {
+                string tagStr = selectedNode.Tag.ToString()!;
+
+                // 1. 攔截大類 (第二層，例如 CAT_大型電玩) 或 總 Softlist 容器
+                if (tagStr.StartsWith("CAT_") || tagStr == "MAIN_SOFTLIST" || tagStr == "PLAT_Softlist")
+                {
+                    MessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                if (tagStr.StartsWith("PLAT_"))
+                {
+                    string currentPlatform = tagStr.Replace("PLAT_", "");
+                    var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+
+                    // 2. 嚴格檢查這是不是「第三層 Softlist 平台」
+                    string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
+                    bool isSoftlistParentNode = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+                    var childDevicePlatforms = safePlatforms
+                        .Where(p => (p.PlatformName ?? string.Empty).StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    if (isSoftlistParentNode && childDevicePlatforms.Count > 0)
+                    {
+                        MessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
+
+                    // 3. 通過檢驗，開啟設定視窗（💡 確保傳入非 Null 的清單）
+                    var imageSettingsWin = new ImageSettingsWindow(safePlatforms, currentPlatform);
+                    imageSettingsWin.Owner = this;
+                    imageSettingsWin.ShowDialog();
+                }
+            }
+            else
+            {
+                MessageBox.Show("請先在左側選取一個有效的平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
     }
 }

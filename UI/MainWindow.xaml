@@ -45,6 +45,7 @@
             <Button x:Name="BtnEditSeries" Content="✏️ 修改系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditSeries_Click"/>
             <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,5,10,0" Padding="8,4" Click="BtnSettings_Click"/>
             <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnScan_Click"/>
+            <Button x:Name="BtnImageSettings" Content="⚙️ 設定圖檔位置" Margin="0,5,10,0" Padding="8,4" Click="BtnImageSettings_Click"/>
             <Button Content=" 🔍 關鍵字: " 
                 VerticalAlignment="Center" 
                 Margin="5,5,5,0" 

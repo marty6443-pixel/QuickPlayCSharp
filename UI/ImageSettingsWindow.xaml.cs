@@ -1,0 +1,411 @@
+﻿using Microsoft.Win32;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using static QuickPlayCSharp.UI.MainWindow;
+
+namespace QuickPlayCSharp
+{
+    public partial class ImageSettingsWindow : Window
+    {
+        private List<CustomPlatformConfig> _platforms;
+        private Dictionary<string, PlatformImageConfig> _imageConfigs = new Dictionary<string, PlatformImageConfig>(StringComparer.OrdinalIgnoreCase);
+        private string _configFilePath;
+        private PlatformImageConfig? _currentConfig;
+        private string? _currentSelectedType = null;
+        private bool _isInitializing = true;
+
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null)
+        {
+            InitializeComponent();
+            _platforms = platforms ?? new List<CustomPlatformConfig>();
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string datDir = Path.Combine(baseDir, "dats");
+            if (!Directory.Exists(datDir)) Directory.CreateDirectory(datDir);
+            _configFilePath = Path.Combine(datDir, "platform_image_configs.json");
+
+            LoadConfigs();
+            InitializePlatforms(initialPlatform);
+        }
+
+        private void LoadConfigs()
+        {
+            try
+            {
+                if (File.Exists(_configFilePath))
+                {
+                    string json = File.ReadAllText(_configFilePath);
+                    var list = JsonSerializer.Deserialize<List<PlatformImageConfig>>(json);
+                    if (list != null)
+                    {
+                        foreach (var cfg in list)
+                        {
+                            // 相容舊資料結構轉換：若舊版有 ImageTypes 但沒有 TypeDetails，自動初始化
+                            if (cfg.TypeDetails == null) cfg.TypeDetails = new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase);
+                            if (cfg.ImageTypes != null)
+                            {
+                                foreach (var t in cfg.ImageTypes)
+                                {
+                                    if (!cfg.TypeDetails.ContainsKey(t))
+                                    {
+                                        cfg.TypeDetails[t] = new ImageTypeDetail { TypeName = t, ReadSourceType = 0 };
+                                    }
+                                }
+                            }
+                            _imageConfigs[cfg.PlatformName] = cfg;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"載入圖檔設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void InitializePlatforms(string? initialPlatform)
+        {
+            _isInitializing = true;
+
+            var platformItems = _platforms.Select(p => new {
+                DisplayName = p.PlatformName.Replace("-SL", ""),
+                ActualName = p.PlatformName
+            }).ToList();
+
+            CmbPlatforms.DisplayMemberPath = "DisplayName";
+            CmbPlatforms.SelectedValuePath = "ActualName";
+            CmbPlatforms.ItemsSource = platformItems;
+
+            if (!string.IsNullOrEmpty(initialPlatform))
+            {
+                var match = platformItems.FirstOrDefault(p => p.ActualName.Equals(initialPlatform, StringComparison.OrdinalIgnoreCase));
+                if (match != null) CmbPlatforms.SelectedItem = match;
+                else if (platformItems.Count > 0) CmbPlatforms.SelectedIndex = 0;
+            }
+            else if (platformItems.Count > 0)
+            {
+                CmbPlatforms.SelectedIndex = 0;
+            }
+
+            _isInitializing = false;
+
+            if (CmbPlatforms.SelectedItem != null)
+            {
+                var selectedItem = CmbPlatforms.SelectedItem;
+                string actualName = (selectedItem.GetType().GetProperty("ActualName")?.GetValue(selectedItem) as string) ?? string.Empty;
+                if (!string.IsNullOrEmpty(actualName))
+                {
+                    SwitchPlatform(actualName);
+                }
+            }
+        }
+
+        private void CmbPlatforms_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitializing) return;
+            SaveCurrentTypeValues(); // 切換平台前先儲存目前型態的輸入
+
+            if (CmbPlatforms.SelectedItem != null)
+            {
+                var selectedItem = CmbPlatforms.SelectedItem;
+                string? actualName = selectedItem.GetType().GetProperty("ActualName")?.GetValue(selectedItem) as string;
+                if (!string.IsNullOrEmpty(actualName))
+                {
+                    SwitchPlatform(actualName);
+                }
+            }
+        }
+
+        private void SwitchPlatform(string platformName)
+        {
+            if (!_imageConfigs.TryGetValue(platformName, out var config))
+            {
+                List<string> defaultTypes;
+                bool isSoftlist = platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+                var parentPlatform = _platforms.FirstOrDefault(p => p.PlatformName.Equals(platformName, StringComparison.OrdinalIgnoreCase));
+                bool isArcade = parentPlatform != null && parentPlatform.Category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase);
+
+                if (isSoftlist)
+                {
+                    defaultTypes = new List<string> { "Title", "ScreenShot" };
+                }
+                else if (isArcade || platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
+                {
+                    defaultTypes = new List<string>
+                    {
+                        "Title", "ScreenShot", "How to", "Select", "Versus",
+                        "Boss", "End", "Game Over", "Score", "Artwork",
+                        "Cabinet", "Control Panel", "Marquee", "PCB", "Flyer"
+                    };
+                }
+                else
+                {
+                    defaultTypes = new List<string> { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" };
+                }
+
+                config = new PlatformImageConfig
+                {
+                    PlatformName = platformName,
+                    ImageTypes = defaultTypes,
+                    TypeDetails = new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase),
+                    PlatformImageRootPath = string.Empty,
+                    PlatformDescription = string.Empty
+                };
+
+                foreach (var t in defaultTypes)
+                {
+                    config.TypeDetails[t] = new ImageTypeDetail { TypeName = t, ReadSourceType = 0 };
+                }
+
+                _imageConfigs[platformName] = config;
+            }
+
+            _currentConfig = config;
+
+            // 確保清單與明細同步
+            if (_currentConfig.ImageTypes == null || _currentConfig.ImageTypes.Count == 0)
+            {
+                _currentConfig.ImageTypes = _currentConfig.TypeDetails.Keys.ToList();
+            }
+
+            RefreshTypeListUI();
+
+            // 載入全平台根目錄與說明
+            TxtPlatformRootPath.Text = _currentConfig.PlatformImageRootPath ?? string.Empty;
+            TxtPlatformDescription.Text = _currentConfig.PlatformDescription ?? string.Empty;
+
+            if (LstImageTypes.Items.Count > 0)
+            {
+                LstImageTypes.SelectedIndex = 0;
+            }
+        }
+
+        private void RefreshTypeListUI(string? selectType = null)
+        {
+            if (_currentConfig == null) return;
+            LstImageTypes.ItemsSource = null;
+            LstImageTypes.ItemsSource = _currentConfig.ImageTypes;
+
+            if (!string.IsNullOrEmpty(selectType) && _currentConfig.ImageTypes.Contains(selectType))
+            {
+                LstImageTypes.SelectedItem = selectType;
+            }
+            else if (_currentConfig.ImageTypes.Count > 0)
+            {
+                LstImageTypes.SelectedIndex = 0;
+            }
+        }
+
+        private void LstImageTypes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            SaveCurrentTypeValues(); // 切換圖檔類型前先儲存舊項目的輸入
+
+            if (LstImageTypes.SelectedItem is string selectedType && _currentConfig != null)
+            {
+                _currentSelectedType = selectedType;
+                LblCurrentTypeHint.Text = $"目前設定類型：{selectedType}";
+
+                if (_currentConfig.TypeDetails.TryGetValue(selectedType, out var detail))
+                {
+                    if (detail.ReadSourceType == 1) RbZip.IsChecked = true;
+                    else RbFolder.IsChecked = true;
+
+                    TxtFolderPath.Text = detail.FolderPath ?? string.Empty;
+                    TxtZipPath.Text = detail.ZipPath ?? string.Empty;
+                }
+                else
+                {
+                    RbFolder.IsChecked = true;
+                    TxtFolderPath.Text = string.Empty;
+                    TxtZipPath.Text = string.Empty;
+                }
+                UpdateSourceControlsState();
+            }
+        }
+
+        private void SaveCurrentTypeValues()
+        {
+            if (_currentConfig != null && !string.IsNullOrEmpty(_currentSelectedType))
+            {
+                if (!_currentConfig.TypeDetails.TryGetValue(_currentSelectedType, out var detail))
+                {
+                    detail = new ImageTypeDetail { TypeName = _currentSelectedType };
+                    _currentConfig.TypeDetails[_currentSelectedType] = detail;
+                }
+
+                detail.ReadSourceType = RbZip.IsChecked == true ? 1 : 0;
+                detail.FolderPath = TxtFolderPath.Text.Trim();
+                detail.ZipPath = TxtZipPath.Text.Trim();
+            }
+        }
+
+        private void UpdateSourceControlsState()
+        {
+            bool isFolder = RbFolder.IsChecked == true;
+            TxtFolderPath.IsEnabled = isFolder;
+            BtnBrowseFolder.IsEnabled = isFolder;
+
+            bool isZip = RbZip.IsChecked == true;
+            TxtZipPath.IsEnabled = isZip;
+            BtnBrowseZip.IsEnabled = isZip;
+        }
+
+        private void SourceType_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_currentConfig == null) return;
+            UpdateSourceControlsState();
+        }
+
+        private void BtnMoveUp_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentConfig == null) return;
+            int index = LstImageTypes.SelectedIndex;
+            if (index > 0)
+            {
+                string item = _currentConfig.ImageTypes[index];
+                _currentConfig.ImageTypes.RemoveAt(index);
+                _currentConfig.ImageTypes.Insert(index - 1, item);
+                RefreshTypeListUI(item);
+            }
+        }
+
+        private void BtnMoveDown_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentConfig == null) return;
+            int index = LstImageTypes.SelectedIndex;
+            if (index >= 0 && index < _currentConfig.ImageTypes.Count - 1)
+            {
+                string item = _currentConfig.ImageTypes[index];
+                _currentConfig.ImageTypes.RemoveAt(index);
+                _currentConfig.ImageTypes.Insert(index + 1, item);
+                RefreshTypeListUI(item);
+            }
+        }
+
+        private void BtnAddType_Click(object sender, RoutedEventArgs e)
+        {
+            var inputWindow = new Window
+            {
+                Title = "新增圖檔類型",
+                Width = 320,
+                Height = 150,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize
+            };
+
+            var panel = new StackPanel { Margin = new Thickness(15) };
+            panel.Children.Add(new TextBlock { Text = "請輸入圖檔類型名稱 (例如 Boxart):", Margin = new Thickness(0, 0, 0, 5) });
+            var txtInput = new TextBox { Height = 26, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) };
+            panel.Children.Add(txtInput);
+
+            var btnOk = new Button { Content = "確定", Width = 80, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
+            btnOk.Click += (s, args) => { inputWindow.DialogResult = true; inputWindow.Close(); };
+            panel.Children.Add(btnOk);
+
+            inputWindow.Content = panel;
+            txtInput.Focus();
+
+            if (inputWindow.ShowDialog() == true && !string.IsNullOrWhiteSpace(txtInput.Text) && _currentConfig != null)
+            {
+                string newType = txtInput.Text.Trim();
+                if (!_currentConfig.ImageTypes.Contains(newType, StringComparer.OrdinalIgnoreCase))
+                {
+                    _currentConfig.ImageTypes.Add(newType);
+                    if (!_currentConfig.TypeDetails.ContainsKey(newType))
+                    {
+                        _currentConfig.TypeDetails[newType] = new ImageTypeDetail { TypeName = newType, ReadSourceType = 0 };
+                    }
+                    RefreshTypeListUI(newType);
+                }
+                else
+                {
+                    MessageBox.Show("此圖檔類型已存在！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        private void BtnRemoveType_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstImageTypes.SelectedItem is string selectedType && _currentConfig != null)
+            {
+                if (_currentConfig.ImageTypes.Count <= 1)
+                {
+                    MessageBox.Show("至少必須保留一個圖檔類型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                _currentConfig.ImageTypes.Remove(selectedType);
+                _currentConfig.TypeDetails.Remove(selectedType);
+                RefreshTypeListUI();
+            }
+        }
+
+        private void BtnBrowseFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFolderDialog();
+            if (dlg.ShowDialog() == true) TxtFolderPath.Text = dlg.FolderName;
+        }
+
+        private void BtnBrowseZip_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog { Filter = "ZIP 檔案 (*.zip)|*.zip|所有檔案 (*.*)|*.*" };
+            if (dlg.ShowDialog() == true) TxtZipPath.Text = dlg.FileName;
+        }
+
+        private void BtnBrowseRootFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFolderDialog();
+            if (dlg.ShowDialog() == true) TxtPlatformRootPath.Text = dlg.FolderName;
+        }
+
+        private void BtnSave_Click(object sender, RoutedEventArgs e)
+        {
+            SaveCurrentTypeValues(); // 儲存當前正停留在的型態數值
+
+            if (_currentConfig != null && CmbPlatforms.SelectedItem != null)
+            {
+                var selectedItem = CmbPlatforms.SelectedItem;
+                string? actualName = selectedItem.GetType().GetProperty("ActualName")?.GetValue(selectedItem) as string;
+                if (!string.IsNullOrEmpty(actualName))
+                {
+                    _currentConfig.PlatformName = actualName;
+                }
+
+                _currentConfig.PlatformImageRootPath = TxtPlatformRootPath.Text.Trim();
+                _currentConfig.PlatformDescription = TxtPlatformDescription.Text.Trim();
+            }
+
+            try
+            {
+                var listToSave = _imageConfigs.Values.ToList();
+                var options = new JsonSerializerOptions { WriteIndented = true };
+                string json = JsonSerializer.Serialize(listToSave, options);
+                File.WriteAllText(_configFilePath, json);
+
+                MessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                this.DialogResult = true;
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        private void BtnBrowseRootFile_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Filter = "圖片檔案 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有檔案 (*.*)|*.*"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                TxtPlatformRootPath.Text = dlg.FileName;
+            }
+        }
+    }
+}
