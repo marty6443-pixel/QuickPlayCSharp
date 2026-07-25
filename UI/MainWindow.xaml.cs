@@ -987,15 +987,17 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.ItemsSource = view;
                     TxtStatus.Text = statusText;
 
-                    if (tagStr == "FAVORITE_GAMES" && RomDataGrid.Items.Count > 0)
-                    {
-                        RomDataGrid.SelectedIndex = 0;
-                    }
+                    //if (tagStr == "FAVORITE_GAMES" && RomDataGrid.Items.Count > 0)
+                    //{
+                        RomDataGrid.SelectedItem = null;
+                        RomDataGrid.SelectedIndex = -1;
+                    //}
 
-                    if (!string.IsNullOrEmpty(_focusedRomPath))
+                    // 🎯 只有當「程式正在開機初始化中」時，才允許還原上次選中的遊戲；平時切換平台時絕對不自動選取！
+                    if (_isInitializing && !string.IsNullOrEmpty(_focusedRomPath))
                     {
                         var targetRomPath = _focusedRomPath;
-                        Dispatcher.BeginInvoke(new Action(() =>
+                        Dispatcher.BeginInvoke(new Action(async () =>
                         {
                             var targetRom = filteredScope.FirstOrDefault(r => r.RomPath == targetRomPath);
                             if (targetRom != null)
