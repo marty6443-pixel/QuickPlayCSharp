@@ -36,7 +36,7 @@
         </Grid.RowDefinitions>
 
         <!-- ==================================================================== -->
-        <!-- 頂部工具列 (保持原樣) -->
+        <!-- 頂部工具列 -->
         <!-- ==================================================================== -->
         <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
             <Button x:Name="BtnAddPlatform" Content="➕ 新增平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddPlatform_Click"/>
@@ -83,15 +83,18 @@
         <!-- ==================================================================== -->
         <Grid Grid.Row="1" Margin="10,0,10,10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340"/>
+                <ColumnDefinition Width="350"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="420"/>
             </Grid.ColumnDefinitions>
 
+            <!-- 1. 左側：樹狀圖 -->
             <TreeView Grid.Column="0" x:Name="PlatformTreeView"/>
 
-            <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,0,0">
+            <!-- 2. 中間：遊戲列表 DataGrid -->
+            <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,5,0">
                 <DataGrid x:Name="RomDataGrid" AutoGenerateColumns="False" 
-                        CanUserAddRows="False" IsReadOnly="True" Margin="5,0,0,0"
+                        CanUserAddRows="False" IsReadOnly="True" Margin="0"
                         Background="White"
                         FontSize="12"
                         PreviewKeyDown="RomDataGrid_PreviewKeyDown"
@@ -109,7 +112,8 @@
                         Sorting="RomDataGrid_Sorting"
                         EnableRowVirtualization="True" 
                         EnableColumnVirtualization="True"
-                        PreviewMouseDown="RomDataGrid_PreviewMouseDown">
+                        PreviewMouseDown="RomDataGrid_PreviewMouseDown"
+                        SelectionChanged="RomDataGrid_SelectionChanged">
 
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type ScrollViewer}">
@@ -158,16 +162,12 @@
                             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                             <Style.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <!-- 🎯 右側選取深藍色 -->
                                     <Setter Property="Background" Value="#0078D7"/>
                                     <Setter Property="Foreground" Value="White"/>
                                 </Trigger>
                             </Style.Triggers>
                         </Style>
 
-                        <!-- ==================================================================== -->
-                        <!-- 🚀【終極行高加固】：無視 WPF 單元格限制，強行撐開行間距 -->
-                        <!-- ==================================================================== -->
                         <Style TargetType="DataGridRow">
                             <Setter Property="MinHeight" Value="20"/>
                             <Setter Property="Background" Value="Transparent"/>
@@ -202,8 +202,7 @@
                     </DataGrid.ContextMenu>
 
                     <DataGrid.Columns>
-                        <!-- 🎯【智慧防線】：遊戲名稱 — 支援省略號與滑鼠懸停 ToolTip -->
-                        <DataGridTemplateColumn Header="遊戲名稱" Width="450" SortMemberPath="SortWeight">
+                        <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="SortWeight">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
@@ -230,7 +229,7 @@
                                             </Image.Style>
                                         </Image>
                                         <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="12"
-                                                 TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -243,7 +242,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="類型" Width="200" SortMemberPath="GameType">
+                        <DataGridTemplateColumn Header="類型" Width="180" SortMemberPath="GameType">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"/>
@@ -275,10 +274,10 @@
 
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                         <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
-                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="240"/>
-                        <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="40"/>
+                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180"/>
+                        <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
 
-                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="450">
+                        <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -311,29 +310,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" 
-                                                Header="執行模擬器" 
-                                                SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
-                                                DisplayMemberPath="EmulatorName" 
-                                                SortMemberPath="Emulator.EmulatorName" 
-                                                Width="140">
-                            <DataGridComboBoxColumn.EditingElementStyle>
-                                <Style TargetType="ComboBox">
-                                    <Setter Property="IsEditable" Value="False"/>
-                                    <Setter Property="IsDropDownOpen" Value="True"/>
-                                    <Setter Property="FontSize" Value="12"/>
-                                </Style>
-                            </DataGridComboBoxColumn.EditingElementStyle>
-                        </DataGridComboBoxColumn>
-
-                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="120">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    <Setter Property="ToolTip" Value="{Binding Parameters}"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
 
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
                             <DataGridTemplateColumn.CellTemplate>
@@ -368,7 +345,7 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300">
+                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="250">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -379,10 +356,38 @@
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
+
+            <!-- 3. 右側：智慧動態預覽面板 (對應 QuickPlay 風格) -->
+            <Grid Grid.Column="2" Margin="5,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- 模式 A：選中遊戲時顯示的圖檔類型分頁列 (獨佔全高) -->
+                <TabControl x:Name="GameImageTabControl" Grid.Row="0" Margin="0" Visibility="Collapsed"/>
+
+                <!-- 模式 B：未選遊戲（只選平台）時顯示的平台代表圖與說明容器 -->
+                <Border x:Name="PlatformInfoPanel" Grid.Row="0" BorderBrush="#FFCCCCCC" BorderThickness="1" Background="White" Margin="0" Padding="5">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 上方：平台代表圖 (沒設定就不顯示) -->
+                        <Image x:Name="ImgPlatformLogo" Grid.Row="0" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                        <!-- 下方：平台說明 (沒設定就不顯示) -->
+                        <GroupBox x:Name="GrpPlatformDesc" Grid.Row="1" Header=" 平台說明 " Margin="0,5,0,0" Padding="5">
+                            <TextBox x:Name="TxtPlatformDescriptionView" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent"/>
+                        </GroupBox>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
 
         <!-- ==================================================================== -->
-        <!-- 底部狀態列 (Grid.Row="2") -->
+        <!-- 底部狀態列 -->
         <!-- ==================================================================== -->
         <StatusBar Grid.Row="2" Background="#FFF0F0F0" Padding="5,3">
             <StatusBarItem>

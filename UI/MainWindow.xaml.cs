@@ -19,6 +19,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Xml;
 using System.Xml.Linq;
+using System.IO.Compression; // 記得在檔案上方引入此命名空間
 
 namespace QuickPlayCSharp.UI
 {
@@ -224,7 +225,7 @@ namespace QuickPlayCSharp.UI
                 foreach (var p in _customPlatforms.Where(p => p.Emulators != null))
                     foreach (var emu in p.Emulators) emuLookup[$"{p.PlatformName}|{emu.EmulatorName}"] = emu;
 
-                RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms.SelectMany(p => p.Emulators ?? new List<Emulator>()).ToList();
+                //RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms.SelectMany(p => p.Emulators ?? new List<Emulator>()).ToList();
             }
             // 2. 載入並處理 ROM 快取 (效能優化區)
             string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
@@ -769,6 +770,12 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuScan);
                 }
+                var mnuImageSettings = new MenuItem { Header = "⚙️ 設定圖檔位置" };
+                mnuImageSettings.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnImageSettings_Click(s, e);
+                };
+                menu.Items.Add(mnuImageSettings);
 
                 hasMenu = true;
             }
@@ -1012,6 +1019,8 @@ namespace QuickPlayCSharp.UI
                             }
                         }), System.Windows.Threading.DispatcherPriority.Loaded);
                     }
+                    // 🎯【新增】當切換平台節點時，因為沒有選中遊戲，立刻更新右側面板顯示平台代表圖與說明
+                    UpdateRightPanelPreview();
                 }
             }
         }
@@ -2552,6 +2561,8 @@ namespace QuickPlayCSharp.UI
                 }
                 catch { /* 安全放行 */ }
             }
+            // 🎯【新增】當遊戲選取改變時，即時觸發右側預覽面板更新（切換為多圖檔分頁）
+            UpdateRightPanelPreview();
         }
 
         private async Task FocusAndScrollToRom(string targetRomPath)
@@ -4892,6 +4903,275 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show("請先在左側選取一個有效的平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
+        }
+        // 🎯 核心：當右側遊戲選取改變，或者左側切換平台時觸發面板更新
+        // 🎯 核心：動態切換右側面板（未選遊戲時顯現平台圖與說明；選中遊戲時切換為依照設定順序的圖檔分頁）
+        private void UpdateRightPanelPreview()
+        {
+            if (_customPlatforms == null) return;
+
+            string currentPlatformName = string.Empty;
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            {
+                string tagStr = selectedNode.Tag.ToString()!;
+                if (tagStr.StartsWith("PLAT_"))
+                {
+                    currentPlatformName = tagStr.Replace("PLAT_", "");
+                }
+            }
+
+            if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.SelectedItem is GameRom currentRom)
+            {
+                currentPlatformName = currentRom.Platform;
+            }
+
+            PlatformImageConfig? platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+
+            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+            bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
+
+            if (!hasSelectedGame)
+            {
+                // ==================== 狀態 A：只選平台，未選遊戲 ====================
+                GameImageTabControl.Visibility = Visibility.Collapsed;
+                PlatformInfoPanel.Visibility = Visibility.Visible;
+
+                bool hasImage = false;
+                bool hasDesc = false;
+
+                if (platImageCfg != null)
+                {
+                    // 1. 處理平台圖檔
+                    if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
+                    {
+                        try
+                        {
+                            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                            bitmap.BeginInit();
+                            bitmap.UriSource = new Uri(platImageCfg.PlatformImageRootPath);
+                            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                            bitmap.EndInit();
+                            ImgPlatformLogo.Source = bitmap;
+                            hasImage = true;
+                        }
+                        catch { ImgPlatformLogo.Source = null; }
+                    }
+                    else
+                    {
+                        ImgPlatformLogo.Source = null;
+                    }
+
+                    // 2. 處理平台說明
+                    if (!string.IsNullOrWhiteSpace(platImageCfg.PlatformDescription))
+                    {
+                        TxtPlatformDescriptionView.Text = platImageCfg.PlatformDescription;
+                        hasDesc = true;
+                    }
+                    else
+                    {
+                        TxtPlatformDescriptionView.Text = string.Empty;
+                    }
+                }
+                else
+                {
+                    ImgPlatformLogo.Source = null;
+                    TxtPlatformDescriptionView.Text = string.Empty;
+                }
+
+                // 🎯 智慧顯示：有圖片才顯示 Image 控制項，有說明才顯示 GroupBox；如果兩者皆無，Border 內就是一片白！
+                ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
+                GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else
+            {
+                // ==================== 狀態 B：已選定遊戲，動態建構分頁與圖片搜尋 ====================
+                PlatformInfoPanel.Visibility = Visibility.Collapsed; // 隱藏平台面板，下方完全不留格子
+                GameImageTabControl.Visibility = Visibility.Visible; // 圖片分頁獨佔全高
+
+                GameImageTabControl.Items.Clear();
+
+                if (selectedGame != null && platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
+                {
+                    // 🎯 判斷：如果是 Arcade 或 Softlist，優先使用 MameName
+                    string romFileNameWithoutExt = string.Empty;
+
+                    bool isArcadeOrSoftlist = !string.IsNullOrEmpty(currentPlatformName) &&
+                        (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                         currentPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                         currentPlatformName.Contains("Arcade") ||
+                         currentPlatformName.Contains("Softlist"));
+
+                    if (isArcadeOrSoftlist && !string.IsNullOrEmpty(selectedGame.MameName))
+                    {
+                        romFileNameWithoutExt = selectedGame.MameName;
+                    }
+                    else
+                    {
+                        romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame.RomFileName)
+                            ? selectedGame.RomFileName
+                            : Path.GetFileNameWithoutExtension(selectedGame.RomPath);
+                    }
+
+                    // 🎯 嚴格指定副檔名優先搜尋順序：jpg -> jpeg -> png -> gif -> bmp
+                    string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
+
+                    foreach (var imgType in platImageCfg.ImageTypes)
+                    {
+                        string foundImagePath = string.Empty;
+                        byte[]? imageBytes = null; // 用來支援 ZIP 內部讀取的二進位資料
+
+                        if (platImageCfg.TypeDetails != null)
+                        {
+                            // 🎯 透過 LINQ 尋找 Key：忽略大小寫、去除前後空白
+                            var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
+                                kv.Key.Trim().Equals(imgType.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                            // 如果找得到對應的項目（Key 不為 null）
+                            if (!string.IsNullOrEmpty(matchedPair.Key))
+                            {
+                                var detail = matchedPair.Value;
+
+                                // 🎯 修正：正確宣告 targetFolder 並多重反射嘗試屬性名稱
+                                string targetFolder = string.Empty;
+                                var propFolder = detail.GetType().GetProperty("FolderPath");
+                                if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
+
+                                if (string.IsNullOrEmpty(targetFolder))
+                                {
+                                    var propZip = detail.GetType().GetProperty("ZipPath");
+                                    if (propZip != null) targetFolder = propZip.GetValue(detail)?.ToString() ?? string.Empty;
+                                }
+                                if (string.IsNullOrEmpty(targetFolder))
+                                {
+                                    var propPath = detail.GetType().GetProperty("Path");
+                                    if (propPath != null) targetFolder = propPath.GetValue(detail)?.ToString() ?? string.Empty;
+                                }
+                                string targetDir = targetFolder;
+
+                                //System.Diagnostics.Debug.WriteLine($"  -> 🎯 成功配對到圖檔類別: [{imgType}], 解析出路徑: [{targetDir}]");
+                                if (!string.IsNullOrEmpty(targetDir))
+                                {
+                                    string zipFilePath = string.Empty;
+                                    if (targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        zipFilePath = targetDir;
+                                    }
+                                    else
+                                    {
+                                        zipFilePath = targetDir + ".zip";
+                                    }
+
+                                    if (File.Exists(zipFilePath))
+                                    {
+                                        try
+                                        {
+                                            using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
+                                            {
+                                                foreach (var ext in priorityExtensions)
+                                                {
+                                                    string targetEntryName = romFileNameWithoutExt + ext;
+                                                    var entry = archive.Entries.FirstOrDefault(e =>
+                                                        e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
+                                                        e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+
+                                                    if (entry != null)
+                                                    {
+                                                        //System.Diagnostics.Debug.WriteLine($"    -> 🎯 成功在 ZIP 內找到圖檔: {entry.FullName}");
+                                                        using (var stream = entry.Open())
+                                                        using (var ms = new MemoryStream())
+                                                        {
+                                                            stream.CopyTo(ms);
+                                                            imageBytes = ms.ToArray();
+                                                        }
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        catch //(Exception ex)
+                                        {
+                                            //System.Diagnostics.Debug.WriteLine($"    -> ❌ 讀取 ZIP 發生錯誤: {ex.Message}");
+                                        }
+                                    }
+                                    // 支援傳統實體資料夾搜尋
+                                    else if (Directory.Exists(targetDir))
+                                    {
+                                        foreach (var ext in priorityExtensions)
+                                        {
+                                            string candidatePath = Path.Combine(targetDir, romFileNameWithoutExt + ext);
+                                            if (File.Exists(candidatePath))
+                                            {
+                                                foundImagePath = candidatePath;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        var tabItem = new TabItem { Header = imgType };
+                        var imgBox = new System.Windows.Controls.Image
+                        {
+                            Stretch = System.Windows.Media.Stretch.Uniform,
+                            Margin = new Thickness(5)
+                        };
+
+                        // 🎯 強制確保在主 UI 執行緒上初始化並指派圖片
+                        Dispatcher.Invoke(() =>
+                        {
+                            try
+                            {
+                                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+
+                                // 1. 優先載入 ZIP 記憶體流圖片
+                                if (imageBytes != null && imageBytes.Length > 0)
+                                {
+                                    bitmap.StreamSource = new MemoryStream(imageBytes);
+                                }
+                                // 2. 其次載入實體檔案路徑圖片
+                                else if (!string.IsNullOrEmpty(foundImagePath))
+                                {
+                                    bitmap.UriSource = new Uri(foundImagePath);
+                                }
+                                // 3. 兩者皆無則載入編譯進 EXE 內的內嵌資源預設圖
+                                else
+                                {
+                                    bitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                }
+
+                                bitmap.EndInit();
+                                imgBox.Source = bitmap;
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"    -> ❌ 圖片建立失敗: {ex.Message}");
+                            }
+                        });
+
+                        tabItem.Content = imgBox;
+                        GameImageTabControl.Items.Add(tabItem);
+                    }
+                }
+            }
+        }
+        private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
+        {
+            if (string.IsNullOrEmpty(platformName)) return null;
+            string configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            try
+            {
+                if (File.Exists(configFilePath))
+                {
+                    string json = File.ReadAllText(configFilePath);
+                    var list = System.Text.Json.JsonSerializer.Deserialize<List<PlatformImageConfig>>(json);
+                    return list?.FirstOrDefault(c => c.PlatformName.Equals(platformName, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            catch { }
+            return null;
         }
     }
 }
