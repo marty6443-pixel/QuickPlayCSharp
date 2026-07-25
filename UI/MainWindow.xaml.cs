@@ -4919,21 +4919,59 @@ namespace QuickPlayCSharp.UI
             if (_customPlatforms == null) return;
 
             string currentPlatformName = string.Empty;
-            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+
+            // 1. 🎯 絕對優先：直接從當前 DataGrid 選中的遊戲反查平台名稱 (最準確、絕不出錯)
+            if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
             {
-                string tagStr = selectedNode.Tag.ToString()!;
-                if (tagStr.StartsWith("PLAT_"))
+                currentPlatformName = selectedRom.Platform;
+            }
+
+            // 2. 🎯 第二優先：如果沒有選中遊戲，但 DataGrid 列表裡有顯示資料，直接抓第一筆遊戲的平台
+            if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.Items.Count > 0)
+            {
+                if (RomDataGrid.Items[0] is GameRom firstRom && !string.IsNullOrEmpty(firstRom.Platform))
                 {
-                    currentPlatformName = tagStr.Replace("PLAT_", "");
+                    currentPlatformName = firstRom.Platform;
                 }
             }
 
-            if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.SelectedItem is GameRom currentRom)
+            // 3. 🎯 第三備援：如果列表剛好空的，才從樹狀圖選中的節點 Tag 嘗試解析
+            if (string.IsNullOrEmpty(currentPlatformName))
             {
-                currentPlatformName = currentRom.Platform;
+                DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
+                TreeViewItem? targetItem = null;
+                while (curr != null)
+                {
+                    if (curr is TreeViewItem tvi) { targetItem = tvi; break; }
+                    curr = VisualTreeHelper.GetParent(curr);
+                }
+
+                if (targetItem?.Tag != null)
+                {
+                    string tagStr = targetItem.Tag.ToString()!;
+                    if (tagStr.StartsWith("PLAT_"))
+                    {
+                        currentPlatformName = tagStr.Replace("PLAT_", "");
+                    }
+                }
             }
 
+            // 容錯處理：自動去除 -SL 等後綴以順利讀取平台設定檔與圖檔
             PlatformImageConfig? platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+            if (platImageCfg == null && !string.IsNullOrEmpty(currentPlatformName) && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                platImageCfg = LoadSinglePlatformConfig(cleanName);
+            }
+
+            bool configExists = platImageCfg != null;
+
+            /*System.Windows.MessageBox.Show(
+                $"【Debug 偵錯訊息】\n" +
+                $"• 點擊的樹狀節點: {selectedNodeText}\n" +
+                $"• 解析出的平台名稱: '{currentPlatformName}'\n" +
+                $"• 是否成功載入平台設定檔: {configExists}",
+                "預覽面板偵錯", MessageBoxButton.OK, MessageBoxImage.Information);*/
 
             GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
             bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
@@ -5059,7 +5097,6 @@ namespace QuickPlayCSharp.UI
                                         ? targetDir
                                         : targetDir + ".zip";
 
-                                    // 1. 如果是 ZIP 檔案路徑
                                     if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                                     {
                                         try
@@ -5088,7 +5125,6 @@ namespace QuickPlayCSharp.UI
                                         }
                                         catch { }
                                     }
-                                    // 2. 如果是實體資料夾路徑 -> 🎯 直接讀取實體檔案為 byte[]，避免檔案鎖定與路徑 URI 問題
                                     else if (Directory.Exists(targetDir))
                                     {
                                         foreach (var ext in priorityExtensions)
@@ -5119,7 +5155,6 @@ namespace QuickPlayCSharp.UI
                             Margin = new Thickness(5)
                         };
 
-                        // 🎯 統一將 byte[] 透過 System.Drawing 繪製成 WPF 影像來源，絕對不會再有一片白的問題
                         Dispatcher.Invoke(() =>
                         {
                             try
