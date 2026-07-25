@@ -77,7 +77,7 @@ namespace QuickPlayCSharp.Models
                     // 注意：這裡的 _allScannedRoms 如果要在 Model 裡讀取，可以透過全域靜態訪問，
                     // 或者在建立群組與開機載入時，直接將老大的名字存進子遊戲的另一個實體變數（例如 ParentGroupName）中。
                     // 為了改動最小、最安全，我們在下面步驟 2 與 3「直接在賦值時填入」，這裡先給予一個基礎防線：
-                    return $"{ParentGroupName ?? RomName}\uFFFF{RomName}";
+                    return $"{ParentGroupName ?? RomName}\u001F{RomName}";
                 }
                 return RomName;
             }

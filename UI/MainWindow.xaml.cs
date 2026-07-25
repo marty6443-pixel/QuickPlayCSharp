@@ -264,15 +264,24 @@ namespace QuickPlayCSharp.UI
             await Dispatcher.InvokeAsync(async () =>
             {
                 string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
+                string savedPath = string.Empty;
+
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
                     {
                         var lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                        if (lines.Length >= 1) savedPath = lines[0].Trim();
                         if (lines.Length >= 2) targetTag = lines[1].Trim();
                     }
                 }
                 catch { }
+
+                // 💡 關鍵：直接賦值給全域變數，確保重啟或切換平台時能精準抓到上次選中的遊戲
+                if (!string.IsNullOrEmpty(savedPath))
+                {
+                    _focusedRomPath = savedPath;
+                }
 
                 // 🎯 呼叫遞迴函式，深入所有子層尋找並展開選中
                 bool found = SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag);
@@ -283,18 +292,16 @@ namespace QuickPlayCSharp.UI
                     if (allNode != null) allNode.IsSelected = true;
                 }
 
-                if (File.Exists(_lastSelectedRomPathFile))
+                if (!string.IsNullOrEmpty(savedPath))
                 {
                     try
                     {
-                        string savedPath = System.IO.File.ReadAllLines(_lastSelectedRomPathFile)[0].Trim();
-                        await Task.Delay(200);
+                        await Task.Delay(150);
                         await FocusAndScrollToRom(savedPath);
                     }
                     catch { }
                 }
             }, System.Windows.Threading.DispatcherPriority.Background);
-
             this.Visibility = Visibility.Visible;
             this.Activate();
             loader.Close();
@@ -943,7 +950,7 @@ namespace QuickPlayCSharp.UI
                         .ToList();
 
                     filteredScope = _allScannedRoms.FindAll(r =>
-                        softPlatNames.Contains(r.Platform, StringComparer.OrdinalIgnoreCase) &&
+                        softPlatNames.Contains(r.Platform) &&
                         (!r.IsGroupChild || r.IsVisibleOnList));
 
                     statusText = $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
@@ -963,8 +970,15 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    // 1. 在記憶體中先用精準的字串比較排好序
+                    filteredScope.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
+
+                    // 2. 建立 ListCollectionView 並強制指定 CustomSort 鎖死順序
+                    var view = new System.Windows.Data.ListCollectionView(filteredScope);
+                    view.CustomSort = Comparer<GameRom>.Create((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
+
                     RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = filteredScope;
+                    RomDataGrid.ItemsSource = view;
                     TxtStatus.Text = statusText;
 
                     if (tagStr == "FAVORITE_GAMES" && RomDataGrid.Items.Count > 0)
@@ -972,15 +986,25 @@ namespace QuickPlayCSharp.UI
                         RomDataGrid.SelectedIndex = 0;
                     }
 
-                    ApplyDefaultSort();
-
+                    // 💡 關鍵修正：將對焦與滾動改為立即排程，確保檢視綁定完成後第一時間抓回原本選中的遊戲
                     if (!string.IsNullOrEmpty(_focusedRomPath))
                     {
-                        Dispatcher.BeginInvoke(new Action(async () =>
+                        var targetRomPath = _focusedRomPath;
+                        Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            await Task.Delay(100);
-                            await FocusAndScrollToRom(_focusedRomPath);
-                        }), System.Windows.Threading.DispatcherPriority.Background);
+                            var targetRom = filteredScope.FirstOrDefault(r => r.RomPath == targetRomPath);
+                            if (targetRom != null)
+                            {
+                                RomDataGrid.SelectedItem = targetRom;
+                                RomDataGrid.ScrollIntoView(targetRom);
+
+                                // 讓該行取得焦點
+                                if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
+                                {
+                                    row.Focus();
+                                }
+                            }
+                        }), System.Windows.Threading.DispatcherPriority.Loaded);
                     }
                 }
             }
