@@ -73,6 +73,9 @@ namespace QuickPlayCSharp.UI
                                          // 狀態標記：系統自動監控遊戲運行狀態
         private bool IsGameRunning { get; set; } = false;
         // 使用屬性確保它是唯讀且不為 Null
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool DeleteObject(IntPtr hObject);
         private System.Windows.Threading.DispatcherTimer SearchDebounceTimer =>
             _searchDebounceTimer ??= CreateSearchTimer();
 
@@ -4941,7 +4944,6 @@ namespace QuickPlayCSharp.UI
 
                 if (platImageCfg != null)
                 {
-                    // 1. 處理平台圖檔
                     if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
                     {
                         try
@@ -4961,7 +4963,6 @@ namespace QuickPlayCSharp.UI
                         ImgPlatformLogo.Source = null;
                     }
 
-                    // 2. 處理平台說明
                     if (!string.IsNullOrWhiteSpace(platImageCfg.PlatformDescription))
                     {
                         TxtPlatformDescriptionView.Text = platImageCfg.PlatformDescription;
@@ -4978,21 +4979,25 @@ namespace QuickPlayCSharp.UI
                     TxtPlatformDescriptionView.Text = string.Empty;
                 }
 
-                // 🎯 智慧顯示：有圖片才顯示 Image 控制項，有說明才顯示 GroupBox；如果兩者皆無，Border 內就是一片白！
                 ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
                 GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
             }
             else
             {
                 // ==================== 狀態 B：已選定遊戲，動態建構分頁與圖片搜尋 ====================
-                PlatformInfoPanel.Visibility = Visibility.Collapsed; // 隱藏平台面板，下方完全不留格子
-                GameImageTabControl.Visibility = Visibility.Visible; // 圖片分頁獨佔全高
+                PlatformInfoPanel.Visibility = Visibility.Collapsed;
+                GameImageTabControl.Visibility = Visibility.Visible;
+
+                string selectedTabHeader = string.Empty;
+                if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab && currentSelectedTab.Header != null)
+                {
+                    selectedTabHeader = currentSelectedTab.Header.ToString() ?? string.Empty;
+                }
 
                 GameImageTabControl.Items.Clear();
 
                 if (selectedGame != null && platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
                 {
-                    // 🎯 判斷：如果是 Arcade 或 Softlist，優先使用 MameName
                     string romFileNameWithoutExt = string.Empty;
 
                     bool isArcadeOrSoftlist = !string.IsNullOrEmpty(currentPlatformName) &&
@@ -5012,26 +5017,21 @@ namespace QuickPlayCSharp.UI
                             : Path.GetFileNameWithoutExtension(selectedGame.RomPath);
                     }
 
-                    // 🎯 嚴格指定副檔名優先搜尋順序：jpg -> jpeg -> png -> gif -> bmp
                     string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
 
                     foreach (var imgType in platImageCfg.ImageTypes)
                     {
-                        string foundImagePath = string.Empty;
-                        byte[]? imageBytes = null; // 用來支援 ZIP 內部讀取的二進位資料
+                        byte[]? imageBytes = null;
 
                         if (platImageCfg.TypeDetails != null)
                         {
-                            // 🎯 透過 LINQ 尋找 Key：忽略大小寫、去除前後空白
                             var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
                                 kv.Key.Trim().Equals(imgType.Trim(), StringComparison.OrdinalIgnoreCase));
 
-                            // 如果找得到對應的項目（Key 不為 null）
                             if (!string.IsNullOrEmpty(matchedPair.Key))
                             {
                                 var detail = matchedPair.Value;
 
-                                // 🎯 修正：正確宣告 targetFolder 並多重反射嘗試屬性名稱
                                 string targetFolder = string.Empty;
                                 var propFolder = detail.GetType().GetProperty("FolderPath");
                                 if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
@@ -5048,20 +5048,14 @@ namespace QuickPlayCSharp.UI
                                 }
                                 string targetDir = targetFolder;
 
-                                //System.Diagnostics.Debug.WriteLine($"  -> 🎯 成功配對到圖檔類別: [{imgType}], 解析出路徑: [{targetDir}]");
                                 if (!string.IsNullOrEmpty(targetDir))
                                 {
-                                    string zipFilePath = string.Empty;
-                                    if (targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        zipFilePath = targetDir;
-                                    }
-                                    else
-                                    {
-                                        zipFilePath = targetDir + ".zip";
-                                    }
+                                    string zipFilePath = targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                                        ? targetDir
+                                        : targetDir + ".zip";
 
-                                    if (File.Exists(zipFilePath))
+                                    // 1. 如果是 ZIP 檔案路徑
+                                    if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                                     {
                                         try
                                         {
@@ -5076,7 +5070,6 @@ namespace QuickPlayCSharp.UI
 
                                                     if (entry != null)
                                                     {
-                                                        //System.Diagnostics.Debug.WriteLine($"    -> 🎯 成功在 ZIP 內找到圖檔: {entry.FullName}");
                                                         using (var stream = entry.Open())
                                                         using (var ms = new MemoryStream())
                                                         {
@@ -5088,12 +5081,9 @@ namespace QuickPlayCSharp.UI
                                                 }
                                             }
                                         }
-                                        catch //(Exception ex)
-                                        {
-                                            //System.Diagnostics.Debug.WriteLine($"    -> ❌ 讀取 ZIP 發生錯誤: {ex.Message}");
-                                        }
+                                        catch { }
                                     }
-                                    // 支援傳統實體資料夾搜尋
+                                    // 2. 如果是實體資料夾路徑 -> 🎯 直接讀取實體檔案為 byte[]，避免檔案鎖定與路徑 URI 問題
                                     else if (Directory.Exists(targetDir))
                                     {
                                         foreach (var ext in priorityExtensions)
@@ -5101,8 +5091,15 @@ namespace QuickPlayCSharp.UI
                                             string candidatePath = Path.Combine(targetDir, romFileNameWithoutExt + ext);
                                             if (File.Exists(candidatePath))
                                             {
-                                                foundImagePath = candidatePath;
-                                                break;
+                                                try
+                                                {
+                                                    imageBytes = File.ReadAllBytes(candidatePath);
+                                                    break;
+                                                }
+                                                catch (Exception ex)
+                                                {
+                                                    System.Diagnostics.Debug.WriteLine($"❌ 讀取實體檔案失敗 [{candidatePath}]: {ex.Message}");
+                                                }
                                             }
                                         }
                                     }
@@ -5117,42 +5114,82 @@ namespace QuickPlayCSharp.UI
                             Margin = new Thickness(5)
                         };
 
-                        // 🎯 強制確保在主 UI 執行緒上初始化並指派圖片
+                        // 🎯 統一將 byte[] 透過 System.Drawing 繪製成 WPF 影像來源，絕對不會再有一片白的問題
                         Dispatcher.Invoke(() =>
                         {
                             try
                             {
-                                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                                bitmap.BeginInit();
-                                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-
-                                // 1. 優先載入 ZIP 記憶體流圖片
                                 if (imageBytes != null && imageBytes.Length > 0)
                                 {
-                                    bitmap.StreamSource = new MemoryStream(imageBytes);
+                                    using (var ms = new MemoryStream(imageBytes))
+                                    using (var drawingBmp = new System.Drawing.Bitmap(ms))
+                                    {
+                                        var hBitmap = drawingBmp.GetHbitmap();
+                                        try
+                                        {
+                                            var wpfBitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                                                hBitmap,
+                                                IntPtr.Zero,
+                                                System.Windows.Int32Rect.Empty,
+                                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+
+                                            wpfBitmap.Freeze();
+                                            imgBox.Source = wpfBitmap;
+                                        }
+                                        finally
+                                        {
+                                            DeleteObject(hBitmap);
+                                        }
+                                    }
                                 }
-                                // 2. 其次載入實體檔案路徑圖片
-                                else if (!string.IsNullOrEmpty(foundImagePath))
-                                {
-                                    bitmap.UriSource = new Uri(foundImagePath);
-                                }
-                                // 3. 兩者皆無則載入編譯進 EXE 內的內嵌資源預設圖
                                 else
                                 {
-                                    bitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                    var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                    fallbackBitmap.BeginInit();
+                                    fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                    fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                    fallbackBitmap.EndInit();
+                                    fallbackBitmap.Freeze();
+                                    imgBox.Source = fallbackBitmap;
                                 }
-
-                                bitmap.EndInit();
-                                imgBox.Source = bitmap;
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine($"    -> ❌ 圖片建立失敗: {ex.Message}");
+                                System.Diagnostics.Debug.WriteLine($"❌ 圖片解碼失敗 [{romFileNameWithoutExt}]: {ex.Message}");
+
+                                try
+                                {
+                                    var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                    fallbackBitmap.BeginInit();
+                                    fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                    fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                    fallbackBitmap.EndInit();
+                                    fallbackBitmap.Freeze();
+                                    imgBox.Source = fallbackBitmap;
+                                }
+                                catch { }
                             }
                         });
 
                         tabItem.Content = imgBox;
                         GameImageTabControl.Items.Add(tabItem);
+                    }
+
+                    if (!string.IsNullOrEmpty(selectedTabHeader))
+                    {
+                        foreach (TabItem item in GameImageTabControl.Items)
+                        {
+                            if (item.Header != null && item.Header.ToString() == selectedTabHeader)
+                            {
+                                GameImageTabControl.SelectedItem = item;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (GameImageTabControl.SelectedItem == null && GameImageTabControl.Items.Count > 0)
+                    {
+                        GameImageTabControl.SelectedIndex = 0;
                     }
                 }
             }
