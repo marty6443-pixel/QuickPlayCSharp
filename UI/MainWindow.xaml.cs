@@ -832,6 +832,7 @@ namespace QuickPlayCSharp.UI
                 string tagStr = selectedNode.Tag.ToString()!;
                 List<GameRom>? filteredScope = null;
                 string statusText = "";
+                var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
 
                 if (tagStr == "MAIN_SERIES")
                 {
@@ -861,27 +862,34 @@ namespace QuickPlayCSharp.UI
                 }
                 else if (tagStr == "ALL_GAMES")
                 {
-                    // 🎯【全部遊戲】：包含一般遊戲與所有 Softlist 下層遊戲
                     filteredScope = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
                     statusText = $"當前檢視：全部遊戲，總共載入 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(_allScannedRoms)}個遊戲檔案)。";
                 }
                 else if (tagStr.StartsWith("CAT_"))
                 {
                     string currentCategory = tagStr.Replace("CAT_", "");
-                    var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+                    var platsInCat = safePlatforms.FindAll(p => p.Category.Equals(currentCategory, StringComparison.OrdinalIgnoreCase) && !p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)).Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                    // 取得該大類底下的所有一般平台名稱
-                    var platsInCat = safePlatforms.FindAll(p => p.Category.Equals(currentCategory, StringComparison.OrdinalIgnoreCase)).Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                    // 如果是大型電玩，還要順便包含所有結尾是 -SL 的 Softlist 平台
-                    if (currentCategory.Equals("大型電玩", StringComparison.OrdinalIgnoreCase))
+                    bool isArcadeCategory = currentCategory.Equals("大型電玩", StringComparison.OrdinalIgnoreCase);
+                    if (isArcadeCategory)
                     {
                         var slPlats = safePlatforms.Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase)).Select(p => p.PlatformName);
                         foreach (var sl in slPlats) platsInCat.Add(sl);
                     }
 
-                    filteredScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform) && (!rom.IsGroupChild || rom.IsVisibleOnList));
-                    var fullScope = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform));
+                    filteredScope = _allScannedRoms.FindAll(rom =>
+                    {
+                        if (!platsInCat.Contains(rom.Platform)) return false;
+                        if (!isArcadeCategory && (rom.Platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) || rom.Platform.Contains(" - "))) return false;
+                        return !rom.IsGroupChild || rom.IsVisibleOnList;
+                    });
+
+                    var fullScope = _allScannedRoms.FindAll(rom =>
+                    {
+                        if (!platsInCat.Contains(rom.Platform)) return false;
+                        if (!isArcadeCategory && (rom.Platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) || rom.Platform.Contains(" - "))) return false;
+                        return true;
+                    });
 
                     statusText = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
@@ -891,8 +899,8 @@ namespace QuickPlayCSharp.UI
 
                     if (currentPlatform.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
                     {
-                        // 🎯【總 Softlist 容器】：點擊它時，要把所有帶有 -SL 平台的遊戲全部顯示出來！
-                        var softlistPlatNames = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                        // 🎯【總 Softlist 容器】
+                        var softlistPlatNames = safePlatforms
                             .Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
                             .Select(p => p.PlatformName)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -905,8 +913,6 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
-                        // 檢查這是不是第三層平台（例如名稱是 `nes-SL`，且底下可能有第四層如 `nes - Model1-SL`）
-                        var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
                         string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
 
                         // 找出所有屬於這個第三層底下的第四層裝置平台名稱
@@ -915,10 +921,13 @@ namespace QuickPlayCSharp.UI
                             .Select(p => p.PlatformName)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                        if (childDevicePlatforms.Count > 0)
+                        // 💡 關鍵修復：必須「同時符合」它是帶有 -SL 結尾的節點，或者它的字串確實包含 -SL，才允許進行第三層聯集！
+                        bool isActuallySoftlistParent = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+                        if (isActuallySoftlistParent && childDevicePlatforms.Count > 0)
                         {
-                            // 🎯【第三層平台】：點擊第三層（例如 NES）時，把旗下所有第四層裝置平台的遊戲聯集顯示出來！
-                            childDevicePlatforms.Add(currentPlatform); // 順便把自己也加進去
+                            // 🎯【第三層 Softlist 平台】：只有點擊 -SL 結尾的第三層時才聯集第四層
+                            childDevicePlatforms.Add(currentPlatform);
 
                             filteredScope = _allScannedRoms.FindAll(rom =>
                                 childDevicePlatforms.Contains(rom.Platform) &&
@@ -928,7 +937,7 @@ namespace QuickPlayCSharp.UI
                         }
                         else
                         {
-                            // 🎯【第四層裝置平台或一般平台】：精準比對單一平台
+                            // 🎯【一般純平台】：絕對是單一精準比對，絕不允許跟任何 Softlist 沾邊
                             filteredScope = _allScannedRoms.FindAll(rom =>
                                 rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
                                 (!rom.IsGroupChild || rom.IsVisibleOnList));
@@ -936,7 +945,6 @@ namespace QuickPlayCSharp.UI
                             var fullScope = _allScannedRoms.FindAll(r =>
                                 r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
-                            // 顯示時自動把 -SL 拿掉，保持介面乾淨
                             string displayName = currentPlatform.Replace("-SL", "");
                             statusText = $"已載入平台 【{displayName}】 的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                         }
@@ -944,7 +952,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else if (tagStr == "MAIN_SOFTLIST")
                 {
-                    var softPlatNames = _customPlatforms
+                    var softPlatNames = safePlatforms
                         .Where(p => p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
                         .Select(p => p.PlatformName)
                         .ToList();
@@ -970,10 +978,8 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 1. 在記憶體中先用精準的字串比較排好序
                     filteredScope.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
 
-                    // 2. 建立 ListCollectionView 並強制指定 CustomSort 鎖死順序
                     var view = new System.Windows.Data.ListCollectionView(filteredScope);
                     view.CustomSort = Comparer<GameRom>.Create((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
 
@@ -986,7 +992,6 @@ namespace QuickPlayCSharp.UI
                         RomDataGrid.SelectedIndex = 0;
                     }
 
-                    // 💡 關鍵修正：將對焦與滾動改為立即排程，確保檢視綁定完成後第一時間抓回原本選中的遊戲
                     if (!string.IsNullOrEmpty(_focusedRomPath))
                     {
                         var targetRomPath = _focusedRomPath;
@@ -998,7 +1003,6 @@ namespace QuickPlayCSharp.UI
                                 RomDataGrid.SelectedItem = targetRom;
                                 RomDataGrid.ScrollIntoView(targetRom);
 
-                                // 讓該行取得焦點
                                 if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
                                 {
                                     row.Focus();
