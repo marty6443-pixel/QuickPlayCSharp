@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics; // 確保 Process 可以使用
 using System.IO;
+using System.IO.Compression; // 記得在檔案上方引入此命名空間
 using System.Linq; // 補上 LINQ 支援
 using System.Net.Http.Json;
 using System.Runtime.InteropServices; // 必須在檔案最上方引用
@@ -19,7 +20,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Xml;
 using System.Xml.Linq;
-using System.IO.Compression; // 記得在檔案上方引入此命名空間
+using System.ComponentModel;
 
 namespace QuickPlayCSharp.UI
 {
@@ -187,6 +188,9 @@ namespace QuickPlayCSharp.UI
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            // 🎯 1. 把欄位寬度的初始化與還原提到最前面執行，避免畫面渲染時突兀跳動
+            InitColumnWidthTracking();
+
             var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
             if (!loader.IsVisible) loader.Show();
 
@@ -309,6 +313,7 @@ namespace QuickPlayCSharp.UI
             this.Visibility = Visibility.Visible;
             this.Activate();
             loader.Close();
+
         }
 
         // ⭕ 手動點擊「掃描 ROM」按鈕
@@ -5210,5 +5215,97 @@ namespace QuickPlayCSharp.UI
             catch { }
             return null;
         }
+        // 🎯 1. 當使用者手動調整 DataGrid 欄位寬度時觸發
+        // 🎯 1. 在視窗載入 (Window_Loaded) 時呼叫這個方法
+        // 🎯 1. 初始化與監聽欄位寬度改變
+        private void InitColumnWidthTracking()
+        {
+            foreach (var column in RomDataGrid.Columns)
+            {
+                if (column.Header != null)
+                {
+                    string headerName = column.Header.ToString()!;
+
+                    // A. 先還原上次的寬度
+                    double savedWidth = LoadColumnWidthFromConfig(headerName);
+                    if (savedWidth > 20)
+                    {
+                        column.Width = new DataGridLength(savedWidth);
+                    }
+
+                    // B. 透過監聽欄位實際寬度 (ActualWidth) 的變更來達成滑鼠拖曳即時儲存
+                    DependencyPropertyDescriptor
+                        .FromProperty(DataGridColumn.ActualWidthProperty, typeof(DataGridColumn))
+                        .AddValueChanged(column, (s, e) =>
+                        {
+                            if (column.Header != null && column.ActualWidth > 20)
+                            {
+                                SaveColumnWidthToConfig(column.Header.ToString()!, column.ActualWidth);
+                            }
+                        });
+                }
+            }
+        }
+        // 🎯 2. 檔案路徑與讀寫邏輯
+        private static string ColumnConfigFilePath => System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "column_widths.json");
+
+        private void SaveColumnWidthToConfig(string columnName, double width)
+        {
+            try
+            {
+                Dictionary<string, double> widthsDict = new Dictionary<string, double>();
+                if (File.Exists(ColumnConfigFilePath))
+                {
+                    string json = File.ReadAllText(ColumnConfigFilePath);
+                    widthsDict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(json) ?? new Dictionary<string, double>();
+                }
+
+                widthsDict[columnName] = width;
+                string newJson = System.Text.Json.JsonSerializer.Serialize(widthsDict, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(ColumnConfigFilePath, newJson);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"❌ 儲存欄位寬度失敗: {ex.Message}");
+            }
+        }
+
+        private double LoadColumnWidthFromConfig(string columnName)
+        {
+            try
+            {
+                if (File.Exists(ColumnConfigFilePath))
+                {
+                    string json = File.ReadAllText(ColumnConfigFilePath);
+                    var widthsDict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, double>>(json);
+                    if (widthsDict != null && widthsDict.ContainsKey(columnName))
+                    {
+                        return widthsDict[columnName];
+                    }
+                }
+            }
+            catch { }
+            return -1;
+        }
+
+        // 🎯 2. 在視窗載入 (Window_Loaded) 時呼叫此方法以還原寬度
+        private void RestoreColumnWidths()
+        {
+            foreach (var column in RomDataGrid.Columns)
+            {
+                if (column.Header != null)
+                {
+                    string headerName = column.Header.ToString()!;
+                    double savedWidth = LoadColumnWidthFromConfig(headerName);
+
+                    if (savedWidth > 20) // 確保有合法的寬度數值才覆寫
+                    {
+                        column.Width = new DataGridLength(savedWidth);
+                    }
+                }
+            }
+        }
+
+        // 🎯 3. 輔助讀寫方法範例（你可以對接你原本的設定檔讀寫結構）
     }
 }

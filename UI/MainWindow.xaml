@@ -102,8 +102,6 @@
                         HorizontalScrollBarVisibility="Auto" 
                         VerticalScrollBarVisibility="Auto"
                         FrozenColumnCount="1"
-                        ScrollViewer.CanContentScroll="True"
-                        VirtualizingPanel.ScrollUnit="Item"
                         GridLinesVisibility="None"
                         SelectionMode="Extended" 
                         SelectionUnit="FullRow"
@@ -111,7 +109,9 @@
                         HeadersVisibility="Column"
                         Sorting="RomDataGrid_Sorting"
                         EnableRowVirtualization="True" 
-                        EnableColumnVirtualization="True"
+                        EnableColumnVirtualization="False"
+                        CanUserResizeColumns="True"
+                        CanUserReorderColumns="True"
                         PreviewMouseDown="RomDataGrid_PreviewMouseDown"
                         SelectionChanged="RomDataGrid_SelectionChanged">
 
@@ -119,6 +119,8 @@
                         <Style TargetType="{x:Type ScrollViewer}">
                             <Setter Property="CanContentScroll" Value="True"/>
                         </Style>
+
+                        <!-- 🎯 採用原生繼承樣式，徹底解鎖欄位寬度拖曳機制 -->
                         <Style TargetType="DataGridColumnHeader">
                             <Setter Property="Background" Value="#F0F0F0"/>
                             <Setter Property="Foreground" Value="#333333"/>
@@ -127,34 +129,8 @@
                             <Setter Property="Padding" Value="8,5"/>
                             <Setter Property="HorizontalContentAlignment" Value="Left"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="DataGridColumnHeader">
-                                        <Grid Background="{TemplateBinding Background}">
-                                            <Border BorderThickness="0,0,0,1" BorderBrush="#E0E0E0" Padding="{TemplateBinding Padding}">
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                                                    <Path x:Name="SortArrow" Visibility="Collapsed" Data="M 0,0 L 4,4 L 8,0 Z" Fill="#FF333333" Margin="5,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="SortDirection" Value="Ascending">
-                                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
-                                                <Setter TargetName="SortArrow" Property="RenderTransform">
-                                                    <Setter.Value>
-                                                        <RotateTransform Angle="180"/>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Trigger>
-                                            <Trigger Property="SortDirection" Value="Descending">
-                                                <Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                            <Setter Property="BorderBrush" Value="#E0E0E0"/>
                         </Style>
 
                         <Style TargetType="DataGridCell">
@@ -202,7 +178,7 @@
                     </DataGrid.ContextMenu>
 
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="SortWeight">
+                        <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="SortWeight" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
@@ -242,7 +218,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="類型" Width="180" SortMemberPath="GameType">
+                        <DataGridTemplateColumn Header="類型" Width="180" SortMemberPath="GameType" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"/>
@@ -257,7 +233,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTemplateColumn Header="語言" Width="100" SortMemberPath="Language">
+                        <DataGridTemplateColumn Header="語言" Width="100" SortMemberPath="Language" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Language}" VerticalAlignment="Center" Margin="5,0"/>
@@ -272,10 +248,10 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
-                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180"/>
-                        <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
+                        <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True"/>
+                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
+                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180" CanUserResize="True"/>
+                        <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True"/>
 
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
                             <DataGridTextColumn.ElementStyle>
@@ -310,9 +286,9 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
+                        <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
 
-                        <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted">
+                        <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold" FontSize="12">
@@ -336,7 +312,7 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250">
+                        <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -345,7 +321,7 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="250">
+                        <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
