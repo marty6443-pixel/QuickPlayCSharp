@@ -124,6 +124,9 @@ namespace QuickPlayCSharp.UI
         {
             public string SeriesName { get; set; } = string.Empty; // 系列名稱
             public string SeriesIcon { get; set; } = "UI/icons/series.ico"; // 系列圖示，預設為 series.ico
+            // 🌟【新增】系列代表圖片與詳細說明
+            public string SeriesImagePath { get; set; } = string.Empty;
+            public string SeriesDescription { get; set; } = string.Empty;
         }
         private readonly string _cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "roms_cache.json");
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
@@ -607,8 +610,7 @@ namespace QuickPlayCSharp.UI
             }
 
             // 4. 經典系列
-            int totalSeriesGamesCountNormal = _allScannedRoms.Count(r => !string.IsNullOrEmpty(r.Series) && !r.IsGroupChild);
-            var mainSeriesNode = CreateIconicTreeViewItem($"經典系列 ({totalSeriesGamesCountNormal})", "MAIN_SERIES", "UI/icons/series.ico");
+            var mainSeriesNode = CreateIconicTreeViewItem("經典系列", "MAIN_SERIES", "UI/icons/series.ico");
             mainSeriesNode.IsExpanded = true;
 
             foreach (var series in _customSeries.OrderBy(s => s.SeriesName, StringComparer.OrdinalIgnoreCase))
@@ -877,9 +879,9 @@ namespace QuickPlayCSharp.UI
 
                 if (tagStr == "MAIN_SERIES")
                 {
-                    filteredScope = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series) && (!r.IsGroupChild || r.IsVisibleOnList));
-                    var fullScope = _allScannedRoms.FindAll(r => !string.IsNullOrEmpty(r.Series));
-                    statusText = $"當前檢視：所有已加入經典系列的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+                    // 🛑【修正】：點擊根節點「經典系列」時，不載入任何遊戲，保持清空！
+                    filteredScope = new List<GameRom>();
+                    statusText = "當前檢視：經典系列根目錄（請點擊下方展開並選擇具體的子系列）。";
                 }
                 else if (tagStr.StartsWith("SERIES_"))
                 {
@@ -3886,7 +3888,10 @@ namespace QuickPlayCSharp.UI
                 _customSeries.Add(new CustomSeriesConfig
                 {
                     SeriesName = win.SeriesNameResult,
-                    SeriesIcon = $"icons/{win.SeriesIconResult}"
+                    SeriesIcon = $"icons/{win.SeriesIconResult}",
+                    // 🌟【新增】寫入系列代表圖片路徑與說明
+                    SeriesImagePath = win.SeriesImagePathResult,
+                    SeriesDescription = win.SeriesDescriptionResult
                 });
 
                 SaveSeriesConfigToDisk();
@@ -3941,6 +3946,11 @@ namespace QuickPlayCSharp.UI
 
                         targetConfig.SeriesName = newName;
                         targetConfig.SeriesIcon = $"icons/{editWin.SeriesIconResult}";
+
+                        // 🌟【新增】更新修改後的代表圖片路徑與說明
+                        targetConfig.SeriesImagePath = editWin.SeriesImagePathResult;
+                        targetConfig.SeriesDescription = editWin.SeriesDescriptionResult;
+
                         TxtStatus.Text = $"✏️ 經典系列【{newName}】更新完畢。";
                     }
 
@@ -4911,8 +4921,9 @@ namespace QuickPlayCSharp.UI
             if (_customPlatforms == null) return;
 
             string currentPlatformName = string.Empty;
+            CustomSeriesConfig? activeSeriesConfig = null;
 
-            // 1. 如果右側有選中遊戲，優先用遊戲的平台（這會確保在「我的最愛」或「系列」點擊遊戲時，右側遊戲圖片正常載入）
+            // 1. 如果右側有選中遊戲，優先用遊戲的平台
             if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
             {
                 currentPlatformName = selectedRom.Platform;
@@ -4924,7 +4935,6 @@ namespace QuickPlayCSharp.UI
                 DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
                 TreeViewItem? targetItem = null;
 
-                // 🌟 這裡把血緣鏈的清單宣告回來
                 List<TreeViewItem> parentChain = new List<TreeViewItem>();
 
                 while (curr != null)
@@ -4941,31 +4951,49 @@ namespace QuickPlayCSharp.UI
                 {
                     string tagStr = targetItem.Tag.ToString()!;
 
-                    // 1. 排除絕對不是實體平台的項目
-                    bool isInvalidTag =
-                        tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
-                        tagStr.StartsWith("CAT_") ||
-                        tagStr == "ALL_GAMES" ||
-                        tagStr == "FAVORITES" ||
-                        tagStr == "SERIES" ||
-                        tagStr.StartsWith("SERIES_");
-
-                    // 2. 嚴格計算祖先鏈長度（可根據第四層實際數值調整 3 這個數字）
-                    bool hasValidAncestorCount = (parentChain.Count == 4);
-
-                    if (!isInvalidTag && hasValidAncestorCount && tagStr.StartsWith("PLAT_"))
+                    if (tagStr == "MAIN_SERIES")
                     {
-                        currentPlatformName = tagStr.Replace("PLAT_", "");
+                        activeSeriesConfig = new CustomSeriesConfig
+                        {
+                            SeriesName = "經典系列",
+                            SeriesDescription = "歡迎來到經典系列總目錄。"
+                        };
+                    }
+                    else if (tagStr.StartsWith("SERIES_"))
+                    {
+                        string seriesName = tagStr.Replace("SERIES_", "");
+                        activeSeriesConfig = _customSeries.FirstOrDefault(s => s.SeriesName.Equals(seriesName, StringComparison.OrdinalIgnoreCase));
+                    }
+                    else
+                    {
+                        // 1. 排除大分類、我的最愛、全部遊戲等虛擬標籤
+                        bool isInvalidTag =
+                            tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
+                            tagStr.StartsWith("CAT_") ||
+                            tagStr == "ALL_GAMES" ||
+                            tagStr == "FAVORITES" ||
+                            tagStr == "SERIES";
+
+                        // 2. 🎯 核心條件：排除第三層（根據你的架構，第三層的 parentChain.Count 剛好等於 3）
+                        // 這樣就能完美擋住第三層，同時放行其他層級的實體平台！
+                        bool isThirdLayer = (parentChain.Count == 3);
+
+                        if (!isInvalidTag && !isThirdLayer && tagStr.StartsWith("PLAT_"))
+                        {
+                            currentPlatformName = tagStr.Replace("PLAT_", "");
+                        }
                     }
                 }
             }
-            // 3. 確保這個平台名稱真的存在於實體平台清單中（防止撞名誤判）
-            bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
-                _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
-                                           string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
 
             PlatformImageConfig? platImageCfg = null;
-            if (isRealPlatform)
+
+            // 3. 確保這個平台名稱真的存在於實體平台清單中
+            bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
+                _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
+                                          string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
+
+            if (isRealPlatform && activeSeriesConfig == null)
             {
                 platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
                 if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
@@ -4975,19 +5003,17 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 🛑【額外保險】：如果當前點擊的左側節點根本不是真實平台（例如點到我的最愛、大分類、群組等），
-            // 我們直接把 platImageCfg 設為 null，這樣就算沒選中遊戲，平台資訊面板也不會秀出任何錯誤的 Logo 跟說明！
-            if (string.IsNullOrEmpty(currentPlatformName) || !isRealPlatform)
+            if ((string.IsNullOrEmpty(currentPlatformName) || !isRealPlatform) && activeSeriesConfig == null)
             {
                 platImageCfg = null;
             }
 
-            bool configExists = platImageCfg != null;
-
             GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
             bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
-            if (!hasSelectedGame)
+            bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
+
+            if (showInfoPanel)
             {
                 GameImageTabControl.Visibility = Visibility.Collapsed;
                 PlatformInfoPanel.Visibility = Visibility.Visible;
@@ -4995,8 +5021,45 @@ namespace QuickPlayCSharp.UI
                 bool hasImage = false;
                 bool hasDesc = false;
 
-                if (platImageCfg != null)
+                // 情況 A：顯示系列圖文
+                if (activeSeriesConfig != null)
                 {
+                    GrpPlatformDesc.Header = "系列說明";
+
+                    if (!string.IsNullOrEmpty(activeSeriesConfig.SeriesImagePath) && File.Exists(activeSeriesConfig.SeriesImagePath))
+                    {
+                        try
+                        {
+                            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                            bitmap.BeginInit();
+                            bitmap.UriSource = new Uri(activeSeriesConfig.SeriesImagePath);
+                            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                            bitmap.EndInit();
+                            ImgPlatformLogo.Source = bitmap;
+                            hasImage = true;
+                        }
+                        catch { ImgPlatformLogo.Source = null; }
+                    }
+                    else
+                    {
+                        ImgPlatformLogo.Source = null;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(activeSeriesConfig.SeriesDescription))
+                    {
+                        TxtPlatformDescriptionView.Text = activeSeriesConfig.SeriesDescription;
+                        hasDesc = true;
+                    }
+                    else
+                    {
+                        TxtPlatformDescriptionView.Text = string.Empty;
+                    }
+                }
+                // 情況 B：顯示原本的平台圖文
+                else if (platImageCfg != null)
+                {
+                    GrpPlatformDesc.Header = "平台說明";
+
                     if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
                     {
                         try
@@ -5026,11 +5089,6 @@ namespace QuickPlayCSharp.UI
                         TxtPlatformDescriptionView.Text = string.Empty;
                     }
                 }
-                else
-                {
-                    ImgPlatformLogo.Source = null;
-                    TxtPlatformDescriptionView.Text = string.Empty;
-                }
 
                 ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
                 GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
@@ -5039,6 +5097,13 @@ namespace QuickPlayCSharp.UI
             {
                 PlatformInfoPanel.Visibility = Visibility.Collapsed;
                 GameImageTabControl.Visibility = Visibility.Visible;
+
+                // 🌟【關鍵修復】：如果此時根本沒有選中遊戲（例如只點選了系列根目錄或子系列），直接直接返回或清空面板，避免發生 NullReferenceException
+                if (selectedGame == null)
+                {
+                    GameImageTabControl.Items.Clear();
+                    return;
+                }
 
                 string selectedTabHeader = string.Empty;
                 if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab && currentSelectedTab.Header != null)
@@ -5224,7 +5289,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 2. 🎯 MAME 結構化快取 DAT 讀取（僅保留 mameinfo, history, command）
+                // 2. 🎯 MAME 結構化快取 DAT 讀取
                 var mameConfig = LoadMameTextConfig();
                 string datsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
 
@@ -5319,7 +5384,6 @@ namespace QuickPlayCSharp.UI
                     return string.Empty;
                 }
 
-                // 🎯 獨立的 Softlist DAT 解析函式（專門處理 ${平台裝置}={MameName}, 格式）
                 string GetRawSoftlistDatContent(string datPath, string gameKey, string? softlistPlatform)
                 {
                     if (string.IsNullOrEmpty(datPath) || !File.Exists(datPath) || string.IsNullOrEmpty(gameKey)) return string.Empty;
@@ -5399,10 +5463,7 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
                         }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug Error] 解析失敗: {ex.Message}");
-                        }
+                        catch { }
                         _datStructuredCache[softlistCacheKey] = dict;
                     }
 
@@ -5446,7 +5507,6 @@ namespace QuickPlayCSharp.UI
                 string lookupKey = !string.IsNullOrEmpty(selectedGame!.MameName) ? selectedGame.MameName : romFileNameWithoutExt;
                 string? parentKey = selectedGame.GroupId;
 
-                // 🛑 嚴格保護：只有 Arcade 或是具備 SoftlistPlatform 的遊戲才會進入 DAT 檢索
                 bool isSoftlistPlatform = !string.IsNullOrEmpty(selectedGame.SoftlistPlatform);
 
                 if (isArcadePlatform)
@@ -5483,7 +5543,6 @@ namespace QuickPlayCSharp.UI
                         GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
                     }
                 }
-                // 一般平台（既不是 Arcade 也沒有 SoftlistPlatform）直接略過，保持極速！
 
                 // 3. 🎯 分頁記憶與還原機制
                 if (!string.IsNullOrEmpty(selectedTabHeader))
@@ -5507,7 +5566,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
             if (string.IsNullOrEmpty(platformName)) return null;

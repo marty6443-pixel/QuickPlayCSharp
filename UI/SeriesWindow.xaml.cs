@@ -19,6 +19,11 @@ namespace QuickPlayCSharp.UI
     {
         public string SeriesNameResult => TxtSeriesName.Text.Trim();
         public string SeriesIconResult => CboSeriesIcon.SelectedItem?.ToString() ?? "series.ico";
+
+        // 🌟【新增】公開屬性供 MainWindow 讀取代表圖片與詳細說明
+        public string SeriesImagePathResult => TxtSeriesImagePath.Text.Trim();
+        public string SeriesDescriptionResult => TxtSeriesDescription.Text;
+
         public bool IsDeleted { get; private set; } = false;
 
         public SeriesWindow(CustomSeriesConfig? existingConfig = null)
@@ -31,6 +36,10 @@ namespace QuickPlayCSharp.UI
                 // 修改模式
                 TxtSeriesName.Text = existingConfig.SeriesName;
                 CboSeriesIcon.SelectedItem = Path.GetFileName(existingConfig.SeriesIcon);
+
+                // 🌟【新增】載入現有的代表圖片路徑與說明
+                TxtSeriesImagePath.Text = existingConfig.SeriesImagePath ?? string.Empty;
+                TxtSeriesDescription.Text = existingConfig.SeriesDescription ?? string.Empty;
 
                 // 變更按鈕排版，秀出刪除按鈕
                 ButtonGrid.Columns = 3;
@@ -57,6 +66,21 @@ namespace QuickPlayCSharp.UI
                 }
             }
             catch { /* 放行 */ }
+        }
+
+        // 🌟【新增】瀏覽代表圖片的按鈕事件
+        private void BtnBrowseImage_Click(object sender, RoutedEventArgs e)
+        {
+            var openFileDialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "圖片檔案 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp|所有檔案 (*.*)|*.*",
+                Title = "選擇系列代表圖片"
+            };
+
+            if (openFileDialog.ShowDialog() == true)
+            {
+                TxtSeriesImagePath.Text = openFileDialog.FileName;
+            }
         }
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
