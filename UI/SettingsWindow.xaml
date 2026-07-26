@@ -138,7 +138,7 @@
 
                         <!-- 🕹️ 3. 啟動遊戲同步開啟 JoyToKey -->
                         <CheckBox x:Name="ChkJoy2Key" 
-              Content="啟動遊戲同步開啟 JoyToKey 作搖桿鍵盤對照" 
+              Content="啟動遊戲同步開啟搖桿鍵盤對照軟體" 
               FontWeight="Bold" 
               Margin="0,5,0,0" />
                         <Grid Margin="20,5,0,5">
@@ -146,7 +146,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="JoyToKey命令列：" VerticalAlignment="Center" Foreground="#666666" Margin="0,0,5,0"/>
+                            <TextBlock Text="搖桿鍵盤對照軟體命令列：" VerticalAlignment="Center" Foreground="#666666" Margin="0,0,5,0"/>
                             <TextBox x:Name="TxtJoyToKeyCommand" 
                  Grid.Column="1" 
                  Padding="4"

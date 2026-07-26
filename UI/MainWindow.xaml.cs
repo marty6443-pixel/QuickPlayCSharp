@@ -152,6 +152,9 @@ namespace QuickPlayCSharp.UI
 
             this.DataContext = this;
 
+            // 直接從 AboutWindow 讀取統一的版本號來設定標題
+            this.Title = $"Game Power Center - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
 
@@ -254,7 +257,7 @@ namespace QuickPlayCSharp.UI
                                 if (emuLookup.TryGetValue($"{rom.Platform}|{rom.Emulator.EmulatorName}", out var matchedEmu)) rom.Emulator = matchedEmu;
 
                             // 群組邏輯初始化
-                            if (rom.IsGroupParent) { rom.IsGroupExpanded = false; rom.IsVisibleOnList = true; rom.IconPath = "UI\\icons\\500.ico"; }
+                            if (rom.IsGroupParent) { rom.IsGroupExpanded = false; rom.IsVisibleOnList = true; rom.IconPath = "UI\\icons\\507.ico"; }
                             else if (rom.IsGroupChild) { rom.IsVisibleOnList = false; rom.DisplayMargin = "24,0,0,0"; }
                         }
                         progress.Report(60);
@@ -644,8 +647,8 @@ namespace QuickPlayCSharp.UI
             {
                 var img = new System.Windows.Controls.Image
                 {
-                    Width = 16,
-                    Height = 16,
+                    Width = 24,
+                    Height = 24,
                     Margin = new Thickness(0, 0, 6, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -5210,6 +5213,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
+            ApplyDefaultSort();
         }
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
@@ -5374,6 +5378,29 @@ namespace QuickPlayCSharp.UI
             var backupWin = new BackupManagerWindow(this);
             backupWin.Owner = this;
             backupWin.ShowDialog();
+        }
+        private void MenuAbout_Click(object sender, RoutedEventArgs e)
+        {
+            var aboutWin = new AboutWindow();
+            aboutWin.Owner = this;
+            aboutWin.ShowDialog();
+        }
+
+        private void MenuGitHub_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 使用系統預設瀏覽器開啟指定的 GitHub 網址
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "https://github.com/marty6443-pixel/QuickPlayCSharp",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"無法開啟網頁: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 }

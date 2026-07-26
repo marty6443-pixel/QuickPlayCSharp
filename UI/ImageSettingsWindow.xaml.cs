@@ -132,7 +132,7 @@ namespace QuickPlayCSharp
 
                 if (isSoftlist)
                 {
-                    defaultTypes = new List<string> { "Title", "ScreenShot" };
+                    defaultTypes = new List<string> { "Title", "ScreenShot", "Front" };
                 }
                 else if (isArcade || platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
                 {

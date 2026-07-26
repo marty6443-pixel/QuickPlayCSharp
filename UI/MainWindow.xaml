@@ -6,6 +6,7 @@
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
     <Window.Resources>
+
         <!-- 🎯 強制指定系統選取時的背景色為深藍色 -->
         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#0078D7"/>
         <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#0078D7"/>
@@ -85,6 +86,15 @@
                     </MenuItem>
                 </Menu>
 
+                <Separator Margin="4,0"/>
+                <!-- 🎯 新增的說明選單 -->
+                    <Menu Background="Transparent" VerticalAlignment="Center">
+                        <MenuItem Header="📖 說明" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="MenuAbout" Header="ℹ️ 關於 GPC" Click="MenuAbout_Click"/>
+                        <MenuItem x:Name="MenuGitHub" Header="🌐 GitHub 專案網頁" Click="MenuGitHub_Click"/>
+                    </MenuItem>
+                </Menu>
+
             </ToolBar>
         </ToolBarTray>
 
@@ -155,7 +165,7 @@
                         </Style>
 
                         <Style TargetType="DataGridRow">
-                            <Setter Property="MinHeight" Value="20"/>
+                            <Setter Property="MinHeight" Value="22"/>
                             <Setter Property="Background" Value="Transparent"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
 
@@ -192,7 +202,7 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
-                                        <Image x:Name="GridStatusIcon" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <Image x:Name="GridStatusIcon" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <Image.Style>
                                                 <Style TargetType="Image">
                                                     <Setter Property="Source" Value="pack://application:,,,/UI/icons/613.ico"/>
@@ -205,7 +215,7 @@
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/502.ico"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
-                                                            <Setter Property="Source" Value="pack://application:,,,/UI/icons/500.ico"/>
+                                                            <Setter Property="Source" Value="pack://application:,,,/UI/icons/507.ico"/>
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsGroupChild}" Value="True">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
