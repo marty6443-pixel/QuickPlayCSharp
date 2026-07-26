@@ -5303,7 +5303,6 @@ namespace QuickPlayCSharp.UI
                         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                         try
                         {
-                            //System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 開始解析 Softlist DAT 檔案: {Path.GetFileName(datPath)}");
                             var lines = File.ReadAllLines(datPath);
                             string currentPlatformTag = string.Empty;
                             var currentKeys = new List<string>();
@@ -5311,7 +5310,6 @@ namespace QuickPlayCSharp.UI
 
                             foreach (var line in lines)
                             {
-                                // 判定是否為 Softlist 標頭：例如 $nes=1943,
                                 if (line.StartsWith("$", StringComparison.OrdinalIgnoreCase) && line.Contains("="))
                                 {
                                     if (currentKeys.Count > 0 && sb.Length > 0)
@@ -5319,7 +5317,6 @@ namespace QuickPlayCSharp.UI
                                         string sectionContent = sb.ToString().Trim();
                                         foreach (var k in currentKeys)
                                         {
-                                            // 🎯 以「平台代號_遊戲代號」作為複合 Key（例如 "nes_1943"）
                                             string compositeKey = $"{currentPlatformTag}_{k}".ToLower();
                                             dict[compositeKey] = sectionContent;
                                         }
@@ -5327,11 +5324,10 @@ namespace QuickPlayCSharp.UI
                                     }
                                     currentKeys.Clear();
 
-                                    string rawLine = line.Substring(1).Trim(); // 移除 $
+                                    string rawLine = line.Substring(1).Trim();
                                     int equalIndex = rawLine.IndexOf('=');
                                     if (equalIndex > 0)
                                     {
-                                        // 萃取平台裝置名稱（例如等號左邊的 "nes"）
                                         currentPlatformTag = rawLine.Substring(0, equalIndex).Trim().ToLower();
 
                                         string valuePart = rawLine.Substring(equalIndex + 1).Trim();
@@ -5372,8 +5368,6 @@ namespace QuickPlayCSharp.UI
                                     }
                                 }
                             }
-
-                            //System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 檔案 {Path.GetFileName(datPath)} 解析完成，總共收錄了 {dict.Count} 個平台對應區段。");
                         }
                         catch (Exception ex)
                         {
@@ -5382,29 +5376,26 @@ namespace QuickPlayCSharp.UI
                         _datStructuredCache[softlistCacheKey] = dict;
                     }
 
-                    // 🎯 查詢時：如果有 SoftlistPlatform，優先用「平台_代號」精準查詢
                     if (!string.IsNullOrEmpty(softlistPlatform))
                     {
                         string targetKey = $"{softlistPlatform}_{gameKey}".ToLower();
                         if (_datStructuredCache[softlistCacheKey].TryGetValue(targetKey, out string? matchedContent))
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 精準命中平台快取！平台: {softlistPlatform}, 代號: {gameKey}");
                             return matchedContent;
                         }
                     }
 
-                    // 備援方案：如果指定平台沒找到，退回只用遊戲代號全域搜尋
                     foreach (var kvp in _datStructuredCache[softlistCacheKey])
                     {
                         if (kvp.Key.EndsWith("_" + gameKey.ToLower()))
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 透過備援代號命中快取！代號: {gameKey}");
                             return kvp.Value;
                         }
                     }
 
                     return string.Empty;
                 }
+
                 string GetCachedDatContentWithParent(string datPath, string primaryKey, string? parentKey)
                 {
                     if (!string.IsNullOrEmpty(primaryKey))
@@ -5423,7 +5414,10 @@ namespace QuickPlayCSharp.UI
                 }
 
                 string lookupKey = !string.IsNullOrEmpty(selectedGame!.MameName) ? selectedGame.MameName : romFileNameWithoutExt;
-                string? parentKey = selectedGame.GroupId; // 或你先前對應的群組/父系屬性名稱
+                string? parentKey = selectedGame.GroupId;
+
+                // 🛑 嚴格保護：只有 Arcade 或是具備 SoftlistPlatform 的遊戲才會進入 DAT 檢索
+                bool isSoftlistPlatform = !string.IsNullOrEmpty(selectedGame.SoftlistPlatform);
 
                 if (isArcadePlatform)
                 {
@@ -5448,12 +5442,10 @@ namespace QuickPlayCSharp.UI
                         GameImageTabControl.Items.Add(new TabItem { Header = "command", Content = txtBox });
                     }
                 }
-                else 
+                else if (isSoftlistPlatform)
                 {
-                    string softlistPlatform = selectedGame!.SoftlistPlatform;
-                    string gameKey = lookupKey; // 或 selectedGame.MameName
-
-                    string softlistContent = GetRawSoftlistDatContent(historyPath, gameKey, softlistPlatform);
+                    string softlistPlatform = selectedGame.SoftlistPlatform;
+                    string softlistContent = GetRawSoftlistDatContent(historyPath, lookupKey, softlistPlatform);
 
                     if (!string.IsNullOrEmpty(softlistContent))
                     {
@@ -5461,7 +5453,9 @@ namespace QuickPlayCSharp.UI
                         GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
                     }
                 }
-                // 🌟 把「分頁記憶還原」寫在這裡（確保所有 Tab 都加入完畢後才執行）
+                // 一般平台（既不是 Arcade 也沒有 SoftlistPlatform）直接略過，保持極速！
+
+                // 3. 🎯 分頁記憶與還原機制
                 if (!string.IsNullOrEmpty(selectedTabHeader))
                 {
                     var targetTab = GameImageTabControl.Items
