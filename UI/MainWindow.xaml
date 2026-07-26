@@ -241,7 +241,9 @@
                         <DataGridTemplateColumn Header="類型" Width="180" SortMemberPath="GameType" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"/>
+                                    <!-- 🎯 加上 ToolTip 與文字過長自動省略 -->
+                                    <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding GameType}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                             <DataGridTemplateColumn.CellEditingTemplate>
@@ -256,7 +258,9 @@
                         <DataGridTemplateColumn Header="語言" Width="100" SortMemberPath="Language" CanUserResize="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Language}" VerticalAlignment="Center" Margin="5,0"/>
+                                    <!-- 🎯 加上 ToolTip 與文字過長自動省略 -->
+                                    <TextBlock Text="{Binding Language}" VerticalAlignment="Center" Margin="5,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                             <DataGridTemplateColumn.CellEditingTemplate>
@@ -269,14 +273,34 @@
                         </DataGridTemplateColumn>
 
                         <DataGridTextColumn Header="發行年份" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True"/>
-                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
-                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180" CanUserResize="True"/>
+                        <DataGridTextColumn Header="公司" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="5,0"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding Company}"/>
+                                    <!-- 🎯 滑鼠懸停顯示完整公司名稱 -->
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="運行平台" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180" CanUserResize="True">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="5,0"/>
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="ToolTip" Value="{Binding DisplayPlatform}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="玩家" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True"/>
 
                         <DataGridTextColumn Header="檔案路徑" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="5,0"/>                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                     <Setter Property="ToolTip" Value="{Binding RomPath}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
@@ -335,6 +359,8 @@
                         <DataGridTextColumn Header="備註說明" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="5,0"/>                                    
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                     <Setter Property="ToolTip" Value="{Binding Comment}"/>
                                 </Style>
@@ -344,6 +370,8 @@
                         <DataGridTextColumn Header="別名/譯名" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="Margin" Value="5,0"/>                                    
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                     <Setter Property="ToolTip" Value="{Binding AlternativeName}"/>
                                 </Style>
