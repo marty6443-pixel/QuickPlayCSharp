@@ -83,6 +83,7 @@
                         <MenuItem x:Name="BtnBackupManager" Header="💾 備份與還原管理" Click="BtnBackupManager_Click"/>
                         <MenuItem x:Name="BtnImportIni" Header="📥 匯入舊版 INI" Click="BtnImportIni_Click"/>
                         <MenuItem x:Name="BtnOpenMameParser" Header="🔎 分析 MAME.XML" Click="BtnOpenMameParser_Click"/>
+                        <MenuItem x:Name="BtnMameTextSettings" Header="📖 設定 MAME/Softlist 說明檔位置" Click="BtnMameTextSettings_Click"/>
                     </MenuItem>
                 </Menu>
 

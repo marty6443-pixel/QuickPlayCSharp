@@ -138,7 +138,17 @@ namespace QuickPlayCSharp.UI
             public WindowState State { get; set; } = WindowState.Normal; // 視窗狀態
         }
         private Dictionary<string, List<GameRom>> _groupMap = new Dictionary<string, List<GameRom>>();
+        private static Dictionary<string, Dictionary<string, string>>? _datCache;
 
+        public class MameTextConfig
+        {
+            public string MameInfoPath { get; set; } = string.Empty;
+            public string HistoryPath { get; set; } = string.Empty;
+            public string CommandPath { get; set; } = string.Empty;
+            public string MessInfoPath { get; set; } = string.Empty;
+        }
+
+        private readonly string _mameTextConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_text_config.json");
         private void BuildGroupIndex()
         {
             _groupMap = _allScannedRoms
@@ -4946,13 +4956,6 @@ namespace QuickPlayCSharp.UI
 
             bool configExists = platImageCfg != null;
 
-            /*System.Windows.MessageBox.Show(
-                $"【Debug 偵錯訊息】\n" +
-                $"• 點擊的樹狀節點: {selectedNodeText}\n" +
-                $"• 解析出的平台名稱: '{currentPlatformName}'\n" +
-                $"• 是否成功載入平台設定檔: {configExists}",
-                "預覽面板偵錯", MessageBoxButton.OK, MessageBoxImage.Information);*/
-
             GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
             bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
@@ -5194,23 +5197,128 @@ namespace QuickPlayCSharp.UI
                         tabItem.Content = imgBox;
                         GameImageTabControl.Items.Add(tabItem);
                     }
+                }
 
-                    if (!string.IsNullOrEmpty(selectedTabHeader))
+                // -------------------------------------------------------------
+                // 🎯【智慧防線】：優先採用 JSON 設定檔路徑，若無則自動以 dats 底下的固定檔名過濾
+                // -------------------------------------------------------------
+                var mameConfig = LoadMameTextConfig();
+                string datsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+
+                // 判斷路徑：優先用使用者設定的，若空的或檔案不存在，則自動對應 dats 底下的固定檔名
+                string mameInfoPath = (!string.IsNullOrEmpty(mameConfig.MameInfoPath) && File.Exists(mameConfig.MameInfoPath)) ? mameConfig.MameInfoPath : Path.Combine(datsDir, "mameinfo.dat");
+                string historyPath = (!string.IsNullOrEmpty(mameConfig.HistoryPath) && File.Exists(mameConfig.HistoryPath)) ? mameConfig.HistoryPath : Path.Combine(datsDir, "history.dat");
+                string commandPath = (!string.IsNullOrEmpty(mameConfig.CommandPath) && File.Exists(mameConfig.CommandPath)) ? mameConfig.CommandPath : Path.Combine(datsDir, "command.dat");
+                string messInfoPath = (!string.IsNullOrEmpty(mameConfig.MessInfoPath) && File.Exists(mameConfig.MessInfoPath)) ? mameConfig.MessInfoPath : Path.Combine(datsDir, "messinfo.dat");
+
+                string currentPlatformLower = currentPlatformName.ToLower();
+                bool isArcadePlatform = currentPlatformLower.Contains("arcade");
+                bool isSoftlistPlatform = currentPlatformLower.Contains("softlist") || currentPlatformLower.EndsWith("-sl");
+
+                string ExtractTextFromDat(string datPath, string gameKey)
+                {
+                    if (string.IsNullOrEmpty(datPath) || !File.Exists(datPath) || string.IsNullOrEmpty(gameKey)) return string.Empty;
+                    try
                     {
-                        foreach (TabItem item in GameImageTabControl.Items)
+                        var lines = File.ReadAllLines(datPath);
+                        bool capturing = false;
+                        var sb = new System.Text.StringBuilder();
+
+                        foreach (var line in lines)
                         {
-                            if (item.Header != null && item.Header.ToString() == selectedTabHeader)
+                            if (line.StartsWith("$bio") || line.StartsWith("$"))
                             {
-                                GameImageTabControl.SelectedItem = item;
-                                break;
+                                if (line.Contains(gameKey, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    capturing = true;
+                                    continue;
+                                }
+                                else if (capturing)
+                                {
+                                    break;
+                                }
                             }
+                            if (capturing)
+                            {
+                                sb.AppendLine(line);
+                            }
+                        }
+
+                        if (sb.Length == 0)
+                        {
+                            bool found = false;
+                            foreach (var line in lines)
+                            {
+                                if (line.Contains(gameKey, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    found = true;
+                                }
+                                if (found)
+                                {
+                                    sb.AppendLine(line);
+                                    if (sb.Length > 4000) break;
+                                }
+                            }
+                        }
+                        return sb.ToString().Trim();
+                    }
+                    catch { return string.Empty; }
+                }
+
+                if (selectedGame != null)
+                {
+                    string lookupKey = !string.IsNullOrEmpty(selectedGame.MameName) ? selectedGame.MameName : (string.IsNullOrEmpty(selectedGame.RomFileName) ? Path.GetFileNameWithoutExtension(selectedGame.RomPath) : selectedGame.RomFileName);
+
+                    if (isArcadePlatform)
+                    {
+                        string c1 = ExtractTextFromDat(mameInfoPath, lookupKey);
+                        if (!string.IsNullOrEmpty(c1))
+                        {
+                            var txtBox = new TextBox { Text = c1, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                            GameImageTabControl.Items.Add(new TabItem { Header = "mameinfo", Content = txtBox });
+                        }
+
+                        string c2 = ExtractTextFromDat(historyPath, lookupKey);
+                        if (!string.IsNullOrEmpty(c2))
+                        {
+                            var txtBox = new TextBox { Text = c2, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                            GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
+                        }
+
+                        string c3 = ExtractTextFromDat(commandPath, lookupKey);
+                        if (!string.IsNullOrEmpty(c3))
+                        {
+                            var txtBox = new TextBox { Text = c3, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                            GameImageTabControl.Items.Add(new TabItem { Header = "command", Content = txtBox });
                         }
                     }
 
-                    if (GameImageTabControl.SelectedItem == null && GameImageTabControl.Items.Count > 0)
+                    if (isSoftlistPlatform)
                     {
-                        GameImageTabControl.SelectedIndex = 0;
+                        string c4 = ExtractTextFromDat(messInfoPath, lookupKey);
+                        if (!string.IsNullOrEmpty(c4))
+                        {
+                            var txtBox = new TextBox { Text = c4, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                            GameImageTabControl.Items.Add(new TabItem { Header = "messinfo", Content = txtBox });
+                        }
                     }
+                }
+
+                if (!string.IsNullOrEmpty(selectedTabHeader))
+                {
+                    foreach (TabItem item in GameImageTabControl.Items)
+                    {
+                        if (item.Header != null && item.Header.ToString() == selectedTabHeader)
+                        {
+                            GameImageTabControl.SelectedItem = item;
+                            break;
+                        }
+                    }
+                }
+
+                if (GameImageTabControl.SelectedItem == null && GameImageTabControl.Items.Count > 0)
+                {
+                    GameImageTabControl.SelectedIndex = 0;
                 }
             }
             ApplyDefaultSort();
@@ -5400,6 +5508,56 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show($"無法開啟網頁: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        // 點擊選單開啟設定視窗
+        private void BtnMameTextSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var config = LoadMameTextConfig();
+            var win = new MameTextSettingsWindow(config.MameInfoPath, config.HistoryPath, config.CommandPath, config.MessInfoPath);
+            win.Owner = this;
+
+            if (win.ShowDialog() == true)
+            {
+                config.MameInfoPath = win.MameInfoPath;
+                config.HistoryPath = win.HistoryPath;
+                config.CommandPath = win.CommandPath;
+                config.MessInfoPath = win.MessInfoPath;
+
+                SaveMameTextConfig(config);
+                TxtStatus.Text = "✅ MAME 與 Softlist 說明檔路徑設定已成功儲存！";
+
+                // 如果目前右側正選中遊戲，即時重新整理右側預覽面板
+                UpdateRightPanelPreview();
+            }
+        }
+
+        private MameTextConfig LoadMameTextConfig()
+        {
+            try
+            {
+                if (File.Exists(_mameTextConfigPath))
+                {
+                    string json = File.ReadAllText(_mameTextConfigPath);
+                    return System.Text.Json.JsonSerializer.Deserialize<MameTextConfig>(json) ?? new MameTextConfig();
+                }
+            }
+            catch { }
+            return new MameTextConfig();
+        }
+
+        private void SaveMameTextConfig(MameTextConfig config)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(_mameTextConfigPath)!;
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string json = System.Text.Json.JsonSerializer.Serialize(config, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_mameTextConfigPath, json);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

@@ -1,0 +1,70 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.MameTextSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MAME 與 Softlist 說明檔路徑設定" Height="420" Width="550"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. mameinfo.dat -->
+        <TextBlock Grid.Row="0" Text="mameinfo.dat 檔案路徑：" FontWeight="Bold" Margin="0,0,0,4"/>
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtMameInfo" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0"/>
+            <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseMameInfo_Click"/>
+        </Grid>
+
+        <!-- 2. history.dat -->
+        <TextBlock Grid.Row="2" Text="history.dat 檔案路徑：" FontWeight="Bold" Margin="0,0,0,4"/>
+        <Grid Grid.Row="3" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtHistory" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0"/>
+            <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseHistory_Click"/>
+        </Grid>
+
+        <!-- 3. command.dat -->
+        <TextBlock Grid.Row="4" Text="command.dat 檔案路徑：" FontWeight="Bold" Margin="0,0,0,4"/>
+        <Grid Grid.Row="5" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtCommand" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0"/>
+            <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseCommand_Click"/>
+        </Grid>
+
+        <!-- 4. messinfo.dat -->
+        <TextBlock Grid.Row="6" Text="messinfo.dat 檔案路徑 (Softlist 專用)：" FontWeight="Bold" Margin="0,0,0,4"/>
+        <Grid Grid.Row="7" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtMessInfo" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0"/>
+            <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseMessInfo_Click"/>
+        </Grid>
+
+        <!-- 底部按鈕列 -->
+        <StackPanel Grid.Row="9" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="儲存設定" Width="80" Height="28" Margin="0,0,8,0" Click="BtnSave_Click" IsDefault="True"/>
+            <Button Content="取消" Width="80" Height="28" Click="BtnCancel_Click" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>
