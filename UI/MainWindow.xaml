@@ -38,45 +38,55 @@
         <!-- ==================================================================== -->
         <!-- 頂部工具列 -->
         <!-- ==================================================================== -->
-        <WrapPanel Grid.Row="0" Orientation="Horizontal" Margin="10">
-            <Button x:Name="BtnAddPlatform" Content="➕ 新增平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddPlatform_Click"/>
-            <Button x:Name="BtnEditPlatform" Content="✏️ 修改平台 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditPlatform_Click"/>
-            <Button x:Name="BtnAddSeries" Content="➕ 新增系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnAddSeries_Click"/>
-            <Button x:Name="BtnEditSeries" Content="✏️ 修改系列 " Margin="0,5,10,0" Padding="8,4" Click="BtnEditSeries_Click"/>
-            <Button x:Name="BtnSettings" Content="🎮 設定模擬器 " Margin="0,5,10,0" Padding="8,4" Click="BtnSettings_Click"/>
-            <Button x:Name="BtnScan" Content="🔎 掃描 ROM " Margin="0,5,10,0" Padding="8,4" Click="BtnScan_Click"/>
-            <Button x:Name="BtnImageSettings" Content="⚙️ 設定圖檔位置" Margin="0,5,10,0" Padding="8,4" Click="BtnImageSettings_Click"/>
-            <Button Content=" 🔍 關鍵字: " 
-                VerticalAlignment="Center" 
-                Margin="5,5,5,0" 
-                FontWeight="Bold" 
-                Background="Transparent" 
-                BorderThickness="0" 
-                Foreground="Black"
-                Click="BtnSelectAllSearch_Click" 
-                Cursor="Hand"
-                ToolTip="點擊這裡全選搜尋框文字"/>
-            <Grid Margin="0,5,6,0">
-                <TextBox x:Name="TxtSearchKey" Width="150" Height="26" 
-             VerticalContentAlignment="Center" Padding="4,0" 
-             TextChanged="TxtSearchKey_TextChanged" KeyDown="TxtSearchKey_KeyDown" ToolTip="請輸入想搜尋的關鍵字"/>
+        <!-- ==================================================================== -->
+        <!-- 頂部工具列 (精簡俐落版) -->
+        <!-- ==================================================================== -->
+        <ToolBarTray Grid.Row="0" Background="Transparent" Margin="5">
+            <ToolBar Band="0" BandIndex="0" Background="Transparent">
 
-                <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" 
-            HorizontalAlignment="Right" Margin="0,0,4,0" 
-            Background="Transparent" BorderThickness="0" Foreground="#999" 
-            FontWeight="Bold" Cursor="Hand" Visibility="Collapsed"
-            Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
-            </Grid>
-            <Button x:Name="BtnSearch" IsDefault="True" Content="🔍 遊戲名稱" Margin="0,5,10,0" Padding="8,4" Click="BtnSearchRom_Click"/>
-            <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲 "  Margin="0,5,10,0" Padding="8,4" Click="BtnLaunchGame_Click"/>
-            <Button x:Name="BtnToggleEdit" Content="🔒 資料編輯 " Margin="0,5,10,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
-            <Button x:Name="BtnCancelEdit" Content="🔄 放棄修改 " Margin="0,5,10,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
-            <Button x:Name="BtnClearList" Content="🗑️ 清除列表"  Margin="0,5,10,0" Padding="8,4" Click="BtnClearList_Click"/>
-            <Button x:Name="BtnExpandAllGroups" Content=" 📂 展開所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnExpandAllGroups_Click"/>
-            <Button x:Name="BtnCollapseAllGroups" Content=" 📁 收合所有群組 " Margin="0,5,10,0" Padding="8,4" Click="BtnCollapseAllGroups_Click"/>
-            <Button x:Name="BtnImportIni" Content="📥 匯入舊版 INI" Margin="0,5,10,0" Padding="8,4" Click="BtnImportIni_Click"/>
-            <Button x:Name="BtnOpenMameParser" Content=" 🔎 分析 MAME.XML " Click="BtnOpenMameParser_Click" Margin="0,5,10,0" Padding="8,4"/>
-        </WrapPanel>
+                <!-- 1. 最核心動作 -->
+                <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold"/>
+                <Button x:Name="BtnScan" Content="🔎 掃描 ROM" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click"/>
+                <Separator Margin="4,0"/>
+
+                <!-- 2. 搜尋與篩選 -->
+                <Button Content="🔍 關鍵字:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="點擊這裡全選搜尋框文字"/>
+                <Grid Margin="0,0,4,0">
+                    <TextBox x:Name="TxtSearchKey" Width="140" Height="26" VerticalContentAlignment="Center" Padding="4,0" TextChanged="TxtSearchKey_TextChanged" KeyDown="TxtSearchKey_KeyDown" ToolTip="請輸入想搜尋的關鍵字"/>
+                    <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
+                </Grid>
+                <Button x:Name="BtnSearch" IsDefault="True" Content="🔍 遊戲名稱" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
+                <Separator Margin="4,0"/>
+
+                <!-- 3. 狀態切換 -->
+                <Button x:Name="BtnToggleEdit" Content="🔒 編輯模式" Margin="0,0,6,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
+                <Button x:Name="BtnCancelEdit" Content="🔄 放棄" Margin="0,0,6,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
+                <Button x:Name="BtnClearList" Content="🗑️ 清空" Margin="0,0,12,0" Padding="8,4" Click="BtnClearList_Click"/>
+                <Separator Margin="4,0"/>
+
+                <!-- 4. 進階設定與管理下拉選單 (把繁雜按鈕全部收納在這裡) -->
+                <Menu Background="Transparent" VerticalAlignment="Center">
+                    <MenuItem Header="⚙️ 系統與管理選單" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="BtnAddPlatform" Header="➕ 新增平台" Click="BtnAddPlatform_Click"/>
+                        <MenuItem x:Name="BtnEditPlatform" Header="✏️ 修改平台" Click="BtnEditPlatform_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="BtnAddSeries" Header="➕ 新增經典系列" Click="BtnAddSeries_Click"/>
+                        <MenuItem x:Name="BtnEditSeries" Header="✏️ 修改經典系列" Click="BtnEditSeries_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="BtnSettings" Header="🎮 設定模擬器" Click="BtnSettings_Click"/>
+                        <MenuItem x:Name="BtnImageSettings" Header="⚙️ 設定圖檔位置" Click="BtnImageSettings_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="BtnExpandAllGroups" Header="📂 展開所有群組" Click="BtnExpandAllGroups_Click"/>
+                        <MenuItem x:Name="BtnCollapseAllGroups" Header="📁 收合所有群組" Click="BtnCollapseAllGroups_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="BtnBackupManager" Header="💾 備份與還原管理" Click="BtnBackupManager_Click"/>
+                        <MenuItem x:Name="BtnImportIni" Header="📥 匯入舊版 INI" Click="BtnImportIni_Click"/>
+                        <MenuItem x:Name="BtnOpenMameParser" Header="🔎 分析 MAME.XML" Click="BtnOpenMameParser_Click"/>
+                    </MenuItem>
+                </Menu>
+
+            </ToolBar>
+        </ToolBarTray>
 
         <!-- ==================================================================== -->
         <!-- 中間資料展示主體 (Grid.Row="1") -->

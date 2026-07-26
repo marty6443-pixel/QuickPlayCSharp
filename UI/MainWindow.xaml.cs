@@ -790,6 +790,15 @@ namespace QuickPlayCSharp.UI
                 menu.Items.Add(mnuImageSettings);
 
                 hasMenu = true;
+
+                var mnuClearList = new MenuItem { Header = "🗑️ 清空列表" };
+                mnuClearList.Click += (s, e) => {
+                    item.IsSelected = true;
+                    BtnClearList_Click(s, e);
+                };
+                menu.Items.Add(mnuClearList);
+
+                hasMenu = true;
             }
             // 4. 「經典系列」裡面的子系列
             else if (tagValue.StartsWith("SERIES_"))
@@ -2376,6 +2385,8 @@ namespace QuickPlayCSharp.UI
             BtnClearList.Visibility = visibility;
             if (BtnImportIni != null) BtnImportIni.Visibility = visibility;
             BtnLaunchGame.Visibility = visibility;
+            BtnBackupManager.Visibility = visibility;
+            BtnImageSettings.Visibility = visibility;
             // 🎯 在這裡加入「分析 MAME XML」按鈕的同步隱藏/顯示控制
             if (BtnOpenMameParser != null)
                 BtnOpenMameParser.Visibility = visibility;
@@ -2448,6 +2459,8 @@ namespace QuickPlayCSharp.UI
                 if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
                 BtnLaunchGame.Visibility = Visibility.Visible;
                 BtnOpenMameParser.Visibility = Visibility.Visible;
+                BtnBackupManager.Visibility = Visibility.Visible;
+                BtnImageSettings.Visibility = Visibility.Visible;
 
                 PlatformTreeView.IsEnabled = true;
 
@@ -2501,66 +2514,12 @@ namespace QuickPlayCSharp.UI
             if (e.Key == System.Windows.Input.Key.F5)
             {
                 e.Handled = true;
-
-                // ====================================================================
-                // 🛡️【F5 轉生安全盾】：如果舊視窗還在背景寫入硬碟快取，直接物理攔截！
-                // ====================================================================
                 if (_isSavingToDisk)
                 {
                     TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
                     return;
                 }
-
-                try
-                {
-                    var settings = new WindowSettings();
-                    if (this.WindowState == WindowState.Maximized)
-                    {
-                        settings.Width = this.RestoreBounds.Width;
-                        settings.Height = this.RestoreBounds.Height;
-                        settings.Left = this.RestoreBounds.Left;
-                        settings.Top = this.RestoreBounds.Top;
-                        settings.State = WindowState.Maximized;
-                    }
-                    else
-                    {
-                        settings.Width = this.Width;
-                        settings.Height = this.Height;
-                        settings.Left = this.Left;
-                        settings.Top = this.Top;
-                        settings.State = WindowState.Normal;
-                    }
-
-                    // ====================================================================
-                    // 💾【模組加固點 7】：F5 轉生座標記憶硬寫入，加入 _writeLock 保證不與快取相撞
-                    // ====================================================================
-                    _writeLock.Wait(); // 💥 同步堵塞防撞
-                    try
-                    {
-                        string settingsPath = GetWindowSettingsPath();
-                        string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                        File.WriteAllText(settingsPath, windowJson);
-                    }
-                    finally { _writeLock.Release(); }
-
-                    _isRebootingByF5 = true;
-
-                    string currentTag = "ALL_GAMES";
-                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                    {
-                        currentTag = selectedNode.Tag.ToString()!;
-                    }
-
-                    MainWindow freshWindow = new MainWindow(currentTag);
-                    Application.Current.MainWindow = freshWindow;
-                    freshWindow.Show();
-
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"F5 重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
+                RebootMainWindow();
             }
         }
 
@@ -5358,7 +5317,63 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        public void RebootMainWindow()
+        {
+            if (_isSavingToDisk) return;
 
-        // 🎯 3. 輔助讀寫方法範例（你可以對接你原本的設定檔讀寫結構）
+            try
+            {
+                var settings = new WindowSettings();
+                if (this.WindowState == WindowState.Maximized)
+                {
+                    settings.Width = this.RestoreBounds.Width;
+                    settings.Height = this.RestoreBounds.Height;
+                    settings.Left = this.RestoreBounds.Left;
+                    settings.Top = this.RestoreBounds.Top;
+                    settings.State = WindowState.Maximized;
+                }
+                else
+                {
+                    settings.Width = this.Width;
+                    settings.Height = this.Height;
+                    settings.Left = this.Left;
+                    settings.Top = this.Top;
+                    settings.State = WindowState.Normal;
+                }
+
+                _writeLock.Wait();
+                try
+                {
+                    string settingsPath = GetWindowSettingsPath();
+                    string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(settingsPath, windowJson);
+                }
+                finally { _writeLock.Release(); }
+
+                _isRebootingByF5 = true;
+
+                string currentTag = "ALL_GAMES";
+                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                {
+                    currentTag = selectedNode.Tag.ToString()!;
+                }
+
+                MainWindow freshWindow = new MainWindow(currentTag);
+                Application.Current.MainWindow = freshWindow;
+                freshWindow.Show();
+
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        private void BtnBackupManager_Click(object sender, RoutedEventArgs e)
+        {
+            var backupWin = new BackupManagerWindow(this);
+            backupWin.Owner = this;
+            backupWin.ShowDialog();
+        }
     }
 }
