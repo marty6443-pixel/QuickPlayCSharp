@@ -138,7 +138,7 @@ namespace QuickPlayCSharp.UI
             public WindowState State { get; set; } = WindowState.Normal; // 視窗狀態
         }
         private Dictionary<string, List<GameRom>> _groupMap = new Dictionary<string, List<GameRom>>();
-        private static Dictionary<string, Dictionary<string, string>>? _datCache;
+        private static Dictionary<string, Dictionary<string, string>>? _datStructuredCache;
 
         public class MameTextConfig
         {
@@ -1653,7 +1653,7 @@ namespace QuickPlayCSharp.UI
                                 {
                                     newRom.IsGroupChild = true;
                                     newRom.GroupId = soft.ParentName;
-                                    newRom.IsVisibleOnList = false;
+                                    newRom.IsVisibleOnList = false;                               
                                 }
                             }
 
@@ -4910,13 +4910,11 @@ namespace QuickPlayCSharp.UI
 
             string currentPlatformName = string.Empty;
 
-            // 1. 🎯 絕對優先：直接從當前 DataGrid 選中的遊戲反查平台名稱 (最準確、絕不出錯)
             if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
             {
                 currentPlatformName = selectedRom.Platform;
             }
 
-            // 2. 🎯 第二優先：如果沒有選中遊戲，但 DataGrid 列表裡有顯示資料，直接抓第一筆遊戲的平台
             if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.Items.Count > 0)
             {
                 if (RomDataGrid.Items[0] is GameRom firstRom && !string.IsNullOrEmpty(firstRom.Platform))
@@ -4925,7 +4923,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 3. 🎯 第三備援：如果列表剛好空的，才從樹狀圖選中的節點 Tag 嘗試解析
             if (string.IsNullOrEmpty(currentPlatformName))
             {
                 DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
@@ -4946,7 +4943,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 容錯處理：自動去除 -SL 等後綴以順利讀取平台設定檔與圖檔
             PlatformImageConfig? platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
             if (platImageCfg == null && !string.IsNullOrEmpty(currentPlatformName) && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
             {
@@ -4961,7 +4957,6 @@ namespace QuickPlayCSharp.UI
 
             if (!hasSelectedGame)
             {
-                // ==================== 狀態 A：只選平台，未選遊戲 ====================
                 GameImageTabControl.Visibility = Visibility.Collapsed;
                 PlatformInfoPanel.Visibility = Visibility.Visible;
 
@@ -5010,7 +5005,6 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // ==================== 狀態 B：已選定遊戲，動態建構分頁與圖片搜尋 ====================
                 PlatformInfoPanel.Visibility = Visibility.Collapsed;
                 GameImageTabControl.Visibility = Visibility.Visible;
 
@@ -5022,27 +5016,26 @@ namespace QuickPlayCSharp.UI
 
                 GameImageTabControl.Items.Clear();
 
-                if (selectedGame != null && platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
+                string romFileNameWithoutExt = string.Empty;
+
+                bool isArcadePlatform = !string.IsNullOrEmpty(currentPlatformName) &&
+                    (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                     currentPlatformName.Contains("Arcade"));
+
+                if (isArcadePlatform && !string.IsNullOrEmpty(selectedGame!.MameName))
                 {
-                    string romFileNameWithoutExt = string.Empty;
+                    romFileNameWithoutExt = selectedGame!.MameName;
+                }
+                else
+                {
+                    romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame!.RomFileName)
+                        ? selectedGame!.RomFileName
+                        : Path.GetFileNameWithoutExtension(selectedGame!.RomPath);
+                }
 
-                    bool isArcadeOrSoftlist = !string.IsNullOrEmpty(currentPlatformName) &&
-                        (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                         currentPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                         currentPlatformName.Contains("Arcade") ||
-                         currentPlatformName.Contains("Softlist"));
-
-                    if (isArcadeOrSoftlist && !string.IsNullOrEmpty(selectedGame.MameName))
-                    {
-                        romFileNameWithoutExt = selectedGame.MameName;
-                    }
-                    else
-                    {
-                        romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame.RomFileName)
-                            ? selectedGame.RomFileName
-                            : Path.GetFileNameWithoutExtension(selectedGame.RomPath);
-                    }
-
+                // 1. 先載入圖片分頁
+                if (platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
+                {
                     string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
 
                     foreach (var imgType in platImageCfg.ImageTypes)
@@ -5199,129 +5192,145 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // -------------------------------------------------------------
-                // 🎯【智慧防線】：優先採用 JSON 設定檔路徑，若無則自動以 dats 底下的固定檔名過濾
-                // -------------------------------------------------------------
+                // 2. 🎯 MAME 結構化快取 DAT 讀取（僅保留 mameinfo, history, command）
                 var mameConfig = LoadMameTextConfig();
                 string datsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
 
-                // 判斷路徑：優先用使用者設定的，若空的或檔案不存在，則自動對應 dats 底下的固定檔名
                 string mameInfoPath = (!string.IsNullOrEmpty(mameConfig.MameInfoPath) && File.Exists(mameConfig.MameInfoPath)) ? mameConfig.MameInfoPath : Path.Combine(datsDir, "mameinfo.dat");
                 string historyPath = (!string.IsNullOrEmpty(mameConfig.HistoryPath) && File.Exists(mameConfig.HistoryPath)) ? mameConfig.HistoryPath : Path.Combine(datsDir, "history.dat");
                 string commandPath = (!string.IsNullOrEmpty(mameConfig.CommandPath) && File.Exists(mameConfig.CommandPath)) ? mameConfig.CommandPath : Path.Combine(datsDir, "command.dat");
-                string messInfoPath = (!string.IsNullOrEmpty(mameConfig.MessInfoPath) && File.Exists(mameConfig.MessInfoPath)) ? mameConfig.MessInfoPath : Path.Combine(datsDir, "messinfo.dat");
 
-                string currentPlatformLower = currentPlatformName.ToLower();
-                bool isArcadePlatform = currentPlatformLower.Contains("arcade");
-                bool isSoftlistPlatform = currentPlatformLower.Contains("softlist") || currentPlatformLower.EndsWith("-sl");
+                if (_datStructuredCache == null) _datStructuredCache = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 
-                string ExtractTextFromDat(string datPath, string gameKey)
+                string GetRawDatContent(string datPath, string gameKey)
                 {
                     if (string.IsNullOrEmpty(datPath) || !File.Exists(datPath) || string.IsNullOrEmpty(gameKey)) return string.Empty;
-                    try
+
+                    if (!_datStructuredCache!.ContainsKey(datPath))
                     {
-                        var lines = File.ReadAllLines(datPath);
-                        bool capturing = false;
-                        var sb = new System.Text.StringBuilder();
-
-                        foreach (var line in lines)
+                        var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        try
                         {
-                            if (line.StartsWith("$bio") || line.StartsWith("$"))
-                            {
-                                if (line.Contains(gameKey, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    capturing = true;
-                                    continue;
-                                }
-                                else if (capturing)
-                                {
-                                    break;
-                                }
-                            }
-                            if (capturing)
-                            {
-                                sb.AppendLine(line);
-                            }
-                        }
+                            var lines = File.ReadAllLines(datPath);
+                            var currentKeys = new List<string>();
+                            var sb = new System.Text.StringBuilder();
 
-                        if (sb.Length == 0)
-                        {
-                            bool found = false;
                             foreach (var line in lines)
                             {
-                                if (line.Contains(gameKey, StringComparison.OrdinalIgnoreCase))
+                                if (line.StartsWith("$info=", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    found = true;
+                                    if (currentKeys.Count > 0 && sb.Length > 0)
+                                    {
+                                        string sectionContent = sb.ToString().Trim();
+                                        foreach (var k in currentKeys)
+                                        {
+                                            dict[k] = sectionContent;
+                                        }
+                                        sb.Clear();
+                                    }
+                                    currentKeys.Clear();
+
+                                    string rawLine = line.Substring(6).Trim();
+                                    var parts = rawLine.Split(',');
+                                    foreach (var p in parts)
+                                    {
+                                        string trimmedKey = p.Trim();
+                                        if (!string.IsNullOrEmpty(trimmedKey))
+                                        {
+                                            currentKeys.Add(trimmedKey);
+                                        }
+                                    }
                                 }
-                                if (found)
+                                else if (line.Equals("$end", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    sb.AppendLine(line);
-                                    if (sb.Length > 4000) break;
+                                    if (currentKeys.Count > 0 && sb.Length > 0)
+                                    {
+                                        string sectionContent = sb.ToString().Trim();
+                                        foreach (var k in currentKeys)
+                                        {
+                                            dict[k] = sectionContent;
+                                        }
+                                        sb.Clear();
+                                    }
+                                    currentKeys.Clear();
+                                }
+                                else
+                                {
+                                    if (currentKeys.Count > 0)
+                                    {
+                                        if (!line.StartsWith("$"))
+                                        {
+                                            sb.AppendLine(line);
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (currentKeys.Count > 0 && sb.Length > 0)
+                            {
+                                string sectionContent = sb.ToString().Trim();
+                                foreach (var k in currentKeys)
+                                {
+                                    dict[k] = sectionContent;
                                 }
                             }
                         }
-                        return sb.ToString().Trim();
+                        catch { }
+                        _datStructuredCache[datPath] = dict;
                     }
-                    catch { return string.Empty; }
+
+                    if (_datStructuredCache[datPath].TryGetValue(gameKey, out string? foundContent))
+                    {
+                        return foundContent;
+                    }
+
+                    return string.Empty;
                 }
 
-                if (selectedGame != null)
+                string GetCachedDatContentWithParent(string datPath, string primaryKey, string? parentKey)
                 {
-                    string lookupKey = !string.IsNullOrEmpty(selectedGame.MameName) ? selectedGame.MameName : (string.IsNullOrEmpty(selectedGame.RomFileName) ? Path.GetFileNameWithoutExtension(selectedGame.RomPath) : selectedGame.RomFileName);
-
-                    if (isArcadePlatform)
+                    if (!string.IsNullOrEmpty(primaryKey))
                     {
-                        string c1 = ExtractTextFromDat(mameInfoPath, lookupKey);
-                        if (!string.IsNullOrEmpty(c1))
-                        {
-                            var txtBox = new TextBox { Text = c1, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
-                            GameImageTabControl.Items.Add(new TabItem { Header = "mameinfo", Content = txtBox });
-                        }
-
-                        string c2 = ExtractTextFromDat(historyPath, lookupKey);
-                        if (!string.IsNullOrEmpty(c2))
-                        {
-                            var txtBox = new TextBox { Text = c2, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
-                            GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
-                        }
-
-                        string c3 = ExtractTextFromDat(commandPath, lookupKey);
-                        if (!string.IsNullOrEmpty(c3))
-                        {
-                            var txtBox = new TextBox { Text = c3, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
-                            GameImageTabControl.Items.Add(new TabItem { Header = "command", Content = txtBox });
-                        }
+                        string content = GetRawDatContent(datPath, primaryKey);
+                        if (!string.IsNullOrEmpty(content)) return content;
                     }
 
-                    if (isSoftlistPlatform)
+                    if (!string.IsNullOrEmpty(parentKey) && !parentKey.Equals(primaryKey, StringComparison.OrdinalIgnoreCase))
                     {
-                        string c4 = ExtractTextFromDat(messInfoPath, lookupKey);
-                        if (!string.IsNullOrEmpty(c4))
-                        {
-                            var txtBox = new TextBox { Text = c4, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
-                            GameImageTabControl.Items.Add(new TabItem { Header = "messinfo", Content = txtBox });
-                        }
+                        string content = GetRawDatContent(datPath, parentKey);
+                        if (!string.IsNullOrEmpty(content)) return content;
                     }
+
+                    return string.Empty;
                 }
 
-                if (!string.IsNullOrEmpty(selectedTabHeader))
-                {
-                    foreach (TabItem item in GameImageTabControl.Items)
-                    {
-                        if (item.Header != null && item.Header.ToString() == selectedTabHeader)
-                        {
-                            GameImageTabControl.SelectedItem = item;
-                            break;
-                        }
-                    }
-                }
+                string lookupKey = !string.IsNullOrEmpty(selectedGame!.MameName) ? selectedGame.MameName : romFileNameWithoutExt;
+                string? parentKey = selectedGame.GroupId; // 或你先前對應的群組/父系屬性名稱
 
-                if (GameImageTabControl.SelectedItem == null && GameImageTabControl.Items.Count > 0)
+                if (isArcadePlatform)
                 {
-                    GameImageTabControl.SelectedIndex = 0;
+                    string c1 = GetCachedDatContentWithParent(mameInfoPath, lookupKey, parentKey);
+                    if (!string.IsNullOrEmpty(c1))
+                    {
+                        var txtBox = new TextBox { Text = c1, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                        GameImageTabControl.Items.Add(new TabItem { Header = "mameinfo", Content = txtBox });
+                    }
+
+                    string c2 = GetCachedDatContentWithParent(historyPath, lookupKey, parentKey);
+                    if (!string.IsNullOrEmpty(c2))
+                    {
+                        var txtBox = new TextBox { Text = c2, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                        GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
+                    }
+
+                    string c3 = GetCachedDatContentWithParent(commandPath, lookupKey, parentKey);
+                    if (!string.IsNullOrEmpty(c3))
+                    {
+                        var txtBox = new TextBox { Text = c3, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                        GameImageTabControl.Items.Add(new TabItem { Header = "command", Content = txtBox });
+                    }
                 }
             }
-            ApplyDefaultSort();
         }
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {

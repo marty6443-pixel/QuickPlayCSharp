@@ -17,7 +17,6 @@ namespace QuickPlayCSharp.UI
             TxtMameInfo.Text = mameInfo;
             TxtHistory.Text = history;
             TxtCommand.Text = command;
-            TxtMessInfo.Text = messInfo;
         }
 
         private void BtnBrowseMameInfo_Click(object sender, RoutedEventArgs e)
@@ -50,22 +49,11 @@ namespace QuickPlayCSharp.UI
             if (dlg.ShowDialog() == true) TxtCommand.Text = dlg.FileName;
         }
 
-        private void BtnBrowseMessInfo_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
-            {
-                Filter = "messinfo.dat 檔案 (messinfo.dat)|messinfo.dat|所有檔案 (*.*)|*.*",
-                Title = "請選擇 messinfo.dat"
-            };
-            if (dlg.ShowDialog() == true) TxtMessInfo.Text = dlg.FileName;
-        }
-
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             MameInfoPath = TxtMameInfo.Text.Trim();
             HistoryPath = TxtHistory.Text.Trim();
             CommandPath = TxtCommand.Text.Trim();
-            MessInfoPath = TxtMessInfo.Text.Trim();
             DialogResult = true;
             Close();
         }

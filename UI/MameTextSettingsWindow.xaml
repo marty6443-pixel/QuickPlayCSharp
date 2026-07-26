@@ -50,17 +50,6 @@
             <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseCommand_Click"/>
         </Grid>
 
-        <!-- 4. messinfo.dat -->
-        <TextBlock Grid.Row="6" Text="messinfo.dat 檔案路徑 (Softlist 專用)：" FontWeight="Bold" Margin="0,0,0,4"/>
-        <Grid Grid.Row="7" Margin="0,0,0,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="80"/>
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="TxtMessInfo" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0"/>
-            <Button Content="瀏覽..." Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseMessInfo_Click"/>
-        </Grid>
-
         <!-- 底部按鈕列 -->
         <StackPanel Grid.Row="9" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="儲存設定" Width="80" Height="28" Margin="0,0,8,0" Click="BtnSave_Click" IsDefault="True"/>
