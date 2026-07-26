@@ -86,6 +86,8 @@ namespace QuickPlayCSharp.Models
         // 📌 配合使用的輔助欄位（用來快取老大的名字，方便子遊戲隨身攜帶）
         public string? ParentGroupName { get; set; } = null;
         // 🌟 記錄父系遊戲的 MAME 短代號（供 mameinfo.dat 向上回溯使用）
+        // 🌟 記錄 MAME Softlist 的平台短代號（例如 "nes", "gameboy", "snes" 等）
+        public string SoftlistPlatform { get; set; } = string.Empty;
         protected void OnPropertyChanged(string propertyName)
         {
             PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(propertyName));

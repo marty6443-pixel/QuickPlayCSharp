@@ -1600,6 +1600,7 @@ namespace QuickPlayCSharp.UI
                 {
                     TxtStatus.Text = "正在解析 Softlist XML 軟體清單...";
                     var softwareList = ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!);
+                    string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
 
                     int foundCount = 0;
                     var romDirectories = advancedScanWin.ArcadeRomDirectories;
@@ -1642,7 +1643,8 @@ namespace QuickPlayCSharp.UI
                                 AlternativeName = soft.AltTitle,
                                 Platform = currentPlatform,
                                 Emulator = assignedEmu,
-                                IsSoftlist = true
+                                IsSoftlist = true,
+                                SoftlistPlatform = fileNameWithoutExt,
                             };
 
                             if (!string.IsNullOrEmpty(soft.ParentName))
@@ -5287,6 +5289,122 @@ namespace QuickPlayCSharp.UI
                     return string.Empty;
                 }
 
+                // 🎯 獨立的 Softlist DAT 解析函式（專門處理 ${平台裝置}={MameName}, 格式）
+                string GetRawSoftlistDatContent(string datPath, string gameKey, string? softlistPlatform)
+                {
+                    if (string.IsNullOrEmpty(datPath) || !File.Exists(datPath) || string.IsNullOrEmpty(gameKey)) return string.Empty;
+
+                    if (_datStructuredCache == null) _datStructuredCache = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+                    string softlistCacheKey = datPath + "_softlist_by_platform";
+
+                    if (!_datStructuredCache.ContainsKey(softlistCacheKey))
+                    {
+                        var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        try
+                        {
+                            //System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 開始解析 Softlist DAT 檔案: {Path.GetFileName(datPath)}");
+                            var lines = File.ReadAllLines(datPath);
+                            string currentPlatformTag = string.Empty;
+                            var currentKeys = new List<string>();
+                            var sb = new System.Text.StringBuilder();
+
+                            foreach (var line in lines)
+                            {
+                                // 判定是否為 Softlist 標頭：例如 $nes=1943,
+                                if (line.StartsWith("$", StringComparison.OrdinalIgnoreCase) && line.Contains("="))
+                                {
+                                    if (currentKeys.Count > 0 && sb.Length > 0)
+                                    {
+                                        string sectionContent = sb.ToString().Trim();
+                                        foreach (var k in currentKeys)
+                                        {
+                                            // 🎯 以「平台代號_遊戲代號」作為複合 Key（例如 "nes_1943"）
+                                            string compositeKey = $"{currentPlatformTag}_{k}".ToLower();
+                                            dict[compositeKey] = sectionContent;
+                                        }
+                                        sb.Clear();
+                                    }
+                                    currentKeys.Clear();
+
+                                    string rawLine = line.Substring(1).Trim(); // 移除 $
+                                    int equalIndex = rawLine.IndexOf('=');
+                                    if (equalIndex > 0)
+                                    {
+                                        // 萃取平台裝置名稱（例如等號左邊的 "nes"）
+                                        currentPlatformTag = rawLine.Substring(0, equalIndex).Trim().ToLower();
+
+                                        string valuePart = rawLine.Substring(equalIndex + 1).Trim();
+                                        var parts = valuePart.Split(',');
+                                        foreach (var p in parts)
+                                        {
+                                            string trimmedKey = p.Trim();
+                                            if (!string.IsNullOrEmpty(trimmedKey))
+                                            {
+                                                currentKeys.Add(trimmedKey);
+                                            }
+                                        }
+                                    }
+                                }
+                                else if (line.Equals("$end", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    if (currentKeys.Count > 0 && sb.Length > 0)
+                                    {
+                                        string sectionContent = sb.ToString().Trim();
+                                        foreach (var k in currentKeys)
+                                        {
+                                            string compositeKey = $"{currentPlatformTag}_{k}".ToLower();
+                                            dict[compositeKey] = sectionContent;
+                                        }
+                                        sb.Clear();
+                                    }
+                                    currentKeys.Clear();
+                                    currentPlatformTag = string.Empty;
+                                }
+                                else
+                                {
+                                    if (currentKeys.Count > 0)
+                                    {
+                                        if (!line.StartsWith("$"))
+                                        {
+                                            sb.AppendLine(line);
+                                        }
+                                    }
+                                }
+                            }
+
+                            //System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 檔案 {Path.GetFileName(datPath)} 解析完成，總共收錄了 {dict.Count} 個平台對應區段。");
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug Error] 解析失敗: {ex.Message}");
+                        }
+                        _datStructuredCache[softlistCacheKey] = dict;
+                    }
+
+                    // 🎯 查詢時：如果有 SoftlistPlatform，優先用「平台_代號」精準查詢
+                    if (!string.IsNullOrEmpty(softlistPlatform))
+                    {
+                        string targetKey = $"{softlistPlatform}_{gameKey}".ToLower();
+                        if (_datStructuredCache[softlistCacheKey].TryGetValue(targetKey, out string? matchedContent))
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 精準命中平台快取！平台: {softlistPlatform}, 代號: {gameKey}");
+                            return matchedContent;
+                        }
+                    }
+
+                    // 備援方案：如果指定平台沒找到，退回只用遊戲代號全域搜尋
+                    foreach (var kvp in _datStructuredCache[softlistCacheKey])
+                    {
+                        if (kvp.Key.EndsWith("_" + gameKey.ToLower()))
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[Softlist DAT Debug] 透過備援代號命中快取！代號: {gameKey}");
+                            return kvp.Value;
+                        }
+                    }
+
+                    return string.Empty;
+                }
                 string GetCachedDatContentWithParent(string datPath, string primaryKey, string? parentKey)
                 {
                     if (!string.IsNullOrEmpty(primaryKey))
@@ -5329,6 +5447,39 @@ namespace QuickPlayCSharp.UI
                         var txtBox = new TextBox { Text = c3, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
                         GameImageTabControl.Items.Add(new TabItem { Header = "command", Content = txtBox });
                     }
+                }
+                else 
+                {
+                    string softlistPlatform = selectedGame!.SoftlistPlatform;
+                    string gameKey = lookupKey; // 或 selectedGame.MameName
+
+                    string softlistContent = GetRawSoftlistDatContent(historyPath, gameKey, softlistPlatform);
+
+                    if (!string.IsNullOrEmpty(softlistContent))
+                    {
+                        var txtBox = new TextBox { Text = softlistContent, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12, Padding = new Thickness(5) };
+                        GameImageTabControl.Items.Add(new TabItem { Header = "history", Content = txtBox });
+                    }
+                }
+                // 🌟 把「分頁記憶還原」寫在這裡（確保所有 Tab 都加入完畢後才執行）
+                if (!string.IsNullOrEmpty(selectedTabHeader))
+                {
+                    var targetTab = GameImageTabControl.Items
+                        .Cast<TabItem>()
+                        .FirstOrDefault(t => string.Equals(t.Header?.ToString(), selectedTabHeader, StringComparison.OrdinalIgnoreCase));
+
+                    if (targetTab != null)
+                    {
+                        GameImageTabControl.SelectedItem = targetTab;
+                    }
+                    else if (GameImageTabControl.Items.Count > 0)
+                    {
+                        GameImageTabControl.SelectedIndex = 0;
+                    }
+                }
+                else if (GameImageTabControl.Items.Count > 0)
+                {
+                    GameImageTabControl.SelectedIndex = 0;
                 }
             }
         }
