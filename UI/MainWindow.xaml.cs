@@ -310,6 +310,10 @@ namespace QuickPlayCSharp.UI
                     catch { }
                 }
             }, System.Windows.Threading.DispatcherPriority.Background);
+
+            // 🎯 關鍵：在視窗載入完成、資料就緒的最後一刻，強制套用預設排序並點亮欄位箭頭！
+            ApplyDefaultSort();
+            
             this.Visibility = Visibility.Visible;
             this.Activate();
             loader.Close();
@@ -1038,33 +1042,47 @@ namespace QuickPlayCSharp.UI
 
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                // 1. 找出對應的 DataGridColumn
+                string sortPath = (_activeSortPropertyName == "Emulator") ? "Emulator.EmulatorName" : _activeSortPropertyName;
 
-                if (view != null) // 關鍵保護：確保 view 有實體才執行操作
+                DataGridColumn? targetColumn = null;
+                foreach (var col in RomDataGrid.Columns)
                 {
-                    // 1. 清除舊排序
-                    view.SortDescriptions.Clear();
-
-                    // 2. 決定排序路徑：若是 "Emulator" 欄位，強制改排 "Emulator.EmulatorName" 字串
-                    string sortPath = (_activeSortPropertyName == "Emulator") ? "Emulator.EmulatorName" : _activeSortPropertyName;
-
-                    if (!string.IsNullOrEmpty(sortPath))
+                    if (col.SortMemberPath == sortPath ||
+                        (sortPath == "Emulator.EmulatorName" && col.SortMemberPath == "Emulator"))
                     {
-                        try
+                        targetColumn = col;
+                        break;
+                    }
+                }
+
+                if (targetColumn != null)
+                {
+                    // 2. 清除其他欄位的排序方向
+                    foreach (var col in RomDataGrid.Columns)
+                    {
+                        if (col != targetColumn) col.SortDirection = null;
+                    }
+
+                    // 3. 設定目標欄位的排序方向與屬性，這會「完美觸發」DataGrid 內建的排序與箭頭繪製
+                    targetColumn.SortDirection = _activeSortDirection;
+
+                    // 4. 套用到資料視圖
+                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                    if (view != null)
+                    {
+                        view.SortDescriptions.Clear();
+                        if (!string.IsNullOrEmpty(sortPath))
                         {
-                            // 使用基礎排序，不需要 CustomSort，字串可以直接排序
                             view.SortDescriptions.Add(new System.ComponentModel.SortDescription(sortPath, _activeSortDirection));
                             view.Refresh();
                         }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"排序失敗: {ex.Message}");
-                        }
                     }
-                }
-            }), System.Windows.Threading.DispatcherPriority.Render);
-        }
 
+                    RomDataGrid.UpdateLayout();
+                }
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key == System.Windows.Input.Key.Delete)
