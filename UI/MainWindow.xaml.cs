@@ -4912,77 +4912,44 @@ namespace QuickPlayCSharp.UI
 
             string currentPlatformName = string.Empty;
 
-            DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
-            TreeViewItem? targetItem = null;
-            List<TreeViewItem> parentChain = new List<TreeViewItem>();
-
-            while (curr != null)
+            if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
             {
-                if (curr is TreeViewItem tvi)
+                currentPlatformName = selectedRom.Platform;
+            }
+
+            if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.Items.Count > 0)
+            {
+                if (RomDataGrid.Items[0] is GameRom firstRom && !string.IsNullOrEmpty(firstRom.Platform))
                 {
-                    if (targetItem == null) targetItem = tvi;
-                    parentChain.Add(tvi);
-                }
-                curr = VisualTreeHelper.GetParent(curr);
-            }
-
-            // 🔍【Debug 追蹤】：印出當前點擊的節點與其血緣鏈
-            System.Diagnostics.Debug.WriteLine("--------------------------------------------------");
-            if (targetItem != null)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Platform Debug] 當前點擊節點 Tag: '{targetItem.Tag}'，Header: '{targetItem.Header}'");
-            }
-
-            foreach (var p in parentChain)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Platform Debug Parent] 祖先 Tag: '{p.Tag}'");
-            }
-
-
-
-            if (targetItem?.Tag != null)
-            {
-                string tagStr = targetItem.Tag.ToString()!;
-
-                // 🛑 核心過濾：
-                // 1. 排除第一層（CAT_開頭）、第二層（如 ARCADE_GROUP 等）、以及第三層的中繼群組（如 PLAT_Softlist）
-                bool isIgnoredNode =
-                    tagStr.StartsWith("CAT_") ||
-                    tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
-                    tagStr == "ALL_GAMES" ||
-                    tagStr == "FAVORITES" ||
-                    tagStr == "SERIES" ||
-                    tagStr.StartsWith("SERIES_");
-
-                // 2. 只有當深度足夠（例如 parentChain.Count >= 4，代表確實到了第四層的實體主機），且不是被忽略的節點時才放行！
-                // 如果第四層的總節點數是 4，我們就用 >= 4 或 == 4 來精準鎖定
-                bool isFourthLayerOrBelow = parentChain.Count >= 4;
-
-                if (!isIgnoredNode && isFourthLayerOrBelow && tagStr.StartsWith("PLAT_"))
-                {
-                    currentPlatformName = tagStr.Replace("PLAT_", "");
+                    currentPlatformName = firstRom.Platform;
                 }
             }
 
-            System.Diagnostics.Debug.WriteLine($"[Platform Debug] 最終解析出的 currentPlatformName: '{currentPlatformName}'");
-
-            // 🛑【最終審查】：雙重確認該名稱確實存在於實體平台清單中
-            bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
-                _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
-                                           string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
-
-            System.Diagnostics.Debug.WriteLine($"[Platform Debug] isRealPlatform: {isRealPlatform}");
-            System.Diagnostics.Debug.WriteLine("--------------------------------------------------");
-
-            PlatformImageConfig? platImageCfg = null;
-            if (isRealPlatform)
+            if (string.IsNullOrEmpty(currentPlatformName))
             {
-                platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
-                if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
+                TreeViewItem? targetItem = null;
+                while (curr != null)
                 {
-                    string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
-                    platImageCfg = LoadSinglePlatformConfig(cleanName);
+                    if (curr is TreeViewItem tvi) { targetItem = tvi; break; }
+                    curr = VisualTreeHelper.GetParent(curr);
                 }
+
+                if (targetItem?.Tag != null)
+                {
+                    string tagStr = targetItem.Tag.ToString()!;
+                    if (tagStr.StartsWith("PLAT_"))
+                    {
+                        currentPlatformName = tagStr.Replace("PLAT_", "");
+                    }
+                }
+            }
+
+            PlatformImageConfig? platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+            if (platImageCfg == null && !string.IsNullOrEmpty(currentPlatformName) && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                platImageCfg = LoadSinglePlatformConfig(cleanName);
             }
 
             bool configExists = platImageCfg != null;
@@ -5510,6 +5477,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
             if (string.IsNullOrEmpty(platformName)) return null;
