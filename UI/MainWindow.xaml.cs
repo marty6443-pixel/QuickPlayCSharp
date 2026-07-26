@@ -4912,44 +4912,74 @@ namespace QuickPlayCSharp.UI
 
             string currentPlatformName = string.Empty;
 
+            // 1. 如果右側有選中遊戲，優先用遊戲的平台（這會確保在「我的最愛」或「系列」點擊遊戲時，右側遊戲圖片正常載入）
             if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
             {
                 currentPlatformName = selectedRom.Platform;
             }
 
-            if (string.IsNullOrEmpty(currentPlatformName) && RomDataGrid.Items.Count > 0)
-            {
-                if (RomDataGrid.Items[0] is GameRom firstRom && !string.IsNullOrEmpty(firstRom.Platform))
-                {
-                    currentPlatformName = firstRom.Platform;
-                }
-            }
-
+            // 2. 如果沒有選中遊戲，則從左側 TreeView 抓取
             if (string.IsNullOrEmpty(currentPlatformName))
             {
                 DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
                 TreeViewItem? targetItem = null;
+
+                // 🌟 這裡把血緣鏈的清單宣告回來
+                List<TreeViewItem> parentChain = new List<TreeViewItem>();
+
                 while (curr != null)
                 {
-                    if (curr is TreeViewItem tvi) { targetItem = tvi; break; }
+                    if (curr is TreeViewItem tvi)
+                    {
+                        if (targetItem == null) targetItem = tvi;
+                        parentChain.Add(tvi);
+                    }
                     curr = VisualTreeHelper.GetParent(curr);
                 }
 
                 if (targetItem?.Tag != null)
                 {
                     string tagStr = targetItem.Tag.ToString()!;
-                    if (tagStr.StartsWith("PLAT_"))
+
+                    // 1. 排除絕對不是實體平台的項目
+                    bool isInvalidTag =
+                        tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
+                        tagStr.StartsWith("CAT_") ||
+                        tagStr == "ALL_GAMES" ||
+                        tagStr == "FAVORITES" ||
+                        tagStr == "SERIES" ||
+                        tagStr.StartsWith("SERIES_");
+
+                    // 2. 嚴格計算祖先鏈長度（可根據第四層實際數值調整 3 這個數字）
+                    bool hasValidAncestorCount = (parentChain.Count == 4);
+
+                    if (!isInvalidTag && hasValidAncestorCount && tagStr.StartsWith("PLAT_"))
                     {
                         currentPlatformName = tagStr.Replace("PLAT_", "");
                     }
                 }
             }
+            // 3. 確保這個平台名稱真的存在於實體平台清單中（防止撞名誤判）
+            bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
+                _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
+                                           string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
 
-            PlatformImageConfig? platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
-            if (platImageCfg == null && !string.IsNullOrEmpty(currentPlatformName) && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            PlatformImageConfig? platImageCfg = null;
+            if (isRealPlatform)
             {
-                string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
-                platImageCfg = LoadSinglePlatformConfig(cleanName);
+                platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+                if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                {
+                    string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                    platImageCfg = LoadSinglePlatformConfig(cleanName);
+                }
+            }
+
+            // 🛑【額外保險】：如果當前點擊的左側節點根本不是真實平台（例如點到我的最愛、大分類、群組等），
+            // 我們直接把 platImageCfg 設為 null，這樣就算沒選中遊戲，平台資訊面板也不會秀出任何錯誤的 Logo 跟說明！
+            if (string.IsNullOrEmpty(currentPlatformName) || !isRealPlatform)
+            {
+                platImageCfg = null;
             }
 
             bool configExists = platImageCfg != null;
