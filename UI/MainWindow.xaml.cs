@@ -208,6 +208,7 @@ namespace QuickPlayCSharp.UI
             InitColumnWidthTracking();
 
             var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
+            loader.Owner = this; // 🌟 綁定所有權
             if (!loader.IsVisible) loader.Show();
 
             IProgress<int> progress = new Progress<int>(value => { loader.PbLoading.Value = value; });
