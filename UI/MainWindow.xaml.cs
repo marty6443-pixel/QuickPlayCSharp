@@ -166,7 +166,7 @@ namespace QuickPlayCSharp.UI
             this.DataContext = this;
 
             // 直接從 AboutWindow 讀取統一的版本號來設定標題
-            this.Title = $"Game Power Center - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+            this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
 
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
@@ -4296,7 +4296,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
+                _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
                 _notifyIcon.Visible = true;
 
                 _notifyIcon.DoubleClick += (s, e) =>

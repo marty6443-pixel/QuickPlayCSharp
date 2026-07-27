@@ -12,7 +12,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
 
             // 顯示帶有版號的標題
-            TxtTitleVersion.Text = $"Game Power Center - 復古遊戲管理前端 v{AppVersion}";
+            TxtTitleVersion.Text = $"GamePowerCenter - 復古遊戲管理前端 v{AppVersion}";
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)
