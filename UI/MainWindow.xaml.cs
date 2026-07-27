@@ -1023,6 +1023,14 @@ namespace QuickPlayCSharp.UI
                         else
                         {
                             rom.ForceShowChildIcon = false;
+                            if (rom.IsGroupChild)
+                            {
+                                rom.DisplayMargin = "24,0,0,0"; // 依你的需求調整縮排像素
+                            }
+                            else
+                            {
+                                rom.DisplayMargin = "0";
+                            }
                         }
                     }
 
@@ -3511,7 +3519,8 @@ namespace QuickPlayCSharp.UI
                         Width = 24,
                         Height = 24,
                         Margin = new System.Windows.Thickness(0, 0, 6, 0),
-                        Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/UI/icons/44.ico", UriKind.Absolute))
+                        Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/UI/icons/44.ico", UriKind.Absolute)),
+                        VerticalAlignment = VerticalAlignment.Center
                     };
 
                     // 2. 加上文字（帶有即時更新的數量）
