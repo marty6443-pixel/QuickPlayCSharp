@@ -219,15 +219,21 @@
                                                         <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
                                                             <Setter Property="Source" Value="pack://application:,,,/UI/icons/507.ico"/>
                                                         </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsGroupChild}" Value="True">
+
+                                                        <!-- 🌟【關鍵修改】：只有當「是 Child」且「沒有強制顯示圖示」時，才隱藏；如果在我的最愛/子系列強制顯示，就會直接顯示預設的 613.ico！ -->
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsGroupChild}" Value="True"/>
+                                                                <Condition Binding="{Binding ForceShowChildIcon}" Value="False"/>
+                                                            </MultiDataTrigger.Conditions>
                                                             <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </DataTrigger>
+                                                        </MultiDataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </Image.Style>
                                         </Image>
                                         <TextBlock Text="{Binding RomName}" VerticalAlignment="Center" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
+                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

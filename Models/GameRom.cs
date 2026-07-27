@@ -85,6 +85,8 @@ namespace QuickPlayCSharp.Models
 
         // 📌 配合使用的輔助欄位（用來快取老大的名字，方便子遊戲隨身攜帶）
         public string? ParentGroupName { get; set; } = null;
+        // 🌟 新增這一行：用來控制在「我的最愛」或「子系列」平鋪檢視時強制顯示圖示
+        public bool ForceShowChildIcon { get; set; } = false;
         // 🌟 記錄父系遊戲的 MAME 短代號（供 mameinfo.dat 向上回溯使用）
         // 🌟 記錄 MAME Softlist 的平台短代號（例如 "nes", "gameboy", "snes" 等）
         public string SoftlistPlatform { get; set; } = string.Empty;

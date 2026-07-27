@@ -390,7 +390,7 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
             {
-                int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
+                int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
                 int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
 
                 foreach (var rootItem in PlatformTreeView.Items)
@@ -421,7 +421,7 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.Items.Clear();
 
             // 1. 我的最愛
-            int normalFavoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupChild).Count;
+            int normalFavoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
             var favoriteNode = CreateIconicTreeViewItem($"我的最愛 ({normalFavoriteCount})", "FAVORITE_GAMES", "UI/icons/44.ico");
             PlatformTreeView.Items.Add(favoriteNode);
 
@@ -620,8 +620,7 @@ namespace QuickPlayCSharp.UI
             {
                 int seriesGameCount = _allScannedRoms.Count(r =>
                     !string.IsNullOrEmpty(r.Series) &&
-                    r.Series.Equals(series.SeriesName, StringComparison.OrdinalIgnoreCase) &&
-                    !r.IsGroupChild);
+                    r.Series.Equals(series.SeriesName, StringComparison.OrdinalIgnoreCase));
 
                 string localDiskPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, series.SeriesIcon);
                 string seriesIconPath = File.Exists(localDiskPath) ? new Uri(localDiskPath).AbsoluteUri : "UI/icons/series.ico";
@@ -858,7 +857,6 @@ namespace QuickPlayCSharp.UI
 
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            // 🛡️【讀寫安全撞車防線】：如果此時後端硬碟正在瘋狂存檔，直接物理斬斷，拒絕讀取視圖！
             if (_isSavingToDisk)
             {
                 TxtStatus.Text = "⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！";
@@ -880,9 +878,11 @@ namespace QuickPlayCSharp.UI
                 string statusText = "";
                 var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
 
+                // 🌟 宣告旗標：判斷當前是否為「我的最愛」或「子系列」等平鋪檢視
+                bool isFlatView = tagStr == "FAVORITE_GAMES" || tagStr.StartsWith("SERIES_");
+
                 if (tagStr == "MAIN_SERIES")
                 {
-                    // 🛑【修正】：點擊根節點「經典系列」時，不載入任何遊戲，保持清空！
                     filteredScope = new List<GameRom>();
                     statusText = "當前檢視：經典系列根目錄（請點擊下方展開並選擇具體的子系列）。";
                 }
@@ -891,19 +891,15 @@ namespace QuickPlayCSharp.UI
                     string pureSeriesName = tagStr.Replace("SERIES_", "");
                     filteredScope = _allScannedRoms.FindAll(r =>
                         !string.IsNullOrEmpty(r.Series) &&
-                        r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase) &&
-                        (!r.IsGroupChild || r.IsVisibleOnList));
-
-                    var fullScope = _allScannedRoms.FindAll(r =>
-                        !string.IsNullOrEmpty(r.Series) &&
                         r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase));
 
+                    var fullScope = filteredScope;
                     statusText = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr == "FAVORITE_GAMES")
                 {
-                    filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite && (!r.IsGroupChild || r.IsVisibleOnList));
-                    var fullScope = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    var fullScope = filteredScope;
                     statusText = $"★ 目前已載入「我的最愛」歷史遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                 }
                 else if (tagStr == "ALL_GAMES")
@@ -945,7 +941,6 @@ namespace QuickPlayCSharp.UI
 
                     if (currentPlatform.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
                     {
-                        // 🎯【總 Softlist 容器】
                         var softlistPlatNames = safePlatforms
                             .Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
                             .Select(p => p.PlatformName)
@@ -961,18 +956,15 @@ namespace QuickPlayCSharp.UI
                     {
                         string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
 
-                        // 找出所有屬於這個第三層底下的第四層裝置平台名稱
                         var childDevicePlatforms = safePlatforms
                             .Where(p => (p.PlatformName ?? string.Empty).StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase))
                             .Select(p => p.PlatformName)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                        // 💡 關鍵修復：必須「同時符合」它是帶有 -SL 結尾的節點，或者它的字串確實包含 -SL，才允許進行第三層聯集！
                         bool isActuallySoftlistParent = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
 
                         if (isActuallySoftlistParent && childDevicePlatforms.Count > 0)
                         {
-                            // 🎯【第三層 Softlist 平台】：只有點擊 -SL 結尾的第三層時才聯集第四層
                             childDevicePlatforms.Add(currentPlatform);
 
                             filteredScope = _allScannedRoms.FindAll(rom =>
@@ -983,7 +975,6 @@ namespace QuickPlayCSharp.UI
                         }
                         else
                         {
-                            // 🎯【一般純平台】：絕對是單一精準比對，絕不允許跟任何 Softlist 沾邊
                             filteredScope = _allScannedRoms.FindAll(rom =>
                                 rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
                                 (!rom.IsGroupChild || rom.IsVisibleOnList));
@@ -1022,6 +1013,17 @@ namespace QuickPlayCSharp.UI
                         {
                             rom.IsFileMissing = false;
                         }
+
+                        // 🌟【關鍵邊距控制】
+                        if (isFlatView)
+                        {
+                            rom.ForceShowChildIcon = true;
+                            rom.DisplayMargin = "0";
+                        }
+                        else
+                        {
+                            rom.ForceShowChildIcon = false;
+                        }
                     }
 
                     filteredScope.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
@@ -1033,13 +1035,9 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.ItemsSource = view;
                     TxtStatus.Text = statusText;
 
-                    //if (tagStr == "FAVORITE_GAMES" && RomDataGrid.Items.Count > 0)
-                    //{
-                        RomDataGrid.SelectedItem = null;
-                        RomDataGrid.SelectedIndex = -1;
-                    //}
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
 
-                    // 🎯 只有當「程式正在開機初始化中」時，才允許還原上次選中的遊戲；平時切換平台時絕對不自動選取！
                     if (_isInitializing && !string.IsNullOrEmpty(_focusedRomPath))
                     {
                         var targetRomPath = _focusedRomPath;
@@ -1058,7 +1056,7 @@ namespace QuickPlayCSharp.UI
                             }
                         }), System.Windows.Threading.DispatcherPriority.Loaded);
                     }
-                    // 🎯【新增】當切換平台節點時，因為沒有選中遊戲，立刻更新右側面板顯示平台代表圖與說明
+
                     UpdateRightPanelPreview();
                 }
             }
