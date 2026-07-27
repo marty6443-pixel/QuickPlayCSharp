@@ -1022,7 +1022,7 @@ namespace QuickPlayCSharp.UI
                         }
                         else
                         {
-                            rom.ForceShowChildIcon = false;
+                            rom.ForceShowChildIcon = true;
                             if (rom.IsGroupChild)
                             {
                                 rom.DisplayMargin = "24,0,0,0"; // 依你的需求調整縮排像素
@@ -3352,15 +3352,51 @@ namespace QuickPlayCSharp.UI
                                 if (subSender is MenuItem clickItem && clickItem.Tag != null)
                                 {
                                     string targetSeries = clickItem.Tag.ToString()!;
-                                    TxtStatus.Text = $"📦 正在將【{selectedItems.Count}】款項目加入經典系列【{targetSeries}】...";
 
-                                    foreach (var rom in selectedItems) rom.Series = targetSeries;
+                                    // 🌟【關鍵優化】：收集所有要真正加入該系列的清單（自動濾除或展開 Parent）
+                                    var targetRomsToAssign = new List<GameRom>();
+
+                                    foreach (var item in selectedItems)
+                                    {
+                                        if (item.IsGroupParent)
+                                        {
+                                            // 如果選中含有 Parent，自動將其底下的所有 Child 全部加入系列！
+                                            if (!string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
+                                            {
+                                                foreach (var child in children)
+                                                {
+                                                    if (!targetRomsToAssign.Contains(child))
+                                                        targetRomsToAssign.Add(child);
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            // 一般單機遊戲或獨立 Child 直接加入
+                                            if (!targetRomsToAssign.Contains(item))
+                                                targetRomsToAssign.Add(item);
+                                        }
+                                    }
+
+                                    if (targetRomsToAssign.Count == 0)
+                                    {
+                                        TxtStatus.Text = "⚠️ 沒有可加入經典系列的有效遊戲項目。";
+                                        return;
+                                    }
+
+                                    TxtStatus.Text = $"📦 正在將【{targetRomsToAssign.Count}】款項目加入經典系列【{targetSeries}】...";
+
+                                    // 批次賦予 Series
+                                    foreach (var rom in targetRomsToAssign)
+                                    {
+                                        rom.Series = targetSeries;
+                                    }
 
                                     await SaveRomCacheToDiskAsync();
                                     RefreshListKeepSearchMode();
                                     UpdatePlatformTreeView();
 
-                                    TxtStatus.Text = $"✅ 已將【{selectedItems.Count}】款項目成功加入經典系列：{targetSeries}，並維持當前視野。";
+                                    TxtStatus.Text = $"✅ 已將【{targetRomsToAssign.Count}】款項目成功加入經典系列：{targetSeries}，並維持當前視野。";
                                 }
                             };
                             itemAddToSeries.Items.Add(subItem);
@@ -3487,12 +3523,41 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
 
-            selectedRom.IsFavorite = !selectedRom.IsFavorite;
+            // 🌟【關鍵防線】：如果使用者點到的是 Parent 群組
+            if (selectedRom.IsGroupParent)
+            {
+                // 檢查該群組是否有對應的 Child
+                if (!string.IsNullOrEmpty(selectedRom.GroupId) && _groupMap.TryGetValue(selectedRom.GroupId, out var children) && children != null && children.Count > 0)
+                {
+                    // 決策：以群組內「第一個 Child 的狀態」作為切換依據（全部加入或全部移出）
+                    bool targetFavoriteState = !children[0].IsFavorite;
 
-            if (selectedRom.IsFavorite)
-                TxtStatus.Text = $"⭐ 已將遊戲【{selectedRom.RomName}】加入我的最愛！";
+                    foreach (var child in children)
+                    {
+                        child.IsFavorite = targetFavoriteState;
+                    }
+
+                    if (targetFavoriteState)
+                        TxtStatus.Text = $"⭐ 已將群組【{selectedRom.RomName}】底下的 {children.Count} 款遊戲全部加入我的最愛！";
+                    else
+                        TxtStatus.Text = $"💔 已將群組【{selectedRom.RomName}】底下的遊戲全部移出我的最愛。";
+                }
+                else
+                {
+                    TxtStatus.Text = "⚠️ 此群組沒有可用的子遊戲可加入我的最愛。";
+                    return;
+                }
+            }
             else
-                TxtStatus.Text = $"💔 已將遊戲【{selectedRom.RomName}】移出我的最愛。";
+            {
+                // 一般獨立遊戲或單一 Child 的正常切換
+                selectedRom.IsFavorite = !selectedRom.IsFavorite;
+
+                if (selectedRom.IsFavorite)
+                    TxtStatus.Text = $"⭐ 已將遊戲【{selectedRom.RomName}】加入我的最愛！";
+                else
+                    TxtStatus.Text = $"💔 已將遊戲【{selectedRom.RomName}】移出我的最愛。";
+            }
 
             await SaveRomCacheToDiskAsync();
             RefreshListKeepSearchMode();
@@ -3994,7 +4059,7 @@ namespace QuickPlayCSharp.UI
                 UpdatePlatformTreeView();
                 TxtStatus.Text = $"🎉 成功建立經典系列：{win.SeriesNameResult}";
             }
-            RefreshListKeepSearchMode();
+            //RefreshListKeepSearchMode();
         }
 
         private async void BtnEditSeries_Click(object sender, RoutedEventArgs e)
@@ -4069,7 +4134,7 @@ namespace QuickPlayCSharp.UI
                     PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
                 }
             }
-            RefreshListKeepSearchMode();
+            //RefreshListKeepSearchMode();
         }
 
         private async void MenuRemoveFromSeries_Click(object sender, RoutedEventArgs e)
