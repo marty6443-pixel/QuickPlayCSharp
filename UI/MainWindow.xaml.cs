@@ -289,6 +289,7 @@ namespace QuickPlayCSharp.UI
             {
                 string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
                 string savedPath = string.Empty;
+                string savedMameName = string.Empty; // 🌟 新增變數用來接收 MameName
 
                 try
                 {
@@ -297,6 +298,7 @@ namespace QuickPlayCSharp.UI
                         var lines = File.ReadAllLines(_lastSelectedRomPathFile);
                         if (lines.Length >= 1) savedPath = lines[0].Trim();
                         if (lines.Length >= 2) targetTag = lines[1].Trim();
+                        if (lines.Length >= 3) savedMameName = lines[2].Trim(); // 讀取第三行的 MameName
                     }
                 }
                 catch { }
@@ -321,7 +323,7 @@ namespace QuickPlayCSharp.UI
                     try
                     {
                         await Task.Delay(150);
-                        await FocusAndScrollToRom(savedPath);
+                        await FocusAndScrollToRomSmart(savedMameName, savedPath);
                     }
                     catch { }
                 }
@@ -2555,7 +2557,10 @@ namespace QuickPlayCSharp.UI
                         currentTag = selectedNode.Tag.ToString()!;
                     }
 
-                    string historyContent = $"{selectedRom.RomPath}\n{currentTag}";
+                    // 🌟【升級】同時記錄 RomPath、currentTag、以及 MameName (用來支援 MAME/Softlist 的 Child 精準尋找)
+                    string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
+                    string historyContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
+                    
                     string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
 
                     // 💥 僅作極其輕量的最後選擇記憶寫入，非同步隔離
@@ -2566,7 +2571,72 @@ namespace QuickPlayCSharp.UI
             // 🎯【新增】當遊戲選取改變時，即時觸發右側預覽面板更新（切換為多圖檔分頁）
             UpdateRightPanelPreview();
         }
+        private async Task FocusAndScrollToRomSmart(string targetMameName, string targetRomPath)
+        {
+            if (RomDataGrid.ItemsSource == null) return;
 
+            GameRom? targetRom = null;
+
+            // 1. 第一優先：透過 MameName 尋找
+            if (!string.IsNullOrEmpty(targetMameName))
+            {
+                targetRom = _allScannedRoms.FirstOrDefault(r =>
+                    !string.IsNullOrEmpty(r.MameName) &&
+                    r.MameName.Equals(targetMameName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 2. 第二優先：透過 RomPath 尋找
+            if (targetRom == null && !string.IsNullOrEmpty(targetRomPath))
+            {
+                targetRom = _allScannedRoms.FirstOrDefault(r => r.RomPath == targetRomPath);
+            }
+
+            if (targetRom == null) return;
+
+            // 3. 檢查是否為群組 Child，若是則強制展開 Parent
+            bool needRefresh = false;
+            if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
+            {
+                var parentRom = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId);
+                if (parentRom != null && !parentRom.IsGroupExpanded)
+                {
+                    parentRom.IsGroupExpanded = true;
+                    if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
+                    {
+                        foreach (var child in children)
+                        {
+                            child.IsVisibleOnList = true;
+                        }
+                    }
+                    needRefresh = true;
+                }
+            }
+
+            // 如果有展開群組，必須先刷新清單讓 Child 出現在畫面上
+            if (needRefresh)
+            {
+                RefreshListKeepSearchMode();
+                // 讓出執行緒等待 WPF 畫面刷新完成
+                await Task.Delay(50);
+            }
+
+            // 4. 🎯【流暢度優化】：直接指定選取並強制更新版面配置，避免肉眼看到跳動
+            await Dispatcher.InvokeAsync(() =>
+            {
+                // 先取消可能觸發的重複事件，直接對準目標
+                RomDataGrid.SelectedItem = targetRom;
+
+                // 強制即時更新容器，避免畫面延遲渲染造成先選到第一筆的錯覺
+                RomDataGrid.UpdateLayout();
+
+                RomDataGrid.ScrollIntoView(targetRom);
+
+                if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
+                {
+                    row.Focus();
+                }
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         private async Task FocusAndScrollToRom(string targetRomPath)
         {
             if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
