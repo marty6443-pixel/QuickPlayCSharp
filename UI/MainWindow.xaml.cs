@@ -2616,19 +2616,13 @@ namespace QuickPlayCSharp.UI
             if (needRefresh)
             {
                 RefreshListKeepSearchMode();
-                // 讓出執行緒等待 WPF 畫面刷新完成
                 await Task.Delay(50);
             }
 
-            // 4. 🎯【流暢度優化】：直接指定選取並強制更新版面配置，避免肉眼看到跳動
+            // 4. 🎯 直接精準選取目標 Child，過程中因為預設是空白，所以不會有先選到第一筆的突兀閃爍
             await Dispatcher.InvokeAsync(() =>
             {
-                // 先取消可能觸發的重複事件，直接對準目標
                 RomDataGrid.SelectedItem = targetRom;
-
-                // 強制即時更新容器，避免畫面延遲渲染造成先選到第一筆的錯覺
-                RomDataGrid.UpdateLayout();
-
                 RomDataGrid.ScrollIntoView(targetRom);
 
                 if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
@@ -4517,28 +4511,34 @@ namespace QuickPlayCSharp.UI
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 3. 恢復選取 (關鍵修改：確保 Grid 有內容後立刻執行)
+            // 3. 恢復選取 (🌟【修正】：絕對不預設選第一行，找不到就保持空白)
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (RomDataGrid.Items.Count > 0)
+                if (RomDataGrid.Items.Count > 0 && !string.IsNullOrEmpty(savedRomPath))
                 {
                     GameRom? targetRom = null;
 
-                    // 如果有記錄到路徑，嘗試找回來
-                    if (!string.IsNullOrEmpty(savedRomPath))
-                    {
-                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
-                    }
+                    // 僅嘗試找回原本記錄的路徑
+                    targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
 
-                    // 如果沒找到，或沒記錄，預設選第一行
-                    if (targetRom == null)
-                        targetRom = RomDataGrid.Items[0] as GameRom;
-
+                    // 🌟 移除原本的 if (targetRom == null) targetRom = RomDataGrid.Items[0] 備份邏輯！
                     if (targetRom != null)
                     {
                         RomDataGrid.SelectedItem = targetRom;
                         RomDataGrid.ScrollIntoView(targetRom);
                     }
+                    else
+                    {
+                        // 找不到對應項目時，乾淨俐落保持不選
+                        RomDataGrid.SelectedItem = null;
+                        RomDataGrid.SelectedIndex = -1;
+                    }
+                }
+                else
+                {
+                    // 沒有記錄路徑時，保持空白
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
                 }
             }), System.Windows.Threading.DispatcherPriority.Loaded);
 
