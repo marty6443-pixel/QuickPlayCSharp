@@ -1357,7 +1357,7 @@ namespace QuickPlayCSharp.UI
                     _writeLock.Release(); // 🔓 閘門開啟
                 }
             }
-            RefreshListKeepSearchMode();
+            //RefreshListKeepSearchMode();
         }
         // ====================================================================
         // 💾【模組加固點 2】：新增平台與路徑存檔
@@ -1563,7 +1563,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            RefreshListKeepSearchMode();
+            //RefreshListKeepSearchMode();
         }
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
@@ -2346,7 +2346,7 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.IsEnabled = false;
                 TxtStatus.Text = "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
 
-                RefreshListKeepSearchMode();
+                //RefreshListKeepSearchMode();
             }
             else
             {
@@ -2386,8 +2386,7 @@ namespace QuickPlayCSharp.UI
                 ApplyDefaultSort();
 
                 // 強制刷新並對焦
-                RefreshListKeepSearchMode();
-                await RestoreFocusAfterRefresh();
+                //RefreshListKeepSearchMode();
 
                 TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
@@ -2490,8 +2489,6 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 RefreshListKeepSearchMode();
-
-                await RestoreFocusAfterRefresh();
 
                 var _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -4497,47 +4494,76 @@ namespace QuickPlayCSharp.UI
         {
             if (RomDataGrid == null) return;
 
-            // 1. 記憶當前選取的 ROM 路徑
-            string? savedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
+            // 1. 同時記憶當前選取的 RomPath 與 MameName (完美支援一般平台與 MAME/Softlist Child)
+            string? savedRomPath = null;
+            string? savedMameName = null;
+            if (RomDataGrid.SelectedItem is GameRom currentSelectedRom)
+            {
+                savedRomPath = currentSelectedRom.RomPath;
+                savedMameName = currentSelectedRom.MameName;
+            }
 
             // 2. 執行資料篩選/更新
             if (_isSearching)
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
             else
             {
-                // 確保選取節點後的資料更新
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
             }
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 3. 恢復選取 (🌟【修正】：絕對不預設選第一行，找不到就保持空白)
+            // 3. 恢復選取：雙保險機制 (優先透過 RomPath，其次透過 MameName 尋找)
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (RomDataGrid.Items.Count > 0 && !string.IsNullOrEmpty(savedRomPath))
+                if (RomDataGrid.Items.Count > 0 && (!string.IsNullOrEmpty(savedRomPath) || !string.IsNullOrEmpty(savedMameName)))
                 {
                     GameRom? targetRom = null;
 
-                    // 僅嘗試找回原本記錄的路徑
-                    targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
+                    // 如果用 RomPath 找不到（例如 MAME 關聯變動），改用獨一無二的 MameName 尋找
+                    if (!string.IsNullOrEmpty(savedMameName))
+                    {
+                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r =>
+                            !string.IsNullOrEmpty(r.MameName) &&
+                            r.MameName.Equals(savedMameName, StringComparison.OrdinalIgnoreCase));
+                    }
+                    
+                    // 優先嘗試用 RomPath 尋找
+                    if (targetRom == null && !string.IsNullOrEmpty(savedRomPath))
+                    {
+                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
+                    }
 
-                    // 🌟 移除原本的 if (targetRom == null) targetRom = RomDataGrid.Items[0] 備份邏輯！
                     if (targetRom != null)
                     {
+                        // 🌟 如果它是隱藏在未展開群組裡的 Child，這裡順便幫忙把 Parent 展開，確保能順利點選
+                        if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
+                        {
+                            var parentRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId);
+                            if (parentRom != null && !parentRom.IsGroupExpanded)
+                            {
+                                parentRom.IsGroupExpanded = true;
+                                if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
+                                {
+                                    foreach (var child in children) child.IsVisibleOnList = true;
+                                }
+                                // 若有展開群組，再次刷新清單呈現
+                                FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
+                            }
+                        }
+
                         RomDataGrid.SelectedItem = targetRom;
                         RomDataGrid.ScrollIntoView(targetRom);
                     }
                     else
                     {
-                        // 找不到對應項目時，乾淨俐落保持不選
                         RomDataGrid.SelectedItem = null;
                         RomDataGrid.SelectedIndex = -1;
                     }
                 }
                 else
                 {
-                    // 沒有記錄路徑時，保持空白
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.SelectedIndex = -1;
                 }
@@ -4742,25 +4768,6 @@ namespace QuickPlayCSharp.UI
 
             // 2. 執行全選，這會無視中間的空格或符號
             TxtSearchKey.SelectAll();
-        }
-        private async Task RestoreFocusAfterRefresh()
-        {
-            if (string.IsNullOrEmpty(_focusedRomPath)) return;
-
-            // 給予 UI 一點點時間完成重繪
-            await Dispatcher.BeginInvoke(new Action(() =>
-            {
-                var targetRom = _allScannedRoms.FirstOrDefault(r => r.RomPath == _focusedRomPath);
-                if (targetRom != null)
-                {
-                    RomDataGrid.SelectedItem = targetRom;
-                    RomDataGrid.ScrollIntoView(targetRom);
-
-                    // 強制讓該列取得焦點
-                    var row = RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) as System.Windows.Controls.DataGridRow;
-                    row?.Focus();
-                }
-            }), System.Windows.Threading.DispatcherPriority.Background);
         }
         protected override void OnSourceInitialized(EventArgs e)
         {
