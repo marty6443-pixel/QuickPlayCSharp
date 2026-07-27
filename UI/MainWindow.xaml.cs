@@ -3498,7 +3498,34 @@ namespace QuickPlayCSharp.UI
             {
                 if (item is TreeViewItem node && node.Tag?.ToString() == "FAVORITE_GAMES")
                 {
-                    node.Header = $"⭐ 我的最愛 ({favCount})";
+                    // 🌟 用 StackPanel 重新包裝圖示與文字，確保圖示永遠都在！
+                    var stackPanel = new System.Windows.Controls.StackPanel
+                    {
+                        Orientation = System.Windows.Controls.Orientation.Horizontal,
+                        VerticalAlignment = System.Windows.VerticalAlignment.Center
+                    };
+
+                    // 1. 加上原本的星星圖示 (44.ico)
+                    var icon = new System.Windows.Controls.Image
+                    {
+                        Width = 24,
+                        Height = 24,
+                        Margin = new System.Windows.Thickness(0, 0, 6, 0),
+                        Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/UI/icons/44.ico", UriKind.Absolute))
+                    };
+
+                    // 2. 加上文字（帶有即時更新的數量）
+                    var textBlock = new System.Windows.Controls.TextBlock
+                    {
+                        Text = $"我的最愛 ({favCount})",
+                        VerticalAlignment = System.Windows.VerticalAlignment.Center
+                    };
+
+                    stackPanel.Children.Add(icon);
+                    stackPanel.Children.Add(textBlock);
+
+                    // 指定回 Header
+                    node.Header = stackPanel;
                     break;
                 }
             }
