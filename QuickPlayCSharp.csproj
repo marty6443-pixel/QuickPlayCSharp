@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>UI\icons\QuickPlayCSharp.ico</ApplicationIcon>
+    <AssemblyName>GamePowerCenter</AssemblyName>
   </PropertyGroup>
   <!-- 🌟【重磅加入這段防線】：強制沒收 WinForms 的全域全自動 using 污染！ -->
   <ItemGroup>
