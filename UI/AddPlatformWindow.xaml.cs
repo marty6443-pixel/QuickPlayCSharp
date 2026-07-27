@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using static QuickPlayCSharp.UI.MainWindow;
 
 namespace QuickPlayCSharp.UI
@@ -105,7 +106,7 @@ namespace QuickPlayCSharp.UI
                 string platName = existingConfig.PlatformName ?? string.Empty;
                 bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
                 bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                                       platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+                                        platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
 
                 if (isDeviceTarget)
                 {
@@ -207,8 +208,20 @@ namespace QuickPlayCSharp.UI
                     this.Title = "修改自訂平台配置";
                     TxtPlatformName.Text = existingConfig.PlatformName;
                     TxtPlatformName.IsReadOnly = true;
-                    TxtDirectories.Text = string.Join(";", existingConfig.ScanDirectories);
-                    TxtExtensions.Text = string.Join(";", existingConfig.AllowedExtensions);
+
+                    // 📂 載入掃描資料夾到 ListBox
+                    LstScanFolders.Items.Clear();
+                    if (existingConfig.ScanDirectories != null)
+                    {
+                        foreach (var dir in existingConfig.ScanDirectories) LstScanFolders.Items.Add(dir);
+                    }
+
+                    // 📄 載入允許副檔名到 ListBox
+                    LstAllowedExtensions.Items.Clear();
+                    if (existingConfig.AllowedExtensions != null)
+                    {
+                        foreach (var ext in existingConfig.AllowedExtensions) LstAllowedExtensions.Items.Add(ext);
+                    }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
@@ -318,6 +331,98 @@ namespace QuickPlayCSharp.UI
 
             UpdateIconPreview();
         }
+
+        // 📂 【一般平台】掃描資料夾新增按鈕事件（連接 Windows 檔案總管選取資料夾）
+        private void BtnAddFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "選擇遊戲 ROM 掃描資料夾"
+            };
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                string selectedPath = dialog.SelectedPath;
+                var items = LstScanFolders.Items.Cast<string>().ToList();
+                if (!items.Contains(selectedPath, StringComparer.OrdinalIgnoreCase))
+                {
+                    LstScanFolders.Items.Add(selectedPath);
+                }
+            }
+        }
+
+        // 📂 【一般平台】掃描資料夾刪除按鈕事件
+        private void BtnRemoveFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstScanFolders.SelectedItem != null)
+            {
+                LstScanFolders.Items.Remove(LstScanFolders.SelectedItem);
+            }
+            else
+            {
+                MessageBox.Show("請先在列表中點選要刪除的資料夾！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        // 📄 【一般平台】允許副檔名新增按鈕事件（彈出小視窗填值）
+        private void BtnAddExt_Click(object sender, RoutedEventArgs e)
+        {
+            Window inputWin = new Window
+            {
+                Title = "新增副檔名",
+                Width = 280,
+                Height = 140,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this
+            };
+
+            StackPanel panel = new StackPanel { Margin = new Thickness(15) };
+            panel.Children.Add(new TextBlock { Text = "請輸入副檔名 (例如: .nes 或 noext):", Margin = new Thickness(0, 0, 0, 5) });
+
+            TextBox txtInput = new TextBox { Height = 26, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) };
+            panel.Children.Add(txtInput);
+
+            Button btnOk = new Button { Content = "確定", Width = 80, Height = 26, HorizontalAlignment = HorizontalAlignment.Right };
+            btnOk.Click += (s, args) => {
+                if (!string.IsNullOrWhiteSpace(txtInput.Text))
+                {
+                    string ext = txtInput.Text.Trim().ToLower();
+                    if (!ext.StartsWith(".") && !ext.Equals("noext", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ext = "." + ext;
+                    }
+
+                    var items = LstAllowedExtensions.Items.Cast<string>().ToList();
+                    if (!items.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                    {
+                        LstAllowedExtensions.Items.Add(ext);
+                    }
+                }
+                inputWin.Close();
+            };
+            panel.Children.Add(btnOk);
+            inputWin.Content = panel;
+
+            inputWin.Loaded += (s, args) => txtInput.Focus();
+            txtInput.KeyDown += (s, args) => { if (args.Key == Key.Enter) btnOk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
+
+            inputWin.ShowDialog();
+        }
+
+        // 📄 【一般平台】允許副檔名刪除按鈕事件
+        private void BtnRemoveExt_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstAllowedExtensions.SelectedItem != null)
+            {
+                LstAllowedExtensions.Items.Remove(LstAllowedExtensions.SelectedItem);
+            }
+            else
+            {
+                MessageBox.Show("請先在列表中點選要刪除的副檔名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             // 判斷哪個分頁被選中
@@ -335,19 +440,21 @@ namespace QuickPlayCSharp.UI
                 // 🎯 核心傳出：傳出選中的「純檔名」
                 SelectedPlatformIcon = CboPlatformIcon.SelectedItem?.ToString() ?? "series.ico";
 
-                ParsedDirectories = TxtDirectories.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
-                                                      .Select(d => d.Trim())
-                                                      .Where(d => Directory.Exists(d))
-                                                      .ToList();
+                // 從 ListBox 讀取資料夾
+                ParsedDirectories = LstScanFolders.Items.Cast<string>()
+                                                    .Select(d => d.Trim())
+                                                    .Where(d => Directory.Exists(d))
+                                                    .ToList();
 
-                ParsedExtensions = TxtExtensions.Text.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries)
+                // 從 ListBox 讀取副檔名
+                ParsedExtensions = LstAllowedExtensions.Items.Cast<string>()
                                                      .Select(ext => ext.Trim().ToLower())
-                                                     .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                                                     .Select(ext => ext.StartsWith(".") || ext.Equals("noext", StringComparison.OrdinalIgnoreCase) ? ext : "." + ext)
                                                      .ToList();
 
                 if (ParsedDirectories.Count == 0)
                 {
-                    MessageBox.Show("請至少輸入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("請至少加入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
             }
@@ -408,11 +515,10 @@ namespace QuickPlayCSharp.UI
                 DeviceXmlPath = xmlPath;
                 SelectedPlatformIcon = CboPlatformIcon_Device.SelectedItem?.ToString() ?? "series.ico";
 
-                // 直接共用共用屬性接收 ROM 與 CHD 資料
                 RomDirectories = TxtDeviceRomDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
-                                                      .Select(d => d.Trim())
-                                                      .Where(d => Directory.Exists(d))
-                                                      .ToList();
+                                                     .Select(d => d.Trim())
+                                                     .Where(d => Directory.Exists(d))
+                                                     .ToList();
                 RomExtensions = new List<string> { ".zip" };
 
                 ChdDirectories = TxtDeviceChdDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
@@ -462,15 +568,12 @@ namespace QuickPlayCSharp.UI
             {
                 if (ImgIconPreview_Arcade == null || CboPlatformIcon_Arcade == null) return;
 
-                // 這裡不需要判斷 Arcade/Softlist，只需要讀取 ComboBox 選項
                 string selectedIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
-
-                // 如果是 Arcade 給 Mame.ico，Softlist 給 mess.ico
                 string defaultIcon = (CboArcadeType.Text == "Arcade") ? "Mame.ico" : "mess.ico";
 
                 UpdateImageSource(ImgIconPreview_Arcade, selectedIcon, defaultIcon);
             }
-            else if (currentIndex == 2) // 🎯 Softlist 分頁的預覽圖示更新 (預設為 series.ico)
+            else if (currentIndex == 2) // 🎯 Softlist 分頁的預覽圖示更新
             {
                 if (ImgIconPreview_Softlist == null || CboPlatformIcon_Softlist == null) return;
 
@@ -478,12 +581,11 @@ namespace QuickPlayCSharp.UI
                 UpdateImageSource(ImgIconPreview_Softlist, selectedIcon, "series.ico");
             }
         }
-        // 建立一個共用的輔助方法，減少重複程式碼
+
         private void UpdateImageSource(System.Windows.Controls.Image targetImage, string? fileName, string defaultIcon)
         {
             try
             {
-                // 確保 icons 資料夾在執行檔目錄下
                 string iconsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons");
 
                 string localPath = string.IsNullOrEmpty(fileName)
@@ -492,7 +594,6 @@ namespace QuickPlayCSharp.UI
 
                 if (File.Exists(localPath))
                 {
-                    // 使用 BitmapCacheOption.OnLoad 避免檔案被鎖定
                     var bitmap = new System.Windows.Media.Imaging.BitmapImage();
                     bitmap.BeginInit();
                     bitmap.UriSource = new Uri(localPath);
@@ -506,6 +607,7 @@ namespace QuickPlayCSharp.UI
                 System.Diagnostics.Debug.WriteLine("無法載入圖示: " + ex.Message);
             }
         }
+
         private void CboArcadeType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CboPlatformIcon_Arcade == null) return;
@@ -513,34 +615,29 @@ namespace QuickPlayCSharp.UI
             string selected = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Arcade";
             string targetIcon = (selected == "Arcade") ? "Mame.ico" : "Mess.ico";
 
-            // 1. 確保圖示列表內確實有我們想要的檔案名稱
-            // 有時候 Items 裡面存的是物件而非單純字串，這裡確保用 ToString() 比對
             var match = CboPlatformIcon_Arcade.Items.Cast<object>()
-                        .FirstOrDefault(item => item.ToString() == targetIcon);
+                                                .FirstOrDefault(item => item.ToString() == targetIcon);
 
             if (match != null)
             {
-                // 2. 找到正確的項目後再設定
                 CboPlatformIcon_Arcade.SelectedItem = match;
             }
             else
             {
-                // 3. 如果找不到，Log 出來檢查列表內容
-                System.Diagnostics.Debug.WriteLine($"找不到圖示: {targetIcon}");
                 CboPlatformIcon_Arcade.SelectedIndex = 0;
             }
 
             UpdateIconPreview();
         }
+
         private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // 確保只在分頁切換時執行，並觸發更新
             if (e.Source is System.Windows.Controls.TabControl)
             {
                 UpdateIconPreview();
             }
         }
-        // 🌟 1. 第四頁專屬圖示變更與預覽事件
+
         private void CboPlatformIcon_Device_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CboPlatformIcon_Device.SelectedItem is string selectedIcon)
@@ -561,13 +658,12 @@ namespace QuickPlayCSharp.UI
                     }
                     catch
                     {
-                        // 圖片載入失敗時的防呆處理
+                        // 忽略載入錯誤
                     }
                 }
             }
         }
 
-        // 🌟 瀏覽 XML 檔案按鈕事件：選取檔案後自動將「檔名（不含 .xml）」填入裝置名稱文字框，並設為唯讀
         private void BtnBrowseDeviceXml_Click(object sender, RoutedEventArgs e)
         {
             var openFileDialog = new Microsoft.Win32.OpenFileDialog
@@ -578,12 +674,63 @@ namespace QuickPlayCSharp.UI
 
             if (openFileDialog.ShowDialog() == true)
             {
-                // 1. 填入完整的 XML 檔案路徑到第三欄
                 TxtDeviceXmlDir.Text = openFileDialog.FileName;
-
-                // 2. 自動取得不含副檔名的檔名作為裝置名稱
                 string fileNameWithoutExt = Path.GetFileNameWithoutExtension(openFileDialog.FileName);
                 TxtDeviceName.Text = fileNameWithoutExt;
+            }
+        }
+        // 🕹️ 大型電玩 ROM 資料夾瀏覽按鈕事件
+        private void BtnBrowseRomDir_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "選擇大型電玩 ROM 資料夾"
+            };
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                TxtRomDir.Text = dialog.SelectedPath;
+            }
+        }
+
+        // 🕹️ 大型電玩 CHD 資料夾瀏覽按鈕事件
+        private void BtnBrowseChdDir_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "選擇大型電玩 CHD 資料夾"
+            };
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                TxtChdDir.Text = dialog.SelectedPath;
+            }
+        }
+        // 🌟 第四頁裝置平台 ROM 資料夾瀏覽按鈕事件
+        private void BtnBrowseDeviceRomDir_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "選擇裝置平台 ROM 資料夾"
+            };
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                TxtDeviceRomDir.Text = dialog.SelectedPath;
+            }
+        }
+
+        // 🌟 第四頁裝置平台 CHD 資料夾瀏覽按鈕事件
+        private void BtnBrowseDeviceChdDir_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "選擇裝置平台 CHD 資料夾"
+            };
+
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                TxtDeviceChdDir.Text = dialog.SelectedPath;
             }
         }
     }
