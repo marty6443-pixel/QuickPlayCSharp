@@ -342,6 +342,21 @@
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
 
+                        <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" 
+                        Header="執行模擬器" 
+                        SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
+                        DisplayMemberPath="EmulatorName" 
+                        SortMemberPath="Emulator.EmulatorName" 
+                        Width="140">
+                            <DataGridComboBoxColumn.EditingElementStyle>
+                                <Style TargetType="ComboBox">
+                                    <Setter Property="IsEditable" Value="False"/>
+                                    <Setter Property="IsDropDownOpen" Value="True"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </DataGridComboBoxColumn.EditingElementStyle>
+                        </DataGridComboBoxColumn>
+
                         <DataGridTextColumn Header="專屬參數" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
 
                         <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="IsCompleted" CanUserResize="True">

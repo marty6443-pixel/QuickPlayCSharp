@@ -1089,6 +1089,28 @@ namespace QuickPlayCSharp.UI
 
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = view;
+
+                    // 🌟【新增這裡】：根據當前選中的平台動態指定模擬器下拉清單來源
+                    if (tagStr.StartsWith("PLAT_"))
+                    {
+                        string currentPlatformName = tagStr.Replace("PLAT_", "");
+                        var targetPlatConfig = _customPlatforms?.FirstOrDefault(p => p?.PlatformName != null && p.PlatformName.Equals(currentPlatformName, StringComparison.OrdinalIgnoreCase));
+
+                        if (targetPlatConfig != null && RomEmulatorComboBoxColumn != null)
+                        {
+                            RomEmulatorComboBoxColumn.ItemsSource = targetPlatConfig.Emulators;
+                        }
+                    }
+                    else if (RomEmulatorComboBoxColumn != null && _customPlatforms != null)
+                    {
+                        // 💡 加上完整安全的條件過濾與強制轉型，徹底消除 CS8602 警告
+                        RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms
+                            .Where(p => p != null && p.Emulators != null)
+                            .SelectMany(p => p.Emulators!)
+                            .Distinct()
+                            .ToList();
+                    }
+
                     TxtStatus.Text = statusText;
 
                     RomDataGrid.SelectedItem = null;
