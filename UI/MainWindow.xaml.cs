@@ -3,14 +3,19 @@ using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 Config
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics; // 確保 Process 可以使用
 using System.IO;
 using System.IO.Compression; // 記得在檔案上方引入此命名空間
 using System.Linq; // 補上 LINQ 支援
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices; // 必須在檔案最上方引用
 using System.Runtime.Intrinsics.Arm;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Xml;
 using System.Security.Policy;
+using System.Text;
 using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
 using System.Threading.Tasks;
 using System.Windows;
@@ -20,7 +25,6 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Xml;
 using System.Xml.Linq;
-using System.ComponentModel;
 
 namespace QuickPlayCSharp.UI
 {
@@ -2218,14 +2222,14 @@ namespace QuickPlayCSharp.UI
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
                 string tempPath = cachePath + ".tmp";
 
-                // 🎯 只要看 IsNameExchanged 旗標來決定是否在寫入時互換
+                // 1. 為了寫入硬碟，暫時將已交換的項目對調
                 foreach (var rom in _allScannedRoms)
                 {
                     if (rom.IsNameExchanged)
                     {
-                            string temp = rom.RomName;
-                            rom.RomName = rom.AlternativeName;
-                            rom.AlternativeName = temp;
+                        string temp = rom.RomName;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
                     }
                 }
 
@@ -2238,6 +2242,17 @@ namespace QuickPlayCSharp.UI
                     File.Replace(tempPath, cachePath, null);
                 else
                     File.Move(tempPath, cachePath);
+
+                // 2. 🌟【關鍵修正】檔案寫完後，把記憶體裡的項目再對調回來，保持記憶體狀態正確！
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsNameExchanged)
+                    {
+                        string temp = rom.RomName;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
+                    }
+                }
 
                 TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
@@ -6087,62 +6102,161 @@ namespace QuickPlayCSharp.UI
         private void BtnGameNameSettings_Click(object sender, RoutedEventArgs e)
         {
             var settingsWindow = new QuickPlayCSharp.UI.GameNameSettingsWindow();
-            settingsWindow.Owner = this;
-            settingsWindow.ShowDialog();
+            settingsWindow.Owner = this; // 設定主視窗為其擁有者
 
-            // 🌟 當設定視窗關閉後，立刻重新讀取最新設定到全域快取中，確保參數即時生效
-            LoadCachedGameAISettings();
+            // 記錄修改前的設定狀態
+            string oldRenameAction = _cachedGameAISettings?.RenameAction ?? "";
+            string oldTargetLang = _cachedGameAISettings?.TargetLanguage ?? "";
+
+            if (settingsWindow.ShowDialog() == true)
+            {
+                // 1. 重新載入最新設定到全域快取
+                LoadCachedGameAISettings();
+
+                if (_cachedGameAISettings != null)
+                {
+                    string newRenameAction = _cachedGameAISettings.RenameAction;
+                    string newTargetLang = _cachedGameAISettings.TargetLanguage;
+
+                    // 2. 檢查設定是否有變更
+                    if (oldRenameAction != newRenameAction || oldTargetLang != newTargetLang)
+                    {
+                        TxtStatus.Text = "🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...";
+
+                        // 3. 立即在記憶體中的 _allScannedRoms 動態套用互換邏輯（不影響硬碟 json）
+                        foreach (var rom in _allScannedRoms)
+                        {
+                            bool hasLangDiff = !string.IsNullOrWhiteSpace(rom.Language) &&
+                                               !string.Equals(rom.Language, newTargetLang, StringComparison.OrdinalIgnoreCase) &&
+                                               !string.IsNullOrWhiteSpace(rom.AlternativeName);
+
+                            if (newRenameAction == "ChangeToLangName" && hasLangDiff)
+                            {
+                                // 如果要求互換且符合條件，但目前還沒換過 -> 互換
+                                if (!rom.IsNameExchanged)
+                                {
+                                    string temp = rom.RomName;
+                                    rom.RomName = rom.AlternativeName;
+                                    rom.AlternativeName = temp;
+                                    rom.IsNameExchanged = true;
+                                }
+                            }
+                            else
+                            {
+                                // 如果改回維持原名，但之前被互換過 -> 換回來
+                                if (rom.IsNameExchanged)
+                                {
+                                    string temp = rom.RomName;
+                                    rom.RomName = rom.AlternativeName;
+                                    rom.AlternativeName = temp;
+                                    rom.IsNameExchanged = false;
+                                }
+                            }
+                        }
+                    }
+                }
+                RefreshListKeepSearchMode();
+                TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+
+            }
         }
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
             if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
 
-            // 1. 直接檢查全域快取設定
+            // 1. 檢查全域 AI 設定是否存在
             if (_cachedGameAISettings == null)
             {
                 MessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先至上方選單進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            string gameLanguage = selectedRom.Language;
-            string currentNameLang = _cachedGameAISettings.TargetLanguage; // 直接從全域變數拿
+            // 2. 取得遊戲本身的語言與目標語言設定
+            string gameLanguage = selectedRom.Language ?? string.Empty;
+            string targetNameLang = _cachedGameAISettings.TargetLanguage;
 
-            // 2. 如果語言相同，跳出警告並退出
-            if (string.Equals(gameLanguage, currentNameLang, StringComparison.OrdinalIgnoreCase))
+            // 3. 檢查語言是否一致
+            if (string.Equals(gameLanguage, targetNameLang, StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show($"目前遊戲語言 ({gameLanguage}) 與名稱語言 ({currentNameLang}) 相同，不需要搜尋別名/譯名！",
+                MessageBox.Show($"此遊戲的語言本身就是 【{targetNameLang}】，與您設定的目標顯示語言一致，不需要搜尋別名/譯名！",
                                 "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            // 3. 語言不同，準備交由 AI 搜尋
-            TxtStatus.Text = $"🔍 正在透過 AI 搜尋遊戲【{selectedRom.RomName}】在 {currentNameLang} 下的譯名/別名...";
+            // 💡 確保無論是否交換過，都能精準抓到「真正的原始遊戲名稱」來查詢
+            string originalName = selectedRom.IsNameExchanged ? selectedRom.AlternativeName : selectedRom.RomName;
 
-            // 接下來你可以直接使用 _cachedGameAISettings 裡的服務選擇與解密後的金鑰來呼叫 AI！
-            // 例如：_cachedGameAISettings.SelectedService 與對應的金鑰...
+            TxtStatus.Text = $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名/別名...";
 
-            string aiResultName = "AI搜尋回來的譯名";
+            // 4. 組合 Prompt (使用真正的原始名稱)
+            string prompt = $"請提供復古遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
 
-            if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+            // 5. 呼叫 AI 服務取得結果
+            string aiResultName = await CallAIServiceAsync(prompt);
+
+            // 🛡️ 過濾多餘換行
+            if (!string.IsNullOrEmpty(aiResultName))
             {
-                // 如果設定是「改成遊戲語言名稱」，我們就把原本的名稱存到 AlternativeName，並把 AI 結果設為主 RomName
-                selectedRom.AlternativeName = selectedRom.RomName;
+                var lines = aiResultName.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                if (lines.Length > 0)
+                {
+                    aiResultName = lines[lines.Length - 1].Trim();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(aiResultName))
+            {
+                TxtStatus.Text = "❌ AI 搜尋失敗或未傳回有效結果。";
+                return;
+            }
+            // 6. 根據設定決定命名行為與交換狀態
+            if (_cachedGameAISettings.RenameAction == "ChangeToLangName")
+            {
+                // 💡 倒過來賦值：讓 AI 查到的新譯名進入主欄位 RomName，原名進入備用欄位 AlternativeName
                 selectedRom.RomName = aiResultName;
+                selectedRom.AlternativeName = originalName;
                 selectedRom.IsNameExchanged = true;
             }
             else
             {
-                // 預設「維持現在遊戲名稱」，只把 AI 結果填入 AlternativeName
+                // 不交換時：主欄位維持原名，備用欄位放 AI 譯名
+                selectedRom.RomName = originalName;
                 selectedRom.AlternativeName = aiResultName;
                 selectedRom.IsNameExchanged = false;
             }
 
-            // 寫回硬碟快取
+            // 💡 同步更新總清單 `_allScannedRoms` 裡面的對應項目
+            var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == selectedRom.RomPath);
+            if (targetInAll != null)
+            {
+                targetInAll.RomName = selectedRom.RomName;
+                targetInAll.AlternativeName = selectedRom.AlternativeName;
+                targetInAll.IsNameExchanged = selectedRom.IsNameExchanged;
+            }
+            // 7. 寫回硬碟快取並重刷畫面
             await SaveRomCacheToDiskAsync();
+            // ==========================================
+            // 🔍【DEBUG 狀態彈出檢查】
+            // ==========================================
+            string debugMsg = $"[SelectedRom 狀態]\n" +
+                              $"RomName: {selectedRom.RomName}\n" +
+                              $"AlternativeName: {selectedRom.AlternativeName}\n" +
+                              $"IsNameExchanged: {selectedRom.IsNameExchanged}\n\n" +
+                              $"[_allScannedRoms 內的對應項目狀態]\n" +
+                              (targetInAll != null ?
+                                  $"RomName: {targetInAll.RomName}\n" +
+                                  $"AlternativeName: {targetInAll.AlternativeName}\n" +
+                                  $"IsNameExchanged: {targetInAll.IsNameExchanged}" :
+                                  "❌ 找不到對應項目！");
+
+            MessageBox.Show(debugMsg, "重新整理前的狀態診斷", MessageBoxButton.OK, MessageBoxImage.Information);
+            // ==========================================
+
             RefreshListKeepSearchMode();
 
-        }        // 輔助方法：讀取並快取設定
+            TxtStatus.Text = $"✅ 成功取得遊戲譯名【{aiResultName}】並同步更新！";
+        }
         private void LoadCachedGameAISettings()
         {
             if (File.Exists(_aiConfigPath))
@@ -6157,6 +6271,192 @@ namespace QuickPlayCSharp.UI
                     _cachedGameAISettings = null;
                 }
             }
+        }
+        // ==========================================
+        // 🎯 中央 AI 分派與呼叫核心
+        // ==========================================
+        private async Task<string> CallAIServiceAsync(string promptText)
+        {
+            if (_cachedGameAISettings == null) return string.Empty;
+
+            string service = _cachedGameAISettings.SelectedService;
+
+            // 根據設定選擇對應的模組
+            if (service.Equals("Gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                return await CallGeminiAsync(promptText, _cachedGameAISettings.GeminiKey);
+            }
+            else if (service.Equals("Groq", StringComparison.OrdinalIgnoreCase))
+            {
+                return await CallGroqAsync(promptText, _cachedGameAISettings.GroqKey);
+            }
+            else if (service.Equals("OpenRouter", StringComparison.OrdinalIgnoreCase))
+            {
+                return await CallOpenRouterAsync(promptText, _cachedGameAISettings.OpenRouterKey);
+            }
+
+            return string.Empty;
+        }
+
+        // ==========================================
+        // 🧩 模組 1：Gemini 呼叫核心
+        // ==========================================
+        private async Task<string> CallGeminiAsync(string prompt, string encryptedKey)
+        {
+            if (string.IsNullOrWhiteSpace(encryptedKey)) return "錯誤：未設定 Gemini 金鑰";
+
+            string apiKey = encryptedKey;
+
+            // 🔓【DPAPI 自動解密機制】
+            try
+            {
+                // 檢查這串字串是否為加密後的 Base64 格式（一般明文金鑰不會這麼長且格式不同）
+                byte[] cipherBytes = Convert.FromBase64String(encryptedKey);
+
+                // 進行 Windows 系統 DPAPI 解密 (使用 DataProtectionScope.CurrentUser)
+                byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser);
+                apiKey = Encoding.UTF8.GetString(plainBytes).Trim();
+            }
+            catch
+            {
+                // 如果解密失敗（代表它本來就是明文金鑰，或者格式不對），則直接使用原字串
+                apiKey = encryptedKey.Trim();
+            }
+
+            try
+            {
+                using var client = new HttpClient();
+                // 建議直接改用目前主流的 gemini-2.5-flash 或是 gemini-2.5-pro
+                string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={apiKey}";
+                var requestBody = new
+                {
+                    contents = new[]
+                    {
+                new { parts = new[] { new { text = prompt } } }
+            }
+                };
+
+                var response = await client.PostAsJsonAsync(url, requestBody);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    string errorContent = await response.Content.ReadAsStringAsync();
+                    MessageBox.Show($"Gemini 拒絕請求 ({response.StatusCode}):\n{errorContent}", "API 錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return string.Empty;
+                }
+
+                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                string text = result.GetProperty("candidates")[0]
+                                    .GetProperty("content")
+                                    .GetProperty("parts")[0]
+                                    .GetProperty("text").GetString() ?? string.Empty;
+                return text.Trim();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return string.Empty;
+        }
+
+        // ==========================================
+        // 🧩 模組 2：Groq 呼叫核心 (OpenAI 相容格式)
+        // ==========================================
+        private async Task<string> CallGroqAsync(string prompt, string encryptedKey)
+        {
+            if (string.IsNullOrWhiteSpace(encryptedKey)) return "錯誤：未設定 Groq 金鑰";
+
+            string apiKey = encryptedKey;
+
+            // 🔓【DPAPI 自動解密機制】
+            try
+            {
+                byte[] cipherBytes = Convert.FromBase64String(encryptedKey);
+                byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser);
+                apiKey = Encoding.UTF8.GetString(plainBytes).Trim();
+            }
+            catch
+            {
+                apiKey = encryptedKey.Trim();
+            }
+
+            try
+            {
+                using var client = new HttpClient();
+                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+
+                string url = "https://api.groq.com/openai/v1/chat/completions";
+                var requestBody = new
+                {
+                    model = "llama-3.3-70b-versatile", // 建議使用這個目前主流且高效的 70B 模型
+                    messages = new[]
+                    {
+                        new { role = "user", content = prompt }
+                    }
+                };
+
+                var response = await client.PostAsJsonAsync(url, requestBody);
+
+                // 🎯【重點診斷】：如果 Groq 回傳失敗，把詳細錯誤原因抓出來彈窗
+                if (!response.IsSuccessStatusCode)
+                {
+                    string errorContent = await response.Content.ReadAsStringAsync();
+                    System.Diagnostics.Debug.WriteLine($"❌ Groq 拒絕連線 [{response.StatusCode}]: {errorContent}");
+                    MessageBox.Show($"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}", "Groq 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return string.Empty;
+                }
+
+                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                string text = result.GetProperty("choices")[0]
+                                    .GetProperty("message")
+                                    .GetProperty("content").GetString() ?? string.Empty;
+                return text.Trim();
+            }
+            catch (Exception ex)
+            {
+                // 🎯【重點診斷】：捕捉程式碼崩潰或網路例外
+                System.Diagnostics.Debug.WriteLine($"❌ Groq 程式例外錯誤: {ex.Message}");
+                MessageBox.Show($"Groq 程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return string.Empty;
+        }
+        // ==========================================
+        // 🧩 模組 3：OpenRouter 呼叫核心 (OpenAI 相容格式)
+        // ==========================================
+        private async Task<string> CallOpenRouterAsync(string prompt, string apiKey)
+        {
+            if (string.IsNullOrWhiteSpace(apiKey)) return "錯誤：未設定 OpenRouter 金鑰";
+
+            try
+            {
+                using var client = new HttpClient();
+                client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+
+                string url = "https://openrouter.ai/api/v1/chat/completions";
+                var requestBody = new
+                {
+                    model = "openai/gpt-4o-mini", // 可依照你的偏好調整 OpenRouter 支援的模型
+                    messages = new[]
+                    {
+                new { role = "user", content = prompt }
+            }
+                };
+
+                var response = await client.PostAsJsonAsync(url, requestBody);
+                if (response.IsSuccessStatusCode)
+                {
+                    var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                    string text = result.GetProperty("choices")[0]
+                                        .GetProperty("message")
+                                        .GetProperty("content").GetString() ?? string.Empty;
+                    return text.Trim();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"OpenRouter 呼叫失敗: {ex.Message}");
+            }
+            return string.Empty;
         }
     }
 }

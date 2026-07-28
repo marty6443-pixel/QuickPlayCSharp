@@ -133,6 +133,8 @@ namespace QuickPlayCSharp.UI
             File.WriteAllText(configPath, json);
 
             MessageBox.Show("遊戲名稱與 AI 設定已安全儲存！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 🌟 關鍵：必須回傳 true，主視窗的 ShowDialog() 才會成立並進入大括號內！
+            this.DialogResult = true; 
             this.Close();
         }
 
