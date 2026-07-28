@@ -2519,7 +2519,7 @@ namespace QuickPlayCSharp.UI
 
                 // 儲存至硬碟
                 await SaveRomCacheToDiskAsync();
-                ApplyDefaultSort();
+                //ApplyDefaultSort();
 
                 // 強制刷新並對焦
                 RefreshListKeepSearchMode();
@@ -4821,6 +4821,9 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.SelectedIndex = -1;
                 }
+                // 🌟【補上這裡】：在重整與對焦完成後，強制把當前使用者選用的排序規則與箭頭再次套用上去！
+                ApplyDefaultSort();
+
             }), System.Windows.Threading.DispatcherPriority.Loaded);
 
             UpdatePlatformTreeView();
