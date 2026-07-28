@@ -2178,6 +2178,37 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 🎯【新增】精準攔截「遊戲名稱」欄位被清空時的邏輯
+            if (e.Column.Header?.ToString() == "遊戲名稱" && e.Row.Item is GameRom editingRom)
+            {
+                var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+                if (activeTextBox != null && string.IsNullOrWhiteSpace(activeTextBox.Text))
+                {
+                    if (!editingRom.IsNameExchanged)
+                    {
+                        // 情況 A：IsNameExchanged == false，從暫存的原始字串（或備份）回復原本文字
+                        editingRom.RomName = !string.IsNullOrEmpty(_editingCellOriginalValue)
+                            ? _editingCellOriginalValue
+                            : editingRom.RomName; // 保險防線
+
+                        activeTextBox.Text = editingRom.RomName;
+                        TxtStatus.Text = "⚠️ 遊戲名稱不可為空白，已自動為您回復原本的文字。";
+                    }
+                    else
+                    {
+                        // 情況 B：IsNameExchanged == true，將 RomName 填成 AlternativeName，AlternativeName 清空，IsNameExchanged 改成 false
+                        editingRom.RomName = editingRom.AlternativeName;
+                        editingRom.AlternativeName = string.Empty;
+                        editingRom.IsNameExchanged = false;
+
+                        activeTextBox.Text = editingRom.RomName;
+                        TxtStatus.Text = "🔄 偵測到名稱清單已切換，已自動將備用名稱扶正為主要名稱。";
+                    }
+                }
+            }
+
             if (_isEditingMode) return;
 
             await Dispatcher.InvokeAsync(async () =>
@@ -6191,12 +6222,13 @@ namespace QuickPlayCSharp.UI
 
             // 💡 確保無論是否交換過，都能精準抓到「真正的原始遊戲名稱」來查詢
             string originalName = selectedRom.IsNameExchanged ? selectedRom.AlternativeName : selectedRom.RomName;
+            // 🌟 取得遊戲平台，若沒有則用預設字串
+            string platformName = !string.IsNullOrEmpty(selectedRom.Platform) ? selectedRom.Platform : "未知平台";
 
             TxtStatus.Text = $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名/別名...";
 
-            // 4. 組合 Prompt (使用真正的原始名稱)
-            string prompt = $"請提供復古遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
-
+            // 4. 💡 組合 Prompt：把「平台 (Platform)」納入提示詞中，讓 AI 搜尋更精準
+            string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
             // 5. 呼叫 AI 服務取得結果
             string aiResultName = await CallAIServiceAsync(prompt);
 
