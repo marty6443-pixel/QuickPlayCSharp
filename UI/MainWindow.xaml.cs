@@ -72,6 +72,19 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
         private string? _focusedRomPath; // 用於記憶編輯前選中的遊戲路徑
                                          // 狀態標記：系統自動監控遊戲運行狀態
+                                         // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
+        private GameAISettings? _cachedGameAISettings = null;
+        private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
+
+        public class GameAISettings
+        {
+            public string TargetLanguage { get; set; } = "English";
+            public string RenameAction { get; set; } = "KeepName"; // "KeepName" 或 "ChangeToLangName"
+            public string SelectedService { get; set; } = "Gemini";
+            public string GeminiKey { get; set; } = "";
+            public string GroqKey { get; set; } = "";
+            public string OpenRouterKey { get; set; } = "";
+        }
         private bool IsGameRunning { get; set; } = false;
         // 使用屬性確保它是唯讀且不為 Null
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
@@ -207,6 +220,8 @@ namespace QuickPlayCSharp.UI
             // 🎯 1. 把欄位寬度的初始化與還原提到最前面執行，避免畫面渲染時突兀跳動
             InitColumnWidthTracking();
 
+            LoadCachedGameAISettings();
+
             var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
             loader.Owner = this; // 🌟 綁定所有權
             if (!loader.IsVisible) loader.Show();
@@ -279,6 +294,30 @@ namespace QuickPlayCSharp.UI
                     }
                 }
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
+            }
+
+            // 🎯 開機還原快取後，檢查是否需要進行名稱與別名互換
+            if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+            {
+                string targetNameLang = _cachedGameAISettings.TargetLanguage;
+
+                foreach (var rom in _allScannedRoms)
+                {
+                    // 條件：語言不為空、與名稱語言不一致、且別名不是空白
+                    if (!string.IsNullOrWhiteSpace(rom.Language) &&
+                        !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(rom.AlternativeName))
+                    {
+                        // 如果還沒互換過，才執行互換
+                        if (!rom.IsNameExchanged)
+                        {
+                            string temp = rom.RomName;
+                            rom.RomName = rom.AlternativeName;
+                            rom.AlternativeName = temp;
+                            rom.IsNameExchanged = true; // 標記已互換
+                        }
+                    }
+                }
             }
             BuildGroupIndex();
             progress.Report(80);
@@ -2179,6 +2218,17 @@ namespace QuickPlayCSharp.UI
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
                 string tempPath = cachePath + ".tmp";
 
+                // 🎯 只要看 IsNameExchanged 旗標來決定是否在寫入時互換
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsNameExchanged)
+                    {
+                            string temp = rom.RomName;
+                            rom.RomName = rom.AlternativeName;
+                            rom.AlternativeName = temp;
+                    }
+                }
+
                 var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
                 string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
 
@@ -2188,9 +2238,6 @@ namespace QuickPlayCSharp.UI
                     File.Replace(tempPath, cachePath, null);
                 else
                     File.Move(tempPath, cachePath);
-
-                // 🌟【記憶體快取同步】：寫入硬碟的同時，更新目前主記憶體字典
-                // 如果是用分平台儲存，也可以依據當前平台分類同步更新 _memoryCache
 
                 TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
@@ -2373,6 +2420,37 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = "⏳ 正在同步群組關係並儲存快取...";
 
+                // ==========================================
+                // 🎯【新增】檢查手動修改或欄位變更是否符合互換邏輯
+                // ==========================================
+                if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+                {
+                    string targetNameLang = _cachedGameAISettings.TargetLanguage;
+
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        bool hasLangDiff = !string.IsNullOrWhiteSpace(rom.Language) &&
+                                           !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
+                                           !string.IsNullOrWhiteSpace(rom.AlternativeName);
+
+                        if (hasLangDiff && !rom.IsNameExchanged)
+                        {
+                            string temp = rom.RomName;
+                            rom.RomName = rom.AlternativeName;
+                            rom.AlternativeName = temp;
+                            rom.IsNameExchanged = true; // 標記已互換
+                        }
+                        else if (rom.IsNameExchanged)
+                        {
+                            string temp = rom.RomName;
+                            rom.RomName = rom.AlternativeName;
+                            rom.AlternativeName = temp;
+                            rom.IsNameExchanged = false; // 標記已互換
+                        }
+                    }
+                }
+                // ==========================================
+
                 // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)
                 await Task.Run(() => {
                     foreach (var rom in _allScannedRoms)
@@ -2393,12 +2471,11 @@ namespace QuickPlayCSharp.UI
                 ApplyDefaultSort();
 
                 // 強制刷新並對焦
-                //RefreshListKeepSearchMode();
+                RefreshListKeepSearchMode();
 
                 TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
         }
-
         // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
         private void ToggleEditModeUI(bool isVisible)
         {
@@ -3201,6 +3278,32 @@ namespace QuickPlayCSharp.UI
 
             var selectedRom = selectedItems.First();
 
+            // ==========================================
+            // 🎯 動態判斷「搜尋別名/譯名」選項的顯示與隱藏
+            // ==========================================
+            if (selectedItems.Count == 1 && !string.IsNullOrWhiteSpace(selectedRom.Language) && _cachedGameAISettings != null)
+            {
+                string currentNameLang = _cachedGameAISettings.TargetLanguage; // 直接從全域快取拿
+
+                // 比對：如果遊戲語言與名稱語言不一致，才顯示選項
+                if (!string.Equals(selectedRom.Language, currentNameLang, StringComparison.OrdinalIgnoreCase))
+                {
+                    MenuSearchAlias.Visibility = Visibility.Visible;
+                    MenuSeparatorAlias.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    MenuSearchAlias.Visibility = Visibility.Collapsed;
+                    MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                // 多選、語言欄位空白、或尚未設定 AI 時隱藏
+                MenuSearchAlias.Visibility = Visibility.Collapsed;
+                MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+            }
+
             if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
             {
                 e.Handled = true;
@@ -3395,7 +3498,7 @@ namespace QuickPlayCSharp.UI
 
                                     await SaveRomCacheToDiskAsync();
                                     RefreshListKeepSearchMode();
-                                    UpdatePlatformTreeView();
+                                    //UpdatePlatformTreeView();
 
                                     TxtStatus.Text = $"✅ 已將【{targetRomsToAssign.Count}】款項目成功加入經典系列：{targetSeries}，並維持當前視野。";
                                 }
@@ -3426,7 +3529,7 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
 
                 TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
-                UpdatePlatformTreeView();
+                //UpdatePlatformTreeView();
 
                 // ====================================================================
                 // 🚀【鋼鐵補刀對焦線】：既然群組建立成功了，我們立刻主動呼叫對焦定位！
@@ -3463,7 +3566,7 @@ namespace QuickPlayCSharp.UI
                     RefreshListKeepSearchMode();
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
-                    UpdatePlatformTreeView();
+                    //UpdatePlatformTreeView();
 
                     // ====================================================================
                     // 🚀【解散首行對焦線】：群組被打散後，我們撈出畫面上最新產生的首行遊戲，
@@ -4149,7 +4252,7 @@ namespace QuickPlayCSharp.UI
 
             await SaveRomCacheToDiskAsync();
             RefreshListKeepSearchMode();
-            UpdatePlatformTreeView();
+            //UpdatePlatformTreeView();
 
             TxtStatus.Text = $"❌ 已成功將【{selectedItems.Count}】款項目自經典系列中移出，並維持當前視野。";
         }
@@ -5792,7 +5895,7 @@ namespace QuickPlayCSharp.UI
             }
         }
         // 🎯 2. 檔案路徑與讀寫邏輯
-        private static string ColumnConfigFilePath => System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "column_widths.json");
+        private static string ColumnConfigFilePath => System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "column_widths.json");
 
         private void SaveColumnWidthToConfig(string columnName, double width)
         {
@@ -5979,6 +6082,80 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        private void BtnGameNameSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var settingsWindow = new QuickPlayCSharp.UI.GameNameSettingsWindow();
+            settingsWindow.Owner = this;
+            settingsWindow.ShowDialog();
+
+            // 🌟 當設定視窗關閉後，立刻重新讀取最新設定到全域快取中，確保參數即時生效
+            LoadCachedGameAISettings();
+        }
+        // 點擊「搜尋別名/譯名」後的執行邏輯
+        private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+
+            // 1. 直接檢查全域快取設定
+            if (_cachedGameAISettings == null)
+            {
+                MessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先至上方選單進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string gameLanguage = selectedRom.Language;
+            string currentNameLang = _cachedGameAISettings.TargetLanguage; // 直接從全域變數拿
+
+            // 2. 如果語言相同，跳出警告並退出
+            if (string.Equals(gameLanguage, currentNameLang, StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show($"目前遊戲語言 ({gameLanguage}) 與名稱語言 ({currentNameLang}) 相同，不需要搜尋別名/譯名！",
+                                "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 3. 語言不同，準備交由 AI 搜尋
+            TxtStatus.Text = $"🔍 正在透過 AI 搜尋遊戲【{selectedRom.RomName}】在 {currentNameLang} 下的譯名/別名...";
+
+            // 接下來你可以直接使用 _cachedGameAISettings 裡的服務選擇與解密後的金鑰來呼叫 AI！
+            // 例如：_cachedGameAISettings.SelectedService 與對應的金鑰...
+
+            string aiResultName = "AI搜尋回來的譯名";
+
+            if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+            {
+                // 如果設定是「改成遊戲語言名稱」，我們就把原本的名稱存到 AlternativeName，並把 AI 結果設為主 RomName
+                selectedRom.AlternativeName = selectedRom.RomName;
+                selectedRom.RomName = aiResultName;
+                selectedRom.IsNameExchanged = true;
+            }
+            else
+            {
+                // 預設「維持現在遊戲名稱」，只把 AI 結果填入 AlternativeName
+                selectedRom.AlternativeName = aiResultName;
+                selectedRom.IsNameExchanged = false;
+            }
+
+            // 寫回硬碟快取
+            await SaveRomCacheToDiskAsync();
+            RefreshListKeepSearchMode();
+
+        }        // 輔助方法：讀取並快取設定
+        private void LoadCachedGameAISettings()
+        {
+            if (File.Exists(_aiConfigPath))
+            {
+                try
+                {
+                    string json = File.ReadAllText(_aiConfigPath);
+                    _cachedGameAISettings = System.Text.Json.JsonSerializer.Deserialize<GameAISettings>(json);
+                }
+                catch
+                {
+                    _cachedGameAISettings = null;
+                }
             }
         }
     }

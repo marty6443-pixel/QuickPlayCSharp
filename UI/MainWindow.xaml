@@ -85,6 +85,8 @@
                         <MenuItem x:Name="BtnImportIni" Header="📥 匯入舊版 INI" Click="BtnImportIni_Click"/>
                         <MenuItem x:Name="BtnOpenMameParser" Header="🔎 分析 MAME.XML" Click="BtnOpenMameParser_Click"/>
                         <MenuItem x:Name="BtnMameTextSettings" Header="📖 設定 MAME/Softlist 說明檔位置" Click="BtnMameTextSettings_Click"/>
+                        <Separator />
+                        <MenuItem x:Name="BtnGameNameSettings" Header="🌐 遊戲名稱管理" Click="BtnGameNameSettings_Click"/>
                     </MenuItem>
                 </Menu>
 
@@ -196,6 +198,8 @@
                             <Separator/>
                             <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>
                             <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
+                            <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
+                            <MenuItem x:Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
 

@@ -1,0 +1,81 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.GameNameSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="遊戲名稱管理與 AI 設定" Height="520" Width="520" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. 遊戲名稱語言設定 -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,15">
+            <TextBlock Text="遊戲名稱語言設定：" FontWeight="Bold" Margin="0,0,0,5"/>
+            <DockPanel>
+                <TextBlock Text="現在遊戲名稱語言：" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="CbLanguage" Height="26" Width="200" HorizontalAlignment="Left"/>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- 2. 重新命名行為二選一 -->
+        <StackPanel Grid.Row="1" Margin="0,0,0,15">
+            <TextBlock Text="重新命名行為（搜尋別名/譯名時的處理）：" FontWeight="Bold" Margin="0,0,0,5"/>
+            <RadioButton x:Name="RbKeepName" Content="維持現在遊戲名稱" GroupName="NameActionGroup" Margin="0,2,0,5" IsChecked="True"/>
+            <RadioButton x:Name="RbChangeToLangName" Content="將遊戲名稱改成遊戲語言名稱" GroupName="NameActionGroup" Margin="0,2,0,0"/>
+            <TextBlock Text="（目的：AI 搜尋時，只針對遊戲原本名稱與目標遊戲語言不同的部分進行補全與翻譯）" Foreground="Gray" FontSize="11" Margin="20,3,0,0"/>
+        </StackPanel>
+
+        <Separator Grid.Row="2" Margin="0,5,0,15"/>
+
+        <!-- 3. AI 服務與金鑰設定 -->
+        <TextBlock Text="AI 服務與 API 金鑰設定（支援 Windows DPAPI 安全加密）：" FontWeight="Bold" Grid.Row="3" Margin="0,0,0,10"/>
+
+        <!-- Google Gemini -->
+        <StackPanel Grid.Row="4" Margin="0,3">
+            <RadioButton x:Name="RbGemini" Content="Google Gemini API (推薦，免費額度大)" GroupName="AIServiceGroup" IsChecked="True"/>
+            <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
+                <PasswordBox x:Name="TxtGeminiKey" Height="24" Margin="5,0,10,0"/>
+            </DockPanel>
+            <TextBlock Margin="70,1,0,0">
+                <Hyperlink NavigateUri="https://aistudio.google.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Google Gemini 金鑰</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Groq -->
+        <StackPanel Grid.Row="5" Margin="0,5,0,3">
+            <RadioButton x:Name="RbGroq" Content="Groq API (速度極快)" GroupName="AIServiceGroup"/>
+            <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
+                <PasswordBox x:Name="TxtGroqKey" Height="24" Margin="5,0,10,0"/>
+            </DockPanel>
+            <TextBlock Margin="70,1,0,0">
+                <Hyperlink NavigateUri="https://console.groq.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Groq 金鑰</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- OpenRouter -->
+        <StackPanel Grid.Row="6" Margin="0,5,0,10">
+            <RadioButton x:Name="RbOpenRouter" Content="OpenRouter (多模型聚合)" GroupName="AIServiceGroup"/>
+            <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
+                <PasswordBox x:Name="TxtOpenRouterKey" Height="24" Margin="5,0,10,0"/>
+            </DockPanel>
+            <TextBlock Margin="70,1,0,0">
+                <Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="Hyperlink_RequestNavigate">申請 OpenRouter 金鑰</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- 底部按鈕 -->
+        <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="儲存設定" Width="90" Height="30" Margin="0,0,10,0" Click="BtnSave_Click" IsDefault="True"/>
+            <Button Content="取消" Width="90" Height="30" Click="BtnCancel_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

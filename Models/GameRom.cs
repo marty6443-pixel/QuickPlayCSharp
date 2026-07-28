@@ -52,6 +52,8 @@ namespace QuickPlayCSharp.Models
         // 🌟 唯讀檢視屬性：專門給 UI 顯示用，不參與序列化存檔，資料架構保持 100% 不變
         [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayPlatform => Platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? "";
+        [System.Text.Json.Serialization.JsonIgnore] 
+        public bool IsNameExchanged { get; set; } = false;
         public bool IsExecutable
         {
             get => _isExecutable;
