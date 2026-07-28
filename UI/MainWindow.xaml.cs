@@ -1066,6 +1066,7 @@ namespace QuickPlayCSharp.UI
                     }
 
                     UpdateRightPanelPreview();
+                    ApplyDefaultSort();
                 }
             }
         }

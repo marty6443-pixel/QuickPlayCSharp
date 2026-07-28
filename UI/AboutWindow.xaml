@@ -1,7 +1,7 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.AboutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="關於 Game Power Center" Height="320" Width="400"
+        Title="關於 GamePowerCenter" Height="320" Width="400"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid Margin="20">
         <Grid.RowDefinitions>
