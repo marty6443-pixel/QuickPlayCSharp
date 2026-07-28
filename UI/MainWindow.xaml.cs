@@ -92,7 +92,7 @@ namespace QuickPlayCSharp.UI
             // 🌟 為三個 AI 服務個別獨立設定模型名稱與預設值
             public string GeminiModelName { get; set; } = "gemini-2.5-flash";
             public string GroqModelName { get; set; } = "llama-3.3-70b-versatile";
-            public string OpenRouterModelName { get; set; } = "openai/gpt-4o-mini";
+            public string OpenRouterModelName { get; set; } = "openrouter/free";
         }
         private bool IsGameRunning { get; set; } = false;
         // 使用屬性確保它是唯讀且不為 Null
@@ -2443,7 +2443,7 @@ namespace QuickPlayCSharp.UI
                 // ==========================================
                 // 🎯【新增】檢查手動修改或欄位變更是否符合互換邏輯
                 // ==========================================
-                if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+                /*if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
                 {
                     string targetNameLang = _cachedGameAISettings.TargetLanguage;
 
@@ -2468,7 +2468,7 @@ namespace QuickPlayCSharp.UI
                             rom.IsNameExchanged = false; // 標記已互換
                         }
                     }
-                }
+                }*/
                 // ==========================================
 
                 // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)

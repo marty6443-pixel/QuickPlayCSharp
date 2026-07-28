@@ -14,6 +14,8 @@ namespace QuickPlayCSharp.UI
         private readonly string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
         private readonly string languageFilePath = "dats/language.txt";
 
+        // 🌟 宣告一個用來給 XAML 繫結的全域設定物件
+        public GameAISettings CurrentSettings { get; set; } = new GameAISettings();
         public GameNameSettingsWindow()
         {
             InitializeComponent();
@@ -91,6 +93,10 @@ namespace QuickPlayCSharp.UI
                     var settings = JsonSerializer.Deserialize<GameAISettings>(json);
                     if (settings != null)
                     {
+                        // 🌟 直接將讀出來的設定指定給 CurrentSettings，畫面上的 TextBox 就會自動帶入模型名稱！
+                        CurrentSettings = settings;
+                        this.DataContext = CurrentSettings; // 重新整理繫結目標
+
                         // 還原語言設定
                         if (!string.IsNullOrEmpty(settings.TargetLanguage) && CbLanguage.Items.Contains(settings.TargetLanguage))
                         {
@@ -115,7 +121,6 @@ namespace QuickPlayCSharp.UI
                 catch { }
             }
         }
-
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             var settings = new GameAISettings
@@ -126,7 +131,12 @@ namespace QuickPlayCSharp.UI
                                   RbOpenRouter.IsChecked == true ? "OpenRouter" : "Gemini",
                 GeminiKey = EncryptString(TxtGeminiKey.Password),
                 GroqKey = EncryptString(TxtGroqKey.Password),
-                OpenRouterKey = EncryptString(TxtOpenRouterKey.Password)
+                OpenRouterKey = EncryptString(TxtOpenRouterKey.Password),
+                // 🌟 補上這三個模型名稱的存檔
+                
+                GeminiModelName = TxtGeminiModel.Text.Trim(),
+                GroqModelName = TxtGroqModel.Text.Trim(),
+                OpenRouterModelName = TxtOpenRouterModel.Text.Trim()
             };
 
             string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
@@ -158,5 +168,8 @@ namespace QuickPlayCSharp.UI
         public string GeminiKey { get; set; } = "";
         public string GroqKey { get; set; } = "";
         public string OpenRouterKey { get; set; } = "";
+        public string GeminiModelName { get; set; } = "gemini-2.5-flash";
+        public string GroqModelName { get; set; } = "llama-3.3-70b-versatile";
+        public string OpenRouterModelName { get; set; } = "openrouter/free";
     }
 }
