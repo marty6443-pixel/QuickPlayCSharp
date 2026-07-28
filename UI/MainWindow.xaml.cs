@@ -85,9 +85,14 @@ namespace QuickPlayCSharp.UI
             public string TargetLanguage { get; set; } = "English";
             public string RenameAction { get; set; } = "KeepName"; // "KeepName" 或 "ChangeToLangName"
             public string SelectedService { get; set; } = "Gemini";
-            public string GeminiKey { get; set; } = "";
-            public string GroqKey { get; set; } = "";
-            public string OpenRouterKey { get; set; } = "";
+            public string GeminiKey { get; set; } = string.Empty;
+            public string GroqKey { get; set; } = string.Empty;
+            public string OpenRouterKey { get; set; } = string.Empty;
+
+            // 🌟 為三個 AI 服務個別獨立設定模型名稱與預設值
+            public string GeminiModelName { get; set; } = "gemini-2.5-flash";
+            public string GroqModelName { get; set; } = "llama-3.3-70b-versatile";
+            public string OpenRouterModelName { get; set; } = "openai/gpt-4o-mini";
         }
         private bool IsGameRunning { get; set; } = false;
         // 使用屬性確保它是唯讀且不為 Null
@@ -6239,7 +6244,7 @@ namespace QuickPlayCSharp.UI
             // ==========================================
             // 🔍【DEBUG 狀態彈出檢查】
             // ==========================================
-            string debugMsg = $"[SelectedRom 狀態]\n" +
+            /*string debugMsg = $"[SelectedRom 狀態]\n" +
                               $"RomName: {selectedRom.RomName}\n" +
                               $"AlternativeName: {selectedRom.AlternativeName}\n" +
                               $"IsNameExchanged: {selectedRom.IsNameExchanged}\n\n" +
@@ -6250,7 +6255,7 @@ namespace QuickPlayCSharp.UI
                                   $"IsNameExchanged: {targetInAll.IsNameExchanged}" :
                                   "❌ 找不到對應項目！");
 
-            MessageBox.Show(debugMsg, "重新整理前的狀態診斷", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(debugMsg, "重新整理前的狀態診斷", MessageBoxButton.OK, MessageBoxImage.Information);*/
             // ==========================================
 
             RefreshListKeepSearchMode();
@@ -6326,8 +6331,10 @@ namespace QuickPlayCSharp.UI
             try
             {
                 using var client = new HttpClient();
-                // 建議直接改用目前主流的 gemini-2.5-flash 或是 gemini-2.5-pro
-                string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={apiKey}";
+                string modelName = _cachedGameAISettings?.GeminiModelName ?? "gemini-2.5-flash";
+
+                string url = $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent?key={apiKey}";
+
                 var requestBody = new
                 {
                     contents = new[]
@@ -6385,13 +6392,15 @@ namespace QuickPlayCSharp.UI
                 using var client = new HttpClient();
                 client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
 
+                string modelName = _cachedGameAISettings?.GroqModelName ?? "llama-3.3-70b-versatile";
+
                 string url = "https://api.groq.com/openai/v1/chat/completions";
                 var requestBody = new
                 {
-                    model = "llama-3.3-70b-versatile", // 建議使用這個目前主流且高效的 70B 模型
+                    model = modelName,
                     messages = new[]
                     {
-                        new { role = "user", content = prompt }
+                     new { role = "user", content = prompt }
                     }
                 };
 
@@ -6423,9 +6432,23 @@ namespace QuickPlayCSharp.UI
         // ==========================================
         // 🧩 模組 3：OpenRouter 呼叫核心 (OpenAI 相容格式)
         // ==========================================
-        private async Task<string> CallOpenRouterAsync(string prompt, string apiKey)
+        private async Task<string> CallOpenRouterAsync(string prompt, string encryptedKey)
         {
-            if (string.IsNullOrWhiteSpace(apiKey)) return "錯誤：未設定 OpenRouter 金鑰";
+            if (string.IsNullOrWhiteSpace(encryptedKey)) return "錯誤：未設定 OpenRouter 金鑰";
+
+            string apiKey = encryptedKey;
+
+            // 🔓【DPAPI 自動解密機制】
+            try
+            {
+                byte[] cipherBytes = Convert.FromBase64String(encryptedKey);
+                byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, null, DataProtectionScope.CurrentUser);
+                apiKey = Encoding.UTF8.GetString(plainBytes).Trim();
+            }
+            catch
+            {
+                apiKey = encryptedKey.Trim();
+            }
 
             try
             {
@@ -6433,9 +6456,13 @@ namespace QuickPlayCSharp.UI
                 client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
 
                 string url = "https://openrouter.ai/api/v1/chat/completions";
+
+                // 🌟 動態讀取設定裡的 OpenRouter 模型名稱（若為空則帶入預設值，並消除黃色警告）
+                string modelName = _cachedGameAISettings?.OpenRouterModelName ?? "openai/gpt-4o-mini";
+
                 var requestBody = new
                 {
-                    model = "openai/gpt-4o-mini", // 可依照你的偏好調整 OpenRouter 支援的模型
+                    model = modelName,
                     messages = new[]
                     {
                 new { role = "user", content = prompt }
@@ -6443,18 +6470,27 @@ namespace QuickPlayCSharp.UI
                 };
 
                 var response = await client.PostAsJsonAsync(url, requestBody);
-                if (response.IsSuccessStatusCode)
+
+                // 🎯【重點診斷】：如果 OpenRouter 回傳失敗，把詳細錯誤原因抓出來彈窗
+                if (!response.IsSuccessStatusCode)
                 {
-                    var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-                    string text = result.GetProperty("choices")[0]
-                                        .GetProperty("message")
-                                        .GetProperty("content").GetString() ?? string.Empty;
-                    return text.Trim();
+                    string errorContent = await response.Content.ReadAsStringAsync();
+                    System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 拒絕連線 [{response.StatusCode}]: {errorContent}");
+                    MessageBox.Show($"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}", "OpenRouter 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return string.Empty;
                 }
+
+                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                string text = result.GetProperty("choices")[0]
+                                    .GetProperty("message")
+                                    .GetProperty("content").GetString() ?? string.Empty;
+                return text.Trim();
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"OpenRouter 呼叫失敗: {ex.Message}");
+                // 🎯【重點診斷】：捕捉程式碼崩潰或網路例外
+                System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 程式例外錯誤: {ex.Message}");
+                MessageBox.Show($"OpenRouter 程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             return string.Empty;
         }

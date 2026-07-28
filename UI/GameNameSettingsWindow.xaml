@@ -1,7 +1,7 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.GameNameSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="遊戲名稱管理與 AI 設定" Height="520" Width="520" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+        Title="遊戲名稱管理與 AI 設定" Height="620" Width="520" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -10,7 +10,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -40,34 +40,46 @@
         <StackPanel Grid.Row="4" Margin="0,3">
             <RadioButton x:Name="RbGemini" Content="Google Gemini API (推薦，免費額度大)" GroupName="AIServiceGroup" IsChecked="True"/>
             <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtGeminiModel" Height="24" Margin="5,0,10,0" Text="{Binding GeminiModelName}"/>
+            </DockPanel>
+            <DockPanel Margin="20,5,0,0">
                 <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
                 <PasswordBox x:Name="TxtGeminiKey" Height="24" Margin="5,0,10,0"/>
             </DockPanel>
-            <TextBlock Margin="70,1,0,0">
+            <TextBlock Margin="70,3,0,0">
                 <Hyperlink NavigateUri="https://aistudio.google.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Google Gemini 金鑰</Hyperlink>
             </TextBlock>
         </StackPanel>
 
         <!-- Groq -->
-        <StackPanel Grid.Row="5" Margin="0,5,0,3">
+        <StackPanel Grid.Row="5" Margin="0,8,0,3">
             <RadioButton x:Name="RbGroq" Content="Groq API (速度極快)" GroupName="AIServiceGroup"/>
             <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtGroqModel" Height="24" Margin="5,0,10,0" Text="{Binding GroqModelName}"/>
+            </DockPanel>
+            <DockPanel Margin="20,5,0,0">
                 <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
                 <PasswordBox x:Name="TxtGroqKey" Height="24" Margin="5,0,10,0"/>
             </DockPanel>
-            <TextBlock Margin="70,1,0,0">
+            <TextBlock Margin="70,3,0,0">
                 <Hyperlink NavigateUri="https://console.groq.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Groq 金鑰</Hyperlink>
             </TextBlock>
         </StackPanel>
 
         <!-- OpenRouter -->
-        <StackPanel Grid.Row="6" Margin="0,5,0,10">
+        <StackPanel Grid.Row="6" Margin="0,8,0,10">
             <RadioButton x:Name="RbOpenRouter" Content="OpenRouter (多模型聚合)" GroupName="AIServiceGroup"/>
             <DockPanel Margin="20,3,0,0">
+                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtOpenRouterModel" Height="24" Margin="5,0,10,0" Text="{Binding OpenRouterModelName}"/>
+            </DockPanel>
+            <DockPanel Margin="20,5,0,0">
                 <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
                 <PasswordBox x:Name="TxtOpenRouterKey" Height="24" Margin="5,0,10,0"/>
             </DockPanel>
-            <TextBlock Margin="70,1,0,0">
+            <TextBlock Margin="70,3,0,0">
                 <Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="Hyperlink_RequestNavigate">申請 OpenRouter 金鑰</Hyperlink>
             </TextBlock>
         </StackPanel>
