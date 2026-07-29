@@ -2286,62 +2286,63 @@ namespace QuickPlayCSharp.UI
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
                 string tempPath = cachePath + ".tmp";
 
-                // 1. 複製一份準備寫入硬碟的清單，若 IsNameExchanged == true，在複製時將名稱對調回原名
-                var dataToSerialize = _allScannedRoms.Select(rom =>
+                // 💡 關鍵優化：將大量資料的複製與 JSON 序列化搬到背景執行緒 (Task.Run)，徹底釋放主 UI 執行緒！
+                string cacheJson = await Task.Run(() =>
                 {
-                    var clone = new GameRom
+                    var dataToSerialize = _allScannedRoms.Select(rom =>
                     {
-                        RomPath = rom.RomPath,
-                        RomFileName = rom.RomFileName,
-                        MameName = rom.MameName,
-                        PublishYear = rom.PublishYear,
-                        Company = rom.Company,
-                        GameType = rom.GameType,
-                        Language = rom.Language,
-                        Series = rom.Series,
-                        Comment = rom.Comment,
-                        MaxPlayers = rom.MaxPlayers,
-                        IsFavorite = rom.IsFavorite,
-                        IsExecutable = rom.IsExecutable,
-                        Is18Plus = rom.Is18Plus,
-                        IsCompleted = rom.IsCompleted,
-                        Parameters = rom.Parameters,
-                        Platform = rom.Platform,
-                        Emulator = rom.Emulator,
-                        IsGroupParent = rom.IsGroupParent,
-                        IsGroupChild = rom.IsGroupChild,
-                        GroupId = rom.GroupId,
-                        ParentGroupName = rom.ParentGroupName,
-                        IsGroupExpanded = rom.IsGroupExpanded,
-                        IsVisibleOnList = rom.IsVisibleOnList,
-                        DisplayMargin = rom.DisplayMargin,
-                        ForceShowChildIcon = rom.ForceShowChildIcon,
-                        IsFileMissing = rom.IsFileMissing,
-                        IsSoftlist = rom.IsSoftlist,
-                        SoftlistPlatform = rom.SoftlistPlatform,
-                        // 🌟【絕對核心防線】：寫入硬碟的 clone，其 IsNameExchanged 永遠、絕對必須是 false！
-                        IsNameExchanged = false
-                    };
+                        var clone = new GameRom
+                        {
+                            RomPath = rom.RomPath,
+                            RomFileName = rom.RomFileName,
+                            MameName = rom.MameName,
+                            PublishYear = rom.PublishYear,
+                            Company = rom.Company,
+                            GameType = rom.GameType,
+                            Language = rom.Language,
+                            Series = rom.Series,
+                            Comment = rom.Comment,
+                            MaxPlayers = rom.MaxPlayers,
+                            IsFavorite = rom.IsFavorite,
+                            IsExecutable = rom.IsExecutable,
+                            Is18Plus = rom.Is18Plus,
+                            IsCompleted = rom.IsCompleted,
+                            Parameters = rom.Parameters,
+                            Platform = rom.Platform,
+                            Emulator = rom.Emulator,
+                            IsGroupParent = rom.IsGroupParent,
+                            IsGroupChild = rom.IsGroupChild,
+                            GroupId = rom.GroupId,
+                            ParentGroupName = rom.ParentGroupName,
+                            IsGroupExpanded = rom.IsGroupExpanded,
+                            IsVisibleOnList = rom.IsVisibleOnList,
+                            DisplayMargin = rom.DisplayMargin,
+                            ForceShowChildIcon = rom.ForceShowChildIcon,
+                            IsFileMissing = rom.IsFileMissing,
+                            IsSoftlist = rom.IsSoftlist,
+                            SoftlistPlatform = rom.SoftlistPlatform,
+                            IsNameExchanged = false
+                        };
 
-                    // 💡 關鍵：寫入硬碟時，若已交換，則把主名與備用名對調回標準結構
-                    if (rom.IsNameExchanged)
-                    {
-                        clone.RomName = rom.AlternativeName;
-                        clone.AlternativeName = rom.RomName;
-                    }
-                    else
-                    {
-                        clone.RomName = rom.RomName;
-                        clone.AlternativeName = rom.AlternativeName;
-                    }
+                        if (rom.IsNameExchanged)
+                        {
+                            clone.RomName = rom.AlternativeName;
+                            clone.AlternativeName = rom.RomName;
+                        }
+                        else
+                        {
+                            clone.RomName = rom.RomName;
+                            clone.AlternativeName = rom.AlternativeName;
+                        }
 
-                    return clone;
-                }).ToList();
+                        return clone;
+                    }).ToList();
 
+                    var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+                    return System.Text.Json.JsonSerializer.Serialize(dataToSerialize, options);
+                });
 
-                var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-                string cacheJson = System.Text.Json.JsonSerializer.Serialize(dataToSerialize, options);
-
+                // 非同步寫入硬碟
                 await File.WriteAllTextAsync(tempPath, cacheJson);
 
                 if (File.Exists(cachePath))
@@ -2725,7 +2726,7 @@ namespace QuickPlayCSharp.UI
             }
         }
         private bool _isRebootingByF5 = false;
-        private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private async void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key == System.Windows.Input.Key.F5)
             {
@@ -2735,7 +2736,7 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
                     return;
                 }
-                RebootMainWindow();
+                await RebootMainWindow();
             }
         }
 
@@ -3903,7 +3904,7 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private void BtnClearList_Click(object sender, RoutedEventArgs e)
+        private async void BtnClearList_Click(object sender, RoutedEventArgs e)
         {
             string currentTag = "ALL_GAMES";
             string platformDisplayName = "【全部遊戲】";
@@ -3930,7 +3931,7 @@ namespace QuickPlayCSharp.UI
 
             if (result == MessageBoxResult.Yes)
             {
-                _writeLock.Wait(); // 🔒 同步強制阻斷，大清洗存檔必須是排他性的
+                await _writeLock.WaitAsync(); // 🔒 改用非同步等待，絕不卡住 UI！
                 try
                 {
                     RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
@@ -4320,19 +4321,30 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 💾【模組加固點 9】：客製化經典系列設定存檔
         // ====================================================================
-        private void SaveSeriesConfigToDisk()
+        private async Task SaveSeriesConfigToDisk()
         {
-            _writeLock.Wait(); // 🔒 同步強制阻斷
+            await _writeLock.WaitAsync(); // 🔒 非同步排隊鎖
             try
             {
-                string json = System.Text.Json.JsonSerializer.Serialize(_customSeries, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_seriesConfigPath, json);
+                // 1. 將序列化搬到背景執行緒，避免大資料量卡住 UI
+                string json = await Task.Run(() =>
+                    System.Text.Json.JsonSerializer.Serialize(_customSeries, new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+                );
+
+                // 2. 非同步寫入硬碟
+                await File.WriteAllTextAsync(_seriesConfigPath, json);
             }
-            catch (Exception ex) { TxtStatus.Text = $"儲存系列設定失敗: {ex.Message}"; }
-            finally { _writeLock.Release(); }
+            catch (Exception ex)
+            {
+                TxtStatus.Text = $"儲存系列設定失敗: {ex.Message}";
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
 
-        private void BtnAddSeries_Click(object sender, RoutedEventArgs e)
+        private async void BtnAddSeries_Click(object sender, RoutedEventArgs e)
         {
             SeriesWindow win = new SeriesWindow();
             win.Owner = this;
@@ -4353,7 +4365,7 @@ namespace QuickPlayCSharp.UI
                     SeriesDescription = win.SeriesDescriptionResult
                 });
 
-                SaveSeriesConfigToDisk();
+                await SaveSeriesConfigToDisk();
                 UpdatePlatformTreeView();
                 TxtStatus.Text = $"🎉 成功建立經典系列：{win.SeriesNameResult}";
             }
@@ -4413,7 +4425,7 @@ namespace QuickPlayCSharp.UI
                         TxtStatus.Text = $"✏️ 經典系列【{newName}】更新完畢。";
                     }
 
-                    SaveSeriesConfigToDisk();
+                    await SaveSeriesConfigToDisk();
                     await SaveRomCacheToDiskAsync();
 
                     UpdatePlatformTreeView();
@@ -6150,7 +6162,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        public void RebootMainWindow()
+        public async Task RebootMainWindow()
         {
             if (_isSavingToDisk) return;
 
@@ -6174,12 +6186,12 @@ namespace QuickPlayCSharp.UI
                     settings.State = WindowState.Normal;
                 }
 
-                _writeLock.Wait();
+                await _writeLock.WaitAsync();
                 try
                 {
                     string settingsPath = GetWindowSettingsPath();
                     string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                    File.WriteAllText(settingsPath, windowJson);
+                    await File.WriteAllTextAsync(settingsPath, windowJson);
                 }
                 finally { _writeLock.Release(); }
 

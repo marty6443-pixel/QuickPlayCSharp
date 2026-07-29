@@ -97,7 +97,7 @@ namespace QuickPlayCSharp.UI
         }
 
         // 2. 還原備份：將選取的 ZIP 檔解開，覆蓋原本 dats 資料夾，然後重刷
-        private void BtnRestore_Click(object sender, RoutedEventArgs e)
+        private async void BtnRestore_Click(object sender, RoutedEventArgs e)
         {
             if (BackupListBox.SelectedItem is BackupItem selectedItem)
             {
@@ -132,7 +132,7 @@ namespace QuickPlayCSharp.UI
                         MessageBox.Show("設定檔還原成功！系統將自動重新載入。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                         this.Close();
-                        _mainWindow.RebootMainWindow(); // 直接完美觸發 F5 轉生重載！
+                        await _mainWindow.RebootMainWindow(); // 直接完美觸發 F5 轉生重載！
                     }
                     catch (Exception ex)
                     {
