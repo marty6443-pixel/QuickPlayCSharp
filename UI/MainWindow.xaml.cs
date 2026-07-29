@@ -328,6 +328,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
+
             BuildGroupIndex();
             progress.Report(80);
             UpdatePlatformTreeView();
@@ -2280,19 +2281,61 @@ namespace QuickPlayCSharp.UI
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
                 string tempPath = cachePath + ".tmp";
 
-                // 1. 為了寫入硬碟，暫時將已交換的項目對調
-                foreach (var rom in _allScannedRoms)
+                // 1. 複製一份準備寫入硬碟的清單，若 IsNameExchanged == true，在複製時將名稱對調回原名
+                var dataToSerialize = _allScannedRoms.Select(rom =>
                 {
+                    var clone = new GameRom
+                    {
+                        RomPath = rom.RomPath,
+                        RomFileName = rom.RomFileName,
+                        MameName = rom.MameName,
+                        PublishYear = rom.PublishYear,
+                        Company = rom.Company,
+                        GameType = rom.GameType,
+                        Language = rom.Language,
+                        Series = rom.Series,
+                        Comment = rom.Comment,
+                        MaxPlayers = rom.MaxPlayers,
+                        IsFavorite = rom.IsFavorite,
+                        IsExecutable = rom.IsExecutable,
+                        Is18Plus = rom.Is18Plus,
+                        IsCompleted = rom.IsCompleted,
+                        Parameters = rom.Parameters,
+                        Platform = rom.Platform,
+                        Emulator = rom.Emulator,
+                        IsGroupParent = rom.IsGroupParent,
+                        IsGroupChild = rom.IsGroupChild,
+                        GroupId = rom.GroupId,
+                        ParentGroupName = rom.ParentGroupName,
+                        IsGroupExpanded = rom.IsGroupExpanded,
+                        IsVisibleOnList = rom.IsVisibleOnList,
+                        DisplayMargin = rom.DisplayMargin,
+                        ForceShowChildIcon = rom.ForceShowChildIcon,
+                        IsFileMissing = rom.IsFileMissing,
+                        IsSoftlist = rom.IsSoftlist,
+                        SoftlistPlatform = rom.SoftlistPlatform,
+                        // 🌟【絕對核心防線】：寫入硬碟的 clone，其 IsNameExchanged 永遠、絕對必須是 false！
+                        IsNameExchanged = false
+                    };
+
+                    // 💡 關鍵：寫入硬碟時，若已交換，則把主名與備用名對調回標準結構
                     if (rom.IsNameExchanged)
                     {
-                        string temp = rom.RomName;
-                        rom.RomName = rom.AlternativeName;
-                        rom.AlternativeName = temp;
+                        clone.RomName = rom.AlternativeName;
+                        clone.AlternativeName = rom.RomName;
                     }
-                }
+                    else
+                    {
+                        clone.RomName = rom.RomName;
+                        clone.AlternativeName = rom.AlternativeName;
+                    }
+
+                    return clone;
+                }).ToList();
+
 
                 var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-                string cacheJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                string cacheJson = System.Text.Json.JsonSerializer.Serialize(dataToSerialize, options);
 
                 await File.WriteAllTextAsync(tempPath, cacheJson);
 
@@ -2300,17 +2343,6 @@ namespace QuickPlayCSharp.UI
                     File.Replace(tempPath, cachePath, null);
                 else
                     File.Move(tempPath, cachePath);
-
-                // 2. 🌟【關鍵修正】檔案寫完後，把記憶體裡的項目再對調回來，保持記憶體狀態正確！
-                foreach (var rom in _allScannedRoms)
-                {
-                    if (rom.IsNameExchanged)
-                    {
-                        string temp = rom.RomName;
-                        rom.RomName = rom.AlternativeName;
-                        rom.AlternativeName = temp;
-                    }
-                }
 
                 TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
             }
@@ -2324,7 +2356,6 @@ namespace QuickPlayCSharp.UI
                 _writeLock.Release();
             }
         }
-
         private void RomDataGrid_HorizontalPreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0) return;
@@ -2569,6 +2600,10 @@ namespace QuickPlayCSharp.UI
         }
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
+            // 🔍【DEBUG 檢查】：一進入放棄修改按鈕時的狀態
+            int countOnCancelClick = _allScannedRoms.Count(r => r.IsNameExchanged);
+            //System.Diagnostics.Debug.WriteLine($"=== [DEBUG 放棄修改瞬間] BtnCancelEdit_Click 觸發時 IsNameExchanged == true 數量: {countOnCancelClick} ===");
+
             var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (boxResult != MessageBoxResult.Yes) return;
 
@@ -2592,6 +2627,7 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
                 RomDataGrid.ItemsSource = null;
 
+                // 2. 直接將進入編輯前拍下的備份 JSON 還原回記憶體清單
                 if (!string.IsNullOrEmpty(_romsBackupJson))
                 {
                     var options = new System.Text.Json.JsonSerializerOptions
@@ -2607,7 +2643,7 @@ namespace QuickPlayCSharp.UI
                         {
                             if (_customPlatforms != null)
                             {
-                                var platConfig = _customPlatforms.Find(p => p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
+                                var platConfig = _customPlatforms.Find(p => p?.PlatformName != null && p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
                                 if (platConfig != null && platConfig.Emulators?.Count > 0)
                                 {
                                     var matchedEmu = platConfig.Emulators.Find(em => em.EmulatorName == rom.Emulator?.EmulatorName);
@@ -2618,6 +2654,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
+                // 🔍【DEBUG 檢查點 B】：JSON 反序列化還原剛結束的瞬間
+                int countAfterDeserialize = _allScannedRoms.Count(r => r.IsNameExchanged);
+                //System.Diagnostics.Debug.WriteLine($"=== [DEBUG 還原點 B] 反序列化 _romsBackupJson 結束後 IsNameExchanged == true 數量: {countAfterDeserialize} ===");
 
                 RomDataGrid.IsReadOnly = true;
                 _isEditingMode = false;
@@ -2626,6 +2665,7 @@ namespace QuickPlayCSharp.UI
                 BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
 
+                // 恢復 UI 顯示
                 BtnAddPlatform.Visibility = Visibility.Visible;
                 BtnEditPlatform.Visibility = Visibility.Visible;
                 if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
@@ -2640,9 +2680,7 @@ namespace QuickPlayCSharp.UI
 
                 PlatformTreeView.IsEnabled = true;
 
-                // ====================================================================
-                // 💾【模組加固點 6】：放棄修改，強制回滾洗白快取檔案數據
-                // ====================================================================
+                // 3. 呼叫安全的中央存檔方法，將還原後的狀態寫回硬碟
                 await SaveRomCacheToDiskAsync();
 
                 RefreshListKeepSearchMode();
@@ -2674,14 +2712,13 @@ namespace QuickPlayCSharp.UI
                     }
                 }), System.Windows.Threading.DispatcherPriority.Background);
 
-                TxtStatus.Text = "↩️ 放記修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
+                TxtStatus.Text = "↩️ 放棄修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"放棄修改時發生未預期錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-
         private bool _isRebootingByF5 = false;
         private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
