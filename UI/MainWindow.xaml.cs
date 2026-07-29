@@ -2530,37 +2530,6 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = "⏳ 正在同步群組關係並儲存快取...";
 
-                // ==========================================
-                // 🎯【新增】檢查手動修改或欄位變更是否符合互換邏輯
-                // ==========================================
-                /*if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
-                {
-                    string targetNameLang = _cachedGameAISettings.TargetLanguage;
-
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        bool hasLangDiff = !string.IsNullOrWhiteSpace(rom.Language) &&
-                                           !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
-                                           !string.IsNullOrWhiteSpace(rom.AlternativeName);
-
-                        if (hasLangDiff && !rom.IsNameExchanged)
-                        {
-                            string temp = rom.RomName;
-                            rom.RomName = rom.AlternativeName;
-                            rom.AlternativeName = temp;
-                            rom.IsNameExchanged = true; // 標記已互換
-                        }
-                        else if (rom.IsNameExchanged)
-                        {
-                            string temp = rom.RomName;
-                            rom.RomName = rom.AlternativeName;
-                            rom.AlternativeName = temp;
-                            rom.IsNameExchanged = false; // 標記已互換
-                        }
-                    }
-                }*/
-                // ==========================================
-
                 // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)
                 await Task.Run(() => {
                     foreach (var rom in _allScannedRoms)
@@ -4899,11 +4868,38 @@ namespace QuickPlayCSharp.UI
         /// <summary>
         /// 🎯 全專案中央控制器：完美維持「搜尋視野」+「排序鎖定」
         /// </summary>
+        // 🌟【新增】用來緩衝重新整理的計時器
+        private System.Windows.Threading.DispatcherTimer? _refreshDebounceTimer;
+
         private void RefreshListKeepSearchMode()
         {
             if (RomDataGrid == null) return;
 
-            // 1. 同時記憶當前選取的 RomPath 與 MameName (完美支援一般平台與 MAME/Softlist Child)
+            // 如果計時器尚未初始化，建立一個 80ms 的防抖動計時器
+            if (_refreshDebounceTimer == null)
+            {
+                _refreshDebounceTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(80)
+                };
+                _refreshDebounceTimer.Tick += (s, e) =>
+                {
+                    _refreshDebounceTimer.Stop();
+                    ExecuteActualRefresh();
+                };
+            }
+
+            // 每次呼叫時先重置計時器（過濾掉短時間內的重複呼叫）
+            _refreshDebounceTimer.Stop();
+            _refreshDebounceTimer.Start();
+        }
+
+        // 實際執行的核心重新整理邏輯
+        private void ExecuteActualRefresh()
+        {
+            if (RomDataGrid == null) return;
+
+            // 1. 同時記憶當前選取的 RomPath 與 MameName
             string? savedRomPath = null;
             string? savedMameName = null;
             if (RomDataGrid.SelectedItem is GameRom currentSelectedRom)
@@ -4923,22 +4919,20 @@ namespace QuickPlayCSharp.UI
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 3. 恢復選取：雙保險機制 (優先透過 RomPath，其次透過 MameName 尋找)
+            // 3. 恢復選取與對焦
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (RomDataGrid.Items.Count > 0 && (!string.IsNullOrEmpty(savedRomPath) || !string.IsNullOrEmpty(savedMameName)))
                 {
                     GameRom? targetRom = null;
 
-                    // 如果用 RomPath 找不到（例如 MAME 關聯變動），改用獨一無二的 MameName 尋找
                     if (!string.IsNullOrEmpty(savedMameName))
                     {
                         targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r =>
                             !string.IsNullOrEmpty(r.MameName) &&
                             r.MameName.Equals(savedMameName, StringComparison.OrdinalIgnoreCase));
                     }
-                    
-                    // 優先嘗試用 RomPath 尋找
+
                     if (targetRom == null && !string.IsNullOrEmpty(savedRomPath))
                     {
                         targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
@@ -4946,7 +4940,6 @@ namespace QuickPlayCSharp.UI
 
                     if (targetRom != null)
                     {
-                        // 🌟 如果它是隱藏在未展開群組裡的 Child，這裡順便幫忙把 Parent 展開，確保能順利點選
                         if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
                         {
                             var parentRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId);
@@ -4957,7 +4950,6 @@ namespace QuickPlayCSharp.UI
                                 {
                                     foreach (var child in children) child.IsVisibleOnList = true;
                                 }
-                                // 若有展開群組，再次刷新清單呈現
                                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
                             }
                         }
@@ -4976,7 +4968,7 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.SelectedIndex = -1;
                 }
-                // 🌟【補上這裡】：在重整與對焦完成後，強制把當前使用者選用的排序規則與箭頭再次套用上去！
+
                 ApplyDefaultSort();
 
             }), System.Windows.Threading.DispatcherPriority.Loaded);
