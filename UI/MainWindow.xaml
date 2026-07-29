@@ -156,10 +156,26 @@
                             <Setter Property="BorderThickness" Value="0,0,1,1"/>
                             <Setter Property="BorderBrush" Value="#E0E0E0"/>
                         </Style> -->
-
                         <Style TargetType="DataGridCell">
                             <Setter Property="BorderThickness" Value="0"/>
                             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <!-- ❌ 把這裡的 DataGridCell 垂直置中拿掉，避免儲存格本身高度收縮 -->
+                            <!-- <Setter Property="VerticalAlignment" Value="Center"/> -->
+                            <Setter Property="Padding" Value="3,2,3,2"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="DataGridCell">
+                                        <Border Padding="{TemplateBinding Padding}" 
+                        Background="{TemplateBinding Background}" 
+                        BorderBrush="{TemplateBinding BorderBrush}" 
+                        BorderThickness="{TemplateBinding BorderThickness}" 
+                        SnapsToDevicePixels="True">
+                                            <!-- ✅ 讓內容在填滿高度的儲存格內保持上下置中 -->
+                                            <ContentPresenter VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
                             <Style.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
                                     <Setter Property="Background" Value="#0078D7"/>
