@@ -3462,6 +3462,7 @@ namespace QuickPlayCSharp.UI
                     if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Visible;
                     if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
                     if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
+                    if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Visible;
                 }
                 else
                 {
@@ -3474,12 +3475,14 @@ namespace QuickPlayCSharp.UI
                             itemToggleGroup.Visibility = Visibility.Visible;
                             itemToggleGroup.Header = selectedRom.IsGroupExpanded ? "📁 收合群組" : "📂 展開群組";
                         }
+                        if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Visible;
                     }
                     else
                     {
                         if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Collapsed;
                         if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
                         if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
+                        if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Collapsed;
                     }
                 }
 
@@ -3490,6 +3493,7 @@ namespace QuickPlayCSharp.UI
                 {
                     if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
                     if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
+                    if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
@@ -3497,11 +3501,13 @@ namespace QuickPlayCSharp.UI
                     {
                         if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
                         if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
+                        if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Collapsed;
                     }
                     else
                     {
                         if (itemLaunch != null) itemLaunch.Visibility = Visibility.Visible;
                         if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Visible;
+                        if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Visible;
 
                         if (itemLaunch != null && itemLaunchWith != null)
                         {
@@ -3560,13 +3566,36 @@ namespace QuickPlayCSharp.UI
                 {
                     itemExec.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
                     itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
+                    if (MenuFavSeries != null) MenuFavSeries.Visibility = Visibility.Visible;
                 }
 
                 var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
                 if (itemFav != null)
                 {
-                    itemFav.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
-                    itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
+                    // 🎯 支援多選：不再用 Count > 1 隱藏，讓單選與多選都能顯示！
+                    itemFav.Visibility = Visibility.Visible;
+
+                    // 💡 智慧判斷標題：
+                    // 如果選中的項目中（包含群組展開後的子項目）有任何一個還不是最愛，顯示「加入」；否則顯示「移出」
+                    bool hasUnfavorite = selectedItems.Any(item =>
+                    {
+                        if (item.IsGroupParent && !string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
+                        {
+                            return children.Any(c => !c.IsFavorite);
+                        }
+                        return !item.IsFavorite;
+                    });
+
+                    if (selectedItems.Count > 1)
+                    {
+                        itemFav.Header = hasUnfavorite ? $"⭐ 批次加入我的最愛 ({selectedItems.Count} 款)" : $"❌ 批次移出我的最愛 ({selectedItems.Count} 款)";
+                    }
+                    else
+                    {
+                        itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
+                    }
+
+                    if (MenuFavSeries != null) MenuFavSeries.Visibility = Visibility.Visible;
                 }
 
                 var itemAddToSeries = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuAddToSeries") as MenuItem;
@@ -3760,49 +3789,74 @@ namespace QuickPlayCSharp.UI
 
         private async void MenuToggleFavorite_Click(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+            // 1. 取得所有選中的遊戲項目（支援多選）
+            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            if (selectedItems.Count == 0) return;
 
-            // 🌟【關鍵防線】：如果使用者點到的是 Parent 群組
-            if (selectedRom.IsGroupParent)
+            var targetRoms = new List<GameRom>();
+
+            // 2. 逐一檢查選中的項目，處理群組展開與一般遊戲收集
+            foreach (var item in selectedItems)
             {
-                // 檢查該群組是否有對應的 Child
-                if (!string.IsNullOrEmpty(selectedRom.GroupId) && _groupMap.TryGetValue(selectedRom.GroupId, out var children) && children != null && children.Count > 0)
+                if (item.IsGroupParent)
                 {
-                    // 決策：以群組內「第一個 Child 的狀態」作為切換依據（全部加入或全部移出）
-                    bool targetFavoriteState = !children[0].IsFavorite;
-
-                    foreach (var child in children)
+                    // 如果選中含有 Parent 群組，自動將其底下的所有 Child 全部納入
+                    if (!string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
                     {
-                        child.IsFavorite = targetFavoriteState;
+                        foreach (var child in children)
+                        {
+                            if (!targetRoms.Contains(child))
+                                targetRoms.Add(child);
+                        }
                     }
-
-                    if (targetFavoriteState)
-                        TxtStatus.Text = $"⭐ 已將群組【{selectedRom.RomName}】底下的 {children.Count} 款遊戲全部加入我的最愛！";
-                    else
-                        TxtStatus.Text = $"💔 已將群組【{selectedRom.RomName}】底下的遊戲全部移出我的最愛。";
                 }
                 else
                 {
-                    TxtStatus.Text = "⚠️ 此群組沒有可用的子遊戲可加入我的最愛。";
-                    return;
+                    // 一般獨立遊戲或單一 Child
+                    if (!targetRoms.Contains(item))
+                        targetRoms.Add(item);
                 }
+            }
+
+            if (targetRoms.Count == 0) return;
+
+            // 3. 智慧判斷切換狀態：只要清單中有任何一個還沒加入最愛，就整批設為 true；若全部都是最愛，則整批設為 false (移出)
+            bool targetFavoriteState = targetRoms.Any(r => !r.IsFavorite);
+
+            // 4. 執行批次賦值
+            foreach (var rom in targetRoms)
+            {
+                rom.IsFavorite = targetFavoriteState;
+            }
+
+            // 5. 動態顯示對應的狀態列提示文字
+            if (selectedItems.Count == 1 && selectedItems[0].IsGroupParent)
+            {
+                // 保持原本群組專屬的友善提示
+                string groupName = selectedItems[0].RomName;
+                if (targetFavoriteState)
+                    TxtStatus.Text = $"⭐ 已將群組【{groupName}】底下的 {targetRoms.Count} 款遊戲全部加入我的最愛！";
+                else
+                    TxtStatus.Text = $"💔 已將群組【{groupName}】底下的遊戲全部移出我的最愛。";
             }
             else
             {
-                // 一般獨立遊戲或單一 Child 的正常切換
-                selectedRom.IsFavorite = !selectedRom.IsFavorite;
-
-                if (selectedRom.IsFavorite)
-                    TxtStatus.Text = $"⭐ 已將遊戲【{selectedRom.RomName}】加入我的最愛！";
+                // 單選或多選的通用提示
+                if (targetFavoriteState)
+                    TxtStatus.Text = targetRoms.Count == 1
+                        ? $"⭐ 已將遊戲【{targetRoms[0].RomName}】加入我的最愛！"
+                        : $"⭐ 已將選中的【{targetRoms.Count}】款遊戲整批加入我的最愛！";
                 else
-                    TxtStatus.Text = $"💔 已將遊戲【{selectedRom.RomName}】移出我的最愛。";
+                    TxtStatus.Text = targetRoms.Count == 1
+                        ? $"💔 已將遊戲【{targetRoms[0].RomName}】移出我的最愛。"
+                        : $"💔 已將選中的【{targetRoms.Count}】款遊戲整批移出我的最愛。";
             }
 
+            // 6. 寫入硬碟快取、重新整理視野、更新左側樹狀圖計數
             await SaveRomCacheToDiskAsync();
             RefreshListKeepSearchMode();
             UpdateFavoriteNodeHeader();
         }
-
         private void UpdateFavoriteNodeHeader()
         {
             int favCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;

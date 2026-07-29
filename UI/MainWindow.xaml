@@ -204,14 +204,14 @@
                         <ContextMenu Opened="RomContextMenu_Opened">
                             <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
                             <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行"></MenuItem>
-                            <Separator/>
+                            <Separator x:Name="MenuSeparatorGroup" Visibility="Collapsed"/>
                             <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
                             <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
                             <MenuItem Name="MenuUngroup" Header="🔓 取消遊戲群組" Click="MenuUngroup_Click" Visibility="Collapsed"/>
-                            <Separator/>
+                            <Separator x:Name="MenuExeFav" Visibility="Collapsed"/>
                             <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
                             <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
-                            <Separator/>
+                            <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
                             <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>
                             <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                             <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
