@@ -6781,7 +6781,13 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    if (!string.IsNullOrWhiteSpace(aiResultName))
+                    // 🎯【新增錯誤即時中斷防線】：只要 AI 回傳空白或失敗，立刻終止批次並不繼續！
+                    if (string.IsNullOrWhiteSpace(aiResultName))
+                    {
+                        MessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（遊戲：{originalName}），批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        break; // 直接跳出迴圈，不繼續掃剩下的遊戲
+                    }
+                    else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
                         if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
                         {
@@ -6961,8 +6967,13 @@ namespace QuickPlayCSharp.UI
                             aiResultName = lines[lines.Length - 1].Trim();
                         }
                     }
-
-                    if (!string.IsNullOrWhiteSpace(aiResultName))
+                    // 🎯【新增錯誤即時中斷防線】：平台批次只要遇到 AI 失敗就立刻終止
+                    if (string.IsNullOrWhiteSpace(aiResultName))
+                    {
+                        MessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（平台遊戲：{originalName}），平台批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        break; // 直接跳出迴圈
+                    }
+                    else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
                         if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
                         {
