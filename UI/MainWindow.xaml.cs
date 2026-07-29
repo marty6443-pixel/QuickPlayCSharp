@@ -855,14 +855,19 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuImageSettings);
 
-                hasMenu = true;
-
                 var mnuClearList = new MenuItem { Header = "🗑️ 清空列表" };
                 mnuClearList.Click += (s, e) => {
                     item.IsSelected = true;
                     BtnClearList_Click(s, e);
                 };
                 menu.Items.Add(mnuClearList);
+
+                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲別名/譯名" };
+                mnuBatchSearchAlias.Click += (s, e) => {
+                    item.IsSelected = true;
+                    MenuBatchSearchPlatformAlias_Click(s, e);
+                };
+                menu.Items.Add(mnuBatchSearchAlias);
 
                 hasMenu = true;
             }
@@ -6825,6 +6830,179 @@ namespace QuickPlayCSharp.UI
             if (MenuSearchAlias != null) MenuSearchAlias.Visibility = Visibility.Collapsed;
             if (MenuSeparatorAlias != null) MenuSeparatorAlias.Visibility = Visibility.Collapsed;
             if (MenuSearchAliasBatch != null) MenuSearchAliasBatch.Visibility = Visibility.Collapsed;
+        }
+        private CancellationTokenSource? _platformBatchSearchCancellationTokenSource;
+
+        private async void MenuBatchSearchPlatformAlias_Click(object sender, RoutedEventArgs e)
+        {
+            // 1. 取得目前滑鼠右鍵點擊、或是當前選中的平台節點
+            var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
+            string nodeTag = selectedNode?.Tag?.ToString() ?? "";
+
+            if (!nodeTag.StartsWith("PLAT_")) return;
+
+            string currentPlatform = nodeTag.Replace("PLAT_", "");
+            string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
+
+            // 2. 找出該平台底下的所有遊戲（包含普通平台、Softlist 及其底下所有 Child 遊戲）
+            var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+            bool isActuallySoftlistParent = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+            var childDevicePlatforms = safePlatforms
+                .Where(p => (p.PlatformName ?? string.Empty).StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.PlatformName)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            List<GameRom> platformAllRoms;
+
+            if (isActuallySoftlistParent && childDevicePlatforms.Count > 0)
+            {
+                childDevicePlatforms.Add(currentPlatform);
+                platformAllRoms = _allScannedRoms.Where(rom => childDevicePlatforms.Contains(rom.Platform)).ToList();
+            }
+            else
+            {
+                platformAllRoms = _allScannedRoms.Where(rom =>
+                    rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) ||
+                    rom.Platform.Equals(baseNameWithoutSl, StringComparison.OrdinalIgnoreCase)
+                ).ToList();
+            }
+
+            if (platformAllRoms.Count == 0)
+            {
+                MessageBox.Show("此平台目前沒有任何遊戲可以搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (_cachedGameAISettings == null)
+            {
+                MessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string targetNameLang = _cachedGameAISettings.TargetLanguage;
+
+            // 3. 嚴格過濾出「語言不為空、且與目標語言不一致」的遊戲（包含 Child）
+            var targetGames = platformAllRoms.Where(rom =>
+                !string.IsNullOrWhiteSpace(rom.Language) &&
+                !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+
+            if (targetGames.Count == 0)
+            {
+                MessageBox.Show($"此平台下的所有遊戲語言皆與目標語言（{targetNameLang}）一致，不需要進行搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 4. 跳出規格要求的 3 點注意事項 MessageBox
+            var msgResult = MessageBox.Show(
+                "1. 從 AI 搜尋到的別名/譯名不一定正確。\n" +
+                "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
+                "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
+                $"準備開始搜尋平台【{currentPlatform}】中符合條件的共計 {targetGames.Count} 款遊戲（包含子遊戲），是否繼續？",
+                "平台批次搜尋遊戲別名/譯名確認",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Warning);
+
+            if (msgResult != MessageBoxResult.OK) return;
+
+            // 5. 初始化中斷機制
+            _platformBatchSearchCancellationTokenSource = new CancellationTokenSource();
+            var token = _platformBatchSearchCancellationTokenSource.Token;
+
+            int totalCount = targetGames.Count;
+            int searchedCount = 0;
+            int successCount = 0;
+
+            // 註冊快速鍵監聽 Ctrl+C
+            KeyEventHandler cancelHandler = (s, args) =>
+            {
+                if (args.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    _platformBatchSearchCancellationTokenSource?.Cancel();
+                    System.Diagnostics.Debug.WriteLine("[平台批次搜尋] 使用者按下 Ctrl+C，中斷訊號已發出...");
+                }
+            };
+            this.KeyDown += cancelHandler;
+
+            try
+            {
+                foreach (var rom in targetGames)
+                {
+                    token.ThrowIfCancellationRequested();
+
+                    searchedCount++;
+                    string originalName = rom.IsNameExchanged ? rom.AlternativeName : rom.RomName;
+                    string platformName = !string.IsNullOrEmpty(rom.Platform) ? rom.Platform : currentPlatform;
+
+                    // 💡 訊息列即時顯示進度：(已搜尋數量 / 可進行搜尋總量)
+                    TxtStatus.Text = $"正在平台[{platformName}] 搜尋譯名: [{originalName}] ({searchedCount}/{totalCount})";
+
+                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+
+                    string aiResultName = await CallAIServiceAsync(prompt);
+
+                    if (!string.IsNullOrEmpty(aiResultName))
+                    {
+                        var lines = aiResultName.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (lines.Length > 0)
+                        {
+                            aiResultName = lines[lines.Length - 1].Trim();
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(aiResultName))
+                    {
+                        if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                        {
+                            rom.RomName = aiResultName;
+                            rom.AlternativeName = originalName;
+                            rom.IsNameExchanged = true;
+                        }
+                        else
+                        {
+                            rom.RomName = originalName;
+                            rom.AlternativeName = aiResultName;
+                            rom.IsNameExchanged = false;
+                        }
+
+                        // 同步更新全域清單
+                        var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == rom.RomPath);
+                        if (targetInAll != null)
+                        {
+                            targetInAll.RomName = rom.RomName;
+                            targetInAll.AlternativeName = rom.AlternativeName;
+                            targetInAll.IsNameExchanged = rom.IsNameExchanged;
+                        }
+                        successCount++;
+                    }
+
+                    // 避免 API 頻率過快被鎖，延遲 500ms 同時響應取消
+                    await Task.Delay(500, token);
+                }
+
+                await SaveRomCacheToDiskAsync();
+                RefreshListKeepSearchMode();
+
+                MessageBox.Show($"平台批次搜尋圓滿完成！\n- 處理進度：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                await SaveRomCacheToDiskAsync();
+                RefreshListKeepSearchMode();
+
+                MessageBox.Show($"平台搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"平台批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                this.KeyDown -= cancelHandler;
+                TxtStatus.Text = $"就緒 (平台批次搜尋完成：{searchedCount}/{totalCount})";
+                _platformBatchSearchCancellationTokenSource?.Dispose();
+                _platformBatchSearchCancellationTokenSource = null;
+            }
         }
     }
 }
