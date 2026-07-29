@@ -3388,32 +3388,57 @@ namespace QuickPlayCSharp.UI
 
             var selectedRom = selectedItems.First();
 
-            // ==========================================
-            // 🎯 動態判斷「搜尋別名/譯名」選項的顯示與隱藏
-            // ==========================================
-            if (selectedItems.Count == 1 && !string.IsNullOrWhiteSpace(selectedRom.Language) && _cachedGameAISettings != null)
+            if (_cachedGameAISettings != null)
             {
-                string currentNameLang = _cachedGameAISettings.TargetLanguage; // 直接從全域快取拿
+                string targetNameLang = _cachedGameAISettings.TargetLanguage;
 
-                // 比對：如果遊戲語言與名稱語言不一致，才顯示選項
-                if (!string.Equals(selectedRom.Language, currentNameLang, StringComparison.OrdinalIgnoreCase))
+                // 🎯 核心修正：精準過濾出多選清單中「真正符合條件」的遊戲
+                var eligibleGames = selectedItems.Where(rom =>
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
+                ).ToList();
+
+                if (eligibleGames.Count > 0)
                 {
-                    MenuSearchAlias.Visibility = Visibility.Visible;
-                    MenuSeparatorAlias.Visibility = Visibility.Visible;
+                    if (eligibleGames.Count == 1)
+                    {
+                        // 💡 如果過濾後「實際符合的只有 1 款」（就算你勾了多款，但只有1款能查），就顯示單選選單！
+                        if (MenuSearchAlias != null && MenuSeparatorAlias != null)
+                        {
+                            MenuSearchAlias.Visibility = Visibility.Visible;
+                            MenuSeparatorAlias.Visibility = Visibility.Visible;
+                        }
+                        if (MenuSearchAliasBatch != null && MenuSeparatorAlias != null)
+                        {
+                            MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+                            MenuSearchAliasBatch.Visibility = Visibility.Collapsed;
+                        }
+                    }
+                    else
+                    {
+                        // 💡 如果過濾後有 2 款以上真正符合，才顯示批次選單，並在括號內正確顯示「實際符合的數量」
+                        if (MenuSearchAlias != null && MenuSeparatorAlias != null)
+                        {
+                            MenuSearchAlias.Visibility = Visibility.Collapsed;
+                            MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+                        }
+                        if (MenuSearchAliasBatch != null && MenuSeparatorAlias != null)
+                        {
+                            MenuSeparatorAlias.Visibility = Visibility.Visible;
+                            MenuSearchAliasBatch.Visibility = Visibility.Visible;
+                            MenuSearchAliasBatch.Header = $"🔍 批次搜尋遊戲別名/譯名 ({eligibleGames.Count} 款)";
+                        }
+                    }
                 }
                 else
                 {
-                    MenuSearchAlias.Visibility = Visibility.Collapsed;
-                    MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+                    HideAllAliasMenus();
                 }
             }
             else
             {
-                // 多選、語言欄位空白、或尚未設定 AI 時隱藏
-                MenuSearchAlias.Visibility = Visibility.Collapsed;
-                MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+                HideAllAliasMenus();
             }
-
             if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
             {
                 e.Handled = true;
@@ -6261,7 +6286,28 @@ namespace QuickPlayCSharp.UI
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+            // 🎯【智慧防呆修正】：不論目前選了幾款，我們從選中的清單中挑出真正符合條件（語言不一致）的那一款
+            string targetNameLang = _cachedGameAISettings?.TargetLanguage ?? "English";
+
+            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            GameRom? selectedRom = null;
+
+            if (selectedItems.Count > 0)
+            {
+                // 優先從多選清單中找尋符合條件的第一款
+                selectedRom = selectedItems.FirstOrDefault(rom =>
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
+                );
+            }
+
+            // 如果多選裡面剛好沒有，才退回抓當前單一 SelectedItem
+            if (selectedRom == null && RomDataGrid.SelectedItem is GameRom currentSingle)
+            {
+                selectedRom = currentSingle;
+            }
+
+            if (selectedRom == null) return;
 
             // 1. 檢查全域 AI 設定是否存在
             if (_cachedGameAISettings == null)
@@ -6272,7 +6318,6 @@ namespace QuickPlayCSharp.UI
 
             // 2. 取得遊戲本身的語言與目標語言設定
             string gameLanguage = selectedRom.Language ?? string.Empty;
-            string targetNameLang = _cachedGameAISettings.TargetLanguage;
 
             // 3. 檢查語言是否一致
             if (string.Equals(gameLanguage, targetNameLang, StringComparison.OrdinalIgnoreCase))
@@ -6587,6 +6632,145 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"OpenRouter 程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             return string.Empty;
+        }
+        // 宣告用來控制批次搜尋中斷的 Token Source
+        private CancellationTokenSource? _batchSearchCancellationTokenSource;
+
+        // 2. 點擊「批次搜尋遊戲別名/譯名」後的執行邏輯
+        private async void MenuSearchAliasBatch_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            if (selectedItems.Count == 0) return;
+
+            string targetNameLang = _cachedGameAISettings?.TargetLanguage ?? "English";
+
+            // 🎯 點擊執行時同樣進行嚴格過濾，只抓出符合條件的遊戲
+            var targetGames = selectedItems.Where(rom =>
+                !string.IsNullOrWhiteSpace(rom.Language) &&
+                !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+
+            if (targetGames.Count == 0) return;
+
+            var msgResult = MessageBox.Show(
+                "1. 從 AI 搜尋到的別名/譯名不一定正確。\n" +
+                "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
+                "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
+                $"準備開始搜尋符合條件的共計 {targetGames.Count} 款遊戲，是否繼續？",
+                "批次搜尋遊戲別名/譯名確認",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Warning);
+
+            if (msgResult != MessageBoxResult.OK) return;
+            // 初始化 CancellationTokenSource
+            _batchSearchCancellationTokenSource = new CancellationTokenSource();
+            var token = _batchSearchCancellationTokenSource.Token;
+
+            int totalCount = targetGames.Count;
+            int searchedCount = 0;
+            int successCount = 0;
+
+            // 註冊鍵盤事件以捕捉 Ctrl+C
+            KeyEventHandler cancelHandler = (s, args) =>
+            {
+                if (args.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    _batchSearchCancellationTokenSource?.Cancel();
+                    System.Diagnostics.Debug.WriteLine("[批次搜尋] 使用者按下 Ctrl+C，發出中訊號...");
+                }
+            };
+            this.KeyDown += cancelHandler;
+
+            try
+            {
+                foreach (var rom in targetGames)
+                {
+                    // 檢查是否有發出中斷請求
+                    token.ThrowIfCancellationRequested();
+
+                    searchedCount++;
+                    string originalName = rom.IsNameExchanged ? rom.AlternativeName : rom.RomName;
+                    string platformName = !string.IsNullOrEmpty(rom.Platform) ? rom.Platform : "未知平台";
+
+                    // 💡 訊息列即時顯示：名稱 + 進度 (已搜尋數量 / 可進行搜尋總量)
+                    TxtStatus.Text = $"正在搜尋譯名: [{originalName}] ({searchedCount}/{totalCount})";
+
+                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+
+                    // 呼叫您原本寫好的 AI 服務核心
+                    string aiResultName = await CallAIServiceAsync(prompt);
+
+                    // 過濾多餘換行
+                    if (!string.IsNullOrEmpty(aiResultName))
+                    {
+                        var lines = aiResultName.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (lines.Length > 0)
+                        {
+                            aiResultName = lines[lines.Length - 1].Trim();
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(aiResultName))
+                    {
+                        if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                        {
+                            rom.RomName = aiResultName;
+                            rom.AlternativeName = originalName;
+                            rom.IsNameExchanged = true;
+                        }
+                        else
+                        {
+                            rom.RomName = originalName;
+                            rom.AlternativeName = aiResultName;
+                            rom.IsNameExchanged = false;
+                        }
+
+                        // 同步更新全域清單
+                        var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == rom.RomPath);
+                        if (targetInAll != null)
+                        {
+                            targetInAll.RomName = rom.RomName;
+                            targetInAll.AlternativeName = rom.AlternativeName;
+                            targetInAll.IsNameExchanged = rom.IsNameExchanged;
+                        }
+                        successCount++;
+                    }
+
+                    // 避免 API 頻率過快被鎖，稍微 Delay 500ms，同時響應取消
+                    await Task.Delay(500, token);
+                }
+
+                // 批次完成後寫入硬碟快取並刷新畫面
+                await SaveRomCacheToDiskAsync();
+                RefreshListKeepSearchMode();
+
+                MessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (OperationCanceledException)
+            {
+                // 確保中斷時也把已完成的部分存檔
+                await SaveRomCacheToDiskAsync();
+                RefreshListKeepSearchMode();
+
+                MessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                this.KeyDown -= cancelHandler;
+                TxtStatus.Text = $"就緒 (上次批次搜尋完成：{searchedCount}/{totalCount})";
+                _batchSearchCancellationTokenSource?.Dispose();
+                _batchSearchCancellationTokenSource = null;
+            }
+        }
+        private void HideAllAliasMenus()
+        {
+            if (MenuSearchAlias != null) MenuSearchAlias.Visibility = Visibility.Collapsed;
+            if (MenuSeparatorAlias != null) MenuSeparatorAlias.Visibility = Visibility.Collapsed;
+            if (MenuSearchAliasBatch != null) MenuSearchAliasBatch.Visibility = Visibility.Collapsed;
         }
     }
 }

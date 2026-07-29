@@ -216,6 +216,8 @@
                             <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                             <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
                             <MenuItem x:Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
+                            <!-- 放在原本的 MenuSearchAlias 下方或旁邊 -->
+                            <MenuItem x:Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲別名/譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
 
