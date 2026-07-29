@@ -77,6 +77,8 @@ namespace QuickPlayCSharp.UI
         private string? _focusedRomPath; // 用於記憶編輯前選中的遊戲路徑
                                          // 狀態標記：系統自動監控遊戲運行狀態
                                          // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
+        private bool _isDataDirty = false; // 標記記憶體資料是否被修改過但尚未寫入硬碟
+        private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
 
@@ -2276,8 +2278,19 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 💾【中央萬能存檔隔離核心】：全專案唯一最高權限寫入大門
         // ====================================================================
-        private async System.Threading.Tasks.Task SaveRomCacheToDiskAsync()
+        // 1. 平時的呼叫點改為只標記狀態，避免頻繁 I/O
+        private Task SaveRomCacheToDiskAsync()
         {
+            _isDataDirty = true; // 標記記憶體資料已經被修改，等待關閉時寫入
+            TxtStatus.Text = "⚡ 變更已暫存至記憶體，將於關閉程式時統一儲存。";
+            return Task.CompletedTask;
+        }
+
+        // 2. 真正的硬碟寫入核心（只在關閉或強制同步時執行）
+        private async Task FlushRomCacheToDiskRealAsync()
+        {
+            if (!_isDataDirty) return; // 如果沒被修改過，就不需要浪費效能寫入
+
             await _writeLock.WaitAsync();
             try
             {
@@ -2286,7 +2299,7 @@ namespace QuickPlayCSharp.UI
                 string cachePath = Path.Combine(datsFolder, "rom_cache.json");
                 string tempPath = cachePath + ".tmp";
 
-                // 💡 關鍵優化：將大量資料的複製與 JSON 序列化搬到背景執行緒 (Task.Run)，徹底釋放主 UI 執行緒！
+                // 在背景執行緒進行大型資料的序列化
                 string cacheJson = await Task.Run(() =>
                 {
                     var dataToSerialize = _allScannedRoms.Select(rom =>
@@ -2342,7 +2355,6 @@ namespace QuickPlayCSharp.UI
                     return System.Text.Json.JsonSerializer.Serialize(dataToSerialize, options);
                 });
 
-                // 非同步寫入硬碟
                 await File.WriteAllTextAsync(tempPath, cacheJson);
 
                 if (File.Exists(cachePath))
@@ -2350,11 +2362,7 @@ namespace QuickPlayCSharp.UI
                 else
                     File.Move(tempPath, cachePath);
 
-                TxtStatus.Text = "⚡ 遊戲變更資料已成功即時同步至 dats 快取庫！";
-            }
-            catch (Exception ex)
-            {
-                TxtStatus.Text = $"同步失敗: {ex.Message}";
+                _isDataDirty = false; // 寫入完成，解除髒狀態
             }
             finally
             {
@@ -2715,27 +2723,19 @@ namespace QuickPlayCSharp.UI
             {
                 try
                 {
-                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                    if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
-
                     string currentTag = "ALL_GAMES";
                     if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
                     {
                         currentTag = selectedNode.Tag.ToString()!;
                     }
 
-                    // 🌟【升級】同時記錄 RomPath、currentTag、以及 MameName (用來支援 MAME/Softlist 的 Child 精準尋找)
                     string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
-                    string historyContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
-                    
-                    string lastRomFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
 
-                    // 💥 僅作極其輕量的最後選擇記憶寫入，非同步隔離
-                    File.WriteAllText(lastRomFile, historyContent);
+                    // 💡 平時只暫存在記憶體中，不再即時寫入硬碟
+                    _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
                 }
-                catch { /* 安全放行 */ }
+                catch { }
             }
-            // 🎯【新增】當遊戲選取改變時，即時觸發右側預覽面板更新（切換為多圖檔分頁）
             UpdateRightPanelPreview();
         }
         private async Task FocusAndScrollToRomSmart(string targetMameName, string targetRomPath)
@@ -4035,8 +4035,28 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 🔒【終極退場機制保護令】：就算關閉程式，也要等所有寫入 100% 完成！
         // ====================================================================
-        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            // 如果有未儲存的變更，在關閉前夕統一寫入硬碟
+            if (_isDataDirty)
+            {
+                // 可以在狀態列或跳出極短的提示，或直接非同步await寫完
+                await FlushRomCacheToDiskRealAsync();
+            }
+
+            // 2. 🎯【新增】：在關閉程式前夕，將最後選中的遊戲記錄寫入檔案
+            if (!string.IsNullOrEmpty(_pendingLastSelectedContent))
+            {
+                try
+                {
+                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+
+                    string lastRomFile = Path.Combine(cacheDir, "last_selected_rom.txt");
+                    File.WriteAllText(lastRomFile, _pendingLastSelectedContent);
+                }
+                catch { }
+            }
             // 如果正在存檔，我們發出警示，但給予使用者選擇
             if (_isSavingToDisk)
             {
@@ -6206,8 +6226,27 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-        private void BtnBackupManager_Click(object sender, RoutedEventArgs e)
+        private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
+            // 🎯【關鍵防線】：備份前必須先將記憶體中未寫入的變更強制刷回硬碟！
+            if (_isDataDirty)
+            {
+                TxtStatus.Text = "💾 正在進行備份前的資料同步寫入...";
+                await FlushRomCacheToDiskRealAsync();
+            }
+            // 2. 🎯【新增】：在關閉程式前夕，將最後選中的遊戲記錄寫入檔案
+            if (!string.IsNullOrEmpty(_pendingLastSelectedContent))
+            {
+                try
+                {
+                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+
+                    string lastRomFile = Path.Combine(cacheDir, "last_selected_rom.txt");
+                    File.WriteAllText(lastRomFile, _pendingLastSelectedContent);
+                }
+                catch { }
+            }
             var backupWin = new BackupManagerWindow(this);
             backupWin.Owner = this;
             backupWin.ShowDialog();
