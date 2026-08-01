@@ -81,7 +81,11 @@ namespace QuickPlayCSharp.UI
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
-
+        private bool HasAnyGroupExpanded()
+        {
+            if (_allScannedRoms == null) return false;
+            return _allScannedRoms.Any(r => r.IsGroupParent && r.IsGroupExpanded);
+        }
         public class GameAISettings
         {
             public string TargetLanguage { get; set; } = "English";
@@ -1150,6 +1154,8 @@ namespace QuickPlayCSharp.UI
         }
         private void ApplyDefaultSort()
         {
+            if (HasAnyGroupExpanded()) return;
+
             if (RomDataGrid.ItemsSource == null) return;
 
             Dispatcher.BeginInvoke(new Action(() =>
@@ -3832,9 +3838,18 @@ namespace QuickPlayCSharp.UI
                 // 若只有一個群組狀態改變，可以直接通知 DataGrid 刷新，不必重跑 FilterRomList
                 RefreshListKeepSearchMode();
 
-                TxtStatus.Text = parentRom.IsGroupExpanded
-                    ? $"已展開群組【{parentRom.RomName}】。"
-                    : $"已收合群組【{parentRom.RomName}】。";
+                // 🛡️ 透過 HasAnyGroupExpanded() 決定是否鎖定左側平台切換
+                bool isAnyExpanded = HasAnyGroupExpanded();
+                //PlatformTreeView.IsEnabled = !isAnyExpanded;
+
+                if (isAnyExpanded)
+                {
+                    TxtStatus.Text = $"已展開群組【{parentRom.RomName}】。（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
+                }
+                else
+                {
+                    TxtStatus.Text = $"已收合群組【{parentRom.RomName}】。";
+                }
             }
         }
         private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
@@ -4916,17 +4931,25 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                foreach (var rom in _allScannedRoms)
+                // 🛡️ 啟動群組切換防護旗標，放行內部的選取變動
+                try
                 {
-                    if (rom.IsGroupParent)
+                    foreach (var rom in _allScannedRoms)
                     {
-                        rom.IsGroupExpanded = true;
+                        if (rom.IsGroupParent)
+                        {
+                            rom.IsGroupExpanded = true;
+                        }
+                        rom.IsVisibleOnList = true;
                     }
-                    rom.IsVisibleOnList = true;
-                }
 
-                RefreshListKeepSearchMode();
-                TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！";
+                    RefreshListKeepSearchMode();
+                    TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
+                }
+                finally
+                {
+
+                }
             }
             catch (Exception ex)
             {
@@ -4939,16 +4962,27 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                foreach (var rom in _allScannedRoms)
+                // 🛡️ 啟動群組切換防護旗標，放行內部的選取變動
+                try
                 {
-                    if (rom.IsGroupChild)
+                    foreach (var rom in _allScannedRoms)
                     {
-                         rom.IsVisibleOnList = false;
+                        if (rom.IsGroupParent)
+                        {
+                            rom.IsGroupExpanded = false; // 確保群組根目錄狀態也同步改為收合
+                        }
+                        if (rom.IsGroupChild)
+                        {
+                            rom.IsVisibleOnList = false;
+                        }
                     }
-                }
 
-                RefreshListKeepSearchMode();
-                TxtStatus.Text = "🔒 已成功將顯示清單中的所有遊戲群組完美收合！";
+                    RefreshListKeepSearchMode();
+                    TxtStatus.Text = "🔒 已成功將顯示清單中的所有遊戲群組完美收合！";
+                }
+                finally
+                {
+                }
             }
             catch (Exception ex)
             {
@@ -5021,7 +5055,7 @@ namespace QuickPlayCSharp.UI
             // 2. 執行資料篩選/更新
             if (_isSearching)
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
-            else
+            else if (!HasAnyGroupExpanded())
             {
                 var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
                 PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
@@ -5082,7 +5116,7 @@ namespace QuickPlayCSharp.UI
                 ApplyDefaultSort();
 
             }), System.Windows.Threading.DispatcherPriority.Loaded);
-
+                
             UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
@@ -5124,6 +5158,13 @@ namespace QuickPlayCSharp.UI
         }
         private void RomDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
         {
+            // 🛑【使用者操作防線】：當群組展開時，手動點擊表頭排序直接攔截並跳出提示！
+            if (HasAnyGroupExpanded())
+            {
+                e.Handled = true; // 阻止預設排序行為
+                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             // 🌟 更新全域鎖定器
             _activeSortPropertyName = e.Column.SortMemberPath;
             _activeSortDirection = (e.Column.SortDirection != System.ComponentModel.ListSortDirection.Descending)
@@ -7152,6 +7193,23 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text = $"就緒 (平台批次搜尋完成：{searchedCount}/{totalCount})";
                 _platformBatchSearchCancellationTokenSource?.Dispose();
                 _platformBatchSearchCancellationTokenSource = null;
+            }
+        }
+        private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // 🛡️ 如果當前有任何群組處於展開狀態，且左側被停用/鎖定
+            if (HasAnyGroupExpanded())
+            {
+                // 阻止滑鼠事件繼續傳遞（也就是點了也選不到）
+                e.Handled = true;
+
+                // 彈出絕對不會被蓋掉的明確提示
+                MessageBox.Show(
+                    "目前有遊戲群組處於展開狀態。\n為了避免資料結構錯亂，請先「收合群組」後才能切換平台或進行排序。\n若仍有問題，請「收合所有群組」。",
+                    "平台切換已鎖定",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information
+                );
             }
         }
     }

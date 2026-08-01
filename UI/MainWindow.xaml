@@ -113,7 +113,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- 1. 左側：樹狀圖 -->
-            <TreeView Grid.Column="0" x:Name="PlatformTreeView"/>
+            <TreeView Grid.Column="0" x:Name="PlatformTreeView" PreviewMouseLeftButtonDown="PlatformTreeView_PreviewMouseLeftButtonDown"/>
 
             <!-- 2. 中間：遊戲列表 DataGrid -->
             <Border x:Name="DataGridContainer" Grid.Column="1" Margin="5,0,5,0">
