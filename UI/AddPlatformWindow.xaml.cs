@@ -164,7 +164,7 @@ namespace QuickPlayCSharp.UI
                     }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
-                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "mess.ico" : savedIcon;
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "Mess.ico" : savedIcon;
                     CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
@@ -525,7 +525,7 @@ namespace QuickPlayCSharp.UI
                                                        .Select(d => d.Trim())
                                                        .Where(d => Directory.Exists(d))
                                                        .ToList();
-                ChdExtensions = new List<string> { ".zip" };
+                ChdExtensions = new List<string> { ".chd" };
             }
 
             this.DialogResult = true;
