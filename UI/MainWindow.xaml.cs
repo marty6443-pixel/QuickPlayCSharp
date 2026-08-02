@@ -1742,13 +1742,48 @@ namespace QuickPlayCSharp.UI
                             currentTag = nodeTag;
                         }
 
-                        // 在 BtnEditPlatform_Click 結尾準備建立新視窗的地方改為：
-                        double currentLeft = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Left : this.Left;
-                        double currentTop = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Top : this.Top;
+                        // 🎯【完美流暢交接】：智慧抓取目前螢幕坐標與視窗狀態
+                        double currentLeft = this.Left;
+                        double currentTop = this.Top;
                         WindowState currentState = this.WindowState;
 
-                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentState);
+                        if (currentState == WindowState.Maximized)
+                        {
+                            var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
+                            var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
+                            if (screen != null)
+                            {
+                                currentLeft = screen.WorkingArea.Left;
+                                currentTop = screen.WorkingArea.Top;
+                            }
+                            else
+                            {
+                                currentLeft = this.RestoreBounds.Left;
+                                currentTop = this.RestoreBounds.Top;
+                            }
+                        }
+
+                        // 1. 先將舊視窗隱藏，避免視覺殘影或衝突
+                        this.Hide();
+
+                        // 2. 建立新視窗（若為全螢幕，先以 Normal 安全誕生以避開 DWM 黑白 Bug）
+                        WindowState targetStateForNewWin = (currentState == WindowState.Maximized) ? WindowState.Normal : currentState;
+                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, targetStateForNewWin);
+
+                        if (currentState == WindowState.Maximized)
+                        {
+                            freshWindow.Loaded += (s, args) =>
+                            {
+                                freshWindow.Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    freshWindow.WindowState = WindowState.Maximized;
+                                }), System.Windows.Threading.DispatcherPriority.Loaded);
+                            };
+                        }
+
                         Application.Current.MainWindow = freshWindow;
+
+                        // 3. 瞬間秀出新視窗，然後關閉舊視窗
                         freshWindow.Show();
                         this.Close();
                     }
@@ -6708,19 +6743,38 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                // 🎯 改用 RestoreBounds 確保抓到的是該螢幕上的真實 Left 與 Top
-                double currentLeft = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Left : this.Left;
-                double currentTop = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Top : this.Top;
-                double currentWidth = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Width : this.Width;
-                double currentHeight = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Height : this.Height;
+                // 1. 精準抓取當前視窗的真實坐標與大小
+                double currentLeft = this.Left;
+                double currentTop = this.Top;
                 WindowState currentState = this.WindowState;
 
-                var settings = new WindowSettings();
-                settings.Width = currentWidth;
-                settings.Height = currentHeight;
-                settings.Left = currentLeft;
-                settings.Top = currentTop;
-                settings.State = currentState;
+                if (currentState == WindowState.Maximized)
+                {
+                    var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
+                    var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
+                    if (screen != null)
+                    {
+                        currentLeft = screen.WorkingArea.Left;
+                        currentTop = screen.WorkingArea.Top;
+                    }
+                    else
+                    {
+                        currentLeft = this.RestoreBounds.Left;
+                        currentTop = this.RestoreBounds.Top;
+                    }
+                }
+
+                double currentWidth = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Width : this.Width;
+                double currentHeight = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Height : this.Height;
+
+                var settings = new WindowSettings
+                {
+                    Width = currentWidth,
+                    Height = currentHeight,
+                    Left = currentLeft,
+                    Top = currentTop,
+                    State = currentState
+                };
 
                 await _writeLock.WaitAsync();
                 try
@@ -6739,11 +6793,30 @@ namespace QuickPlayCSharp.UI
                     currentTag = selectedNode.Tag.ToString()!;
                 }
 
-                // 🎯 將當前坐標與狀態完整帶入新視窗
-                MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentState);
+                // 🎯【關鍵體驗調整】：先隱藏舊視窗，讓畫面上瞬間「清空」
+                this.Hide();
+
+                // 建立新視窗（若為全螢幕，同樣先以 Normal 模式在對應螢幕精準誕生，避開 DWM 衝突）
+                WindowState targetStateForNewWin = (currentState == WindowState.Maximized) ? WindowState.Normal : currentState;
+                MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, targetStateForNewWin);
+
+                if (currentState == WindowState.Maximized)
+                {
+                    freshWindow.Loaded += (s, args) =>
+                    {
+                        freshWindow.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            freshWindow.WindowState = WindowState.Maximized;
+                        }), System.Windows.Threading.DispatcherPriority.Loaded);
+                    };
+                }
+
                 Application.Current.MainWindow = freshWindow;
+
+                // 🎯 新視窗準備就緒，瞬間秀出
                 freshWindow.Show();
 
+                // 徹底關閉舊視窗
                 this.Close();
             }
             catch (Exception ex)
