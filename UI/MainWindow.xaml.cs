@@ -311,27 +311,65 @@ namespace QuickPlayCSharp.UI
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
-            // 🎯 開機還原快取後，檢查是否需要進行名稱與別名互換
+            // 🎯 階段 1：處理名稱互換（若有開起），並優先更新所有 Parent 與獨立遊戲的 SortWeight
             if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
             {
                 string targetNameLang = _cachedGameAISettings.TargetLanguage;
 
                 foreach (var rom in _allScannedRoms)
                 {
-                    // 條件：語言不為空、與名稱語言不一致、且別名不是空白
                     if (!string.IsNullOrWhiteSpace(rom.Language) &&
                         !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
                         !string.IsNullOrWhiteSpace(rom.AlternativeName))
                     {
-                        // 如果還沒互換過，才執行互換
                         if (!rom.IsNameExchanged)
                         {
-                            string temp = rom.RomName;
+                            string temp = rom.RomName ?? string.Empty;
                             rom.RomName = rom.AlternativeName;
                             rom.AlternativeName = temp;
-                            rom.IsNameExchanged = true; // 標記已互換
+                            rom.IsNameExchanged = true;
                         }
                     }
+
+                    // 獨立遊戲與 Parent 直接設定
+                    if (!rom.IsGroupChild)
+                    {
+                        rom.SortWeight = rom.RomName ?? string.Empty;
+                    }
+                }
+            }
+            else
+            {
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (string.IsNullOrEmpty(rom.SortWeight) && !rom.IsGroupChild)
+                    {
+                        rom.SortWeight = rom.RomName ?? string.Empty;
+                    }
+                }
+            }
+
+            // 🎯 階段 2：建立 Parent ID 的快速對應字典，然後安全地為所有 Child 補上權重與前綴
+            var parentLookup = _allScannedRoms
+                .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                .ToDictionary(r => r.GroupId!, r => r.RomName ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                {
+                    string parentName = string.Empty;
+                    if (parentLookup.TryGetValue(rom.GroupId, out var pName))
+                    {
+                        parentName = pName;
+                    }
+                    else if (!string.IsNullOrEmpty(rom.ParentGroupName))
+                    {
+                        parentName = rom.ParentGroupName;
+                    }
+
+                    rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+                    rom.DisplayMargin = "24,0,0,0";
                 }
             }
 
@@ -1689,6 +1727,31 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                // 🎯 效能優化第一步：只在全域清單中有任何項目的 SortWeight 為空時才執行補權重
+                if (_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
+                {
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        if (string.IsNullOrEmpty(rom.SortWeight))
+                        {
+                            if (rom.IsGroupParent)
+                            {
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                            }
+                            else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                            {
+                                var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == rom.GroupId);
+                                string parentName = parent != null ? (parent.RomName ?? string.Empty) : (rom.ParentGroupName ?? string.Empty);
+                                rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+                                rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
+                            }
+                            else
+                            {
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                            }
+                        }
+                    }
+                }
                 // ====================================================================
                 // 🌟【全新第四層 Softlist XML 掃描通道】
                 // ====================================================================
@@ -2209,27 +2272,6 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        if (string.IsNullOrEmpty(rom.SortWeight))
-                        {
-                            if (rom.IsGroupParent)
-                            {
-                                rom.SortWeight = rom.RomName ?? string.Empty;
-                            }
-                            else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
-                            {
-                                var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == rom.GroupId);
-                                string parentName = parent != null ? (parent.RomName ?? string.Empty) : (rom.ParentGroupName ?? string.Empty);
-                                rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
-                                rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
-                            }
-                            else
-                            {
-                                rom.SortWeight = rom.RomName ?? string.Empty;
-                            }
-                        }
-                    }
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
                     int newCount = 0;
                     int skipCount = 0;
@@ -2445,6 +2487,44 @@ namespace QuickPlayCSharp.UI
                         TxtStatus.Text = "🔄 偵測到名稱清單已切換，已自動將備用名稱扶正為主要名稱。";
                     }
                 }
+
+                // 🎯【SortWeight 排序權重連動同步】：當遊戲名稱修改成功後，依據身分同步更新 SortWeight
+                string newName = editingRom.RomName ?? string.Empty;
+
+                if (editingRom.IsGroupParent)
+                {
+                    // 1. 編輯的是 Parent (老大)：更新老大自身的 SortWeight
+                    editingRom.SortWeight = newName;
+
+                    // 2. 找出所有屬於這個群組的 Child，全面更新其 SortWeight 的「前綴」
+                    if (!string.IsNullOrEmpty(editingRom.GroupId))
+                    {
+                        var children = _allScannedRoms.Where(r => r.IsGroupChild && r.GroupId == editingRom.GroupId);
+                        foreach (var child in children)
+                        {
+                            child.ParentGroupName = newName;
+                            string childOriginalName = child.RomName ?? string.Empty;
+                            child.SortWeight = $"{newName}\u001F{childOriginalName}";
+                        }
+                    }
+                }
+                else if (editingRom.IsGroupChild)
+                {
+                    // 3. 編輯的是 Child (子項目)：取得其所屬的 Parent 名稱作為前綴，更新其後綴
+                    string parentName = string.Empty;
+                    if (!string.IsNullOrEmpty(editingRom.GroupId))
+                    {
+                        var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == editingRom.GroupId);
+                        if (parent != null) parentName = parent.RomName ?? string.Empty;
+                    }
+
+                    editingRom.SortWeight = $"{parentName}\u001F{newName}";
+                }
+                else
+                {
+                    // 4. 獨立一般遊戲
+                    editingRom.SortWeight = newName;
+                }
             }
 
             if (_isEditingMode) return;
@@ -2542,19 +2622,48 @@ namespace QuickPlayCSharp.UI
                             IsFileMissing = rom.IsFileMissing,
                             IsSoftlist = rom.IsSoftlist,
                             SoftlistPlatform = rom.SoftlistPlatform,
-                            IsNameExchanged = false,
-                            SortWeight = rom.SortWeight
+                            IsNameExchanged = false
                         };
 
+                        // 🎯 決定寫入硬碟時的「最終實際 RomName」
+                        string finalDiskRomName = rom.RomName;
                         if (rom.IsNameExchanged)
                         {
                             clone.RomName = rom.AlternativeName;
                             clone.AlternativeName = rom.RomName;
+                            finalDiskRomName = rom.AlternativeName; // 寫入硬碟時還原成未交換前的原始名稱
                         }
                         else
                         {
                             clone.RomName = rom.RomName;
                             clone.AlternativeName = rom.AlternativeName;
+                            finalDiskRomName = rom.RomName;
+                        }
+
+                        // 🎯【SortWeight 寫入對齊】：根據硬碟實際儲存的名稱重新對齊 SortWeight，確保重啟後排序不跑版
+                        if (rom.IsGroupParent)
+                        {
+                            clone.SortWeight = finalDiskRomName;
+                        }
+                        else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                        {
+                            // 為了在序列化時也能正確對應 Parent 的硬碟名稱，如果同批次有 Parent 也可以抓取，或直接透過字串分割處理
+                            // 這裡用最保險的方式：如果原本 SortWeight 含有 \u001F，我們替換其後綴，否則用 finalDiskRomName 組合
+                            string parentPrefix = string.Empty;
+                            int separatorIdx = rom.SortWeight.IndexOf('\u001F');
+                            if (separatorIdx >= 0)
+                            {
+                                parentPrefix = rom.SortWeight.Substring(0, separatorIdx + 1); // 包含 \u001F
+                                clone.SortWeight = parentPrefix + finalDiskRomName;
+                            }
+                            else
+                            {
+                                clone.SortWeight = finalDiskRomName;
+                            }
+                        }
+                        else
+                        {
+                            clone.SortWeight = finalDiskRomName;
                         }
 
                         return clone;
@@ -3871,18 +3980,32 @@ namespace QuickPlayCSharp.UI
 
             if (diag.ShowDialog() == true && diag.GroupResult != null)
             {
+                // 🎯【SortWeight 權重補正】：確保新建立的群組老大（Parent）具有正確的排序權重
+                diag.GroupResult.SortWeight = diag.GroupResult.RomName ?? string.Empty;
+                diag.GroupResult.DisplayMargin = "0,0,0,0";
+
+                // 如果 GroupWindow 產生的結果中包含子項目，同步為子項目補上對應的權重與縮排邊距
+                if (!string.IsNullOrEmpty(diag.GroupResult.GroupId))
+                {
+                    var createdChildren = selectedRoms; // 或是從 GroupWindow 內部對應的子項目
+                    foreach (var child in createdChildren)
+                    {
+                        if (child.IsGroupChild && child.GroupId == diag.GroupResult.GroupId)
+                        {
+                            child.SortWeight = $"{diag.GroupResult.RomName}\u001F{child.RomName ?? string.Empty}";
+                            child.DisplayMargin = "24,0,0,0";
+                        }
+                    }
+                }
+
                 _allScannedRoms.Add(diag.GroupResult);
 
                 await SaveRomCacheToDiskAsync();
-                RefreshListKeepSearchMode();
+                //RefreshListKeepSearchMode();
+                await RebootMainWindow();
 
                 TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
-                //UpdatePlatformTreeView();
 
-                // ====================================================================
-                // 🚀【鋼鐵補刀對焦線】：既然群組建立成功了，我們立刻主動呼叫對焦定位！
-                // 這樣微軟多選引擎就會瞬間在這個新誕生的群組老大頭上踩下最合法的多選 Anchor！
-                // ====================================================================
                 if (diag.GroupResult != null && !string.IsNullOrEmpty(diag.GroupResult.RomPath))
                 {
                     await FocusAndScrollToRom(diag.GroupResult.RomPath);
@@ -3899,13 +4022,16 @@ namespace QuickPlayCSharp.UI
                 {
                     TxtStatus.Text = "🔓 正在解散遊戲群組並恢復獨立檔案血緣...";
 
-                    var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild);
+                    var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild).ToList();
                     foreach (var child in children)
                     {
                         child.IsGroupChild = false;
                         child.GroupId = null;
                         child.IsVisibleOnList = true;
                         child.DisplayMargin = "0,0,0,0";
+
+                        // 🎯【SortWeight 權重還原】：群組解散後，將子項目的 SortWeight 恢復為獨立遊戲自身的名稱權重
+                        child.SortWeight = child.RomName ?? string.Empty;
                     }
 
                     _allScannedRoms.Remove(parentRom);
@@ -3914,12 +4040,7 @@ namespace QuickPlayCSharp.UI
                     RefreshListKeepSearchMode();
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
-                    //UpdatePlatformTreeView();
 
-                    // ====================================================================
-                    // 🚀【解散首行對焦線】：群組被打散後，我們撈出畫面上最新產生的首行遊戲，
-                    // 透過 FocusAndScrollToRom 把多選定錨腳印重新踩好，徹底粉碎多選失效魔魔咒！
-                    // ====================================================================
                     if (RomDataGrid.Items.Count > 0 && RomDataGrid.Items[0] is GameRom firstRom)
                     {
                         if (!string.IsNullOrEmpty(firstRom.RomPath))
@@ -3929,8 +4050,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
-        }
-        // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
+        }        // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
 
         private async void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
@@ -6590,7 +6710,7 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-        private void BtnGameNameSettings_Click(object sender, RoutedEventArgs e)
+        private async void BtnGameNameSettings_Click(object sender, RoutedEventArgs e)
         {
             var settingsWindow = new QuickPlayCSharp.UI.GameNameSettingsWindow();
             settingsWindow.Owner = this; // 設定主視窗為其擁有者
@@ -6626,7 +6746,7 @@ namespace QuickPlayCSharp.UI
                                 // 如果要求互換且符合條件，但目前還沒換過 -> 互換
                                 if (!rom.IsNameExchanged)
                                 {
-                                    string temp = rom.RomName;
+                                    string temp = rom.RomName ?? string.Empty;
                                     rom.RomName = rom.AlternativeName;
                                     rom.AlternativeName = temp;
                                     rom.IsNameExchanged = true;
@@ -6637,7 +6757,7 @@ namespace QuickPlayCSharp.UI
                                 // 如果改回維持原名，但之前被互換過 -> 換回來
                                 if (rom.IsNameExchanged)
                                 {
-                                    string temp = rom.RomName;
+                                    string temp = rom.RomName ?? string.Empty;
                                     rom.RomName = rom.AlternativeName;
                                     rom.AlternativeName = temp;
                                     rom.IsNameExchanged = false;
@@ -6646,7 +6766,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
-                RefreshListKeepSearchMode();
+                //RefreshListKeepSearchMode();
+                await RebootMainWindow();
+
                 TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
 
             }
