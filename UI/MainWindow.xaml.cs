@@ -1933,7 +1933,7 @@ namespace QuickPlayCSharp.UI
                     var dbRoot = System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath));
                     var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
 
-                    // 1. 建立資料庫字典以供 O(1) 查詢
+                    // 1. 建立高效率 O(1) 字典快取
                     var mameGameDict = mameGames.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
 
                     int foundCount = 0;
@@ -1945,14 +1945,15 @@ namespace QuickPlayCSharp.UI
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
                     var existingMameNames = new HashSet<string>(_allScannedRoms.Where(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)).Select(r => r.MameName), StringComparer.OrdinalIgnoreCase);
 
-                    // 用一個暫時清單收集這次新掃到的有效遊戲，避免在迴圈中不斷操作大清單
-                    List<GameRom> newlyScannedRoms = new List<GameRom>();
+                    // 2. 移除該平台舊的資料，避免重複累積
+                    _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
-                    // 2. 單純、極速的檔案比對與加入迴圈 (O(1) 查詢)
+                    List<GameRom> platformRoms = new List<GameRom>();
+
+                    // 3. 第一階段：極速檔案配對迴圈 (完全避開慢速搜尋)
                     foreach (var game in mameGames)
                     {
                         if (game.IsBios || game.IsDevice || !game.IsRunnable) continue;
-                        if (existingMameNames.Contains(game.Name)) continue;
 
                         string foundPath = "";
                         string targetName = (isMerge && game.Source != "") ? game.Source : game.Name;
@@ -2004,7 +2005,7 @@ namespace QuickPlayCSharp.UI
                                 RomName = game.Title,
                                 RomPath = foundPath,
                                 MameName = game.Name,
-                                RomFileName = !string.IsNullOrEmpty(game.ParentName) ? game.ParentName : game.Name, // 確保 Clone 正確對應母 rom
+                                RomFileName = !string.IsNullOrEmpty(game.ParentName) ? game.ParentName : game.Name,
                                 PublishYear = game.Year,
                                 Company = game.Company,
                                 Language = game.Language,
@@ -2013,8 +2014,7 @@ namespace QuickPlayCSharp.UI
                                 Platform = currentPlatform
                             };
 
-                            newlyScannedRoms.Add(newRom);
-                            existingMameNames.Add(game.Name);
+                            platformRoms.Add(newRom);
                             foundCount++;
                         }
                         else
@@ -2024,115 +2024,117 @@ namespace QuickPlayCSharp.UI
                     }
                     File.WriteAllLines(lostFilePath, lostlist);
 
-                    // 將這次新掃到的批次加入總大庫
-                    _allScannedRoms.AddRange(newlyScannedRoms);
-
-                    // 3. 【秒殺級優化】如果開啟自動分組，在「迴圈外」一次性重建血緣關係與容器
+                    // 4. 第二階段：如果開啟自動分組，利用 O(1) 字典在記憶體中瞬間完成血緣建構
                     if (advancedScanWin.IsAutoGroupEnabled)
                     {
-                        var currentPlatformRoms = _allScannedRoms.Where(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)).ToList();
+                        // 建立本平台 MameName -> Rom 物件的對應字典
+                        var romDict = platformRoms.ToDictionary(r => r.MameName, StringComparer.OrdinalIgnoreCase);
 
-                        // 建立記憶體字典加速查找
-                        var scannedRomDict = currentPlatformRoms
-                            .GroupBy(r => r.MameName, StringComparer.OrdinalIgnoreCase)
-                            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-                        // 找出所有需要被當作 Parent 的代號
+                        // 找出有哪些 Parent 代號實際存在於這次掃到的清單中
                         var activeParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var rom in currentPlatformRoms)
+                        foreach (var rom in platformRoms)
                         {
-                            if (mameGameDict.TryGetValue(rom.MameName, out var gameInfo) && !string.IsNullOrEmpty(gameInfo.ParentName))
+                            if (mameGameDict.TryGetValue(rom.MameName, out var gInfo) && !string.IsNullOrEmpty(gInfo.ParentName))
                             {
-                                activeParents.Add(gameInfo.ParentName);
+                                activeParents.Add(gInfo.ParentName);
                             }
                         }
 
-                        List<GameRom> newContainers = new List<GameRom>();
+                        List<GameRom> finalProcessedRoms = new List<GameRom>();
 
-                        foreach (string parentMameName in activeParents)
+                        foreach (var rom in platformRoms)
                         {
-                            scannedRomDict.TryGetValue(parentMameName, out var existingParentRom);
+                            // 檢查這款遊戲是否為某個群組的 Parent (老大)
+                            bool isParentGroup = activeParents.Contains(rom.MameName ?? string.Empty);
 
-                            if (mameGameDict.TryGetValue(parentMameName, out var parentInfo))
+                            if (isParentGroup)
                             {
-                                GameRom groupContainer;
-                                if (existingParentRom != null)
+                                // A. 將其升格為群組老大
+                                rom.IsGroupParent = true;
+                                rom.IsGroupChild = false;
+                                rom.GroupId = rom.MameName;
+                                rom.IsVisibleOnList = true;
+                                rom.DisplayMargin = "0,0,0,0";
+                                rom.RomFileName = rom.MameName ?? string.Empty;
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                finalProcessedRoms.Add(rom);
+
+                                // B. 同時複製一份作為群組內的子項目 (Child)，確保數量不漏勾
+                                if (mameGameDict.TryGetValue(rom.MameName ?? string.Empty, out var pInfo))
                                 {
-                                    // 1. 保留原本的實體，將它複製一份作為群組內的子項目 (Child)
                                     var parentAsChild = new GameRom
                                     {
-                                        RomName = existingParentRom.RomName,
-                                        RomPath = existingParentRom.RomPath,
-                                        MameName = existingParentRom.MameName,
-                                        RomFileName = parentInfo.Name,
-                                        PublishYear = existingParentRom.PublishYear,
-                                        Company = existingParentRom.Company,
-                                        Language = existingParentRom.Language,
-                                        GameType = existingParentRom.GameType,
-                                        Emulator = existingParentRom.Emulator,
-                                        Platform = existingParentRom.Platform,
+                                        RomName = rom.RomName ?? string.Empty,
+                                        RomPath = rom.RomPath ?? string.Empty,
+                                        MameName = rom.MameName ?? string.Empty,
+                                        RomFileName = pInfo.Name ?? string.Empty,
+                                        PublishYear = rom.PublishYear,
+                                        Company = rom.Company ?? string.Empty,
+                                        Language = rom.Language ?? string.Empty,
+                                        GameType = rom.GameType ?? string.Empty,
+                                        Emulator = rom.Emulator,
+                                        Platform = rom.Platform ?? string.Empty,
                                         IsGroupChild = true,
-                                        GroupId = parentMameName,
-                                        ParentGroupName = parentInfo.Title,
-                                        IsVisibleOnList = false, // 隱藏在老大底下
+                                        GroupId = rom.MameName ?? string.Empty,
+                                        ParentGroupName = pInfo.Title ?? string.Empty,
+                                        IsVisibleOnList = false,
                                         DisplayMargin = "24,0,0,0",
-                                        SortWeight = $"{parentInfo.Title}\u001F{existingParentRom.RomName ?? string.Empty}"
+                                        SortWeight = $"{pInfo.Title ?? string.Empty}\u001F{rom.RomName ?? string.Empty}"
                                     };
-                                    newContainers.Add(parentAsChild);
-
-                                    // 2. 將原本的實體升格為群組老大 (Parent)
-                                    existingParentRom.IsGroupParent = true;
-                                    existingParentRom.IsGroupChild = false;
-                                    existingParentRom.GroupId = parentMameName;
-                                    existingParentRom.IsVisibleOnList = true;
-                                    existingParentRom.DisplayMargin = "0,0,0,0";
-                                    existingParentRom.RomFileName = parentInfo.Name;
-                                    existingParentRom.SortWeight = existingParentRom.RomName ?? string.Empty;
-                                    groupContainer = existingParentRom;
+                                    finalProcessedRoms.Add(parentAsChild);
                                 }
+                            }
+                            else if (mameGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) && !string.IsNullOrEmpty(childInfo.ParentName))
+                            {
+                                // C. 一般的 Clone 子項目
+                                rom.IsGroupChild = true;
+                                rom.GroupId = childInfo.ParentName;
+                                rom.IsGroupParent = false;
+                                rom.IsVisibleOnList = false;
+                                rom.DisplayMargin = "24,0,0,0";
+                                rom.RomFileName = childInfo.ParentName;
 
-                                // 綁定子項目
-                                foreach (var rom in currentPlatformRoms)
+                                // 嘗試從字典找出老大的標題
+                                string parentTitle = childInfo.ParentName;
+                                if (mameGameDict.TryGetValue(childInfo.ParentName, out var parentGameInfo))
                                 {
-                                    if (rom.IsGroupChild || rom.IsGroupParent) continue;
-
-                                    if (mameGameDict.TryGetValue(rom.MameName, out var childInfo))
-                                    {
-                                        if (string.Equals(childInfo.ParentName, parentMameName, StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            rom.IsGroupChild = true;
-                                            rom.GroupId = parentMameName;
-                                            rom.ParentGroupName = parentInfo.Title;
-                                            rom.IsGroupParent = false;
-                                            rom.IsVisibleOnList = false;
-                                            rom.DisplayMargin = "24,0,0,0";
-                                            rom.RomFileName = parentMameName; // Clone 統一對應母 rom 檔名
-                                        }
-                                    }
+                                    parentTitle = parentGameInfo.Title;
                                 }
+
+                                rom.ParentGroupName = parentTitle;
+                                rom.SortWeight = $"{parentTitle}\u001F{rom.RomName ?? string.Empty}";
+                                finalProcessedRoms.Add(rom);
+                            }
+                            else
+                            {
+                                // D. 獨立遊戲
+                                rom.IsGroupParent = false;
+                                rom.IsGroupChild = false;
+                                rom.IsVisibleOnList = true;
+                                rom.DisplayMargin = "0,0,0,0";
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                finalProcessedRoms.Add(rom);
                             }
                         }
 
-                        if (newContainers.Count > 0)
-                        {
-                            _allScannedRoms.AddRange(newContainers);
-                        }
+                        platformRoms = finalProcessedRoms;
                     }
-
-                    // 4. 一次性全面派發 SortWeight 並排序
-                    foreach (var rom in _allScannedRoms)
+                    else
                     {
-                        if (rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase))
+                        // 未開自動分組時的預設權重
+                        foreach (var rom in platformRoms)
                         {
-                            rom.SortWeight = (rom.IsGroupChild && !string.IsNullOrEmpty(rom.ParentGroupName))
-                                ? $"{rom.ParentGroupName}\u001F{rom.RomName ?? string.Empty}"
-                                : (rom.RomName ?? string.Empty);
+                            rom.IsVisibleOnList = true;
+                            rom.DisplayMargin = "0,0,0,0";
+                            rom.SortWeight = rom.RomName ?? string.Empty;
                         }
                     }
 
+                    // 5. 批次加入總大庫並排序
+                    _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
 
-                    // 5. 立即寫入快取與重新整理介面
+                    // 6. 寫入快取與介面瞬間重新整理
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
 
@@ -2143,7 +2145,7 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform);
 
                     int missingCount = totalDbCount - foundCount;
-                    TxtStatus.Text = $"資料庫有 { totalDbCount} 款遊戲，掃描出 { foundCount} 款遊戲，有 { missingCount} 款遊戲未能找到遊戲檔。";
+                    TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
 
                     string cleanPlatformName = currentPlatform.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
