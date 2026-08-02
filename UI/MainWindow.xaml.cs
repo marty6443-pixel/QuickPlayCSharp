@@ -82,6 +82,8 @@ namespace QuickPlayCSharp.UI
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
         private bool isAliasOrTranslationChanged = false; // 🎯 專門用來追蹤「別名/譯名」是否有被修改
+        private System.Windows.Threading.DispatcherTimer? _previewDebounceTimer;
+        private GameRom? _pendingPreviewRom = null;
 
         private bool HasAnyGroupExpanded()
         {
@@ -3128,13 +3130,30 @@ namespace QuickPlayCSharp.UI
                     }
 
                     string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
-
-                    // 💡 平時只暫存在記憶體中，不再即時寫入硬碟
                     _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
                 }
                 catch { }
             }
-            UpdateRightPanelPreview();
+
+            // 🎯【效能優化】：改用防抖動計時器，避免快速點擊時頻繁觸發重度讀檔與畫面渲染
+            _pendingPreviewRom = RomDataGrid.SelectedItem as GameRom;
+
+            if (_previewDebounceTimer == null)
+            {
+                _previewDebounceTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(150) // 150ms 內如果持續切換就不執行，直到停下
+                };
+                _previewDebounceTimer.Tick += (s, args) =>
+                {
+                    _previewDebounceTimer.Stop();
+                    // 真正執行原本繁重的右側面板更新
+                    UpdateRightPanelPreview();
+                };
+            }
+
+            _previewDebounceTimer.Stop();
+            _previewDebounceTimer.Start();
         }
         private async Task FocusAndScrollToRomSmart(string targetMameName, string targetRomPath)
         {
