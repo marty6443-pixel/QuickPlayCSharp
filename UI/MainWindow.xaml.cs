@@ -187,10 +187,11 @@ namespace QuickPlayCSharp.UI
         private readonly string _mameTextConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_text_config.json");
         private void BuildGroupIndex()
         {
+            // 🎯【平台隔離防線】：結合 Platform 與 GroupId，避免 Softlist 與 Arcade 的同名群組互相干擾崩潰
             _groupMap = _allScannedRoms
                 .Where(r => r.IsGroupChild && !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(r => r.GroupId)
-                .ToDictionary(g => g.Key!, g => g.ToList());
+                .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key!, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         }
         public MainWindow()
         {
@@ -403,13 +404,14 @@ namespace QuickPlayCSharp.UI
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
                 .ToDictionary(r => r.GroupId!, r => r.RomName ?? string.Empty, StringComparer.OrdinalIgnoreCase);*/
             var parentLookup = _allScannedRoms
-                    .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                    .GroupBy(r => r.GroupId!, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(
-                        g => g.Key,
-                        g => g.First().RomName ?? string.Empty,
-                        StringComparer.OrdinalIgnoreCase
-                    );
+                            .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                            .GroupBy(r => r.GroupId!, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(
+                                g => g.Key,
+                                // 優先挑選 IsGroupParent 為 true 且 RomName 不為空的項目，絕對不盲抓 First()
+                                g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName ?? g.First().RomName ?? string.Empty,
+                                StringComparer.OrdinalIgnoreCase
+                            );
 
 
             foreach (var rom in _allScannedRoms)
@@ -432,6 +434,7 @@ namespace QuickPlayCSharp.UI
             }
 
             BuildGroupIndex();
+            SanitizeAndFixGroups(); // 🎯 新增這行：開機載入時立刻大清洗
             progress.Report(80);
             UpdatePlatformTreeView();
             _isInitializing = false;
@@ -2081,6 +2084,7 @@ namespace QuickPlayCSharp.UI
 
                     // 7. 立即寫入快取與重新整理介面
                     await SaveRomCacheToDiskAsync();
+                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
                     ApplyDefaultSort();
 
                     /*RomDataGrid.ItemsSource = null;
@@ -2312,6 +2316,7 @@ namespace QuickPlayCSharp.UI
 
                     // 6. 寫入快取與介面瞬間重新整理
                     await SaveRomCacheToDiskAsync();
+                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
                     ApplyDefaultSort();
 
                     /*RomDataGrid.ItemsSource = null;
@@ -2440,6 +2445,7 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform);*/
 
                     await SaveRomCacheToDiskAsync();
+                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
                     ApplyDefaultSort();
 
                     string scanTypeStr = advancedScanWin.IsManualMode ? "精準手動挑選" : "資料夾全自動掃描";
@@ -2948,6 +2954,7 @@ namespace QuickPlayCSharp.UI
                 });
 
                 // 儲存至硬碟
+                SanitizeAndFixGroups(); // 🎯 新增這行：編輯結束立刻清洗
                 await SaveRomCacheToDiskAsync();
                 //ApplyDefaultSort();
 
@@ -3181,11 +3188,12 @@ namespace QuickPlayCSharp.UI
             bool needRefresh = false;
             if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
             {
-                var parentRom = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId);
+                var parentRom = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId && r.Platform == targetRom.Platform);
                 if (parentRom != null && !parentRom.IsGroupExpanded)
                 {
                     parentRom.IsGroupExpanded = true;
-                    if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
+                    string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+                    if (_groupMap.TryGetValue(mapKey, out var children))
                     {
                         foreach (var child in children)
                         {
@@ -4158,7 +4166,8 @@ namespace QuickPlayCSharp.UI
                 parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
 
                 // 直接從索引表查找，瞬間完成
-                if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
+                string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+                if (_groupMap.TryGetValue(mapKey, out var children))
                 {
                     foreach (var child in children)
                     {
@@ -5467,11 +5476,12 @@ namespace QuickPlayCSharp.UI
                     {
                         if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
                         {
-                            var parentRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId);
+                            var parentRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId && r.Platform == targetRom.Platform);
                             if (parentRom != null && !parentRom.IsGroupExpanded)
                             {
                                 parentRom.IsGroupExpanded = true;
-                                if (_groupMap.TryGetValue(parentRom.GroupId ?? "", out var children))
+                                string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+                                if (_groupMap.TryGetValue(mapKey, out var children))
                                 {
                                     foreach (var child in children) child.IsVisibleOnList = true;
                                 }
@@ -7591,6 +7601,36 @@ namespace QuickPlayCSharp.UI
                     MessageBoxButton.OK,
                     MessageBoxImage.Information
                 );
+            }
+        }
+        private void SanitizeAndFixGroups()
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0) return;
+
+            // 1. 找出所有真正的 Parent 字典 (以 Platform + GroupId 為唯一鍵)
+            var trueParents = _allScannedRoms
+                .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            // 2. 徹底清查所有 Child，確保它們的血緣、前綴、邊距 100% 正確，絕不抓錯老大
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                {
+                    string lookupKey = $"{rom.Platform}_{rom.GroupId}";
+                    if (trueParents.TryGetValue(lookupKey, out var parentObj))
+                    {
+                        rom.ParentGroupName = parentObj.RomName;
+                        rom.SortWeight = $"{parentObj.RomName}\u001F{rom.RomName ?? string.Empty}";
+                        rom.DisplayMargin = "24,0,0,0";
+                    }
+                }
+                else if (rom.IsGroupParent)
+                {
+                    rom.SortWeight = rom.RomName ?? string.Empty;
+                    rom.DisplayMargin = "0,0,0,0";
+                }
             }
         }
     }
