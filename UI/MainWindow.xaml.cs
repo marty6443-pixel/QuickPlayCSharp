@@ -1957,11 +1957,12 @@ namespace QuickPlayCSharp.UI
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
 
-                    RomDataGrid.ItemsSource = null;
+                    /*RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
                     RomDataGrid.Items.Refresh();
                     UpdatePlatformTreeView();
-                    ReSelectPlatformNode(currentPlatform ?? string.Empty);
+                    ReSelectPlatformNode(currentPlatform);*/
+                    await RebootMainWindow();
 
                     int missingCount = totalDbCount - foundCount;
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
@@ -3909,7 +3910,7 @@ namespace QuickPlayCSharp.UI
         }
         // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
 
-        private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
+        private async void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
             if (RomDataGrid.SelectedItem is GameRom parentRom && parentRom.IsGroupParent)
             {
@@ -3923,6 +3924,12 @@ namespace QuickPlayCSharp.UI
                         child.IsVisibleOnList = parentRom.IsGroupExpanded;
                     }
                 }
+
+                // 🎯 取得目前畫面顯示清單中的實際總項目數
+                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
+                int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
+
+                // 🛡️ 門檻防護：以「畫面實際總項目數」是否超過 10,000 筆來決定是否 Reboot 避開卡頓
 
                 // 避免重複計算全域，這裡可以精簡刷新邏輯
                 // 若只有一個群組狀態改變，可以直接通知 DataGrid 刷新，不必重跑 FilterRomList
@@ -3938,6 +3945,12 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
+                    if (visibleCount > 10000)
+                    {
+                        TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
+                        await RebootMainWindow();
+                        return;
+                    }
                     TxtStatus.Text = $"已收合群組【{parentRom.RomName}】。";
                 }
             }
@@ -4333,13 +4346,14 @@ namespace QuickPlayCSharp.UI
             _currentSearchCriteria = criteria;
             _currentSearchKeyword = keyword;
 
-            // 1. 預先建立父項查找表，避免搜尋時 O(N^2) 遍歷
+            // 1. 預先建立父項查找表，供 O(1) 快速對應
             var parentMap = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
                 .GroupBy(r => r.GroupId!)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
             // 2. 定義基礎篩選範圍
-            List<GameRom> baseScopeRoms = GetBaseScopeRoms(); // 假設這段邏輯抽出來，或是直接用你原本那段
+            List<GameRom> baseScopeRoms = GetBaseScopeRoms();
             if (baseScopeRoms == null || baseScopeRoms.Count == 0) return;
 
             List<GameRom> finalFiltered;
@@ -4357,37 +4371,41 @@ namespace QuickPlayCSharp.UI
             }
             else // 搜尋模式
             {
-                // 1. 取得符合關鍵字的結果 (HashSet 提供 O(1) 查找)
+                // 🌟【核心修正】：如果群組已經展開，我們在搜尋時必須允許使用者能直接透過關鍵字檢索到「已展開群組內部的子項目」
+                // 因此先抓出所有符合關鍵字的項目
                 var matches = baseScopeRoms.Where(rom => IsMatch(rom, criteria, keyword)).ToHashSet();
 
-                // 2. 建立顯示集 (visibleSet)
                 var visibleSet = new HashSet<GameRom>();
+
                 foreach (var match in matches)
                 {
-                    // 規則 A: 如果是父項目，直接顯示 (並展開)
                     if (match.IsGroupParent)
                     {
+                        // 1. 如果符合關鍵字的是父群組，把父群組及其底下「已展開」的所有子項目全部納入顯示
                         visibleSet.Add(match);
-                        // 若你要自動展開群組，可以在這裡設 match.IsGroupExpanded = true;
+                        if (match.IsGroupExpanded && _groupMap.TryGetValue(match.GroupId ?? "", out var children))
+                        {
+                            foreach (var child in children) visibleSet.Add(child);
+                        }
                     }
-                    // 規則 B: 如果是子項目
                     else if (match.IsGroupChild)
                     {
-                        // 關鍵檢查：只有當父容器存在，且該父容器處於「展開狀態」時，才放入顯示集
+                        // 2. 如果符合關鍵字的是子項目：
+                        // 檢查其所屬的父群組是否存在，且必須該父群組目前處於「已展開」狀態才顯示
                         if (parentMap.TryGetValue(match.GroupId ?? "", out var p) && p.IsGroupExpanded)
                         {
-                            visibleSet.Add(match);
-                            visibleSet.Add(p); // 同時確保父容器也在顯示集中
+                            visibleSet.Add(match); // 納入符合條件的子項目
+                            visibleSet.Add(p);     // 同時強制把父群組帶出來，維持畫面樹狀完整
                         }
                     }
                     else
                     {
-                        // 獨立遊戲
+                        // 3. 獨立遊戲直接加入
                         visibleSet.Add(match);
                     }
                 }
 
-                // 3. 輸出結果
+                // 輸出結果：確保只有在 visibleSet 內的項目才會被呈現
                 finalFiltered = baseScopeRoms.Where(rom => visibleSet.Contains(rom)).ToList();
             }
 
@@ -4395,17 +4413,13 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.ItemsSource = null;
             RomDataGrid.ItemsSource = finalFiltered;
 
-            // 4. 清理狀態與定錨 (維持你原本的邏輯)
             ApplySortVisualSync();
 
-            // 只有明確要求 transferFocus 時，才執行聚焦與選取邏輯
             if (transferFocus && RomDataGrid.Items.Count > 0)
             {
                 var firstItem = RomDataGrid.Items[0];
                 RomDataGrid.SelectedItem = firstItem;
 
-                // 移除原有的 LayoutUpdated 註冊，因為在即時搜尋中不需要它
-                // 只有 transferFocus 為 true 時才進行後續的聚焦動作
                 Dispatcher.BeginInvoke(new Action(async () =>
                 {
                     RomDataGrid.ScrollIntoView(firstItem);
@@ -4416,22 +4430,17 @@ namespace QuickPlayCSharp.UI
                         row.Focus();
                     }
 
-                    // 執行你原本的定錨加固
                     await FocusAndScrollToRom(((GameRom)firstItem).RomPath);
                 }), System.Windows.Threading.DispatcherPriority.Loaded);
             }
             else if (RomDataGrid.Items.Count > 0)
             {
-                // 即時搜尋模式下：僅選取但不搶焦點
                 RomDataGrid.SelectedItem = RomDataGrid.Items[0];
             }
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
 
-            // ====================================================================
-            // 🚀【搜尋首行多選定錨線】：解決搜尋完畢後，首行無法直接按組合鍵多選的死角！
-            // ====================================================================
-            RomDataGrid.SelectedItem = null; // 先強制歸零，打斷 WPF 的無腦追蹤
+            RomDataGrid.SelectedItem = null;
 
             if (RomDataGrid.Items.Count > 0)
             {
@@ -4439,10 +4448,6 @@ namespace QuickPlayCSharp.UI
 
                 if (firstItem != null && !string.IsNullOrEmpty(firstItem.RomPath))
                 {
-                    // 💥【核心修正】：拋棄舊版僅具備視覺捲動的 LayoutUpdated 補刀，
-                    // 直接在背景 Layout 預備就緒的第一微秒，調用你滿血加固的「選取矩陣實體定錨版」方法！
-                    // 這樣一來，搜尋完的當下，多選狀態機（SelectionInfo）就會在第一行踩下合法的 Anchor！
-                    // 只有在明確要求轉移焦點時 (例如按下 Enter)，才執行定錨與焦點轉移
                     if (transferFocus)
                     {
                         Dispatcher.BeginInvoke(new Action(async () =>
@@ -5050,30 +5055,40 @@ namespace QuickPlayCSharp.UI
         }
 
 
-        private void BtnCollapseAllGroups_Click(object sender, RoutedEventArgs e)
+        private async void BtnCollapseAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                // 🛡️ 啟動群組切換防護旗標，放行內部的選取變動
-                try
-                {
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        if (rom.IsGroupParent)
-                        {
-                            rom.IsGroupExpanded = false; // 確保群組根目錄狀態也同步改為收合
-                        }
-                        if (rom.IsGroupChild)
-                        {
-                            rom.IsVisibleOnList = false;
-                        }
-                    }
+                // 🎯 取得目前畫面顯示清單中的所有項目數量
+                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
+                int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
 
-                    RefreshListKeepSearchMode();
-                    TxtStatus.Text = "🔒 已成功將顯示清單中的所有遊戲群組完美收合！";
-                }
-                finally
+                if (visibleCount == 0) return;
+
+                // 將目前範圍內的群組狀態與子項目設為收合
+                foreach (var rom in _allScannedRoms)
                 {
+                    if (rom.IsGroupParent)
+                    {
+                        rom.IsGroupExpanded = false;
+                    }
+                    if (rom.IsGroupChild)
+                    {
+                        rom.IsVisibleOnList = false;
+                    }
+                }
+
+                // 🛡️ 門檻判斷：根據「畫面實際項目數」超過 10,000 筆才執行 Reboot，秒殺卡頓
+                if (visibleCount > 10000)
+                {
+                    TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
+                    await RebootMainWindow();
+                }
+                else
+                {
+                    // 5000 筆以下直接局部刷新，不寫入硬碟
+                    RefreshListKeepSearchMode();
+                    TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
                 }
             }
             catch (Exception ex)
