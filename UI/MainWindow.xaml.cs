@@ -7,7 +7,7 @@ using System.ComponentModel;
 using System.Diagnostics; // 確保 Process 可以使用
 using System.IO;
 using System.IO.Compression; // 記得在檔案上方引入此命名空間
-using System.Linq; // 補上 LINQ 支援
+using System.Linq; // 補上 LINQ 支援MainWindow
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices; // 必須在檔案最上方引用
@@ -169,6 +169,7 @@ namespace QuickPlayCSharp.UI
             public double Left { get; set; } = 100;    // 預設左邊界
             public double Top { get; set; } = 100;     // 預設上邊界
             public WindowState State { get; set; } = WindowState.Normal; // 視窗狀態
+            public string TargetScreenDeviceName { get; set; } = string.Empty; // 🎯【新增】記錄所在螢幕的裝置名稱
         }
         private Dictionary<string, List<GameRom>> _groupMap = new Dictionary<string, List<GameRom>>();
         private static Dictionary<string, Dictionary<string, string>>? _datStructuredCache;
@@ -226,14 +227,58 @@ namespace QuickPlayCSharp.UI
             InitNotifyIcon();
 
         }
-        public MainWindow(string savedTag) : this()
+        // 🌟 記錄開機時要強行指定的螢幕坐標與狀態
+        private double? _initLeft = null;
+        private double? _initTop = null;
+        private WindowState? _initWindowState = null;
+
+        // 🎯 加上預設參數，這樣不管是呼叫 new MainWindow(tag) 還是 new MainWindow(tag, left, top, state) 都能完美對應！
+        // 🎯 帶參數的重啟建構子：【絕對不要呼叫 : this()，避免 LoadWindowSettings 覆寫座標】
+        public MainWindow(string savedTag, double? left = null, double? top = null, WindowState? state = null)
         {
+            InitializeComponent();
+            this.DataContext = this;
+            this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+
             _savedTargetTag = savedTag;
+            _initLeft = left;
+            _initTop = top;
+            _initWindowState = state;
+
+            // 將事件註冊與初始化搬過來，確保重啟時也能正常運作
+            PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
+            RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+            RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
+            this.KeyDown += MainWindow_KeyDown;
+            RomDataGrid.KeyDown += RomDataGrid_KeyDown;
+
+            _searchResetTimer = new System.Windows.Threading.DispatcherTimer();
+            _searchResetTimer.Interval = TimeSpan.FromSeconds(1.0);
+            PlatformTreeView.PreviewMouseRightButtonDown += PlatformTreeView_PreviewMouseRightButtonDown;
+            _searchResetTimer.Tick += (s, e) =>
+            {
+                _searchPrefixBuffer = string.Empty;
+                _searchResetTimer.Stop();
+            };
+
+            InitNotifyIcon();
         }
 
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            // 🎯【強制螢幕定格防線】：如果有傳入坐標，直接手動指定，絕不讓硬碟設定或 Windows 預設值覆寫
+            if (_initLeft.HasValue && _initTop.HasValue)
+            {
+                this.WindowStartupLocation = WindowStartupLocation.Manual;
+                this.Left = _initLeft.Value;
+                this.Top = _initTop.Value;
+                if (_initWindowState.HasValue)
+                {
+                    this.WindowState = _initWindowState.Value;
+                }
+            }
             // 🎯 1. 把欄位寬度的初始化與還原提到最前面執行，避免畫面渲染時突兀跳動
             InitColumnWidthTracking();
 
@@ -1692,7 +1737,12 @@ namespace QuickPlayCSharp.UI
                             currentTag = nodeTag;
                         }
 
-                        MainWindow freshWindow = new MainWindow(currentTag);
+                        // 在 BtnEditPlatform_Click 結尾準備建立新視窗的地方改為：
+                        double currentLeft = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Left : this.Left;
+                        double currentTop = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Top : this.Top;
+                        WindowState currentState = this.WindowState;
+
+                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentState);
                         Application.Current.MainWindow = freshWindow;
                         freshWindow.Show();
                         this.Close();
@@ -4367,12 +4417,38 @@ namespace QuickPlayCSharp.UI
                     {
                         _currentWindowSettings = settings;
 
-                        if (settings.Left >= 0 && settings.Top >= 0 &&
-                            settings.Left < SystemParameters.VirtualScreenWidth &&
-                            settings.Top < SystemParameters.VirtualScreenHeight)
+                        // 🎯 多螢幕智慧對齊防線
+                        bool positioned = false;
+                        if (!string.IsNullOrEmpty(settings.TargetScreenDeviceName))
                         {
-                            this.Left = settings.Left;
-                            this.Top = settings.Top;
+                            foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+                            {
+                                if (screen.DeviceName.Equals(settings.TargetScreenDeviceName, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    // 確保儲存的 Left/Top 有落在那個螢幕的工作區域或 Bounds 內
+                                    if (settings.Left >= screen.WorkingArea.Left - 200 &&
+                                        settings.Top >= screen.WorkingArea.Top - 200 &&
+                                        settings.Left < screen.WorkingArea.Right)
+                                    {
+                                        this.Left = settings.Left;
+                                        this.Top = settings.Top;
+                                        positioned = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        // 如果找不到原螢幕或坐標超出，才走原本的安全驗證
+                        if (!positioned)
+                        {
+                            if (settings.Left >= 0 && settings.Top >= 0 &&
+                                settings.Left < SystemParameters.VirtualScreenWidth &&
+                                settings.Top < SystemParameters.VirtualScreenHeight)
+                            {
+                                this.Left = settings.Left;
+                                this.Top = settings.Top;
+                            }
                         }
 
                         this.Width = settings.Width;
@@ -4383,12 +4459,20 @@ namespace QuickPlayCSharp.UI
             }
             catch { /* 安全放行 */ }
         }
-
         private void SaveWindowSettings()
         {
             try
             {
                 var settings = new WindowSettings();
+
+                // 🎯 抓取目前視窗所在的螢幕
+                var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
+                var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
+                if (screen != null)
+                {
+                    settings.TargetScreenDeviceName = screen.DeviceName;
+                }
+
                 if (this.WindowState == WindowState.Maximized)
                 {
                     settings.Width = this.RestoreBounds.Width;
@@ -4411,7 +4495,6 @@ namespace QuickPlayCSharp.UI
             }
             catch { /* 安全放行 */ }
         }
-
         // ====================================================================
         // 🔒【終極退場機制保護令】：就算關閉程式，也要等所有寫入 100% 完成！
         // ====================================================================
@@ -6596,23 +6679,19 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                // 🎯 改用 RestoreBounds 確保抓到的是該螢幕上的真實 Left 與 Top
+                double currentLeft = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Left : this.Left;
+                double currentTop = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Top : this.Top;
+                double currentWidth = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Width : this.Width;
+                double currentHeight = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Height : this.Height;
+                WindowState currentState = this.WindowState;
+
                 var settings = new WindowSettings();
-                if (this.WindowState == WindowState.Maximized)
-                {
-                    settings.Width = this.RestoreBounds.Width;
-                    settings.Height = this.RestoreBounds.Height;
-                    settings.Left = this.RestoreBounds.Left;
-                    settings.Top = this.RestoreBounds.Top;
-                    settings.State = WindowState.Maximized;
-                }
-                else
-                {
-                    settings.Width = this.Width;
-                    settings.Height = this.Height;
-                    settings.Left = this.Left;
-                    settings.Top = this.Top;
-                    settings.State = WindowState.Normal;
-                }
+                settings.Width = currentWidth;
+                settings.Height = currentHeight;
+                settings.Left = currentLeft;
+                settings.Top = currentTop;
+                settings.State = currentState;
 
                 await _writeLock.WaitAsync();
                 try
@@ -6631,7 +6710,8 @@ namespace QuickPlayCSharp.UI
                     currentTag = selectedNode.Tag.ToString()!;
                 }
 
-                MainWindow freshWindow = new MainWindow(currentTag);
+                // 🎯 將當前坐標與狀態完整帶入新視窗
+                MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentState);
                 Application.Current.MainWindow = freshWindow;
                 freshWindow.Show();
 
