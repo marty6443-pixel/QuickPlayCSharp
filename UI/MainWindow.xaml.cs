@@ -352,9 +352,18 @@ namespace QuickPlayCSharp.UI
             }
 
             // 🎯 階段 2：建立 Parent ID 的快速對應字典，然後安全地為所有 Child 補上權重與前綴
-            var parentLookup = _allScannedRoms
+            /*var parentLookup = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                .ToDictionary(r => r.GroupId!, r => r.RomName ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(r => r.GroupId!, r => r.RomName ?? string.Empty, StringComparer.OrdinalIgnoreCase);*/
+            var parentLookup = _allScannedRoms
+                    .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                    .GroupBy(r => r.GroupId!, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.First().RomName ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    );
+
 
             foreach (var rom in _allScannedRoms)
             {
