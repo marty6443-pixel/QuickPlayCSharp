@@ -1695,36 +1695,40 @@ namespace QuickPlayCSharp.UI
                 if (isSoftlistDevice)
                 {
                     // ====================================================================
-                    // 🌟【終極完整版】Softlist 完美對齊 MAME，並透過 isMerge 決定是否掃描 parent
+                    // 🌟【極速批次優化版】Softlist 完美對齊 MAME 架構
                     // ====================================================================
                     TxtStatus.Text = "正在解析 Softlist XML 軟體清單...";
                     var softwareList = ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!);
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
 
+                    // 1. 建立高效率 O(1) 字典快取
+                    var softGameDict = softwareList.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
+
                     HashSet<string> parentNamesToFlag = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     int foundCount = 0;
                     int totalDbCount = softwareList.Count;
 
-                    string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", $"{fileNameWithoutExt}_lost.txt");
+                    string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist", $"{fileNameWithoutExt}_lost.txt");
                     List<string> lostList = new List<string>();
 
-                    var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
                     var existingMameNames = new HashSet<string>(_allScannedRoms.Where(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)).Select(r => r.MameName), StringComparer.OrdinalIgnoreCase);
 
-                    // 🎯 取得是否開啟合併模式（此處對應 advancedScanWin 內的合併設定，您可根據實際變數名稱調整）
+                    // 2. 移除該平台舊的資料，避免重複累積
+                    _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+
+                    List<GameRom> platformRoms = new List<GameRom>();
+
+                    // 🎯 取得是否開啟合併模式
                     bool isSoftlistMerge = advancedScanWin.IsMergeType;
 
+                    // 3. 第一階段：極速檔案配對迴圈 (使用暫存清單，不直接碰觸大庫)
                     foreach (var soft in softwareList)
                     {
+                        if (existingMameNames.Contains(soft.Name ?? string.Empty)) continue;
+
                         string foundPath = "";
 
-                        // 🎯 核心判定：如果有開啟 isMerge 且有 ParentName，則允許以 ParentName 作為目標；否則嚴格使用自身 soft.Name
-                        string targetName = (isSoftlistMerge && !string.IsNullOrEmpty(soft.ParentName)) ? soft.ParentName : soft.Name;
-
-                        // 1. 檢查防重複
-                        if (existingMameNames.Contains(soft.Name)) continue;
-
-                        // 2. 核心判斷邏輯
+                        // 核心判斷邏輯
                         if (string.IsNullOrEmpty(soft.DiskName))
                         {
                             // 先找自身代號的 zip
@@ -1762,19 +1766,16 @@ namespace QuickPlayCSharp.UI
 
                             if (string.IsNullOrEmpty(foundPath))
                             {
-                                // 🎯【落實「先比對資料夾，後比對檔名」的 CHD 邏輯】
                                 List<string> targetChdPaths = new List<string>();
 
                                 foreach (var baseDir in advancedScanWin.ArcadeChdDirectories)
                                 {
-                                    // 先比對資料夾：一定先找自身的資料夾 (soft.Name)
-                                    string selfFolder = Path.Combine(baseDir, soft.Name);
+                                    string selfFolder = Path.Combine(baseDir, soft.Name ?? string.Empty);
                                     if (Directory.Exists(selfFolder))
                                     {
                                         targetChdPaths.Add(selfFolder);
                                     }
 
-                                    // 只有在「有開啟 isMerge 且有 ParentName」時，才將 Parent 的資料夾納入候選
                                     if (isSoftlistMerge && !string.IsNullOrEmpty(soft.ParentName))
                                     {
                                         string parentFolder = Path.Combine(baseDir, soft.ParentName);
@@ -1785,7 +1786,6 @@ namespace QuickPlayCSharp.UI
                                     }
                                 }
 
-                                // 後比對檔名：在決定的資料夾中尋找 [DiskName].chd
                                 foundPath = FindFileInDirectories(targetChdPaths, $"{soft.DiskName}.chd");
 
                                 if (string.IsNullOrEmpty(foundPath))
@@ -1795,50 +1795,40 @@ namespace QuickPlayCSharp.UI
                             }
                         }
 
-                        // 3. 配對成功後的處理
+                        // 配對成功後的處理
                         if (!string.IsNullOrEmpty(foundPath))
                         {
                             var newRom = new GameRom
                             {
-                                RomName = string.IsNullOrEmpty(soft.Title) ? soft.Name : soft.Title,
+                                RomName = string.IsNullOrEmpty(soft.Title) ? soft.Name ?? string.Empty : soft.Title,
                                 RomPath = foundPath,
-                                RomFileName = soft.Name,
-                                MameName = soft.Name,
-                                PublishYear = soft.Year,
-                                Company = soft.Company,
-                                AlternativeName = soft.AltTitle,
-                                Platform = currentPlatform,
+                                RomFileName = soft.Name ?? string.Empty,
+                                MameName = soft.Name ?? string.Empty,
+                                PublishYear = soft.Year ?? string.Empty,
+                                Company = soft.Company ?? string.Empty,
+                                AlternativeName = soft.AltTitle ?? string.Empty,
+                                Platform = currentPlatform ?? string.Empty,
                                 Emulator = assignedEmu,
                                 IsSoftlist = true,
-                                SoftlistPlatform = fileNameWithoutExt,
+                                SoftlistPlatform = fileNameWithoutExt ?? string.Empty,
                             };
 
                             if (!string.IsNullOrEmpty(soft.ParentName))
                             {
                                 parentNamesToFlag.Add(soft.ParentName);
-
-                                if (advancedScanWin.IsAutoGroupEnabled)
-                                {
-                                    newRom.IsGroupChild = true;
-                                    newRom.GroupId = soft.ParentName;
-                                    newRom.IsVisibleOnList = false;
-                                }
                             }
 
-                            _allScannedRoms.Add(newRom);
-                            existingMameNames.Add(soft.Name);
-                            existingPaths.Add(foundPath);
+                            platformRoms.Add(newRom);
+                            existingMameNames.Add(soft.Name ?? string.Empty);
                             foundCount++;
                         }
                         else
                         {
-                            lostList.Add(soft.Name);
+                            lostList.Add(soft.Name ?? string.Empty);
                         }
                     }
 
-                    // ====================================================================
-                    // 🎯【新增功能】：在 dats 底下建立 Softlist 資料夾並輸出 _lost.txt
-                    // ====================================================================
+                    // 4. 輸出遺漏清單
                     try
                     {
                         string softlistDatsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist");
@@ -1849,7 +1839,6 @@ namespace QuickPlayCSharp.UI
 
                         if (!string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath))
                         {
-                            string xmlFileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath);
                             await File.WriteAllLinesAsync(lostFilePath, lostList);
                         }
                     }
@@ -1857,71 +1846,131 @@ namespace QuickPlayCSharp.UI
                     {
                         System.Diagnostics.Debug.WriteLine($"[Softlist Lost 檔寫入失敗]: {ex.Message}");
                     }
-                    // ====================================================================
 
-
-                    // 🎯 執行與大型電玩一致的群組容器建立與血緣重整
+                    // 5. 第二階段：如果開啟自動分組，在記憶體中建立 Parent/Child 結構與容器
                     if (advancedScanWin.IsAutoGroupEnabled)
                     {
+                        List<GameRom> finalProcessedRoms = new List<GameRom>();
                         List<GameRom> newContainers = new List<GameRom>();
 
-                        foreach (var rom in _allScannedRoms)
+                        // 找出有哪些 Parent 實際存在於這次掃到的清單中
+                        var activeParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var rom in platformRoms)
                         {
-                            // 確保只處理當前平台的 Softlist 遊戲
-                            if (!rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)) continue;
-
-                            // 如果這款遊戲的 MameName（代號）剛好被其他 clone 遊戲列為 parent，就必須為它建立一個群組容器
-                            if (parentNamesToFlag.Contains(rom.MameName))
+                            if (softGameDict.TryGetValue(rom.MameName, out var sInfo) && !string.IsNullOrEmpty(sInfo.ParentName))
                             {
-                                var groupContainer = new GameRom
-                                {
-                                    RomName = rom.RomName,
-                                    MameName = rom.MameName,
-                                    RomPath = rom.RomPath,
-                                    Platform = rom.Platform,
-                                    Emulator = rom.Emulator,
-                                    IsGroupParent = true,
-                                    IsGroupChild = false,
-                                    GroupId = rom.MameName,
-                                    Company = rom.Company,
-                                    PublishYear = rom.PublishYear,
-                                    GameType = rom.GameType,
-                                    Language = rom.Language,
-                                    IsSoftlist = true
-                                };
-                                newContainers.Add(groupContainer);
-
-                                // 將原本的那款遊戲降級為群組內的子項目 (Child)
-                                rom.IsGroupChild = true;
-                                rom.GroupId = rom.MameName;
-                                rom.ParentGroupName = groupContainer.RomName;
-                                rom.IsGroupParent = false;
-                                rom.IsVisibleOnList = false; // 預設收合時子項目不直接外露
+                                activeParents.Add(sInfo.ParentName);
                             }
                         }
 
-                        // 將新建立的群組老大容器批次加入大庫
-                        _allScannedRoms.AddRange(newContainers);
+                        foreach (var rom in platformRoms)
+                        {
+                            bool isParentGroup = activeParents.Contains(rom.MameName ?? string.Empty);
 
-                        // 重新排序（安全防護）
-                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
+                            if (isParentGroup)
+                            {
+                                // A. 將其升格為群組老大 (Parent)
+                                rom.IsGroupParent = true;
+                                rom.IsGroupChild = false;
+                                rom.GroupId = rom.MameName;
+                                rom.IsVisibleOnList = true;
+                                rom.DisplayMargin = "0,0,0,0";
+                                rom.RomFileName = rom.MameName ?? string.Empty;
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                finalProcessedRoms.Add(rom);
+
+                                // B. 同時複製一份作為群組內的子項目 (Child)，確保數量不漏勾
+                                if (softGameDict.TryGetValue(rom.MameName ?? string.Empty, out var pInfo))
+                                {
+                                    var parentAsChild = new GameRom
+                                    {
+                                        RomName = rom.RomName ?? string.Empty,
+                                        RomPath = rom.RomPath ?? string.Empty,
+                                        MameName = rom.MameName ?? string.Empty,
+                                        RomFileName = pInfo.Name ?? string.Empty,
+                                        PublishYear = rom.PublishYear ?? string.Empty,
+                                        Company = rom.Company ?? string.Empty,
+                                        Language = rom.Language ?? string.Empty,
+                                        GameType = rom.GameType ?? string.Empty,
+                                        Emulator = rom.Emulator,
+                                        Platform = rom.Platform ?? string.Empty,
+                                        IsGroupChild = true,
+                                        GroupId = rom.MameName ?? string.Empty,
+                                        ParentGroupName = pInfo.Title ?? pInfo.Name ?? string.Empty,
+                                        IsVisibleOnList = false,
+                                        DisplayMargin = "24,0,0,0",
+                                        SortWeight = $"{pInfo.Title ?? pInfo.Name ?? string.Empty}\u001F{rom.RomName ?? string.Empty}"
+                                    };
+                                    finalProcessedRoms.Add(parentAsChild);
+                                }
+                            }
+                            else if (softGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) && !string.IsNullOrEmpty(childInfo.ParentName))
+                            {
+                                // C. 一般的 Clone 子項目
+                                rom.IsGroupChild = true;
+                                rom.GroupId = childInfo.ParentName;
+                                rom.IsGroupParent = false;
+                                rom.IsVisibleOnList = false;
+                                rom.DisplayMargin = "24,0,0,0";
+                                rom.RomFileName = childInfo.ParentName;
+
+                                string parentTitle = childInfo.ParentName;
+                                if (softGameDict.TryGetValue(childInfo.ParentName, out var parentGameInfo))
+                                {
+                                    parentTitle = string.IsNullOrEmpty(parentGameInfo.Title) ? parentGameInfo.Name : parentGameInfo.Title;
+                                }
+
+                                rom.ParentGroupName = parentTitle;
+                                rom.SortWeight = $"{parentTitle}\u001F{rom.RomName ?? string.Empty}";
+                                finalProcessedRoms.Add(rom);
+                            }
+                            else
+                            {
+                                // D. 獨立遊戲
+                                rom.IsGroupParent = false;
+                                rom.IsGroupChild = false;
+                                rom.IsVisibleOnList = true;
+                                rom.DisplayMargin = "0,0,0,0";
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                finalProcessedRoms.Add(rom);
+                            }
+                        }
+
+                        platformRoms = finalProcessedRoms;
+                    }
+                    else
+                    {
+                        // 未開自動分組時的預設權重
+                        foreach (var rom in platformRoms)
+                        {
+                            rom.IsVisibleOnList = true;
+                            rom.DisplayMargin = "0,0,0,0";
+                            rom.SortWeight = rom.RomName ?? string.Empty;
+                        }
                     }
 
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
-                    UpdatePlatformTreeView();
-                    ReSelectPlatformNode(currentPlatform);
+                    // 6. 批次加入總大庫並排序
+                    _allScannedRoms.AddRange(platformRoms);
+                    _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
 
+                    // 7. 立即寫入快取與重新整理介面
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
 
-                    string cleanPlatformName = currentPlatform.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+                    RomDataGrid.ItemsSource = null;
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    RomDataGrid.Items.Refresh();
+                    UpdatePlatformTreeView();
+                    ReSelectPlatformNode(currentPlatform ?? string.Empty);
+
+                    int missingCount = totalDbCount - foundCount;
+                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
                     MessageBox.Show($"[掃描診斷報告]\n" +
                                     $"平台類型：Softlist 裝置平台 ({cleanPlatformName})\n" +
-                                    $"- XML 總共解析出：{softwareList.Count} 筆\n" +
+                                    $"- XML 總共解析出：{totalDbCount} 筆\n" +
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
-                                    $"- 遺漏清單已存至：dats/Softlist 目錄",
+                                    $"- 未能找到檔案的遺漏清單已存至：dats/Softlist 目錄",
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                     TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
@@ -2138,11 +2187,12 @@ namespace QuickPlayCSharp.UI
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
 
-                    RomDataGrid.ItemsSource = null;
+                    /*RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
                     RomDataGrid.Items.Refresh();
                     UpdatePlatformTreeView();
-                    ReSelectPlatformNode(currentPlatform);
+                    ReSelectPlatformNode(currentPlatform);*/
+                    await RebootMainWindow();
 
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
