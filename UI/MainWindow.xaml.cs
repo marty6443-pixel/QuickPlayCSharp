@@ -81,6 +81,8 @@ namespace QuickPlayCSharp.UI
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
+        private bool isAliasOrTranslationChanged = false; // 🎯 專門用來追蹤「別名/譯名」是否有被修改
+
         private bool HasAnyGroupExpanded()
         {
             if (_allScannedRoms == null) return false;
@@ -2526,8 +2528,21 @@ namespace QuickPlayCSharp.UI
                     editingRom.SortWeight = newName;
                 }
             }
+            else if (e.Column.Header?.ToString() == "別名/譯名" && e.Row.Item is GameRom editingRomAlias)
+            {
+                var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
 
-            if (_isEditingMode) return;
+                string typedNewAlias = activeTextBox?.Text ?? string.Empty;
+
+                // 檢查輸入的新譯名是否跟原本的 _editingCellOriginalValue 不同
+                if (!string.Equals(typedNewAlias, _editingCellOriginalValue, StringComparison.Ordinal))
+                {
+                    isAliasOrTranslationChanged = true;
+                }
+            }
+
+                if (_isEditingMode) return;
 
             await Dispatcher.InvokeAsync(async () =>
             {
@@ -2875,9 +2890,15 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
                 //ApplyDefaultSort();
 
-                // 強制刷新並對焦
-                RefreshListKeepSearchMode();
-
+                if (isAliasOrTranslationChanged)
+                {
+                    await RebootMainWindow();
+                }
+                else
+                {
+                    // 強制刷新並對焦
+                    RefreshListKeepSearchMode();
+                }
                 TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
             }
         }
@@ -6887,7 +6908,8 @@ namespace QuickPlayCSharp.UI
             MessageBox.Show(debugMsg, "重新整理前的狀態診斷", MessageBoxButton.OK, MessageBoxImage.Information);*/
             // ==========================================
 
-            RefreshListKeepSearchMode();
+            //RefreshListKeepSearchMode();
+            await RebootMainWindow();
 
             TxtStatus.Text = $"✅ 成功取得遊戲譯名【{aiResultName}】並同步更新！";
         }
