@@ -2209,6 +2209,27 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
+                    foreach (var rom in _allScannedRoms)
+                    {
+                        if (string.IsNullOrEmpty(rom.SortWeight))
+                        {
+                            if (rom.IsGroupParent)
+                            {
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                            }
+                            else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                            {
+                                var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == rom.GroupId);
+                                string parentName = parent != null ? (parent.RomName ?? string.Empty) : (rom.ParentGroupName ?? string.Empty);
+                                rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+                                rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
+                            }
+                            else
+                            {
+                                rom.SortWeight = rom.RomName ?? string.Empty;
+                            }
+                        }
+                    }
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
                     int newCount = 0;
                     int skipCount = 0;
@@ -2308,10 +2329,10 @@ namespace QuickPlayCSharp.UI
                     // 🎯【安全防護】：避免一般平台因為 SortWeight 為 null 而崩潰
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
 
-                    RomDataGrid.ItemsSource = null;
+                    /*RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
                     UpdatePlatformTreeView();
-                    ReSelectPlatformNode(currentPlatform);
+                    ReSelectPlatformNode(currentPlatform);*/
 
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
@@ -2329,6 +2350,7 @@ namespace QuickPlayCSharp.UI
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                     TxtStatus.Text = $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
+                    await RebootMainWindow();
                 }
             }
             catch (Exception ex)
