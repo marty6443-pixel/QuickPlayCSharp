@@ -1961,8 +1961,7 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
                     RomDataGrid.Items.Refresh();
                     UpdatePlatformTreeView();
-                    ReSelectPlatformNode(currentPlatform);*/
-                    await RebootMainWindow();
+                    ReSelectPlatformNode(currentPlatform ?? string.Empty);*/
 
                     int missingCount = totalDbCount - foundCount;
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
@@ -1975,6 +1974,7 @@ namespace QuickPlayCSharp.UI
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                     TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
+                    await RebootMainWindow();
                 }
                 else if (isArcade)
                 {
@@ -2193,7 +2193,6 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.Items.Refresh();
                     UpdatePlatformTreeView();
                     ReSelectPlatformNode(currentPlatform);*/
-                    await RebootMainWindow();
 
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
@@ -2206,6 +2205,7 @@ namespace QuickPlayCSharp.UI
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
                                     $"- 未能找到檔案的遺漏清單已存至：dats/mame_lost.txt",
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await RebootMainWindow();
                 }
                 else
                 {
