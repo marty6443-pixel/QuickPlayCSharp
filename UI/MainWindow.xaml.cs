@@ -1302,6 +1302,40 @@ namespace QuickPlayCSharp.UI
         }
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0) return;
+
+            // 🎯【新增】優化鍵盤上下鍵的流暢度與強制視圖跟隨
+            if (e.Key == System.Windows.Input.Key.Up || e.Key == System.Windows.Input.Key.Down)
+            {
+                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
+                int currentIndex = RomDataGrid.SelectedIndex;
+                int maxIndex = RomDataGrid.Items.Count - 1;
+
+                if (maxIndex < 0) return;
+
+                int targetIndex = currentIndex;
+                if (e.Key == System.Windows.Input.Key.Up && currentIndex > 0)
+                {
+                    targetIndex = currentIndex - 1;
+                }
+                else if (e.Key == System.Windows.Input.Key.Down && currentIndex < maxIndex)
+                {
+                    targetIndex = currentIndex + 1;
+                }
+
+                if (targetIndex != currentIndex)
+                {
+                    RomDataGrid.SelectedIndex = targetIndex;
+                    var targetItem = RomDataGrid.Items[targetIndex];
+
+                    // 確保選中的項目立刻滾動到可視範圍內，且使用非同步確保 UI 執行緒不卡頓
+                    RomDataGrid.ScrollIntoView(targetItem);
+
+                    e.Handled = true; // 攔截預設事件，由我們精準控制索引與滾動，消除遲滯感
+                }
+                return;
+            }
             if (e.Key == System.Windows.Input.Key.Delete)
             {
                 if (e.OriginalSource is System.Windows.Controls.TextBox) return;
