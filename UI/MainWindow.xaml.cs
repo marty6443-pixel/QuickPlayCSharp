@@ -486,7 +486,7 @@ namespace QuickPlayCSharp.UI
 
             // 🎯 關鍵：在視窗載入完成、資料就緒的最後一刻，強制套用預設排序並點亮欄位箭頭！
             ApplyDefaultSort();
-            
+
             this.Visibility = Visibility.Visible;
             this.Activate();
             loader.Close();
@@ -864,7 +864,8 @@ namespace QuickPlayCSharp.UI
                 if (catName == "家用主機" || catName == "掌上型主機" || catName == "個人電腦" || catName == "大型電玩")
                 {
                     var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
-                    mnuAdd.Click += (s, e) => {
+                    mnuAdd.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnAddPlatform_Click(s, e);
                     };
@@ -877,14 +878,16 @@ namespace QuickPlayCSharp.UI
                      (tagValue.StartsWith("PLAT_") && tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - ")))
             {
                 var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
-                mnuAdd.Click += (s, e) => {
+                mnuAdd.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnAddPlatform_Click(s, e);
                 };
                 menu.Items.Add(mnuAdd);
 
                 var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
-                mnuEdit.Click += (s, e) => {
+                mnuEdit.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnEditPlatform_Click(s, e);
                 };
@@ -896,14 +899,16 @@ namespace QuickPlayCSharp.UI
             else if (tagValue.StartsWith("PLAT_") && !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
             {
                 var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
-                mnuEdit.Click += (s, e) => {
+                mnuEdit.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnEditPlatform_Click(s, e);
                 };
                 menu.Items.Add(mnuEdit);
 
                 var mnuEmu = new MenuItem { Header = "🎮 設定模擬器" };
-                mnuEmu.Click += (s, e) => {
+                mnuEmu.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnSettings_Click(s, e);
                 };
@@ -914,14 +919,16 @@ namespace QuickPlayCSharp.UI
                     (item.Header?.ToString()?.Contains("Arcade") == true))
                 {
                     var mnuMame = new MenuItem { Header = "🔎 分析 MAME.XML" };
-                    mnuMame.Click += (s, e) => {
+                    mnuMame.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnOpenMameParser_Click(s, e);
                     };
                     menu.Items.Add(mnuMame);
 
                     var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
-                    mnuScan.Click += (s, e) => {
+                    mnuScan.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnScan_Click(s, e);
                     };
@@ -930,7 +937,8 @@ namespace QuickPlayCSharp.UI
                 else if (!tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - "))
                 {
                     var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
-                    mnuScan.Click += (s, e) => {
+                    mnuScan.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnScan_Click(s, e);
                     };
@@ -938,7 +946,8 @@ namespace QuickPlayCSharp.UI
 
                     // 🎯【新增】一般平台加入「匯入舊版 INI」
                     var mnuIni = new MenuItem { Header = "📥 匯入舊版 INI" };
-                    mnuIni.Click += (s, e) => {
+                    mnuIni.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnImportIni_Click(s, e);
                     };
@@ -947,28 +956,32 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
-                    mnuScan.Click += (s, e) => {
+                    mnuScan.Click += (s, e) =>
+                    {
                         item.IsSelected = true;
                         BtnScan_Click(s, e);
                     };
                     menu.Items.Add(mnuScan);
                 }
                 var mnuImageSettings = new MenuItem { Header = "⚙️ 設定圖檔位置" };
-                mnuImageSettings.Click += (s, e) => {
+                mnuImageSettings.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnImageSettings_Click(s, e);
                 };
                 menu.Items.Add(mnuImageSettings);
 
                 var mnuClearList = new MenuItem { Header = "🗑️ 清空列表" };
-                mnuClearList.Click += (s, e) => {
+                mnuClearList.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnClearList_Click(s, e);
                 };
                 menu.Items.Add(mnuClearList);
 
                 var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲別名/譯名" };
-                mnuBatchSearchAlias.Click += (s, e) => {
+                mnuBatchSearchAlias.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     MenuBatchSearchPlatformAlias_Click(s, e);
                 };
@@ -980,7 +993,8 @@ namespace QuickPlayCSharp.UI
             else if (tagValue.StartsWith("SERIES_"))
             {
                 var mnuEditSeries = new MenuItem { Header = "✏️ 修改系列" };
-                mnuEditSeries.Click += (s, e) => {
+                mnuEditSeries.Click += (s, e) =>
+                {
                     item.IsSelected = true;
                     BtnEditSeries_Click(s, e);
                 };
@@ -1200,6 +1214,7 @@ namespace QuickPlayCSharp.UI
 
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = view;
+                    RomCardListBox.ItemsSource = filteredScope;
 
                     // 🌟【新增這裡】：根據當前選中的平台動態指定模擬器下拉清單來源
                     if (tagStr.StartsWith("PLAT_"))
@@ -2678,7 +2693,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-                if (_isEditingMode) return;
+            if (_isEditingMode) return;
 
             await Dispatcher.InvokeAsync(async () =>
             {
@@ -2970,7 +2985,8 @@ namespace QuickPlayCSharp.UI
                 _focusedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
                 // 非同步序列化備份，避免卡頓
-                await Task.Run(() => {
+                await Task.Run(() =>
+                {
                     var options = new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles };
                     _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
                 });
@@ -3008,7 +3024,8 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text = "⏳ 正在同步群組關係並儲存快取...";
 
                 // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)
-                await Task.Run(() => {
+                await Task.Run(() =>
+                {
                     foreach (var rom in _allScannedRoms)
                     {
                         if (rom.IsGroupParent && _groupMap.TryGetValue(rom.GroupId ?? "", out var children))
@@ -4634,7 +4651,7 @@ namespace QuickPlayCSharp.UI
                 _notifyIcon.Visible = false;
                 _notifyIcon.Dispose();
             }
- 
+
             base.OnClosing(e);
         }
 
@@ -4644,7 +4661,8 @@ namespace QuickPlayCSharp.UI
             ContextMenu searchMenu = new ContextMenu();
 
             MenuItem mRomName = new MenuItem { Header = "以「遊戲名稱」搜尋" };
-            mRomName.Click += (s, ex) => {
+            mRomName.Click += (s, ex) =>
+            {
                 _currentSearchCriteria = "RomName";
                 UpdateSearchButtonLabel("RomName");
                 if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
@@ -4653,7 +4671,8 @@ namespace QuickPlayCSharp.UI
             searchMenu.Items.Add(mRomName);
 
             MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
-            mName.Click += (s, ex) => {
+            mName.Click += (s, ex) =>
+            {
                 _currentSearchCriteria = "GameNameComposite";
                 UpdateSearchButtonLabel("GameNameComposite");
                 if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
@@ -4662,7 +4681,8 @@ namespace QuickPlayCSharp.UI
             searchMenu.Items.Add(mName);
 
             MenuItem mCompany = new MenuItem { Header = "以「發行公司」搜尋" };
-            mCompany.Click += (s, ex) => {
+            mCompany.Click += (s, ex) =>
+            {
                 _currentSearchCriteria = "Company";
                 UpdateSearchButtonLabel("Company");
                 if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
@@ -4671,7 +4691,8 @@ namespace QuickPlayCSharp.UI
             searchMenu.Items.Add(mCompany);
 
             MenuItem mYear = new MenuItem { Header = "以「發行年份」搜尋" };
-            mYear.Click += (s, ex) => {
+            mYear.Click += (s, ex) =>
+            {
                 _currentSearchCriteria = "Year";
                 UpdateSearchButtonLabel("Year");
                 if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
@@ -4680,7 +4701,8 @@ namespace QuickPlayCSharp.UI
             searchMenu.Items.Add(mYear);
 
             MenuItem mType = new MenuItem { Header = "以「遊戲類型」搜尋" };
-            mType.Click += (s, ex) => {
+            mType.Click += (s, ex) =>
+            {
                 _currentSearchCriteria = "Type";
                 UpdateSearchButtonLabel("Type");
                 if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
@@ -5576,7 +5598,7 @@ namespace QuickPlayCSharp.UI
                 ApplyDefaultSort();
 
             }), System.Windows.Threading.DispatcherPriority.Loaded);
-                
+
             UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
@@ -6019,6 +6041,16 @@ namespace QuickPlayCSharp.UI
         {
             if (_customPlatforms == null) return;
 
+            // 🌟【模式切換】：如果目前是現代模式，則呼叫現代模式專屬的預覽更新邏輯
+            if (_isModernCardView)
+            {
+                UpdateModernCardPreview();
+                return;
+            }
+
+            // ---------------------------------------------------------
+            // 以下為原有的【傳統模式】完整處理邏輯
+            // ---------------------------------------------------------
             string currentPlatformName = string.Empty;
             CustomSeriesConfig? activeSeriesConfig = null;
 
@@ -6073,8 +6105,7 @@ namespace QuickPlayCSharp.UI
                             tagStr == "FAVORITES" ||
                             tagStr == "SERIES";
 
-                        // 2. 🎯 核心條件：排除第三層（根據你的架構，第三層的 parentChain.Count 剛好等於 3）
-                        // 這樣就能完美擋住第三層，同時放行其他層級的實體平台！
+                        // 2. 🎯 核心條件：排除第三層
                         bool isThirdLayer = (parentChain.Count == 3);
 
                         if (!isInvalidTag && !isThirdLayer && tagStr.StartsWith("PLAT_"))
@@ -6197,7 +6228,7 @@ namespace QuickPlayCSharp.UI
                 PlatformInfoPanel.Visibility = Visibility.Collapsed;
                 GameImageTabControl.Visibility = Visibility.Visible;
 
-                // 🌟【關鍵修復】：如果此時根本沒有選中遊戲（例如只點選了系列根目錄或子系列），直接直接返回或清空面板，避免發生 NullReferenceException
+                // 🌟【關鍵修復】：如果此時根本沒有選中遊戲，直接返回或清空面板
                 if (selectedGame == null)
                 {
                     GameImageTabControl.Items.Clear();
@@ -6664,6 +6695,70 @@ namespace QuickPlayCSharp.UI
                     GameImageTabControl.SelectedIndex = 0;
                 }
             }
+        }
+
+        // 🌟【請依您的現代模式介面實作此函式】：
+        private void UpdateModernCardPreview()
+        {
+            // 1. 取得現代模式下 ListBox 當前選中的遊戲物件
+            var selectedGame = RomCardListBox?.SelectedItem as GameRom;
+            if (selectedGame == null) return;
+
+            // 2. 取得目前選中的平台名稱
+            string currentPlatformName = selectedGame.Platform ?? string.Empty;
+            if (string.IsNullOrEmpty(currentPlatformName)) return;
+
+            // 3. 載入該平台的圖片設定組態
+            var platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+            if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                platImageCfg = LoadSinglePlatformConfig(cleanName);
+            }
+
+            if (platImageCfg == null || platImageCfg.ImageTypes == null) return;
+
+            // 4. 取得目前下拉選單（CmbCardImageType）所選取的圖片種類標頭
+            string selectedImageType = "title"; // 預設值
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr = selectedComboItem.Content?.ToString() ?? string.Empty;
+                if (contentStr.Contains("("))
+                {
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
+                    if (endIdx > startIdx)
+                    {
+                        selectedImageType = contentStr.Substring(startIdx, endIdx - startIdx).Trim();
+                    }
+                }
+                else
+                {
+                    selectedImageType = contentStr.Trim();
+                }
+            }
+
+            // 5. 決定檔名對應 (支援 Arcade 平台 MameName 優先)
+            string romFileNameWithoutExt = string.Empty;
+            bool isArcadePlatform = currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) || currentPlatformName.Contains("Arcade");
+
+            if (isArcadePlatform && !string.IsNullOrEmpty(selectedGame.MameName))
+            {
+                romFileNameWithoutExt = selectedGame.MameName;
+            }
+            else
+            {
+                romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame.RomFileName)
+                    ? selectedGame.RomFileName
+                    : Path.GetFileNameWithoutExtension(selectedGame.RomPath);
+            }
+
+            // 6. 尋找對應圖片並動態指派給選中遊戲的封面屬性，強迫卡片牆刷新
+            // 假設您的 GameRom 模型中有用來繫結卡片圖片的屬性（例如 CoverImagePath 或類似欄位）
+            // 若無，您可以直接在此處更新對應的 UI 呈現
+
+            // 範例：若您有實作動態載入封面，可在此處執行
+            // selectedGame.CoverImagePath = ...; 
         }
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
@@ -7739,6 +7834,58 @@ namespace QuickPlayCSharp.UI
                     rom.DisplayMargin = "0,0,0,0";
                 }
             }
+        }
+        private bool _isModernCardView = false; // 預設為傳統模式
+
+        private void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
+        {
+            _isModernCardView = !_isModernCardView;
+
+            if (_isModernCardView)
+            {
+                // 🎯 切換到【現代模式】：隱藏傳統列表與預覽面板，顯示滿版卡片牆
+                BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
+                ModernModeOptionsPanel.Visibility = Visibility.Visible;
+
+                TraditionalModePanel.Visibility = Visibility.Collapsed;
+                RomCardListBox.Visibility = Visibility.Visible;
+
+                // 將當前篩選好的遊戲清單繫結到卡片 ListBox 上
+                if (RomDataGrid.ItemsSource != null)
+                {
+                    RomCardListBox.ItemsSource = RomDataGrid.ItemsSource;
+                }
+            }
+            else
+            {
+                // 🎯 切換到【傳統模式】：恢復原本的 DataGrid 與右側預覽面板
+                BtnToggleViewMode.Content = "🔄 切換為：現代模式 (卡片網格)";
+                ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
+
+                RomCardListBox.Visibility = Visibility.Collapsed;
+                TraditionalModePanel.Visibility = Visibility.Visible;
+            }
+
+            // 重新整理保持目前的搜尋與選取狀態
+            RefreshListKeepSearchMode();
+        }
+        private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (RomCardListBox.SelectedItem is GameRom selectedRom)
+            {
+                // 雙擊卡片直接呼叫您原本寫好的遊戲執行方法！
+                // ExecuteRomWithEmulator(selectedRom, selectedRom.Emulator);
+            }
+        }
+
+        private void RomCardListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // 當在現代模式點選某張卡片時的對應動作
+        }
+
+        private void CmbCardImageType_SelectionChanged(object sender, RoutedEventArgs e)
+        {
+
         }
     }
 }
