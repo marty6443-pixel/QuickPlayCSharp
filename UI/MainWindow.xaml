@@ -100,8 +100,8 @@
                         <TextBlock Text="卡片圖片種類：" VerticalAlignment="Center" Foreground="Black" Margin="0,0,6,0"/>
                         <ComboBox x:Name="CmbCardImageType" Width="140" Height="26" VerticalContentAlignment="Center"
                                   SelectionChanged="CmbCardImageType_SelectionChanged">
-                            <ComboBoxItem Content="標題畫面 (title)" IsSelected="True"/>
-                            <ComboBoxItem Content="截圖 (screenshot)"/>
+                            <ComboBoxItem Content="Title" IsSelected="True"/>
+                            <ComboBoxItem Content="ScreenShot"/>
                         </ComboBox>
                     </StackPanel>
                 </StackPanel>
@@ -458,13 +458,16 @@
                     </Grid>
                 </Grid>
 
-                <!-- 🌟【現代模式容器】：滿版卡片牆 (直角設計、零缺口、Parent 自動雙層外框線) -->
+                <!-- 🌟【現代模式容器】：滿版卡片牆 (已開啟虛擬化優化與 6 行文字結構) -->
                 <ListBox x:Name="RomCardListBox" Visibility="Collapsed"
-                         ItemsSource="{Binding}" 
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         Background="Transparent" BorderBrush="Transparent"
-                         MouseDoubleClick="RomCardListBox_MouseDoubleClick"
-                         SelectionChanged="RomCardListBox_SelectionChanged">
+         ItemsSource="{Binding}" 
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+         VirtualizingPanel.IsVirtualizing="True"
+         VirtualizingPanel.VirtualizationMode="Recycling"
+         ScrollViewer.IsDeferredScrollingEnabled="True"
+         Background="Transparent" BorderBrush="Transparent"
+         MouseDoubleClick="RomCardListBox_MouseDoubleClick"
+         SelectionChanged="RomCardListBox_SelectionChanged">
 
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -480,33 +483,30 @@
                             <Setter Property="BorderThickness" Value="1.5"/>
                             <Setter Property="Margin" Value="8"/>
                             <Setter Property="Width" Value="240"/>
-                            <Setter Property="Height" Value="340"/>
+                            <Setter Property="Height" Value="360"/>
 
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <!-- 外層主框線 (直角矩形，絕對不破圖) -->
                                         <Border x:Name="OuterBorder"
-                                                Background="{TemplateBinding Background}" 
-                                                BorderBrush="{TemplateBinding BorderBrush}" 
-                                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                                CornerRadius="0"
-                                                SnapsToDevicePixels="True"
-                                                UseLayoutRounding="True">
+                                Background="{TemplateBinding Background}" 
+                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                BorderThickness="{TemplateBinding BorderThickness}" 
+                                CornerRadius="0"
+                                SnapsToDevicePixels="True"
+                                UseLayoutRounding="True">
 
-                                            <!-- 內層次要框線容器 (預設隱藏，當 IsGroupParent 為 True 時顯示雙層線) -->
                                             <Border x:Name="InnerBorder" 
-                                                    BorderBrush="Black" 
-                                                    BorderThickness="0" 
-                                                    Margin="3"
-                                                    SnapsToDevicePixels="True"
-                                                    UseLayoutRounding="True">
+                                    BorderBrush="Black" 
+                                    BorderThickness="0" 
+                                    Margin="3"
+                                    SnapsToDevicePixels="True"
+                                    UseLayoutRounding="True">
                                                 <ContentPresenter SnapsToDevicePixels="True"/>
                                             </Border>
                                         </Border>
 
                                         <ControlTemplate.Triggers>
-                                            <!-- 🌟 當它是群組 Container (Parent) 時：內層顯示第二道邊框，形成雙層線 -->
                                             <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
                                                 <Setter TargetName="InnerBorder" Property="BorderThickness" Value="1"/>
                                             </DataTrigger>
@@ -515,7 +515,6 @@
                                 </Setter.Value>
                             </Setter>
 
-                            <!-- Style.Triggers 負責滑鼠懸停與選取狀態 -->
                             <Style.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="BorderBrush" Value="#64748B"/>
@@ -529,24 +528,34 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
 
-                    <!-- 卡片內部上下排版 (上方圖片區白底、下方文字區灰底) -->
+                    <!-- 卡片內部 6 行文字結構與圖片 -->
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="200"/>
+                                    <RowDefinition Height="180"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <!-- 1. 上方圖片區：強制設定為白底 -->
+                                <!-- 1. 上方圖片區 -->
                                 <Border Grid.Row="0" Background="White">
                                     <Image Source="{Binding CoverImagePath}" Stretch="Uniform" Margin="4"/>
                                 </Border>
 
-                                <!-- 2. 下方文字區：搭配灰底背景與黑色文字 -->
-                                <StackPanel Grid.Row="1" Margin="10,8,10,8" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding RomName}" Foreground="Black" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Platform}" Foreground="#475569" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                                <!-- 2. 下方文字區：依序為 6 行，並支援滑鼠懸停顯示全名 (ToolTip) -->
+                                <StackPanel Grid.Row="1" Margin="8,4,8,4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding RomName}" Foreground="Black" FontWeight="Bold" FontSize="12" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
+                                    <TextBlock Text="{Binding AlternativeName}" Foreground="#334155" FontSize="10" Margin="0,1,0,0" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}"/>
+                                    <TextBlock Text="{Binding Platform}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}"/>
+                                    <TextBlock Text="{Binding Company}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}"/>
+                                    <TextBlock Text="{Binding PublishYear}" Foreground="#64748B" FontSize="10" Margin="0,1,0,0" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding PublishYear}"/>
+                                    <TextBlock Text="{Binding Language}" Foreground="#64748B" FontSize="10" Margin="0,1,0,0" 
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>

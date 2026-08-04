@@ -1215,6 +1215,9 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.ItemsSource = null;
                     RomDataGrid.ItemsSource = view;
                     RomCardListBox.ItemsSource = filteredScope;
+                    // 更新下拉選單的圖檔類型聯集
+                    UpdateCardImageTypesDropdown(filteredScope);
+                    _ = LoadImagesForModernCardsAsync(filteredScope); // 非同步載入卡片封面
 
                     // 🌟【新增這裡】：根據當前選中的平台動態指定模擬器下拉清單來源
                     if (tagStr.StartsWith("PLAT_"))
@@ -7886,6 +7889,247 @@ namespace QuickPlayCSharp.UI
         private void CmbCardImageType_SelectionChanged(object sender, RoutedEventArgs e)
         {
 
+        }
+        // 1. 動態更新卡片圖片種類下拉選單（支援單一平台或多平台聯集）
+        private void UpdateCardImageTypesDropdown(IEnumerable<GameRom> currentGames)
+        {
+            if (CmbCardImageType == null) return;
+
+            var platforms = currentGames
+                .Select(g => g.Platform)
+                .Where(p => !string.IsNullOrEmpty(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var allImageTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var plat in platforms)
+            {
+                var platImageCfg = LoadSinglePlatformConfig(plat);
+                if (platImageCfg == null && plat.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                {
+                    string cleanName = plat.Substring(0, plat.Length - 3);
+                    platImageCfg = LoadSinglePlatformConfig(cleanName);
+                }
+
+                if (platImageCfg?.ImageTypes != null)
+                {
+                    foreach (var imgType in platImageCfg.ImageTypes)
+                    {
+                        if (!string.IsNullOrEmpty(imgType)) allImageTypes.Add(imgType.Trim());
+                    }
+                }
+            }
+
+            string previousSelected = string.Empty;
+            if (CmbCardImageType.SelectedItem is ComboBoxItem selectedCombo)
+            {
+                previousSelected = selectedCombo.Content?.ToString() ?? string.Empty;
+            }
+
+            CmbCardImageType.Items.Clear();
+
+            if (allImageTypes.Count > 0)
+            {
+                foreach (var typeName in allImageTypes)
+                {
+                    CmbCardImageType.Items.Add(new ComboBoxItem { Content = typeName });
+                }
+            }
+            else
+            {
+                CmbCardImageType.Items.Add(new ComboBoxItem { Content = "Title" });
+            }
+
+            bool restored = false;
+            if (!string.IsNullOrEmpty(previousSelected))
+            {
+                foreach (ComboBoxItem item in CmbCardImageType.Items)
+                {
+                    if (item.Content?.ToString() == previousSelected)
+                    {
+                        CmbCardImageType.SelectedItem = item;
+                        restored = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!restored && CmbCardImageType.Items.Count > 0)
+            {
+                CmbCardImageType.SelectedIndex = 0;
+            }
+        }
+
+        // 2. 非同步載入現代模式卡片封面圖片（完全對齊傳統模式的路徑與 Zip 讀取邏輯）
+        private async Task LoadImagesForModernCardsAsync(List<GameRom> games)
+        {
+            if (games == null || games.Count == 0) return;
+
+            string selectedImageType = "Title";
+            if (CmbCardImageType != null)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (CmbCardImageType.SelectedItem is ComboBoxItem selectedComboItem)
+                    {
+                        selectedImageType = selectedComboItem.Content?.ToString()?.Trim() ?? "Title";
+                    }
+                });
+            }
+
+            string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
+            // 如果找不到圖檔，直接賦予 pack:// 的預設圖片路徑
+            string defaultNoPhoto = "pack://application:,,,/UI/images/No_Photo_Available.png";
+
+            await Task.Run(() =>
+            {
+                var configCache = new Dictionary<string, PlatformImageConfig?>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var game in games)
+                {
+                    if (string.IsNullOrEmpty(game.Platform))
+                    {
+                        game.CoverImagePath = defaultNoPhoto;
+                        continue;
+                    }
+
+                    string currentPlatformName = game.Platform;
+
+                    if (!configCache.ContainsKey(currentPlatformName))
+                    {
+                        var cfg = LoadSinglePlatformConfig(currentPlatformName);
+                        if (cfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                            cfg = LoadSinglePlatformConfig(cleanName);
+                        }
+                        configCache[currentPlatformName] = cfg;
+                    }
+
+                    var platImageCfg = configCache[currentPlatformName];
+                    if (platImageCfg == null || platImageCfg.TypeDetails == null)
+                    {
+                        game.CoverImagePath = defaultNoPhoto;
+                        continue;
+                    }
+
+                    string romFileNameWithoutExt = string.Empty;
+                    bool isArcadePlatform = currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                                            currentPlatformName.Contains("Arcade");
+
+                    if (isArcadePlatform && !string.IsNullOrEmpty(game.MameName))
+                    {
+                        romFileNameWithoutExt = game.MameName;
+                    }
+                    else
+                    {
+                        romFileNameWithoutExt = !string.IsNullOrEmpty(game.RomFileName)
+                            ? game.RomFileName
+                            : Path.GetFileNameWithoutExtension(game.RomPath);
+                    }
+
+                    string foundImagePath = string.Empty;
+
+                    var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
+                        kv.Key.Trim().Equals(selectedImageType, StringComparison.OrdinalIgnoreCase));
+
+                    if (!string.IsNullOrEmpty(matchedPair.Key))
+                    {
+                        var detail = matchedPair.Value;
+                        string targetFolder = string.Empty;
+
+                        var propFolder = detail.GetType().GetProperty("FolderPath");
+                        if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
+
+                        if (string.IsNullOrEmpty(targetFolder))
+                        {
+                            var propZip = detail.GetType().GetProperty("ZipPath");
+                            if (propZip != null) targetFolder = propZip.GetValue(detail)?.ToString() ?? string.Empty;
+                        }
+                        if (string.IsNullOrEmpty(targetFolder))
+                        {
+                            var propPath = detail.GetType().GetProperty("Path");
+                            if (propPath != null) targetFolder = propPath.GetValue(detail)?.ToString() ?? string.Empty;
+                        }
+
+                        if (!string.IsNullOrEmpty(targetFolder))
+                        {
+                            string zipFilePath = targetFolder.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                                ? targetFolder
+                                : targetFolder + ".zip";
+
+                            if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                            {
+                                try
+                                {
+                                    using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
+                                    {
+                                        foreach (var ext in priorityExtensions)
+                                        {
+                                            string targetEntryName = romFileNameWithoutExt + ext;
+                                            var entry = archive.Entries.FirstOrDefault(e =>
+                                                e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
+                                                e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+
+                                            if (entry != null)
+                                            {
+                                                string tempDir = Path.Combine(Path.GetTempPath(), "QuickPlay_CardCache");
+                                                Directory.CreateDirectory(tempDir);
+                                                string tempFile = Path.Combine(tempDir, romFileNameWithoutExt + ext);
+
+                                                if (!File.Exists(tempFile))
+                                                {
+                                                    entry.ExtractToFile(tempFile, true);
+                                                }
+                                                foundImagePath = tempFile;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                catch { }
+                            }
+                            else if (Directory.Exists(targetFolder))
+                            {
+                                foreach (var ext in priorityExtensions)
+                                {
+                                    string candidatePath = Path.Combine(targetFolder, romFileNameWithoutExt + ext);
+                                    if (File.Exists(candidatePath))
+                                    {
+                                        foundImagePath = candidatePath;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 如果找不到圖，就使用預設圖；有找到則使用找到的路徑
+                    if (string.IsNullOrEmpty(foundImagePath) || !File.Exists(foundImagePath))
+                    {
+                        game.CoverImagePath = defaultNoPhoto;
+                    }
+                    else
+                    {
+                        game.CoverImagePath = foundImagePath;
+                    }
+                }
+            });
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                RomCardListBox?.Items.Refresh();
+            });
+        }
+        // 3. 下拉選單變更時自動重新載入圖片
+        private async void CmbCardImageType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isInitializing) return;
+            if (RomCardListBox?.ItemsSource is IEnumerable<GameRom> currentList)
+            {
+                await LoadImagesForModernCardsAsync(currentList.Cast<GameRom>().ToList());
+            }
         }
     }
 }
