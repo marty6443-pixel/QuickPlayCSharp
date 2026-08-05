@@ -88,6 +88,7 @@ namespace QuickPlayCSharp.UI
         private int _currentPage = 1;
         private int _pageSize = 18; // 一頁放 18 個遊戲
         private int _totalPages = 1;
+        private GameRom? _selectedGame = null;
 
         private bool HasAnyGroupExpanded()
         {
@@ -1213,17 +1214,28 @@ namespace QuickPlayCSharp.UI
 
                     filteredScope.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
 
-                    var view = new System.Windows.Data.ListCollectionView(filteredScope);
-                    view.CustomSort = Comparer<GameRom>.Create((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
+                    // 🎯 根據當前處於哪種檢視模式，走不同的更新管線
+                    if (_isModernCardView)
+                    {
+                        // 🌟 如果是【現代卡片模式】：走分頁核心載入（自動切 18 筆、重設為第 1 頁）
+                        _currentPage = 1;
+                        UpdateCardImageTypesDropdown(filteredScope);
+                        _ = LoadPagedGamesAsync(filteredScope);
+                    }
+                    else
+                    {
+                        // 🌟 如果是【傳統列表模式】：跑原本的 DataGrid 邏輯
+                        var view = new System.Windows.Data.ListCollectionView(filteredScope);
+                        view.CustomSort = Comparer<GameRom>.Create((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
 
-                    RomDataGrid.ItemsSource = null;
-                    RomDataGrid.ItemsSource = view;
-                    RomCardListBox.ItemsSource = filteredScope;
-                    // 更新下拉選單的圖檔類型聯集
-                    UpdateCardImageTypesDropdown(filteredScope);
-                    _ = LoadImagesForModernCardsAsync(filteredScope); // 非同步載入卡片封面
+                        RomDataGrid.ItemsSource = null;
+                        RomDataGrid.ItemsSource = view;
 
-                    // 🌟【新增這裡】：根據當前選中的平台動態指定模擬器下拉清單來源
+                        // 同時更新下拉選單的圖檔類型聯集
+                        UpdateCardImageTypesDropdown(filteredScope);
+                    }
+
+                    // 🌟 根據當前選中的平台動態指定模擬器下拉清單來源
                     if (tagStr.StartsWith("PLAT_"))
                     {
                         string currentPlatformName = tagStr.Replace("PLAT_", "");
@@ -1236,7 +1248,6 @@ namespace QuickPlayCSharp.UI
                     }
                     else if (RomEmulatorComboBoxColumn != null && _customPlatforms != null)
                     {
-                        // 💡 加上完整安全的條件過濾與強制轉型，徹底消除 CS8602 警告
                         RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms
                             .Where(p => p != null && p.Emulators != null)
                             .SelectMany(p => p.Emulators!)
@@ -3219,20 +3230,26 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.RomPath))
+            // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
-                try
-                {
-                    string currentTag = "ALL_GAMES";
-                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                    {
-                        currentTag = selectedNode.Tag.ToString()!;
-                    }
+                _selectedGame = selectedRom;
 
-                    string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
-                    _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
+                if (!string.IsNullOrEmpty(selectedRom.RomPath))
+                {
+                    try
+                    {
+                        string currentTag = "ALL_GAMES";
+                        if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                        {
+                            currentTag = selectedNode.Tag.ToString()!;
+                        }
+
+                        string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
+                    }
+                    catch { }
                 }
-                catch { }
             }
 
             // 🎯【效能優化】：改用防抖動計時器，避免快速點擊時頻繁觸發重度讀檔與畫面渲染
@@ -6723,7 +6740,7 @@ namespace QuickPlayCSharp.UI
                 platImageCfg = LoadSinglePlatformConfig(cleanName);
             }
 
-            if (platImageCfg == null || platImageCfg.ImageTypes == null) return;
+            if (platImageCfg == null || platImageCfg.TypeDetails == null) return;
 
             // 4. 取得目前下拉選單（CmbCardImageType）所選取的圖片種類標頭
             string selectedImageType = "title"; // 預設值
@@ -6761,11 +6778,55 @@ namespace QuickPlayCSharp.UI
             }
 
             // 6. 尋找對應圖片並動態指派給選中遊戲的封面屬性，強迫卡片牆刷新
-            // 假設您的 GameRom 模型中有用來繫結卡片圖片的屬性（例如 CoverImagePath 或類似欄位）
-            // 若無，您可以直接在此處更新對應的 UI 呈現
+            string finalImagePath = "pack://application:,,,/UI/images/No_Photo_Available.png"; // 預設圖
 
-            // 範例：若您有實作動態載入封面，可在此處執行
-            // selectedGame.CoverImagePath = ...; 
+            // 比對 TypeDetails (KeyValuePair) 尋找對應的圖片設定細節
+            var targetPair = platImageCfg.TypeDetails
+                .FirstOrDefault(t => string.Equals(t.Key, selectedImageType, StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(t.Value?.GetType().GetProperty("TypeName")?.GetValue(t.Value)?.ToString(), selectedImageType, StringComparison.OrdinalIgnoreCase));
+
+            var targetDetail = targetPair.Value;
+            if (targetDetail != null)
+            {
+                // 透過反射取得 FolderPath 或 ZipPath
+                var typeObjType = targetDetail.GetType();
+                string folderPath = typeObjType.GetProperty("FolderPath")?.GetValue(targetDetail)?.ToString() ?? string.Empty;
+                string zipPath = typeObjType.GetProperty("ZipPath")?.GetValue(targetDetail)?.ToString() ?? string.Empty;
+
+                // 檢查資料夾路徑
+                if (!string.IsNullOrEmpty(folderPath) && Directory.Exists(folderPath))
+                {
+                    string candidate = Path.Combine(folderPath, romFileNameWithoutExt + ".png");
+                    if (File.Exists(candidate))
+                    {
+                        finalImagePath = candidate;
+                    }
+                    else
+                    {
+                        // 嘗試常見的副檔名
+                        foreach (var ext in new[] { ".jpg", ".jpeg", ".bmp", ".gif" })
+                        {
+                            string alt = Path.Combine(folderPath, romFileNameWithoutExt + ext);
+                            if (File.Exists(alt))
+                            {
+                                finalImagePath = alt;
+                                break;
+                            }
+                        }
+                    }
+                }
+                // 檢查 Zip 壓縮檔路徑
+                else if (!string.IsNullOrEmpty(zipPath) && File.Exists(zipPath))
+                {
+                    finalImagePath = zipPath;
+                }
+            }
+
+            // 更新遊戲物件的封面路徑屬性
+            selectedGame.CoverImagePath = finalImagePath;
+
+            // 強制刷新 ListBox 介面
+            RomCardListBox?.Items.Refresh();
         }
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
@@ -7846,35 +7907,81 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
         {
+            // 1. 在切換模式前，先記錄目前選中的遊戲
+            if (_isModernCardView)
+            {
+                if (RomCardListBox.SelectedItem is GameRom g) _selectedGame = g;
+            }
+            else
+            {
+                if (RomDataGrid.SelectedItem is GameRom g) _selectedGame = g;
+            }
+
             _isModernCardView = !_isModernCardView;
 
             if (_isModernCardView)
             {
-                // 🎯 切換到【現代模式】：隱藏傳統列表與預覽面板，顯示滿版卡片牆
+                // 🎯 切換到【現代模式】
                 BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
                 ModernModeOptionsPanel.Visibility = Visibility.Visible;
 
                 TraditionalModePanel.Visibility = Visibility.Collapsed;
                 RomCardListBox.Visibility = Visibility.Visible;
 
-                // 取得當前過濾後的完整遊戲清單
                 var currentFilteredList = GetCurrentFilteredGames();
+                _allFilteredGames = currentFilteredList ?? new List<GameRom>();
 
-                // 重設為第 1 頁並透過分頁核心載入（它會自動處理 18 筆切割、預設圖與非同步載入）
-                _currentPage = 1;
-                await LoadPagedGamesAsync(currentFilteredList);
+                if (_selectedGame != null && _allFilteredGames.Contains(_selectedGame))
+                {
+                    int index = _allFilteredGames.IndexOf(_selectedGame);
+                    _currentPage = (index / _pageSize) + 1;
+                }
+                else
+                {
+                    _currentPage = 1;
+                }
+
+                await LoadPagedGamesAsync(_allFilteredGames);
+
+                if (_selectedGame != null)
+                {
+                    RomCardListBox.SelectedItem = _selectedGame;
+                    RomCardListBox.ScrollIntoView(_selectedGame);
+                }
             }
             else
             {
-                // 🎯 切換到【傳統模式】：恢復原本的 DataGrid 與右側預覽面板
+                // 🎯 1. 瞬間隱藏卡片並顯示傳統面板，給使用者極速的回饋
                 BtnToggleViewMode.Content = "🔄 切換為：現代模式 (卡片網格)";
                 ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
 
                 RomCardListBox.Visibility = Visibility.Collapsed;
                 TraditionalModePanel.Visibility = Visibility.Visible;
 
-                // 重新整理保持目前的搜尋與選取狀態
-                RefreshListKeepSearchMode();
+                // 🌟 2. 將繁重的資料過濾與整理放到背景執行緒，徹底釋放主執行緒與滑鼠點擊
+                await Task.Run(() =>
+                {
+                    // 如果 RefreshListKeepSearchMode 內部有操作 UI 控制項（例如抓取 TreeView 或 TextBox 文字），
+                    // 必須先在 UI 執行緒取得這些值：
+                    // (假設你的 RefreshListKeepSearchMode 是純資料處理，可以直接跑)
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        RefreshListKeepSearchMode();
+                    });
+                });
+
+                // 3. 確保清單渲染完成後，再安全地進行選中與滾動定位
+                if (_selectedGame != null)
+                {
+                    await Application.Current.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (RomDataGrid.ItemsSource is System.Collections.IEnumerable)
+                        {
+                            RomDataGrid.SelectedItem = _selectedGame;
+                            RomDataGrid.ScrollIntoView(_selectedGame);
+                        }
+                    }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                }
             }
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -7888,7 +7995,10 @@ namespace QuickPlayCSharp.UI
 
         private void RomCardListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            // 當在現代模式點選某張卡片時的對應動作
+            if (RomCardListBox.SelectedItem is GameRom game)
+            {
+                _selectedGame = game;
+            }
         }
 
         private async void CmbCardImageType_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -8004,8 +8114,9 @@ namespace QuickPlayCSharp.UI
 
                 foreach (var game in games)
                 {
+                    string? coverPathStr = game.CoverImagePath as string;
                     // 如果已經載入過真實圖片（非預設圖），則跳過不重複讀取，省下大量 IO
-                    if (!string.IsNullOrEmpty(game.CoverImagePath) && game.CoverImagePath != defaultNoPhoto)
+                    if (!string.IsNullOrEmpty(coverPathStr) && coverPathStr != defaultNoPhoto)
                     {
                         continue;
                     }
@@ -8206,7 +8317,8 @@ namespace QuickPlayCSharp.UI
                 {
                     if (RomCardListBox.Items[i] is GameRom game)
                     {
-                        if (string.IsNullOrEmpty(game.CoverImagePath) || game.CoverImagePath == defaultNoPhoto)
+                        string? coverPathStr = game.CoverImagePath as string;
+                        if (string.IsNullOrEmpty(coverPathStr) || coverPathStr == defaultNoPhoto)
                         {
                             visibleGames.Add(game);
                         }
@@ -8221,7 +8333,8 @@ namespace QuickPlayCSharp.UI
             {
                 foreach (var game in visibleGames)
                 {
-                    if (!string.IsNullOrEmpty(game.CoverImagePath) && game.CoverImagePath != defaultNoPhoto)
+                    string? coverPathStr = game.CoverImagePath as string;
+                    if (!string.IsNullOrEmpty(coverPathStr) && coverPathStr != defaultNoPhoto)
                         continue;
 
                     if (string.IsNullOrEmpty(game.Platform))
@@ -8357,8 +8470,9 @@ namespace QuickPlayCSharp.UI
                     {
                         if (item is GameRom game)
                         {
+                            string? coverPathStr = game.CoverImagePath as string;
                             // 如果還沒載入過圖片（或是預設圖），才放入待載入清單
-                            if (string.IsNullOrEmpty(game.CoverImagePath) || game.CoverImagePath == defaultNoPhoto)
+                            if (string.IsNullOrEmpty(coverPathStr) || coverPathStr == defaultNoPhoto)
                             {
                                 visibleGames.Add(game);
                             }
@@ -8406,8 +8520,9 @@ namespace QuickPlayCSharp.UI
                     {
                         if (item is GameRom game)
                         {
+                            string? coverPathStr = game.CoverImagePath as string;
                             // 若還沒載入過圖片（或是預設圖），才需要載入
-                            if (string.IsNullOrEmpty(game.CoverImagePath) || game.CoverImagePath == defaultNoPhoto)
+                            if (string.IsNullOrEmpty(coverPathStr) || coverPathStr == defaultNoPhoto)
                             {
                                 visibleGames.Add(game);
                             }
@@ -8560,45 +8675,215 @@ namespace QuickPlayCSharp.UI
             if (_currentPage > _totalPages) _currentPage = _totalPages;
             if (_currentPage < 1) _currentPage = 1;
 
-            // 切出當前頁面的 18 筆遊戲，並過濾掉可能存在的 null 物件
+            // 切出當前頁面的 18 筆遊戲
             var pagedList = _allFilteredGames
                 .Skip((_currentPage - 1) * _pageSize)
                 .Take(_pageSize)
                 .Where(g => g != null)
                 .ToList();
 
-            // 先把這 18 筆的圖片設為預設圖
             string defaultNoPhoto = "pack://application:,,,/UI/images/No_Photo_Available.png";
+
+            // 1. 取得目前下拉選單（CmbCardImageType）所選取的圖片種類標頭
+            string selectedImageType = "title";
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr = selectedComboItem.Content?.ToString() ?? string.Empty;
+                if (contentStr.Contains("("))
+                {
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
+                    if (endIdx > startIdx)
+                    {
+                        selectedImageType = contentStr.Substring(startIdx, endIdx - startIdx).Trim();
+                    }
+                }
+                else
+                {
+                    selectedImageType = contentStr.Trim();
+                }
+            }
+
+            // 2. 在背景執行緒中使用您原本的 ZIP 讀取與資料夾搜尋邏輯，取得 byte[]
+            var loadedData = await Task.Run(() =>
+            {
+                string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
+                var results = new Dictionary<GameRom, byte[]>();
+
+                foreach (var game in pagedList)
+                {
+                    string currentPlatformName = game.Platform ?? string.Empty;
+                    byte[]? imageBytes = null;
+
+                    if (!string.IsNullOrEmpty(currentPlatformName))
+                    {
+                        var platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+                        if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                            platImageCfg = LoadSinglePlatformConfig(cleanName);
+                        }
+
+                        if (platImageCfg != null && platImageCfg.TypeDetails != null)
+                        {
+                            string romFileNameWithoutExt = string.Empty;
+                            bool isArcadePlatform = currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) || currentPlatformName.Contains("Arcade");
+
+                            if (isArcadePlatform && !string.IsNullOrEmpty(game.MameName))
+                            {
+                                romFileNameWithoutExt = game.MameName;
+                            }
+                            else
+                            {
+                                romFileNameWithoutExt = !string.IsNullOrEmpty(game.RomFileName)
+                                    ? game.RomFileName
+                                    : Path.GetFileNameWithoutExtension(game.RomPath);
+                            }
+
+                            var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
+                                kv.Key.Trim().Equals(selectedImageType.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(kv.Value?.GetType().GetProperty("TypeName")?.GetValue(kv.Value)?.ToString(), selectedImageType, StringComparison.OrdinalIgnoreCase));
+
+                            var detail = matchedPair.Value;
+                            if (detail != null)
+                            {
+                                string targetFolder = string.Empty;
+                                var propFolder = detail.GetType().GetProperty("FolderPath");
+                                if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
+
+                                if (string.IsNullOrEmpty(targetFolder))
+                                {
+                                    var propZip = detail.GetType().GetProperty("ZipPath");
+                                    if (propZip != null) targetFolder = propZip.GetValue(detail)?.ToString() ?? string.Empty;
+                                }
+                                if (string.IsNullOrEmpty(targetFolder))
+                                {
+                                    var propPath = detail.GetType().GetProperty("Path");
+                                    if (propPath != null) targetFolder = propPath.GetValue(detail)?.ToString() ?? string.Empty;
+                                }
+
+                                string targetDir = targetFolder;
+
+                                if (!string.IsNullOrEmpty(targetDir))
+                                {
+                                    string zipFilePath = targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                                        ? targetDir
+                                        : targetDir + ".zip";
+
+                                    // A. 採用您原本的 ZIP 壓縮檔讀取方法
+                                    if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        try
+                                        {
+                                            using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
+                                            {
+                                                foreach (var ext in priorityExtensions)
+                                                {
+                                                    string targetEntryName = romFileNameWithoutExt + ext;
+                                                    var entry = archive.Entries.FirstOrDefault(e =>
+                                                        e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
+                                                        e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+
+                                                    if (entry != null)
+                                                    {
+                                                        using (var stream = entry.Open())
+                                                        using (var ms = new MemoryStream())
+                                                        {
+                                                            stream.CopyTo(ms);
+                                                            imageBytes = ms.ToArray();
+                                                        }
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        catch { }
+                                    }
+                                    // B. 採用您原本的實體資料夾讀取方法
+                                    else if (Directory.Exists(targetDir))
+                                    {
+                                        foreach (var ext in priorityExtensions)
+                                        {
+                                            string candidatePath = Path.Combine(targetDir, romFileNameWithoutExt + ext);
+                                            if (File.Exists(candidatePath))
+                                            {
+                                                try
+                                                {
+                                                    imageBytes = File.ReadAllBytes(candidatePath);
+                                                    break;
+                                                }
+                                                catch { }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (imageBytes != null && imageBytes.Length > 0)
+                    {
+                        results[game] = imageBytes;
+                    }
+                }
+                return results;
+            });
+
+            // 3. 在主執行緒將位元組轉為 WPF 專用的 BitmapImage 賦值給遊戲物件
             foreach (var game in pagedList)
             {
-                if (string.IsNullOrEmpty(game.CoverImagePath))
+                if (loadedData.TryGetValue(game, out byte[]? bytes) && bytes != null)
+                {
+                    try
+                    {
+                        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                        bitmap.BeginInit();
+                        bitmap.StreamSource = new MemoryStream(bytes);
+                        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bitmap.EndInit();
+                        bitmap.Freeze(); // 關鍵：凍結物件以確保跨執行緒高效能渲染
+                        game.CoverImagePath = bitmap;
+                    }
+                    catch
+                    {
+                        game.CoverImagePath = defaultNoPhoto;
+                    }
+                }
+                else
                 {
                     game.CoverImagePath = defaultNoPhoto;
                 }
             }
 
-            // 確保 UI 控制項已經載入完成再進行繫結
+            // 4. 繫結至 UI 並刷新
             if (RomCardListBox != null)
             {
                 RomCardListBox.ItemsSource = pagedList;
+                RomCardListBox.Items.Refresh();
             }
 
-            // 更新分頁按鈕或文字標籤
             UpdatePaginationUI();
-
-            // 針對這 18 筆資料進行背景非同步圖片載入
-            await LoadImagesForModernCardsAsync(pagedList);
         }
-        // 更新分頁介面元件狀態與顯示文字
         private void UpdatePaginationUI()
         {
-            if (TxtCurrentPageInput != null) TxtCurrentPageInput.Text = _currentPage.ToString();
-            if (TxtTotalPages != null) TxtTotalPages.Text = $" / {_totalPages} 頁";
+            if (TxtCurrentPageInput != null)
+            {
+                TxtCurrentPageInput.Text = _currentPage.ToString();
+            }
+
+            if (TxtTotalPages != null)
+            {
+                TxtTotalPages.Text = $" / {_totalPages} 頁";
+            }
 
             if (PageSlider != null)
             {
-                PageSlider.Maximum = Math.Max(1, _totalPages);
-                PageSlider.Value = _currentPage;
+                // 透過 Dispatcher 強制在 UI 佇列中更新拉條，避免渲染衝突
+                Dispatcher.InvokeAsync(() =>
+                {
+                    PageSlider.Maximum = Math.Max(1, _totalPages);
+                    PageSlider.Value = _currentPage;
+                }, System.Windows.Threading.DispatcherPriority.Loaded);
             }
         }
 

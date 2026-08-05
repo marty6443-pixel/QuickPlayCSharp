@@ -53,7 +53,7 @@ namespace QuickPlayCSharp.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayPlatform => Platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? "";
         [System.Text.Json.Serialization.JsonIgnore]
-        public string? CoverImagePath { get; set; }
+        public object? CoverImagePath { get; set; }
         public bool IsNameExchanged { get; set; } = false;
         public bool IsExecutable
         {
