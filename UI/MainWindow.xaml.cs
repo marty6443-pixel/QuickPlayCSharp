@@ -89,6 +89,8 @@ namespace QuickPlayCSharp.UI
         private int _pageSize = 18; // 一頁放 18 個遊戲
         private int _totalPages = 1;
         private GameRom? _selectedGame = null;
+        private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
+        private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
 
         private bool HasAnyGroupExpanded()
         {
@@ -445,12 +447,14 @@ namespace QuickPlayCSharp.UI
             _isInitializing = false;
 
             // 3. 焦點還原與最後 UI 設定
+            _isRestoringState = true; // 🔒 保持上鎖
             await Dispatcher.InvokeAsync(async () =>
             {
                 string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
                 string savedPath = string.Empty;
-                string savedMameName = string.Empty; // 🌟 新增變數用來接收 MameName
-
+                string savedMameName = string.Empty;
+                string savedMode = string.Empty;
+                string savedImageType = string.Empty;
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
@@ -458,37 +462,99 @@ namespace QuickPlayCSharp.UI
                         var lines = File.ReadAllLines(_lastSelectedRomPathFile);
                         if (lines.Length >= 1) savedPath = lines[0].Trim();
                         if (lines.Length >= 2) targetTag = lines[1].Trim();
-                        if (lines.Length >= 3) savedMameName = lines[2].Trim(); // 讀取第三行的 MameName
+                        if (lines.Length >= 3) savedMameName = lines[2].Trim();
+                        if (lines.Length >= 4) savedMode = lines[3].Trim();
+                        if (lines.Length >= 5) savedImageType = lines[4].Trim();
                     }
                 }
                 catch { }
 
-                // 💡 關鍵：直接賦值給全域變數，確保重啟或切換平台時能精準抓到上次選中的遊戲
+                // 1. 先把模式與圖片種類定好
+                if (!string.IsNullOrEmpty(savedMode))
+                {
+                    if (savedMode.Equals("Modern", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _isModernCardView = true;
+                        SwitchToModernCardView(savedImageType);
+                    }
+                    else
+                    {
+                        _isModernCardView = false;
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(savedImageType))
+                {
+                    _lastSelectedImageType = savedImageType;
+                }
+
                 if (!string.IsNullOrEmpty(savedPath))
                 {
                     _focusedRomPath = savedPath;
                 }
 
-                // 🎯 呼叫遞迴函式，深入所有子層尋找並展開選中
-                bool found = SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag);
+                // 2. 🎯【關鍵修正順序】：
+                // 我們先不要讓 TreeView 亂點擊發動事件，而是直接透過「目標 Tag」把對應的遊戲範圍找出來並直接載入分頁！
+                // 這樣可以確保現代模式第一次渲染出來的「就是正確的那一頁」，完全不會有中間閃到別的遊戲的問題。
 
-                if (!found)
-                {
-                    var allNode = PlatformTreeView.Items.Cast<TreeViewItem>().FirstOrDefault(n => n.Tag?.ToString() == "ALL_GAMES");
-                    if (allNode != null) allNode.IsSelected = true;
-                }
+                // 找出對應節點並設定選中（但因為此時 _isRestoringState = true，事件會被我們的防護罩安全攔截不亂跑）
+                SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag);
 
-                if (!string.IsNullOrEmpty(savedPath))
+                // 如果是現代模式，直接根據 savedPath 所在的範圍載入正確分頁與目標遊戲
+                if (_isModernCardView)
                 {
-                    try
+                    var currentScope = GetBaseScopeRoms(); // 取得該 Tag 下的正確清單
+                    if (currentScope != null && currentScope.Count > 0)
                     {
-                        await Task.Delay(150);
-                        await FocusAndScrollToRomSmart(savedMameName, savedPath);
-                    }
-                    catch { }
-                }
-            }, System.Windows.Threading.DispatcherPriority.Background);
+                        _allFilteredGames = currentScope;
 
+                        // 找出上次選中的遊戲在第幾頁，直接定位該頁！
+                        GameRom? targetRom = currentScope.FirstOrDefault(r => r.RomPath == savedPath || (!string.IsNullOrEmpty(savedMameName) && r.MameName == savedMameName));
+                        if (targetRom != null)
+                        {
+                            _selectedGame = targetRom;
+                            int index = _allFilteredGames.IndexOf(targetRom);
+                            _currentPage = (index >= 0) ? (index / _pageSize) + 1 : 1;
+                        }
+                        else
+                        {
+                            _currentPage = 1;
+                        }
+
+                        // 載入正確頁面資料
+                        await LoadPagedGamesAsync(_allFilteredGames);
+
+                        // 點亮並滾動到該遊戲
+                        if (targetRom != null && RomCardListBox != null)
+                        {
+                            RomCardListBox.SelectedItem = targetRom;
+                            RomCardListBox.ScrollIntoView(targetRom);
+                        }
+                    }
+                }
+                else
+                {
+                    // 傳統模式的還原保持原本的 FocusAndScrollToRomSmart
+                    if (!string.IsNullOrEmpty(savedPath))
+                    {
+                        try
+                        {
+                            await Task.Delay(150);
+                            await FocusAndScrollToRomSmart(savedMameName, savedPath);
+                            // 🌟【關鍵修正】：在傳統模式對焦完成後，強制手動觸發一次右側預覽面板更新！
+                            UpdateRightPanelPreview();
+                        }
+                        catch { }
+                    }
+                }
+
+                // 🔓 解鎖
+                _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _isRestoringState = false;
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+
+            }, System.Windows.Threading.DispatcherPriority.Background);
             // 🎯 關鍵：在視窗載入完成、資料就緒的最後一刻，強制套用預設排序並點亮欄位箭頭！
             ApplyDefaultSort();
 
@@ -3230,6 +3296,8 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
+            if (_isModernCardView) return; // 現代模式下隔離傳統 DataGrid
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
@@ -3246,12 +3314,14 @@ namespace QuickPlayCSharp.UI
                         }
 
                         string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}";
+                        // 🌟 假設我們取得當前模式與圖片種類的變數或屬性：
+                        string currentMode = _isModernCardView ? "Modern" : "Traditional";
+                        string currentImageType = _lastSelectedImageType ?? "Title";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}";
                     }
                     catch { }
                 }
             }
-
             // 🎯【效能優化】：改用防抖動計時器，避免快速點擊時頻繁觸發重度讀檔與畫面渲染
             _pendingPreviewRom = RomDataGrid.SelectedItem as GameRom;
 
@@ -7945,47 +8015,8 @@ namespace QuickPlayCSharp.UI
 
             if (_isModernCardView)
             {
-                // 🎯 切換到【現代模式】
-                BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
-                ModernModeOptionsPanel.Visibility = Visibility.Visible;
-
-                TraditionalModePanel.Visibility = Visibility.Collapsed;
-                RomCardListBox.Visibility = Visibility.Visible;
-
-                var currentFilteredList = GetCurrentFilteredGames();
-                _allFilteredGames = currentFilteredList ?? new List<GameRom>();
-
-                // 🌟 將傳統模式的分頁種類同步對應到現代模式的下拉選單
-                if (!string.IsNullOrEmpty(currentTraditionalTabHeader) && CmbCardImageType != null)
-                {
-                    foreach (ComboBoxItem item in CmbCardImageType.Items)
-                    {
-                        string itemText = item.Content?.ToString() ?? string.Empty;
-                        if (itemText.Contains(currentTraditionalTabHeader, StringComparison.OrdinalIgnoreCase))
-                        {
-                            CmbCardImageType.SelectedItem = item;
-                            break;
-                        }
-                    }
-                }
-
-                if (_selectedGame != null && _allFilteredGames.Contains(_selectedGame))
-                {
-                    int index = _allFilteredGames.IndexOf(_selectedGame);
-                    _currentPage = (index / _pageSize) + 1;
-                }
-                else
-                {
-                    _currentPage = 1;
-                }
-
-                await LoadPagedGamesAsync(_allFilteredGames);
-
-                if (_selectedGame != null)
-                {
-                    RomCardListBox.SelectedItem = _selectedGame;
-                    RomCardListBox.ScrollIntoView(_selectedGame);
-                }
+                SwitchToModernCardView(currentTraditionalTabHeader);
+                _lastSelectedImageType = currentTraditionalTabHeader;
             }
             else
             {
@@ -8048,6 +8079,61 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        /// <summary>
+        /// 🌟 獨立的切換至現代卡片模式核心函式，供按鈕點擊與開機狀態還原共用
+        /// </summary>
+        private async void SwitchToModernCardView(string targetImageType = "")
+        {
+            // 1. 設定全域狀態為現代卡片模式
+            _isModernCardView = true;
+
+            // 🎯 切換到【現代模式】
+            BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
+            ModernModeOptionsPanel.Visibility = Visibility.Visible;
+
+            TraditionalModePanel.Visibility = Visibility.Collapsed;
+            RomCardListBox.Visibility = Visibility.Visible;
+
+            // 🌟 將傳統模式的分頁種類同步對應到現代模式的下拉選單
+            if (!string.IsNullOrEmpty(targetImageType) && CmbCardImageType != null)
+            {
+                foreach (ComboBoxItem item in CmbCardImageType.Items)
+                {
+                    string itemText = item.Content?.ToString() ?? string.Empty;
+                    if (itemText.Contains(targetImageType, StringComparison.OrdinalIgnoreCase))
+                    {
+                        CmbCardImageType.SelectedItem = item;
+                        break;
+                    }
+                }
+            }
+
+            // 🛡️【關鍵防護罩】：只有在「非開機還原狀態」下，才去取得當前視野清單、計算頁數並載入分頁！
+            // 這樣開機時就不會搶先載入錯誤的預設資料，而是安靜等待後續的 TreeView 還原事件觸發正確載入。
+            if (!_isRestoringState)
+            {
+                var currentFilteredList = GetCurrentFilteredGames();
+                _allFilteredGames = currentFilteredList ?? new List<GameRom>();
+
+                if (_selectedGame != null && _allFilteredGames.Contains(_selectedGame))
+                {
+                    int index = _allFilteredGames.IndexOf(_selectedGame);
+                    _currentPage = (index / _pageSize) + 1;
+                }
+                else
+                {
+                    _currentPage = 1;
+                }
+
+                await LoadPagedGamesAsync(_allFilteredGames);
+
+                if (_selectedGame != null)
+                {
+                    RomCardListBox.SelectedItem = _selectedGame;
+                    RomCardListBox.ScrollIntoView(_selectedGame);
+                }
+            }
+        }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (RomCardListBox.SelectedItem is GameRom selectedRom)
@@ -8059,12 +8145,33 @@ namespace QuickPlayCSharp.UI
 
         private void RomCardListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (RomCardListBox.SelectedItem is GameRom game)
+            if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄與觸發重刷
+            // 🎯 必須從 RomCardListBox 取得當前被點擊的卡片遊戲物件
+            if (sender is ListBox listBox && listBox.SelectedItem is GameRom selectedRom)
             {
-                _selectedGame = game;
+                _selectedGame = selectedRom;
+
+                if (!string.IsNullOrEmpty(selectedRom.RomPath))
+                {
+                    try
+                    {
+                        string currentTag = "ALL_GAMES";
+                        if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+                        {
+                            currentTag = selectedNode.Tag.ToString()!;
+                        }
+
+                        string mameNameLine = !string.IsNullOrEmpty(selectedRom.MameName) ? selectedRom.MameName : string.Empty;
+                        string currentMode = _isModernCardView ? "Modern" : "Traditional";
+                        string currentImageType = _lastSelectedImageType ?? "Title";
+
+                        // 完美記錄當前卡片模式下的完整狀態
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}";
+                    }
+                    catch { }
+                }
             }
         }
-
         private async void CmbCardImageType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // 1. 當切換圖片種類時，把目前畫面上所有遊戲的封面路徑清空（或還原為預設圖）
