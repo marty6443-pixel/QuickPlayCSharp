@@ -7917,6 +7917,30 @@ namespace QuickPlayCSharp.UI
                 if (RomDataGrid.SelectedItem is GameRom g) _selectedGame = g;
             }
 
+            // 🎯 【同步 A】：記錄從傳統模式切到現代模式前，右側分頁選中的名稱 (例如 ScreenShot)
+            string currentTraditionalTabHeader = string.Empty;
+            if (!_isModernCardView && GameImageTabControl?.SelectedItem is TabItem tradTab && tradTab.Header != null)
+            {
+                currentTraditionalTabHeader = tradTab.Header.ToString() ?? string.Empty;
+            }
+
+            // 🎯 【同步 B】：記錄從現代模式切回傳統模式前，卡片下拉選單選中的種類
+            string currentCardImageType = string.Empty;
+            if (_isModernCardView && CmbCardImageType?.SelectedItem is ComboBoxItem cardComboItem)
+            {
+                string contentStr = cardComboItem.Content?.ToString() ?? string.Empty;
+                if (contentStr.Contains("("))
+                {
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
+                    if (endIdx > startIdx) currentCardImageType = contentStr.Substring(startIdx, endIdx - startIdx).Trim();
+                }
+                else
+                {
+                    currentCardImageType = contentStr.Trim();
+                }
+            }
+
             _isModernCardView = !_isModernCardView;
 
             if (_isModernCardView)
@@ -7930,6 +7954,20 @@ namespace QuickPlayCSharp.UI
 
                 var currentFilteredList = GetCurrentFilteredGames();
                 _allFilteredGames = currentFilteredList ?? new List<GameRom>();
+
+                // 🌟 將傳統模式的分頁種類同步對應到現代模式的下拉選單
+                if (!string.IsNullOrEmpty(currentTraditionalTabHeader) && CmbCardImageType != null)
+                {
+                    foreach (ComboBoxItem item in CmbCardImageType.Items)
+                    {
+                        string itemText = item.Content?.ToString() ?? string.Empty;
+                        if (itemText.Contains(currentTraditionalTabHeader, StringComparison.OrdinalIgnoreCase))
+                        {
+                            CmbCardImageType.SelectedItem = item;
+                            break;
+                        }
+                    }
+                }
 
                 if (_selectedGame != null && _allFilteredGames.Contains(_selectedGame))
                 {
@@ -7961,9 +7999,6 @@ namespace QuickPlayCSharp.UI
                 // 🌟 2. 將繁重的資料過濾與整理放到背景執行緒，徹底釋放主執行緒與滑鼠點擊
                 await Task.Run(() =>
                 {
-                    // 如果 RefreshListKeepSearchMode 內部有操作 UI 控制項（例如抓取 TreeView 或 TextBox 文字），
-                    // 必須先在 UI 執行緒取得這些值：
-                    // (假設你的 RefreshListKeepSearchMode 是純資料處理，可以直接跑)
                     Application.Current.Dispatcher.Invoke(() =>
                     {
                         RefreshListKeepSearchMode();
@@ -7979,6 +8014,35 @@ namespace QuickPlayCSharp.UI
                         {
                             RomDataGrid.SelectedItem = _selectedGame;
                             RomDataGrid.ScrollIntoView(_selectedGame);
+
+                            // 🌟 4. 在傳統模式預覽與分頁建立完成後，將卡片模式的種類同步過去
+                            if (!string.IsNullOrEmpty(currentCardImageType) && GameImageTabControl != null)
+                            {
+                                var targetTab = GameImageTabControl.Items
+                                    .Cast<TabItem?>()
+                                    .FirstOrDefault(t => t != null && string.Equals(t.Header?.ToString(), currentCardImageType, StringComparison.OrdinalIgnoreCase));
+
+                                if (targetTab != null)
+                                {
+                                    GameImageTabControl.SelectedItem = targetTab;
+                                }
+                                else
+                                {
+                                    // 若對不上則預設 Title，若沒有 Title 則選第一個
+                                    var titleTab = GameImageTabControl.Items
+                                        .Cast<TabItem?>()
+                                        .FirstOrDefault(t => t != null && string.Equals(t.Header?.ToString(), "Title", StringComparison.OrdinalIgnoreCase));
+
+                                    if (titleTab != null)
+                                    {
+                                        GameImageTabControl.SelectedItem = titleTab;
+                                    }
+                                    else if (GameImageTabControl.Items.Count > 0)
+                                    {
+                                        GameImageTabControl.SelectedIndex = 0;
+                                    }
+                                }
+                            }
                         }
                     }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                 }
