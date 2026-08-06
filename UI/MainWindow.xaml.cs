@@ -6232,7 +6232,7 @@ namespace QuickPlayCSharp.UI
                 platImageCfg = null;
             }
 
-            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+            GameRom? selectedGame = _selectedGame ?? (RomDataGrid.SelectedItem as GameRom);
             bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
             bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
