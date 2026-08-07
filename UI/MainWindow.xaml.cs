@@ -23,6 +23,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -91,7 +92,11 @@ namespace QuickPlayCSharp.UI
         private GameRom? _selectedGame = null;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
-
+        private sealed class SelectionState
+        {
+            public string? RomPath { get; init; }
+            public string? MameName { get; init; }
+        }
         private bool HasAnyGroupExpanded()
         {
             if (_allScannedRoms == null) return false;
@@ -5612,76 +5617,131 @@ namespace QuickPlayCSharp.UI
             _refreshDebounceTimer.Stop();
             _refreshDebounceTimer.Start();
         }
-
-        // 實際執行的核心重新整理邏輯
-        private void ExecuteActualRefresh()
+        /// <summary>
+        /// 如果目標遊戲位於已收合的 Clone Group，則自動展開群組。
+        /// </summary>
+        private void ExpandGroupIfNeeded(GameRom targetRom)
         {
-            if (RomDataGrid == null) return;
+            if (!targetRom.IsGroupChild)
+                return;
 
-            // 1. 同時記憶當前選取的 RomPath 與 MameName
-            string? savedRomPath = null;
-            string? savedMameName = null;
-            if (RomDataGrid.SelectedItem is GameRom currentSelectedRom)
+            if (string.IsNullOrEmpty(targetRom.GroupId))
+                return;
+
+            var parentRom = RomDataGrid.Items
+                .Cast<GameRom>()
+                .FirstOrDefault(r =>
+                    r.IsGroupParent &&
+                    r.GroupId == targetRom.GroupId &&
+                    r.Platform == targetRom.Platform);
+
+            if (parentRom == null)
+                return;
+
+            if (parentRom.IsGroupExpanded)
+                return;
+
+            parentRom.IsGroupExpanded = true;
+
+            string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+
+            if (_groupMap.TryGetValue(mapKey, out var children))
             {
-                savedRomPath = currentSelectedRom.RomPath;
-                savedMameName = currentSelectedRom.MameName;
+                foreach (var child in children)
+                {
+                    child.IsVisibleOnList = true;
+                }
             }
 
-            // 2. 執行資料篩選/更新
+            // 展開後重新套用目前的搜尋結果
+            FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
+        }
+        private SelectionState CaptureCurrentSelection()
+        {
+            if (RomDataGrid?.SelectedItem is GameRom rom)
+            {
+                return new SelectionState
+                {
+                    RomPath = rom.RomPath,
+                    MameName = rom.MameName
+                };
+            }
+
+            return new SelectionState();
+        }
+        private void RefreshCurrentList()
+        {
             if (_isSearching)
+            {
                 FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
+            }
             else if (!HasAnyGroupExpanded())
             {
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
+                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(
+                    new object(),
+                    new object());
+
+                PlatformTreeView_SelectedItemChanged(
+                    PlatformTreeView,
+                    dummyArgs);
+            }
+        }
+        private GameRom? FindTargetRom(SelectionState state)
+        {
+            GameRom? targetRom = null;
+
+            if (!string.IsNullOrEmpty(state.MameName))
+            {
+                targetRom = RomDataGrid.Items
+                    .Cast<GameRom>()
+                    .FirstOrDefault(r =>
+                        !string.IsNullOrEmpty(r.MameName) &&
+                        r.MameName.Equals(state.MameName,
+                            StringComparison.OrdinalIgnoreCase));
             }
 
-            RomDataGrid.IsReadOnly = !_isEditingMode;
+            if (targetRom == null &&
+                !string.IsNullOrEmpty(state.RomPath))
+            {
+                targetRom = RomDataGrid.Items
+                    .Cast<GameRom>()
+                    .FirstOrDefault(r =>
+                        r.RomPath == state.RomPath);
+            }
 
-            // 3. 恢復選取與對焦
+            return targetRom;
+        }
+        private void RestoreSelection(SelectionState state)
+        {
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (RomDataGrid.Items.Count > 0 && (!string.IsNullOrEmpty(savedRomPath) || !string.IsNullOrEmpty(savedMameName)))
+                if (RomDataGrid.Items.Count == 0)
                 {
-                    GameRom? targetRom = null;
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
 
-                    if (!string.IsNullOrEmpty(savedMameName))
-                    {
-                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r =>
-                            !string.IsNullOrEmpty(r.MameName) &&
-                            r.MameName.Equals(savedMameName, StringComparison.OrdinalIgnoreCase));
-                    }
+                    ApplyDefaultSort();
+                    return;
+                }
 
-                    if (targetRom == null && !string.IsNullOrEmpty(savedRomPath))
-                    {
-                        targetRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.RomPath == savedRomPath);
-                    }
+                if (string.IsNullOrEmpty(state.RomPath) &&
+                    string.IsNullOrEmpty(state.MameName))
+                {
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
 
-                    if (targetRom != null)
-                    {
-                        if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
-                        {
-                            var parentRom = RomDataGrid.Items.Cast<GameRom>().FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId && r.Platform == targetRom.Platform);
-                            if (parentRom != null && !parentRom.IsGroupExpanded)
-                            {
-                                parentRom.IsGroupExpanded = true;
-                                string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
-                                if (_groupMap.TryGetValue(mapKey, out var children))
-                                {
-                                    foreach (var child in children) child.IsVisibleOnList = true;
-                                }
-                                FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
-                            }
-                        }
+                    ApplyDefaultSort();
+                    return;
+                }
 
-                        RomDataGrid.SelectedItem = targetRom;
-                        RomDataGrid.ScrollIntoView(targetRom);
-                    }
-                    else
-                    {
-                        RomDataGrid.SelectedItem = null;
-                        RomDataGrid.SelectedIndex = -1;
-                    }
+                GameRom? targetRom = FindTargetRom(state);
+
+                if (targetRom != null)
+                {
+                    ExpandGroupIfNeeded(targetRom);
+
+                    RomDataGrid.SelectedItem = targetRom;
+                    RomDataGrid.ScrollIntoView(targetRom);
                 }
                 else
                 {
@@ -5691,8 +5751,27 @@ namespace QuickPlayCSharp.UI
 
                 ApplyDefaultSort();
 
-            }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }), DispatcherPriority.Loaded);
+        }
+        // 實際執行的核心重新整理邏輯
+        private void ExecuteActualRefresh()
+        {
+            if (RomDataGrid == null)
+                return;
 
+            // 1. 記住目前選取
+            SelectionState selection = CaptureCurrentSelection();
+
+            // 2. 更新目前清單
+            RefreshCurrentList();
+
+            // 3. DataGrid 狀態
+            RomDataGrid.IsReadOnly = !_isEditingMode;
+
+            // 4. 還原選取
+            RestoreSelection(selection);
+
+            // 5. 更新 TreeView
             UpdatePlatformTreeView();
         }
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
@@ -6232,7 +6311,7 @@ namespace QuickPlayCSharp.UI
                 platImageCfg = null;
             }
 
-            GameRom? selectedGame = _selectedGame ?? (RomDataGrid.SelectedItem as GameRom);
+            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
             bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
             bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
