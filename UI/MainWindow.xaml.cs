@@ -1459,6 +1459,7 @@ private void UpdatePlatformTreeView()
 
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
+            // 🔒 PlatformTreeView 正在重建時，忽略 WPF 自動產生的暫時性事件
             if (_isRebuildingPlatformTreeView)
             {
                 return;
@@ -1476,241 +1477,487 @@ private void UpdatePlatformTreeView()
             {
                 TxtSearchKey.Text = "";
             }
-            if (_isInitializing) return;
 
-            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+            if (_isInitializing)
+                return;
+
+            RefreshCurrentListCore(false);
+        }
+        private void RefreshCurrentListCore(bool preserveSelection)
+        {
+            if (PlatformTreeView == null)
+                return;
+
+            if (PlatformTreeView.SelectedItem is not TreeViewItem selectedNode ||
+                selectedNode.Tag == null)
             {
-                string tagStr = selectedNode.Tag.ToString()!;
-                List<GameRom>? filteredScope = null;
-                string statusText = "";
-                var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+                return;
+            }
 
-                // 🌟 宣告旗標：判斷當前是否為「我的最愛」或「子系列」等平鋪檢視
-                bool isFlatView = tagStr == "FAVORITE_GAMES" || tagStr.StartsWith("SERIES_");
+            string tagStr = selectedNode.Tag.ToString()!;
 
-                if (tagStr == "MAIN_SERIES")
-                {
-                    filteredScope = new List<GameRom>();
-                    statusText = "當前檢視：經典系列根目錄（請點擊下方展開並選擇具體的子系列）。";
-                }
-                else if (tagStr.StartsWith("SERIES_"))
-                {
-                    string pureSeriesName = tagStr.Replace("SERIES_", "");
-                    filteredScope = _allScannedRoms.FindAll(r =>
-                        !string.IsNullOrEmpty(r.Series) &&
-                        r.Series.Equals(pureSeriesName, StringComparison.OrdinalIgnoreCase));
+            List<GameRom>? filteredScope = null;
+            string statusText = "";
 
-                    var fullScope = filteredScope;
-                    statusText = $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
-                }
-                else if (tagStr == "FAVORITE_GAMES")
-                {
-                    filteredScope = _allScannedRoms.FindAll(r => r.IsFavorite);
-                    var fullScope = filteredScope;
-                    statusText = $"★ 目前已載入「我的最愛」歷史遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
-                }
-                else if (tagStr == "ALL_GAMES")
-                {
-                    filteredScope = _allScannedRoms.FindAll(r => !r.IsGroupChild || r.IsVisibleOnList);
-                    statusText = $"當前檢視：全部遊戲，總共載入 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(_allScannedRoms)}個遊戲檔案)。";
-                }
-                else if (tagStr.StartsWith("CAT_"))
-                {
-                    string currentCategory = tagStr.Replace("CAT_", "");
-                    var platsInCat = safePlatforms.FindAll(p => p.Category.Equals(currentCategory, StringComparison.OrdinalIgnoreCase) && !p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)).Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
 
-                    bool isArcadeCategory = currentCategory.Equals("大型電玩", StringComparison.OrdinalIgnoreCase);
-                    if (isArcadeCategory)
+            // 🌟 判斷是否為「我的最愛」或「系列」平鋪檢視
+            bool isFlatView =
+                tagStr == "FAVORITE_GAMES" ||
+                tagStr.StartsWith("SERIES_");
+
+            // ====================================================================
+            // 1. 經典系列根目錄
+            // ====================================================================
+            if (tagStr == "MAIN_SERIES")
+            {
+                filteredScope = new List<GameRom>();
+
+                statusText =
+                    "當前檢視：經典系列根目錄（請點擊下方展開並選擇具體的子系列）。";
+            }
+
+            // ====================================================================
+            // 2. 經典系列
+            // ====================================================================
+            else if (tagStr.StartsWith("SERIES_"))
+            {
+                string pureSeriesName = tagStr.Replace("SERIES_", "");
+
+                filteredScope = _allScannedRoms.FindAll(r =>
+                    !string.IsNullOrEmpty(r.Series) &&
+                    r.Series.Equals(
+                        pureSeriesName,
+                        StringComparison.OrdinalIgnoreCase));
+
+                var fullScope = filteredScope;
+
+                statusText =
+                    $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 " +
+                    $"{filteredScope.Count} 款遊戲 " +
+                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+            }
+
+            // ====================================================================
+            // 3. 我的最愛
+            // ====================================================================
+            else if (tagStr == "FAVORITE_GAMES")
+            {
+                filteredScope =
+                    _allScannedRoms.FindAll(r => r.IsFavorite);
+
+                var fullScope = filteredScope;
+
+                statusText =
+                    $"★ 目前已載入「我的最愛」歷史遊戲，共 " +
+                    $"{filteredScope.Count} 款遊戲 " +
+                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+            }
+
+            // ====================================================================
+            // 4. 全部遊戲
+            // ====================================================================
+            else if (tagStr == "ALL_GAMES")
+            {
+                filteredScope =
+                    _allScannedRoms.FindAll(r =>
+                        !r.IsGroupChild || r.IsVisibleOnList);
+
+                statusText =
+                    $"當前檢視：全部遊戲，總共載入 " +
+                    $"{filteredScope.Count} 款遊戲 " +
+                    $"({GetFileCountForScope(_allScannedRoms)}個遊戲檔案)。";
+            }
+
+            // ====================================================================
+            // 5. 分類
+            // ====================================================================
+            else if (tagStr.StartsWith("CAT_"))
+            {
+                string currentCategory =
+                    tagStr.Replace("CAT_", "");
+
+                var platsInCat =
+                    safePlatforms
+                        .FindAll(p =>
+                            p.Category.Equals(
+                                currentCategory,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            !p.PlatformName.EndsWith(
+                                "-SL",
+                                StringComparison.OrdinalIgnoreCase))
+                        .Select(p => p.PlatformName)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                bool isArcadeCategory =
+                    currentCategory.Equals(
+                        "大型電玩",
+                        StringComparison.OrdinalIgnoreCase);
+
+                if (isArcadeCategory)
+                {
+                    var slPlats =
+                        safePlatforms
+                            .Where(p =>
+                                (p.PlatformName ?? string.Empty)
+                                    .EndsWith(
+                                        "-SL",
+                                        StringComparison.OrdinalIgnoreCase))
+                            .Select(p => p.PlatformName);
+
+                    foreach (var sl in slPlats)
                     {
-                        var slPlats = safePlatforms.Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase)).Select(p => p.PlatformName);
-                        foreach (var sl in slPlats) platsInCat.Add(sl);
+                        platsInCat.Add(sl);
                     }
+                }
 
-                    filteredScope = _allScannedRoms.FindAll(rom =>
+                filteredScope =
+                    _allScannedRoms.FindAll(rom =>
                     {
-                        if (!platsInCat.Contains(rom.Platform)) return false;
-                        if (!isArcadeCategory && (rom.Platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) || rom.Platform.Contains(" - "))) return false;
-                        return !rom.IsGroupChild || rom.IsVisibleOnList;
+                        if (!platsInCat.Contains(rom.Platform))
+                            return false;
+
+                        if (!isArcadeCategory &&
+                            (rom.Platform.EndsWith(
+                                "-SL",
+                                StringComparison.OrdinalIgnoreCase) ||
+                             rom.Platform.Contains(" - ")))
+                        {
+                            return false;
+                        }
+
+                        return !rom.IsGroupChild ||
+                               rom.IsVisibleOnList;
                     });
 
-                    var fullScope = _allScannedRoms.FindAll(rom =>
+                var fullScope =
+                    _allScannedRoms.FindAll(rom =>
                     {
-                        if (!platsInCat.Contains(rom.Platform)) return false;
-                        if (!isArcadeCategory && (rom.Platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) || rom.Platform.Contains(" - "))) return false;
+                        if (!platsInCat.Contains(rom.Platform))
+                            return false;
+
+                        if (!isArcadeCategory &&
+                            (rom.Platform.EndsWith(
+                                "-SL",
+                                StringComparison.OrdinalIgnoreCase) ||
+                             rom.Platform.Contains(" - ")))
+                        {
+                            return false;
+                        }
+
                         return true;
                     });
 
-                    statusText = $"當前檢視大類：【{currentCategory}】，旗下總共包含 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
-                }
-                else if (tagStr.StartsWith("PLAT_"))
-                {
-                    string currentPlatform = tagStr.Replace("PLAT_", "");
+                statusText =
+                    $"當前檢視大類：【{currentCategory}】，旗下總共包含 " +
+                    $"{filteredScope.Count} 款遊戲 " +
+                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+            }
 
-                    if (currentPlatform.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var softlistPlatNames = safePlatforms
-                            .Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            // ====================================================================
+            // 6. 平台
+            // ====================================================================
+            else if (tagStr.StartsWith("PLAT_"))
+            {
+                string currentPlatform =
+                    tagStr.Replace("PLAT_", "");
+
+                // ----------------------------------------------------------------
+                // Softlist 總節點
+                // ----------------------------------------------------------------
+                if (currentPlatform.Equals(
+                    "Softlist",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    var softlistPlatNames =
+                        safePlatforms
+                            .Where(p =>
+                                (p.PlatformName ?? string.Empty)
+                                    .EndsWith(
+                                        "-SL",
+                                        StringComparison.OrdinalIgnoreCase))
                             .Select(p => p.PlatformName)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                        filteredScope = _allScannedRoms.FindAll(rom =>
+                    filteredScope =
+                        _allScannedRoms.FindAll(rom =>
                             softlistPlatNames.Contains(rom.Platform) &&
-                            (!rom.IsGroupChild || rom.IsVisibleOnList));
+                            (!rom.IsGroupChild ||
+                             rom.IsVisibleOnList));
 
-                        statusText = $"已載入全部 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
+                    statusText =
+                        $"已載入全部 Softlist 平台遊戲，共 " +
+                        $"{filteredScope.Count} 款遊戲。";
+                }
+                else
+                {
+                    string baseNameWithoutSl =
+                        currentPlatform.Replace("-SL", "");
+
+                    var childDevicePlatforms =
+                        safePlatforms
+                            .Where(p =>
+                                (p.PlatformName ?? string.Empty)
+                                    .StartsWith(
+                                        baseNameWithoutSl + " - ",
+                                        StringComparison.OrdinalIgnoreCase))
+                            .Select(p => p.PlatformName)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    bool isActuallySoftlistParent =
+                        currentPlatform.EndsWith(
+                            "-SL",
+                            StringComparison.OrdinalIgnoreCase);
+
+                    // ----------------------------------------------------------------
+                    // Softlist 父平台
+                    // ----------------------------------------------------------------
+                    if (isActuallySoftlistParent &&
+                        childDevicePlatforms.Count > 0)
+                    {
+                        childDevicePlatforms.Add(currentPlatform);
+
+                        filteredScope =
+                            _allScannedRoms.FindAll(rom =>
+                                childDevicePlatforms.Contains(rom.Platform) &&
+                                (!rom.IsGroupChild ||
+                                 rom.IsVisibleOnList));
+
+                        statusText =
+                            $"已載入 Softlist 平台 【{baseNameWithoutSl}】 " +
+                            $"及其所有裝置遊戲，共 " +
+                            $"{filteredScope.Count} 款遊戲。";
                     }
                     else
                     {
-                        string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
+                        filteredScope =
+                            _allScannedRoms.FindAll(rom =>
+                                rom.Platform.Equals(
+                                    currentPlatform,
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (!rom.IsGroupChild ||
+                                 rom.IsVisibleOnList));
 
-                        var childDevicePlatforms = safePlatforms
-                            .Where(p => (p.PlatformName ?? string.Empty).StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase))
-                            .Select(p => p.PlatformName)
-                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var fullScope =
+                            _allScannedRoms.FindAll(r =>
+                                r.Platform.Equals(
+                                    currentPlatform,
+                                    StringComparison.OrdinalIgnoreCase));
 
-                        bool isActuallySoftlistParent = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+                        string displayName =
+                            currentPlatform.Replace("-SL", "");
 
-                        if (isActuallySoftlistParent && childDevicePlatforms.Count > 0)
-                        {
-                            childDevicePlatforms.Add(currentPlatform);
-
-                            filteredScope = _allScannedRoms.FindAll(rom =>
-                                childDevicePlatforms.Contains(rom.Platform) &&
-                                (!rom.IsGroupChild || rom.IsVisibleOnList));
-
-                            statusText = $"已載入 Softlist 平台 【{baseNameWithoutSl}】 及其所有裝置遊戲，共 {filteredScope.Count} 款遊戲。";
-                        }
-                        else
-                        {
-                            filteredScope = _allScannedRoms.FindAll(rom =>
-                                rom.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase) &&
-                                (!rom.IsGroupChild || rom.IsVisibleOnList));
-
-                            var fullScope = _allScannedRoms.FindAll(r =>
-                                r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
-
-                            string displayName = currentPlatform.Replace("-SL", "");
-                            statusText = $"已載入平台 【{displayName}】 的遊戲，共 {filteredScope.Count} 款遊戲 ({GetFileCountForScope(fullScope)}個遊戲檔案)。";
-                        }
+                        statusText =
+                            $"已載入平台 【{displayName}】 的遊戲，共 " +
+                            $"{filteredScope.Count} 款遊戲 " +
+                            $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
                     }
                 }
-                else if (tagStr == "MAIN_SOFTLIST")
-                {
-                    var softPlatNames = safePlatforms
-                        .Where(p => p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            }
+
+            // ====================================================================
+            // 7. MAIN_SOFTLIST
+            // ====================================================================
+            else if (tagStr == "MAIN_SOFTLIST")
+            {
+                var softPlatNames =
+                    safePlatforms
+                        .Where(p =>
+                            p.PlatformName.EndsWith(
+                                "-SL",
+                                StringComparison.OrdinalIgnoreCase))
                         .Select(p => p.PlatformName)
                         .ToList();
 
-                    filteredScope = _allScannedRoms.FindAll(r =>
+                filteredScope =
+                    _allScannedRoms.FindAll(r =>
                         softPlatNames.Contains(r.Platform) &&
-                        (!r.IsGroupChild || r.IsVisibleOnList));
+                        (!r.IsGroupChild ||
+                         r.IsVisibleOnList));
 
-                    statusText = $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
+                statusText =
+                    $"當前檢視：所有 Softlist 平台遊戲，共 " +
+                    $"{filteredScope.Count} 款遊戲。";
+            }
+
+            // ====================================================================
+            // 沒有找到有效範圍
+            // ====================================================================
+            if (filteredScope == null)
+                return;
+
+            // ====================================================================
+            // 8. 檢查 ROM 檔案 + 顯示縮排
+            // ====================================================================
+            foreach (var rom in filteredScope)
+            {
+                if (string.IsNullOrWhiteSpace(rom.RomPath) ||
+                    !System.IO.File.Exists(rom.RomPath))
+                {
+                    rom.IsFileMissing = true;
+                }
+                else
+                {
+                    rom.IsFileMissing = false;
                 }
 
-                if (filteredScope != null)
+                if (isFlatView)
                 {
-                    foreach (var rom in filteredScope)
+                    rom.ForceShowChildIcon = true;
+                    rom.DisplayMargin = "0";
+                }
+                else
+                {
+                    rom.ForceShowChildIcon = true;
+
+                    if (rom.IsGroupChild)
                     {
-                        if (string.IsNullOrWhiteSpace(rom.RomPath) || !System.IO.File.Exists(rom.RomPath))
-                        {
-                            rom.IsFileMissing = true;
-                        }
-                        else
-                        {
-                            rom.IsFileMissing = false;
-                        }
-
-                        // 🌟【關鍵邊距控制】
-                        if (isFlatView)
-                        {
-                            rom.ForceShowChildIcon = true;
-                            rom.DisplayMargin = "0";
-                        }
-                        else
-                        {
-                            rom.ForceShowChildIcon = true;
-                            if (rom.IsGroupChild)
-                            {
-                                rom.DisplayMargin = "24,0,0,0"; // 依你的需求調整縮排像素
-                            }
-                            else
-                            {
-                                rom.DisplayMargin = "0";
-                            }
-                        }
-                    }
-
-                    filteredScope.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
-
-                    // 🎯 根據當前處於哪種檢視模式，走不同的更新管線
-                    if (_isModernCardView)
-                    {
-                        // 🌟 如果是【現代卡片模式】：走分頁核心載入（自動切 18 筆、重設為第 1 頁）
-                        _currentPage = 1;
-                        UpdateCardImageTypesDropdown(filteredScope);
-                        _ = LoadPagedGamesAsync(filteredScope);
+                        rom.DisplayMargin = "24,0,0,0";
                     }
                     else
                     {
-                        // 🌟 如果是【傳統列表模式】：跑原本的 DataGrid 邏輯
-                        var view = new System.Windows.Data.ListCollectionView(filteredScope);
-                        view.CustomSort = Comparer<GameRom>.Create((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.Ordinal));
-
-                        RomDataGrid.ItemsSource = null;
-                        RomDataGrid.ItemsSource = view;
-
-                        // 同時更新下拉選單的圖檔類型聯集
-                        UpdateCardImageTypesDropdown(filteredScope);
+                        rom.DisplayMargin = "0";
                     }
-
-                    // 🌟 根據當前選中的平台動態指定模擬器下拉清單來源
-                    if (tagStr.StartsWith("PLAT_"))
-                    {
-                        string currentPlatformName = tagStr.Replace("PLAT_", "");
-                        var targetPlatConfig = _customPlatforms?.FirstOrDefault(p => p?.PlatformName != null && p.PlatformName.Equals(currentPlatformName, StringComparison.OrdinalIgnoreCase));
-
-                        if (targetPlatConfig != null && RomEmulatorComboBoxColumn != null)
-                        {
-                            RomEmulatorComboBoxColumn.ItemsSource = targetPlatConfig.Emulators;
-                        }
-                    }
-                    else if (RomEmulatorComboBoxColumn != null && _customPlatforms != null)
-                    {
-                        RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms
-                            .Where(p => p != null && p.Emulators != null)
-                            .SelectMany(p => p.Emulators!)
-                            .Distinct()
-                            .ToList();
-                    }
-
-                    TxtStatus.Text = statusText;
-
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-
-                    if (_isInitializing && !string.IsNullOrEmpty(_focusedRomPath))
-                    {
-                        var targetRomPath = _focusedRomPath;
-                        Dispatcher.BeginInvoke(new Action(async () =>
-                        {
-                            var targetRom = filteredScope.FirstOrDefault(r => r.RomPath == targetRomPath);
-                            if (targetRom != null)
-                            {
-                                RomDataGrid.SelectedItem = targetRom;
-                                RomDataGrid.ScrollIntoView(targetRom);
-
-                                if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
-                                {
-                                    row.Focus();
-                                }
-                            }
-                        }), System.Windows.Threading.DispatcherPriority.Loaded);
-                    }
-
-                    UpdateRightPanelPreview();
-                    ApplyDefaultSort();
                 }
+            }
+
+            // ====================================================================
+            // 9. 排序
+            // ====================================================================
+            filteredScope.Sort((x, y) =>
+                string.Compare(
+                    x.SortWeight,
+                    y.SortWeight,
+                    StringComparison.Ordinal));
+
+            // ====================================================================
+            // 10. 根據目前模式更新清單
+            // ====================================================================
+            if (_isModernCardView)
+            {
+                _currentPage = 1;
+
+                UpdateCardImageTypesDropdown(filteredScope);
+
+                _ = LoadPagedGamesAsync(filteredScope);
+            }
+            else
+            {
+                var view =
+                    new System.Windows.Data.ListCollectionView(filteredScope);
+
+                view.CustomSort =
+                    Comparer<GameRom>.Create((x, y) =>
+                        string.Compare(
+                            x.SortWeight,
+                            y.SortWeight,
+                            StringComparison.Ordinal));
+
+                RomDataGrid.ItemsSource = null;
+                RomDataGrid.ItemsSource = view;
+
+                UpdateCardImageTypesDropdown(filteredScope);
+            }
+
+            // ====================================================================
+            // 11. 模擬器下拉選單
+            // ====================================================================
+            if (tagStr.StartsWith("PLAT_"))
+            {
+                string currentPlatformName =
+                    tagStr.Replace("PLAT_", "");
+
+                var targetPlatConfig =
+                    _customPlatforms?.FirstOrDefault(p =>
+                        p?.PlatformName != null &&
+                        p.PlatformName.Equals(
+                            currentPlatformName,
+                            StringComparison.OrdinalIgnoreCase));
+
+                if (targetPlatConfig != null &&
+                    RomEmulatorComboBoxColumn != null)
+                {
+                    RomEmulatorComboBoxColumn.ItemsSource =
+                        targetPlatConfig.Emulators;
+                }
+            }
+            else if (RomEmulatorComboBoxColumn != null &&
+                     _customPlatforms != null)
+            {
+                RomEmulatorComboBoxColumn.ItemsSource =
+                    _customPlatforms
+                        .Where(p =>
+                            p != null &&
+                            p.Emulators != null)
+                        .SelectMany(p => p.Emulators!)
+                        .Distinct()
+                        .ToList();
+            }
+
+            // ====================================================================
+            // 12. 狀態列
+            // ====================================================================
+            TxtStatus.Text = statusText;
+
+            // ====================================================================
+            // 13. 傳統「真正切換平台」時才清除選取
+            //
+            // preserveSelection == true：
+            //     RefreshCurrentList() 使用
+            //     → 不清除目前遊戲
+            //     → 不直接更新右側預覽
+            //
+            // preserveSelection == false：
+            //     真正點擊 TreeView 平台
+            //     → 保持原本行為
+            // ====================================================================
+            if (!preserveSelection)
+            {
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
+            }
+
+            // ====================================================================
+            // 14. 初始化時的特殊定位
+            // ====================================================================
+            if (_isInitializing &&
+                !string.IsNullOrEmpty(_focusedRomPath))
+            {
+                var targetRomPath = _focusedRomPath;
+
+                Dispatcher.BeginInvoke(
+                    new Action(async () =>
+                    {
+                        var targetRom =
+                            filteredScope.FirstOrDefault(
+                                r => r.RomPath == targetRomPath);
+
+                        if (targetRom != null)
+                        {
+                            RomDataGrid.SelectedItem = targetRom;
+                            RomDataGrid.ScrollIntoView(targetRom);
+
+                            if (RomDataGrid.ItemContainerGenerator
+                                    .ContainerFromItem(targetRom)
+                                is System.Windows.Controls.DataGridRow row)
+                            {
+                                row.Focus();
+                            }
+                        }
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
+            // ====================================================================
+            // 15. 只有真正切換 TreeView 平台時，才直接更新右側預覽
+            //
+            // RefreshCurrentList(true) 不執行這裡，
+            // 避免切換模式過程中又出現平台圖。
+            // ====================================================================
+            if (!preserveSelection)
+            {
+                UpdateRightPanelPreview();
+                ApplyDefaultSort();
             }
         }
         private void ApplyDefaultSort()
@@ -6029,26 +6276,26 @@ private void UpdatePlatformTreeView()
         }
         private void RefreshCurrentList()
         {
-            // 暫時保留空白。
-            // 下一步會重新整理這個 Method，
-            // 但不再直接呼叫 PlatformTreeView_SelectedItemChanged。
-
-            /*if (_isSearching)
+            if (_isSearching)
             {
-                FilterRomList(_currentSearchCriteria, _currentSearchKeyword);
+                FilterRomList(
+                    _currentSearchCriteria,
+                    _currentSearchKeyword);
+
+                return;
             }
-            else if (!HasAnyGroupExpanded())
+
+            if (!HasAnyGroupExpanded())
             {
-                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(
-                    new object(),
-                    new object());
-
-                PlatformTreeView_SelectedItemChanged(
-                    PlatformTreeView,
-                    dummyArgs);
-            }*/
-            Debug.WriteLine("RefreshCurrentList 被呼叫");
-
+                // 🔒 這裡不再直接呼叫
+                // PlatformTreeView_SelectedItemChanged()
+                //
+                // 而是直接呼叫真正的刷新核心。
+                //
+                // true = 保留目前遊戲選取狀態，
+                //        不直接顯示平台預覽。
+                RefreshCurrentListCore(true);
+            }
         }
         private GameRom? FindTargetRom(SelectionState state)
         {
