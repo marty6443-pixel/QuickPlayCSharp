@@ -498,6 +498,58 @@ namespace QuickPlayCSharp.UI
                 if (!string.IsNullOrEmpty(savedPath))
                 {
                     _focusedRomPath = savedPath;
+
+                    // =========================================================
+                    // ⭐ F5 開機還原核心：
+                    // 如果上次選中的是 Group Child，
+                    // 必須在第一次載入平台清單「之前」就先展開 Parent。
+                    // =========================================================
+
+                    GameRom? savedTargetRom = null;
+
+                    // 第一優先：MameName
+                    if (!string.IsNullOrEmpty(savedMameName))
+                    {
+                        savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                            !string.IsNullOrEmpty(r.MameName) &&
+                            r.MameName.Equals(
+                                savedMameName,
+                                StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    // 第二優先：RomPath
+                    if (savedTargetRom == null)
+                    {
+                        savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                            r.RomPath == savedPath);
+                    }
+
+                    // 如果上次選的是 Child，就先把 Parent 展開
+                    if (savedTargetRom != null &&
+                        savedTargetRom.IsGroupChild &&
+                        !string.IsNullOrEmpty(savedTargetRom.GroupId))
+                    {
+                        var savedParentRom = _allScannedRoms.FirstOrDefault(r =>
+                            r.IsGroupParent &&
+                            r.GroupId == savedTargetRom.GroupId &&
+                            r.Platform == savedTargetRom.Platform);
+
+                        if (savedParentRom != null)
+                        {
+                            savedParentRom.IsGroupExpanded = true;
+
+                            string mapKey =
+                                $"{savedParentRom.Platform}_{savedParentRom.GroupId}";
+
+                            if (_groupMap.TryGetValue(mapKey, out var children))
+                            {
+                                foreach (var child in children)
+                                {
+                                    child.IsVisibleOnList = true;
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // 2. 🎯【關鍵修正順序】：
@@ -1921,6 +1973,7 @@ private void UpdatePlatformTreeView()
             // 14. 初始化時的特殊定位
             // ====================================================================
             if (_isInitializing &&
+                !_isRestoringState &&
                 !string.IsNullOrEmpty(_focusedRomPath))
             {
                 var targetRomPath = _focusedRomPath;
@@ -3993,66 +4046,310 @@ private void UpdatePlatformTreeView()
             _previewDebounceTimer.Stop();
             _previewDebounceTimer.Start();
         }
-        private async Task FocusAndScrollToRomSmart(string targetMameName, string targetRomPath)
+        private async Task FocusAndScrollToRomSmart(
+            string targetMameName,
+            string targetRomPath)
         {
-            if (RomDataGrid.ItemsSource == null) return;
+            if (RomDataGrid == null)
+                return;
+
+            // =========================================================
+            // 1. 找目標遊戲
+            //
+            // ⭐ 最重要的修正：
+            // 優先使用 RomPath。
+            //
+            // 因為開機儲存檔第一行就是 RomPath，
+            // RomPath 才是這次「到底是哪一個 Child」的唯一定位依據。
+            //
+            // MameName 只能當第二順位。
+            // =========================================================
 
             GameRom? targetRom = null;
 
-            // 1. 第一優先：透過 MameName 尋找
+            // =========================================================
+            // 1. 優先用 MameName 找
+            //
+            // MAME Merge 模式下 Parent / Child 的 RomPath 可能相同，
+            // 所以這裡必須讓 MameName 優先。
+            // =========================================================
+
             if (!string.IsNullOrEmpty(targetMameName))
             {
                 targetRom = _allScannedRoms.FirstOrDefault(r =>
                     !string.IsNullOrEmpty(r.MameName) &&
-                    r.MameName.Equals(targetMameName, StringComparison.OrdinalIgnoreCase));
+                    r.MameName.Equals(
+                        targetMameName,
+                        StringComparison.OrdinalIgnoreCase));
             }
 
-            // 2. 第二優先：透過 RomPath 尋找
-            if (targetRom == null && !string.IsNullOrEmpty(targetRomPath))
+            // =========================================================
+            // 2. MameName 找不到，再退回 RomPath
+            // =========================================================
+
+            if (targetRom == null &&
+                !string.IsNullOrEmpty(targetRomPath))
             {
-                targetRom = _allScannedRoms.FirstOrDefault(r => r.RomPath == targetRomPath);
+                targetRom = _allScannedRoms.FirstOrDefault(r =>
+                    !string.IsNullOrEmpty(r.RomPath) &&
+                    string.Equals(
+                        r.RomPath,
+                        targetRomPath,
+                        StringComparison.OrdinalIgnoreCase));
             }
 
-            if (targetRom == null) return;
+            if (targetRom == null)
+                return;
 
-            // 3. 檢查是否為群組 Child，若是則強制展開 Parent
-            bool needRefresh = false;
-            if (targetRom.IsGroupChild && !string.IsNullOrEmpty(targetRom.GroupId))
+            // =========================================================
+            // 2. 如果目標是 Group Child
+            //    先找到 Parent
+            // =========================================================
+
+            GameRom? parentRom = null;
+
+            if (targetRom.IsGroupChild &&
+                !string.IsNullOrEmpty(targetRom.GroupId))
             {
-                var parentRom = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent && r.GroupId == targetRom.GroupId && r.Platform == targetRom.Platform);
-                if (parentRom != null && !parentRom.IsGroupExpanded)
+                parentRom = _allScannedRoms.FirstOrDefault(r =>
+                    r.IsGroupParent &&
+                    string.Equals(
+                        r.GroupId,
+                        targetRom.GroupId,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(
+                        r.Platform,
+                        targetRom.Platform,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+
+            // =========================================================
+            // 3. 必要時展開 Group
+            // =========================================================
+
+            bool groupWasExpanded = false;
+
+            if (parentRom != null &&
+                !parentRom.IsGroupExpanded)
+            {
+                parentRom.IsGroupExpanded = true;
+                groupWasExpanded = true;
+
+                string mapKey =
+                    $"{parentRom.Platform}_{parentRom.GroupId}";
+
+                if (_groupMap.TryGetValue(
+                        mapKey,
+                        out var children))
                 {
-                    parentRom.IsGroupExpanded = true;
-                    string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
-                    if (_groupMap.TryGetValue(mapKey, out var children))
+                    foreach (var child in children)
                     {
-                        foreach (var child in children)
-                        {
-                            child.IsVisibleOnList = true;
-                        }
+                        child.IsVisibleOnList = true;
+
+                        // ⭐ 保持 Child 原本的圖示狀態
+                        child.ForceShowChildIcon = true;
+                        child.DisplayMargin = "24,0,0,0";
                     }
-                    needRefresh = true;
                 }
             }
 
-            // 如果有展開群組，必須先刷新清單讓 Child 出現在畫面上
-            if (needRefresh)
+
+            // =========================================================
+            // 4. ⭐ 如果剛剛展開 Group
+            //
+            // 不自己建立 ItemsSource。
+            //
+            // 直接使用原本的 FilterRomList，
+            // 讓它按照既有邏輯重新建立列表。
+            // =========================================================
+
+            if (groupWasExpanded)
             {
-                RefreshListKeepSearchMode();
-                await Task.Delay(50);
+                FilterRomList(
+                    _currentSearchCriteria,
+                    _currentSearchKeyword);
+
+                // FilterRomList 會立即重建 ItemsSource，
+                // 但讓 WPF 有一個 UI cycle 建立 DataGrid container。
+                await Dispatcher.InvokeAsync(
+                    () => { },
+                    DispatcherPriority.Loaded);
+
+                RomDataGrid.UpdateLayout();
             }
 
-            // 4. 🎯 直接精準選取目標 Child，過程中因為預設是空白，所以不會有先選到第一筆的突兀閃爍
-            await Dispatcher.InvokeAsync(() =>
-            {
-                RomDataGrid.SelectedItem = targetRom;
-                RomDataGrid.ScrollIntoView(targetRom);
 
-                if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
+            // =========================================================
+            // 5. ⭐ 再從「目前 DataGrid 裡面」
+            //    找真正要選取的物件
+            //
+            // 絕對不要直接假設 targetRom 就是 ItemsSource 中
+            // 的同一個 Item。
+            // =========================================================
+
+            GameRom? gridTarget = null;
+
+            // =========================================================
+            // ⭐ 目前 DataGrid 中尋找真正的目標
+            //
+            // MAME Merge 模式：
+            // Parent / Child RomPath 可能相同。
+            // 所以這裡也必須 MameName 優先。
+            // =========================================================
+
+            if (!string.IsNullOrEmpty(targetRom.MameName))
+            {
+                gridTarget = RomDataGrid.Items
+                    .OfType<GameRom>()
+                    .FirstOrDefault(r =>
+                        !string.IsNullOrEmpty(r.MameName) &&
+                        r.MameName.Equals(
+                            targetRom.MameName,
+                            StringComparison.OrdinalIgnoreCase));
+            }
+
+            // =========================================================
+            // MameName 找不到才用 RomPath
+            // =========================================================
+
+            if (gridTarget == null &&
+                !string.IsNullOrEmpty(targetRom.RomPath))
+            {
+                var pathMatches = RomDataGrid.Items
+                    .OfType<GameRom>()
+                    .Where(r =>
+                        !string.IsNullOrEmpty(r.RomPath) &&
+                        string.Equals(
+                            r.RomPath,
+                            targetRom.RomPath,
+                            StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                // 只有真的只有一筆時，才可以安全使用 RomPath
+                if (pathMatches.Count == 1)
                 {
-                    row.Focus();
+                    gridTarget = pathMatches[0];
                 }
-            }, System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
+
+            // =========================================================
+            // 6. 如果 Child 還沒進 DataGrid
+            //    再等一次 Loaded
+            // =========================================================
+
+            if (gridTarget == null)
+            {
+                await Dispatcher.InvokeAsync(
+                    () => { },
+                    DispatcherPriority.Render);
+
+                RomDataGrid.UpdateLayout();
+
+                // 先用 MameName
+                if (!string.IsNullOrEmpty(targetRom.MameName))
+                {
+                    gridTarget = RomDataGrid.Items
+                        .OfType<GameRom>()
+                        .FirstOrDefault(r =>
+                            !string.IsNullOrEmpty(r.MameName) &&
+                            r.MameName.Equals(
+                                targetRom.MameName,
+                                StringComparison.OrdinalIgnoreCase));
+                }
+
+                // 最後才用唯一 RomPath
+                if (gridTarget == null &&
+                    !string.IsNullOrEmpty(targetRom.RomPath))
+                {
+                    var pathMatches = RomDataGrid.Items
+                        .OfType<GameRom>()
+                        .Where(r =>
+                            !string.IsNullOrEmpty(r.RomPath) &&
+                            string.Equals(
+                                r.RomPath,
+                                targetRom.RomPath,
+                                StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    if (pathMatches.Count == 1)
+                    {
+                        gridTarget = pathMatches[0];
+                    }
+                }
+            }
+
+            if (gridTarget == null)
+                return;
+
+
+            // =========================================================
+            // 7. ⭐ 精準選取 Child
+            // =========================================================
+
+            RomDataGrid.SelectedItem = null;
+            RomDataGrid.SelectedIndex = -1;
+
+            RomDataGrid.SelectedItem = gridTarget;
+            RomDataGrid.SelectedIndex =
+                RomDataGrid.Items.IndexOf(gridTarget);
+
+            RomDataGrid.ScrollIntoView(gridTarget);
+
+
+            // =========================================================
+            // 8. ⭐⭐⭐ 真正把 Keyboard Focus 搶回 DataGrid
+            //
+            // 注意：
+            //
+            // 之前只 row.Focus() 不夠。
+            // TreeViewItem 在開機還原時明確呼叫了 Focus()，
+            // 所以鍵盤焦點可能仍然停在 TreeView。
+            //
+            // 這裡最後明確把 Keyboard Focus 指向 DataGrid。
+            // =========================================================
+
+            await Dispatcher.InvokeAsync(
+                () =>
+                {
+                    RomDataGrid.UpdateLayout();
+
+                    RomDataGrid.Focus();
+                    Keyboard.Focus(RomDataGrid);
+
+                    if (RomDataGrid.ItemContainerGenerator
+                            .ContainerFromItem(gridTarget)
+                        is DataGridRow row)
+                    {
+                        row.Focus();
+
+                        // ⭐ Row Focus 後再強制一次 Keyboard Focus
+                        Keyboard.Focus(row);
+
+                        // ⭐ 最終再確保 DataGrid 是鍵盤焦點的作用範圍
+                        FocusManager.SetFocusedElement(
+                            this,
+                            row);
+                    }
+                    else
+                    {
+                        RomDataGrid.Focus();
+                        Keyboard.Focus(RomDataGrid);
+
+                        FocusManager.SetFocusedElement(
+                            this,
+                            RomDataGrid);
+                    }
+                },
+                DispatcherPriority.Input);
+
+
+            // =========================================================
+            // 9. 最後更新預覽
+            // =========================================================
+
+            UpdateRightPanelPreview();
         }
         private async Task FocusAndScrollToRom(string targetRomPath)
         {
@@ -5375,213 +5672,49 @@ private void UpdatePlatformTreeView()
             }
         }        // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
 
-        private async void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
+        private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItems.Count == 0)
+            if (RomDataGrid.SelectedItem is not GameRom parentRom ||
+                !parentRom.IsGroupParent)
             {
-                MessageBox.Show(
-                    "請先在列表中選擇要建立群組的遊戲！",
-                    "提示",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
                 return;
             }
 
-            //=========================================================
-            // 判斷目前操作的是：
-            //
-            // 1. 已存在群組 → 展開 / 收合
-            // 2. 多選遊戲 → 建立新群組
-            //=========================================================
+            parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
 
-            if (RomDataGrid.SelectedItems.Count == 1 &&
-                RomDataGrid.SelectedItem is GameRom selectedRom &&
-                selectedRom.IsGroupParent)
+            string mapKey =
+                $"{parentRom.Platform}_{parentRom.GroupId}";
+
+            if (_groupMap.TryGetValue(mapKey, out var children))
             {
-                //=====================================================
-                // 已存在群組 → 展開 / 收合
-                //=====================================================
-
-                string mapKey =
-                    $"{selectedRom.Platform}_{selectedRom.GroupId}";
-
-                if (!_groupMap.TryGetValue(mapKey, out var children))
-                {
-                    // ⭐ 理論上不應該發生。
-                    // 如果發生，重新建立索引後再嘗試一次。
-                    BuildGroupIndex();
-
-                    _groupMap.TryGetValue(
-                        mapKey,
-                        out children);
-                }
-
-                if (children == null)
-                    return;
-
-                // 1. 切換展開狀態
-                selectedRom.IsGroupExpanded =
-                    !selectedRom.IsGroupExpanded;
-
-                // 2. 更新 Child 的可見狀態
                 foreach (var child in children)
                 {
                     child.IsVisibleOnList =
-                        selectedRom.IsGroupExpanded;
+                        parentRom.IsGroupExpanded;
+
+                    if (child.IsGroupChild)
+                    {
+                        child.ForceShowChildIcon = true;
+                        child.DisplayMargin = "24,0,0,0";
+                    }
                 }
-
-                //=====================================================
-                // ⭐ 搜尋模式
-                //
-                // 搜尋結果不能使用下面的輕量 CollectionView
-                // 直接增刪，因為 FilterRomList 有自己的群組邏輯。
-                //=====================================================
-                if (_isSearching)
-                {
-                    RefreshListKeepSearchMode();
-                    return;
-                }
-
-                //=====================================================
-                // ⭐ 一般模式
-                //
-                // 只更新這一個群組，不重新整理整個 DataGrid。
-                //=====================================================
-                RefreshGroupVisibilityOnly(selectedRom);
-
-                return;
             }
 
+            // 局部展開 / 收合：
+            // 永遠直接刷新，不 Reboot。
+            ExecuteActualRefresh();
 
-            //=========================================================
-            // 以下是原本「建立新群組」的流程
-            //=========================================================
-
-            var selectedGames =
-                RomDataGrid.SelectedItems
-                    .Cast<GameRom>()
-                    .ToList();
-
-            if (selectedGames.Count < 2)
+            if (parentRom.IsGroupExpanded)
             {
-                MessageBox.Show(
-                    "建立群組至少需要選擇兩個遊戲！",
-                    "提示",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
-                return;
+                TxtStatus.Text =
+                    $"已展開群組【{parentRom.RomName}】。" +
+                    "（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
             }
-
-            //=========================================================
-            // 建立群組名稱
-            //=========================================================
-
-            string defaultGroupName =
-                selectedGames.FirstOrDefault()?.RomName ??
-                "新群組";
-
-            string groupName =
-                Interaction.InputBox(
-                    "請輸入群組名稱：",
-                    "建立遊戲群組",
-                    defaultGroupName);
-
-            if (string.IsNullOrWhiteSpace(groupName))
-                return;
-
-            groupName = groupName.Trim();
-
-            //=========================================================
-            // 建立 GroupId
-            //=========================================================
-
-            string groupId = Guid.NewGuid().ToString("N");
-
-            GameRom? sourceRom =
-                selectedGames.FirstOrDefault();
-
-            if (sourceRom == null)
-                return;
-
-            //=========================================================
-            // 建立 Parent Container
-            //=========================================================
-
-            var groupParent =
-                new GameRom
-                {
-                    RomName = groupName,
-                    RomPath = sourceRom.RomPath,
-                    MameName = sourceRom.MameName,
-                    Platform = sourceRom.Platform,
-
-                    GroupId = groupId,
-                    IsGroupParent = true,
-                    IsGroupChild = false,
-                    IsGroupExpanded = false,
-                    IsVisibleOnList = true,
-
-                    ParentGroupName = string.Empty
-                };
-
-            //=========================================================
-            // 將選取遊戲設定成 Child
-            //=========================================================
-
-            foreach (var game in selectedGames)
+            else
             {
-                game.IsGroupParent = false;
-                game.IsGroupChild = true;
-                game.IsGroupExpanded = false;
-                game.IsVisibleOnList = false;
-
-                game.GroupId = groupId;
-                game.ParentGroupName = groupName;
+                TxtStatus.Text =
+                    $"已收合群組【{parentRom.RomName}】。";
             }
-
-            //=========================================================
-            // 加入 Parent
-            //=========================================================
-
-            _allScannedRoms.Add(groupParent);
-
-            //=========================================================
-            // ⭐ 群組結構已經改變
-            //    立即同步 _groupMap
-            //=========================================================
-
-            BuildGroupIndex();
-
-            //=========================================================
-            // 儲存快取
-            //=========================================================
-
-            await SaveRomCacheToDiskAsync();
-
-            //=========================================================
-            // 更新目前列表
-            //=========================================================
-
-            RefreshListKeepSearchMode();
-
-            //=========================================================
-            // 更新 TreeView
-            //=========================================================
-
-            UpdatePlatformTreeView();
-
-            //=========================================================
-            // 更新備份
-            //=========================================================
-
-            _romsBackupJson =
-                System.Text.Json.JsonSerializer.Serialize(
-                    _allScannedRoms);
-
-            TxtStatus.Text =
-                $"✅ 已成功建立群組「{groupName}」。";
         }
         private void RefreshGroupVisibilityOnly(GameRom parentRom)
         {
