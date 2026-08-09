@@ -3239,24 +3239,37 @@ private void UpdatePlatformTreeView()
                     UpdatePlatformTreeView();
                     ReSelectPlatformNode(currentPlatform);*/
 
+                    SanitizeAndFixGroups();
+
+                    // 群組清洗後重新建立索引，確保新掃描產生的
+                    // Parent / Child 可以立即展開與收合。
+                    BuildGroupIndex();
+
                     await SaveRomCacheToDiskAsync();
-                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
+
                     ApplyDefaultSort();
 
-                    string scanTypeStr = advancedScanWin.IsManualMode ? "精準手動挑選" : "資料夾全自動掃描";
+                    string scanTypeStr =
+                        advancedScanWin.IsManualMode
+                            ? "精準手動挑選"
+                            : "資料夾全自動掃描";
 
-                    // ==========================================
-                    // 🎯【統整 3】：一般平台掃描結尾與訊息框
-                    // ==========================================
-                    MessageBox.Show($"[掃描診斷報告]\n" +
-                                    $"平台名稱：{currentPlatform}\n" +
-                                    $"- 掃描模式：{scanTypeStr}\n" +
-                                    $"- 實際成功配對加入清單：{newCount} 筆\n" +
-                                    $"- 已存在跳過舊遊戲：{skipCount} 筆",
-                                    "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(
+                        $"[掃描診斷報告]\n" +
+                        $"平台名稱：{currentPlatform}\n" +
+                        $"- 掃描模式：{scanTypeStr}\n" +
+                        $"- 實際成功配對加入清單：{newCount} 筆\n" +
+                        $"- 已存在跳過舊遊戲：{skipCount} 筆",
+                        "掃描完成",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
 
-                    TxtStatus.Text = $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
-                    await RebootMainWindow();
+                    TxtStatus.Text =
+                        $"🔍 【{scanTypeStr}】完畢！成功新增 {newCount} 款遊戲，安全跳過 {skipCount} 款已存在的老老遊戲！";
+
+                    // ⭐ 不再重啟 MainWindow
+                    // ⭐ 直接使用目前的刷新管線
+                    RefreshListKeepSearchMode();
                 }
             }
             catch (Exception ex)
