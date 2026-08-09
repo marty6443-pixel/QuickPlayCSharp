@@ -8172,67 +8172,242 @@ private void UpdatePlatformTreeView()
                 MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-        private async void BtnGameNameSettings_Click(object sender, RoutedEventArgs e)
+        private async void BtnGameNameSettings_Click(
+            object sender,
+            RoutedEventArgs e)
         {
-            var settingsWindow = new QuickPlayCSharp.UI.GameNameSettingsWindow();
-            settingsWindow.Owner = this; // 設定主視窗為其擁有者
+            var settingsWindow =
+                new QuickPlayCSharp.UI.GameNameSettingsWindow();
 
-            // 記錄修改前的設定狀態
-            string oldRenameAction = _cachedGameAISettings?.RenameAction ?? "";
-            string oldTargetLang = _cachedGameAISettings?.TargetLanguage ?? "";
+            settingsWindow.Owner = this;
 
-            if (settingsWindow.ShowDialog() == true)
+            // =========================================================
+            // 1. 記錄修改前設定
+            // =========================================================
+
+            string oldRenameAction =
+                _cachedGameAISettings?.RenameAction ?? string.Empty;
+
+            string oldTargetLang =
+                _cachedGameAISettings?.TargetLanguage ?? string.Empty;
+
+
+            // =========================================================
+            // 2. 開啟設定視窗
+            // =========================================================
+
+            if (settingsWindow.ShowDialog() != true)
+                return;
+
+
+            // =========================================================
+            // 3. 重新載入最新設定
+            // =========================================================
+
+            LoadCachedGameAISettings();
+
+            if (_cachedGameAISettings == null)
+                return;
+
+
+            string newRenameAction =
+                _cachedGameAISettings.RenameAction;
+
+            string newTargetLang =
+                _cachedGameAISettings.TargetLanguage;
+
+
+            // =========================================================
+            // 4. 設定沒有改變 → 不需要刷新
+            // =========================================================
+
+            if (oldRenameAction == newRenameAction &&
+                oldTargetLang == newTargetLang)
             {
-                // 1. 重新載入最新設定到全域快取
-                LoadCachedGameAISettings();
+                TxtStatus.Text =
+                    "✅ 遊戲名稱管理設定未發生變更。";
 
-                if (_cachedGameAISettings != null)
+                return;
+            }
+
+
+            TxtStatus.Text =
+                "🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...";
+
+
+            // =========================================================
+            // 5. 在記憶體中套用名稱互換
+            // =========================================================
+
+            foreach (var rom in _allScannedRoms)
+            {
+                bool hasLangDiff =
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(
+                        rom.Language,
+                        newTargetLang,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(rom.AlternativeName);
+
+
+                // -----------------------------------------------------
+                // 改成指定語言名稱
+                // -----------------------------------------------------
+
+                if (newRenameAction == "ChangeToLangName" &&
+                    hasLangDiff)
                 {
-                    string newRenameAction = _cachedGameAISettings.RenameAction;
-                    string newTargetLang = _cachedGameAISettings.TargetLanguage;
-
-                    // 2. 檢查設定是否有變更
-                    if (oldRenameAction != newRenameAction || oldTargetLang != newTargetLang)
+                    if (!rom.IsNameExchanged)
                     {
-                        TxtStatus.Text = "🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...";
+                        string temp =
+                            rom.RomName ?? string.Empty;
 
-                        // 3. 立即在記憶體中的 _allScannedRoms 動態套用互換邏輯（不影響硬碟 json）
-                        foreach (var rom in _allScannedRoms)
-                        {
-                            bool hasLangDiff = !string.IsNullOrWhiteSpace(rom.Language) &&
-                                               !string.Equals(rom.Language, newTargetLang, StringComparison.OrdinalIgnoreCase) &&
-                                               !string.IsNullOrWhiteSpace(rom.AlternativeName);
+                        rom.RomName =
+                            rom.AlternativeName;
 
-                            if (newRenameAction == "ChangeToLangName" && hasLangDiff)
-                            {
-                                // 如果要求互換且符合條件，但目前還沒換過 -> 互換
-                                if (!rom.IsNameExchanged)
-                                {
-                                    string temp = rom.RomName ?? string.Empty;
-                                    rom.RomName = rom.AlternativeName;
-                                    rom.AlternativeName = temp;
-                                    rom.IsNameExchanged = true;
-                                }
-                            }
-                            else
-                            {
-                                // 如果改回維持原名，但之前被互換過 -> 換回來
-                                if (rom.IsNameExchanged)
-                                {
-                                    string temp = rom.RomName ?? string.Empty;
-                                    rom.RomName = rom.AlternativeName;
-                                    rom.AlternativeName = temp;
-                                    rom.IsNameExchanged = false;
-                                }
-                            }
-                        }
+                        rom.AlternativeName =
+                            temp;
+
+                        rom.IsNameExchanged = true;
                     }
                 }
-                //RefreshListKeepSearchMode();
-                await RebootMainWindow();
 
-                TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+                // -----------------------------------------------------
+                // 維持原名稱
+                // -----------------------------------------------------
 
+                else
+                {
+                    if (rom.IsNameExchanged)
+                    {
+                        string temp =
+                            rom.RomName ?? string.Empty;
+
+                        rom.RomName =
+                            rom.AlternativeName;
+
+                        rom.AlternativeName =
+                            temp;
+
+                        rom.IsNameExchanged = false;
+                    }
+                }
+            }
+
+
+            // =========================================================
+            // 6. ⭐ 關鍵：
+            //    名稱改變後，立即同步重新建立 SortWeight
+            //
+            //    這就是以前必須 Reboot 的真正原因。
+            // =========================================================
+
+            RebuildSortWeightsAfterNameChange();
+
+
+            // =========================================================
+            // 7. 群組索引保持同步
+            // =========================================================
+
+            BuildGroupIndex();
+
+
+            // =========================================================
+            // 8. ⭐ 不再 Reboot
+            //
+            //    使用目前已經驗證成功的 Refresh 管線。
+            //    它會依目前：
+            //      - 平台
+            //      - 搜尋狀態
+            //      - 群組狀態
+            //      - 排序
+            //      - 傳統 / 卡片模式
+            //
+            //    重新建立畫面。
+            // =========================================================
+
+            RefreshListKeepSearchMode();
+
+
+            // =========================================================
+            // 9. 狀態訊息
+            // =========================================================
+
+            TxtStatus.Text =
+                "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+        }
+        private void RebuildSortWeightsAfterNameChange()
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                return;
+
+            // =========================================================
+            // 1. 建立 Group Parent 快速索引
+            // =========================================================
+
+            var parentLookup = _allScannedRoms
+                .Where(r =>
+                    r.IsGroupParent &&
+                    !string.IsNullOrEmpty(r.GroupId))
+                .GroupBy(
+                    r => r.GroupId!,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName
+                         ?? g.First().RomName
+                         ?? string.Empty,
+                    StringComparer.OrdinalIgnoreCase);
+
+
+            // =========================================================
+            // 2. 重新建立所有 Parent / 獨立遊戲的 SortWeight
+            // =========================================================
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (!rom.IsGroupChild)
+                {
+                    rom.SortWeight =
+                        rom.RomName ?? string.Empty;
+                }
+            }
+
+
+            // =========================================================
+            // 3. 重新建立所有 Child 的 SortWeight
+            //
+            // 格式維持原本：
+            //
+            // ParentName + 分隔字元 + ChildName
+            // =========================================================
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (!rom.IsGroupChild ||
+                    string.IsNullOrEmpty(rom.GroupId))
+                {
+                    continue;
+                }
+
+                string parentName = string.Empty;
+
+                if (parentLookup.TryGetValue(
+                        rom.GroupId,
+                        out var foundParentName))
+                {
+                    parentName = foundParentName;
+                }
+                else if (!string.IsNullOrEmpty(rom.ParentGroupName))
+                {
+                    parentName = rom.ParentGroupName;
+                }
+
+                rom.SortWeight =
+                    $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+
+                // 保持原本 Child 的排版
+                rom.DisplayMargin = "24,0,0,0";
             }
         }
         // 點擊「搜尋別名/譯名」後的執行邏輯
