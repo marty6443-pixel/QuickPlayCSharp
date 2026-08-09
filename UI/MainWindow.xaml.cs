@@ -1,4 +1,5 @@
-﻿using QuickPlayCSharp.Core;
+﻿using Microsoft.VisualBasic;
+using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
 using System;
@@ -4967,49 +4968,324 @@ private void UpdatePlatformTreeView()
 
         private async void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is GameRom parentRom && parentRom.IsGroupParent)
+            if (RomDataGrid.SelectedItems.Count == 0)
             {
-                parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
+                MessageBox.Show(
+                    "請先在列表中選擇要建立群組的遊戲！",
+                    "提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
 
-                // 直接從索引表查找，瞬間完成
-                string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
-                if (_groupMap.TryGetValue(mapKey, out var children))
+                return;
+            }
+
+            //=========================================================
+            // 判斷目前操作的是：
+            //
+            // 1. 已存在群組 → 展開 / 收合
+            // 2. 多選遊戲 → 建立新群組
+            //=========================================================
+
+            if (RomDataGrid.SelectedItems.Count == 1 &&
+                RomDataGrid.SelectedItem is GameRom selectedRom &&
+                selectedRom.IsGroupParent)
+            {
+                //=====================================================
+                // 已存在群組 → 展開 / 收合
+                //=====================================================
+
+                string mapKey =
+                    $"{selectedRom.Platform}_{selectedRom.GroupId}";
+
+                if (!_groupMap.TryGetValue(mapKey, out var children))
                 {
-                    foreach (var child in children)
-                    {
-                        child.IsVisibleOnList = parentRom.IsGroupExpanded;
-                    }
+                    // ⭐ 理論上不應該發生。
+                    // 如果發生，重新建立索引後再嘗試一次。
+                    BuildGroupIndex();
+
+                    _groupMap.TryGetValue(
+                        mapKey,
+                        out children);
                 }
 
-                // 🎯 取得目前畫面顯示清單中的實際總項目數
-                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
-                int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
+                if (children == null)
+                    return;
 
-                // 🛡️ 門檻防護：以「畫面實際總項目數」是否超過 10,000 筆來決定是否 Reboot 避開卡頓
+                // 1. 切換展開狀態
+                selectedRom.IsGroupExpanded =
+                    !selectedRom.IsGroupExpanded;
 
-                // 避免重複計算全域，這裡可以精簡刷新邏輯
-                // 若只有一個群組狀態改變，可以直接通知 DataGrid 刷新，不必重跑 FilterRomList
-                RefreshListKeepSearchMode();
-
-                // 🛡️ 透過 HasAnyGroupExpanded() 決定是否鎖定左側平台切換
-                bool isAnyExpanded = HasAnyGroupExpanded();
-                //PlatformTreeView.IsEnabled = !isAnyExpanded;
-
-                if (isAnyExpanded)
+                // 2. 更新 Child 的可見狀態
+                foreach (var child in children)
                 {
-                    TxtStatus.Text = $"已展開群組【{parentRom.RomName}】。（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
+                    child.IsVisibleOnList =
+                        selectedRom.IsGroupExpanded;
                 }
-                else
+
+                //=====================================================
+                // ⭐ 搜尋模式
+                //
+                // 搜尋結果不能使用下面的輕量 CollectionView
+                // 直接增刪，因為 FilterRomList 有自己的群組邏輯。
+                //=====================================================
+                if (_isSearching)
                 {
-                    if (visibleCount > 10000)
+                    RefreshListKeepSearchMode();
+                    return;
+                }
+
+                //=====================================================
+                // ⭐ 一般模式
+                //
+                // 只更新這一個群組，不重新整理整個 DataGrid。
+                //=====================================================
+                RefreshGroupVisibilityOnly(selectedRom);
+
+                return;
+            }
+
+
+            //=========================================================
+            // 以下是原本「建立新群組」的流程
+            //=========================================================
+
+            var selectedGames =
+                RomDataGrid.SelectedItems
+                    .Cast<GameRom>()
+                    .ToList();
+
+            if (selectedGames.Count < 2)
+            {
+                MessageBox.Show(
+                    "建立群組至少需要選擇兩個遊戲！",
+                    "提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            //=========================================================
+            // 建立群組名稱
+            //=========================================================
+
+            string defaultGroupName =
+                selectedGames.FirstOrDefault()?.RomName ??
+                "新群組";
+
+            string groupName =
+                Interaction.InputBox(
+                    "請輸入群組名稱：",
+                    "建立遊戲群組",
+                    defaultGroupName);
+
+            if (string.IsNullOrWhiteSpace(groupName))
+                return;
+
+            groupName = groupName.Trim();
+
+            //=========================================================
+            // 建立 GroupId
+            //=========================================================
+
+            string groupId = Guid.NewGuid().ToString("N");
+
+            GameRom? sourceRom =
+                selectedGames.FirstOrDefault();
+
+            if (sourceRom == null)
+                return;
+
+            //=========================================================
+            // 建立 Parent Container
+            //=========================================================
+
+            var groupParent =
+                new GameRom
+                {
+                    RomName = groupName,
+                    RomPath = sourceRom.RomPath,
+                    MameName = sourceRom.MameName,
+                    Platform = sourceRom.Platform,
+
+                    GroupId = groupId,
+                    IsGroupParent = true,
+                    IsGroupChild = false,
+                    IsGroupExpanded = false,
+                    IsVisibleOnList = true,
+
+                    ParentGroupName = string.Empty
+                };
+
+            //=========================================================
+            // 將選取遊戲設定成 Child
+            //=========================================================
+
+            foreach (var game in selectedGames)
+            {
+                game.IsGroupParent = false;
+                game.IsGroupChild = true;
+                game.IsGroupExpanded = false;
+                game.IsVisibleOnList = false;
+
+                game.GroupId = groupId;
+                game.ParentGroupName = groupName;
+            }
+
+            //=========================================================
+            // 加入 Parent
+            //=========================================================
+
+            _allScannedRoms.Add(groupParent);
+
+            //=========================================================
+            // ⭐ 群組結構已經改變
+            //    立即同步 _groupMap
+            //=========================================================
+
+            BuildGroupIndex();
+
+            //=========================================================
+            // 儲存快取
+            //=========================================================
+
+            await SaveRomCacheToDiskAsync();
+
+            //=========================================================
+            // 更新目前列表
+            //=========================================================
+
+            RefreshListKeepSearchMode();
+
+            //=========================================================
+            // 更新 TreeView
+            //=========================================================
+
+            UpdatePlatformTreeView();
+
+            //=========================================================
+            // 更新備份
+            //=========================================================
+
+            _romsBackupJson =
+                System.Text.Json.JsonSerializer.Serialize(
+                    _allScannedRoms);
+
+            TxtStatus.Text =
+                $"✅ 已成功建立群組「{groupName}」。";
+        }
+        private void RefreshGroupVisibilityOnly(GameRom parentRom)
+        {
+            if (RomDataGrid == null || parentRom == null)
+                return;
+
+            if (string.IsNullOrEmpty(parentRom.GroupId))
+                return;
+
+            string mapKey =
+                $"{parentRom.Platform}_{parentRom.GroupId}";
+
+            if (!_groupMap.TryGetValue(mapKey, out var children))
+                return;
+
+            bool isExpanded =
+                parentRom.IsGroupExpanded;
+
+            // =========================================================
+            // 1. 更新這個群組 Child 的狀態
+            // =========================================================
+
+            foreach (var child in children)
+            {
+                child.IsVisibleOnList = isExpanded;
+
+                // ⭐ 保留原本完整刷新流程的 Child Icon
+                child.ForceShowChildIcon = true;
+
+                // ⭐ 保留原本群組 Child 的縮排
+                child.DisplayMargin = "24,0,0,0";
+            }
+
+            // =========================================================
+            // 2. 搜尋模式
+            //
+            // 搜尋結果有自己的群組篩選邏輯，
+            // 不走局部 CollectionView 更新。
+            // =========================================================
+
+            if (_isSearching)
+            {
+                FilterRomList(
+                    _currentSearchCriteria,
+                    _currentSearchKeyword);
+
+                return;
+            }
+
+            // =========================================================
+            // 3. 取得目前 DataGrid 的 CollectionView
+            // =========================================================
+
+            if (RomDataGrid.ItemsSource == null)
+                return;
+
+            var view =
+                System.Windows.Data.CollectionViewSource
+                    .GetDefaultView(
+                        RomDataGrid.ItemsSource);
+
+            if (view == null)
+                return;
+
+            // =========================================================
+            // 4. 取得目前 View 的底層集合
+            // =========================================================
+
+            if (view.SourceCollection is not System.Collections.IList sourceList)
+                return;
+
+            // =========================================================
+            // 5. 展開
+            // =========================================================
+
+            if (isExpanded)
+            {
+                foreach (var child in children)
+                {
+                    if (!sourceList.Contains(child))
                     {
-                        TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
-                        await RebootMainWindow();
-                        return;
+                        sourceList.Add(child);
                     }
-                    TxtStatus.Text = $"已收合群組【{parentRom.RomName}】。";
                 }
             }
+
+            // =========================================================
+            // 6. 收合
+            // =========================================================
+
+            else
+            {
+                foreach (var child in children)
+                {
+                    if (sourceList.Contains(child))
+                    {
+                        sourceList.Remove(child);
+                    }
+                }
+            }
+
+            // =========================================================
+            // 7. 更新目前 View
+            // =========================================================
+
+            view.Refresh();
+
+            // =========================================================
+            // 8. 保持 DataGrid 編輯狀態
+            // =========================================================
+
+            RomDataGrid.IsReadOnly =
+                !_isEditingMode;
         }
         private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
         {
