@@ -2876,7 +2876,7 @@ private void UpdatePlatformTreeView()
                     // 6. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
-
+                    BuildGroupIndex();
                     // 7. 立即寫入快取與重新整理介面
                     await SaveRomCacheToDiskAsync();
                     SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
@@ -2899,7 +2899,6 @@ private void UpdatePlatformTreeView()
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                     TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
-                    await RebootMainWindow();
                 }
                 else if (isArcade)
                 {
@@ -3108,6 +3107,7 @@ private void UpdatePlatformTreeView()
                     // 5. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
+                    BuildGroupIndex();
 
                     // 6. 寫入快取與介面瞬間重新整理
                     await SaveRomCacheToDiskAsync();
@@ -3131,7 +3131,6 @@ private void UpdatePlatformTreeView()
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
                                     $"- 未能找到檔案的遺漏清單已存至：dats/mame_lost.txt",
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
-                    await RebootMainWindow();
                 }
                 else
                 {
@@ -4913,10 +4912,10 @@ private void UpdatePlatformTreeView()
                 }
 
                 _allScannedRoms.Add(diag.GroupResult);
+                BuildGroupIndex();
 
                 await SaveRomCacheToDiskAsync();
-                //RefreshListKeepSearchMode();
-                await RebootMainWindow();
+                RefreshListKeepSearchMode();
 
                 TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
 
@@ -6293,6 +6292,8 @@ private void UpdatePlatformTreeView()
         }
         private void RefreshCurrentList()
         {
+            BuildGroupIndex();
+
             if (_isSearching)
             {
                 FilterRomList(
@@ -6302,8 +6303,7 @@ private void UpdatePlatformTreeView()
                 return;
             }
 
-            if (!HasAnyGroupExpanded())
-            {
+
                 // 🔒 這裡不再直接呼叫
                 // PlatformTreeView_SelectedItemChanged()
                 //
@@ -6312,7 +6312,7 @@ private void UpdatePlatformTreeView()
                 // true = 保留目前遊戲選取狀態，
                 //        不直接顯示平台預覽。
                 RefreshCurrentListCore(true);
-            }
+            
         }
         private GameRom? FindTargetRom(SelectionState state)
         {
