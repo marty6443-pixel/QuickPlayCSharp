@@ -2064,88 +2064,198 @@ private void UpdatePlatformTreeView()
             }
             if (e.Key == System.Windows.Input.Key.Delete)
             {
-                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+                if (e.OriginalSource is System.Windows.Controls.TextBox)
+                    return;
 
-                if (_isEditingMode)
-                {
-                    if (RomDataGrid.SelectedItems != null && RomDataGrid.SelectedItems.Count > 0)
-                    {
-                        e.Handled = true;
-
-                        var selectedRoms = new List<GameRom>();
-                        foreach (var item in RomDataGrid.SelectedItems)
-                        {
-                            if (item is GameRom rom) selectedRoms.Add(rom);
-                        }
-
-                        if (selectedRoms.Count == 0) return;
-
-                        string msg = selectedRoms.Count == 1
-                            ? $"確定要將遊戲【{selectedRoms[0].RomName}】自目前的顯示清單中移除嗎？"
-                            : $"確定要將選中的【{selectedRoms.Count}】款遊戲自目前的顯示清單中整批移除嗎？";
-
-                        MessageBoxResult result = MessageBox.Show(
-                            msg + "\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
-                            "移除多筆遊戲確認",
-                            MessageBoxButton.YesNo,
-                            MessageBoxImage.Question);
-
-                        if (result == MessageBoxResult.Yes)
-                        {
-                            try
-                            {
-                                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
-                                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
-
-                                string currentTag = "ALL_GAMES";
-                                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
-                                {
-                                    currentTag = selectedNode.Tag.ToString()!;
-                                }
-
-                                var targetPaths = new HashSet<string>(selectedRoms.Select(r => r.RomPath));
-                                _allScannedRoms.RemoveAll(rom => targetPaths.Contains(rom.RomPath));
-
-                                foreach (var rom in _allScannedRoms)
-                                {
-                                    if (rom.IsGroupParent)
-                                    {
-                                        var children = _allScannedRoms.Where(c => c.GroupId == rom.GroupId && c.IsGroupChild);
-                                        foreach (var child in children)
-                                        {
-                                            child.ParentGroupName = rom.RomName;
-                                            child.IsVisibleOnList = rom.IsGroupExpanded;
-                                        }
-                                    }
-                                }
-
-                                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-                                UpdatePlatformTreeView();
-
-                                var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-                                PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
-                                string successMsg = selectedRoms.Count == 1
-                                    ? $"❌ 【暫存修改】已將遊戲【{selectedRoms[0].RomName}】移出清單。"
-                                    : $"❌ 【暫存修改】已將【{selectedRoms.Count}】款遊戲整批移出清單。";
-
-                                TxtStatus.Text = $"{successMsg}您可以按「資料鎖定」儲存，或按「放棄修改」還原！";
-                            }
-                            catch (Exception ex)
-                            {
-                                MessageBox.Show($"移除遊戲時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        TxtStatus.Text = "⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。";
-                    }
-                }
-                else
+                if (!_isEditingMode)
                 {
                     e.Handled = true;
-                    TxtStatus.Text = "🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。";
+
+                    TxtStatus.Text =
+                        "🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。";
+
+                    return;
+                }
+
+                if (RomDataGrid.SelectedItems == null ||
+                    RomDataGrid.SelectedItems.Count == 0)
+                {
+                    e.Handled = true;
+
+                    TxtStatus.Text =
+                        "⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。";
+
+                    return;
+                }
+
+                e.Handled = true;
+
+                // =========================================================
+                // 1. 取得目前選取的遊戲
+                // =========================================================
+
+                var selectedRoms =
+                    RomDataGrid.SelectedItems
+                        .OfType<GameRom>()
+                        .ToList();
+
+                if (selectedRoms.Count == 0)
+                    return;
+
+
+                // =========================================================
+                // 2. 確認刪除
+                // =========================================================
+
+                string msg =
+                    selectedRoms.Count == 1
+                        ? $"確定要將遊戲【{selectedRoms[0].RomName}】自目前的顯示清單中移除嗎？"
+                        : $"確定要將選中的【{selectedRoms.Count}】款遊戲整批移除嗎？";
+
+                MessageBoxResult result =
+                    MessageBox.Show(
+                        msg +
+                        "\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
+                        "移除多筆遊戲確認",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question);
+
+                if (result != MessageBoxResult.Yes)
+                    return;
+
+
+                try
+                {
+                    // =====================================================
+                    // 3. 結束目前 DataGrid 編輯狀態
+                    // =====================================================
+
+                    RomDataGrid.CancelEdit(
+                        DataGridEditingUnit.Cell);
+
+                    RomDataGrid.CancelEdit(
+                        DataGridEditingUnit.Row);
+
+
+                    // =====================================================
+                    // 4. 建立要刪除的 RomPath 索引
+                    //
+                    // 使用 HashSet，避免大量資料時反覆搜尋。
+                    // =====================================================
+
+                    var targetPaths =
+                        new HashSet<string>(
+                            selectedRoms
+                                .Select(r => r.RomPath),
+                            StringComparer.OrdinalIgnoreCase);
+
+
+                    // =====================================================
+                    // 5. 從總清單移除
+                    // =====================================================
+
+                    _allScannedRoms.RemoveAll(
+                        rom => targetPaths.Contains(rom.RomPath));
+
+
+                    // =====================================================
+                    // 6. 群組資料已經改變
+                    //
+                    // 重新建立 _groupMap。
+                    // 這一步很重要，避免使用刪除前的舊索引。
+                    // =====================================================
+
+                    BuildGroupIndex();
+
+
+                    // =====================================================
+                    // 7. 同步剩餘的 Group Parent / Child 關係
+                    //
+                    // 不再使用：
+                    //
+                    // _allScannedRoms.Where(...)
+                    //
+                    // 避免 89,000+ 筆資料時產生 O(N²) 掃描。
+                    // =====================================================
+
+                    foreach (var parent in _allScannedRoms)
+                    {
+                        if (!parent.IsGroupParent ||
+                            string.IsNullOrEmpty(parent.GroupId))
+                        {
+                            continue;
+                        }
+
+                        string mapKey =
+                            $"{parent.Platform}_{parent.GroupId}";
+
+                        if (!_groupMap.TryGetValue(
+                                mapKey,
+                                out var children))
+                        {
+                            continue;
+                        }
+
+                        foreach (var child in children)
+                        {
+                            child.ParentGroupName =
+                                parent.RomName;
+
+                            child.IsVisibleOnList =
+                                parent.IsGroupExpanded;
+
+                            // 保持原本群組 Child 的 UI 狀態
+                            child.ForceShowChildIcon = true;
+                            child.DisplayMargin = "24,0,0,0";
+                        }
+                    }
+
+
+                    // =====================================================
+                    // 8. 保持總清單排序
+                    // =====================================================
+
+                    _allScannedRoms.Sort(
+                        (x, y) =>
+                            string.Compare(
+                                x.SortWeight,
+                                y.SortWeight,
+                                StringComparison.CurrentCulture));
+
+
+                    // =====================================================
+                    // 9. ⭐ 立即刷新目前 DataGrid
+                    //
+                    // 不再：
+                    //   - 手動呼叫 PlatformTreeView_SelectedItemChanged()
+                    //   - 手動 UpdatePlatformTreeView()
+                    //   - RebootMainWindow()
+                    //
+                    // 直接使用目前已驗證成功的刷新管線。
+                    // =====================================================
+
+                    RefreshListKeepSearchMode();
+
+
+                    // =====================================================
+                    // 10. 顯示狀態
+                    // =====================================================
+
+                    string successMsg =
+                        selectedRoms.Count == 1
+                            ? $"❌ 【暫存修改】已將遊戲【{selectedRoms[0].RomName}】移出清單。"
+                            : $"❌ 【暫存修改】已將【{selectedRoms.Count}】款遊戲整批移出清單。";
+
+                    TxtStatus.Text =
+                        $"{successMsg}您可以按「資料鎖定」儲存，或按「放棄修改」還原！";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"移除遊戲時發生錯誤：{ex.Message}",
+                        "錯誤",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
                 }
             }
             if (e.Key == System.Windows.Input.Key.Enter)
