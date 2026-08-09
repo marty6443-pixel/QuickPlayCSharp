@@ -83,7 +83,6 @@ namespace QuickPlayCSharp.UI
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
-        private bool isAliasOrTranslationChanged = false; // 🎯 專門用來追蹤「別名/譯名」是否有被修改
         private System.Windows.Threading.DispatcherTimer? _previewDebounceTimer;
         private GameRom? _pendingPreviewRom = null;
         private List<GameRom> _allFilteredGames = new List<GameRom>(); // 儲存目前過濾後的完整清單
@@ -3403,19 +3402,6 @@ private void UpdatePlatformTreeView()
                     editingRom.SortWeight = newName;
                 }
             }
-            else if (e.Column.Header?.ToString() == "別名/譯名" && e.Row.Item is GameRom editingRomAlias)
-            {
-                var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
-                                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
-
-                string typedNewAlias = activeTextBox?.Text ?? string.Empty;
-
-                // 檢查輸入的新譯名是否跟原本的 _editingCellOriginalValue 不同
-                if (!string.Equals(typedNewAlias, _editingCellOriginalValue, StringComparison.Ordinal))
-                {
-                    isAliasOrTranslationChanged = true;
-                }
-            }
 
             if (_isEditingMode) return;
 
@@ -3704,83 +3690,185 @@ private void UpdatePlatformTreeView()
         {
             if (!_isEditingMode)
             {
-                // --- 進入編輯模式 ---
-                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
-                _focusedRomPath = (RomDataGrid.SelectedItem as GameRom)?.RomPath;
+                // =====================================================
+                // 進入編輯模式
+                // =====================================================
 
-                // 非同步序列化備份，避免卡頓
+                RomDataGrid.CommitEdit(
+                    DataGridEditingUnit.Row,
+                    true);
+
+                _focusedRomPath =
+                    (RomDataGrid.SelectedItem as GameRom)?.RomPath;
+
+
+                // -----------------------------------------------------
+                // 非同步建立編輯前完整備份
+                // -----------------------------------------------------
+
                 await Task.Run(() =>
                 {
-                    var options = new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles };
-                    _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
+                    var options =
+                        new System.Text.Json.JsonSerializerOptions
+                        {
+                            ReferenceHandler =
+                                System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                        };
+
+                    _romsBackupJson =
+                        System.Text.Json.JsonSerializer.Serialize(
+                            _allScannedRoms,
+                            options);
                 });
+
 
                 RomDataGrid.IsReadOnly = false;
                 _isEditingMode = true;
 
                 BtnToggleEdit.Content = " 🔓 資料鎖定 ";
-                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 180, 0));
-                BtnCancelEdit.Visibility = Visibility.Visible;
 
+                BtnToggleEdit.Background =
+                    new System.Windows.Media.SolidColorBrush(
+                        System.Windows.Media.Color.FromRgb(
+                            255,
+                            180,
+                            0));
+
+                BtnCancelEdit.Visibility =
+                    Visibility.Visible;
+
+
+                // -----------------------------------------------------
                 // 隱藏其他 UI
-                ToggleEditModeUI(false);
-                PlatformTreeView.IsEnabled = false;
-                TxtStatus.Text = "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
+                // -----------------------------------------------------
 
-                //RefreshListKeepSearchMode();
+                ToggleEditModeUI(false);
+
+                PlatformTreeView.IsEnabled = false;
+
+                TxtStatus.Text =
+                    "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
             }
             else
             {
-                // --- 退出編輯模式 ---
-                RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                // =====================================================
+                // 退出編輯模式
+                // =====================================================
+
+                RomDataGrid.CommitEdit(
+                    DataGridEditingUnit.Cell,
+                    true);
+
+                RomDataGrid.CommitEdit(
+                    DataGridEditingUnit.Row,
+                    true);
+
                 RomDataGrid.IsReadOnly = true;
+
                 _isEditingMode = false;
 
-                BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
-                BtnCancelEdit.Visibility = Visibility.Collapsed;
 
+                BtnToggleEdit.Content =
+                    " 🔒 資料編輯 ";
+
+                BtnToggleEdit.Background =
+                    new System.Windows.Media.SolidColorBrush(
+                        System.Windows.Media.Color.FromRgb(
+                            224,
+                            224,
+                            224));
+
+                BtnCancelEdit.Visibility =
+                    Visibility.Collapsed;
+
+
+                // =====================================================
                 // 恢復 UI
+                // =====================================================
+
                 ToggleEditModeUI(true);
+
                 PlatformTreeView.IsEnabled = true;
 
-                TxtStatus.Text = "⏳ 正在同步群組關係並儲存快取...";
 
-                // 使用索引字典進行 O(N) 的關係重整 (這是優化重點)
+                TxtStatus.Text =
+                    "⏳ 正在同步群組關係並儲存快取...";
+
+
+                // =====================================================
+                // 使用索引字典進行 O(N) 的群組關係同步
+                // =====================================================
+
                 await Task.Run(() =>
                 {
                     foreach (var rom in _allScannedRoms)
                     {
-                        if (rom.IsGroupParent && _groupMap.TryGetValue(rom.GroupId ?? "", out var children))
+                        if (rom.IsGroupParent &&
+                            _groupMap.TryGetValue(
+                                rom.GroupId ?? "",
+                                out var children))
                         {
                             foreach (var child in children)
                             {
-                                child.ParentGroupName = rom.RomName;
-                                child.IsVisibleOnList = rom.IsGroupExpanded;
+                                child.ParentGroupName =
+                                    rom.RomName;
+
+                                child.IsVisibleOnList =
+                                    rom.IsGroupExpanded;
                             }
                         }
                     }
                 });
 
-                // 儲存至硬碟
-                SanitizeAndFixGroups(); // 🎯 新增這行：編輯結束立刻清洗
-                await SaveRomCacheToDiskAsync();
-                //ApplyDefaultSort();
 
-                if (isAliasOrTranslationChanged)
-                {
-                    await RebootMainWindow();
-                }
-                else
-                {
-                    // 強制刷新並對焦
-                    RefreshListKeepSearchMode();
-                }
-                TxtStatus.Text = "🔒 資料已重新鎖定，儲存完畢！";
+                // =====================================================
+                // 群組資料清洗
+                // =====================================================
+
+                SanitizeAndFixGroups();
+
+
+                // =====================================================
+                // 儲存至硬碟
+                // =====================================================
+
+                await SaveRomCacheToDiskAsync();
+
+
+                // =====================================================
+                // ⭐ 重新建立名稱相關衍生資料
+                //
+                // 確保：
+                //   - 一般遊戲
+                //   - Group Parent
+                //   - Group Child
+                //
+                // 的 SortWeight 全部正確。
+                // =====================================================
+
+                RebuildSortWeightsAfterNameChange();
+
+
+                // =====================================================
+                // ⭐ 群組索引重新同步
+                // =====================================================
+
+                BuildGroupIndex();
+
+
+                // =====================================================
+                // ⭐ 不再使用 RebootMainWindow()
+                //
+                // 名稱、譯名、群組、排序等全部直接刷新。
+                // =====================================================
+
+                RefreshListKeepSearchMode();
+
+
+                TxtStatus.Text =
+                    "🔒 資料已重新鎖定，儲存完畢！";
             }
-        }
-        // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
+        }        // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
         private void ToggleEditModeUI(bool isVisible)
         {
             var visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
