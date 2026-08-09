@@ -567,6 +567,38 @@ namespace QuickPlayCSharp.UI
                     {
                         _allFilteredGames = currentScope;
 
+                        // ⭐ F5 還原時，這裡才是圖片種類清單真正準備好的時機
+                        UpdateCardImageTypesDropdown(currentScope);
+
+                        // ⭐ ComboBox 建立完成後，再強制選回 last_selected_rom.txt 第 5 行
+                        if (!string.IsNullOrWhiteSpace(savedImageType) &&
+                            CmbCardImageType != null)
+                        {
+                            _isSyncingCardImageType = true;
+
+                            try
+                            {
+                                foreach (ComboBoxItem item in CmbCardImageType.Items)
+                                {
+                                    string itemText =
+                                        item.Content?.ToString()?.Trim() ?? string.Empty;
+
+                                    if (string.Equals(
+                                            itemText,
+                                            savedImageType.Trim(),
+                                            StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        CmbCardImageType.SelectedItem = item;
+                                        break;
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                _isSyncingCardImageType = false;
+                            }
+                        }
+
                         // 找出上次選中的遊戲在第幾頁，直接定位該頁！
                         GameRom? targetRom = currentScope.FirstOrDefault(r => r.RomPath == savedPath || (!string.IsNullOrEmpty(savedMameName) && r.MameName == savedMameName));
                         if (targetRom != null)
@@ -581,7 +613,7 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 載入正確頁面資料
-                        await LoadPagedGamesAsync(_allFilteredGames);
+                        await LoadPagedGamesAsync(_allFilteredGames, savedImageType);
 
                         // 點亮並滾動到該遊戲
                         if (targetRom != null && RomCardListBox != null)
@@ -601,7 +633,7 @@ namespace QuickPlayCSharp.UI
                             await Task.Delay(150);
                             await FocusAndScrollToRomSmart(savedMameName, savedPath);
                             // 🌟【關鍵修正】：在傳統模式對焦完成後，強制手動觸發一次右側預覽面板更新！
-                            UpdateRightPanelPreview();
+                            UpdateRightPanelPreview(savedImageType);
                         }
                         catch { }
                     }
@@ -7656,7 +7688,7 @@ private void UpdatePlatformTreeView()
         }
         // 🎯 核心：當右側遊戲選取改變，或者左側切換平台時觸發面板更新
         // 🎯 核心：動態切換右側面板（未選遊戲時顯現平台圖與說明；選中遊戲時切換為依照設定順序的圖檔分頁）
-        private void UpdateRightPanelPreview()
+        private void UpdateRightPanelPreview(string? imageTypeOverride = null)
         {
             if (_customPlatforms == null) return;
 
@@ -7855,7 +7887,15 @@ private void UpdatePlatformTreeView()
                 }
 
                 string selectedTabHeader = string.Empty;
-                if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab && currentSelectedTab.Header != null)
+
+                // ⭐ 如果呼叫端明確指定圖片種類，就優先使用指定值。
+                //    例如 F5 從 last_selected_rom.txt 還原 Screenshot。
+                if (!string.IsNullOrWhiteSpace(imageTypeOverride))
+                {
+                    selectedTabHeader = imageTypeOverride.Trim();
+                }
+                else if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab &&
+                         currentSelectedTab.Header != null)
                 {
                     selectedTabHeader = currentSelectedTab.Header.ToString() ?? string.Empty;
                 }
@@ -8535,6 +8575,9 @@ private void UpdatePlatformTreeView()
 
             try
             {
+                // ⭐ F5 / Reboot 前，先抓取目前 UI 真正狀態。
+                //    避免 last_selected_rom.txt 還保存著舊的模式 / 圖片種類。
+                CaptureCurrentLastSelectedState();
                 // 1. 精準抓取當前視窗的真實坐標與大小
                 double currentLeft = this.Left;
                 double currentTop = this.Top;
@@ -8615,6 +8658,131 @@ private void UpdatePlatformTreeView()
             {
                 MessageBox.Show($"重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+        private void CaptureCurrentLastSelectedState()
+        {
+            GameRom? selectedRom = null;
+
+            // =========================================================
+            // 1. 取得目前真正選中的遊戲
+            // =========================================================
+
+            if (_isModernCardView)
+            {
+                selectedRom = RomCardListBox?.SelectedItem as GameRom;
+            }
+            else
+            {
+                selectedRom = RomDataGrid?.SelectedItem as GameRom;
+            }
+
+            if (selectedRom == null ||
+                string.IsNullOrWhiteSpace(selectedRom.RomPath))
+            {
+                return;
+            }
+
+
+            // =========================================================
+            // 2. 取得目前平台 Tag
+            // =========================================================
+
+            string currentTag = "ALL_GAMES";
+
+            if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode &&
+                selectedNode.Tag != null)
+            {
+                currentTag = selectedNode.Tag.ToString()!;
+            }
+
+
+            // =========================================================
+            // 3. 取得 MameName
+            // =========================================================
+
+            string mameNameLine =
+                !string.IsNullOrEmpty(selectedRom.MameName)
+                    ? selectedRom.MameName
+                    : string.Empty;
+
+
+            // =========================================================
+            // 4. 取得目前模式
+            // =========================================================
+
+            string currentMode =
+                _isModernCardView
+                    ? "Modern"
+                    : "Traditional";
+
+
+            // =========================================================
+            // 5. ⭐ 取得真正目前使用中的圖片種類
+            // =========================================================
+
+            string currentImageType = "Title";
+
+            if (_isModernCardView)
+            {
+                // Modern：從 ComboBox 取得
+                if (CmbCardImageType?.SelectedItem is ComboBoxItem cardItem)
+                {
+                    string content =
+                        cardItem.Content?.ToString() ?? string.Empty;
+
+                    if (content.Contains("("))
+                    {
+                        int start = content.IndexOf('(') + 1;
+                        int end = content.IndexOf(')');
+
+                        if (end > start)
+                        {
+                            currentImageType =
+                                content.Substring(
+                                    start,
+                                    end - start).Trim();
+                        }
+                    }
+                    else if (!string.IsNullOrWhiteSpace(content))
+                    {
+                        currentImageType = content.Trim();
+                    }
+                }
+            }
+            else
+            {
+                // Traditional：從右側目前選中的 Tab 取得
+                if (GameImageTabControl?.SelectedItem is TabItem tab &&
+                    tab.Header != null)
+                {
+                    string header =
+                        tab.Header.ToString()?.Trim() ?? string.Empty;
+
+                    if (!string.IsNullOrWhiteSpace(header))
+                    {
+                        currentImageType = header;
+                    }
+                }
+            }
+
+
+            // =========================================================
+            // 6. 同步全域圖片狀態
+            // =========================================================
+
+            _lastSelectedImageType = currentImageType;
+
+
+            // =========================================================
+            // 7. ⭐ 建立最新的 last_selected_rom 狀態
+            // =========================================================
+
+            _pendingLastSelectedContent =
+                $"{selectedRom.RomPath}\n" +
+                $"{currentTag}\n" +
+                $"{mameNameLine}\n" +
+                $"{currentMode}\n" +
+                $"{currentImageType}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
