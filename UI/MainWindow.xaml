@@ -267,6 +267,9 @@
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲別名/譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
+                                    <!-- ⭐ 編輯模式專用刪除 -->
+                                    <Separator x:Name="MenuSeparatorDelete" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuDeleteGame" Header="❌ 刪除" Click="MenuDeleteGame_Click" Visibility="Collapsed"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
 
