@@ -92,8 +92,8 @@ namespace QuickPlayCSharp.UI
         private GameRom? _selectedGame = null;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
-        // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
-        private bool _isRebuildingPlatformTreeView = false;
+        private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
+        private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
         private sealed class SelectionState
         {
             public string? RomPath { get; init; }
@@ -8791,55 +8791,120 @@ private void UpdatePlatformTreeView()
         /// </summary>
         private async void SwitchToModernCardView(string targetImageType = "")
         {
-            // 1. 設定全域狀態為現代卡片模式
+            //=========================================================
+            // 1. 設定全域狀態
+            //=========================================================
             _isModernCardView = true;
 
-            // 🎯 切換到【現代模式】
             BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
             ModernModeOptionsPanel.Visibility = Visibility.Visible;
 
             TraditionalModePanel.Visibility = Visibility.Collapsed;
-            RomCardListBox.Visibility = Visibility.Visible;
 
-            // 🌟 將傳統模式的分頁種類同步對應到現代模式的下拉選單
-            if (!string.IsNullOrEmpty(targetImageType) && CmbCardImageType != null)
+            // ⭐ 先不要顯示卡片。
+            //    因為這裡可能還留著上一次卡片模式的舊圖片。
+            RomCardListBox.Visibility = Visibility.Collapsed;
+
+
+            //=========================================================
+            // 2. 同步圖片種類
+            //=========================================================
+            if (!string.IsNullOrEmpty(targetImageType) &&
+                CmbCardImageType != null)
             {
-                foreach (ComboBoxItem item in CmbCardImageType.Items)
+                _isSyncingCardImageType = true;
+
+                try
                 {
-                    string itemText = item.Content?.ToString() ?? string.Empty;
-                    if (itemText.Contains(targetImageType, StringComparison.OrdinalIgnoreCase))
+                    foreach (ComboBoxItem item in CmbCardImageType.Items)
                     {
-                        CmbCardImageType.SelectedItem = item;
-                        break;
+                        string itemText =
+                            item.Content?.ToString() ?? string.Empty;
+
+                        if (itemText.Contains(
+                                targetImageType,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            CmbCardImageType.SelectedItem = item;
+                            break;
+                        }
                     }
+                }
+                finally
+                {
+                    _isSyncingCardImageType = false;
                 }
             }
 
-            // 🛡️【關鍵防護罩】：只有在「非開機還原狀態」下，才去取得當前視野清單、計算頁數並載入分頁！
-            // 這樣開機時就不會搶先載入錯誤的預設資料，而是安靜等待後續的 TreeView 還原事件觸發正確載入。
+
+            //=========================================================
+            // 3. 載入目前卡片資料
+            //=========================================================
             if (!_isRestoringState)
             {
                 var currentFilteredList = GetCurrentFilteredGames();
-                _allFilteredGames = currentFilteredList ?? new List<GameRom>();
 
-                if (_selectedGame != null && _allFilteredGames.Contains(_selectedGame))
+                _allFilteredGames =
+                    currentFilteredList ?? new List<GameRom>();
+
+
+                //=====================================================
+                // 4. 計算目前頁碼
+                //=====================================================
+                if (_selectedGame != null &&
+                    _allFilteredGames.Contains(_selectedGame))
                 {
-                    int index = _allFilteredGames.IndexOf(_selectedGame);
-                    _currentPage = (index / _pageSize) + 1;
+                    int index =
+                        _allFilteredGames.IndexOf(_selectedGame);
+
+                    _currentPage =
+                        (index / _pageSize) + 1;
                 }
                 else
                 {
                     _currentPage = 1;
                 }
 
-                await LoadPagedGamesAsync(_allFilteredGames);
 
+                //=====================================================
+                // 5. ⭐ 重要：
+                //    在載入 Front / ScreenShot / Marquee...
+                //    之前，先清掉上一個卡片模式留下的圖片
+                //=====================================================
+                const string defaultNoPhoto =
+                    "pack://application:,,,/UI/images/No_Photo_Available.png";
+
+                foreach (var game in _allFilteredGames)
+                {
+                    game.CoverImagePath = defaultNoPhoto;
+                }
+
+
+                //=====================================================
+                // 6. ⭐ 明確指定這次要載入的圖片種類
+                //
+                //    不再讓 LoadPagedGamesAsync 自己猜 ComboBox
+                //=====================================================
+                await LoadPagedGamesAsync(
+                    _allFilteredGames,
+                    targetImageType);
+
+
+                //=====================================================
+                // 7. 恢復遊戲選取
+                //=====================================================
                 if (_selectedGame != null)
                 {
                     RomCardListBox.SelectedItem = _selectedGame;
                     RomCardListBox.ScrollIntoView(_selectedGame);
                 }
             }
+
+
+            //=========================================================
+            // 8. ⭐ 所有圖片都準備完成後，才顯示卡片
+            //=========================================================
+            RomCardListBox.Visibility = Visibility.Visible;
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
@@ -8881,6 +8946,12 @@ private void UpdatePlatformTreeView()
         }
         private async void CmbCardImageType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // 🔒 程式自己同步圖片種類時，不要重複啟動圖片載入。
+            if (_isSyncingCardImageType)
+                return;
+
+            if (!_isModernCardView)
+                return;
             // 1. 當切換圖片種類時，把目前畫面上所有遊戲的封面路徑清空（或還原為預設圖）
             if (RomCardListBox?.ItemsSource is System.Collections.IEnumerable items)
             {
@@ -9544,7 +9615,7 @@ private void UpdatePlatformTreeView()
 
             return _allScannedRoms;
         }
-        private async Task LoadPagedGamesAsync(List<GameRom> sourceGames)
+        private async Task LoadPagedGamesAsync(List<GameRom> sourceGames, string? imageTypeOverride = null)
         {
             _allFilteredGames = sourceGames ?? new List<GameRom>();
             _totalPages = Math.Max(1, (int)Math.Ceiling((double)_allFilteredGames.Count / _pageSize));
@@ -9564,7 +9635,13 @@ private void UpdatePlatformTreeView()
 
             // 1. 取得目前下拉選單（CmbCardImageType）所選取的圖片種類標頭
             string selectedImageType = "title";
-            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            // ⭐ 如果呼叫端明確指定圖片種類，優先使用指定值。
+            //    切換模式時就不再依賴 ComboBox 當下的 UI 狀態。
+            if (!string.IsNullOrWhiteSpace(imageTypeOverride))
+            {
+                selectedImageType = imageTypeOverride.Trim();
+            }
+            else if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
             {
                 string contentStr = selectedComboItem.Content?.ToString() ?? string.Empty;
                 if (contentStr.Contains("("))
