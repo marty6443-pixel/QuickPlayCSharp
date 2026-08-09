@@ -8413,121 +8413,258 @@ private void UpdatePlatformTreeView()
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
-            // 🎯【智慧防呆修正】：不論目前選了幾款，我們從選中的清單中挑出真正符合條件（語言不一致）的那一款
-            string targetNameLang = _cachedGameAISettings?.TargetLanguage ?? "English";
+            // =========================================================
+            // 1. 找出要搜尋譯名的遊戲
+            // =========================================================
 
-            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            string targetNameLang =
+                _cachedGameAISettings?.TargetLanguage ?? "English";
+
+            var selectedItems =
+                RomDataGrid.SelectedItems
+                    .Cast<GameRom>()
+                    .ToList();
+
             GameRom? selectedRom = null;
 
             if (selectedItems.Count > 0)
             {
-                // 優先從多選清單中找尋符合條件的第一款
+                // 優先從多選清單中找出語言不符合目標語言的遊戲
                 selectedRom = selectedItems.FirstOrDefault(rom =>
                     !string.IsNullOrWhiteSpace(rom.Language) &&
-                    !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
-                );
+                    !string.Equals(
+                        rom.Language,
+                        targetNameLang,
+                        StringComparison.OrdinalIgnoreCase));
             }
 
-            // 如果多選裡面剛好沒有，才退回抓當前單一 SelectedItem
-            if (selectedRom == null && RomDataGrid.SelectedItem is GameRom currentSingle)
+            // 如果多選中沒有符合條件的，
+            // 再退回目前單一 SelectedItem
+            if (selectedRom == null &&
+                RomDataGrid.SelectedItem is GameRom currentSingle)
             {
                 selectedRom = currentSingle;
             }
 
-            if (selectedRom == null) return;
+            if (selectedRom == null)
+                return;
 
-            // 1. 檢查全域 AI 設定是否存在
+
+            // =========================================================
+            // 2. 檢查 AI 設定
+            // =========================================================
+
             if (_cachedGameAISettings == null)
             {
-                MessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先至上方選單進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(
+                    "尚未設定 AI 服務與遊戲名稱管理，請先至上方選單進行設定！",
+                    "提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
                 return;
             }
 
-            // 2. 取得遊戲本身的語言與目標語言設定
-            string gameLanguage = selectedRom.Language ?? string.Empty;
 
-            // 3. 檢查語言是否一致
-            if (string.Equals(gameLanguage, targetNameLang, StringComparison.OrdinalIgnoreCase))
+            // =========================================================
+            // 3. 取得遊戲語言
+            // =========================================================
+
+            string gameLanguage =
+                selectedRom.Language ?? string.Empty;
+
+
+            // =========================================================
+            // 4. 語言已經相同，不需要搜尋
+            // =========================================================
+
+            if (string.Equals(
+                    gameLanguage,
+                    targetNameLang,
+                    StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show($"此遊戲的語言本身就是 【{targetNameLang}】，與您設定的目標顯示語言一致，不需要搜尋別名/譯名！",
-                                "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(
+                    $"此遊戲的語言本身就是 【{targetNameLang}】，" +
+                    "與您設定的目標顯示語言一致，不需要搜尋別名/譯名！",
+                    "提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
                 return;
             }
 
-            // 💡 確保無論是否交換過，都能精準抓到「真正的原始遊戲名稱」來查詢
-            string originalName = selectedRom.IsNameExchanged ? selectedRom.AlternativeName : selectedRom.RomName;
-            // 🌟 取得遊戲平台，若沒有則用預設字串
-            string platformName = !string.IsNullOrEmpty(selectedRom.Platform) ? selectedRom.Platform : "未知平台";
 
-            TxtStatus.Text = $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名/別名...";
+            // =========================================================
+            // 5. 取得真正的原始遊戲名稱
+            // =========================================================
 
-            // 4. 💡 組合 Prompt：把「平台 (Platform)」納入提示詞中，讓 AI 搜尋更精準
-            string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
-            // 5. 呼叫 AI 服務取得結果
-            string aiResultName = await CallAIServiceAsync(prompt);
+            string originalName =
+                selectedRom.IsNameExchanged
+                    ? selectedRom.AlternativeName
+                    : selectedRom.RomName;
 
-            // 🛡️ 過濾多餘換行
+
+            // =========================================================
+            // 6. 取得平台
+            // =========================================================
+
+            string platformName =
+                !string.IsNullOrEmpty(selectedRom.Platform)
+                    ? selectedRom.Platform
+                    : "未知平台";
+
+
+            TxtStatus.Text =
+                $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 " +
+                $"搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名/別名...";
+
+
+            // =========================================================
+            // 7. 建立 AI Prompt
+            // =========================================================
+
+            string prompt =
+                $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」" +
+                $"（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名" +
+                "或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+
+
+            // =========================================================
+            // 8. 呼叫 AI
+            // =========================================================
+
+            string aiResultName =
+                await CallAIServiceAsync(prompt);
+
+
+            // =========================================================
+            // 9. 清理 AI 回傳內容
+            // =========================================================
+
             if (!string.IsNullOrEmpty(aiResultName))
             {
-                var lines = aiResultName.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                var lines =
+                    aiResultName.Split(
+                        new[] { '\r', '\n' },
+                        StringSplitOptions.RemoveEmptyEntries);
+
                 if (lines.Length > 0)
                 {
-                    aiResultName = lines[lines.Length - 1].Trim();
+                    aiResultName =
+                        lines[lines.Length - 1].Trim();
                 }
             }
 
+
             if (string.IsNullOrWhiteSpace(aiResultName))
             {
-                TxtStatus.Text = "❌ AI 搜尋失敗或未傳回有效結果。";
+                TxtStatus.Text =
+                    "❌ AI 搜尋失敗或未傳回有效結果。";
+
                 return;
             }
-            // 6. 根據設定決定命名行為與交換狀態
+
+
+            // =========================================================
+            // 10. 根據設定決定名稱是否交換
+            // =========================================================
+
             if (_cachedGameAISettings.RenameAction == "ChangeToLangName")
             {
-                // 💡 倒過來賦值：讓 AI 查到的新譯名進入主欄位 RomName，原名進入備用欄位 AlternativeName
-                selectedRom.RomName = aiResultName;
-                selectedRom.AlternativeName = originalName;
-                selectedRom.IsNameExchanged = true;
+                // AI 譯名 → RomName
+                // 原始名稱 → AlternativeName
+
+                selectedRom.RomName =
+                    aiResultName;
+
+                selectedRom.AlternativeName =
+                    originalName;
+
+                selectedRom.IsNameExchanged =
+                    true;
             }
             else
             {
-                // 不交換時：主欄位維持原名，備用欄位放 AI 譯名
-                selectedRom.RomName = originalName;
-                selectedRom.AlternativeName = aiResultName;
-                selectedRom.IsNameExchanged = false;
+                // 原始名稱 → RomName
+                // AI 譯名 → AlternativeName
+
+                selectedRom.RomName =
+                    originalName;
+
+                selectedRom.AlternativeName =
+                    aiResultName;
+
+                selectedRom.IsNameExchanged =
+                    false;
             }
 
-            // 💡 同步更新總清單 `_allScannedRoms` 裡面的對應項目
-            var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == selectedRom.RomPath);
+
+            // =========================================================
+            // 11. 同步更新 _allScannedRoms
+            // =========================================================
+
+            var targetInAll =
+                _allScannedRoms.FirstOrDefault(
+                    r => r.RomPath == selectedRom.RomPath);
+
             if (targetInAll != null)
             {
-                targetInAll.RomName = selectedRom.RomName;
-                targetInAll.AlternativeName = selectedRom.AlternativeName;
-                targetInAll.IsNameExchanged = selectedRom.IsNameExchanged;
+                targetInAll.RomName =
+                    selectedRom.RomName;
+
+                targetInAll.AlternativeName =
+                    selectedRom.AlternativeName;
+
+                targetInAll.IsNameExchanged =
+                    selectedRom.IsNameExchanged;
             }
-            // 7. 寫回硬碟快取並重刷畫面
+
+
+            // =========================================================
+            // 12. 儲存硬碟快取
+            // =========================================================
+
             await SaveRomCacheToDiskAsync();
-            // ==========================================
-            // 🔍【DEBUG 狀態彈出檢查】
-            // ==========================================
-            /*string debugMsg = $"[SelectedRom 狀態]\n" +
-                              $"RomName: {selectedRom.RomName}\n" +
-                              $"AlternativeName: {selectedRom.AlternativeName}\n" +
-                              $"IsNameExchanged: {selectedRom.IsNameExchanged}\n\n" +
-                              $"[_allScannedRoms 內的對應項目狀態]\n" +
-                              (targetInAll != null ?
-                                  $"RomName: {targetInAll.RomName}\n" +
-                                  $"AlternativeName: {targetInAll.AlternativeName}\n" +
-                                  $"IsNameExchanged: {targetInAll.IsNameExchanged}" :
-                                  "❌ 找不到對應項目！");
 
-            MessageBox.Show(debugMsg, "重新整理前的狀態診斷", MessageBoxButton.OK, MessageBoxImage.Information);*/
-            // ==========================================
 
-            //RefreshListKeepSearchMode();
-            await RebootMainWindow();
+            // =========================================================
+            // 13. ⭐ 關鍵修正
+            //
+            // 名稱已經改變，因此重新建立 SortWeight。
+            //
+            // 特別是：
+            //   - 一般遊戲
+            //   - Group Parent
+            //   - Group Child
+            //
+            // 都必須重新計算。
+            // =========================================================
 
-            TxtStatus.Text = $"✅ 成功取得遊戲譯名【{aiResultName}】並同步更新！";
+            RebuildSortWeightsAfterNameChange();
+
+
+            // =========================================================
+            // 14. 保持群組索引同步
+            // =========================================================
+
+            BuildGroupIndex();
+
+
+            // =========================================================
+            // 15. ⭐ 不再 RebootMainWindow()
+            //
+            // 使用目前已經測試成功的即時刷新流程。
+            // =========================================================
+
+            RefreshListKeepSearchMode();
+
+
+            // =========================================================
+            // 16. 完成
+            // =========================================================
+
+            TxtStatus.Text =
+                $"✅ 成功取得遊戲譯名【{aiResultName}】並同步更新！";
         }
         private void LoadCachedGameAISettings()
         {
