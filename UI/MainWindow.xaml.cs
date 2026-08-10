@@ -11201,6 +11201,12 @@ private void UpdatePlatformTreeView()
                         bitmap.BeginInit();
                         bitmap.StreamSource = new MemoryStream(bytes);
                         bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        // ⭐ 避免部分 JPG 的 ICC Color Profile
+                        //    造成 WPF BitmapImage.EndInit() 發生
+                        //    System.ArgumentException
+                        bitmap.CreateOptions =
+                            System.Windows.Media.Imaging
+                                .BitmapCreateOptions.IgnoreColorProfile;
                         bitmap.EndInit();
                         bitmap.Freeze(); // 關鍵：凍結物件以確保跨執行緒高效能渲染
                         game.CoverImagePath = bitmap;
