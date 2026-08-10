@@ -4277,6 +4277,10 @@ private void UpdatePlatformTreeView()
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
+                                           // 🎯 Modern → Traditional 切換期間，
+                                           // RefreshListKeepSearchMode() 可能讓 DataGrid 暫時選到第一筆。
+                                           // 此時絕對不能覆寫真正要恢復的 _selectedGame。
+            if (_isSwitchingViewMode) return;
             if (_isModernCardView) return; // 現代模式下隔離傳統 DataGrid
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
@@ -10223,114 +10227,321 @@ private void UpdatePlatformTreeView()
             }
         }
         private bool _isModernCardView = false; // 預設為傳統模式
+                                                
+        private bool _isSwitchingViewMode = false; // 🎯 Modern ↔ Traditional 模式切換期間，禁止 DataGrid SelectionChanged 改寫 _selectedGame
 
         private async void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
         {
-            // 1. 在切換模式前，先記錄目前選中的遊戲
+            // =========================================================
+            // 1. 切換模式前，先記錄目前選中的遊戲
+            // =========================================================
+
             if (_isModernCardView)
             {
-                if (RomCardListBox.SelectedItem is GameRom g) _selectedGame = g;
+                if (RomCardListBox.SelectedItem is GameRom g)
+                {
+                    _selectedGame = g;
+                }
             }
             else
             {
-                if (RomDataGrid.SelectedItem is GameRom g) _selectedGame = g;
+                if (RomDataGrid.SelectedItem is GameRom g)
+                {
+                    _selectedGame = g;
+                }
             }
 
-            // 🎯 【同步 A】：記錄從傳統模式切到現代模式前，右側分頁選中的名稱 (例如 ScreenShot)
-            string currentTraditionalTabHeader = string.Empty;
-            if (!_isModernCardView && GameImageTabControl?.SelectedItem is TabItem tradTab && tradTab.Header != null)
+
+            // =========================================================
+            // 2. 保存 Traditional 右側圖片種類
+            // =========================================================
+
+            string currentTraditionalTabHeader =
+                string.Empty;
+
+            if (!_isModernCardView &&
+                GameImageTabControl?.SelectedItem is TabItem tradTab &&
+                tradTab.Header != null)
             {
-                currentTraditionalTabHeader = tradTab.Header.ToString() ?? string.Empty;
+                currentTraditionalTabHeader =
+                    tradTab.Header.ToString() ?? string.Empty;
             }
 
-            // 🎯 【同步 B】：記錄從現代模式切回傳統模式前，卡片下拉選單選中的種類
-            string currentCardImageType = string.Empty;
-            if (_isModernCardView && CmbCardImageType?.SelectedItem is ComboBoxItem cardComboItem)
+
+            // =========================================================
+            // 3. 保存 Modern 卡片圖片種類
+            // =========================================================
+
+            string currentCardImageType =
+                string.Empty;
+
+            if (_isModernCardView &&
+                CmbCardImageType?.SelectedItem is ComboBoxItem cardComboItem)
             {
-                string contentStr = cardComboItem.Content?.ToString() ?? string.Empty;
+                string contentStr =
+                    cardComboItem.Content?.ToString()
+                    ?? string.Empty;
+
                 if (contentStr.Contains("("))
                 {
-                    int startIdx = contentStr.IndexOf('(') + 1;
-                    int endIdx = contentStr.IndexOf(')');
-                    if (endIdx > startIdx) currentCardImageType = contentStr.Substring(startIdx, endIdx - startIdx).Trim();
+                    int startIdx =
+                        contentStr.IndexOf('(') + 1;
+
+                    int endIdx =
+                        contentStr.IndexOf(')');
+
+                    if (endIdx > startIdx)
+                    {
+                        currentCardImageType =
+                            contentStr.Substring(
+                                startIdx,
+                                endIdx - startIdx)
+                            .Trim();
+                    }
                 }
                 else
                 {
-                    currentCardImageType = contentStr.Trim();
+                    currentCardImageType =
+                        contentStr.Trim();
                 }
             }
 
-            _isModernCardView = !_isModernCardView;
+
+            // =========================================================
+            // 4. 保存「真正的目標遊戲」
+            //
+            // ⭐ 這個區域變數非常重要。
+            // 後面即使 DataGrid 暫時變成第一筆，
+            // 我們都只認這個 targetGame。
+            // =========================================================
+
+            GameRom? targetGame =
+                _selectedGame;
+
+
+            // =========================================================
+            // 5. 切換模式
+            // =========================================================
+
+            _isModernCardView =
+                !_isModernCardView;
+
+
+            // =========================================================
+            // 6. Traditional → Modern
+            // =========================================================
 
             if (_isModernCardView)
             {
-                SwitchToModernCardView(currentTraditionalTabHeader);
-                _lastSelectedImageType = currentTraditionalTabHeader;
+                SwitchToModernCardView(
+                    currentTraditionalTabHeader);
+
+                _lastSelectedImageType =
+                    currentTraditionalTabHeader;
+
+                return;
             }
-            else
+
+
+            // =========================================================
+            // 7. Modern → Traditional
+            // =========================================================
+
+            BtnToggleViewMode.Content =
+                "🔄 切換為：現代模式 (卡片網格)";
+
+            ModernModeOptionsPanel.Visibility =
+                Visibility.Collapsed;
+
+            RomCardListBox.Visibility =
+                Visibility.Collapsed;
+
+            TraditionalModePanel.Visibility =
+                Visibility.Visible;
+
+
+            // =========================================================
+            // ⭐⭐⭐ 關鍵修正
+            //
+            // 不再呼叫 RefreshListKeepSearchMode()
+            //
+            // 因為它只是啟動 80ms Timer，
+            // 呼叫端根本不知道真正刷新什麼時候完成。
+            //
+            // 這裡直接執行真正的刷新核心。
+            // =========================================================
+
+            _isSwitchingViewMode = true;
+
+            try
             {
-                // 🎯 1. 瞬間隱藏卡片並顯示傳統面板，給使用者極速的回饋
-                BtnToggleViewMode.Content = "🔄 切換為：現代模式 (卡片網格)";
-                ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
+                // -----------------------------------------------------
+                // 8. 直接刷新
+                // -----------------------------------------------------
 
-                RomCardListBox.Visibility = Visibility.Collapsed;
-                TraditionalModePanel.Visibility = Visibility.Visible;
+                ExecuteActualRefresh();
 
-                // 🌟 2. 將繁重的資料過濾與整理放到背景執行緒，徹底釋放主執行緒與滑鼠點擊
-                await Task.Run(() =>
+
+                // -----------------------------------------------------
+                // 9. 等待 ExecuteActualRefresh 裡面
+                //    DispatcherPriority.Loaded 的 RestoreSelection
+                //    完成。
+                //
+                //    注意：
+                //    這裡不能只 Task.Delay。
+                //    要真正等待 Dispatcher queue。
+                // -----------------------------------------------------
+
+                await Dispatcher.InvokeAsync(
+                    () => { },
+                    System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+
+                // -----------------------------------------------------
+                // 10. 再確認一次真正目標遊戲
+                // -----------------------------------------------------
+
+                if (targetGame != null)
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    // -------------------------------------------------
+                    // 用 RomPath 找目前 DataGrid 中真正的物件
+                    //
+                    // 不直接假設 targetGame 一定是 ItemsSource
+                    // 中的同一個 instance。
+                    // -------------------------------------------------
+
+                    GameRom? gridTarget = null;
+
+                    // =========================================================
+                    // ⭐ Child / Parent 定位鐵律
+                    //
+                    // MameName 第一順位
+                    // RomPath 第二順位
+                    //
+                    // 絕對不能反過來！
+                    //
+                    // 因為 MAME Merge 模式下：
+                    // Parent / Child 可能共用同一個 RomPath。
+                    // =========================================================
+
+                    if (!string.IsNullOrEmpty(targetGame.MameName))
                     {
-                        RefreshListKeepSearchMode();
-                    });
-                });
+                        gridTarget =
+                            RomDataGrid.Items
+                                .OfType<GameRom>()
+                                .FirstOrDefault(r =>
+                                    !string.IsNullOrEmpty(r.MameName) &&
+                                    string.Equals(
+                                        r.MameName,
+                                        targetGame.MameName,
+                                        StringComparison.OrdinalIgnoreCase));
+                    }
 
-                // 3. 確保清單渲染完成後，再安全地進行選中與滾動定位
-                if (_selectedGame != null)
-                {
-                    await Application.Current.Dispatcher.InvokeAsync(() =>
+
+                    // =========================================================
+                    // ⭐ MameName 找不到才允許使用 RomPath
+                    // =========================================================
+
+                    if (gridTarget == null &&
+                        !string.IsNullOrEmpty(targetGame.RomPath))
                     {
-                        if (RomDataGrid.ItemsSource is System.Collections.IEnumerable)
-                        {
-                            RomDataGrid.SelectedItem = _selectedGame;
-                            RomDataGrid.ScrollIntoView(_selectedGame);
+                        gridTarget =
+                            RomDataGrid.Items
+                                .OfType<GameRom>()
+                                .FirstOrDefault(r =>
+                                    !string.IsNullOrEmpty(r.RomPath) &&
+                                    string.Equals(
+                                        r.RomPath,
+                                        targetGame.RomPath,
+                                        StringComparison.OrdinalIgnoreCase));
+                    }
 
-                            // 🌟 4. 在傳統模式預覽與分頁建立完成後，將卡片模式的種類同步過去
-                            if (!string.IsNullOrEmpty(currentCardImageType) && GameImageTabControl != null)
-                            {
-                                var targetTab = GameImageTabControl.Items
-                                    .Cast<TabItem?>()
-                                    .FirstOrDefault(t => t != null && string.Equals(t.Header?.ToString(), currentCardImageType, StringComparison.OrdinalIgnoreCase));
 
-                                if (targetTab != null)
-                                {
-                                    GameImageTabControl.SelectedItem = targetTab;
-                                }
-                                else
-                                {
-                                    // 若對不上則預設 Title，若沒有 Title 則選第一個
-                                    var titleTab = GameImageTabControl.Items
-                                        .Cast<TabItem?>()
-                                        .FirstOrDefault(t => t != null && string.Equals(t.Header?.ToString(), "Title", StringComparison.OrdinalIgnoreCase));
+                    // -------------------------------------------------
+                    // 精準恢復
+                    // -------------------------------------------------
 
-                                    if (titleTab != null)
-                                    {
-                                        GameImageTabControl.SelectedItem = titleTab;
-                                    }
-                                    else if (GameImageTabControl.Items.Count > 0)
-                                    {
-                                        GameImageTabControl.SelectedIndex = 0;
-                                    }
-                                }
-                            }
-                        }
-                    }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    if (gridTarget != null)
+                    {
+                        _selectedGame =
+                            gridTarget;
+
+                        RomDataGrid.SelectedItem =
+                            gridTarget;
+
+                        RomDataGrid.ScrollIntoView(
+                            gridTarget);
+                    }
                 }
+
+
+                // =====================================================
+                // 11. 恢復圖片種類
+                // =====================================================
+
+                if (!string.IsNullOrEmpty(
+                        currentCardImageType) &&
+                    GameImageTabControl != null)
+                {
+                    var targetTab =
+                        GameImageTabControl.Items
+                            .Cast<TabItem>()
+                            .FirstOrDefault(t =>
+                                string.Equals(
+                                    t.Header?.ToString(),
+                                    currentCardImageType,
+                                    StringComparison.OrdinalIgnoreCase));
+
+
+                    if (targetTab != null)
+                    {
+                        GameImageTabControl.SelectedItem =
+                            targetTab;
+                    }
+                    else
+                    {
+                        var titleTab =
+                            GameImageTabControl.Items
+                                .Cast<TabItem>()
+                                .FirstOrDefault(t =>
+                                    string.Equals(
+                                        t.Header?.ToString(),
+                                        "Title",
+                                        StringComparison.OrdinalIgnoreCase));
+
+                        if (titleTab != null)
+                        {
+                            GameImageTabControl.SelectedItem =
+                                titleTab;
+                        }
+                        else if (
+                            GameImageTabControl.Items.Count > 0)
+                        {
+                            GameImageTabControl.SelectedIndex =
+                                0;
+                        }
+                    }
+                }
+
+
+                // =====================================================
+                // 12. 最後更新右側 Preview
+                // =====================================================
+
+                UpdateRightPanelPreview();
             }
-        }
-        /// <summary>
-        /// 🌟 獨立的切換至現代卡片模式核心函式，供按鈕點擊與開機狀態還原共用
-        /// </summary>
+            finally
+            {
+                // =====================================================
+                // ⭐ 所有恢復工作都完成後才解除鎖定
+                // =====================================================
+
+                _isSwitchingViewMode =
+                    false;
+            }
+        }        /// <summary>
+                 /// 🌟 獨立的切換至現代卡片模式核心函式，供按鈕點擊與開機狀態還原共用
+                 /// </summary>
         private async void SwitchToModernCardView(string targetImageType = "")
         {
             //=========================================================
