@@ -1315,8 +1315,8 @@ private void UpdatePlatformTreeView()
         // ====================================================================
         _isRebuildingPlatformTreeView = false;
 
-        Debug.WriteLine(
-            "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
+        //Debug.WriteLine(
+         //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
     }
 }        
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
@@ -1525,47 +1525,285 @@ private void UpdatePlatformTreeView()
         }
         private bool RestoreTreeViewSelectionByTag(ItemCollection items, string targetTag)
         {
-            foreach (TreeViewItem item in items)
+            if (items == null ||
+                string.IsNullOrWhiteSpace(targetTag))
             {
-                if (item.Tag?.ToString() == targetTag)
-                {
-                    item.IsSelected = true;
-                    item.Focus();
-                    return true;
-                }
-                if (item.Items.Count > 0)
-                {
-                    if (RestoreTreeViewSelectionByTag(item.Items, targetTag)) return true;
-                }
+                return false;
             }
-            return false;
+
+
+            // =========================================================
+            // 遞迴搜尋 TreeView
+            //
+            // ⭐ 重要：
+            // 即使父 TreeViewItem 目前 IsExpanded = false，
+            // Items 裡面的子節點仍然可能已經存在。
+            //
+            // 所以搜尋時「不要因為父節點收合就停止」。
+            //
+            // 找到目標後，再把從根節點到目標的父節點展開。
+            // =========================================================
+
+            bool SearchItems(
+                ItemCollection currentItems,
+                List<TreeViewItem> ancestors)
+            {
+                foreach (TreeViewItem item in currentItems)
+                {
+                    string itemTag =
+                        item.Tag?.ToString() ?? string.Empty;
+
+
+                    // =====================================================
+                    // 1. 找到目標
+                    // =====================================================
+
+                    if (string.Equals(
+                            itemTag,
+                            targetTag,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        // -------------------------------------------------
+                        // 找到目標之前經過的所有父節點
+                        // -------------------------------------------------
+
+                        foreach (TreeViewItem parent in ancestors)
+                        {
+                            parent.IsExpanded = true;
+                        }
+
+
+                        // -------------------------------------------------
+                        // 目標本身不需要展開
+                        // 只需要選取
+                        // -------------------------------------------------
+
+                        item.IsSelected = true;
+
+                        item.Focus();
+
+                        return true;
+                    }
+
+
+                    // =====================================================
+                    // 2. 繼續搜尋子節點
+                    //
+                    // ⭐ 注意：
+                    // 這裡故意「不管 item.IsExpanded」
+                    //
+                    // 因為我們現在就是要找：
+                    //
+                    // Softlist
+                    //   └─ NES-SL
+                    //       └─ nes-SL
+                    //
+                    // 即使 Softlist = false，
+                    // 子節點仍然可能存在於 Items。
+                    // =====================================================
+
+                    if (item.Items.Count > 0)
+                    {
+                        ancestors.Add(item);
+
+                        if (SearchItems(
+                                item.Items,
+                                ancestors))
+                        {
+                            return true;
+                        }
+
+                        ancestors.RemoveAt(
+                            ancestors.Count - 1);
+                    }
+                }
+
+                return false;
+            }
+
+
+            // =========================================================
+            // 開始搜尋
+            // =========================================================
+
+            bool found =
+                SearchItems(
+                    items,
+                    new List<TreeViewItem>());
+
+
+            // =========================================================
+            // 如果找到：
+            //
+            // TreeView 現在已經重新建立完成，
+            // 讓 UI 有機會更新展開狀態後再滾動到選取項目。
+            // =========================================================
+
+            if (found)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (PlatformTreeView?.SelectedItem
+                            is TreeViewItem selectedItem)
+                        {
+                            selectedItem.BringIntoView();
+                        }
+                    }),
+                    DispatcherPriority.Loaded);
+            }
+
+
+            return found;
         }
 
         private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            // 🔒 PlatformTreeView 正在重建時，忽略 WPF 自動產生的暫時性事件
+            // =========================================================
+            // 🔒 PlatformTreeView 正在重建時，
+            // 忽略 WPF 自動產生的暫時性 SelectedItemChanged 事件
+            // =========================================================
+
             if (_isRebuildingPlatformTreeView)
             {
                 return;
             }
 
+
+            // =========================================================
+            // 🔒 系統正在寫入資料
+            // =========================================================
+
             if (_isSavingToDisk)
             {
-                TxtStatus.Text = "⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！";
+                TxtStatus.Text =
+                    "⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！";
+
                 return;
             }
 
+
+            // =========================================================
+            // 取得目前真正選取的 TreeViewItem
+            // =========================================================
+
+            if (PlatformTreeView.SelectedItem
+                is not TreeViewItem selectedNode)
+            {
+                return;
+            }
+
+
+            // =========================================================
+            // 取得目前平台 Tag
+            //
+            // 例如：
+            //
+            // PLAT_Nintendo Entertainment System-SL
+            // PLAT_Nintendo Entertainment System - nes-SL
+            //
+            // Softlist 平台的 Tag 以 "-SL" 結尾。
+            // =========================================================
+
+            string tagStr =
+                selectedNode.Tag?.ToString()
+                ?? string.Empty;
+
+
+            // =========================================================
+            // ⭐ 判斷目前是否為 Softlist 平台
+            // =========================================================
+
+            bool isSoftlistPlatform =
+                tagStr.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase);
+
+
+            // =========================================================
+            // ⭐ 如果目前選擇「不是 Softlist 平台」
+            //
+            // 就把 Softlist 主節點收合。
+            //
+            // 這樣：
+            //
+            // Softlist 第四層平台
+            //     → 保持展開
+            //
+            // 一般平台
+            //     → Softlist 自動收合
+            //
+            // =========================================================
+
+            if (!isSoftlistPlatform)
+            {
+                CollapseSoftlistTreeNodes(
+                    PlatformTreeView.Items);
+            }
+
+
+            // =========================================================
+            // 原本的搜尋狀態處理
+            // =========================================================
+
             _isSearching = false;
 
-            if (TxtSearchKey != null && !string.IsNullOrEmpty(TxtSearchKey.Text))
+
+            if (TxtSearchKey != null &&
+                !string.IsNullOrEmpty(TxtSearchKey.Text))
             {
                 TxtSearchKey.Text = "";
             }
 
+
+            // =========================================================
+            // 初始化期間不進行清單刷新
+            // =========================================================
+
             if (_isInitializing)
+            {
                 return;
+            }
+
+
+            // =========================================================
+            // 更新目前遊戲清單
+            // =========================================================
 
             RefreshCurrentListCore(false);
+        }
+        private void CollapseSoftlistTreeNodes(ItemCollection items)
+        {
+            foreach (TreeViewItem item in items)
+            {
+                string tag =
+                    item.Tag?.ToString() ?? string.Empty;
+
+                bool isSoftlist =
+                    tag.Equals(
+                        "MAIN_SOFTLIST",
+                        StringComparison.OrdinalIgnoreCase)
+                    ||
+                    tag.Equals(
+                        "PLAT_Softlist",
+                        StringComparison.OrdinalIgnoreCase)
+                    ||
+                    tag.Equals(
+                        "Softlist",
+                        StringComparison.OrdinalIgnoreCase);
+
+                if (isSoftlist)
+                {
+                    item.IsExpanded = false;
+                    continue;
+                }
+
+                if (item.Items.Count > 0)
+                {
+                    CollapseSoftlistTreeNodes(
+                        item.Items);
+                }
+            }
         }
         private void RefreshCurrentListCore(bool preserveSelection)
         {
