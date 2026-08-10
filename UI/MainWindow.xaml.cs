@@ -10538,6 +10538,23 @@ private void UpdatePlatformTreeView()
                 // =====================================================
 
                 UpdateRightPanelPreview();
+
+                if (!string.IsNullOrEmpty(currentCardImageType) &&
+                    GameImageTabControl != null)
+                {
+                    var finalTargetTab = GameImageTabControl.Items
+                        .Cast<TabItem>()
+                        .FirstOrDefault(t =>
+                            string.Equals(
+                                t.Header?.ToString(),
+                                currentCardImageType,
+                                StringComparison.OrdinalIgnoreCase));
+
+                    if (finalTargetTab != null)
+                    {
+                        GameImageTabControl.SelectedItem = finalTargetTab;
+                    }
+                }
             }
             finally
             {
