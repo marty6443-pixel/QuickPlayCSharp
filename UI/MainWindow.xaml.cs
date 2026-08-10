@@ -10318,7 +10318,11 @@ private void UpdatePlatformTreeView()
             GameRom? targetGame =
                 _selectedGame;
 
-
+            if (!string.IsNullOrWhiteSpace(currentCardImageType))
+            {
+                _lastSelectedImageType =
+                    currentCardImageType;
+            }
             // =========================================================
             // 5. 切換模式
             // =========================================================
@@ -10349,6 +10353,11 @@ private void UpdatePlatformTreeView()
 
             BtnToggleViewMode.Content =
                 "🔄 切換為：現代模式 (卡片網格)";
+
+            // ⭐ Modern → Traditional 時，
+            // 暫停舊的 Preview Debounce，
+            // 避免暫時選取第一筆遊戲觸發錯誤的圖片 Tab 還原。
+            _previewDebounceTimer?.Stop();
 
             ModernModeOptionsPanel.Visibility =
                 Visibility.Collapsed;
@@ -10523,7 +10532,7 @@ private void UpdatePlatformTreeView()
                     }
                 }
 
-
+                _previewDebounceTimer?.Stop();
                 // =====================================================
                 // 12. 最後更新右側 Preview
                 // =====================================================
