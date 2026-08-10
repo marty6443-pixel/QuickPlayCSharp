@@ -1923,7 +1923,13 @@ private void UpdatePlatformTreeView()
 
                 UpdateCardImageTypesDropdown(filteredScope);
 
-                _ = LoadPagedGamesAsync(filteredScope);
+                // ⭐ F5 還原期間，不要在這裡提前載入 Modern 卡片。
+                // Window_Loaded 最後會依照 savedImageType
+                // 執行正確的 LoadPagedGamesAsync(..., savedImageType)。
+                if (!_isRestoringState)
+                {
+                    _ = LoadPagedGamesAsync(filteredScope);
+                }
             }
             else
             {
@@ -10266,7 +10272,12 @@ private void UpdatePlatformTreeView()
         // 1. 動態更新卡片圖片種類下拉選單（支援單一平台或多平台聯集）
         private void UpdateCardImageTypesDropdown(IEnumerable<GameRom> currentGames)
         {
-            if (CmbCardImageType == null) return;
+            if (CmbCardImageType == null)
+                return;
+
+            // =========================================================
+            // 1. 找出目前範圍有哪些平台
+            // =========================================================
 
             var platforms = currentGames
                 .Select(g => g.Platform)
@@ -10274,66 +10285,163 @@ private void UpdatePlatformTreeView()
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var allImageTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // =========================================================
+            // 2. 收集所有圖片種類
+            // =========================================================
+
+            var allImageTypes =
+                new HashSet<string>(
+                    StringComparer.OrdinalIgnoreCase);
 
             foreach (var plat in platforms)
             {
-                var platImageCfg = LoadSinglePlatformConfig(plat);
-                if (platImageCfg == null && plat.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                var platImageCfg =
+                    LoadSinglePlatformConfig(plat);
+
+                if (platImageCfg == null &&
+                    plat.EndsWith(
+                        "-SL",
+                        StringComparison.OrdinalIgnoreCase))
                 {
-                    string cleanName = plat.Substring(0, plat.Length - 3);
-                    platImageCfg = LoadSinglePlatformConfig(cleanName);
+                    string cleanName =
+                        plat.Substring(
+                            0,
+                            plat.Length - 3);
+
+                    platImageCfg =
+                        LoadSinglePlatformConfig(cleanName);
                 }
 
                 if (platImageCfg?.ImageTypes != null)
                 {
                     foreach (var imgType in platImageCfg.ImageTypes)
                     {
-                        if (!string.IsNullOrEmpty(imgType)) allImageTypes.Add(imgType.Trim());
+                        if (!string.IsNullOrEmpty(imgType))
+                        {
+                            allImageTypes.Add(
+                                imgType.Trim());
+                        }
                     }
                 }
             }
+
+
+            // =========================================================
+            // 3. 記住目前 ComboBox 選擇
+            // =========================================================
 
             string previousSelected = string.Empty;
-            if (CmbCardImageType.SelectedItem is ComboBoxItem selectedCombo)
+
+            if (CmbCardImageType.SelectedItem
+                is ComboBoxItem selectedCombo)
             {
-                previousSelected = selectedCombo.Content?.ToString() ?? string.Empty;
+                previousSelected =
+                    selectedCombo.Content?
+                        .ToString()?
+                        .Trim() ?? string.Empty;
             }
 
-            CmbCardImageType.Items.Clear();
 
-            if (allImageTypes.Count > 0)
+            // =========================================================
+            // 4. ⭐⭐⭐ 關鍵修正
+            //
+            // 整個 ComboBox 重建期間，
+            // 禁止 SelectionChanged 觸發圖片載入。
+            //
+            // 因為 Items.Clear()
+            // SelectedItem
+            // SelectedIndex
+            //
+            // 都可能觸發 CmbCardImageType_SelectionChanged。
+            // =========================================================
+
+            _isSyncingCardImageType = true;
+
+            try
             {
-                foreach (var typeName in allImageTypes)
+                // -----------------------------------------------------
+                // 清空原本項目
+                // -----------------------------------------------------
+
+                CmbCardImageType.Items.Clear();
+
+
+                // -----------------------------------------------------
+                // 建立新的圖片種類
+                // -----------------------------------------------------
+
+                if (allImageTypes.Count > 0)
                 {
-                    CmbCardImageType.Items.Add(new ComboBoxItem { Content = typeName });
-                }
-            }
-            else
-            {
-                CmbCardImageType.Items.Add(new ComboBoxItem { Content = "Title" });
-            }
-
-            bool restored = false;
-            if (!string.IsNullOrEmpty(previousSelected))
-            {
-                foreach (ComboBoxItem item in CmbCardImageType.Items)
-                {
-                    if (item.Content?.ToString() == previousSelected)
+                    foreach (var typeName in allImageTypes)
                     {
-                        CmbCardImageType.SelectedItem = item;
-                        restored = true;
-                        break;
+                        CmbCardImageType.Items.Add(
+                            new ComboBoxItem
+                            {
+                                Content = typeName
+                            });
                     }
                 }
-            }
+                else
+                {
+                    CmbCardImageType.Items.Add(
+                        new ComboBoxItem
+                        {
+                            Content = "Title"
+                        });
+                }
 
-            if (!restored && CmbCardImageType.Items.Count > 0)
+
+                // -----------------------------------------------------
+                // 嘗試恢復原本選擇
+                // -----------------------------------------------------
+
+                bool restored = false;
+
+                if (!string.IsNullOrEmpty(previousSelected))
+                {
+                    foreach (ComboBoxItem item
+                             in CmbCardImageType.Items)
+                    {
+                        string itemText =
+                            item.Content?
+                                .ToString()?
+                                .Trim() ?? string.Empty;
+
+                        if (string.Equals(
+                                itemText,
+                                previousSelected,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            CmbCardImageType.SelectedItem =
+                                item;
+
+                            restored = true;
+                            break;
+                        }
+                    }
+                }
+
+
+                // -----------------------------------------------------
+                // 如果原本選擇不存在，
+                // 才選第一個
+                // -----------------------------------------------------
+
+                if (!restored &&
+                    CmbCardImageType.Items.Count > 0)
+                {
+                    CmbCardImageType.SelectedIndex = 0;
+                }
+            }
+            finally
             {
-                CmbCardImageType.SelectedIndex = 0;
+                // ⭐⭐⭐ ComboBox 重建完成
+                // 現在才恢復正常 SelectionChanged 行為
+
+                _isSyncingCardImageType = false;
             }
         }
-
         // 2. 非同步載入現代模式卡片封面圖片（完全對齊傳統模式的路徑與 Zip 讀取邏輯）
         private async Task LoadImagesForModernCardsAsync(List<GameRom> games)
         {
