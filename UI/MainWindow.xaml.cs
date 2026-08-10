@@ -462,6 +462,7 @@ namespace QuickPlayCSharp.UI
                 string savedMameName = string.Empty;
                 string savedMode = string.Empty;
                 string savedImageType = string.Empty;
+                string savedSelectionType = string.Empty;
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
@@ -472,6 +473,7 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 3) savedMameName = lines[2].Trim();
                         if (lines.Length >= 4) savedMode = lines[3].Trim();
                         if (lines.Length >= 5) savedImageType = lines[4].Trim();
+                        if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
                     }
                 }
                 catch { }
@@ -507,8 +509,69 @@ namespace QuickPlayCSharp.UI
 
                     GameRom? savedTargetRom = null;
 
-                    // 第一優先：MameName
+                    // =========================================================
+                    // ⭐ 優先依照「選取類型」找回真正的 Parent / Child
+                    //
+                    // Parent / Child 可能共用相同的 MameName / RomPath，
+                    // 所以不能只靠 MameName / RomPath 判斷。
+                    // =========================================================
+
                     if (!string.IsNullOrEmpty(savedMameName))
+                    {
+                        if (savedSelectionType.Equals(
+                                "Child",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                                r.IsGroupChild &&
+                                !string.IsNullOrEmpty(r.MameName) &&
+                                r.MameName.Equals(
+                                    savedMameName,
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(
+                                    r.RomPath,
+                                    savedPath,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                        else if (savedSelectionType.Equals(
+                                     "Parent",
+                                     StringComparison.OrdinalIgnoreCase))
+                        {
+                            savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                                r.IsGroupParent &&
+                                !string.IsNullOrEmpty(r.MameName) &&
+                                r.MameName.Equals(
+                                    savedMameName,
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(
+                                    r.RomPath,
+                                    savedPath,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                        else
+                        {
+                            // 一般遊戲
+                            savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                                !r.IsGroupChild &&
+                                !r.IsGroupParent &&
+                                !string.IsNullOrEmpty(r.MameName) &&
+                                r.MameName.Equals(
+                                    savedMameName,
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(
+                                    r.RomPath,
+                                    savedPath,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                    }
+
+                    // =========================================================
+                    // ⭐ 舊版 last_selected_rom.txt 沒有第 6 行時，
+                    //    保留原本的 fallback 行為。
+                    // =========================================================
+
+                    if (savedTargetRom == null &&
+                        !string.IsNullOrEmpty(savedMameName))
                     {
                         savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
                             !string.IsNullOrEmpty(r.MameName) &&
@@ -517,11 +580,14 @@ namespace QuickPlayCSharp.UI
                                 StringComparison.OrdinalIgnoreCase));
                     }
 
-                    // 第二優先：RomPath
-                    if (savedTargetRom == null)
+                    if (savedTargetRom == null &&
+                        !string.IsNullOrEmpty(savedPath))
                     {
                         savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
-                            r.RomPath == savedPath);
+                            string.Equals(
+                                r.RomPath,
+                                savedPath,
+                                StringComparison.OrdinalIgnoreCase));
                     }
 
                     // 如果上次選的是 Child，就先把 Parent 展開
@@ -600,7 +666,83 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 找出上次選中的遊戲在第幾頁，直接定位該頁！
-                        GameRom? targetRom = currentScope.FirstOrDefault(r => r.RomPath == savedPath || (!string.IsNullOrEmpty(savedMameName) && r.MameName == savedMameName));
+                        GameRom? targetRom = null;
+
+                        // =========================================================
+                        // ⭐ Modern 模式：同樣依 Parent / Child 類型找真正目標
+                        // =========================================================
+
+                        if (!string.IsNullOrEmpty(savedMameName))
+                        {
+                            if (savedSelectionType.Equals(
+                                    "Child",
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = currentScope.FirstOrDefault(r =>
+                                    r.IsGroupChild &&
+                                    !string.IsNullOrEmpty(r.MameName) &&
+                                    r.MameName.Equals(
+                                        savedMameName,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(
+                                        r.RomPath,
+                                        savedPath,
+                                        StringComparison.OrdinalIgnoreCase));
+                            }
+                            else if (savedSelectionType.Equals(
+                                         "Parent",
+                                         StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = currentScope.FirstOrDefault(r =>
+                                    r.IsGroupParent &&
+                                    !string.IsNullOrEmpty(r.MameName) &&
+                                    r.MameName.Equals(
+                                        savedMameName,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(
+                                        r.RomPath,
+                                        savedPath,
+                                        StringComparison.OrdinalIgnoreCase));
+                            }
+                            else
+                            {
+                                targetRom = currentScope.FirstOrDefault(r =>
+                                    !r.IsGroupChild &&
+                                    !r.IsGroupParent &&
+                                    !string.IsNullOrEmpty(r.MameName) &&
+                                    r.MameName.Equals(
+                                        savedMameName,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(
+                                        r.RomPath,
+                                        savedPath,
+                                        StringComparison.OrdinalIgnoreCase));
+                            }
+                        }
+
+                        // =========================================================
+                        // ⭐ 舊版 5 行檔案的 fallback
+                        // =========================================================
+
+                        if (targetRom == null &&
+                            !string.IsNullOrEmpty(savedMameName))
+                        {
+                            targetRom = currentScope.FirstOrDefault(r =>
+                                !string.IsNullOrEmpty(r.MameName) &&
+                                r.MameName.Equals(
+                                    savedMameName,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+
+                        if (targetRom == null &&
+                            !string.IsNullOrEmpty(savedPath))
+                        {
+                            targetRom = currentScope.FirstOrDefault(r =>
+                                string.Equals(
+                                    r.RomPath,
+                                    savedPath,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
                         if (targetRom != null)
                         {
                             _selectedGame = targetRom;
@@ -4301,7 +4443,10 @@ private void UpdatePlatformTreeView()
                         // 🌟 假設我們取得當前模式與圖片種類的變數或屬性：
                         string currentMode = _isModernCardView ? "Modern" : "Traditional";
                         string currentImageType = _lastSelectedImageType ?? "Title";
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}";
+
+                        string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
+
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}";
                     }
                     catch { }
                 }
@@ -10716,8 +10861,10 @@ private void UpdatePlatformTreeView()
                         string currentMode = _isModernCardView ? "Modern" : "Traditional";
                         string currentImageType = _lastSelectedImageType ?? "Title";
 
+                        string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
+
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}";
                     }
                     catch { }
                 }
