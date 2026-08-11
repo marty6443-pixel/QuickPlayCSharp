@@ -506,8 +506,53 @@
                          Background="Transparent" BorderBrush="Transparent"
                          MouseDoubleClick="RomCardListBox_MouseDoubleClick"
                          PreviewMouseWheel="RomCardListBox_PreviewMouseWheel"
+                         PreviewKeyDown="RomCardListBox_PreviewKeyDown"
                          SelectionChanged="RomCardListBox_SelectionChanged">
 
+                    <ListBox.ContextMenu>
+                        <ContextMenu Opened="RomCardContextMenu_Opened">
+
+                            <MenuItem Name="CardMenuDirectLaunch"
+                      Header="▶ 執行遊戲"
+                      Click="BtnLaunchGame_RightClick"/>
+
+                            <MenuItem Name="CardMenuLaunchWith"
+                      Header="🎮 使用指定模擬器執行"/>
+
+                            <Separator Name="CardMenuSeparatorGroup"
+                       Visibility="Collapsed"/>
+
+                            <MenuItem Name="CardMenuToggleGroup"
+                      Header="📂 展開群組"
+                      Visibility="Collapsed"/>
+
+                            <MenuItem Name="CardMenuToggleExecutable"
+                      Header="❌ 標記為不可執行"/>
+
+                            <MenuItem Name="CardMenuToggleFavorite"
+                      Header="⭐ 加入我的最愛"/>
+
+                            <Separator Name="CardMenuSeparatorSeries"
+                       Visibility="Collapsed"/>
+
+                            <MenuItem Name="CardMenuAddToSeries"
+                      Header="➕ 加入經典系列"/>
+
+                            <MenuItem Name="CardMenuRemoveFromSeries"
+                      Header="❌ 移出經典系列"
+                      Visibility="Collapsed"/>
+
+                            <Separator/>
+
+                            <MenuItem Name="CardMenuImageEdit"
+                      Header="🖼️ 圖片編輯"/>
+
+                            <MenuItem Name="CardMenuOpenImageFolder"
+                      Header="📁 開啟圖片資料夾"/>
+
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                    
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel IsItemsHost="True" Orientation="Horizontal" />
@@ -523,42 +568,7 @@
                             <Setter Property="Margin" Value="6"/>
                             <Setter Property="Width" Value="240"/>
                             <Setter Property="Height" Value="300"/>
-
-                            <Setter Property="ContextMenu">
-                                <Setter.Value>
-                                    <ContextMenu>
-
-                                        <!-- 1. 執行 -->
-                                        <MenuItem Header="▶ 執行遊戲"/>
-
-                                        <MenuItem Header="🎮 使用指定模擬器執行"/>
-
-                                        <Separator/>
-
-                                        <!-- 2. 群組 -->
-                                        <MenuItem Header="📂 展開／收合群組"/>
-
-                                        <!-- 3. 狀態 -->
-                                        <MenuItem Header="❌ 標記為不可執行"/>
-
-                                        <MenuItem Header="⭐ 加入我的最愛"/>
-
-                                        <!-- 4. 經典系列 -->
-                                        <MenuItem Header="➕ 加入經典系列"/>
-
-                                        <MenuItem Header="❌ 移出經典系列"/>
-
-                                        <Separator/>
-
-                                        <!-- 5. 圖片相關 -->
-                                        <MenuItem Header="🖼️ 圖片編輯"/>
-
-                                        <MenuItem Header="📁 開啟圖片資料夾"/>
-
-                                    </ContextMenu>
-                                </Setter.Value>
-                            </Setter>
-                            
+                           
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">

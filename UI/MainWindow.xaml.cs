@@ -2550,47 +2550,7 @@ private void UpdatePlatformTreeView()
                 if (RomDataGrid.SelectedItem is GameRom selectedRom)
                 {
                     e.Handled = true;
-
-                    // 1. 檢查 ROM 本身是否存在 (外部檢查)
-                    if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
-                    {
-                        TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
-                        System.Media.SystemSounds.Hand.Play();
-                        return;
-                    }
-
-                    Dispatcher.InvokeAsync(() =>
-                    {
-                        try
-                        {
-                            QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
-
-                            // 取得預設模擬器邏輯
-                            if (activeEmu == null)
-                            {
-                                var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
-                                if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
-                                {
-                                    activeEmu = targetPlatform.Emulators[0];
-                                }
-                            }
-
-                            // 2. 使用檢查哨驗證模擬器 (內部檢查)
-                            // 這包含了對捷徑模式與執行檔路徑的嚴謹校驗
-                            if (activeEmu == null || !ValidateEmulatorLaunch(activeEmu))
-                            {
-                                // 若失敗，ValidateEmulatorLaunch 內部已有警告訊息
-                                return;
-                            }
-
-                            TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
-                            ExecuteRomWithEmulator(selectedRom, activeEmu);
-                        }
-                        catch (Exception ex)
-                        {
-                            MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
-                        }
-                    }, System.Windows.Threading.DispatcherPriority.Background);
+                    LaunchGameWithDefaultEmulator(selectedRom);
                 }
             }
             if (e.Key == System.Windows.Input.Key.Home)
@@ -4027,57 +3987,26 @@ private void UpdatePlatformTreeView()
             }
 
             var dependencyObject = e.OriginalSource as DependencyObject;
-            while (dependencyObject != null && !(dependencyObject is System.Windows.Controls.DataGridRow))
-            {
-                if (dependencyObject is System.Windows.Controls.Primitives.DataGridColumnHeader) return;
-                dependencyObject = VisualTreeHelper.GetParent(dependencyObject);
-            }
 
-            if (dependencyObject == null) return;
-
-            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            while (dependencyObject != null &&
+                   !(dependencyObject is System.Windows.Controls.DataGridRow))
             {
-                // 檢查 ROM 本身是否存在
-                if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+                if (dependencyObject is
+                    System.Windows.Controls.Primitives.DataGridColumnHeader)
                 {
-                    e.Handled = true;
-                    TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
-                    System.Media.SystemSounds.Hand.Play();
                     return;
                 }
 
-                Dispatcher.InvokeAsync(() =>
-                {
-                    try
-                    {
-                        QuickPlayCSharp.Models.Emulator? activeEmu = selectedRom.Emulator;
+                dependencyObject = VisualTreeHelper.GetParent(dependencyObject);
+            }
 
-                        // 取得預設模擬器
-                        if (activeEmu == null)
-                        {
-                            var targetPlatform = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
-                            if (targetPlatform != null && targetPlatform.Emulators != null && targetPlatform.Emulators.Count > 0)
-                            {
-                                activeEmu = targetPlatform.Emulators[0];
-                            }
-                        }
+            if (dependencyObject == null)
+                return;
 
-                        // 🎯【防呆整合點】：使用新的 ValidateEmulatorLaunch 進行檢查
-                        // 此處會涵蓋：捷徑模式檢查、路徑有效性檢查
-                        if (activeEmu == null || !ValidateEmulatorLaunch(activeEmu))
-                        {
-                            // 若 ValidateEmulatorLaunch 回傳 false，它內部已經處理過 MessageBox 了
-                            return;
-                        }
-
-                        TxtStatus.Text = $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
-                        ExecuteRomWithEmulator(selectedRom, activeEmu);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"無法啟動模擬器: {ex.Message}", "啟動失敗", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }, System.Windows.Threading.DispatcherPriority.Background);
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            {
+                e.Handled = true;
+                LaunchGameWithDefaultEmulator(selectedRom);
             }
         }
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
@@ -4915,9 +4844,27 @@ private void UpdatePlatformTreeView()
 
         private void BtnLaunchGame_RightClick(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is not GameRom selectedRom)
+            GameRom? selectedRom = null;
+
+            // Modern 卡片模式：從卡片清單取得目前選中的遊戲
+            if (_isModernCardView)
             {
-                MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                selectedRom = RomCardListBox.SelectedItem as GameRom;
+            }
+            // Traditional 傳統模式：維持原本的 DataGrid 選取流程
+            else
+            {
+                selectedRom = RomDataGrid.SelectedItem as GameRom;
+            }
+
+            if (selectedRom == null)
+            {
+                MessageBox.Show(
+                    "請先從右側列表中選擇一款你想遊玩的遊戲！",
+                    "提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
                 return;
             }
 
@@ -5462,54 +5409,9 @@ private void UpdatePlatformTreeView()
                         if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Visible;
                         if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Visible;
 
-                        if (itemLaunch != null && itemLaunchWith != null)
+                        if (itemLaunchWith != null)
                         {
-                            itemLaunchWith.Items.Clear();
-
-                            if (selectedRom.IsExecutable)
-                            {
-                                var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
-                                    p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
-
-                                if (currentPlatformConfig != null && currentPlatformConfig.Emulators != null && currentPlatformConfig.Emulators.Count > 0)
-                                {
-                                    foreach (var emu in currentPlatformConfig.Emulators)
-                                    {
-                                        var emuItem = new MenuItem
-                                        {
-                                            Header = $"▶ 使用 {emu.EmulatorName} 啟動",
-                                            Tag = emu
-                                        };
-                                        if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
-                                        {
-                                            TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
-                                            System.Media.SystemSounds.Hand.Play();
-                                            return;
-                                        }
-                                        // 💡 注意：原本這裡有個冗餘的 ROM 檔案檢查，可以保留或視需要移除
-                                        // 我們將啟動邏輯改為呼叫檢查哨
-                                        emuItem.Click += (subSender, subE) =>
-                                        {
-                                            if (subSender is MenuItem clickedItem && clickedItem.Tag is Emulator selectedEmu)
-                                            {
-                                                // 🎯【檢查哨】：右鍵動態選單啟動，同樣需通過驗證
-                                                // 注意：我們不需要額外檢查 ROMPath，因為上面已經有整體檢核了
-                                                if (ValidateEmulatorLaunch(selectedEmu))
-                                                {
-                                                    ExecuteRomWithEmulator(selectedRom, selectedEmu);
-                                                }
-                                            }
-                                        };
-
-                                        itemLaunchWith.Items.Add(emuItem);
-                                    }
-                                }
-                                else
-                                {
-                                    var noEmuItem = new MenuItem { Header = "(此平台尚未設定任何模擬器)", IsEnabled = false };
-                                    itemLaunchWith.Items.Add(noEmuItem);
-                                }
-                            }
+                            BuildEmulatorLaunchMenu(itemLaunchWith, selectedRom);
                         }
                     }
                 }
@@ -10840,10 +10742,16 @@ private void UpdatePlatformTreeView()
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (_isEditingMode)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (RomCardListBox.SelectedItem is GameRom selectedRom)
             {
-                // 雙擊卡片直接呼叫您原本寫好的遊戲執行方法！
-                // ExecuteRomWithEmulator(selectedRom, selectedRom.Emulator);
+                e.Handled = true;
+                LaunchGameWithDefaultEmulator(selectedRom);
             }
         }
 
@@ -11984,6 +11892,141 @@ private void UpdatePlatformTreeView()
                     await LoadPagedGamesAsync(_allFilteredGames);
                 }
             }
+        }
+        private void RomCardContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+        }
+        private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
+        {
+            if (menuLaunchWith == null || selectedRom == null)
+                return;
+
+            menuLaunchWith.Items.Clear();
+
+            if (!selectedRom.IsExecutable)
+                return;
+
+            var currentPlatformConfig = _customPlatforms.FirstOrDefault(p =>
+                p.PlatformName.Equals(
+                    selectedRom.Platform,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (currentPlatformConfig != null &&
+                currentPlatformConfig.Emulators != null &&
+                currentPlatformConfig.Emulators.Count > 0)
+            {
+                foreach (var emu in currentPlatformConfig.Emulators)
+                {
+                    var emuItem = new MenuItem
+                    {
+                        Header = $"▶ 使用 {emu.EmulatorName} 啟動",
+                        Tag = emu
+                    };
+
+                    emuItem.Click += (subSender, subE) =>
+                    {
+                        if (subSender is MenuItem clickedItem &&
+                            clickedItem.Tag is Emulator selectedEmu)
+                        {
+                            // 🎯 檢查哨
+                            if (ValidateEmulatorLaunch(selectedEmu))
+                            {
+                                ExecuteRomWithEmulator(selectedRom, selectedEmu);
+                            }
+                        }
+                    };
+
+                    menuLaunchWith.Items.Add(emuItem);
+                }
+            }
+            else
+            {
+                var noEmuItem = new MenuItem
+                {
+                    Header = "(此平台尚未設定任何模擬器)",
+                    IsEnabled = false
+                };
+
+                menuLaunchWith.Items.Add(noEmuItem);
+            }
+        }
+        private void RomCardListBox_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key != System.Windows.Input.Key.Enter)
+                return;
+
+            if (_isEditingMode)
+                return;
+
+            if (e.OriginalSource is System.Windows.Controls.TextBox)
+                return;
+
+            if (RomCardListBox.SelectedItem is GameRom selectedRom)
+            {
+                e.Handled = true;
+
+                // 這裡先呼叫共用的執行邏輯
+                LaunchGameWithDefaultEmulator(selectedRom);
+            }
+        }
+        private void LaunchGameWithDefaultEmulator(GameRom selectedRom)
+        {
+            // 1. 檢查 ROM 本身是否存在
+            if (string.IsNullOrWhiteSpace(selectedRom.RomPath) ||
+                !System.IO.File.Exists(selectedRom.RomPath))
+            {
+                TxtStatus.Text =
+                    $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+
+                System.Media.SystemSounds.Hand.Play();
+                return;
+            }
+
+            Dispatcher.InvokeAsync(() =>
+            {
+                try
+                {
+                    QuickPlayCSharp.Models.Emulator? activeEmu =
+                        selectedRom.Emulator;
+
+                    // 沒有指定模擬器 → 使用平台第一個模擬器
+                    if (activeEmu == null)
+                    {
+                        var targetPlatform = _customPlatforms.Find(p =>
+                            p.PlatformName.Equals(
+                                selectedRom.Platform,
+                                StringComparison.OrdinalIgnoreCase));
+
+                        if (targetPlatform != null &&
+                            targetPlatform.Emulators != null &&
+                            targetPlatform.Emulators.Count > 0)
+                        {
+                            activeEmu = targetPlatform.Emulators[0];
+                        }
+                    }
+
+                    // 檢查哨
+                    if (activeEmu == null ||
+                        !ValidateEmulatorLaunch(activeEmu))
+                    {
+                        return;
+                    }
+
+                    TxtStatus.Text =
+                        $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
+
+                    ExecuteRomWithEmulator(selectedRom, activeEmu);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"無法啟動模擬器: {ex.Message}",
+                        "啟動失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            },
+            System.Windows.Threading.DispatcherPriority.Background);
         }
     }
 }
