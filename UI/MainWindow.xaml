@@ -524,6 +524,41 @@
                             <Setter Property="Width" Value="240"/>
                             <Setter Property="Height" Value="300"/>
 
+                            <Setter Property="ContextMenu">
+                                <Setter.Value>
+                                    <ContextMenu>
+
+                                        <!-- 1. 執行 -->
+                                        <MenuItem Header="▶ 執行遊戲"/>
+
+                                        <MenuItem Header="🎮 使用指定模擬器執行"/>
+
+                                        <Separator/>
+
+                                        <!-- 2. 群組 -->
+                                        <MenuItem Header="📂 展開／收合群組"/>
+
+                                        <!-- 3. 狀態 -->
+                                        <MenuItem Header="❌ 標記為不可執行"/>
+
+                                        <MenuItem Header="⭐ 加入我的最愛"/>
+
+                                        <!-- 4. 經典系列 -->
+                                        <MenuItem Header="➕ 加入經典系列"/>
+
+                                        <MenuItem Header="❌ 移出經典系列"/>
+
+                                        <Separator/>
+
+                                        <!-- 5. 圖片相關 -->
+                                        <MenuItem Header="🖼️ 圖片編輯"/>
+
+                                        <MenuItem Header="📁 開啟圖片資料夾"/>
+
+                                    </ContextMenu>
+                                </Setter.Value>
+                            </Setter>
+                            
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">

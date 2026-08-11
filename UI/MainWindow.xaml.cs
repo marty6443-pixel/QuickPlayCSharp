@@ -10513,6 +10513,11 @@ private void UpdatePlatformTreeView()
             TraditionalModePanel.Visibility =
                 Visibility.Visible;
 
+            // Traditional 模式恢復編輯功能
+            BtnToggleEdit.Visibility = Visibility.Visible;
+            BtnCancelEdit.Visibility = _isEditingMode
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             // =========================================================
             // ⭐⭐⭐ 關鍵修正
@@ -10728,6 +10733,9 @@ private void UpdatePlatformTreeView()
             // ⭐ 先不要顯示卡片。
             //    因為這裡可能還留著上一次卡片模式的舊圖片。
             RomCardListBox.Visibility = Visibility.Collapsed;
+            // Modern 模式不提供資料編輯
+            BtnToggleEdit.Visibility = Visibility.Collapsed;
+            BtnCancelEdit.Visibility = Visibility.Collapsed;
 
 
             //=========================================================
