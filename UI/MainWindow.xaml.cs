@@ -5045,110 +5045,315 @@ private void UpdatePlatformTreeView()
             }
         }
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
+        // 🎯 第一層模擬器穩定監控
         private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
         {
             if (!emu.UseShortcutLaunch)
             {
+                // =========================================================
+                // 🎯 第一層模擬器穩定監控
+                //
+                // initialProcess 就是 Process.Start() 回傳的第一層模擬器。
+                //
+                // 不掃描所有 Process
+                // 不找 Parent PID
+                // 不找 Child PID
+                // 不建立 Process Tree
+                // =========================================================
+
                 TxtStatus.Text = "🔍 正在整備監控環境...";
 
-                // 1. 取得執行檔所在的目錄，這就是我們的「核心監控區域」
-                string gameDir = System.IO.Path.GetDirectoryName(emu.ExecutablePath) ?? "";
-
-                // 2. 給予遊戲足夠的啟動時間 (冷靜期)
-                await Task.Delay(8000);
-
-                TxtStatus.Text = "👁️ 監控中 (路徑鎖定模式)...";
-
-                // 3. 輪詢監控：只要目錄內還有屬於該遊戲的進程，就保持執行狀態
-                while (true)
+                if (initialProcess == null)
                 {
-                    bool isAlive = false;
-
-                    try
-                    {
-                        // 獲取所有執行中的進程
-                        var allProcesses = System.Diagnostics.Process.GetProcesses();
-
-                        foreach (var p in allProcesses)
-                        {
-                            try
-                            {
-                                // 若進程有 MainModule 且路徑在遊戲目錄下，視為遊戲仍在運行
-                                if (p.MainModule != null &&
-                                    p.MainModule.FileName.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    isAlive = true;
-                                    break; // 只要有一個進程存活，就判定遊戲還在玩
-                                }
-                            }
-                            catch
-                            {
-                                // 忽略權限不足的系統進程
-                                continue;
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"監控發生錯誤: {ex.Message}");
-                    }
-
-                    // 如果偵測不到任何路徑相符的進程，跳出迴圈
-                    if (!isAlive) break;
-
-                    await Task.Delay(3000); // 每 3 秒檢查一次
+                    TxtStatus.Text = "⚠️ 無法取得模擬器進程。";
+                    return;
                 }
+
+                int emulatorPid = initialProcess.Id;
+
+                string emulatorName;
+
+                try
+                {
+                    emulatorName = initialProcess.ProcessName;
+                }
+                catch
+                {
+                    emulatorName =
+                        Path.GetFileNameWithoutExtension(
+                            emu.ExecutablePath);
+                }
+
+                TxtStatus.Text =
+                    $"👁️ 監控中：{emulatorName} (PID {emulatorPid})";
+
+                //System.Diagnostics.Debug.WriteLine(
+                //    $"[GAME TRACKER] FIRST LAYER = {emulatorName}");
+
+                //System.Diagnostics.Debug.WriteLine(
+                //    $"[GAME TRACKER] PID = {emulatorPid}");
+
+                // =========================================================
+                // ⭐ 核心：
+                // 直接等待第一層模擬器結束
+                // =========================================================
+
+                try
+                {
+                    await initialProcess.WaitForExitAsync();
+                }
+                catch (InvalidOperationException)
+                {
+                    // Process 已經結束 / Handle 無效
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // Windows 無法再取得 Process 狀態
+                }
+
+                TxtStatus.Text =
+                    $"🎮 模擬器已結束：{emulatorName}";
             }
             else
             {
-                TxtStatus.Text = "🔍 正在監控遊戲進程...";
+                // =========================================================
+                // 🎯 捷徑模式監控
+                //
+                // Explorer 只是負責開啟 .lnk，
+                // 真正的遊戲 Process 不會是 initialProcess。
+                //
+                // 因此：
+                // 1. 啟動前記錄所有 PID
+                // 2. 等待捷徑所啟動的遊戲出現
+                // 3. 找出「新的 PID」
+                // 4. 鎖定該 Process
+                // 5. 直接等待該 Process 結束
+                //
+                // ⭐ 不使用 Parent PID
+                // ⭐ 不建立 Process Tree
+                // ⭐ 不掃描遊戲目錄
+                // =========================================================
 
-                // 1. 記錄啟動前的快照 (排除常見的啟動器)
-                var launcherExclusions = new HashSet<string> { "steam", "epicgameslauncher", "explorer" };
-                var beforeProcesses = System.Diagnostics.Process.GetProcesses()
-                    .Select(p => p.ProcessName.ToLower())
-                    .ToHashSet();
+                TxtStatus.Text = "🔍 正在監控捷徑啟動的遊戲...";
 
-                // 2. 給予遊戲啟動時間
-                await System.Threading.Tasks.Task.Delay(8000);
+                var launcherExclusions = new HashSet<string>(
+                    StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer",
+        "steam",
+        "steamwebhelper",
+        "epicgameslauncher",
+        "epicwebhelper"
+    };
 
-                // 3. 找出啟動後產生的「新進程」
-                string targetProcessName = "";
-                var afterProcesses = System.Diagnostics.Process.GetProcesses();
+                // ---------------------------------------------------------
+                // 1. 記錄啟動前所有 Process PID
+                // ---------------------------------------------------------
 
-                foreach (var p in afterProcesses)
+                var beforeProcessIds = new HashSet<int>();
+
+                try
                 {
-                    string pName = p.ProcessName.ToLower();
-                    if (!beforeProcesses.Contains(pName) && !launcherExclusions.Contains(pName))
+                    foreach (var p in System.Diagnostics.Process.GetProcesses())
                     {
-                        targetProcessName = p.ProcessName; // 找到那個新產生的遊戲進程
-                        break;
+                        try
+                        {
+                            beforeProcessIds.Add(p.Id);
+                        }
+                        catch
+                        {
+                            // Process 在列舉期間剛好結束
+                        }
+                        finally
+                        {
+                            try
+                            {
+                                p.Dispose();
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                }
+
+                //System.Diagnostics.Debug.WriteLine(
+                //    $"[GAME TRACKER] SHORTCUT BEFORE PID COUNT = {beforeProcessIds.Count}");
+
+                // ---------------------------------------------------------
+                // 2. 等待遊戲啟動
+                //
+                // 保留原本 8 秒的冷靜期，避免遊戲啟動器尚未完成。
+                // ---------------------------------------------------------
+
+                await Task.Delay(8000);
+
+                // ---------------------------------------------------------
+                // 3. 找出啟動後新增的 Process
+                // ---------------------------------------------------------
+
+                System.Diagnostics.Process? targetProcess = null;
+
+                try
+                {
+                    foreach (var p in System.Diagnostics.Process.GetProcesses())
+                    {
+                        try
+                        {
+                            // 啟動前已經存在的 PID 不考慮
+                            if (beforeProcessIds.Contains(p.Id))
+                                continue;
+
+                            string processName = p.ProcessName;
+
+                            // 排除我們知道不是遊戲本體的 Process
+                            if (launcherExclusions.Contains(processName))
+                                continue;
+
+                            // 找到第一個新的 Process
+                            targetProcess = p;
+
+                            //System.Diagnostics.Debug.WriteLine(
+                            //    $"[GAME TRACKER] SHORTCUT NEW PROCESS = {processName}");
+
+                            //System.Diagnostics.Debug.WriteLine(
+                            //    $"[GAME TRACKER] SHORTCUT PID = {p.Id}");
+
+                            break;
+                        }
+                        catch
+                        {
+                            // Process 可能在掃描期間剛好結束
+                            try
+                            {
+                                p.Dispose();
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[GAME TRACKER] SHORTCUT SCAN ERROR = {ex.Message}");
+                }
+
+                // ---------------------------------------------------------
+                // 4. 找不到新的 Process
+                // ---------------------------------------------------------
+
+                if (targetProcess == null)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        "[GAME TRACKER] SHORTCUT 找不到新的 Process");
+
+                    TxtStatus.Text =
+                        "⚠️ 無法偵測捷徑啟動的遊戲進程。";
+
+                    // 這裡不要再使用不可靠的 ProcessName fallback
+                    // 否則可能誤判其他 Process。
+                }
+                else
+                {
+                    // -----------------------------------------------------
+                    // 5. 鎖定遊戲 Process
+                    // -----------------------------------------------------
+
+                    string targetProcessName;
+
+                    try
+                    {
+                        targetProcessName = targetProcess.ProcessName;
+                    }
+                    catch
+                    {
+                        targetProcessName = "未知遊戲";
+                    }
+
+                    int targetPid = targetProcess.Id;
+
+                    TxtStatus.Text =
+                        $"👁️ 監控中：{targetProcessName} (PID {targetPid})";
+
+                    //System.Diagnostics.Debug.WriteLine(
+                    //    $"[GAME TRACKER] SHORTCUT TRACKING = {targetProcessName}");
+
+                    //System.Diagnostics.Debug.WriteLine(
+                    //    $"[GAME TRACKER] SHORTCUT TRACKING PID = {targetPid}");
+
+                    // -----------------------------------------------------
+                    // 6. 直接等待這個 Process 結束
+                    //
+                    // 不再：
+                    // - 每 3 秒 GetProcessesByName()
+                    // - 掃描整台電腦
+                    // - 重新尋找同名 Process
+                    //
+                    // 這樣可以避免同名遊戲 Process 被誤判。
+                    // -----------------------------------------------------
+
+                    try
+                    {
+                        await targetProcess.WaitForExitAsync();
+
+                        //System.Diagnostics.Debug.WriteLine(
+                        //    $"[GAME TRACKER] SHORTCUT EXIT = {targetProcessName}");
+
+                        TxtStatus.Text =
+                            $"🎮 遊戲已結束：{targetProcessName}";
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            "[GAME TRACKER] SHORTCUT Process 已失效");
+                    }
+                    catch (System.ComponentModel.Win32Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"[GAME TRACKER] SHORTCUT Win32Exception = {ex.Message}");
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            targetProcess.Dispose();
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            }
+            // =========================================================
+            // JoyToKey 清理
+            // =========================================================
+
+            if (emu.LaunchJoy2Key &&
+                !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
+            {
+                var jtkProcesses =
+                    System.Diagnostics.Process
+                        .GetProcessesByName("JoyToKey");
+
+                foreach (var p in jtkProcesses)
+                {
+                    try
+                    {
+                        p.Kill();
+                        await p.WaitForExitAsync();
+                    }
+                    catch
+                    {
                     }
                 }
 
-                // 4. 若自動偵測失敗 (例如遊戲啟動太快或啟動器太複雜)，則降級使用捷徑名稱
-                if (string.IsNullOrEmpty(targetProcessName))
-                {
-                    targetProcessName = System.IO.Path.GetFileNameWithoutExtension(GetShortcutTarget(romPath));
-                }
-
-                TxtStatus.Text = $"👁️ 監控目標已鎖定：{targetProcessName}";
-
-                // 5. 輪詢監控
-                while (System.Diagnostics.Process.GetProcessesByName(targetProcessName).Length > 0)
-                {
-                    await System.Threading.Tasks.Task.Delay(3000);
-                }
-            }
-            // 4. 清理 JoyToKey
-            if (emu.LaunchJoy2Key && !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
-            {
-                var jtkProcesses = System.Diagnostics.Process.GetProcessesByName("JoyToKey");
-                foreach (var p in jtkProcesses)
-                {
-                    try { p.Kill(); await p.WaitForExitAsync(); } catch { }
-                }
-                TxtStatus.Text = "🎮 遊戲結束，JoyToKey 已卸載。";
+                TxtStatus.Text =
+                    "🎮 遊戲結束，JoyToKey 已卸載。";
             }
         }
         // 輔助函式：解析捷徑真實目標
