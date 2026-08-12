@@ -1,4 +1,5 @@
-﻿using System;
+﻿using QuickPlayCSharp.Core;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -71,16 +72,13 @@ namespace QuickPlayCSharp.UI
         // 🌟【新增】瀏覽代表圖片的按鈕事件
         private void BtnBrowseImage_Click(object sender, RoutedEventArgs e)
         {
-            var openFileDialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Filter = "圖片檔案 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp|所有檔案 (*.*)|*.*",
-                Title = "選擇系列代表圖片"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtSeriesImagePath.Text,
+                "圖片檔案 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp|所有檔案 (*.*)|*.*",
+                "選擇系列代表圖片");
 
-            if (openFileDialog.ShowDialog() == true)
-            {
-                TxtSeriesImagePath.Text = openFileDialog.FileName;
-            }
+            if (selectedPath != null)
+                TxtSeriesImagePath.Text = selectedPath;
         }
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)

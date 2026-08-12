@@ -1,6 +1,7 @@
-﻿using System.IO;
+﻿using Microsoft.Win32;
+using QuickPlayCSharp.Core;
+using System.IO;
 using System.Windows;
-using Microsoft.Win32;
 
 namespace QuickPlayCSharp.UI
 {
@@ -21,32 +22,35 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowseMameInfo_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog
-            {
-                Filter = "mameinfo.dat 檔案 (mameinfo.dat)|mameinfo.dat|所有檔案 (*.*)|*.*",
-                Title = "請選擇 mameinfo.dat"
-            };
-            if (dlg.ShowDialog() == true) TxtMameInfo.Text = dlg.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtMameInfo.Text,
+                "mameinfo.dat 檔案 (mameinfo.dat)|mameinfo.dat|所有檔案 (*.*)|*.*",
+                "請選擇 mameinfo.dat");
+
+            if (selectedPath != null)
+                TxtMameInfo.Text = selectedPath;
         }
 
         private void BtnBrowseHistory_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog
-            {
-                Filter = "history.dat 檔案 (history.dat)|history.dat|所有檔案 (*.*)|*.*",
-                Title = "請選擇 history.dat"
-            };
-            if (dlg.ShowDialog() == true) TxtHistory.Text = dlg.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtHistory.Text,
+                "History 檔案 (history.dat;history.xml)|history.dat;history.xml|所有檔案 (*.*)|*.*",
+                "請選擇 History 檔案");
+
+            if (selectedPath != null)
+                TxtHistory.Text = selectedPath;
         }
 
         private void BtnBrowseCommand_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog
-            {
-                Filter = "command.dat 檔案 (command.dat)|command.dat|所有檔案 (*.*)|*.*",
-                Title = "請選擇 command.dat"
-            };
-            if (dlg.ShowDialog() == true) TxtCommand.Text = dlg.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtCommand.Text,
+                "command.dat 檔案 (command.dat)|command.dat|所有檔案 (*.*)|*.*",
+                "請選擇 command.dat");
+
+            if (selectedPath != null)
+                TxtCommand.Text = selectedPath;
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)

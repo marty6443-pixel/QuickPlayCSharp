@@ -1,4 +1,5 @@
 ﻿using Microsoft.Win32;
+using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System.Diagnostics;
 using System.IO;
@@ -36,8 +37,13 @@ namespace QuickPlayCSharp.UI
         }
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog ofd = new OpenFileDialog { Filter = "XML files (*.xml)|*.xml" };
-            if (ofd.ShowDialog() == true) TxtXmlPath.Text = ofd.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtXmlPath.Text,
+                "XML files (*.xml)|*.xml",
+                "選擇 XML 檔案");
+
+            if (selectedPath != null)
+                TxtXmlPath.Text = selectedPath;
         }
 
         // 在 BtnGenerate_Click 中修改流程
@@ -179,27 +185,34 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowseFile_Click(object sender, RoutedEventArgs e)
         {
-            var ofd = new Microsoft.Win32.OpenFileDialog { Filter = "XML files (*.xml)|*.xml" };
-            if (ofd.ShowDialog() == true) TxtXmlPath.Text = ofd.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtXmlPath.Text,
+                "XML files (*.xml)|*.xml",
+                "選擇 XML 檔案");
+
+            if (selectedPath != null)
+                TxtXmlPath.Text = selectedPath;
         }
         private void BtnBrowseLangIni_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog();
-            openFileDialog.Filter = "INI files (*.ini)|*.ini|All files (*.*)|*.*";
-            if (openFileDialog.ShowDialog() == true)
-            {
-                TxtLangIniPath.Text = openFileDialog.FileName;
-            }
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtLangIniPath.Text,
+                "INI files (*.ini)|*.ini|All files (*.*)|*.*",
+                "選擇 Language INI");
+
+            if (selectedPath != null)
+                TxtLangIniPath.Text = selectedPath;
         }
 
         private void BtnBrowseCatIni_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog();
-            openFileDialog.Filter = "INI files (*.ini)|*.ini|All files (*.*)|*.*";
-            if (openFileDialog.ShowDialog() == true)
-            {
-                TxtCatIniPath.Text = openFileDialog.FileName;
-            }
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtCatIniPath.Text,
+                "INI files (*.ini)|*.ini|All files (*.*)|*.*",
+                "選擇 Category INI");
+
+            if (selectedPath != null)
+                TxtCatIniPath.Text = selectedPath;
         }
         private List<MameGameInfo> ParseMameXml(string xmlPath, IProgress<int>? progress)
         {

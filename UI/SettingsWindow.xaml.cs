@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using static QuickPlayCSharp.UI.MainWindow;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -266,8 +267,13 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog { Filter = "可執行檔 (*.exe)|*.exe" };
-            if (openFileDialog.ShowDialog() == true) TxtEmuPath.Text = openFileDialog.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtEmuPath.Text,
+                "可執行檔 (*.exe)|*.exe",
+                "選擇模擬器執行檔");
+
+            if (selectedPath != null)
+                TxtEmuPath.Text = selectedPath;
         }
 
         private void ClearDetailsFields()

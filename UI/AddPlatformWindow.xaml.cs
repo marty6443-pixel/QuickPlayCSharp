@@ -1,4 +1,5 @@
-﻿using System;
+﻿using QuickPlayCSharp.Core;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -666,72 +667,62 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowseDeviceXml_Click(object sender, RoutedEventArgs e)
         {
-            var openFileDialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Title = "選擇裝置專屬的 XML 檔案",
-                Filter = "XML 檔案 (*.xml)|*.xml|所有檔案 (*.*)|*.*"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtDeviceXmlDir.Text,
+                "XML 檔案 (*.xml)|*.xml|所有檔案 (*.*)|*.*",
+                "選擇裝置專屬的 XML 檔案");
 
-            if (openFileDialog.ShowDialog() == true)
+            if (selectedPath != null)
             {
-                TxtDeviceXmlDir.Text = openFileDialog.FileName;
-                string fileNameWithoutExt = Path.GetFileNameWithoutExtension(openFileDialog.FileName);
+                TxtDeviceXmlDir.Text = selectedPath;
+
+                string fileNameWithoutExt =
+                    Path.GetFileNameWithoutExtension(selectedPath);
+
                 TxtDeviceName.Text = fileNameWithoutExt;
             }
         }
         // 🕹️ 大型電玩 ROM 資料夾瀏覽按鈕事件
         private void BtnBrowseRomDir_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "選擇大型電玩 ROM 資料夾"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtRomDir.Text,
+                "選擇大型電玩 ROM 資料夾");
 
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                TxtRomDir.Text = dialog.SelectedPath;
-            }
+            if (selectedPath != null)
+                TxtRomDir.Text = selectedPath;
         }
 
         // 🕹️ 大型電玩 CHD 資料夾瀏覽按鈕事件
         private void BtnBrowseChdDir_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "選擇大型電玩 CHD 資料夾"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtChdDir.Text,
+                "選擇大型電玩 CHD 資料夾");
 
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                TxtChdDir.Text = dialog.SelectedPath;
-            }
+            if (selectedPath != null)
+                TxtChdDir.Text = selectedPath;
         }
         // 🌟 第四頁裝置平台 ROM 資料夾瀏覽按鈕事件
         private void BtnBrowseDeviceRomDir_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "選擇裝置平台 ROM 資料夾"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtDeviceRomDir.Text,
+                "選擇裝置平台 ROM 資料夾");
 
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                TxtDeviceRomDir.Text = dialog.SelectedPath;
-            }
+            if (selectedPath != null)
+                TxtDeviceRomDir.Text = selectedPath;
         }
 
         // 🌟 第四頁裝置平台 CHD 資料夾瀏覽按鈕事件
         private void BtnBrowseDeviceChdDir_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new System.Windows.Forms.FolderBrowserDialog
-            {
-                Description = "選擇裝置平台 CHD 資料夾"
-            };
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtDeviceChdDir.Text,
+                "選擇裝置平台 CHD 資料夾");
 
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                TxtDeviceChdDir.Text = dialog.SelectedPath;
-            }
+            if (selectedPath != null)
+                TxtDeviceChdDir.Text = selectedPath;
         }
     }
 }

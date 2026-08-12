@@ -1,4 +1,5 @@
 ﻿using Microsoft.Win32;
+using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -347,20 +348,33 @@ namespace QuickPlayCSharp
 
         private void BtnBrowseFolder_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFolderDialog();
-            if (dlg.ShowDialog() == true) TxtFolderPath.Text = dlg.FolderName;
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtFolderPath.Text,
+                "選擇圖片資料夾");
+
+            if (selectedPath != null)
+                TxtFolderPath.Text = selectedPath;
         }
 
         private void BtnBrowseZip_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog { Filter = "ZIP 檔案 (*.zip)|*.zip|所有檔案 (*.*)|*.*" };
-            if (dlg.ShowDialog() == true) TxtZipPath.Text = dlg.FileName;
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtZipPath.Text,
+                "ZIP 檔案 (*.zip)|*.zip|所有檔案 (*.*)|*.*",
+                "選擇 ZIP 檔案");
+
+            if (selectedPath != null)
+                TxtZipPath.Text = selectedPath;
         }
 
         private void BtnBrowseRootFolder_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFolderDialog();
-            if (dlg.ShowDialog() == true) TxtPlatformRootPath.Text = dlg.FolderName;
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtPlatformRootPath.Text,
+                "選擇平台圖片根目錄");
+
+            if (selectedPath != null)
+                TxtPlatformRootPath.Text = selectedPath;
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -398,14 +412,13 @@ namespace QuickPlayCSharp
         }
         private void BtnBrowseRootFile_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog
-            {
-                Filter = "圖片檔案 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有檔案 (*.*)|*.*"
-            };
-            if (dlg.ShowDialog() == true)
-            {
-                TxtPlatformRootPath.Text = dlg.FileName;
-            }
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtPlatformRootPath.Text,
+                "圖片檔案 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有檔案 (*.*)|*.*",
+                "選擇圖片檔案");
+
+            if (selectedPath != null)
+                TxtPlatformRootPath.Text = selectedPath;
         }
     }
 }

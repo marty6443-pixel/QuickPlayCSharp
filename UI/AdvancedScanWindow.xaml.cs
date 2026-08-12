@@ -1,4 +1,5 @@
-﻿using QuickPlayCSharp.Models;
+﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel; // 🎯 引入動態同步集合
@@ -309,14 +310,13 @@ namespace QuickPlayCSharp.UI
         // 手動分頁專用的舊瀏覽按鈕（保持原樣，僅微調名稱防止報錯）
         private void BtnBrowseManual_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog();
-            if (!string.IsNullOrEmpty(TxtScanPathManual.Text) && Directory.Exists(TxtScanPathManual.Text))
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtScanPathManual.Text,
+                "選擇手動掃描資料夾");
+
+            if (selectedPath != null)
             {
-                dialog.InitialDirectory = TxtScanPathManual.Text;
-            }
-            if (dialog.ShowDialog() == true)
-            {
-                TxtScanPathManual.Text = dialog.FolderName;
+                TxtScanPathManual.Text = selectedPath;
                 RefreshManualFileList();
             }
         }
