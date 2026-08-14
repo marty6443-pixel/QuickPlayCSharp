@@ -622,14 +622,133 @@
                                 </Grid.RowDefinitions>
 
                                 <!-- 1. 上方圖片區 -->
-                                <Border Grid.Row="0" Background="White">
-                                    <Image Source="{Binding CoverImagePath}" Stretch="Uniform" Margin="4"/>
-                                </Border>
+                                <!-- =========================================================
+     卡片圖片區
+     ========================================================= -->
+                                <Border Grid.Row="0"
+        Background="White">
 
+                                    <Grid>
+
+                                        <!-- =====================================================
+             1. 原本遊戲圖片
+             ===================================================== -->
+                                        <Image x:Name="CardCoverImage"
+               Source="{Binding CoverImagePath}"
+               Stretch="Uniform"
+               Margin="4">
+
+                                            <Image.Style>
+                                                <Style TargetType="Image">
+
+                                                    <!-- 正常狀態：不模糊 -->
+                                                    <Setter Property="Effect"
+                            Value="{x:Null}"/>
+
+                                                    <Style.Triggers>
+
+                                                        <!-- =================================================
+                             ROM 不存在：
+                             只模糊背景圖片
+                             ================================================= -->
+                                                        <DataTrigger Binding="{Binding IsFileMissing}"
+                                     Value="True">
+
+                                                            <Setter Property="Effect">
+
+                                                                <Setter.Value>
+                                                                    <BlurEffect
+                                        Radius="8"/>
+                                                                </Setter.Value>
+
+                                                            </Setter>
+
+                                                        </DataTrigger>
+
+                                                    </Style.Triggers>
+
+                                                </Style>
+                                            </Image.Style>
+
+                                        </Image>
+
+
+                                        <!-- =====================================================
+             2. ROM 不存在時的 Question.png
+             ===================================================== -->
+                                        <Image Source="pack://application:,,,/UI/images/Question.png"
+               Width="120"
+               Height="120"
+               Stretch="Uniform"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
+               IsHitTestVisible="False">
+
+                                            <Image.Style>
+                                                <Style TargetType="Image">
+
+                                                    <!-- 正常遊戲：隱藏 -->
+                                                    <Setter Property="Visibility"
+                            Value="Collapsed"/>
+
+                                                    <Style.Triggers>
+
+                                                        <!-- ROM 不存在：顯示問號 -->
+                                                        <DataTrigger Binding="{Binding IsFileMissing}"
+                                     Value="True">
+
+                                                            <Setter Property="Visibility"
+                                    Value="Visible"/>
+
+                                                        </DataTrigger>
+
+                                                    </Style.Triggers>
+
+                                                </Style>
+                                            </Image.Style>
+
+                                        </Image>
+
+                                    </Grid>
+
+                                </Border>
                                 <!-- 2. 下方文字區：依序為 6 行，並支援滑鼠懸停顯示全名 (ToolTip) -->
                                 <StackPanel Grid.Row="1" Margin="8,4,8,4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding RomName}" Foreground="Black" FontWeight="Bold" FontSize="12" 
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding RomName}"/>
+                                    <TextBlock Text="{Binding RomName}"
+                                       FontWeight="Bold"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding RomName}">
+
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+
+                                                <!-- 一般 -->
+                                                <Setter Property="Foreground"
+                                                    Value="Black"/>
+
+                                                <Style.Triggers>
+
+                                                    <!-- Group Child → 藍色 -->
+                                                    <DataTrigger Binding="{Binding IsGroupChild}"
+                                                         Value="True">
+                                                        <Setter Property="Foreground"
+                                                            Value="#2563EB"/>
+                                                    </DataTrigger>
+
+                                                    <!-- 不可執行 → 紅色 -->
+                                                    <!-- 放在 Child 後面，讓紅色優先 -->
+                                                    <DataTrigger Binding="{Binding IsExecutable}"
+                                                         Value="False">
+                                                        <Setter Property="Foreground"
+                                                            Value="#DC2626"/>
+                                                    </DataTrigger>
+
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+
+                                    </TextBlock>
                                     <TextBlock Text="{Binding AlternativeName}" Foreground="#334155" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}"/>
                                     <TextBlock Text="{Binding Platform}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 

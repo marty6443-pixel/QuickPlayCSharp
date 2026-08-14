@@ -40,6 +40,7 @@
     <None Remove="UI\icons\PC.ico" />
     <None Remove="UI\icons\QuickPlayCSharp.ico" />
     <None Remove="UI\icons\series.ico" />
+    <None Remove="UI\images\Question.png" />
     <Page Remove="UI\TestWindow.xaml" />
     <Resource Include="UI\icons\44.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -84,6 +85,10 @@
     </Resource>
 
     <Resource Include="UI\images\No_Photo_Available.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+
+    <Resource Include="UI\images\Question.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
   </ItemGroup>
