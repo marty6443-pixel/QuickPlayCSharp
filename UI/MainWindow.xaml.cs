@@ -375,26 +375,54 @@ namespace QuickPlayCSharp.UI
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
-            // 🎯 階段 1：處理名稱互換（若有開起），並優先更新所有 Parent 與獨立遊戲的 SortWeight
-            if (_cachedGameAISettings != null && _cachedGameAISettings.RenameAction == "ChangeToLangName")
+            // 🎯 階段 1：處理名稱互換（若有開啟），並優先更新所有 Parent 與獨立遊戲的 SortWeight
+            if (_cachedGameAISettings != null &&
+                _cachedGameAISettings.RenameAction == "ChangeToLangName")
             {
-                string targetNameLang = _cachedGameAISettings.TargetLanguage;
+                string targetNameLang =
+                    _cachedGameAISettings.TargetLanguage;
 
                 foreach (var rom in _allScannedRoms)
                 {
-                    if (!string.IsNullOrWhiteSpace(rom.Language) &&
-                        !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
-                        !string.IsNullOrWhiteSpace(rom.AlternativeName))
+                    // ⭐ 名稱互換條件：
+                    //
+                    // 1. 必須有 AlternativeName
+                    //
+                    // 2. Language 有值：
+                    //      Language != 目標語言 → 交換
+                    //
+                    // 3. Language 空白：
+                    //      只要有 AlternativeName → 交換
+                    //
+                    // 這是為了支援 Softlist。
+                    bool hasLangDiff =
+                        !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                        (
+                            string.IsNullOrWhiteSpace(rom.Language) ||
+                            !string.Equals(
+                                rom.Language,
+                                targetNameLang,
+                                StringComparison.OrdinalIgnoreCase)
+                        );
+
+                    if (hasLangDiff)
                     {
                         if (!rom.IsNameExchanged)
                         {
-                            string temp = rom.RomName ?? string.Empty;
-                            rom.RomName = rom.AlternativeName;
-                            rom.AlternativeName = temp;
+                            string temp =
+                                rom.RomName ?? string.Empty;
+
+                            rom.RomName =
+                                rom.AlternativeName;
+
+                            rom.AlternativeName =
+                                temp;
+
                             rom.IsNameExchanged = true;
                         }
                     }
 
+                    // 獨立遊戲與 Parent 直接設定
                     // 獨立遊戲與 Parent 直接設定
                     if (!rom.IsGroupChild)
                     {
@@ -10099,6 +10127,15 @@ private void UpdatePlatformTreeView()
 
             foreach (var rom in _allScannedRoms)
             {
+                // ⭐ 名稱互換條件：
+                //
+                // Language 有值：
+                //     Language != TargetLanguage → 交換
+                //
+                // Language 空白：
+                //     只要有 AlternativeName → 交換
+                //
+                // 因此 Softlist 不需要人工補 Language。
                 bool hasLangDiff =
                     !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
                     (
@@ -10109,14 +10146,11 @@ private void UpdatePlatformTreeView()
                             StringComparison.OrdinalIgnoreCase)
                     );
 
-
-                // -----------------------------------------------------
-                // 改成指定語言名稱
-                // -----------------------------------------------------
-
                 if (newRenameAction == "ChangeToLangName" &&
                     hasLangDiff)
                 {
+                    // 如果要求互換且符合條件，
+                    // 但目前還沒換過 → 互換
                     if (!rom.IsNameExchanged)
                     {
                         string temp =
@@ -10131,13 +10165,10 @@ private void UpdatePlatformTreeView()
                         rom.IsNameExchanged = true;
                     }
                 }
-
-                // -----------------------------------------------------
-                // 維持原名稱
-                // -----------------------------------------------------
-
                 else
                 {
+                    // 如果改回維持原名，
+                    // 但之前被互換過 → 換回來
                     if (rom.IsNameExchanged)
                     {
                         string temp =
