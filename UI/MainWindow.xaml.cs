@@ -12781,6 +12781,62 @@ private void UpdatePlatformTreeView()
         }
         private void RomCardContextMenu_Opened(object sender, RoutedEventArgs e)
         {
+            if (sender is not ContextMenu menu)
+                return;
+
+            // =========================================================
+            // 1. 取得目前卡片模式選中的遊戲
+            // =========================================================
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+
+            // =========================================================
+            // 2. 找到「使用指定模擬器執行」
+            // =========================================================
+            var itemLaunchWith = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuLaunchWith");
+
+            if (itemLaunchWith == null)
+                return;
+
+
+            // =========================================================
+            // 3. 每次右鍵開啟都重新建立模擬器清單
+            // =========================================================
+            itemLaunchWith.Items.Clear();
+
+
+            // =========================================================
+            // 4. 只有可執行遊戲才顯示
+            // =========================================================
+            if (!selectedRom.IsExecutable)
+            {
+                itemLaunchWith.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+
+            // =========================================================
+            // 5. 使用共用函式建立模擬器子選單
+            // =========================================================
+            BuildEmulatorLaunchMenu(
+                itemLaunchWith,
+                selectedRom);
+
+
+            // =========================================================
+            // 6. 如果沒有任何模擬器，就隱藏整個選項
+            // =========================================================
+            if (itemLaunchWith.Items.Count == 0)
+            {
+                itemLaunchWith.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                itemLaunchWith.Visibility = Visibility.Visible;
+            }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
         {
