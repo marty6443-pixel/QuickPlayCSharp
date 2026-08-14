@@ -10100,12 +10100,14 @@ private void UpdatePlatformTreeView()
             foreach (var rom in _allScannedRoms)
             {
                 bool hasLangDiff =
-                    !string.IsNullOrWhiteSpace(rom.Language) &&
-                    !string.Equals(
-                        rom.Language,
-                        newTargetLang,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    !string.IsNullOrWhiteSpace(rom.AlternativeName);
+                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                    (
+                        string.IsNullOrWhiteSpace(rom.Language) ||
+                        !string.Equals(
+                            rom.Language,
+                            newTargetLang,
+                            StringComparison.OrdinalIgnoreCase)
+                    );
 
 
                 // -----------------------------------------------------
