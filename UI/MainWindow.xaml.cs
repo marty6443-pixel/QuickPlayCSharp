@@ -656,7 +656,10 @@ namespace QuickPlayCSharp.UI
                 // 如果是現代模式，直接根據 savedPath 所在的範圍載入正確分頁與目標遊戲
                 if (_isModernCardView)
                 {
-                    var currentScope = GetBaseScopeRoms(); // 取得該 Tag 下的正確清單
+                    var currentScope = GetBaseScopeRoms()
+                        .Where(r => !r.IsGroupChild || r.IsVisibleOnList)
+                        .ToList();
+                    
                     if (currentScope != null && currentScope.Count > 0)
                     {
                         _allFilteredGames = currentScope;
@@ -13313,58 +13316,6 @@ private void UpdatePlatformTreeView()
             return baseScopeRoms
                 .Where(rom => visibleSet.Contains(rom))
                 .ToList();
-        }
-        private void RebuildGroupVisibility()
-        {
-            // =========================================================
-            // 重新建立所有 Group Child 的可見狀態
-            //
-            // Parent 展開
-            //      ↓
-            // Child Visible
-            //
-            // Parent 收合
-            //      ↓
-            // Child Hidden
-            // =========================================================
-
-            foreach (var rom in _allScannedRoms)
-            {
-                // 一般遊戲 / Group Parent
-                if (!rom.IsGroupChild)
-                {
-                    rom.IsVisibleOnList = true;
-                    continue;
-                }
-
-                // Child 沒有 GroupId → 不應顯示
-                if (string.IsNullOrWhiteSpace(rom.GroupId))
-                {
-                    rom.IsVisibleOnList = false;
-                    continue;
-                }
-
-                // 找 Parent
-                var parent = _allScannedRoms.FirstOrDefault(
-                    p =>
-                        p.IsGroupParent &&
-                        string.Equals(
-                            p.GroupId,
-                            rom.GroupId,
-                            StringComparison.OrdinalIgnoreCase));
-
-                if (parent == null)
-                {
-                    rom.IsVisibleOnList = false;
-                    continue;
-                }
-
-                // =====================================================
-                // ★ 唯一規則
-                // =====================================================
-                rom.IsVisibleOnList =
-                    parent.IsGroupExpanded;
-            }
         }
     }
 }
