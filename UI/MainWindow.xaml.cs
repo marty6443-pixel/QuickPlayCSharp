@@ -11350,34 +11350,101 @@ private void UpdatePlatformTreeView()
 
                 if (targetGame != null)
                 {
-                    // -------------------------------------------------
-                    // 用 RomPath 找目前 DataGrid 中真正的物件
+                    // =========================================================
+                    // ⭐⭐⭐ Child / Parent 精準定位
                     //
-                    // 不直接假設 targetGame 一定是 ItemsSource
-                    // 中的同一個 instance。
-                    // -------------------------------------------------
+                    // 不能只靠 MameName。
+                    // 不能只靠 RomPath。
+                    //
+                    // Parent / Child 在某些 MAME Merge / Group 情況下
+                    // 可能共用其中一個識別值。
+                    //
+                    // 因此：
+                    // 1. 先比 MameName
+                    // 2. 同時比 GroupId
+                    // 3. 同時比 Parent / Child 身份
+                    // 4. 找不到才降級
+                    // =========================================================
 
                     GameRom? gridTarget = null;
 
+
                     // =========================================================
-                    // ⭐ Child / Parent 定位鐵律
-                    //
-                    // MameName 第一順位
-                    // RomPath 第二順位
-                    //
-                    // 絕對不能反過來！
-                    //
-                    // 因為 MAME Merge 模式下：
-                    // Parent / Child 可能共用同一個 RomPath。
+                    // ① 第一順位
+                    //    MameName + GroupId + Parent/Child 身份
                     // =========================================================
 
-                    if (!string.IsNullOrEmpty(targetGame.MameName))
+                    if (!string.IsNullOrWhiteSpace(targetGame.MameName))
                     {
                         gridTarget =
                             RomDataGrid.Items
                                 .OfType<GameRom>()
                                 .FirstOrDefault(r =>
-                                    !string.IsNullOrEmpty(r.MameName) &&
+                                    !string.IsNullOrWhiteSpace(r.MameName) &&
+
+                                    string.Equals(
+                                        r.MameName,
+                                        targetGame.MameName,
+                                        StringComparison.OrdinalIgnoreCase) &&
+
+                                    // GroupId 必須一致
+                                    string.Equals(
+                                        r.GroupId ?? "",
+                                        targetGame.GroupId ?? "",
+                                        StringComparison.OrdinalIgnoreCase) &&
+
+                                    // Parent / Child 身份必須一致
+                                    r.IsGroupParent == targetGame.IsGroupParent &&
+                                    r.IsGroupChild == targetGame.IsGroupChild
+                                );
+                    }
+
+
+                    // =========================================================
+                    // ② 第二順位
+                    //    RomPath + GroupId + Parent/Child 身份
+                    // =========================================================
+
+                    if (gridTarget == null &&
+                        !string.IsNullOrWhiteSpace(targetGame.RomPath))
+                    {
+                        gridTarget =
+                            RomDataGrid.Items
+                                .OfType<GameRom>()
+                                .FirstOrDefault(r =>
+                                    !string.IsNullOrWhiteSpace(r.RomPath) &&
+
+                                    string.Equals(
+                                        r.RomPath,
+                                        targetGame.RomPath,
+                                        StringComparison.OrdinalIgnoreCase) &&
+
+                                    string.Equals(
+                                        r.GroupId ?? "",
+                                        targetGame.GroupId ?? "",
+                                        StringComparison.OrdinalIgnoreCase) &&
+
+                                    r.IsGroupParent == targetGame.IsGroupParent &&
+                                    r.IsGroupChild == targetGame.IsGroupChild
+                                );
+                    }
+
+
+                    // =========================================================
+                    // ③ 第三順位
+                    //    MameName 精確匹配
+                    //
+                    //    這是相容舊資料的 fallback。
+                    // =========================================================
+
+                    if (gridTarget == null &&
+                        !string.IsNullOrWhiteSpace(targetGame.MameName))
+                    {
+                        gridTarget =
+                            RomDataGrid.Items
+                                .OfType<GameRom>()
+                                .FirstOrDefault(r =>
+                                    !string.IsNullOrWhiteSpace(r.MameName) &&
                                     string.Equals(
                                         r.MameName,
                                         targetGame.MameName,
@@ -11386,17 +11453,18 @@ private void UpdatePlatformTreeView()
 
 
                     // =========================================================
-                    // ⭐ MameName 找不到才允許使用 RomPath
+                    // ④ 第四順位
+                    //    RomPath 精確匹配
                     // =========================================================
 
                     if (gridTarget == null &&
-                        !string.IsNullOrEmpty(targetGame.RomPath))
+                        !string.IsNullOrWhiteSpace(targetGame.RomPath))
                     {
                         gridTarget =
                             RomDataGrid.Items
                                 .OfType<GameRom>()
                                 .FirstOrDefault(r =>
-                                    !string.IsNullOrEmpty(r.RomPath) &&
+                                    !string.IsNullOrWhiteSpace(r.RomPath) &&
                                     string.Equals(
                                         r.RomPath,
                                         targetGame.RomPath,
@@ -11404,20 +11472,17 @@ private void UpdatePlatformTreeView()
                     }
 
 
-                    // -------------------------------------------------
-                    // 精準恢復
-                    // -------------------------------------------------
+                    // =========================================================
+                    // ⑤ 最終恢復
+                    // =========================================================
 
                     if (gridTarget != null)
                     {
-                        _selectedGame =
-                            gridTarget;
+                        _selectedGame = gridTarget;
 
-                        RomDataGrid.SelectedItem =
-                            gridTarget;
+                        RomDataGrid.SelectedItem = gridTarget;
 
-                        RomDataGrid.ScrollIntoView(
-                            gridTarget);
+                        RomDataGrid.ScrollIntoView(gridTarget);
                     }
                 }
 
@@ -13248,6 +13313,58 @@ private void UpdatePlatformTreeView()
             return baseScopeRoms
                 .Where(rom => visibleSet.Contains(rom))
                 .ToList();
+        }
+        private void RebuildGroupVisibility()
+        {
+            // =========================================================
+            // 重新建立所有 Group Child 的可見狀態
+            //
+            // Parent 展開
+            //      ↓
+            // Child Visible
+            //
+            // Parent 收合
+            //      ↓
+            // Child Hidden
+            // =========================================================
+
+            foreach (var rom in _allScannedRoms)
+            {
+                // 一般遊戲 / Group Parent
+                if (!rom.IsGroupChild)
+                {
+                    rom.IsVisibleOnList = true;
+                    continue;
+                }
+
+                // Child 沒有 GroupId → 不應顯示
+                if (string.IsNullOrWhiteSpace(rom.GroupId))
+                {
+                    rom.IsVisibleOnList = false;
+                    continue;
+                }
+
+                // 找 Parent
+                var parent = _allScannedRoms.FirstOrDefault(
+                    p =>
+                        p.IsGroupParent &&
+                        string.Equals(
+                            p.GroupId,
+                            rom.GroupId,
+                            StringComparison.OrdinalIgnoreCase));
+
+                if (parent == null)
+                {
+                    rom.IsVisibleOnList = false;
+                    continue;
+                }
+
+                // =====================================================
+                // ★ 唯一規則
+                // =====================================================
+                rom.IsVisibleOnList =
+                    parent.IsGroupExpanded;
+            }
         }
     }
 }
