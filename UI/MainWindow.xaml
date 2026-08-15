@@ -524,6 +524,7 @@
 
                             <MenuItem Name="CardMenuToggleGroup"
                       Header="📂 展開群組"
+                                       Click="CardMenuToggleGroup_Click"
                       Visibility="Collapsed"/>
 
                             <MenuItem Name="CardMenuToggleExecutable"

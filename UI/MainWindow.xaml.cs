@@ -12837,6 +12837,31 @@ private void UpdatePlatformTreeView()
             {
                 itemLaunchWith.Visibility = Visibility.Visible;
             }
+            // =========================================================
+            // 📂 Group Parent：展開 / 收合群組
+            // =========================================================
+            var itemToggleGroup = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuToggleGroup");
+
+            if (itemToggleGroup != null)
+            {
+                // 只有 Group Parent 才顯示
+                if (selectedRom.IsGroupParent)
+                {
+                    itemToggleGroup.Visibility = Visibility.Visible;
+
+                    // 根據目前狀態動態切換文字
+                    itemToggleGroup.Header =
+                        selectedRom.IsGroupExpanded
+                            ? "📁 收合群組"
+                            : "📂 展開群組";
+                }
+                else
+                {
+                    itemToggleGroup.Visibility = Visibility.Collapsed;
+                }
+            }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
         {
@@ -12969,6 +12994,260 @@ private void UpdatePlatformTreeView()
                 }
             },
             System.Windows.Threading.DispatcherPriority.Background);
+        }
+        private async void CardMenuToggleGroup_Click(object sender, RoutedEventArgs e)
+        {
+            // =========================================================
+            // 1. 只允許卡片模式
+            // =========================================================
+            if (!_isModernCardView)
+                return;
+
+
+            // =========================================================
+            // 2. 取得目前卡片
+            // =========================================================
+            if (RomCardListBox?.SelectedItem is not GameRom parentRom)
+                return;
+
+
+            // =========================================================
+            // 3. 只有 Group Parent 可以執行
+            // =========================================================
+            if (!parentRom.IsGroupParent ||
+                string.IsNullOrWhiteSpace(parentRom.GroupId))
+                return;
+
+
+            // =========================================================
+            // 4. 切換展開 / 收合狀態
+            // =========================================================
+            parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
+
+
+            // =========================================================
+            // 5. 更新這個群組所有 Child 的可見狀態
+            // =========================================================
+            string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+
+            if (_groupMap.TryGetValue(mapKey, out var children))
+            {
+                foreach (var child in children)
+                {
+                    child.IsVisibleOnList = parentRom.IsGroupExpanded;
+                }
+            }
+
+
+            // =========================================================
+            // 6. 重新建立「目前畫面」完整清單
+            //
+            // 這裡不使用 RefreshListKeepSearchMode()
+            // 因為它會直接把卡片頁碼重設成第 1 頁。
+            // =========================================================
+            List<GameRom> refreshedList =
+                BuildCardGroupAwareFilteredList();
+
+
+            // =========================================================
+            // 7. 與傳統模式相同：依 SortWeight 排序
+            // =========================================================
+            refreshedList.Sort((x, y) =>
+                string.Compare(
+                    x.SortWeight,
+                    y.SortWeight,
+                    StringComparison.Ordinal));
+
+
+            // =========================================================
+            // 8. 重新定義完整卡片資料來源
+            // =========================================================
+            _allFilteredGames = refreshedList;
+
+
+            // =========================================================
+            // 9. 找出 Parent 在新的完整清單中的位置
+            // =========================================================
+            int parentIndex = _allFilteredGames.IndexOf(parentRom);
+
+
+            if (parentIndex >= 0)
+            {
+                // 18 張卡片 = 一頁
+                _currentPage =
+                    (parentIndex / _pageSize) + 1;
+            }
+            else
+            {
+                // 理論上 Parent 不可能消失
+                _currentPage = 1;
+            }
+
+
+            // =========================================================
+            // 10. 載入「包含 Parent 的那一頁」
+            // =========================================================
+            await LoadPagedGamesAsync(_allFilteredGames);
+
+
+            // =========================================================
+            // 11. 將定位點重新放回 Group Parent
+            // =========================================================
+            if (RomCardListBox != null)
+            {
+                RomCardListBox.SelectedItem = parentRom;
+
+                RomCardListBox.ScrollIntoView(parentRom);
+            }
+
+
+            // =========================================================
+            // 12. 狀態提示
+            // =========================================================
+            if (parentRom.IsGroupExpanded)
+            {
+                TxtStatus.Text =
+                    $"📂 已展開群組【{parentRom.RomName}】，卡片頁面已重新排列並定位至群組 Parent。";
+            }
+            else
+            {
+                TxtStatus.Text =
+                    $"📁 已收合群組【{parentRom.RomName}】，卡片頁面已重新排列並定位至群組 Parent。";
+            }
+        }
+        private List<GameRom> BuildCardGroupAwareFilteredList()
+        {
+            // =========================================================
+            // 1. 取得目前 TreeView 所代表的完整範圍
+            // =========================================================
+            List<GameRom> baseScopeRoms =
+                GetBaseScopeRoms() ?? new List<GameRom>();
+
+            if (baseScopeRoms.Count == 0)
+                return new List<GameRom>();
+
+
+            // =========================================================
+            // 2. Parent 快速查找表
+            //    與 FilterRomList() 的邏輯一致
+            // =========================================================
+            var parentMap = _allScannedRoms
+                .Where(r =>
+                    r.IsGroupParent &&
+                    !string.IsNullOrEmpty(r.GroupId))
+                .GroupBy(
+                    r => r.GroupId!,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.First(),
+                    StringComparer.OrdinalIgnoreCase);
+
+
+            // =========================================================
+            // 3. 非搜尋模式
+            // =========================================================
+            if (!_isSearching ||
+                string.IsNullOrWhiteSpace(_currentSearchKeyword))
+            {
+                var result = baseScopeRoms
+                    .Where(rom =>
+                    {
+                        // 一般遊戲 / Parent
+                        if (!rom.IsGroupChild)
+                        {
+                            rom.IsVisibleOnList = true;
+                            return true;
+                        }
+
+                        // Child 必須依 Parent 的展開狀態決定
+                        if (parentMap.TryGetValue(
+                                rom.GroupId ?? "",
+                                out var parent))
+                        {
+                            rom.IsVisibleOnList =
+                                parent.IsGroupExpanded;
+
+                            return rom.IsVisibleOnList;
+                        }
+
+                        rom.IsVisibleOnList = false;
+                        return false;
+                    })
+                    .ToList();
+
+                return result;
+            }
+
+
+            // =========================================================
+            // 4. 搜尋模式
+            //
+            // 完全沿用目前 FilterRomList 的群組搜尋概念：
+            //
+            // Parent 命中
+            //   → Parent + 已展開 Child
+            //
+            // Child 命中
+            //   → Child + Parent
+            //   → 但 Parent 必須已展開
+            //
+            // 一般遊戲命中
+            //   → 直接加入
+            // =========================================================
+            var matches = baseScopeRoms
+                .Where(rom =>
+                    IsMatch(
+                        rom,
+                        _currentSearchCriteria,
+                        _currentSearchKeyword))
+                .ToHashSet();
+
+
+            var visibleSet = new HashSet<GameRom>();
+
+
+            foreach (var match in matches)
+            {
+                if (match.IsGroupParent)
+                {
+                    // Parent 命中
+                    visibleSet.Add(match);
+
+                    if (match.IsGroupExpanded &&
+                        _groupMap.TryGetValue(
+                            match.GroupId ?? "",
+                            out var children))
+                    {
+                        foreach (var child in children)
+                        {
+                            visibleSet.Add(child);
+                        }
+                    }
+                }
+                else if (match.IsGroupChild)
+                {
+                    // Child 命中
+                    if (parentMap.TryGetValue(
+                            match.GroupId ?? "",
+                            out var parent) &&
+                        parent.IsGroupExpanded)
+                    {
+                        visibleSet.Add(match);
+                        visibleSet.Add(parent);
+                    }
+                }
+                else
+                {
+                    // 一般遊戲
+                    visibleSet.Add(match);
+                }
+            }
+
+
+            return baseScopeRoms
+                .Where(rom => visibleSet.Contains(rom))
+                .ToList();
         }
     }
 }
