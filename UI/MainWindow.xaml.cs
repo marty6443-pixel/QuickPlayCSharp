@@ -1421,7 +1421,25 @@ private void UpdatePlatformTreeView()
 
         mainSeriesNode.IsExpanded = true;
 
-        foreach (var series in
+                // =========================================================
+                // 📚 經典系列根節點右鍵選單
+                // =========================================================
+
+                var seriesContextMenu = new ContextMenu();
+
+                var addSeriesMenuItem = new MenuItem
+                {
+                    Header = "➕ 新增經典系列"
+                };
+
+                // 直接連動既有的 BtnAddSeries_Click
+                addSeriesMenuItem.Click += BtnAddSeries_Click;
+
+                seriesContextMenu.Items.Add(addSeriesMenuItem);
+
+                mainSeriesNode.ContextMenu = seriesContextMenu;
+
+                foreach (var series in
             _customSeries.OrderBy(
                 s => s.SeriesName,
                 StringComparer.OrdinalIgnoreCase))
@@ -12765,6 +12783,165 @@ private void UpdatePlatformTreeView()
                         ? "❌ 移出我的最愛"
                         : "⭐ 加入我的最愛";
             }
+            // =========================================================
+            // 📚 經典系列：加入 / 移出
+            // =========================================================
+
+            var itemAddToSeries = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(
+                    i => i.Name == "CardMenuAddToSeries");
+
+            var itemRemoveFromSeries = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(
+                    i => i.Name == "CardMenuRemoveFromSeries");
+
+
+            // =========================================================
+            // ➕ 加入經典系列
+            // =========================================================
+
+            if (itemAddToSeries != null)
+            {
+                // 每次開啟右鍵選單都重新建立系列清單
+                itemAddToSeries.Items.Clear();
+
+                itemAddToSeries.Visibility =
+                    Visibility.Visible;
+
+
+                if (_customSeries.Count == 0)
+                {
+                    var noSeriesItem = new MenuItem
+                    {
+                        Header = "(目前尚未建立任何系列)",
+                        IsEnabled = false
+                    };
+
+                    itemAddToSeries.Items.Add(
+                        noSeriesItem);
+                }
+                else
+                {
+                    foreach (var series in _customSeries)
+                    {
+                        var subItem = new MenuItem
+                        {
+                            Header = $"⭐ {series.SeriesName}",
+                            Tag = series.SeriesName
+                        };
+
+
+                        subItem.Click += async (subSender, subE) =>
+                        {
+                            if (subSender is not MenuItem clickItem ||
+                                clickItem.Tag == null)
+                            {
+                                return;
+                            }
+
+
+                            string targetSeries =
+                                clickItem.Tag.ToString()!;
+
+
+                            // =================================================
+                            // 收集真正要加入系列的遊戲
+                            //
+                            // Group Parent
+                            //     → 自動加入所有 Child
+                            //
+                            // 一般遊戲 / Child
+                            //     → 只加入自己
+                            // =================================================
+
+                            var targetRomsToAssign =
+                                new List<GameRom>();
+
+
+                            if (selectedRom.IsGroupParent)
+                            {
+                                if (!string.IsNullOrEmpty(
+                                        selectedRom.GroupId) &&
+                                    _groupMap.TryGetValue(
+                                        selectedRom.GroupId,
+                                        out var children) &&
+                                    children != null)
+                                {
+                                    foreach (var child in children)
+                                    {
+                                        if (!targetRomsToAssign.Contains(child))
+                                        {
+                                            targetRomsToAssign.Add(child);
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                targetRomsToAssign.Add(
+                                    selectedRom);
+                            }
+
+
+                            if (targetRomsToAssign.Count == 0)
+                            {
+                                TxtStatus.Text =
+                                    "⚠️ 沒有可加入經典系列的有效遊戲項目。";
+
+                                return;
+                            }
+
+
+                            // =================================================
+                            // 寫入 Series
+                            // =================================================
+
+                            TxtStatus.Text =
+                                $"📦 正在將【{targetRomsToAssign.Count}】款項目加入經典系列【{targetSeries}】...";
+
+
+                            foreach (var rom in targetRomsToAssign)
+                            {
+                                rom.Series =
+                                    targetSeries;
+                            }
+
+
+                            // =================================================
+                            // 儲存 + 重新整理
+                            // =================================================
+
+                            await SaveRomCacheToDiskAsync();
+
+                            RefreshListKeepSearchMode();
+
+
+                            TxtStatus.Text =
+                                $"✅ 已將【{targetRomsToAssign.Count}】款項目成功加入經典系列：{targetSeries}，並維持當前視野。";
+                        };
+
+
+                        itemAddToSeries.Items.Add(
+                            subItem);
+                    }
+                }
+            }
+
+
+            // =========================================================
+            // ❌ 移出經典系列
+            // =========================================================
+
+            if (itemRemoveFromSeries != null)
+            {
+                // 只有目前遊戲真的有 Series 才顯示
+                itemRemoveFromSeries.Visibility =
+                    string.IsNullOrWhiteSpace(selectedRom.Series)
+                        ? Visibility.Collapsed
+                        : Visibility.Visible;
+            }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
         {
@@ -13393,6 +13570,90 @@ private void UpdatePlatformTreeView()
             {
                 _isRecalculatingCardLayout = false;
             }
+        }
+        private async void CardMenuRemoveFromSeries_Click(
+    object sender,
+    RoutedEventArgs e)
+        {
+            // =========================================================
+            // 取得目前卡片
+            // =========================================================
+
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+
+            // =========================================================
+            // 收集真正要移出系列的遊戲
+            //
+            // Group Parent
+            //     → 所有 Child
+            //
+            // 一般遊戲 / Child
+            //     → 自己
+            // =========================================================
+
+            var targetRoms =
+                new List<GameRom>();
+
+
+            if (selectedRom.IsGroupParent)
+            {
+                if (!string.IsNullOrEmpty(selectedRom.GroupId) &&
+                    _groupMap.TryGetValue(
+                        selectedRom.GroupId,
+                        out var children) &&
+                    children != null)
+                {
+                    foreach (var child in children)
+                    {
+                        if (!targetRoms.Contains(child))
+                        {
+                            targetRoms.Add(child);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                targetRoms.Add(selectedRom);
+            }
+
+
+            if (targetRoms.Count == 0)
+                return;
+
+
+            // =========================================================
+            // 移出經典系列
+            // =========================================================
+
+            TxtStatus.Text =
+                $"❌ 正在將【{targetRoms.Count}】款項目自經典系列中移出...";
+
+
+            foreach (var rom in targetRoms)
+            {
+                rom.Series = string.Empty;
+            }
+
+
+            // =========================================================
+            // 儲存
+            // =========================================================
+
+            await SaveRomCacheToDiskAsync();
+
+
+            // =========================================================
+            // 重新整理目前清單
+            // =========================================================
+
+            RefreshListKeepSearchMode();
+
+
+            TxtStatus.Text =
+                $"✅ 已將【{targetRoms.Count}】款項目移出經典系列。";
         }
     }
 }

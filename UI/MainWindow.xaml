@@ -518,6 +518,7 @@
 
                             <MenuItem Name="CardMenuRemoveFromSeries"
                       Header="❌ 移出經典系列"
+                                      Click="CardMenuRemoveFromSeries_Click"
                       Visibility="Collapsed"/>
 
                             <Separator/>
