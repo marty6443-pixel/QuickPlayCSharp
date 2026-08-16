@@ -6856,6 +6856,26 @@ private void UpdatePlatformTreeView()
             }
 
             // 3. 更新 UI
+            if (_isModernCardView)
+            {
+                _allFilteredGames = finalFiltered;
+                _currentPage = 1;
+
+                if (_selectedGame != null &&
+                    !_allFilteredGames.Contains(_selectedGame))
+                {
+                    _selectedGame = null;
+                }
+
+                UpdateCardImageTypesDropdown(
+                    _allFilteredGames);
+
+                _ = LoadPagedGamesAsync(
+                    _allFilteredGames);
+
+                return;
+            }
+
             RomDataGrid.ItemsSource = null;
             RomDataGrid.ItemsSource = finalFiltered;
 
