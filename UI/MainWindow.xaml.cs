@@ -87,8 +87,23 @@ namespace QuickPlayCSharp.UI
         private GameRom? _pendingPreviewRom = null;
         private List<GameRom> _allFilteredGames = new List<GameRom>(); // 儲存目前過濾後的完整清單
         private int _currentPage = 1;
-        private int _pageSize = 18; // 一頁放 18 個遊戲
+
+        // =========================================================
+        // ⭐ 卡片模式動態分頁
+        //
+        // 原本固定：6 × 3 = 18
+        // 現在改成：Columns × Rows
+        // =========================================================
+
+        private int _pageColumns = 6;
+        private int _pageRows = 3;
+
+        private int _pageSize = 18;
+
         private int _totalPages = 1;
+        private DispatcherTimer? _cardResizeTimer;
+
+        private bool _isRecalculatingCardLayout = false;
         private GameRom? _selectedGame = null;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
@@ -216,6 +231,9 @@ namespace QuickPlayCSharp.UI
             // 直接從 AboutWindow 讀取統一的版本號來設定標題
             this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
 
+            // ⭐ 卡片模式視窗縮放監聽
+            this.SizeChanged += MainWindow_SizeChanged;
+
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
 
@@ -256,6 +274,8 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
             this.DataContext = this;
             this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+
+            this.SizeChanged += MainWindow_SizeChanged;
 
             _savedTargetTag = savedTag;
             _initLeft = left;
@@ -11070,6 +11090,9 @@ private void UpdatePlatformTreeView()
             ModernModeOptionsPanel.Visibility =
                 Visibility.Collapsed;
 
+            ModernPaginationBar.Visibility =
+                Visibility.Collapsed;
+
             RomCardListBox.Visibility =
                 Visibility.Collapsed;
 
@@ -11356,6 +11379,9 @@ private void UpdatePlatformTreeView()
             BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
             ModernModeOptionsPanel.Visibility = Visibility.Visible;
 
+            ModernPaginationBar.Visibility =
+                Visibility.Visible;
+
             TraditionalModePanel.Visibility = Visibility.Collapsed;
 
             // ⭐ 先不要顯示卡片。
@@ -11406,7 +11432,6 @@ private void UpdatePlatformTreeView()
 
                 _allFilteredGames =
                     currentFilteredList ?? new List<GameRom>();
-
 
                 //=====================================================
                 // 4. 計算目前頁碼
@@ -11465,6 +11490,41 @@ private void UpdatePlatformTreeView()
             // 8. ⭐ 所有圖片都準備完成後，才顯示卡片
             //=========================================================
             RomCardListBox.Visibility = Visibility.Visible;
+            // =========================================================
+            // ⭐ 卡片第一次顯示後，等待 WPF 完成 Layout
+            // =========================================================
+            await Dispatcher.InvokeAsync(
+                () => { },
+                DispatcherPriority.Render);
+
+            // =========================================================
+            // ⭐ 現在 ActualWidth / ActualHeight 才可靠
+            // =========================================================
+            bool pageSizeChanged =
+                RecalculateCardPageSize();
+
+            // =========================================================
+            // ⭐ PageSize 改變 → 重新計算頁數並重新載入
+            // =========================================================
+            if (pageSizeChanged)
+            {
+                _totalPages =
+                    Math.Max(
+                        1,
+                        (int)Math.Ceiling(
+                            (double)_allFilteredGames.Count /
+                            _pageSize));
+
+                _currentPage =
+                    Math.Max(
+                        1,
+                        Math.Min(
+                            _currentPage,
+                            _totalPages));
+
+                await LoadPagedGamesAsync(
+                    _allFilteredGames);
+            }
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
@@ -11923,7 +11983,8 @@ private void UpdatePlatformTreeView()
                 double verticalOffset = scrollViewer.VerticalOffset;
                 double viewportHeight = scrollViewer.ViewportHeight;
 
-                int itemsPerRow = 4; // 假設您的現代卡片牆一行大約排 4 個，若不同可自行調整
+                int itemsPerRow =
+                    Math.Max(1, _pageColumns);
                 int estimatedRowHeight = 220;
 
                 int startRow = Math.Max(0, (int)(verticalOffset / estimatedRowHeight) - 1);
@@ -12890,6 +12951,248 @@ private void UpdatePlatformTreeView()
             return baseScopeRoms
                 .Where(rom => visibleSet.Contains(rom))
                 .ToList();
+        }
+        // =========================================================
+        // ⭐ 計算目前視窗可以容納多少張卡片
+        //
+        // 原則：
+        //   寬度 → Columns
+        //   高度 → Rows
+        //   PageSize = Columns × Rows
+        //
+        // 注意：
+        //   這裡使用「卡片最小尺寸」計算，
+        //   不使用固定 18。
+        // =========================================================
+        private bool RecalculateCardPageSize()
+        {
+            if (!_isModernCardView)
+                return false;
+
+            if (RomCardListBox == null)
+                return false;
+
+            double availableWidth = RomCardListBox.ActualWidth;
+            double availableHeight = RomCardListBox.ActualHeight;
+
+            if (availableWidth <= 0 ||
+                availableHeight <= 0)
+            {
+                return false;
+            }
+
+            // =====================================================
+            // ⭐ 這兩個數字是「一張卡片至少需要的尺寸」
+            //
+            // 請先用目前 UI 的實際卡片大小測試。
+            //
+            // 如果你的卡片實際寬度約 180~200，
+            // 就用 200。
+            //
+            // 高度同理。
+            // =====================================================
+
+            const double cardWidth = 240.0;
+            const double cardHeight = 285.0;
+            const double cardMargin = 6.0;
+
+            double requiredCardWidth =
+                cardWidth + (cardMargin * 2);
+
+            double requiredCardHeight =
+                cardHeight + (cardMargin * 2);
+
+            int newColumns =
+                Math.Max(
+                    1,
+                    (int)Math.Floor(
+                        availableWidth / requiredCardWidth));
+
+            int newRows =
+                Math.Max(
+                    1,
+                    (int)Math.Floor(
+                        availableHeight / requiredCardHeight));
+
+            int newPageSize =
+                newColumns * newRows;
+
+            // =====================================================
+            // ⭐ 沒有任何變化
+            //
+            // Resize 幾個 pixels 不應該重新載入整頁。
+            // =====================================================
+
+            if (newColumns == _pageColumns &&
+                newRows == _pageRows &&
+                newPageSize == _pageSize)
+            {
+                return false;
+            }
+
+            _pageColumns = newColumns;
+            _pageRows = newRows;
+            _pageSize = newPageSize;
+
+            return true;
+        }
+        private void MainWindow_SizeChanged(
+    object sender,
+    SizeChangedEventArgs e)
+        {
+            // =========================================================
+            // 只處理卡片模式
+            // =========================================================
+
+            if (!_isModernCardView)
+                return;
+
+            if (RomCardListBox == null)
+                return;
+
+            // =========================================================
+            // 建立 / 重設防抖計時器
+            // =========================================================
+
+            if (_cardResizeTimer == null)
+            {
+                _cardResizeTimer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(200)
+                };
+
+                _cardResizeTimer.Tick += async (s, args) =>
+                {
+                    _cardResizeTimer.Stop();
+
+                    await RebuildCardPageAfterResizeAsync();
+                };
+            }
+
+            _cardResizeTimer.Stop();
+            _cardResizeTimer.Start();
+        }
+        private async Task RebuildCardPageAfterResizeAsync()
+        {
+            if (_isRecalculatingCardLayout)
+                return;
+
+            if (!_isModernCardView)
+                return;
+
+            if (RomCardListBox == null)
+                return;
+
+            if (_allFilteredGames == null ||
+                _allFilteredGames.Count == 0)
+                return;
+
+            _isRecalculatingCardLayout = true;
+
+            try
+            {
+                // =====================================================
+                // ① 重新計算 Columns / Rows / PageSize
+                // =====================================================
+
+                bool changed =
+                    RecalculateCardPageSize();
+
+                // =====================================================
+                // 沒有真正跨過卡片數量臨界點
+                // → 不重新載入
+                // =====================================================
+
+                if (!changed)
+                    return;
+
+
+                // =====================================================
+                // ② 記住目前選中的遊戲
+                //
+                // 絕對不要直接保留 _currentPage。
+                // 因為 PageSize 已經變了。
+                // =====================================================
+
+                GameRom? selectedGame =
+                    _selectedGame;
+
+
+                // =====================================================
+                // ③ 重新計算總頁數
+                // =====================================================
+
+                _totalPages =
+                    Math.Max(
+                        1,
+                        (int)Math.Ceiling(
+                            (double)_allFilteredGames.Count /
+                            _pageSize));
+
+
+                // =====================================================
+                // ④ 用「遊戲位置」重新找 Page
+                // =====================================================
+
+                if (selectedGame != null)
+                {
+                    int index =
+                        _allFilteredGames.IndexOf(selectedGame);
+
+                    if (index >= 0)
+                    {
+                        _currentPage =
+                            (index / _pageSize) + 1;
+                    }
+                    else
+                    {
+                        _currentPage = 1;
+                    }
+                }
+                else
+                {
+                    _currentPage = 1;
+                }
+
+
+                // =====================================================
+                // ⑤ 防止頁碼超出範圍
+                // =====================================================
+
+                _currentPage =
+                    Math.Max(
+                        1,
+                        Math.Min(
+                            _currentPage,
+                            _totalPages));
+
+
+                // =====================================================
+                // ⑥ 重新載入目前頁
+                // =====================================================
+
+                await LoadPagedGamesAsync(
+                    _allFilteredGames);
+
+
+                // =====================================================
+                // ⑦ 恢復選取
+                // =====================================================
+
+                if (selectedGame != null &&
+                    RomCardListBox != null)
+                {
+                    RomCardListBox.SelectedItem =
+                        selectedGame;
+
+                    RomCardListBox.ScrollIntoView(
+                        selectedGame);
+                }
+            }
+            finally
+            {
+                _isRecalculatingCardLayout = false;
+            }
         }
     }
 }

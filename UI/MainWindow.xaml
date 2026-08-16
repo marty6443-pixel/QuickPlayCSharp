@@ -104,42 +104,6 @@
                             <ComboBoxItem Content="ScreenShot"/>
                         </ComboBox>
 
-                        <!-- 🌟 圖形化分頁控制列 (第一頁、上一頁、拉條、頁碼輸入、下一頁、最後一頁) -->
-                        <StackPanel Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-
-                            <!-- 第一頁 (⏮) -->
-                            <Button x:Name="BtnFirstPage" Width="28" Height="26" Margin="1,0" Click="BtnFirstPage_Click" ToolTip="第一頁">
-                                <TextBlock Text="⏮" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Button>
-
-                            <!-- 上一頁 (◀) -->
-                            <Button x:Name="BtnPrevPage" Width="28" Height="26" Margin="1,0" Click="BtnPrevPage_Click" ToolTip="上一頁">
-                                <TextBlock Text="◀" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Button>
-
-                            <!-- 快速導航拉條 (Slider) -->
-                            <Slider x:Name="PageSlider" Width="100" VerticalAlignment="Center" Margin="6,0"
-                                    Minimum="1" Maximum="1" Value="1" 
-                                    Thumb.DragCompleted="PageSlider_DragCompleted" ToolTip="快速跳頁"/>
-
-                            <!-- 頁碼手動輸入框 + 總頁數 -->
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
-                                <TextBox x:Name="TxtCurrentPageInput" Width="38" Height="24" TextAlignment="Center" 
-                                         VerticalContentAlignment="Center" KeyDown="TxtCurrentPageInput_KeyDown" ToolTip="輸入頁面後按 Enter 換頁"/>
-                                <TextBlock x:Name="TxtTotalPages" Text=" / 1 頁" VerticalAlignment="Center" Margin="3,0,0,0" FontSize="11"/>
-                            </StackPanel>
-
-                            <!-- 下一頁 (▶) -->
-                            <Button x:Name="BtnNextPage" Width="28" Height="26" Margin="1,0" Click="BtnNextPage_Click" ToolTip="下一頁">
-                                <TextBlock Text="▶" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Button>
-
-                            <!-- 最後一頁 (⏭) -->
-                            <Button x:Name="BtnLastPage" Width="28" Height="26" Margin="1,0" Click="BtnLastPage_Click" ToolTip="最後一頁">
-                                <TextBlock Text="⏭" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Button>
-
-                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
 
@@ -170,11 +134,21 @@
             <!-- 1. 左側：樹狀圖 (永久固定) -->
             <TreeView Grid.Column="0" x:Name="PlatformTreeView" PreviewMouseLeftButtonDown="PlatformTreeView_PreviewMouseLeftButtonDown"/>
 
-            <!-- 2. 右側區域：透過 Grid 讓「傳統模式」與「現代卡片模式」互相覆蓋 -->
+            <!-- 2. 右側區域：
+     Row 0 = 遊戲內容
+     Row 1 = 現代模式獨立分頁列 -->
             <Grid Grid.Column="1" Margin="10,0,0,0">
 
+                <Grid.RowDefinitions>
+                    <!-- 遊戲內容區 -->
+                    <RowDefinition Height="*"/>
+
+                    <!-- 分頁控制列 -->
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
                 <!-- 🌟【傳統模式容器】：包含原本的 DataGrid 列表與右側預覽面板 -->
-                <Grid x:Name="TraditionalModePanel" Visibility="Visible">
+                <Grid x:Name="TraditionalModePanel" Grid.Row="0" Visibility="Visible">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="420"/>
@@ -499,7 +473,7 @@
                 </Grid>
 
                 <!-- 🌟【現代模式容器】：分頁卡片牆 (每頁限制 18 筆) -->
-                <ListBox x:Name="RomCardListBox" Visibility="Collapsed"
+                <ListBox x:Name="RomCardListBox" Grid.Row="0" Visibility="Collapsed"
                          ItemsSource="{Binding}" 
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -568,7 +542,7 @@
                             <Setter Property="BorderThickness" Value="1.5"/>
                             <Setter Property="Margin" Value="6"/>
                             <Setter Property="Width" Value="240"/>
-                            <Setter Property="Height" Value="300"/>
+                            <Setter Property="Height" Value="285"/>
                            
                             <Setter Property="Template">
                                 <Setter.Value>
@@ -765,6 +739,117 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                <!-- ================================================================ -->
+                <!-- ⭐ 現代卡片模式：獨立分頁控制列 -->
+                <!-- ================================================================ -->
+                <Border x:Name="ModernPaginationBar"
+        Grid.Row="1"
+        Height="42"
+        Background="#F8FAFC"
+        BorderBrush="#CBD5E1"
+        BorderThickness="0,1,0,0"
+        Padding="6,0"
+        Visibility="Collapsed">
+
+                    <StackPanel Orientation="Horizontal"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+
+                        <!-- 第一頁 -->
+                        <Button x:Name="BtnFirstPage"
+                Width="28"
+                Height="26"
+                Margin="1,0"
+                Click="BtnFirstPage_Click"
+                ToolTip="第一頁">
+
+                            <TextBlock Text="⏮"
+                       FontSize="11"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+
+                        </Button>
+
+                        <!-- 上一頁 -->
+                        <Button x:Name="BtnPrevPage"
+                Width="28"
+                Height="26"
+                Margin="1,0"
+                Click="BtnPrevPage_Click"
+                ToolTip="上一頁">
+
+                            <TextBlock Text="◀"
+                       FontSize="9"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+
+                        </Button>
+
+                        <!-- 快速導航 -->
+                        <Slider x:Name="PageSlider"
+                Width="140"
+                VerticalAlignment="Center"
+                Margin="8,0"
+                Minimum="1"
+                Maximum="1"
+                Value="1"
+                Thumb.DragCompleted="PageSlider_DragCompleted"
+                ToolTip="快速跳頁"/>
+
+                        <!-- 頁碼 -->
+                        <StackPanel Orientation="Horizontal"
+                    VerticalAlignment="Center"
+                    Margin="4,0">
+
+                            <TextBox x:Name="TxtCurrentPageInput"
+                     Width="42"
+                     Height="24"
+                     TextAlignment="Center"
+                     VerticalContentAlignment="Center"
+                     KeyDown="TxtCurrentPageInput_KeyDown"
+                     ToolTip="輸入頁面後按 Enter 換頁"/>
+
+                            <TextBlock x:Name="TxtTotalPages"
+                       Text=" / 1 頁"
+                       VerticalAlignment="Center"
+                       Margin="4,0,0,0"
+                       FontSize="11"/>
+
+                        </StackPanel>
+
+                        <!-- 下一頁 -->
+                        <Button x:Name="BtnNextPage"
+                Width="28"
+                Height="26"
+                Margin="1,0"
+                Click="BtnNextPage_Click"
+                ToolTip="下一頁">
+
+                            <TextBlock Text="▶"
+                       FontSize="9"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+
+                        </Button>
+
+                        <!-- 最後一頁 -->
+                        <Button x:Name="BtnLastPage"
+                Width="28"
+                Height="26"
+                Margin="1,0"
+                Click="BtnLastPage_Click"
+                ToolTip="最後一頁">
+
+                            <TextBlock Text="⏭"
+                       FontSize="11"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+
+                        </Button>
+
+                    </StackPanel>
+
+                </Border>
             </Grid>
         </Grid>
 
