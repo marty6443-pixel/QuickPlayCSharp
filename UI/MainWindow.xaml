@@ -4,6 +4,7 @@
         x:Name="UIWindow"
         Title="GamePowerCenter - 復古遊戲管理前端"
         Width="1920" Height="1080" WindowStartupLocation="CenterScreen"
+        MinWidth="1200" MinHeight="770"
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
     <Window.Resources>
@@ -502,7 +503,8 @@
                       Visibility="Collapsed"/>
 
                             <MenuItem Name="CardMenuToggleExecutable"
-                      Header="❌ 標記為不可執行"/>
+                      Header="❌ 標記為不可執行"
+                                      Click="MenuToggleExecutable_Click"/>
 
                             <MenuItem Name="CardMenuToggleFavorite"
                       Header="⭐ 加入我的最愛"/>

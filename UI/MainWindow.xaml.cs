@@ -6211,18 +6211,50 @@ private void UpdatePlatformTreeView()
                     $"已收合群組【{parentRom.RomName}】。";
             }
         }
-        private async void MenuToggleExecutable_Click(object sender, RoutedEventArgs e)
+        private async void MenuToggleExecutable_Click(
+            object sender,
+            RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is not GameRom selectedRom) return;
+            // =========================================================
+            // ⭐ 取得目前真正被操作的遊戲
+            //
+            // 傳統模式 → RomDataGrid.SelectedItem
+            // 卡片模式 → RomCardListBox.SelectedItem
+            // =========================================================
+            GameRom? selectedRom = null;
 
+            if (_isModernCardView)
+            {
+                selectedRom = RomCardListBox.SelectedItem as GameRom;
+            }
+            else
+            {
+                selectedRom = RomDataGrid.SelectedItem as GameRom;
+            }
+
+            if (selectedRom == null)
+                return;
+
+            // =========================================================
+            // 切換可執行狀態
+            // =========================================================
             selectedRom.IsExecutable = !selectedRom.IsExecutable;
 
             if (!selectedRom.IsExecutable)
-                TxtStatus.Text = $"⚠️ 遊戲【{selectedRom.RomName}】已被標記為損壞/不可執行。";
+            {
+                TxtStatus.Text =
+                    $"⚠️ 遊戲【{selectedRom.RomName}】已被標記為損壞/不可執行。";
+            }
             else
-                TxtStatus.Text = $"✅ 遊戲【{selectedRom.RomName}】已重新恢復為可執行狀態。";
+            {
+                TxtStatus.Text =
+                    $"✅ 遊戲【{selectedRom.RomName}】已重新恢復為可執行狀態。";
+            }
 
+            // 儲存
             await SaveRomCacheToDiskAsync();
+
+            // 重新整理目前清單
             RefreshListKeepSearchMode();
         }
 
@@ -12487,6 +12519,7 @@ private void UpdatePlatformTreeView()
             if (sender is not ContextMenu menu)
                 return;
 
+
             // =========================================================
             // 1. 取得目前卡片模式選中的遊戲
             // =========================================================
@@ -12501,45 +12534,44 @@ private void UpdatePlatformTreeView()
                 .OfType<MenuItem>()
                 .FirstOrDefault(i => i.Name == "CardMenuLaunchWith");
 
-            if (itemLaunchWith == null)
-                return;
-
 
             // =========================================================
             // 3. 每次右鍵開啟都重新建立模擬器清單
             // =========================================================
-            itemLaunchWith.Items.Clear();
-
-
-            // =========================================================
-            // 4. 只有可執行遊戲才顯示
-            // =========================================================
-            if (!selectedRom.IsExecutable)
+            if (itemLaunchWith != null)
             {
-                itemLaunchWith.Visibility = Visibility.Collapsed;
-                return;
+                itemLaunchWith.Items.Clear();
+
+
+                // =====================================================
+                // 4. 只有可執行遊戲才顯示
+                // =====================================================
+                if (!selectedRom.IsExecutable)
+                {
+                    itemLaunchWith.Visibility =
+                        Visibility.Collapsed;
+                }
+                else
+                {
+                    // =================================================
+                    // 5. 使用共用函式建立模擬器子選單
+                    // =================================================
+                    BuildEmulatorLaunchMenu(
+                        itemLaunchWith,
+                        selectedRom);
+
+
+                    // =================================================
+                    // 6. 如果沒有任何模擬器，就隱藏整個選項
+                    // =================================================
+                    itemLaunchWith.Visibility =
+                        itemLaunchWith.Items.Count == 0
+                            ? Visibility.Collapsed
+                            : Visibility.Visible;
+                }
             }
 
 
-            // =========================================================
-            // 5. 使用共用函式建立模擬器子選單
-            // =========================================================
-            BuildEmulatorLaunchMenu(
-                itemLaunchWith,
-                selectedRom);
-
-
-            // =========================================================
-            // 6. 如果沒有任何模擬器，就隱藏整個選項
-            // =========================================================
-            if (itemLaunchWith.Items.Count == 0)
-            {
-                itemLaunchWith.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                itemLaunchWith.Visibility = Visibility.Visible;
-            }
             // =========================================================
             // 📂 Group Parent：展開 / 收合群組
             // =========================================================
@@ -12552,7 +12584,8 @@ private void UpdatePlatformTreeView()
                 // 只有 Group Parent 才顯示
                 if (selectedRom.IsGroupParent)
                 {
-                    itemToggleGroup.Visibility = Visibility.Visible;
+                    itemToggleGroup.Visibility =
+                        Visibility.Visible;
 
                     // 根據目前狀態動態切換文字
                     itemToggleGroup.Header =
@@ -12562,8 +12595,31 @@ private void UpdatePlatformTreeView()
                 }
                 else
                 {
-                    itemToggleGroup.Visibility = Visibility.Collapsed;
+                    itemToggleGroup.Visibility =
+                        Visibility.Collapsed;
                 }
+            }
+
+
+            // =========================================================
+            // ⭐ 標記為不可執行 / 恢復為可執行
+            // =========================================================
+            var itemToggleExecutable = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(
+                    i => i.Name == "CardMenuToggleExecutable");
+
+            if (itemToggleExecutable != null)
+            {
+                // 卡片模式目前一次只操作一張卡片
+                itemToggleExecutable.Visibility =
+                    Visibility.Visible;
+
+                // 根據目前 IsExecutable 狀態動態切換文字
+                itemToggleExecutable.Header =
+                    selectedRom.IsExecutable
+                        ? "❌ 標記為不可執行"
+                        : "⭕ 恢復為可執行";
             }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
