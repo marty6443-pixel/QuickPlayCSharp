@@ -7573,45 +7573,68 @@ private void UpdatePlatformTreeView()
         }
         private void RestoreSelection(SelectionState state)
         {
-            Dispatcher.BeginInvoke(new Action(() =>
+            // =========================================================
+            // ⭐ 重新整理後立即恢復原本選取的遊戲
+            //
+            // 不再使用 Dispatcher.BeginInvoke()
+            // 避免 DataGrid 在「清除選取」與「恢復選取」之間
+            // 出現短暫跳到第一筆的畫面。
+            // =========================================================
+
+            if (RomDataGrid.Items.Count == 0)
             {
-                if (RomDataGrid.Items.Count == 0)
-                {
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-
-                    ApplyDefaultSort();
-                    return;
-                }
-
-                if (string.IsNullOrEmpty(state.RomPath) &&
-                    string.IsNullOrEmpty(state.MameName))
-                {
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-
-                    ApplyDefaultSort();
-                    return;
-                }
-
-                GameRom? targetRom = FindTargetRom(state);
-
-                if (targetRom != null)
-                {
-                    ExpandGroupIfNeeded(targetRom);
-
-                    RomDataGrid.SelectedItem = targetRom;
-                    RomDataGrid.ScrollIntoView(targetRom);
-                }
-                else
-                {
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-                }
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
 
                 ApplyDefaultSort();
+                return;
+            }
 
-            }), DispatcherPriority.Loaded);
+
+            // =========================================================
+            // 沒有原本的選取項目
+            // =========================================================
+
+            if (string.IsNullOrEmpty(state.RomPath) &&
+                string.IsNullOrEmpty(state.MameName))
+            {
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
+
+                ApplyDefaultSort();
+                return;
+            }
+
+
+            // =========================================================
+            // 找回原本的遊戲
+            // =========================================================
+
+            GameRom? targetRom = FindTargetRom(state);
+
+            if (targetRom != null)
+            {
+                // 如果目標是 Child，必要時展開群組
+                ExpandGroupIfNeeded(targetRom);
+
+                // ⭐ 立即恢復原本的選取
+                RomDataGrid.SelectedItem = targetRom;
+
+                // 保持原本遊戲在可視範圍
+                RomDataGrid.ScrollIntoView(targetRom);
+            }
+            else
+            {
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
+            }
+
+
+            // =========================================================
+            // 套用目前排序
+            // =========================================================
+
+            ApplyDefaultSort();
         }
         // 實際執行的核心重新整理邏輯
         private void ExecuteActualRefresh()
