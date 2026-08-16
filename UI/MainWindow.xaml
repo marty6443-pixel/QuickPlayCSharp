@@ -507,7 +507,8 @@
                                       Click="MenuToggleExecutable_Click"/>
 
                             <MenuItem Name="CardMenuToggleFavorite"
-                      Header="⭐ 加入我的最愛"/>
+                      Header="⭐ 加入我的最愛"
+                                      Click="MenuToggleFavorite_Click"/>
 
                             <Separator Name="CardMenuSeparatorSeries"
                        Visibility="Collapsed"/>

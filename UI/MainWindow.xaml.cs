@@ -6260,19 +6260,66 @@ private void UpdatePlatformTreeView()
 
         private async void MenuToggleFavorite_Click(object sender, RoutedEventArgs e)
         {
-            // 1. 取得所有選中的遊戲項目（支援多選）
-            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
-            if (selectedItems.Count == 0) return;
+            // =========================================================
+            // 1. 取得目前選中的遊戲
+            //
+            // 傳統模式：
+            //     RomDataGrid.SelectedItems
+            //
+            // 卡片模式：
+            //     RomCardListBox.SelectedItem
+            //
+            // =========================================================
+
+            List<GameRom> selectedItems;
+
+            if (_isModernCardView)
+            {
+                if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                    return;
+
+                selectedItems = new List<GameRom>
+        {
+            selectedRom
+        };
+            }
+            else
+            {
+                selectedItems = RomDataGrid.SelectedItems
+                    .Cast<GameRom>()
+                    .ToList();
+
+                if (selectedItems.Count == 0)
+                    return;
+            }
+
+
+            // =========================================================
+            // 2. 收集真正要加入 / 移除最愛的遊戲
+            //
+            // Group Parent：
+            //     → 自動包含所有 Child
+            //
+            // 一般遊戲 / Child：
+            //     → 只處理自己
+            //
+            // =========================================================
 
             var targetRoms = new List<GameRom>();
 
-            // 2. 逐一檢查選中的項目，處理群組展開與一般遊戲收集
             foreach (var item in selectedItems)
             {
                 if (item.IsGroupParent)
                 {
-                    // 如果選中含有 Parent 群組，自動將其底下的所有 Child 全部納入
-                    if (!string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
+                    // -------------------------------------------------
+                    // Group Parent → 所有 Child
+                    // -------------------------------------------------
+
+                    if (!string.IsNullOrEmpty(item.GroupId) &&
+                        _groupMap.TryGetValue(
+                            item.GroupId,
+                            out var children) &&
+                        children != null)
                     {
                         foreach (var child in children)
                         {
@@ -6283,49 +6330,104 @@ private void UpdatePlatformTreeView()
                 }
                 else
                 {
-                    // 一般獨立遊戲或單一 Child
+                    // -------------------------------------------------
+                    // 一般遊戲 / Child
+                    // -------------------------------------------------
+
                     if (!targetRoms.Contains(item))
                         targetRoms.Add(item);
                 }
             }
 
-            if (targetRoms.Count == 0) return;
 
-            // 3. 智慧判斷切換狀態：只要清單中有任何一個還沒加入最愛，就整批設為 true；若全部都是最愛，則整批設為 false (移出)
-            bool targetFavoriteState = targetRoms.Any(r => !r.IsFavorite);
+            if (targetRoms.Count == 0)
+                return;
 
-            // 4. 執行批次賦值
+
+            // =========================================================
+            // 3. 智慧判斷要加入還是移除
+            //
+            // 只要其中一款尚未加入最愛
+            // → 整批加入
+            //
+            // 如果全部都已經是最愛
+            // → 整批移除
+            //
+            // =========================================================
+
+            bool targetFavoriteState =
+                targetRoms.Any(r => !r.IsFavorite);
+
+
+            // =========================================================
+            // 4. 執行狀態變更
+            // =========================================================
+
             foreach (var rom in targetRoms)
             {
                 rom.IsFavorite = targetFavoriteState;
             }
 
-            // 5. 動態顯示對應的狀態列提示文字
-            if (selectedItems.Count == 1 && selectedItems[0].IsGroupParent)
+
+            // =========================================================
+            // 5. 狀態列提示
+            // =========================================================
+
+            if (selectedItems.Count == 1 &&
+                selectedItems[0].IsGroupParent)
             {
-                // 保持原本群組專屬的友善提示
-                string groupName = selectedItems[0].RomName;
+                string groupName =
+                    selectedItems[0].RomName;
+
                 if (targetFavoriteState)
-                    TxtStatus.Text = $"⭐ 已將群組【{groupName}】底下的 {targetRoms.Count} 款遊戲全部加入我的最愛！";
+                {
+                    TxtStatus.Text =
+                        $"⭐ 已將群組【{groupName}】底下的 " +
+                        $"{targetRoms.Count} 款遊戲全部加入我的最愛！";
+                }
                 else
-                    TxtStatus.Text = $"💔 已將群組【{groupName}】底下的遊戲全部移出我的最愛。";
+                {
+                    TxtStatus.Text =
+                        $"💔 已將群組【{groupName}】底下的遊戲全部移出我的最愛。";
+                }
             }
             else
             {
-                // 單選或多選的通用提示
                 if (targetFavoriteState)
-                    TxtStatus.Text = targetRoms.Count == 1
-                        ? $"⭐ 已將遊戲【{targetRoms[0].RomName}】加入我的最愛！"
-                        : $"⭐ 已將選中的【{targetRoms.Count}】款遊戲整批加入我的最愛！";
+                {
+                    TxtStatus.Text =
+                        targetRoms.Count == 1
+                            ? $"⭐ 已將遊戲【{targetRoms[0].RomName}】加入我的最愛！"
+                            : $"⭐ 已將選中的【{targetRoms.Count}】款遊戲整批加入我的最愛！";
+                }
                 else
-                    TxtStatus.Text = targetRoms.Count == 1
-                        ? $"💔 已將遊戲【{targetRoms[0].RomName}】移出我的最愛。"
-                        : $"💔 已將選中的【{targetRoms.Count}】款遊戲整批移出我的最愛。";
+                {
+                    TxtStatus.Text =
+                        targetRoms.Count == 1
+                            ? $"💔 已將遊戲【{targetRoms[0].RomName}】移出我的最愛。"
+                            : $"💔 已將選中的【{targetRoms.Count}】款遊戲整批移出我的最愛。";
+                }
             }
 
-            // 6. 寫入硬碟快取、重新整理視野、更新左側樹狀圖計數
+
+            // =========================================================
+            // 6. 儲存
+            // =========================================================
+
             await SaveRomCacheToDiskAsync();
+
+
+            // =========================================================
+            // 7. 重新整理目前清單
+            // =========================================================
+
             RefreshListKeepSearchMode();
+
+
+            // =========================================================
+            // 8. 更新左側「我的最愛」數量
+            // =========================================================
+
             UpdateFavoriteNodeHeader();
         }
         private void UpdateFavoriteNodeHeader()
@@ -12643,6 +12745,25 @@ private void UpdatePlatformTreeView()
                     selectedRom.IsExecutable
                         ? "❌ 標記為不可執行"
                         : "⭕ 恢復為可執行";
+            }
+
+            // =========================================================
+            // ⭐ 加入我的最愛 / 移出我的最愛
+            // =========================================================
+            var itemToggleFavorite = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(
+                    i => i.Name == "CardMenuToggleFavorite");
+
+            if (itemToggleFavorite != null)
+            {
+                itemToggleFavorite.Visibility =
+                    Visibility.Visible;
+
+                itemToggleFavorite.Header =
+                    selectedRom.IsFavorite
+                        ? "❌ 移出我的最愛"
+                        : "⭐ 加入我的最愛";
             }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
