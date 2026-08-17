@@ -6565,6 +6565,20 @@ private void UpdatePlatformTreeView()
 
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.Items.Refresh();
+
+                    // =========================================================
+                    // ⭐ 卡片模式同步刷新
+                    // =========================================================
+                    if (_isModernCardView)
+                    {
+                        // 先清掉目前畫面上的舊卡片，避免殘影
+                        RomCardListBox.ItemsSource = null;
+                        RomCardListBox.Items.Refresh();
+
+                        // 重新依照目前選取的平台 / 分類建立卡片清單
+                        RefreshCurrentList();
+                    }
+
                     UpdatePlatformTreeView();
                     ApplyDefaultSort();
 
