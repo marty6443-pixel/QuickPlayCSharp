@@ -3303,6 +3303,9 @@ private void UpdatePlatformTreeView()
                     // 7. 立即寫入快取與重新整理介面
                     await SaveRomCacheToDiskAsync();
                     SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
+
+                    EnsureSortWeights();
+
                     ApplyDefaultSort();
 
                     /*RomDataGrid.ItemsSource = null;
@@ -3535,6 +3538,9 @@ private void UpdatePlatformTreeView()
                     // 6. 寫入快取與介面瞬間重新整理
                     await SaveRomCacheToDiskAsync();
                     SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
+
+                    EnsureSortWeights();
+
                     ApplyDefaultSort();
 
                     /*RomDataGrid.ItemsSource = null;
@@ -3663,6 +3669,8 @@ private void UpdatePlatformTreeView()
 
                     SanitizeAndFixGroups();
 
+                    EnsureSortWeights();
+
                     // 群組清洗後重新建立索引，確保新掃描產生的
                     // Parent / Child 可以立即展開與收合。
                     BuildGroupIndex();
@@ -3704,7 +3712,46 @@ private void UpdatePlatformTreeView()
                 ScanProgressBar.Visibility = Visibility.Collapsed;
             }
         }
+        private void EnsureSortWeights()
+        {
+            // 🎯 效能優化：只有真的存在 SortWeight 為空的項目時才處理
+            if (!_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
+                return;
 
+            foreach (var rom in _allScannedRoms)
+            {
+                if (!string.IsNullOrEmpty(rom.SortWeight))
+                    continue;
+
+                if (rom.IsGroupParent)
+                {
+                    rom.SortWeight = rom.RomName ?? string.Empty;
+                }
+                else if (rom.IsGroupChild &&
+                         !string.IsNullOrEmpty(rom.GroupId))
+                {
+                    var parent = _allScannedRoms.FirstOrDefault(
+                        p => p.IsGroupParent &&
+                             p.GroupId == rom.GroupId);
+
+                    string parentName =
+                        parent != null
+                            ? (parent.RomName ?? string.Empty)
+                            : (rom.ParentGroupName ?? string.Empty);
+
+                    rom.SortWeight =
+                        $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+
+                    // 確保子項目的排版邊距正確
+                    rom.DisplayMargin = "24,0,0,0";
+                }
+                else
+                {
+                    rom.SortWeight =
+                        rom.RomName ?? string.Empty;
+                }
+            }
+        }
         private async void CheckBox_Click(object? sender, RoutedEventArgs e)
         {
             await SaveRomCacheToDiskAsync();
