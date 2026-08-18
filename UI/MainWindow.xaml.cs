@@ -265,11 +265,13 @@ namespace QuickPlayCSharp.UI
         // 🌟 記錄開機時要強行指定的螢幕坐標與狀態
         private double? _initLeft = null;
         private double? _initTop = null;
+        private double? _initWidth = null;
+        private double? _initHeight = null;
         private WindowState? _initWindowState = null;
 
         // 🎯 加上預設參數，這樣不管是呼叫 new MainWindow(tag) 還是 new MainWindow(tag, left, top, state) 都能完美對應！
         // 🎯 帶參數的重啟建構子：【絕對不要呼叫 : this()，避免 LoadWindowSettings 覆寫座標】
-        public MainWindow(string savedTag, double? left = null, double? top = null, WindowState? state = null)
+        public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null)
         {
             InitializeComponent();
             this.DataContext = this;
@@ -280,6 +282,8 @@ namespace QuickPlayCSharp.UI
             _savedTargetTag = savedTag;
             _initLeft = left;
             _initTop = top;
+            _initWidth = width;
+            _initHeight = height;
             _initWindowState = state;
 
             // 將事件註冊與初始化搬過來，確保重啟時也能正常運作
@@ -305,12 +309,36 @@ namespace QuickPlayCSharp.UI
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            // 🎯【強制螢幕定格防線】：如果有傳入坐標，直接手動指定，絕不讓硬碟設定或 Windows 預設值覆寫
-            if (_initLeft.HasValue && _initTop.HasValue)
+            // =========================================================
+            // 🎯【F5 視窗狀態還原】
+            // 如果有傳入初始視窗資訊，直接使用 F5 當下抓到的
+            // Left / Top / Width / Height / WindowState。
+            // 不讓 XAML 預設值或 Windows 預設值介入。
+            // =========================================================
+            if (_initLeft.HasValue &&
+                _initTop.HasValue)
             {
                 this.WindowStartupLocation = WindowStartupLocation.Manual;
+
+                // ⭐ 先設定尺寸
+                // 這樣後面的卡片模式初始化拿到的就是正確視窗大小
+                if (_initWidth.HasValue)
+                {
+                    this.Width = _initWidth.Value;
+                }
+
+                if (_initHeight.HasValue)
+                {
+                    this.Height = _initHeight.Value;
+                }
+
+                // ⭐ 再設定視窗位置
                 this.Left = _initLeft.Value;
                 this.Top = _initTop.Value;
+
+                // ⭐ 最後設定 WindowState
+                // F5 最大化時，此處收到的是 Normal，
+                // 真正 Maximized 仍由 RebootMainWindow 的 Loaded 事件處理。
                 if (_initWindowState.HasValue)
                 {
                     this.WindowState = _initWindowState.Value;
@@ -2928,6 +2956,8 @@ private void UpdatePlatformTreeView()
                         // 🎯【完美流暢交接】：智慧抓取目前螢幕坐標與視窗狀態
                         double currentLeft = this.Left;
                         double currentTop = this.Top;
+                        double currentWidth = this.Width;
+                        double currentHeight = this.Height;
                         WindowState currentState = this.WindowState;
 
                         if (currentState == WindowState.Maximized)
@@ -2950,19 +2980,8 @@ private void UpdatePlatformTreeView()
                         this.Hide();
 
                         // 2. 建立新視窗（若為全螢幕，先以 Normal 安全誕生以避開 DWM 黑白 Bug）
-                        WindowState targetStateForNewWin = (currentState == WindowState.Maximized) ? WindowState.Normal : currentState;
-                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, targetStateForNewWin);
-
-                        if (currentState == WindowState.Maximized)
-                        {
-                            freshWindow.Loaded += (s, args) =>
-                            {
-                                freshWindow.Dispatcher.BeginInvoke(new Action(() =>
-                                {
-                                    freshWindow.WindowState = WindowState.Maximized;
-                                }), System.Windows.Threading.DispatcherPriority.Loaded);
-                            };
-                        }
+                        WindowState targetStateForNewWin = currentState;
+                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentWidth, currentHeight, targetStateForNewWin);
 
                         Application.Current.MainWindow = freshWindow;
 
@@ -9802,18 +9821,26 @@ private void UpdatePlatformTreeView()
 
             try
             {
-                // ⭐ F5 / Reboot 前，先抓取目前 UI 真正狀態。
-                //    避免 last_selected_rom.txt 還保存著舊的模式 / 圖片種類。
+                // =========================================================
+                // ⭐ F5 / Reboot 前，先抓取目前 UI 真正狀態
+                // =========================================================
                 CaptureCurrentLastSelectedState();
-                // 1. 精準抓取當前視窗的真實坐標與大小
+
+                // =========================================================
+                // 1. 精準抓取目前視窗的真實坐標與大小
+                // =========================================================
                 double currentLeft = this.Left;
                 double currentTop = this.Top;
                 WindowState currentState = this.WindowState;
 
                 if (currentState == WindowState.Maximized)
                 {
-                    var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
-                    var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
+                    var interopHelper =
+                        new System.Windows.Interop.WindowInteropHelper(this);
+
+                    var screen =
+                        System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
+
                     if (screen != null)
                     {
                         currentLeft = screen.WorkingArea.Left;
@@ -9826,9 +9853,19 @@ private void UpdatePlatformTreeView()
                     }
                 }
 
-                double currentWidth = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Width : this.Width;
-                double currentHeight = this.WindowState == WindowState.Maximized ? this.RestoreBounds.Height : this.Height;
+                double currentWidth =
+                    currentState == WindowState.Maximized
+                        ? this.RestoreBounds.Width
+                        : this.Width;
 
+                double currentHeight =
+                    currentState == WindowState.Maximized
+                        ? this.RestoreBounds.Height
+                        : this.Height;
+
+                // =========================================================
+                // 2. 儲存目前視窗設定
+                // =========================================================
                 var settings = new WindowSettings
                 {
                     Width = currentWidth,
@@ -9839,51 +9876,176 @@ private void UpdatePlatformTreeView()
                 };
 
                 await _writeLock.WaitAsync();
+
                 try
                 {
                     string settingsPath = GetWindowSettingsPath();
-                    string windowJson = System.Text.Json.JsonSerializer.Serialize(settings, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                    await File.WriteAllTextAsync(settingsPath, windowJson);
+
+                    string windowJson =
+                        System.Text.Json.JsonSerializer.Serialize(
+                            settings,
+                            new System.Text.Json.JsonSerializerOptions
+                            {
+                                WriteIndented = true
+                            });
+
+                    await File.WriteAllTextAsync(
+                        settingsPath,
+                        windowJson);
                 }
-                finally { _writeLock.Release(); }
+                finally
+                {
+                    _writeLock.Release();
+                }
 
                 _isRebootingByF5 = true;
 
+                // =========================================================
+                // 3. 記錄目前平台
+                // =========================================================
                 string currentTag = "ALL_GAMES";
-                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
+
+                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode &&
+                    selectedNode.Tag != null)
                 {
                     currentTag = selectedNode.Tag.ToString()!;
                 }
 
-                // 🎯【關鍵體驗調整】：先隱藏舊視窗，讓畫面上瞬間「清空」
-                this.Hide();
-
-                // 建立新視窗（若為全螢幕，同樣先以 Normal 模式在對應螢幕精準誕生，避開 DWM 衝突）
-                WindowState targetStateForNewWin = (currentState == WindowState.Maximized) ? WindowState.Normal : currentState;
-                MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, targetStateForNewWin);
-
-                if (currentState == WindowState.Maximized)
+                // =========================================================
+                // ⭐ 4. 一般視窗模式
+                //
+                // 完全維持原本流程。
+                // =========================================================
+                if (currentState != WindowState.Maximized)
                 {
-                    freshWindow.Loaded += (s, args) =>
-                    {
-                        freshWindow.Dispatcher.BeginInvoke(new Action(() =>
-                        {
-                            freshWindow.WindowState = WindowState.Maximized;
-                        }), System.Windows.Threading.DispatcherPriority.Loaded);
-                    };
+                    this.Hide();
+
+                    MainWindow freshWindow = new MainWindow(
+                        currentTag,
+                        currentLeft,
+                        currentTop,
+                        currentWidth,
+                        currentHeight,
+                        currentState);
+
+                    Application.Current.MainWindow = freshWindow;
+
+                    freshWindow.Show();
+                    freshWindow.Activate();
+
+                    this.Close();
+
+                    return;
                 }
 
-                Application.Current.MainWindow = freshWindow;
+                // =========================================================
+                // ⭐ 5. 全螢幕模式
+                //
+                // 舊視窗不能 Hide。
+                //
+                // 新視窗建立後先完全透明，
+                // 所以即使 WPF / DWM 在 Show() 時產生黑色區域，
+                // 使用者也完全看不到。
+                // =========================================================
 
-                // 🎯 新視窗準備就緒，瞬間秀出
-                freshWindow.Show();
+                MainWindow freshFullScreenWindow = new MainWindow(
+                    currentTag,
+                    currentLeft,
+                    currentTop,
+                    currentWidth,
+                    currentHeight,
+                    WindowState.Maximized);
 
-                // 徹底關閉舊視窗
-                this.Close();
+                // =========================================================
+                // ⭐ 關鍵 1：
+                // 新視窗從一開始就不可見
+                // =========================================================
+                freshFullScreenWindow.Opacity = 0.0;
+
+                // =========================================================
+                // ⭐ 關鍵 2：
+                // Show() 前就指定最大化
+                //
+                // 不要等 Loaded 才設定 WindowState。
+                // =========================================================
+                freshFullScreenWindow.WindowState =
+                    WindowState.Maximized;
+
+                // =========================================================
+                // ⭐ 關鍵 3：
+                // 等新視窗完成 Loaded + Render 後才交換畫面
+                // =========================================================
+                freshFullScreenWindow.Loaded += (s, args) =>
+                {
+                    freshFullScreenWindow.Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            // 再次確認最大化狀態
+                            freshFullScreenWindow.WindowState =
+                                WindowState.Maximized;
+
+                            // -------------------------------------------------
+                            // 再等一次 Render
+                            //
+                            // 確保：
+                            //   Layout
+                            //   Card/Grid
+                            //   Image
+                            //   TreeView
+                            //   ToolBar
+                            // 等初始化完成。
+                            // -------------------------------------------------
+                            freshFullScreenWindow.Dispatcher.BeginInvoke(
+                                new Action(() =>
+                                {
+                                    // =================================================
+                                    // ⭐ 新視窗已經準備完成
+                                    //
+                                    // 現在才讓它真正出現在使用者眼前。
+                                    // =================================================
+
+                                    Application.Current.MainWindow =
+                                        freshFullScreenWindow;
+
+                                    // 先恢復可見
+                                    freshFullScreenWindow.Opacity = 1.0;
+
+                                    // 取得焦點
+                                    freshFullScreenWindow.Activate();
+
+                                    // =================================================
+                                    // ⭐ 新視窗已經接手畫面
+                                    //
+                                    // 現在才處理舊視窗。
+                                    // =================================================
+                                    this.Hide();
+
+                                    this.Close();
+
+                                }),
+                                System.Windows.Threading.DispatcherPriority.Render);
+
+                        }),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                };
+
+                // =========================================================
+                // ⭐ 6. 顯示新視窗
+                //
+                // 注意：
+                // 此時 Opacity = 0
+                //
+                // 因此使用者仍然看到的是舊的全螢幕畫面。
+                // =========================================================
+                freshFullScreenWindow.Show();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"重載失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(
+                    $"重載失敗: {ex.Message}",
+                    "錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
         private void CaptureCurrentLastSelectedState()
