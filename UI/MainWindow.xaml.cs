@@ -10738,7 +10738,7 @@ private void UpdatePlatformTreeView()
                 using var client = new HttpClient();
                 client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
 
-                string modelName = _cachedGameAISettings?.GroqModelName ?? "llama-3.3-70b-versatile";
+                string modelName = _cachedGameAISettings?.GroqModelName ?? "openai/gpt-oss-20b";
 
                 string url = "https://api.groq.com/openai/v1/chat/completions";
                 var requestBody = new
