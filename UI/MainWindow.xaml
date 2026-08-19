@@ -85,6 +85,7 @@
                         <MenuItem x:Name="BtnMameTextSettings" Header="📖 設定 MAME/Softlist 說明檔位置" Click="BtnMameTextSettings_Click"/>
                         <Separator />
                         <MenuItem x:Name="BtnGameNameSettings" Header="🌐 遊戲名稱管理" Click="BtnGameNameSettings_Click"/>
+                        <MenuItem x:Name="MenuImageEditorSettings" Header="🖼️ 圖檔編輯程式設定" Click="MenuImageEditorSettings_Click"/>
                     </MenuItem>
                 </Menu>
 

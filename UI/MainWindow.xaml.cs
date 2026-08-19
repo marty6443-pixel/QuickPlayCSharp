@@ -213,6 +213,21 @@ namespace QuickPlayCSharp.UI
             public string MessInfoPath { get; set; } = string.Empty;
         }
 
+        public class ImageEditorConfig
+        {
+            public string EditorPath { get; set; } = string.Empty;
+            public string Arguments { get; set; } = string.Empty;
+        }
+
+        private readonly string _imageEditorConfigPath =
+            Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "dats",
+                "image_editor_config.json");
+
+        private ImageEditorConfig _imageEditorConfig =
+            new ImageEditorConfig();
+
         private readonly string _mameTextConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_text_config.json");
         private void BuildGroupIndex()
         {
@@ -358,6 +373,8 @@ namespace QuickPlayCSharp.UI
             string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
             if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
+            // 🖼️ 載入圖檔編輯程式設定
+            LoadImageEditorConfig();
             // 1. 載入基本資料與配置
             try
             {
@@ -13914,6 +13931,83 @@ private void UpdatePlatformTreeView()
 
             TxtStatus.Text =
                 $"✅ 已將【{targetRoms.Count}】款項目移出經典系列。";
+        }
+        private void LoadImageEditorConfig()
+        {
+            try
+            {
+                if (File.Exists(_imageEditorConfigPath))
+                {
+                    string json = File.ReadAllText(_imageEditorConfigPath);
+
+                    _imageEditorConfig =
+                        System.Text.Json.JsonSerializer.Deserialize<ImageEditorConfig>(json)
+                        ?? new ImageEditorConfig();
+                }
+                else
+                {
+                    _imageEditorConfig = new ImageEditorConfig();
+                }
+            }
+            catch
+            {
+                _imageEditorConfig = new ImageEditorConfig();
+            }
+        }
+
+        private void SaveImageEditorConfig(ImageEditorConfig config)
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(_imageEditorConfigPath);
+
+                if (!string.IsNullOrEmpty(dir) &&
+                    !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                string json =
+                    System.Text.Json.JsonSerializer.Serialize(
+                        config,
+                        new System.Text.Json.JsonSerializerOptions
+                        {
+                            WriteIndented = true
+                        });
+
+                File.WriteAllText(_imageEditorConfigPath, json);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"儲存圖檔編輯程式設定失敗：{ex.Message}",
+                    "錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        private void MenuImageEditorSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new ImageEditorSettingsWindow(
+                _imageEditorConfig.EditorPath,
+                _imageEditorConfig.Arguments);
+
+            win.Owner = this;
+
+            if (win.ShowDialog() == true)
+            {
+                _imageEditorConfig.EditorPath =
+                    win.EditorPath;
+
+                _imageEditorConfig.Arguments =
+                    win.Arguments;
+
+                SaveImageEditorConfig(
+                    _imageEditorConfig);
+
+                TxtStatus.Text =
+                    "✅ 圖檔編輯程式設定已成功儲存！";
+            }
         }
     }
 }
