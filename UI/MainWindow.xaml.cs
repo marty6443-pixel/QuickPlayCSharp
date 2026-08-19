@@ -14009,5 +14009,564 @@ private void UpdatePlatformTreeView()
                     "✅ 圖檔編輯程式設定已成功儲存！";
             }
         }
+        private async void CardMenuEditImage_Click(object sender, RoutedEventArgs e)
+        {
+            // =========================================================
+            // 1. 取得目前卡片模式選中的遊戲
+            // =========================================================
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+
+            // =========================================================
+            // 2. 取得目前平台
+            // =========================================================
+            string currentPlatformName =
+                selectedRom.Platform ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(currentPlatformName))
+                return;
+
+
+            // =========================================================
+            // 3. 載入平台圖片設定
+            // =========================================================
+            var platImageCfg =
+                LoadSinglePlatformConfig(currentPlatformName);
+
+            if (platImageCfg == null &&
+                currentPlatformName.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName =
+                    currentPlatformName.Substring(
+                        0,
+                        currentPlatformName.Length - 3);
+
+                platImageCfg =
+                    LoadSinglePlatformConfig(cleanName);
+            }
+
+            if (platImageCfg == null ||
+                platImageCfg.TypeDetails == null)
+            {
+                MessageBox.Show(
+                    $"找不到平台【{currentPlatformName}】的圖片設定。",
+                    "圖檔編輯",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 4. 取得目前卡片圖片種類
+            // =========================================================
+            string selectedImageType = "Title";
+
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr =
+                    selectedComboItem.Content?.ToString()
+                    ?? string.Empty;
+
+                if (contentStr.Contains("("))
+                {
+                    int startIdx =
+                        contentStr.IndexOf('(') + 1;
+
+                    int endIdx =
+                        contentStr.IndexOf(')');
+
+                    if (endIdx > startIdx)
+                    {
+                        selectedImageType =
+                            contentStr.Substring(
+                                startIdx,
+                                endIdx - startIdx)
+                            .Trim();
+                    }
+                }
+                else
+                {
+                    selectedImageType =
+                        contentStr.Trim();
+                }
+            }
+
+
+            // =========================================================
+            // 5. 決定 ROM 圖片檔名
+            //
+            // Arcade → 優先使用 MameName
+            // 一般平台 → RomFileName
+            // =========================================================
+            string romFileNameWithoutExt;
+
+            bool isArcadePlatform =
+                currentPlatformName.Equals(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase)
+                ||
+                currentPlatformName.Contains(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (isArcadePlatform &&
+                !string.IsNullOrEmpty(selectedRom.MameName))
+            {
+                romFileNameWithoutExt =
+                    selectedRom.MameName;
+            }
+            else
+            {
+                romFileNameWithoutExt =
+                    !string.IsNullOrEmpty(selectedRom.RomFileName)
+                        ? selectedRom.RomFileName
+                        : Path.GetFileNameWithoutExtension(
+                            selectedRom.RomPath);
+            }
+
+
+            // =========================================================
+            // 6. 找到目前圖片種類的設定
+            // =========================================================
+            var targetPair =
+                platImageCfg.TypeDetails
+                    .FirstOrDefault(t =>
+                        string.Equals(
+                            t.Key,
+                            selectedImageType,
+                            StringComparison.OrdinalIgnoreCase)
+                        ||
+                        string.Equals(
+                            t.Value?
+                                .GetType()
+                                .GetProperty("TypeName")?
+                                .GetValue(t.Value)?
+                                .ToString(),
+                            selectedImageType,
+                            StringComparison.OrdinalIgnoreCase));
+
+            var targetDetail =
+                targetPair.Value;
+
+            if (targetDetail == null)
+            {
+                MessageBox.Show(
+                    $"平台【{currentPlatformName}】沒有設定圖片種類【{selectedImageType}】。",
+                    "圖檔編輯",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 7. 取得圖片資料夾
+            // =========================================================
+            var typeObjType =
+                targetDetail.GetType();
+
+            string folderPath =
+                typeObjType
+                    .GetProperty("FolderPath")?
+                    .GetValue(targetDetail)?
+                    .ToString()
+                    ?? string.Empty;
+
+
+            // =========================================================
+            // 8. 找實體圖片
+            // =========================================================
+            string imagePath = string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(folderPath) &&
+                Directory.Exists(folderPath))
+            {
+                string[] extensions =
+                {
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".gif"
+        };
+
+                foreach (string ext in extensions)
+                {
+                    string candidate =
+                        Path.Combine(
+                            folderPath,
+                            romFileNameWithoutExt + ext);
+
+                    if (File.Exists(candidate))
+                    {
+                        imagePath = candidate;
+                        break;
+                    }
+                }
+            }
+
+
+            // =========================================================
+            // 9. 找不到圖片
+            // =========================================================
+            if (string.IsNullOrWhiteSpace(imagePath))
+            {
+                MessageBox.Show(
+                    $"目前遊戲【{selectedRom.RomName}】的圖片種類【{selectedImageType}】沒有找到實體圖片檔。\n\n" +
+                    $"預期位置：\n{folderPath}",
+                    "圖檔編輯",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 10. 確認圖檔編輯程式
+            // =========================================================
+            string editorPath =
+                _imageEditorConfig?.EditorPath?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(editorPath))
+            {
+                MessageBox.Show(
+                    "尚未設定圖檔編輯程式。\n\n" +
+                    "請先至「系統與管理 → 圖檔編輯程式設定」進行設定。",
+                    "圖檔編輯",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            if (!File.Exists(editorPath))
+            {
+                MessageBox.Show(
+                    $"找不到設定的圖檔編輯程式：\n\n{editorPath}\n\n" +
+                    "請重新設定圖檔編輯程式。",
+                    "圖檔編輯",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 11. 組合編輯器參數
+            //
+            // {image} → 圖片完整路徑
+            // 沒有 {image} → 自動加在最後
+            // =========================================================
+            string arguments =
+                _imageEditorConfig?.Arguments
+                ?? string.Empty;
+
+            string quotedImagePath =
+                $"\"{imagePath}\"";
+
+            if (arguments.Contains(
+                "{image}",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                arguments =
+                    arguments.Replace(
+                        "{image}",
+                        quotedImagePath,
+                        StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(arguments))
+                    arguments += " ";
+
+                arguments += quotedImagePath;
+            }
+
+
+            // =========================================================
+            // 12. 記錄目前圖片的初始狀態
+            //
+            // 用來判斷編輯器是否真的修改了圖片
+            // =========================================================
+            DateTime originalWriteTime =
+                File.GetLastWriteTimeUtc(imagePath);
+
+            long originalFileSize = 0;
+
+            try
+            {
+                originalFileSize =
+                    new FileInfo(imagePath).Length;
+            }
+            catch
+            {
+                // 如果此時無法取得大小，仍然可以靠 LastWriteTime 判斷
+            }
+
+
+            // =========================================================
+            // 13. 啟動圖檔編輯程式
+            // =========================================================
+            try
+            {
+                Process.Start(
+                    new ProcessStartInfo
+                    {
+                        FileName = editorPath,
+                        Arguments = arguments,
+                        UseShellExecute = true
+                    });
+
+                TxtStatus.Text =
+                    $"🖼️ 已使用圖檔編輯程式開啟【{selectedRom.RomName}】的【{selectedImageType}】圖片。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法啟動圖檔編輯程式：\n\n{ex.Message}",
+                    "圖檔編輯失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 14. 背景監視圖片變化
+            //
+            // 不阻塞 UI。
+            // 使用 FileSystemWatcher 監視目前這一張圖片。
+            // =========================================================
+            _ = Task.Run(async () =>
+            {
+                FileSystemWatcher? watcher = null;
+
+                try
+                {
+                    string fullImagePath =
+                        Path.GetFullPath(imagePath);
+
+                    string directory =
+                        Path.GetDirectoryName(fullImagePath)
+                        ?? string.Empty;
+
+                    string fileName =
+                        Path.GetFileName(fullImagePath);
+
+                    if (string.IsNullOrWhiteSpace(directory) ||
+                        string.IsNullOrWhiteSpace(fileName) ||
+                        !Directory.Exists(directory))
+                    {
+                        return;
+                    }
+
+
+                    var changeDetected =
+                        new TaskCompletionSource<bool>(
+                            TaskCreationOptions.RunContinuationsAsynchronously);
+
+
+                    watcher =
+                        new FileSystemWatcher(
+                            directory,
+                            fileName);
+
+                    watcher.NotifyFilter =
+                        NotifyFilters.LastWrite |
+                        NotifyFilters.Size |
+                        NotifyFilters.FileName;
+
+                    FileSystemEventHandler onChanged =
+                        (s, args) =>
+                        {
+                            if (string.Equals(
+                                    Path.GetFullPath(args.FullPath),
+                                    fullImagePath,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                changeDetected.TrySetResult(true);
+                            }
+                        };
+
+                    RenamedEventHandler onRenamed =
+                        (s, args) =>
+                        {
+                            if (string.Equals(
+                                    Path.GetFullPath(args.FullPath),
+                                    fullImagePath,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                changeDetected.TrySetResult(true);
+                            }
+                        };
+
+                    watcher.Changed += onChanged;
+                    watcher.Created += onChanged;
+                    watcher.Renamed += onRenamed;
+
+                    watcher.EnableRaisingEvents = true;
+
+
+                    // =================================================
+                    // 等待圖片發生變化
+                    // =================================================
+                    await changeDetected.Task;
+
+
+                    // =================================================
+                    // 編輯器寫檔可能連續觸發多次事件
+                    //
+                    // 等 600ms，讓檔案寫入真正完成
+                    // =================================================
+                    await Task.Delay(600);
+
+
+                    // =================================================
+                    // 確認圖片真的已經改變
+                    // =================================================
+                    bool changed = false;
+
+                    try
+                    {
+                        if (File.Exists(fullImagePath))
+                        {
+                            DateTime newWriteTime =
+                                File.GetLastWriteTimeUtc(
+                                    fullImagePath);
+
+                            long newFileSize =
+                                new FileInfo(fullImagePath).Length;
+
+                            changed =
+                                newWriteTime != originalWriteTime
+                                ||
+                                newFileSize != originalFileSize;
+                        }
+                    }
+                    catch
+                    {
+                        changed = true;
+                    }
+
+                    if (!changed)
+                        return;
+
+
+                    // =================================================
+                    // 再確認檔案現在可以正常讀取
+                    //
+                    // 避免編輯器還在寫檔時就開始刷新
+                    // =================================================
+                    bool fileReady = false;
+
+                    for (int i = 0; i < 10; i++)
+                    {
+                        try
+                        {
+                            using (FileStream fs =
+                                new FileStream(
+                                    fullImagePath,
+                                    FileMode.Open,
+                                    FileAccess.Read,
+                                    FileShare.ReadWrite))
+                            {
+                                fileReady = true;
+                            }
+
+                            if (fileReady)
+                                break;
+                        }
+                        catch
+                        {
+                            await Task.Delay(100);
+                        }
+                    }
+
+                    if (!fileReady)
+                        return;
+
+
+                    // =================================================
+                    // 15. 回到 UI 執行緒
+                    // =================================================
+                    await Dispatcher.InvokeAsync(async () =>
+                    {
+                        if (!_isModernCardView)
+                            return;
+
+                        if (RomCardListBox == null)
+                            return;
+
+                        // ---------------------------------------------
+                        // 確保目前仍然是同一張遊戲
+                        // ---------------------------------------------
+                        if (_selectedGame != selectedRom)
+                        {
+                            return;
+                        }
+
+
+                        // ---------------------------------------------
+                        // 重新載入目前頁面
+                        //
+                        // _currentPage 不變
+                        // _allFilteredGames 不變
+                        // _selectedGame 不變
+                        //
+                        // LoadPagedGamesAsync 會重新從硬碟讀取圖片，
+                        // 並建立新的 BitmapImage。
+                        // ---------------------------------------------
+                        await LoadPagedGamesAsync(
+                            _allFilteredGames);
+
+
+                        // ---------------------------------------------
+                        // 恢復目前選取
+                        // ---------------------------------------------
+                        if (RomCardListBox.Items.Contains(selectedRom))
+                        {
+                            RomCardListBox.SelectedItem =
+                                selectedRom;
+
+                            RomCardListBox.ScrollIntoView(
+                                selectedRom);
+                        }
+
+
+                        TxtStatus.Text =
+                            $"🖼️ 圖片【{selectedRom.RomName}】的【{selectedImageType}】已修改，卡片圖片已自動更新。";
+                    });
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[圖檔修改監視失敗] {ex}");
+                }
+                finally
+                {
+                    if (watcher != null)
+                    {
+                        try
+                        {
+                            watcher.EnableRaisingEvents = false;
+                            watcher.Dispose();
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            });
+        }
     }
 }

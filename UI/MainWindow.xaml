@@ -525,7 +525,8 @@
                             <Separator/>
 
                             <MenuItem Name="CardMenuImageEdit"
-                      Header="🖼️ 圖片編輯"/>
+                      Header="🖼️ 圖片編輯"
+                                      Click="CardMenuEditImage_Click"/>
 
                             <MenuItem Name="CardMenuOpenImageFolder"
                       Header="📁 開啟圖片資料夾"/>
