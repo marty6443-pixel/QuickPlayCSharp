@@ -4884,7 +4884,24 @@ private void UpdatePlatformTreeView()
 
         private void BtnLaunchGame_Click(object sender, RoutedEventArgs e)
         {
-            if (RomDataGrid.SelectedItem is not GameRom selectedRom)
+            // =========================================================
+            // ⭐ 取得目前真正選中的遊戲
+            //
+            // 傳統模式 → RomDataGrid.SelectedItem
+            // 卡片模式 → RomCardListBox.SelectedItem
+            // =========================================================
+            GameRom? selectedRom = null;
+
+            if (_isModernCardView)
+            {
+                selectedRom = RomCardListBox?.SelectedItem as GameRom;
+            }
+            else
+            {
+                selectedRom = RomDataGrid?.SelectedItem as GameRom;
+            }
+
+            if (selectedRom == null)
             {
                 MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
