@@ -282,6 +282,7 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
+            GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.KeyDown += MainWindow_KeyDown;
             // ⭕ 全新綁定：當使用者在右邊遊戲區域按下鍵盤按鍵時觸發
@@ -330,6 +331,7 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
+            GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             this.KeyDown += MainWindow_KeyDown;
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
 
@@ -8783,6 +8785,45 @@ private void UpdatePlatformTreeView()
                         tabItem.Content = imgBox;
                         GameImageTabControl.Items.Add(tabItem);
                     }
+                    // =========================================================
+                    // ⭐⭐⭐ Traditional 模式：重新建立 Tab 後恢復原本選擇
+                    // =========================================================
+
+                    if (!string.IsNullOrWhiteSpace(selectedTabHeader) &&
+                        GameImageTabControl.Items.Count > 0)
+                    {
+                        var targetTab =
+                            GameImageTabControl.Items
+                                .Cast<TabItem>()
+                                .FirstOrDefault(t =>
+                                    string.Equals(
+                                        t.Header?.ToString()?.Trim(),
+                                        selectedTabHeader.Trim(),
+                                        StringComparison.OrdinalIgnoreCase));
+
+                        if (targetTab != null)
+                        {
+                            GameImageTabControl.SelectedItem = targetTab;
+                        }
+                        else
+                        {
+                            // 原本圖片種類已經不存在時，
+                            // 才退回 Title
+                            var titleTab =
+                                GameImageTabControl.Items
+                                    .Cast<TabItem>()
+                                    .FirstOrDefault(t =>
+                                        string.Equals(
+                                            t.Header?.ToString()?.Trim(),
+                                            "Title",
+                                            StringComparison.OrdinalIgnoreCase));
+
+                            if (titleTab != null)
+                            {
+                                GameImageTabControl.SelectedItem = titleTab;
+                            }
+                        }
+                    }
                 }
 
                 // 2. 🎯 MAME / History 結構化快取
@@ -15619,6 +15660,86 @@ private void UpdatePlatformTreeView()
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
+        }
+        private void GameImageTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Modern 模式的圖片種類由 ComboBox 管理
+            if (_isModernCardView)
+                return;
+
+            if (GameImageTabControl?.SelectedItem is not TabItem tab)
+                return;
+
+            string imageType =
+                tab.Header?.ToString()?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(imageType))
+                return;
+
+            // ⭐ Traditional 模式唯一的目前圖片種類狀態
+            _lastSelectedImageType = imageType;
+
+            // 如果目前有選中的遊戲，同步更新最後選取狀態
+            if (RomDataGrid?.SelectedItem is GameRom selectedRom &&
+                !string.IsNullOrWhiteSpace(selectedRom.RomPath))
+            {
+                try
+                {
+                    string currentTag = "ALL_GAMES";
+
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode &&
+                        selectedNode.Tag != null)
+                    {
+                        currentTag = selectedNode.Tag.ToString()!;
+                    }
+
+                    string mameNameLine =
+                        !string.IsNullOrEmpty(selectedRom.MameName)
+                            ? selectedRom.MameName
+                            : string.Empty;
+
+                    string selectionType =
+                        selectedRom.IsGroupChild
+                            ? "Child"
+                            : selectedRom.IsGroupParent
+                                ? "Parent"
+                                : "Normal";
+
+                    string currentMode =
+                        _isModernCardView
+                            ? "Modern"
+                            : "Traditional";
+
+                    _pendingLastSelectedContent =
+                        $"{selectedRom.RomPath}\n" +
+                        $"{currentTag}\n" +
+                        $"{mameNameLine}\n" +
+                        $"{currentMode}\n" +
+                        $"{imageType}\n" +
+                        $"{selectionType}";
+                }
+                catch
+                {
+                }
+            }
+
+            // ⭐ 點 Tab 後把鍵盤焦點還給遊戲列表
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    if (RomDataGrid != null &&
+                        RomDataGrid.Items.Count > 0 &&
+                        RomDataGrid.SelectedItem != null)
+                    {
+                        Keyboard.Focus(RomDataGrid);
+
+                        if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                        {
+                            RomDataGrid.ScrollIntoView(selectedRom);
+                        }
+                    }
+                }),
+                DispatcherPriority.Input);
         }
     }
 }
