@@ -14568,5 +14568,271 @@ private void UpdatePlatformTreeView()
                 }
             });
         }
+        private void CardMenuOpenImageFolder_Click(object sender, RoutedEventArgs e)
+        {
+            // =========================================================
+            // 1. 取得目前卡片模式選中的遊戲
+            // =========================================================
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+
+            // =========================================================
+            // 2. 取得目前平台
+            // =========================================================
+            string currentPlatformName =
+                selectedRom.Platform ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(currentPlatformName))
+                return;
+
+
+            // =========================================================
+            // 3. 載入平台圖片設定
+            // =========================================================
+            var platImageCfg =
+                LoadSinglePlatformConfig(currentPlatformName);
+
+            // SoftList 平台有時候需要去掉 -SL
+            if (platImageCfg == null &&
+                currentPlatformName.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName =
+                    currentPlatformName.Substring(
+                        0,
+                        currentPlatformName.Length - 3);
+
+                platImageCfg =
+                    LoadSinglePlatformConfig(cleanName);
+            }
+
+            if (platImageCfg == null ||
+                platImageCfg.TypeDetails == null)
+            {
+                MessageBox.Show(
+                    $"找不到平台【{currentPlatformName}】的圖片設定。",
+                    "開啟圖片資料夾",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 4. 取得目前卡片圖片種類
+            // =========================================================
+            string selectedImageType = "Title";
+
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr =
+                    selectedComboItem.Content?.ToString()
+                    ?? string.Empty;
+
+                if (contentStr.Contains("("))
+                {
+                    int startIdx =
+                        contentStr.IndexOf('(') + 1;
+
+                    int endIdx =
+                        contentStr.IndexOf(')');
+
+                    if (endIdx > startIdx)
+                    {
+                        selectedImageType =
+                            contentStr.Substring(
+                                startIdx,
+                                endIdx - startIdx)
+                            .Trim();
+                    }
+                }
+                else
+                {
+                    selectedImageType =
+                        contentStr.Trim();
+                }
+            }
+
+
+            // =========================================================
+            // 5. 取得目前遊戲的圖片檔名
+            // =========================================================
+            string romFileNameWithoutExt;
+
+            bool isArcadePlatform =
+                currentPlatformName.Equals(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase)
+                ||
+                currentPlatformName.Contains(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (isArcadePlatform &&
+                !string.IsNullOrEmpty(selectedRom.MameName))
+            {
+                romFileNameWithoutExt =
+                    selectedRom.MameName;
+            }
+            else
+            {
+                romFileNameWithoutExt =
+                    !string.IsNullOrEmpty(selectedRom.RomFileName)
+                        ? selectedRom.RomFileName
+                        : Path.GetFileNameWithoutExtension(
+                            selectedRom.RomPath);
+            }
+
+
+            // =========================================================
+            // 6. 找到目前圖片種類的設定
+            // =========================================================
+            var targetPair =
+                platImageCfg.TypeDetails
+                    .FirstOrDefault(t =>
+                        string.Equals(
+                            t.Key,
+                            selectedImageType,
+                            StringComparison.OrdinalIgnoreCase)
+                        ||
+                        string.Equals(
+                            t.Value?
+                                .GetType()
+                                .GetProperty("TypeName")?
+                                .GetValue(t.Value)?
+                                .ToString(),
+                            selectedImageType,
+                            StringComparison.OrdinalIgnoreCase));
+
+            var targetDetail =
+                targetPair.Value;
+
+            if (targetDetail == null)
+            {
+                MessageBox.Show(
+                    $"平台【{currentPlatformName}】沒有設定圖片種類【{selectedImageType}】。",
+                    "開啟圖片資料夾",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 7. 取得圖片資料夾
+            // =========================================================
+            string folderPath =
+                targetDetail.GetType()
+                    .GetProperty("FolderPath")?
+                    .GetValue(targetDetail)?
+                    .ToString()
+                    ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                MessageBox.Show(
+                    $"圖片種類【{selectedImageType}】沒有設定圖片資料夾。",
+                    "開啟圖片資料夾",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // =========================================================
+            // 8. 找實際圖片
+            // =========================================================
+            string imagePath = string.Empty;
+
+            if (Directory.Exists(folderPath))
+            {
+                string[] extensions =
+                {
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".bmp",
+            ".gif"
+        };
+
+                foreach (string ext in extensions)
+                {
+                    string candidate =
+                        Path.Combine(
+                            folderPath,
+                            romFileNameWithoutExt + ext);
+
+                    if (File.Exists(candidate))
+                    {
+                        imagePath = candidate;
+                        break;
+                    }
+                }
+            }
+
+
+            // =========================================================
+            // 9. 找不到圖片
+            // =========================================================
+            if (string.IsNullOrWhiteSpace(imagePath))
+            {
+                // 如果圖片不存在，至少開啟圖片資料夾
+                if (Directory.Exists(folderPath))
+                {
+                    Process.Start(
+                        new ProcessStartInfo
+                        {
+                            FileName = "explorer.exe",
+                            Arguments = $"\"{folderPath}\"",
+                            UseShellExecute = true
+                        });
+
+                    TxtStatus.Text =
+                        $"📂 已開啟圖片資料夾【{selectedImageType}】，但找不到遊戲【{selectedRom.RomName}】的圖片。";
+                }
+                else
+                {
+                    MessageBox.Show(
+                        $"圖片資料夾不存在：\n\n{folderPath}",
+                        "開啟圖片資料夾",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+
+                return;
+            }
+
+
+            // =========================================================
+            // 10. 開啟檔案總管並選取圖片
+            // =========================================================
+            try
+            {
+                Process.Start(
+                    new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments =
+                            $"/select,\"{Path.GetFullPath(imagePath)}\"",
+                        UseShellExecute = true
+                    });
+
+                TxtStatus.Text =
+                    $"📂 已開啟【{selectedImageType}】圖片資料夾，並選取【{Path.GetFileName(imagePath)}】。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法開啟圖片資料夾：\n\n{ex.Message}",
+                    "開啟圖片資料夾失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
     }
 }

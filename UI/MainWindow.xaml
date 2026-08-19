@@ -529,7 +529,8 @@
                                       Click="CardMenuEditImage_Click"/>
 
                             <MenuItem Name="CardMenuOpenImageFolder"
-                      Header="📁 開啟圖片資料夾"/>
+                      Header="📁 開啟圖片資料夾"
+                                      Click="CardMenuOpenImageFolder_Click"/>
 
                         </ContextMenu>
                     </ListBox.ContextMenu>
