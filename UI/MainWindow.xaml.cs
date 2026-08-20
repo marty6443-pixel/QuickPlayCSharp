@@ -466,6 +466,13 @@ namespace QuickPlayCSharp.UI
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
+            bool romFileNameChanged = SynchronizeRomFileNamesFromRomPath();
+
+            if (romFileNameChanged)
+            {
+                await SaveRomCacheToDiskAsync();
+            }
+
             // 🎯 階段 1：處理名稱互換（若有開啟），並優先更新所有 Parent 與獨立遊戲的 SortWeight
             if (_cachedGameAISettings != null &&
                 _cachedGameAISettings.RenameAction == "ChangeToLangName")
@@ -3898,6 +3905,17 @@ private void UpdatePlatformTreeView()
                 {
                     // 4. 獨立一般遊戲
                     editingRom.SortWeight = newName;
+                }
+            }
+
+            if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
+            {
+                string romFileNameTemp =
+                    Path.GetFileNameWithoutExtension(pathEditingRom.RomPath);
+
+                if (!string.IsNullOrWhiteSpace(romFileNameTemp))
+                {
+                    pathEditingRom.RomFileName = romFileNameTemp;
                 }
             }
 
@@ -15740,6 +15758,33 @@ private void UpdatePlatformTreeView()
                     }
                 }),
                 DispatcherPriority.Input);
+        }
+        private bool SynchronizeRomFileNamesFromRomPath()
+        {
+            bool hasChanges = false;
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
+                    continue;
+
+                string romFileNameTemp =
+                    Path.GetFileNameWithoutExtension(rom.RomPath);
+
+                if (string.IsNullOrWhiteSpace(romFileNameTemp))
+                    continue;
+
+                if (!string.Equals(
+                        rom.RomFileName,
+                        romFileNameTemp,
+                        StringComparison.Ordinal))
+                {
+                    rom.RomFileName = romFileNameTemp;
+                    hasChanges = true;
+                }
+            }
+
+            return hasChanges;
         }
     }
 }
