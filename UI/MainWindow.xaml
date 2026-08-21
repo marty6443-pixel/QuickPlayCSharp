@@ -733,7 +733,7 @@
                                     </TextBlock>
                                     <TextBlock Text="{Binding AlternativeName}" Foreground="#334155" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}"/>
-                                    <TextBlock Text="{Binding Platform}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
+                                    <TextBlock Text="{Binding DisplayPlatform}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}"/>
                                     <TextBlock Text="{Binding Company}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}"/>
