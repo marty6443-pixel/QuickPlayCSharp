@@ -240,6 +240,31 @@
                                     <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>
                                     <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
+                                    <!-- ⭐ 批次修改 -->
+                                    <Separator x:Name="MenuBatchEditSeparator"
+                                           Visibility="Collapsed"/>
+
+                                    <MenuItem Name="MenuBatchEdit"
+                                          Header="🛠️ 批次修改"
+                                          Visibility="Collapsed">
+
+                                        <MenuItem Name="MenuBatchEditCompany"
+                                              Header="公司"
+                                              Click="MenuBatchEditCompany_Click"/>
+
+                                        <MenuItem Name="MenuBatchEdit18Plus"
+                                              Header="18+"
+                                              Click="MenuBatchEdit18Plus_Click"/>
+
+                                        <MenuItem Name="MenuBatchEditCompleted"
+                                              Header="已完成"
+                                              Click="MenuBatchEditCompleted_Click"/>
+
+                                        <MenuItem Name="MenuBatchEditEmulator"
+                                              Header="執行模擬器"
+                                              Click="MenuBatchEditEmulator_Click"/>
+
+                                    </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲別名/譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>

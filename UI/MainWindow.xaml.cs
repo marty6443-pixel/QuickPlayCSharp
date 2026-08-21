@@ -5687,6 +5687,59 @@ private void UpdatePlatformTreeView()
                 var itemUngroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuUngroup") as MenuItem;
                 var itemToggleGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleGroup") as MenuItem;
 
+                // =========================================================
+                // 🛠️ 批次修改選單
+                // =========================================================
+                var itemBatchEdit =
+                    menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchEdit");
+
+                var itemBatchEditSeparator =
+                    menu.Items
+                        .OfType<Separator>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchEditSeparator");
+
+                var itemBatchEditEmulator =
+                    menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchEditEmulator");
+
+                if (itemBatchEdit != null && itemBatchEditSeparator != null)
+                {
+                    // 預設隱藏
+                    itemBatchEdit.Visibility = Visibility.Collapsed;
+                    itemBatchEditSeparator.Visibility = Visibility.Collapsed;
+
+                    // 只有「資料編輯模式」才允許批次修改
+                    if (_isEditingMode && selectedItems.Count > 1)
+                    {
+                        itemBatchEdit.Visibility = Visibility.Visible;
+                        itemBatchEditSeparator.Visibility = Visibility.Visible;
+
+                        itemBatchEdit.Header =
+                            $"🛠️ 批次修改 ({selectedItems.Count} 款)";
+
+                        // -------------------------------------------------
+                        // 執行模擬器：
+                        // 只有所有選取遊戲都是同一個 Platform 才出現
+                        // -------------------------------------------------
+                        bool isSinglePlatform =
+                            selectedItems
+                                .Select(r => r.Platform ?? string.Empty)
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .Count() == 1;
+
+                        if (itemBatchEditEmulator != null)
+                        {
+                            itemBatchEditEmulator.Visibility =
+                                isSinglePlatform
+                                    ? Visibility.Visible
+                                    : Visibility.Collapsed;
+                        }
+                    }
+                }
+
                 if (selectedItems.Count > 1)
                 {
                     if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Visible;
@@ -15785,6 +15838,221 @@ private void UpdatePlatformTreeView()
             }
 
             return hasChanges;
+        }
+        private async void MenuBatchEditCompany_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            var dialog =
+                new BatchEditCompanyWindow(selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            string company = dialog.CompanyValue;
+
+            foreach (var rom in selectedRoms)
+            {
+                rom.Company = company;
+            }
+
+            RomDataGrid.Items.Refresh();
+
+            await SaveRomCacheToDiskAsync();
+
+            TxtStatus.Text =
+                $"✅ 已將【{selectedRoms.Count}】款遊戲的公司修改為「{company}」。";
+        }
+        private async void MenuBatchEdit18Plus_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            var dialog =
+                new BatchEditBooleanWindow(
+                    "批次修改 18+",
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            if (dialog.SelectedValue.HasValue)
+            {
+                bool value = dialog.SelectedValue.Value;
+
+                foreach (var rom in selectedRoms)
+                {
+                    rom.Is18Plus = value;
+                }
+
+                RomDataGrid.Items.Refresh();
+
+                await SaveRomCacheToDiskAsync();
+
+                TxtStatus.Text =
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的 18+ 設定修改完成。";
+            }
+        }
+        private async void MenuBatchEditCompleted_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            var dialog =
+                new BatchEditBooleanWindow(
+                    "批次修改已完成",
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            if (dialog.SelectedValue.HasValue)
+            {
+                bool value = dialog.SelectedValue.Value;
+
+                foreach (var rom in selectedRoms)
+                {
+                    rom.IsCompleted = value;
+                }
+
+                RomDataGrid.Items.Refresh();
+
+                await SaveRomCacheToDiskAsync();
+
+                TxtStatus.Text =
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的「已完成」設定修改完成。";
+            }
+        }
+        private async void MenuBatchEditEmulator_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            // =========================================================
+            // 1. 確認全部都是同一平台
+            // =========================================================
+
+            string platformName =
+                selectedRoms[0].Platform ?? string.Empty;
+
+            string configPlatformName =
+                platformName.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? platformName[..^3]
+                    : platformName;
+
+            bool samePlatform =
+                selectedRoms.All(r =>
+                    string.Equals(
+                        r.Platform,
+                        platformName,
+                        StringComparison.OrdinalIgnoreCase));
+
+            if (!samePlatform)
+            {
+                MessageBox.Show(
+                    "只有選取相同平台的遊戲，才能批次修改執行模擬器。",
+                    "批次修改",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            // =========================================================
+            // 2. 找平台設定
+            // =========================================================
+
+            var platformConfig =
+                _customPlatforms.FirstOrDefault(
+                    p => string.Equals(
+                        p.PlatformName,
+                        platformName,
+                        StringComparison.OrdinalIgnoreCase))
+                ??
+                _customPlatforms.FirstOrDefault(
+                    p => string.Equals(
+                        p.PlatformName,
+                        configPlatformName,
+                        StringComparison.OrdinalIgnoreCase));
+
+            if (platformConfig == null ||
+                platformConfig.Emulators == null ||
+                platformConfig.Emulators.Count == 0)
+            {
+                MessageBox.Show(
+                    $"平台【{platformName}】目前沒有設定任何模擬器。",
+                    "批次修改",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            // =========================================================
+            // 3. 開啟模擬器選擇視窗
+            // =========================================================
+
+            var dialog =
+                new BatchEditEmulatorWindow(
+                    configPlatformName,
+                    platformConfig.Emulators,
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            Emulator? selectedEmulator =
+                dialog.SelectedEmulator;
+
+            if (selectedEmulator == null)
+                return;
+
+            // =========================================================
+            // 4. 批次指定 Emulator
+            // =========================================================
+
+            foreach (var rom in selectedRoms)
+            {
+                rom.Emulator = selectedEmulator;
+            }
+
+            RomDataGrid.Items.Refresh();
+
+            await SaveRomCacheToDiskAsync();
+
+            TxtStatus.Text =
+                $"✅ 已將【{selectedRoms.Count}】款【{platformName}】遊戲的執行模擬器修改為「{selectedEmulator.EmulatorName}」。";
         }
     }
 }

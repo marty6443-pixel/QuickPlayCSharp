@@ -1,0 +1,61 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.BatchEditBooleanWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="批次修改"
+        Width="400"
+        Height="280"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+
+    <Grid Margin="20">
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TxtTitle"
+                   FontSize="16"
+                   FontWeight="Bold"/>
+
+        <TextBlock x:Name="TxtCount"
+                   Grid.Row="1"
+                   Margin="0,8,0,15"/>
+
+        <StackPanel Grid.Row="2">
+
+            <RadioButton x:Name="RadioUnchanged"
+                         Content="不變"
+                         IsChecked="True"
+                         Margin="0,4"/>
+
+            <RadioButton x:Name="RadioYes"
+                         Content="是"
+                         Margin="0,4"/>
+
+            <RadioButton x:Name="RadioNo"
+                         Content="否"
+                         Margin="0,4"/>
+
+        </StackPanel>
+
+        <StackPanel Grid.Row="4"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+
+            <Button Content="取消"
+                    Width="80"
+                    Margin="0,0,8,0"
+                    IsCancel="True"/>
+
+            <Button Content="套用"
+                    Width="80"
+                    IsDefault="True"
+                    Click="BtnApply_Click"/>
+        </StackPanel>
+
+    </Grid>
+</Window>
