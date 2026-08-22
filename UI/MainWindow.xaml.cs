@@ -2577,6 +2577,28 @@ private void UpdatePlatformTreeView()
             {
                 UpdateRightPanelPreview();
                 ApplyDefaultSort();
+
+                // =========================================================
+                // ⭐ 傳統模式真正切換平台後，清除遊戲選取的同時，
+                //    也要把 DataGrid 的垂直 ScrollBar 拉回最上方。
+                //
+                //    注意：這裡不能使用 ScrollIntoView(firstItem)，
+                //    因為那會讓第一筆遊戲重新成為選取目標。
+                //    我們只操作 ScrollViewer 的垂直 Offset，
+                //    不碰 SelectedItem / SelectedIndex。
+                // =========================================================
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (RomDataGrid == null)
+                            return;
+
+                        var scrollViewer =
+                            GetDescendantByType<ScrollViewer>(RomDataGrid);
+
+                        scrollViewer?.ScrollToVerticalOffset(0);
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Loaded);
             }
         }
         private void ApplyDefaultSort()
