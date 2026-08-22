@@ -12809,6 +12809,22 @@ namespace QuickPlayCSharp.UI
         private async void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
+            // ⭐ 開機還原尚未完成時，不要讓使用者的模式切換
+            //    搶在 Window_Loaded 的狀態還原之前執行。
+            //
+            //    否則 Traditional → Modern 時，
+            //    SwitchToModernCardView() 會因 _isRestoringState == true
+            //    略過卡片資料載入，結果第一次切換看到空白畫面；
+            //    再切一次才會正常。
+            //
+            //    只等待還原完成，不修改任何排序 / 資料邏輯。
+            // =========================================================
+            while (_isRestoringState)
+            {
+                await Task.Delay(20);
+            }
+
+            // =========================================================
             // 1. 切換模式前，先記錄目前選中的遊戲
             // =========================================================
 
