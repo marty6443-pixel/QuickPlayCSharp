@@ -352,6 +352,86 @@ namespace QuickPlayCSharp.UI
             InitNotifyIcon();
         }
 
+        // =========================================================
+        // ⭐ SortWeight 統一規則
+        //
+        // 單一遊戲 / Group Parent：RomName + Platform
+        // Group Child：ParentName + Platform + RomName
+        //
+        // 注意：SortWeight 不再使用 \u001F 分隔字元。
+        // =========================================================
+        private static string BuildSortWeight(
+            string? romName,
+            string? platform,
+            string? parentName = null)
+        {
+            string name = romName ?? string.Empty;
+            string plat = platform ?? string.Empty;
+
+            if (parentName != null)
+            {
+                return $"{parentName}{plat}{name}";
+            }
+
+            return $"{name}{plat}";
+        }
+
+        // ⭐ Window_Loaded / 名稱變更 / 掃描後統一使用這裡重新建立權重。
+        private void RebuildAllSortWeights()
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                return;
+
+            // Parent 的查找必須同時使用 Platform + GroupId，
+            // 避免混合平台中相同 GroupId 互相污染。
+            var parentLookup = _allScannedRoms
+                .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                .GroupBy(
+                    r => (Platform: r.Platform ?? string.Empty, GroupId: r.GroupId!),
+                    EqualityComparer<(string Platform, string GroupId)>.Default)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName
+                         ?? g.First().RomName
+                         ?? string.Empty);
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                {
+                    string parentName = string.Empty;
+                    var key = (Platform: rom.Platform ?? string.Empty, GroupId: rom.GroupId);
+
+                    if (parentLookup.TryGetValue(key, out var foundParentName))
+                    {
+                        parentName = foundParentName;
+                    }
+                    else if (!string.IsNullOrEmpty(rom.ParentGroupName))
+                    {
+                        parentName = rom.ParentGroupName;
+                    }
+
+                    rom.SortWeight = BuildSortWeight(
+                        rom.RomName,
+                        rom.Platform,
+                        parentName);
+
+                    rom.DisplayMargin = "24,0,0,0";
+                }
+                else
+                {
+                    rom.SortWeight = BuildSortWeight(
+                        rom.RomName,
+                        rom.Platform);
+
+                    if (rom.IsGroupParent)
+                    {
+                        rom.DisplayMargin = "0,0,0,0";
+                    }
+                }
+            }
+        }
+
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
@@ -478,7 +558,9 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
             }
 
-            // 🎯 階段 1：處理名稱互換（若有開啟），並優先更新所有 Parent 與獨立遊戲的 SortWeight
+            // 🎯 名稱互換完成後，統一重新建立 SortWeight。
+            // 這裡刻意放在 Window_Loaded，確保舊版快取裡的舊 SortWeight
+            // 也會在每次啟動 / F5 時立即修正。
             if (_cachedGameAISettings != null &&
                 _cachedGameAISettings.RenameAction == "ChangeToLangName")
             {
@@ -487,17 +569,6 @@ namespace QuickPlayCSharp.UI
 
                 foreach (var rom in _allScannedRoms)
                 {
-                    // ⭐ 名稱互換條件：
-                    //
-                    // 1. 必須有 AlternativeName
-                    //
-                    // 2. Language 有值：
-                    //      Language != 目標語言 → 交換
-                    //
-                    // 3. Language 空白：
-                    //      只要有 AlternativeName → 交換
-                    //
-                    // 這是為了支援 Softlist。
                     bool hasLangDiff =
                         !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
                         (
@@ -508,75 +579,18 @@ namespace QuickPlayCSharp.UI
                                 StringComparison.OrdinalIgnoreCase)
                         );
 
-                    if (hasLangDiff)
+                    if (hasLangDiff && !rom.IsNameExchanged)
                     {
-                        if (!rom.IsNameExchanged)
-                        {
-                            string temp =
-                                rom.RomName ?? string.Empty;
-
-                            rom.RomName =
-                                rom.AlternativeName;
-
-                            rom.AlternativeName =
-                                temp;
-
-                            rom.IsNameExchanged = true;
-                        }
-                    }
-
-                    // 獨立遊戲與 Parent 直接設定
-                    // 獨立遊戲與 Parent 直接設定
-                    if (!rom.IsGroupChild)
-                    {
-                        rom.SortWeight = rom.RomName ?? string.Empty;
-                    }
-                }
-            }
-            else
-            {
-                foreach (var rom in _allScannedRoms)
-                {
-                    if (string.IsNullOrEmpty(rom.SortWeight) && !rom.IsGroupChild)
-                    {
-                        rom.SortWeight = rom.RomName ?? string.Empty;
+                        string temp = rom.RomName ?? string.Empty;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
+                        rom.IsNameExchanged = true;
                     }
                 }
             }
 
-            // 🎯 階段 2：建立 Parent ID 的快速對應字典，然後安全地為所有 Child 補上權重與前綴
-            /*var parentLookup = _allScannedRoms
-                .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                .ToDictionary(r => r.GroupId!, r => r.RomName ?? string.Empty, StringComparer.OrdinalIgnoreCase);*/
-            var parentLookup = _allScannedRoms
-                            .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                            .GroupBy(r => r.GroupId!, StringComparer.OrdinalIgnoreCase)
-                            .ToDictionary(
-                                g => g.Key,
-                                // 優先挑選 IsGroupParent 為 true 且 RomName 不為空的項目，絕對不盲抓 First()
-                                g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName ?? g.First().RomName ?? string.Empty,
-                                StringComparer.OrdinalIgnoreCase
-                            );
-
-
-            foreach (var rom in _allScannedRoms)
-            {
-                if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
-                {
-                    string parentName = string.Empty;
-                    if (parentLookup.TryGetValue(rom.GroupId, out var pName))
-                    {
-                        parentName = pName;
-                    }
-                    else if (!string.IsNullOrEmpty(rom.ParentGroupName))
-                    {
-                        parentName = rom.ParentGroupName;
-                    }
-
-                    rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
-                    rom.DisplayMargin = "24,0,0,0";
-                }
-            }
+            // ⭐ 每次 Window_Loaded 都強制重建，淘汰舊版 SortWeight。
+            RebuildAllSortWeights();
 
             BuildGroupIndex();
             SanitizeAndFixGroups(); // 🎯 新增這行：開機載入時立刻大清洗
@@ -3297,18 +3311,18 @@ private void UpdatePlatformTreeView()
                         {
                             if (rom.IsGroupParent)
                             {
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                             }
                             else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                             {
                                 var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == rom.GroupId);
                                 string parentName = parent != null ? (parent.RomName ?? string.Empty) : (rom.ParentGroupName ?? string.Empty);
-                                rom.SortWeight = $"{parentName}\u001F{rom.RomName ?? string.Empty}";
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentName);
                                 rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
                             }
                             else
                             {
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                             }
                         }
                     }
@@ -3500,7 +3514,7 @@ private void UpdatePlatformTreeView()
                                 rom.IsVisibleOnList = true;
                                 rom.DisplayMargin = "0,0,0,0";
                                 rom.RomFileName = rom.MameName ?? string.Empty;
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                                 finalProcessedRoms.Add(rom);
 
                                 // B. 同時複製一份作為群組內的子項目 (Child)，確保數量不漏勾
@@ -3523,7 +3537,7 @@ private void UpdatePlatformTreeView()
                                         ParentGroupName = pInfo.Title ?? pInfo.Name ?? string.Empty,
                                         IsVisibleOnList = false,
                                         DisplayMargin = "24,0,0,0",
-                                        SortWeight = $"{pInfo.Title ?? pInfo.Name ?? string.Empty}\u001F{rom.RomName ?? string.Empty}"
+                                        SortWeight = BuildSortWeight(rom.RomName, rom.Platform, pInfo.Title ?? pInfo.Name ?? string.Empty)
                                     };
                                     finalProcessedRoms.Add(parentAsChild);
                                 }
@@ -3545,7 +3559,7 @@ private void UpdatePlatformTreeView()
                                 }
 
                                 rom.ParentGroupName = parentTitle;
-                                rom.SortWeight = $"{parentTitle}\u001F{rom.RomName ?? string.Empty}";
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentTitle);
                                 finalProcessedRoms.Add(rom);
                             }
                             else
@@ -3555,7 +3569,7 @@ private void UpdatePlatformTreeView()
                                 rom.IsGroupChild = false;
                                 rom.IsVisibleOnList = true;
                                 rom.DisplayMargin = "0,0,0,0";
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                                 finalProcessedRoms.Add(rom);
                             }
                         }
@@ -3569,7 +3583,7 @@ private void UpdatePlatformTreeView()
                         {
                             rom.IsVisibleOnList = true;
                             rom.DisplayMargin = "0,0,0,0";
-                            rom.SortWeight = rom.RomName ?? string.Empty;
+                            rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                         }
                     }
 
@@ -3733,7 +3747,7 @@ private void UpdatePlatformTreeView()
                                 rom.IsVisibleOnList = true;
                                 rom.DisplayMargin = "0,0,0,0";
                                 rom.RomFileName = rom.MameName ?? string.Empty;
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                                 finalProcessedRoms.Add(rom);
 
                                 // B. 同時複製一份作為群組內的子項目 (Child)，確保數量不漏勾
@@ -3756,7 +3770,7 @@ private void UpdatePlatformTreeView()
                                         ParentGroupName = pInfo.Title ?? string.Empty,
                                         IsVisibleOnList = false,
                                         DisplayMargin = "24,0,0,0",
-                                        SortWeight = $"{pInfo.Title ?? string.Empty}\u001F{rom.RomName ?? string.Empty}"
+                                        SortWeight = BuildSortWeight(rom.RomName, rom.Platform, pInfo.Title ?? string.Empty)
                                     };
                                     finalProcessedRoms.Add(parentAsChild);
                                 }
@@ -3779,7 +3793,7 @@ private void UpdatePlatformTreeView()
                                 }
 
                                 rom.ParentGroupName = parentTitle;
-                                rom.SortWeight = $"{parentTitle}\u001F{rom.RomName ?? string.Empty}";
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentTitle);
                                 finalProcessedRoms.Add(rom);
                             }
                             else
@@ -3789,7 +3803,7 @@ private void UpdatePlatformTreeView()
                                 rom.IsGroupChild = false;
                                 rom.IsVisibleOnList = true;
                                 rom.DisplayMargin = "0,0,0,0";
-                                rom.SortWeight = rom.RomName ?? string.Empty;
+                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                                 finalProcessedRoms.Add(rom);
                             }
                         }
@@ -3803,7 +3817,7 @@ private void UpdatePlatformTreeView()
                         {
                             rom.IsVisibleOnList = true;
                             rom.DisplayMargin = "0,0,0,0";
-                            rom.SortWeight = rom.RomName ?? string.Empty;
+                            rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                         }
                     }
 
@@ -3991,43 +4005,8 @@ private void UpdatePlatformTreeView()
         }
         private void EnsureSortWeights()
         {
-            // 🎯 效能優化：只有真的存在 SortWeight 為空的項目時才處理
-            if (!_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
-                return;
-
-            foreach (var rom in _allScannedRoms)
-            {
-                if (!string.IsNullOrEmpty(rom.SortWeight))
-                    continue;
-
-                if (rom.IsGroupParent)
-                {
-                    rom.SortWeight = rom.RomName ?? string.Empty;
-                }
-                else if (rom.IsGroupChild &&
-                         !string.IsNullOrEmpty(rom.GroupId))
-                {
-                    var parent = _allScannedRoms.FirstOrDefault(
-                        p => p.IsGroupParent &&
-                             p.GroupId == rom.GroupId);
-
-                    string parentName =
-                        parent != null
-                            ? (parent.RomName ?? string.Empty)
-                            : (rom.ParentGroupName ?? string.Empty);
-
-                    rom.SortWeight =
-                        $"{parentName}\u001F{rom.RomName ?? string.Empty}";
-
-                    // 確保子項目的排版邊距正確
-                    rom.DisplayMargin = "24,0,0,0";
-                }
-                else
-                {
-                    rom.SortWeight =
-                        rom.RomName ?? string.Empty;
-                }
-            }
+            // ⭐ SortWeight 現在有統一格式，任何需要補正的地方都直接完整重建。
+            RebuildAllSortWeights();
         }
         private async void CheckBox_Click(object? sender, RoutedEventArgs e)
         {
@@ -4083,17 +4062,20 @@ private void UpdatePlatformTreeView()
                 if (editingRom.IsGroupParent)
                 {
                     // 1. 編輯的是 Parent (老大)：更新老大自身的 SortWeight
-                    editingRom.SortWeight = newName;
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
 
                     // 2. 找出所有屬於這個群組的 Child，全面更新其 SortWeight 的「前綴」
                     if (!string.IsNullOrEmpty(editingRom.GroupId))
                     {
-                        var children = _allScannedRoms.Where(r => r.IsGroupChild && r.GroupId == editingRom.GroupId);
+                        var children = _allScannedRoms.Where(r =>
+                            r.IsGroupChild &&
+                            r.GroupId == editingRom.GroupId &&
+                            string.Equals(r.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
                         foreach (var child in children)
                         {
                             child.ParentGroupName = newName;
                             string childOriginalName = child.RomName ?? string.Empty;
-                            child.SortWeight = $"{newName}\u001F{childOriginalName}";
+                            child.SortWeight = BuildSortWeight(childOriginalName, child.Platform, newName);
                         }
                     }
                 }
@@ -4103,16 +4085,19 @@ private void UpdatePlatformTreeView()
                     string parentName = string.Empty;
                     if (!string.IsNullOrEmpty(editingRom.GroupId))
                     {
-                        var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == editingRom.GroupId);
+                        var parent = _allScannedRoms.FirstOrDefault(p =>
+                            p.IsGroupParent &&
+                            p.GroupId == editingRom.GroupId &&
+                            string.Equals(p.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
                         if (parent != null) parentName = parent.RomName ?? string.Empty;
                     }
 
-                    editingRom.SortWeight = $"{parentName}\u001F{newName}";
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform, parentName);
                 }
                 else
                 {
                     // 4. 獨立一般遊戲
-                    editingRom.SortWeight = newName;
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
                 }
             }
 
@@ -4240,30 +4225,32 @@ private void UpdatePlatformTreeView()
                             finalDiskRomName = rom.RomName;
                         }
 
-                        // 🎯【SortWeight 寫入對齊】：根據硬碟實際儲存的名稱重新對齊 SortWeight，確保重啟後排序不跑版
-                        if (rom.IsGroupParent)
+                        // 🎯【SortWeight 寫入對齊】：不再沿用舊快取中的 SortWeight，
+                        // 直接依照新的規則重建，避免舊版 \u001F 格式殘留。
+                        if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                         {
-                            clone.SortWeight = finalDiskRomName;
-                        }
-                        else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
-                        {
-                            // 為了在序列化時也能正確對應 Parent 的硬碟名稱，如果同批次有 Parent 也可以抓取，或直接透過字串分割處理
-                            // 這裡用最保險的方式：如果原本 SortWeight 含有 \u001F，我們替換其後綴，否則用 finalDiskRomName 組合
-                            string parentPrefix = string.Empty;
-                            int separatorIdx = rom.SortWeight.IndexOf('\u001F');
-                            if (separatorIdx >= 0)
+                            string parentName = rom.ParentGroupName ?? string.Empty;
+
+                            var parent = _allScannedRoms.FirstOrDefault(p =>
+                                p.IsGroupParent &&
+                                string.Equals(p.Platform, rom.Platform, StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(p.GroupId, rom.GroupId, StringComparison.OrdinalIgnoreCase));
+
+                            if (parent != null)
                             {
-                                parentPrefix = rom.SortWeight.Substring(0, separatorIdx + 1); // 包含 \u001F
-                                clone.SortWeight = parentPrefix + finalDiskRomName;
+                                parentName = parent.RomName ?? parentName;
                             }
-                            else
-                            {
-                                clone.SortWeight = finalDiskRomName;
-                            }
+
+                            clone.SortWeight = BuildSortWeight(
+                                finalDiskRomName,
+                                rom.Platform,
+                                parentName);
                         }
                         else
                         {
-                            clone.SortWeight = finalDiskRomName;
+                            clone.SortWeight = BuildSortWeight(
+                                finalDiskRomName,
+                                rom.Platform);
                         }
 
                         return clone;
@@ -6696,7 +6683,7 @@ private void UpdatePlatformTreeView()
                             lastChild.IsGroupExpanded = false;
                             lastChild.DisplayMargin = "0,0,0,0";
                             lastChild.SortWeight =
-                                lastChild.RomName ?? string.Empty;
+                                BuildSortWeight(lastChild.RomName, lastChild.Platform);
                             lastChild.ForceShowChildIcon = false;
                         }
                     }
@@ -6809,7 +6796,7 @@ private void UpdatePlatformTreeView()
             if (diag.ShowDialog() == true && diag.GroupResult != null)
             {
                 // 🎯【SortWeight 權重補正】：確保新建立的群組老大（Parent）具有正確的排序權重
-                diag.GroupResult.SortWeight = diag.GroupResult.RomName ?? string.Empty;
+                diag.GroupResult.SortWeight = BuildSortWeight(diag.GroupResult.RomName, diag.GroupResult.Platform);
                 diag.GroupResult.DisplayMargin = "0,0,0,0";
 
                 // 如果 GroupWindow 產生的結果中包含子項目，同步為子項目補上對應的權重與縮排邊距
@@ -6820,7 +6807,7 @@ private void UpdatePlatformTreeView()
                     {
                         if (child.IsGroupChild && child.GroupId == diag.GroupResult.GroupId)
                         {
-                            child.SortWeight = $"{diag.GroupResult.RomName}\u001F{child.RomName ?? string.Empty}";
+                            child.SortWeight = BuildSortWeight(child.RomName, child.Platform, diag.GroupResult.RomName ?? string.Empty);
                             child.DisplayMargin = "24,0,0,0";
                         }
                     }
@@ -6859,7 +6846,7 @@ private void UpdatePlatformTreeView()
                         child.DisplayMargin = "0,0,0,0";
 
                         // 🎯【SortWeight 權重還原】：群組解散後，將子項目的 SortWeight 恢復為獨立遊戲自身的名稱權重
-                        child.SortWeight = child.RomName ?? string.Empty;
+                        child.SortWeight = BuildSortWeight(child.RomName, child.Platform);
                     }
 
                     _allScannedRoms.Remove(parentRom);
@@ -11805,77 +11792,10 @@ private void UpdatePlatformTreeView()
         }
         private void RebuildSortWeightsAfterNameChange()
         {
-            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
-                return;
-
-            // =========================================================
-            // 1. 建立 Group Parent 快速索引
-            // =========================================================
-
-            var parentLookup = _allScannedRoms
-                .Where(r =>
-                    r.IsGroupParent &&
-                    !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(
-                    r => r.GroupId!,
-                    StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName
-                         ?? g.First().RomName
-                         ?? string.Empty,
-                    StringComparer.OrdinalIgnoreCase);
-
-
-            // =========================================================
-            // 2. 重新建立所有 Parent / 獨立遊戲的 SortWeight
-            // =========================================================
-
-            foreach (var rom in _allScannedRoms)
-            {
-                if (!rom.IsGroupChild)
-                {
-                    rom.SortWeight =
-                        rom.RomName ?? string.Empty;
-                }
-            }
-
-
-            // =========================================================
-            // 3. 重新建立所有 Child 的 SortWeight
-            //
-            // 格式維持原本：
-            //
-            // ParentName + 分隔字元 + ChildName
-            // =========================================================
-
-            foreach (var rom in _allScannedRoms)
-            {
-                if (!rom.IsGroupChild ||
-                    string.IsNullOrEmpty(rom.GroupId))
-                {
-                    continue;
-                }
-
-                string parentName = string.Empty;
-
-                if (parentLookup.TryGetValue(
-                        rom.GroupId,
-                        out var foundParentName))
-                {
-                    parentName = foundParentName;
-                }
-                else if (!string.IsNullOrEmpty(rom.ParentGroupName))
-                {
-                    parentName = rom.ParentGroupName;
-                }
-
-                rom.SortWeight =
-                    $"{parentName}\u001F{rom.RomName ?? string.Empty}";
-
-                // 保持原本 Child 的排版
-                rom.DisplayMargin = "24,0,0,0";
-            }
+            // ⭐ 名稱變更後，所有 SortWeight 統一依照：
+            //    普通 / Parent = RomName + Platform
+            //    Child       = ParentName + Platform + RomName
+            RebuildAllSortWeights();
         }
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
@@ -12777,13 +12697,13 @@ private void UpdatePlatformTreeView()
                     if (trueParents.TryGetValue(lookupKey, out var parentObj))
                     {
                         rom.ParentGroupName = parentObj.RomName;
-                        rom.SortWeight = $"{parentObj.RomName}\u001F{rom.RomName ?? string.Empty}";
+                        rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentObj.RomName ?? string.Empty);
                         rom.DisplayMargin = "24,0,0,0";
                     }
                 }
                 else if (rom.IsGroupParent)
                 {
-                    rom.SortWeight = rom.RomName ?? string.Empty;
+                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                     rom.DisplayMargin = "0,0,0,0";
                 }
             }
