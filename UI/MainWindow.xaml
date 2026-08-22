@@ -106,6 +106,7 @@
                             <ComboBoxItem Content="ScreenShot"/>
                         </ComboBox>
 
+
                     </StackPanel>
                 </StackPanel>
 
@@ -758,7 +759,7 @@
                                     </TextBlock>
                                     <TextBlock Text="{Binding AlternativeName}" Foreground="#334155" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}"/>
-                                    <TextBlock Text="{Binding DisplayPlatform}" Foreground="#475569" FontSize="12" Margin="0,1,0,0" 
+                                    <TextBlock Text="{Binding DisplayPlatform}" Foreground="#475569" FontSize="11" Margin="0,5,0,0" 
                                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}"/>
                                     <TextBlock Text="{Binding Company}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}"/>
@@ -783,9 +784,39 @@
         Padding="6,0"
         Visibility="Collapsed">
 
-                    <StackPanel Orientation="Horizontal"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center">
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ⭐ 排序控制放在分頁列左側 -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="排序：" VerticalAlignment="Center" Foreground="Black" Margin="2,0,5,0"/>
+                            <ComboBox x:Name="CmbCardSort" Width="105" Height="26" VerticalContentAlignment="Center"
+                                      SelectionChanged="CmbCardSort_SelectionChanged">
+                                <ComboBoxItem Content="遊戲名稱" Tag="SortWeight"/>
+                                <ComboBoxItem Content="類型" Tag="GameType"/>
+                                <ComboBoxItem Content="語言" Tag="Language"/>
+                                <ComboBoxItem Content="發行年份" Tag="PublishYear"/>
+                                <ComboBoxItem Content="公司" Tag="Company"/>
+                                <ComboBoxItem Content="運行平台" Tag="DisplayPlatform"/>
+                                <ComboBoxItem Content="玩家" Tag="MaxPlayers"/>
+                                <ComboBoxItem Content="檔案路徑" Tag="RomPath"/>
+                                <ComboBoxItem Content="18+" Tag="Is18Plus"/>
+                                <ComboBoxItem Content="執行模擬器" Tag="Emulator"/>
+                                <ComboBoxItem Content="專屬參數" Tag="Parameters"/>
+                                <ComboBoxItem Content="已通關" Tag="IsCompleted"/>
+                                <ComboBoxItem Content="備註說明" Tag="Comment"/>
+                                <ComboBoxItem Content="別名/譯名" Tag="AlternativeName"/>
+                            </ComboBox>
+                            <Button x:Name="BtnCardSortDirection" Width="30" Height="26" Margin="3,0,0,0"
+                                    Content="↑" FontSize="14" FontWeight="Bold" Padding="0"
+                                    Click="BtnCardSortDirection_Click" ToolTip="目前：遞增，點擊切換為遞減"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
 
                         <!-- 第一頁 -->
                         <Button x:Name="BtnFirstPage"
@@ -879,7 +910,8 @@
 
                         </Button>
 
-                    </StackPanel>
+                        </StackPanel>
+                    </Grid>
 
                 </Border>
             </Grid>

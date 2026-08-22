@@ -71,8 +71,11 @@ namespace QuickPlayCSharp.UI
         private bool _isSearching = false;
         private string _currentSearchKeyword = "";
         // 🌟【新增】全域排序鎖定器
-        private string _activeSortPropertyName = "SortWeight"; // 預設權重排序
+        private string _activeSortPropertyName = "SortWeight"; // 預設：遊戲名稱
         private System.ComponentModel.ListSortDirection _activeSortDirection = System.ComponentModel.ListSortDirection.Ascending;
+        // F5 重啟時才從 last_selected_rom.txt 還原排序；一般重新開啟程式固定從遊戲名稱開始。
+        private bool _restoreSortFromLastFile = false;
+        private bool _isSyncingCardSortControls = false;
         // 在 MainWindow 類別中加入
         private string _currentSearchCriteria = "RomName"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
@@ -312,7 +315,7 @@ namespace QuickPlayCSharp.UI
 
         // 🎯 加上預設參數，這樣不管是呼叫 new MainWindow(tag) 還是 new MainWindow(tag, left, top, state) 都能完美對應！
         // 🎯 帶參數的重啟建構子：【絕對不要呼叫 : this()，避免 LoadWindowSettings 覆寫座標】
-        public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null)
+        public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
             this.DataContext = this;
@@ -326,6 +329,7 @@ namespace QuickPlayCSharp.UI
             _initWidth = width;
             _initHeight = height;
             _initWindowState = state;
+            _restoreSortFromLastFile = restoreSortFromLastFile;
 
             // 將事件註冊與初始化搬過來，確保重啟時也能正常運作
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
@@ -601,6 +605,34 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 4) savedMode = lines[3].Trim();
                         if (lines.Length >= 5) savedImageType = lines[4].Trim();
                         if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
+
+                        // ⭐ F5 / 重啟才還原上一次排序；一般全新啟動仍固定「遊戲名稱 ↑」。
+                        if (_restoreSortFromLastFile && lines.Length >= 7)
+                        {
+                            string savedSort = lines[6].Trim();
+                            if (!string.IsNullOrWhiteSpace(savedSort))
+                            {
+                                string[] parts = savedSort.Split('|');
+                                if (parts.Length >= 1 && !string.IsNullOrWhiteSpace(parts[0]))
+                                {
+                                    string loadedProperty = parts[0].Trim();
+                                    _activeSortPropertyName =
+                                        loadedProperty.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
+                                            ? "Emulator"
+                                            : loadedProperty;
+                                }
+
+                                if (parts.Length >= 2 &&
+                                    parts[1].Equals("Desc", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    _activeSortDirection = System.ComponentModel.ListSortDirection.Descending;
+                                }
+                                else
+                                {
+                                    _activeSortDirection = System.ComponentModel.ListSortDirection.Ascending;
+                                }
+                            }
+                        }
                     }
                 }
                 catch { }
@@ -2434,13 +2466,10 @@ private void UpdatePlatformTreeView()
             }
 
             // ====================================================================
-            // 9. 排序
+            // 9. 排序：傳統 / 卡片模式共用同一套 WPF CollectionView 排序規則
+            //    這樣中文字、英文字、數字的排列順序會完全一致。
             // ====================================================================
-            filteredScope.Sort((x, y) =>
-                string.Compare(
-                    x.SortWeight,
-                    y.SortWeight,
-                    StringComparison.Ordinal));
+            filteredScope = ApplyActiveSort(filteredScope);
 
             // ====================================================================
             // 10. 根據目前模式更新清單
@@ -2464,12 +2493,12 @@ private void UpdatePlatformTreeView()
                 var view =
                     new System.Windows.Data.ListCollectionView(filteredScope);
 
-                view.CustomSort =
-                    Comparer<GameRom>.Create((x, y) =>
-                        string.Compare(
-                            x.SortWeight,
-                            y.SortWeight,
-                            StringComparison.Ordinal));
+                string sortPath = GetActiveSortPath();
+                view.SortDescriptions.Clear();
+                view.SortDescriptions.Add(
+                    new System.ComponentModel.SortDescription(
+                        sortPath,
+                        _activeSortDirection));
 
                 RomDataGrid.ItemsSource = null;
                 RomDataGrid.ItemsSource = view;
@@ -2601,71 +2630,189 @@ private void UpdatePlatformTreeView()
                     System.Windows.Threading.DispatcherPriority.Loaded);
             }
         }
+        private string GetActiveSortPath()
+        {
+            return _activeSortPropertyName == "Emulator"
+                ? "Emulator.EmulatorName"
+                : _activeSortPropertyName;
+        }
+
+        /// <summary>
+        /// 使用與 WPF DataGrid / CollectionView 相同的排序機制，
+        /// 讓傳統模式與卡片模式的文字排序（尤其中文 / 英文 / 數字）完全一致。
+        /// </summary>
+        private List<GameRom> ApplyActiveSort(IEnumerable<GameRom> source)
+        {
+            var list = (source ?? Enumerable.Empty<GameRom>()).Where(g => g != null).ToList();
+            if (list.Count <= 1) return list;
+
+            var view = new System.Windows.Data.ListCollectionView(list);
+            view.SortDescriptions.Clear();
+            view.SortDescriptions.Add(
+                new System.ComponentModel.SortDescription(
+                    GetActiveSortPath(),
+                    _activeSortDirection));
+            view.Refresh();
+
+            return view.Cast<GameRom>().ToList();
+        }
+
+        private void SyncCardSortControls()
+        {
+            if (CmbCardSort == null || BtnCardSortDirection == null)
+                return;
+
+            _isSyncingCardSortControls = true;
+            try
+            {
+                foreach (ComboBoxItem item in CmbCardSort.Items)
+                {
+                    string tag = item.Tag?.ToString() ?? string.Empty;
+                    if (tag.Equals(_activeSortPropertyName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        CmbCardSort.SelectedItem = item;
+                        break;
+                    }
+                }
+
+                bool descending =
+                    _activeSortDirection == System.ComponentModel.ListSortDirection.Descending;
+
+                BtnCardSortDirection.Content = descending ? "↓" : "↑";
+                BtnCardSortDirection.ToolTip = descending ? "目前：遞減，點擊切換為遞增" : "目前：遞增，點擊切換為遞減";
+            }
+            finally
+            {
+                _isSyncingCardSortControls = false;
+            }
+        }
+
+        private async void CmbCardSort_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isSyncingCardSortControls || !_isModernCardView || CmbCardSort.SelectedItem is not ComboBoxItem item)
+                return;
+
+            string sortProperty = item.Tag?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(sortProperty))
+                return;
+
+            if (HasAnyGroupExpanded())
+            {
+                SyncCardSortControls();
+                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _activeSortPropertyName = sortProperty;
+            _currentPage = 1;
+            _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+            SyncCardSortControls();
+            SaveCurrentSortToPendingLastSelectedState();
+
+            await LoadPagedGamesAsync(_allFilteredGames);
+        }
+
+        private async void BtnCardSortDirection_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isModernCardView) return;
+
+            if (HasAnyGroupExpanded())
+            {
+                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _activeSortDirection =
+                _activeSortDirection == System.ComponentModel.ListSortDirection.Ascending
+                    ? System.ComponentModel.ListSortDirection.Descending
+                    : System.ComponentModel.ListSortDirection.Ascending;
+
+            _currentPage = 1;
+            _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+            SyncCardSortControls();
+            SaveCurrentSortToPendingLastSelectedState();
+
+            await LoadPagedGamesAsync(_allFilteredGames);
+        }
+
+        private void SaveCurrentSortToPendingLastSelectedState()
+        {
+            string sortLine =
+                $"{_activeSortPropertyName}|" +
+                (_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc");
+
+            string[] lines = string.IsNullOrEmpty(_pendingLastSelectedContent)
+                ? Array.Empty<string>()
+                : _pendingLastSelectedContent.Replace("\r", "").Split('\n');
+
+            // 即使目前沒有選取遊戲，也要能單獨保存排序設定。
+            if (lines.Length == 0 && File.Exists(_lastSelectedRomPathFile))
+            {
+                try
+                {
+                    lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                }
+                catch { }
+            }
+
+            var output = lines.ToList();
+            while (output.Count < 6) output.Add(string.Empty);
+            if (output.Count >= 7) output[6] = sortLine;
+            else output.Add(sortLine);
+
+            _pendingLastSelectedContent = string.Join("\n", output);
+
+            // 排序改變後立即寫入，確保 F5 一定能讀到最新排序。
+            try
+            {
+                string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                Directory.CreateDirectory(cacheDir);
+                File.WriteAllText(Path.Combine(cacheDir, "last_selected_rom.txt"), _pendingLastSelectedContent);
+            }
+            catch { }
+        }
+
         private void ApplyDefaultSort()
         {
             if (HasAnyGroupExpanded())
                 return;
 
-            if (RomDataGrid.ItemsSource == null)
-                return;
+            string sortPath = GetActiveSortPath();
 
-            // 1. 找出目前實際使用的排序屬性
-            string sortPath =
-                (_activeSortPropertyName == "Emulator")
-                    ? "Emulator.EmulatorName"
-                    : _activeSortPropertyName;
-
-            // 2. 找出對應的 DataGridColumn
-            DataGridColumn? targetColumn = null;
-
-            foreach (var col in RomDataGrid.Columns)
+            if (RomDataGrid.ItemsSource != null)
             {
-                if (col.SortMemberPath == sortPath ||
-                    (sortPath == "Emulator.EmulatorName" &&
-                     col.SortMemberPath == "Emulator"))
+                var view =
+                    System.Windows.Data.CollectionViewSource.GetDefaultView(
+                        RomDataGrid.ItemsSource);
+
+                if (view != null)
                 {
-                    targetColumn = col;
-                    break;
+                    view.SortDescriptions.Clear();
+                    view.SortDescriptions.Add(
+                        new System.ComponentModel.SortDescription(
+                            sortPath,
+                            _activeSortDirection));
+                    view.Refresh();
+                }
+
+                DataGridColumn? targetColumn = null;
+                foreach (var col in RomDataGrid.Columns)
+                {
+                    if (col.SortMemberPath == sortPath ||
+                        (sortPath == "Emulator.EmulatorName" && col.SortMemberPath == "Emulator"))
+                    {
+                        targetColumn = col;
+                        break;
+                    }
+                }
+
+                foreach (var col in RomDataGrid.Columns)
+                {
+                    col.SortDirection = col == targetColumn ? _activeSortDirection : null;
                 }
             }
 
-            if (targetColumn == null)
-                return;
-
-            // 3. 取得目前 ItemsSource 對應的 CollectionView
-            var view =
-                System.Windows.Data.CollectionViewSource.GetDefaultView(
-                    RomDataGrid.ItemsSource);
-
-            if (view == null)
-                return;
-
-            // 4. 先套用資料排序
-            //
-            //    這裡直接同步完成，不再 Dispatcher.BeginInvoke。
-            //    這樣 DataGrid 第一次真正顯示資料時，
-            //    就已經是正確排序。
-            view.SortDescriptions.Clear();
-
-            if (!string.IsNullOrEmpty(sortPath))
-            {
-                view.SortDescriptions.Add(
-                    new System.ComponentModel.SortDescription(
-                        sortPath,
-                        _activeSortDirection));
-            }
-
-            // 5. 更新欄位排序箭頭
-            foreach (var col in RomDataGrid.Columns)
-            {
-                col.SortDirection =
-                    (col == targetColumn)
-                        ? _activeSortDirection
-                        : null;
-            }
-
-            // 6. 立即刷新 View
-            view.Refresh();
+            SyncCardSortControls();
         }
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
@@ -4560,7 +4707,7 @@ private void UpdatePlatformTreeView()
 
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -7092,7 +7239,7 @@ private void UpdatePlatformTreeView()
             // 3. 更新 UI
             if (_isModernCardView)
             {
-                _allFilteredGames = finalFiltered;
+                _allFilteredGames = ApplyActiveSort(finalFiltered);
                 _currentPage = 1;
 
                 if (_selectedGame != null &&
@@ -8078,10 +8225,17 @@ private void UpdatePlatformTreeView()
                 return;
             }
             // 🌟 更新全域鎖定器
-            _activeSortPropertyName = e.Column.SortMemberPath;
+            _activeSortPropertyName =
+                e.Column.SortMemberPath.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
+                    ? "Emulator"
+                    : e.Column.SortMemberPath;
             _activeSortDirection = (e.Column.SortDirection != System.ComponentModel.ListSortDirection.Descending)
                                    ? System.ComponentModel.ListSortDirection.Ascending
                                    : System.ComponentModel.ListSortDirection.Descending;
+
+            // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
+            SyncCardSortControls();
+            SaveCurrentSortToPendingLastSelectedState();
 
             // 如果你要讓 DataGrid 自動排序，這裡不要設 e.Handled = true
             // 如果要完全自己控制排序，則設為 true 並自己呼叫 view.Refresh()
@@ -10797,7 +10951,8 @@ private void UpdatePlatformTreeView()
                         currentTop,
                         currentWidth,
                         currentHeight,
-                        currentState);
+                        currentState,
+                        true);
 
                     Application.Current.MainWindow = freshWindow;
 
@@ -10825,7 +10980,8 @@ private void UpdatePlatformTreeView()
                     currentTop,
                     fullScreenWidth,
                     fullScreenHeight,
-                    WindowState.Normal);
+                    WindowState.Normal,
+                    true);
 
                 // =========================================================
                 // ⭐ 關鍵 1：
@@ -11042,7 +11198,9 @@ private void UpdatePlatformTreeView()
                 $"{currentTag}\n" +
                 $"{mameNameLine}\n" +
                 $"{currentMode}\n" +
-                $"{currentImageType}";
+                $"{currentImageType}\n" +
+                $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
+                $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -12720,7 +12878,7 @@ private void UpdatePlatformTreeView()
                 var currentFilteredList = GetCurrentFilteredGames();
 
                 _allFilteredGames =
-                    currentFilteredList ?? new List<GameRom>();
+                    ApplyActiveSort(currentFilteredList ?? new List<GameRom>());
 
                 //=====================================================
                 // 4. 計算目前頁碼
@@ -12855,7 +13013,7 @@ private void UpdatePlatformTreeView()
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -15850,7 +16008,8 @@ private void UpdatePlatformTreeView()
                         $"{mameNameLine}\n" +
                         $"{currentMode}\n" +
                         $"{imageType}\n" +
-                        $"{selectionType}";
+                        $"{selectionType}\n" +
+                        $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                 }
                 catch
                 {
