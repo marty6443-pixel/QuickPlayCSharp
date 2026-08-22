@@ -118,6 +118,7 @@ namespace QuickPlayCSharp.UI
             public string? RomPath { get; init; }
             public string? MameName { get; init; }
         }
+        // 僅用於平台切換時的群組展開保護；排序已不再受群組展開狀態限制。
         private bool HasAnyGroupExpanded()
         {
             if (_allScannedRoms == null) return false;
@@ -2738,13 +2739,9 @@ private void UpdatePlatformTreeView()
             if (string.IsNullOrWhiteSpace(sortProperty))
                 return;
 
-            if (HasAnyGroupExpanded())
-            {
-                SyncCardSortControls();
-                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
+            // 群組展開時仍允許排序。
+            // SortWeight 已包含 RomName + Platform（Child 則為 ParentName + Platform + RomName），
+            // 因此排序不會再因群組展開而造成資料結構混亂。
             _activeSortPropertyName = sortProperty;
             _currentPage = 1;
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
@@ -2758,12 +2755,7 @@ private void UpdatePlatformTreeView()
         {
             if (!_isModernCardView) return;
 
-            if (HasAnyGroupExpanded())
-            {
-                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
+            // 群組展開時仍允許切換排序方向。
             _activeSortDirection =
                 _activeSortDirection == System.ComponentModel.ListSortDirection.Ascending
                     ? System.ComponentModel.ListSortDirection.Descending
@@ -2816,9 +2808,8 @@ private void UpdatePlatformTreeView()
 
         private void ApplyDefaultSort()
         {
-            if (HasAnyGroupExpanded())
-                return;
-
+            // 群組展開時也必須套用目前排序。
+            // SortWeight 已能穩定區分不同平台與群組項目。
             string sortPath = GetActiveSortPath();
 
             if (RomDataGrid.ItemsSource != null)
@@ -6903,7 +6894,7 @@ private void UpdatePlatformTreeView()
             {
                 TxtStatus.Text =
                     $"已展開群組【{parentRom.RomName}】。" +
-                    "（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
+                    "（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）";
             }
             else
             {
@@ -8203,7 +8194,7 @@ private void UpdatePlatformTreeView()
                     }
 
                     RefreshListKeepSearchMode();
-                    TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換與排序功能已鎖定）";
+                    TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）";
                 }
                 finally
                 {
@@ -8532,13 +8523,8 @@ private void UpdatePlatformTreeView()
         }
         private void RomDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
         {
-            // 🛑【使用者操作防線】：當群組展開時，手動點擊表頭排序直接攔截並跳出提示！
-            if (HasAnyGroupExpanded())
-            {
-                e.Handled = true; // 阻止預設排序行為
-                MessageBox.Show("群組展開狀態不能排序，請收合群組再排序。", "排序鎖定提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+            // ⭐ 群組展開時也允許手動點擊表頭排序。
+            // SortWeight 已提供穩定的第二順位，不再需要因群組展開而鎖定排序。
             // 🌟 更新全域鎖定器
             _activeSortPropertyName =
                 e.Column.SortMemberPath.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
