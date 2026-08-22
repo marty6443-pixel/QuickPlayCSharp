@@ -109,6 +109,7 @@ namespace QuickPlayCSharp.UI
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
         private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
+        private bool _isUpdatingRightPanelPreview = false;
         private sealed class SelectionState
         {
             public string? RomPath { get; init; }
@@ -8437,593 +8438,772 @@ private void UpdatePlatformTreeView()
         {
             if (_customPlatforms == null) return;
 
-            // 🌟【模式切換】：如果目前是現代模式，則呼叫現代模式專屬的預覽更新邏輯
-            if (_isModernCardView)
+            _isUpdatingRightPanelPreview = true;
+
+            try
             {
-                UpdateModernCardPreview();
-                return;
-            }
 
-            // ---------------------------------------------------------
-            // 以下為原有的【傳統模式】完整處理邏輯
-            // ---------------------------------------------------------
-            string currentPlatformName = string.Empty;
-            CustomSeriesConfig? activeSeriesConfig = null;
-
-            // 1. 如果右側有選中遊戲，優先用遊戲的平台
-            if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
-            {
-                currentPlatformName = selectedRom.Platform;
-            }
-
-            // 2. 如果沒有選中遊戲，則從左側 TreeView 抓取
-            if (string.IsNullOrEmpty(currentPlatformName))
-            {
-                DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
-                TreeViewItem? targetItem = null;
-
-                List<TreeViewItem> parentChain = new List<TreeViewItem>();
-
-                while (curr != null)
+                // 🌟【模式切換】：如果目前是現代模式，則呼叫現代模式專屬的預覽更新邏輯
+                if (_isModernCardView)
                 {
-                    if (curr is TreeViewItem tvi)
-                    {
-                        if (targetItem == null) targetItem = tvi;
-                        parentChain.Add(tvi);
-                    }
-                    curr = VisualTreeHelper.GetParent(curr);
-                }
-
-                if (targetItem?.Tag != null)
-                {
-                    string tagStr = targetItem.Tag.ToString()!;
-
-                    if (tagStr == "MAIN_SERIES")
-                    {
-                        activeSeriesConfig = new CustomSeriesConfig
-                        {
-                            SeriesName = "經典系列",
-                            SeriesDescription = "歡迎來到經典系列總目錄。"
-                        };
-                    }
-                    else if (tagStr.StartsWith("SERIES_"))
-                    {
-                        string seriesName = tagStr.Replace("SERIES_", "");
-                        activeSeriesConfig = _customSeries.FirstOrDefault(s => s.SeriesName.Equals(seriesName, StringComparison.OrdinalIgnoreCase));
-                    }
-                    else
-                    {
-                        // 1. 排除大分類、我的最愛、全部遊戲等虛擬標籤
-                        bool isInvalidTag =
-                            tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
-                            tagStr.StartsWith("CAT_") ||
-                            tagStr == "ALL_GAMES" ||
-                            tagStr == "FAVORITES" ||
-                            tagStr == "SERIES";
-
-                        // 2. 🎯 核心條件：排除第三層
-                        bool isThirdLayer = (parentChain.Count == 3);
-
-                        if (!isInvalidTag && !isThirdLayer && tagStr.StartsWith("PLAT_"))
-                        {
-                            currentPlatformName = tagStr.Replace("PLAT_", "");
-                        }
-                    }
-                }
-            }
-
-            PlatformImageConfig? platImageCfg = null;
-
-            // 3. 確保這個平台名稱真的存在於實體平台清單中
-            bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
-                _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
-                                          string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
-
-            if (isRealPlatform && activeSeriesConfig == null)
-            {
-                platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
-                if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                {
-                    string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
-                    platImageCfg = LoadSinglePlatformConfig(cleanName);
-                }
-            }
-
-            if ((string.IsNullOrEmpty(currentPlatformName) || !isRealPlatform) && activeSeriesConfig == null)
-            {
-                platImageCfg = null;
-            }
-
-            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
-            bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
-
-            bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
-
-            if (showInfoPanel)
-            {
-                GameImageTabControl.Visibility = Visibility.Collapsed;
-                PlatformInfoPanel.Visibility = Visibility.Visible;
-
-                bool hasImage = false;
-                bool hasDesc = false;
-
-                // 情況 A：顯示系列圖文
-                if (activeSeriesConfig != null)
-                {
-                    GrpPlatformDesc.Header = "系列說明";
-
-                    if (!string.IsNullOrEmpty(activeSeriesConfig.SeriesImagePath) && File.Exists(activeSeriesConfig.SeriesImagePath))
-                    {
-                        try
-                        {
-                            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                            bitmap.BeginInit();
-                            bitmap.UriSource = new Uri(activeSeriesConfig.SeriesImagePath);
-                            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                            bitmap.EndInit();
-                            ImgPlatformLogo.Source = bitmap;
-                            hasImage = true;
-                        }
-                        catch { ImgPlatformLogo.Source = null; }
-                    }
-                    else
-                    {
-                        ImgPlatformLogo.Source = null;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(activeSeriesConfig.SeriesDescription))
-                    {
-                        TxtPlatformDescriptionView.Text = activeSeriesConfig.SeriesDescription;
-                        hasDesc = true;
-                    }
-                    else
-                    {
-                        TxtPlatformDescriptionView.Text = string.Empty;
-                    }
-                }
-                // 情況 B：顯示原本的平台圖文
-                else if (platImageCfg != null)
-                {
-                    GrpPlatformDesc.Header = "平台說明";
-
-                    if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
-                    {
-                        try
-                        {
-                            var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                            bitmap.BeginInit();
-                            bitmap.UriSource = new Uri(platImageCfg.PlatformImageRootPath);
-                            bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                            bitmap.EndInit();
-                            ImgPlatformLogo.Source = bitmap;
-                            hasImage = true;
-                        }
-                        catch { ImgPlatformLogo.Source = null; }
-                    }
-                    else
-                    {
-                        ImgPlatformLogo.Source = null;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(platImageCfg.PlatformDescription))
-                    {
-                        TxtPlatformDescriptionView.Text = platImageCfg.PlatformDescription;
-                        hasDesc = true;
-                    }
-                    else
-                    {
-                        TxtPlatformDescriptionView.Text = string.Empty;
-                    }
-                }
-
-                ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
-                GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
-            }
-            else
-            {
-                PlatformInfoPanel.Visibility = Visibility.Collapsed;
-                GameImageTabControl.Visibility = Visibility.Visible;
-
-                // 🌟【關鍵修復】：如果此時根本沒有選中遊戲，直接返回或清空面板
-                if (selectedGame == null)
-                {
-                    GameImageTabControl.Items.Clear();
+                    UpdateModernCardPreview();
                     return;
                 }
 
-                string selectedTabHeader = string.Empty;
+                // ---------------------------------------------------------
+                // 以下為原有的【傳統模式】完整處理邏輯
+                // ---------------------------------------------------------
+                string currentPlatformName = string.Empty;
+                CustomSeriesConfig? activeSeriesConfig = null;
 
-                // ⭐ 如果呼叫端明確指定圖片種類，就優先使用指定值。
-                //    例如 F5 從 last_selected_rom.txt 還原 Screenshot。
-                if (!string.IsNullOrWhiteSpace(imageTypeOverride))
+                // 1. 如果右側有選中遊戲，優先用遊戲的平台
+                if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
                 {
-                    selectedTabHeader = imageTypeOverride.Trim();
-                }
-                else if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab &&
-                         currentSelectedTab.Header != null)
-                {
-                    selectedTabHeader = currentSelectedTab.Header.ToString() ?? string.Empty;
+                    currentPlatformName = selectedRom.Platform;
                 }
 
-                GameImageTabControl.Items.Clear();
-
-                string romFileNameWithoutExt = string.Empty;
-
-                bool isArcadePlatform = !string.IsNullOrEmpty(currentPlatformName) &&
-                    (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                     currentPlatformName.Contains("Arcade"));
-
-                if (isArcadePlatform && !string.IsNullOrEmpty(selectedGame!.MameName))
+                // 2. 如果沒有選中遊戲，則從左側 TreeView 抓取
+                if (string.IsNullOrEmpty(currentPlatformName))
                 {
-                    romFileNameWithoutExt = selectedGame!.MameName;
+                    DependencyObject? curr = PlatformTreeView.SelectedItem as DependencyObject;
+                    TreeViewItem? targetItem = null;
+
+                    List<TreeViewItem> parentChain = new List<TreeViewItem>();
+
+                    while (curr != null)
+                    {
+                        if (curr is TreeViewItem tvi)
+                        {
+                            if (targetItem == null) targetItem = tvi;
+                            parentChain.Add(tvi);
+                        }
+                        curr = VisualTreeHelper.GetParent(curr);
+                    }
+
+                    if (targetItem?.Tag != null)
+                    {
+                        string tagStr = targetItem.Tag.ToString()!;
+
+                        if (tagStr == "MAIN_SERIES")
+                        {
+                            activeSeriesConfig = new CustomSeriesConfig
+                            {
+                                SeriesName = "經典系列",
+                                SeriesDescription = "歡迎來到經典系列總目錄。"
+                            };
+                        }
+                        else if (tagStr.StartsWith("SERIES_"))
+                        {
+                            string seriesName = tagStr.Replace("SERIES_", "");
+                            activeSeriesConfig = _customSeries.FirstOrDefault(s => s.SeriesName.Equals(seriesName, StringComparison.OrdinalIgnoreCase));
+                        }
+                        else
+                        {
+                            // 1. 排除大分類、我的最愛、全部遊戲等虛擬標籤
+                            bool isInvalidTag =
+                                tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
+                                tagStr.StartsWith("CAT_") ||
+                                tagStr == "ALL_GAMES" ||
+                                tagStr == "FAVORITES" ||
+                                tagStr == "SERIES";
+
+                            // 2. 🎯 核心條件：排除第三層
+                            bool isThirdLayer = (parentChain.Count == 3);
+
+                            if (!isInvalidTag && !isThirdLayer && tagStr.StartsWith("PLAT_"))
+                            {
+                                currentPlatformName = tagStr.Replace("PLAT_", "");
+                            }
+                        }
+                    }
+                }
+
+                PlatformImageConfig? platImageCfg = null;
+
+                // 3. 確保這個平台名稱真的存在於實體平台清單中
+                bool isRealPlatform = !string.IsNullOrEmpty(currentPlatformName) &&
+                    _customPlatforms.Any(p => string.Equals(p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase) ||
+                                              string.Equals(p.PlatformName, currentPlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase));
+
+                if (isRealPlatform && activeSeriesConfig == null)
+                {
+                    platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+                    if (platImageCfg == null && currentPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string cleanName = currentPlatformName.Substring(0, currentPlatformName.Length - 3);
+                        platImageCfg = LoadSinglePlatformConfig(cleanName);
+                    }
+                }
+
+                if ((string.IsNullOrEmpty(currentPlatformName) || !isRealPlatform) && activeSeriesConfig == null)
+                {
+                    platImageCfg = null;
+                }
+
+                GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+                bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
+
+                bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
+
+                if (showInfoPanel)
+                {
+                    GameImageTabControl.Visibility = Visibility.Collapsed;
+                    PlatformInfoPanel.Visibility = Visibility.Visible;
+
+                    bool hasImage = false;
+                    bool hasDesc = false;
+
+                    // 情況 A：顯示系列圖文
+                    if (activeSeriesConfig != null)
+                    {
+                        GrpPlatformDesc.Header = "系列說明";
+
+                        if (!string.IsNullOrEmpty(activeSeriesConfig.SeriesImagePath) && File.Exists(activeSeriesConfig.SeriesImagePath))
+                        {
+                            try
+                            {
+                                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.UriSource = new Uri(activeSeriesConfig.SeriesImagePath);
+                                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                bitmap.EndInit();
+                                ImgPlatformLogo.Source = bitmap;
+                                hasImage = true;
+                            }
+                            catch { ImgPlatformLogo.Source = null; }
+                        }
+                        else
+                        {
+                            ImgPlatformLogo.Source = null;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(activeSeriesConfig.SeriesDescription))
+                        {
+                            TxtPlatformDescriptionView.Text = activeSeriesConfig.SeriesDescription;
+                            hasDesc = true;
+                        }
+                        else
+                        {
+                            TxtPlatformDescriptionView.Text = string.Empty;
+                        }
+                    }
+                    // 情況 B：顯示原本的平台圖文
+                    else if (platImageCfg != null)
+                    {
+                        GrpPlatformDesc.Header = "平台說明";
+
+                        if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
+                        {
+                            try
+                            {
+                                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.UriSource = new Uri(platImageCfg.PlatformImageRootPath);
+                                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                bitmap.EndInit();
+                                ImgPlatformLogo.Source = bitmap;
+                                hasImage = true;
+                            }
+                            catch { ImgPlatformLogo.Source = null; }
+                        }
+                        else
+                        {
+                            ImgPlatformLogo.Source = null;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(platImageCfg.PlatformDescription))
+                        {
+                            TxtPlatformDescriptionView.Text = platImageCfg.PlatformDescription;
+                            hasDesc = true;
+                        }
+                        else
+                        {
+                            TxtPlatformDescriptionView.Text = string.Empty;
+                        }
+                    }
+
+                    ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
+                    GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
                 }
                 else
                 {
-                    romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame!.RomFileName)
-                        ? selectedGame!.RomFileName
-                        : Path.GetFileNameWithoutExtension(selectedGame!.RomPath);
-                }
+                    PlatformInfoPanel.Visibility = Visibility.Collapsed;
+                    GameImageTabControl.Visibility = Visibility.Visible;
 
-                // 1. 先載入圖片分頁
-                if (platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
-                {
-                    string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
-
-                    foreach (var imgType in platImageCfg.ImageTypes)
+                    // 🌟【關鍵修復】：如果此時根本沒有選中遊戲，直接返回或清空面板
+                    if (selectedGame == null)
                     {
-                        byte[]? imageBytes = null;
+                        GameImageTabControl.Items.Clear();
+                        return;
+                    }
 
-                        if (platImageCfg.TypeDetails != null)
+                    string selectedTabHeader = string.Empty;
+
+                    // ⭐ 如果呼叫端明確指定圖片種類，就優先使用指定值。
+                    //    例如 F5 從 last_selected_rom.txt 還原 Screenshot。
+                    if (!string.IsNullOrWhiteSpace(imageTypeOverride))
+                    {
+                        selectedTabHeader = imageTypeOverride.Trim();
+                    }
+                    else if (GameImageTabControl.SelectedItem is TabItem currentSelectedTab &&
+                             currentSelectedTab.Header != null)
+                    {
+                        selectedTabHeader = currentSelectedTab.Header.ToString() ?? string.Empty;
+                    }
+
+                    GameImageTabControl.Items.Clear();
+
+                    string romFileNameWithoutExt = string.Empty;
+
+                    bool isArcadePlatform = !string.IsNullOrEmpty(currentPlatformName) &&
+                        (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                         currentPlatformName.Contains("Arcade"));
+
+                    if (isArcadePlatform && !string.IsNullOrEmpty(selectedGame!.MameName))
+                    {
+                        romFileNameWithoutExt = selectedGame!.MameName;
+                    }
+                    else
+                    {
+                        romFileNameWithoutExt = !string.IsNullOrEmpty(selectedGame!.RomFileName)
+                            ? selectedGame!.RomFileName
+                            : Path.GetFileNameWithoutExtension(selectedGame!.RomPath);
+                    }
+
+                    // 1. 先載入圖片分頁
+                    if (platImageCfg != null && platImageCfg.ImageTypes != null && platImageCfg.ImageTypes.Count > 0)
+                    {
+                        string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
+
+                        foreach (var imgType in platImageCfg.ImageTypes)
                         {
-                            var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
-                                kv.Key.Trim().Equals(imgType.Trim(), StringComparison.OrdinalIgnoreCase));
+                            byte[]? imageBytes = null;
 
-                            if (!string.IsNullOrEmpty(matchedPair.Key))
+                            if (platImageCfg.TypeDetails != null)
                             {
-                                var detail = matchedPair.Value;
+                                var matchedPair = platImageCfg.TypeDetails.FirstOrDefault(kv =>
+                                    kv.Key.Trim().Equals(imgType.Trim(), StringComparison.OrdinalIgnoreCase));
 
-                                string targetFolder = string.Empty;
-                                var propFolder = detail.GetType().GetProperty("FolderPath");
-                                if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
-
-                                if (string.IsNullOrEmpty(targetFolder))
+                                if (!string.IsNullOrEmpty(matchedPair.Key))
                                 {
-                                    var propZip = detail.GetType().GetProperty("ZipPath");
-                                    if (propZip != null) targetFolder = propZip.GetValue(detail)?.ToString() ?? string.Empty;
-                                }
-                                if (string.IsNullOrEmpty(targetFolder))
-                                {
-                                    var propPath = detail.GetType().GetProperty("Path");
-                                    if (propPath != null) targetFolder = propPath.GetValue(detail)?.ToString() ?? string.Empty;
-                                }
-                                string targetDir = targetFolder;
+                                    var detail = matchedPair.Value;
 
-                                if (!string.IsNullOrEmpty(targetDir))
-                                {
-                                    string zipFilePath = targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                                        ? targetDir
-                                        : targetDir + ".zip";
+                                    string targetFolder = string.Empty;
+                                    var propFolder = detail.GetType().GetProperty("FolderPath");
+                                    if (propFolder != null) targetFolder = propFolder.GetValue(detail)?.ToString() ?? string.Empty;
 
-                                    if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                                    if (string.IsNullOrEmpty(targetFolder))
                                     {
-                                        try
-                                        {
-                                            using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
-                                            {
-                                                foreach (var ext in priorityExtensions)
-                                                {
-                                                    string targetEntryName = romFileNameWithoutExt + ext;
-                                                    var entry = archive.Entries.FirstOrDefault(e =>
-                                                        e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
-                                                        e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+                                        var propZip = detail.GetType().GetProperty("ZipPath");
+                                        if (propZip != null) targetFolder = propZip.GetValue(detail)?.ToString() ?? string.Empty;
+                                    }
+                                    if (string.IsNullOrEmpty(targetFolder))
+                                    {
+                                        var propPath = detail.GetType().GetProperty("Path");
+                                        if (propPath != null) targetFolder = propPath.GetValue(detail)?.ToString() ?? string.Empty;
+                                    }
+                                    string targetDir = targetFolder;
 
-                                                    if (entry != null)
+                                    if (!string.IsNullOrEmpty(targetDir))
+                                    {
+                                        string zipFilePath = targetDir.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                                            ? targetDir
+                                            : targetDir + ".zip";
+
+                                        if (File.Exists(zipFilePath) && zipFilePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            try
+                                            {
+                                                using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
+                                                {
+                                                    foreach (var ext in priorityExtensions)
                                                     {
-                                                        using (var stream = entry.Open())
-                                                        using (var ms = new MemoryStream())
+                                                        string targetEntryName = romFileNameWithoutExt + ext;
+                                                        var entry = archive.Entries.FirstOrDefault(e =>
+                                                            e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
+                                                            e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+
+                                                        if (entry != null)
                                                         {
-                                                            stream.CopyTo(ms);
-                                                            imageBytes = ms.ToArray();
+                                                            using (var stream = entry.Open())
+                                                            using (var ms = new MemoryStream())
+                                                            {
+                                                                stream.CopyTo(ms);
+                                                                imageBytes = ms.ToArray();
+                                                            }
+                                                            break;
                                                         }
+                                                    }
+                                                }
+                                            }
+                                            catch { }
+                                        }
+                                        else if (Directory.Exists(targetDir))
+                                        {
+                                            foreach (var ext in priorityExtensions)
+                                            {
+                                                string candidatePath = Path.Combine(targetDir, romFileNameWithoutExt + ext);
+                                                if (File.Exists(candidatePath))
+                                                {
+                                                    try
+                                                    {
+                                                        imageBytes = File.ReadAllBytes(candidatePath);
                                                         break;
+                                                    }
+                                                    catch (Exception ex)
+                                                    {
+                                                        System.Diagnostics.Debug.WriteLine($"❌ 讀取實體檔案失敗 [{candidatePath}]: {ex.Message}");
                                                     }
                                                 }
                                             }
                                         }
-                                        catch { }
                                     }
-                                    else if (Directory.Exists(targetDir))
+                                }
+                            }
+
+                            var tabItem = new TabItem { Header = imgType };
+
+                            var imgBox = new System.Windows.Controls.Image
+                            {
+                                Stretch = System.Windows.Media.Stretch.Uniform,
+                                Margin = new Thickness(5),
+
+                                // ⭐ 記住這張圖片所代表的圖片種類
+                                // 例如：Title / Screenshot / Marquee ...
+                                Tag = imgType
+                            };
+
+
+                            // =========================================================
+                            // ⭐ 傳統模式右側圖片右鍵選單
+                            //
+                            // 每一張圖片都有自己的圖片種類 Tag。
+                            // 因此右鍵哪一張圖片，就操作哪一張圖片。
+                            // =========================================================
+                            var imageContextMenu = new ContextMenu();
+
+                            var editImageItem = new MenuItem
+                            {
+                                Header = "🖼️ 圖檔編輯"
+                            };
+
+                            editImageItem.Click += TraditionalImageMenuEdit_Click;
+
+
+                            var openImageFolderItem = new MenuItem
+                            {
+                                Header = "📁 開啟圖片資料夾"
+                            };
+
+                            openImageFolderItem.Click += TraditionalImageMenuOpenFolder_Click;
+
+
+                            imageContextMenu.Items.Add(editImageItem);
+                            imageContextMenu.Items.Add(openImageFolderItem);
+
+                            imgBox.ContextMenu = imageContextMenu;
+
+                            Dispatcher.Invoke(() =>
+                            {
+                                try
+                                {
+                                    if (imageBytes != null && imageBytes.Length > 0)
                                     {
-                                        foreach (var ext in priorityExtensions)
+                                        using (var ms = new MemoryStream(imageBytes))
+                                        using (var drawingBmp = new System.Drawing.Bitmap(ms))
                                         {
-                                            string candidatePath = Path.Combine(targetDir, romFileNameWithoutExt + ext);
-                                            if (File.Exists(candidatePath))
+                                            var hBitmap = drawingBmp.GetHbitmap();
+                                            try
                                             {
-                                                try
-                                                {
-                                                    imageBytes = File.ReadAllBytes(candidatePath);
-                                                    break;
-                                                }
-                                                catch (Exception ex)
-                                                {
-                                                    System.Diagnostics.Debug.WriteLine($"❌ 讀取實體檔案失敗 [{candidatePath}]: {ex.Message}");
-                                                }
+                                                var wpfBitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                                                    hBitmap,
+                                                    IntPtr.Zero,
+                                                    System.Windows.Int32Rect.Empty,
+                                                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+
+                                                wpfBitmap.Freeze();
+                                                imgBox.Source = wpfBitmap;
+                                            }
+                                            finally
+                                            {
+                                                DeleteObject(hBitmap);
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        var tabItem = new TabItem { Header = imgType };
-
-                        var imgBox = new System.Windows.Controls.Image
-                        {
-                            Stretch = System.Windows.Media.Stretch.Uniform,
-                            Margin = new Thickness(5),
-
-                            // ⭐ 記住這張圖片所代表的圖片種類
-                            // 例如：Title / Screenshot / Marquee ...
-                            Tag = imgType
-                        };
-
-
-                        // =========================================================
-                        // ⭐ 傳統模式右側圖片右鍵選單
-                        //
-                        // 每一張圖片都有自己的圖片種類 Tag。
-                        // 因此右鍵哪一張圖片，就操作哪一張圖片。
-                        // =========================================================
-                        var imageContextMenu = new ContextMenu();
-
-                        var editImageItem = new MenuItem
-                        {
-                            Header = "🖼️ 圖檔編輯"
-                        };
-
-                        editImageItem.Click += TraditionalImageMenuEdit_Click;
-
-
-                        var openImageFolderItem = new MenuItem
-                        {
-                            Header = "📁 開啟圖片資料夾"
-                        };
-
-                        openImageFolderItem.Click += TraditionalImageMenuOpenFolder_Click;
-
-
-                        imageContextMenu.Items.Add(editImageItem);
-                        imageContextMenu.Items.Add(openImageFolderItem);
-
-                        imgBox.ContextMenu = imageContextMenu;
-
-                        Dispatcher.Invoke(() =>
-                        {
-                            try
-                            {
-                                if (imageBytes != null && imageBytes.Length > 0)
-                                {
-                                    using (var ms = new MemoryStream(imageBytes))
-                                    using (var drawingBmp = new System.Drawing.Bitmap(ms))
+                                    else
                                     {
-                                        var hBitmap = drawingBmp.GetHbitmap();
-                                        try
-                                        {
-                                            var wpfBitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                                                hBitmap,
-                                                IntPtr.Zero,
-                                                System.Windows.Int32Rect.Empty,
-                                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-
-                                            wpfBitmap.Freeze();
-                                            imgBox.Source = wpfBitmap;
-                                        }
-                                        finally
-                                        {
-                                            DeleteObject(hBitmap);
-                                        }
+                                        var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                        fallbackBitmap.BeginInit();
+                                        fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                        fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                        fallbackBitmap.EndInit();
+                                        fallbackBitmap.Freeze();
+                                        imgBox.Source = fallbackBitmap;
                                     }
                                 }
-                                else
+                                catch (Exception ex)
                                 {
-                                    var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
-                                    fallbackBitmap.BeginInit();
-                                    fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
-                                    fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                                    fallbackBitmap.EndInit();
-                                    fallbackBitmap.Freeze();
-                                    imgBox.Source = fallbackBitmap;
+                                    System.Diagnostics.Debug.WriteLine($"❌ 圖片解碼失敗 [{romFileNameWithoutExt}]: {ex.Message}");
+
+                                    try
+                                    {
+                                        var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                        fallbackBitmap.BeginInit();
+                                        fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                                        fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                        fallbackBitmap.EndInit();
+                                        fallbackBitmap.Freeze();
+                                        imgBox.Source = fallbackBitmap;
+                                    }
+                                    catch { }
                                 }
-                            }
-                            catch (Exception ex)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"❌ 圖片解碼失敗 [{romFileNameWithoutExt}]: {ex.Message}");
+                            });
 
-                                try
-                                {
-                                    var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
-                                    fallbackBitmap.BeginInit();
-                                    fallbackBitmap.UriSource = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
-                                    fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                                    fallbackBitmap.EndInit();
-                                    fallbackBitmap.Freeze();
-                                    imgBox.Source = fallbackBitmap;
-                                }
-                                catch { }
-                            }
-                        });
-
-                        tabItem.Content = imgBox;
-                        GameImageTabControl.Items.Add(tabItem);
-                    }
-                    // =========================================================
-                    // ⭐⭐⭐ Traditional 模式：重新建立 Tab 後恢復原本選擇
-                    // =========================================================
-
-                    if (!string.IsNullOrWhiteSpace(selectedTabHeader) &&
-                        GameImageTabControl.Items.Count > 0)
-                    {
-                        var targetTab =
-                            GameImageTabControl.Items
-                                .Cast<TabItem>()
-                                .FirstOrDefault(t =>
-                                    string.Equals(
-                                        t.Header?.ToString()?.Trim(),
-                                        selectedTabHeader.Trim(),
-                                        StringComparison.OrdinalIgnoreCase));
-
-                        if (targetTab != null)
-                        {
-                            GameImageTabControl.SelectedItem = targetTab;
+                            tabItem.Content = imgBox;
+                            GameImageTabControl.Items.Add(tabItem);
                         }
-                        else
+                        // =========================================================
+                        // ⭐⭐⭐ Traditional 模式：重新建立 Tab 後恢復原本選擇
+                        // =========================================================
+
+                        if (!string.IsNullOrWhiteSpace(selectedTabHeader) &&
+                            GameImageTabControl.Items.Count > 0)
                         {
-                            // 原本圖片種類已經不存在時，
-                            // 才退回 Title
-                            var titleTab =
+                            var targetTab =
                                 GameImageTabControl.Items
                                     .Cast<TabItem>()
                                     .FirstOrDefault(t =>
                                         string.Equals(
                                             t.Header?.ToString()?.Trim(),
-                                            "Title",
+                                            selectedTabHeader.Trim(),
                                             StringComparison.OrdinalIgnoreCase));
 
-                            if (titleTab != null)
+                            if (targetTab != null)
                             {
-                                GameImageTabControl.SelectedItem = titleTab;
+                                GameImageTabControl.SelectedItem = targetTab;
+                            }
+                            else
+                            {
+                                // 原本圖片種類已經不存在時，
+                                // 才退回 Title
+                                var titleTab =
+                                    GameImageTabControl.Items
+                                        .Cast<TabItem>()
+                                        .FirstOrDefault(t =>
+                                            string.Equals(
+                                                t.Header?.ToString()?.Trim(),
+                                                "Title",
+                                                StringComparison.OrdinalIgnoreCase));
+
+                                if (titleTab != null)
+                                {
+                                    GameImageTabControl.SelectedItem = titleTab;
+                                }
                             }
                         }
                     }
-                }
 
-                // 2. 🎯 MAME / History 結構化快取
-                var mameConfig = LoadMameTextConfig();
+                    // 2. 🎯 MAME / History 結構化快取
+                    var mameConfig = LoadMameTextConfig();
 
-                string datsDir =
-                    Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory,
-                        "dats");
+                    string datsDir =
+                        Path.Combine(
+                            AppDomain.CurrentDomain.BaseDirectory,
+                            "dats");
 
-                string mameInfoPath =
-                    (!string.IsNullOrEmpty(mameConfig.MameInfoPath) &&
-                     File.Exists(mameConfig.MameInfoPath))
-                        ? mameConfig.MameInfoPath
-                        : Path.Combine(datsDir, "mameinfo.dat");
+                    string mameInfoPath =
+                        (!string.IsNullOrEmpty(mameConfig.MameInfoPath) &&
+                         File.Exists(mameConfig.MameInfoPath))
+                            ? mameConfig.MameInfoPath
+                            : Path.Combine(datsDir, "mameinfo.dat");
 
-                string historyPath =
-                    (!string.IsNullOrEmpty(mameConfig.HistoryPath) &&
-                     File.Exists(mameConfig.HistoryPath))
-                        ? mameConfig.HistoryPath
-                        : Path.Combine(datsDir, "history.dat");
+                    string historyPath =
+                        (!string.IsNullOrEmpty(mameConfig.HistoryPath) &&
+                         File.Exists(mameConfig.HistoryPath))
+                            ? mameConfig.HistoryPath
+                            : Path.Combine(datsDir, "history.dat");
 
-                string commandPath =
-                    (!string.IsNullOrEmpty(mameConfig.CommandPath) &&
-                     File.Exists(mameConfig.CommandPath))
-                        ? mameConfig.CommandPath
-                        : Path.Combine(datsDir, "command.dat");
+                    string commandPath =
+                        (!string.IsNullOrEmpty(mameConfig.CommandPath) &&
+                         File.Exists(mameConfig.CommandPath))
+                            ? mameConfig.CommandPath
+                            : Path.Combine(datsDir, "command.dat");
 
-                if (_datStructuredCache == null)
-                {
-                    _datStructuredCache =
-                        new Dictionary<string, Dictionary<string, string>>(
-                            StringComparer.OrdinalIgnoreCase);
-                }
-
-
-                // ============================================================
-                // 原本的 DAT Parser
-                // history.dat / mameinfo.dat / command.dat 都繼續使用
-                // ============================================================
-
-                string GetRawDatContent(
-                    string datPath,
-                    string gameKey)
-                {
-                    if (string.IsNullOrEmpty(datPath) ||
-                        !File.Exists(datPath) ||
-                        string.IsNullOrEmpty(gameKey))
+                    if (_datStructuredCache == null)
                     {
+                        _datStructuredCache =
+                            new Dictionary<string, Dictionary<string, string>>(
+                                StringComparer.OrdinalIgnoreCase);
+                    }
+
+
+                    // ============================================================
+                    // 原本的 DAT Parser
+                    // history.dat / mameinfo.dat / command.dat 都繼續使用
+                    // ============================================================
+
+                    string GetRawDatContent(
+                        string datPath,
+                        string gameKey)
+                    {
+                        if (string.IsNullOrEmpty(datPath) ||
+                            !File.Exists(datPath) ||
+                            string.IsNullOrEmpty(gameKey))
+                        {
+                            return string.Empty;
+                        }
+
+                        if (!_datStructuredCache!.ContainsKey(datPath))
+                        {
+                            var dict =
+                                new Dictionary<string, string>(
+                                    StringComparer.OrdinalIgnoreCase);
+
+                            try
+                            {
+                                var lines = File.ReadAllLines(datPath);
+
+                                var currentKeys =
+                                    new List<string>();
+
+                                var sb =
+                                    new System.Text.StringBuilder();
+
+                                foreach (var line in lines)
+                                {
+                                    if (line.StartsWith(
+                                            "$info=",
+                                            StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        if (currentKeys.Count > 0 &&
+                                            sb.Length > 0)
+                                        {
+                                            string sectionContent =
+                                                sb.ToString().Trim();
+
+                                            foreach (var k in currentKeys)
+                                            {
+                                                dict[k] = sectionContent;
+                                            }
+
+                                            sb.Clear();
+                                        }
+
+                                        currentKeys.Clear();
+
+                                        string rawLine =
+                                            line.Substring(6).Trim();
+
+                                        var parts =
+                                            rawLine.Split(',');
+
+                                        foreach (var p in parts)
+                                        {
+                                            string trimmedKey =
+                                                p.Trim();
+
+                                            if (!string.IsNullOrEmpty(trimmedKey))
+                                            {
+                                                currentKeys.Add(trimmedKey);
+                                            }
+                                        }
+                                    }
+                                    else if (line.Equals(
+                                                 "$end",
+                                                 StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        if (currentKeys.Count > 0 &&
+                                            sb.Length > 0)
+                                        {
+                                            string sectionContent =
+                                                sb.ToString().Trim();
+
+                                            foreach (var k in currentKeys)
+                                            {
+                                                dict[k] = sectionContent;
+                                            }
+
+                                            sb.Clear();
+                                        }
+
+                                        currentKeys.Clear();
+                                    }
+                                    else
+                                    {
+                                        if (currentKeys.Count > 0 &&
+                                            !line.StartsWith("$"))
+                                        {
+                                            sb.AppendLine(line);
+                                        }
+                                    }
+                                }
+
+                                // 防止最後一個 section 沒有 $end
+                                if (currentKeys.Count > 0 &&
+                                    sb.Length > 0)
+                                {
+                                    string sectionContent =
+                                        sb.ToString().Trim();
+
+                                    foreach (var k in currentKeys)
+                                    {
+                                        dict[k] = sectionContent;
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine(
+                                    $"❌ DAT 解析失敗 [{datPath}]: {ex.Message}");
+                            }
+
+                            _datStructuredCache[datPath] = dict;
+                        }
+
+                        if (_datStructuredCache[datPath]
+                            .TryGetValue(
+                                gameKey,
+                                out string? content))
+                        {
+                            return content;
+                        }
+
                         return string.Empty;
                     }
 
-                    if (!_datStructuredCache!.ContainsKey(datPath))
+
+                    // ============================================================
+                    // 原本的 Softlist DAT Parser
+                    // ============================================================
+
+                    string GetRawSoftlistDatContent(
+                        string datPath,
+                        string gameKey,
+                        string? softlistPlatform)
                     {
-                        var dict =
-                            new Dictionary<string, string>(
-                                StringComparer.OrdinalIgnoreCase);
-
-                        try
+                        if (string.IsNullOrEmpty(datPath) ||
+                            !File.Exists(datPath) ||
+                            string.IsNullOrEmpty(gameKey))
                         {
-                            var lines = File.ReadAllLines(datPath);
+                            return string.Empty;
+                        }
 
-                            var currentKeys =
-                                new List<string>();
+                        string softlistCacheKey =
+                            datPath + "|softlist";
 
-                            var sb =
-                                new System.Text.StringBuilder();
+                        if (!_datStructuredCache!.ContainsKey(
+                                softlistCacheKey))
+                        {
+                            var dict =
+                                new Dictionary<string, string>(
+                                    StringComparer.OrdinalIgnoreCase);
 
-                            foreach (var line in lines)
+                            try
                             {
-                                if (line.StartsWith(
-                                        "$info=",
-                                        StringComparison.OrdinalIgnoreCase))
+                                var lines =
+                                    File.ReadAllLines(datPath);
+
+                                string? currentSoftlist = null;
+
+                                var currentKeys =
+                                    new List<string>();
+
+                                var sb =
+                                    new System.Text.StringBuilder();
+
+                                foreach (var line in lines)
                                 {
-                                    if (currentKeys.Count > 0 &&
-                                        sb.Length > 0)
+                                    if (line.StartsWith(
+                                            "$softlist=",
+                                            StringComparison.OrdinalIgnoreCase))
                                     {
-                                        string sectionContent =
-                                            sb.ToString().Trim();
+                                        currentSoftlist =
+                                            line.Substring(10).Trim();
 
-                                        foreach (var k in currentKeys)
-                                        {
-                                            dict[k] = sectionContent;
-                                        }
-
+                                        currentKeys.Clear();
                                         sb.Clear();
+
+                                        continue;
                                     }
 
-                                    currentKeys.Clear();
-
-                                    string rawLine =
-                                        line.Substring(6).Trim();
-
-                                    var parts =
-                                        rawLine.Split(',');
-
-                                    foreach (var p in parts)
+                                    if (line.StartsWith(
+                                            "$info=",
+                                            StringComparison.OrdinalIgnoreCase))
                                     {
-                                        string trimmedKey =
-                                            p.Trim();
-
-                                        if (!string.IsNullOrEmpty(trimmedKey))
+                                        if (currentKeys.Count > 0 &&
+                                            sb.Length > 0 &&
+                                            !string.IsNullOrEmpty(
+                                                currentSoftlist))
                                         {
-                                            currentKeys.Add(trimmedKey);
+                                            string sectionContent =
+                                                sb.ToString().Trim();
+
+                                            foreach (var k in currentKeys)
+                                            {
+                                                string cacheKey =
+                                                    $"{currentSoftlist}_{k}"
+                                                    .ToLowerInvariant();
+
+                                                dict[cacheKey] =
+                                                    sectionContent;
+                                            }
+
+                                            sb.Clear();
                                         }
+
+                                        currentKeys.Clear();
+
+                                        string rawLine =
+                                            line.Substring(6).Trim();
+
+                                        var parts =
+                                            rawLine.Split(',');
+
+                                        foreach (var p in parts)
+                                        {
+                                            string trimmedKey =
+                                                p.Trim();
+
+                                            if (!string.IsNullOrEmpty(
+                                                    trimmedKey))
+                                            {
+                                                currentKeys.Add(
+                                                    trimmedKey);
+                                            }
+                                        }
+
+                                        continue;
                                     }
-                                }
-                                else if (line.Equals(
-                                             "$end",
-                                             StringComparison.OrdinalIgnoreCase))
-                                {
-                                    if (currentKeys.Count > 0 &&
-                                        sb.Length > 0)
-                                    {
-                                        string sectionContent =
-                                            sb.ToString().Trim();
 
-                                        foreach (var k in currentKeys)
+                                    if (line.Equals(
+                                            "$end",
+                                            StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        if (currentKeys.Count > 0 &&
+                                            sb.Length > 0 &&
+                                            !string.IsNullOrEmpty(
+                                                currentSoftlist))
                                         {
-                                            dict[k] = sectionContent;
+                                            string sectionContent =
+                                                sb.ToString().Trim();
+
+                                            foreach (var k in currentKeys)
+                                            {
+                                                string cacheKey =
+                                                    $"{currentSoftlist}_{k}"
+                                                    .ToLowerInvariant();
+
+                                                dict[cacheKey] =
+                                                    sectionContent;
+                                            }
                                         }
 
+                                        currentKeys.Clear();
                                         sb.Clear();
+
+                                        continue;
                                     }
 
-                                    currentKeys.Clear();
-                                }
-                                else
-                                {
                                     if (currentKeys.Count > 0 &&
                                         !line.StartsWith("$"))
                                     {
@@ -9031,795 +9211,626 @@ private void UpdatePlatformTreeView()
                                     }
                                 }
                             }
-
-                            // 防止最後一個 section 沒有 $end
-                            if (currentKeys.Count > 0 &&
-                                sb.Length > 0)
+                            catch (Exception ex)
                             {
-                                string sectionContent =
-                                    sb.ToString().Trim();
+                                System.Diagnostics.Debug.WriteLine(
+                                    $"❌ Softlist DAT 解析失敗 [{datPath}]: {ex.Message}");
+                            }
 
-                                foreach (var k in currentKeys)
-                                {
-                                    dict[k] = sectionContent;
-                                }
+                            _datStructuredCache[
+                                softlistCacheKey] = dict;
+                        }
+
+                        if (!string.IsNullOrEmpty(
+                                softlistPlatform))
+                        {
+                            string targetKey =
+                                $"{softlistPlatform}_{gameKey}"
+                                .ToLowerInvariant();
+
+                            if (_datStructuredCache[
+                                    softlistCacheKey]
+                                .TryGetValue(
+                                    targetKey,
+                                    out string? matchedContent))
+                            {
+                                return matchedContent;
                             }
                         }
-                        catch (Exception ex)
+
+                        foreach (var kvp in
+                                 _datStructuredCache[
+                                     softlistCacheKey])
                         {
-                            System.Diagnostics.Debug.WriteLine(
-                                $"❌ DAT 解析失敗 [{datPath}]: {ex.Message}");
+                            if (kvp.Key.EndsWith(
+                                    "_" + gameKey.ToLowerInvariant()))
+                            {
+                                return kvp.Value;
+                            }
                         }
 
-                        _datStructuredCache[datPath] = dict;
-                    }
-
-                    if (_datStructuredCache[datPath]
-                        .TryGetValue(
-                            gameKey,
-                            out string? content))
-                    {
-                        return content;
-                    }
-
-                    return string.Empty;
-                }
-
-
-                // ============================================================
-                // 原本的 Softlist DAT Parser
-                // ============================================================
-
-                string GetRawSoftlistDatContent(
-                    string datPath,
-                    string gameKey,
-                    string? softlistPlatform)
-                {
-                    if (string.IsNullOrEmpty(datPath) ||
-                        !File.Exists(datPath) ||
-                        string.IsNullOrEmpty(gameKey))
-                    {
                         return string.Empty;
                     }
 
-                    string softlistCacheKey =
-                        datPath + "|softlist";
 
-                    if (!_datStructuredCache!.ContainsKey(
-                            softlistCacheKey))
+                    // ============================================================
+                    // ⭐ 新增：History.xml Parser
+                    //
+                    // 一次讀完整個 XML，建立兩個 Dictionary：
+                    //
+                    //   systems:
+                    //       pacman → history
+                    //
+                    //   software:
+                    //       nes|mario → history
+                    //
+                    // 注意：不使用 game="yes/no" 作為過濾條件。
+                    // 因為你提供的實際 history.xml 有些 item 沒有 game 屬性。
+                    // ============================================================
+
+                    void EnsureHistoryXmlCache(
+                        string xmlPath)
                     {
-                        var dict =
+                        if (string.IsNullOrWhiteSpace(xmlPath) ||
+                            !File.Exists(xmlPath))
+                        {
+                            return;
+                        }
+
+                        string systemsCacheKey =
+                            xmlPath + "|history_xml_systems";
+
+                        string softwareCacheKey =
+                            xmlPath + "|history_xml_software";
+
+                        // 已經解析過
+                        if (_datStructuredCache!.ContainsKey(
+                                systemsCacheKey) &&
+                            _datStructuredCache.ContainsKey(
+                                softwareCacheKey))
+                        {
+                            return;
+                        }
+
+                        var systemsDict =
+                            new Dictionary<string, string>(
+                                StringComparer.OrdinalIgnoreCase);
+
+                        var softwareDict =
                             new Dictionary<string, string>(
                                 StringComparer.OrdinalIgnoreCase);
 
                         try
                         {
-                            var lines =
-                                File.ReadAllLines(datPath);
+                            Debug.WriteLine(
+                                $"[History XML] 開始建立快取：{xmlPath}");
 
-                            string? currentSoftlist = null;
+                            var settings =
+                                new System.Xml.XmlReaderSettings
+                                {
+                                    IgnoreComments = true,
+                                    IgnoreWhitespace = false
+                                };
 
-                            var currentKeys =
-                                new List<string>();
+                            using var reader =
+                                System.Xml.XmlReader.Create(
+                                    xmlPath,
+                                    settings);
 
-                            var sb =
-                                new System.Text.StringBuilder();
+                            int entryCount = 0;
+                            int systemCount = 0;
+                            int softwareCount = 0;
 
-                            foreach (var line in lines)
+                            while (reader.Read())
                             {
-                                if (line.StartsWith(
-                                        "$softlist=",
-                                        StringComparison.OrdinalIgnoreCase))
+                                if (reader.NodeType !=
+                                    System.Xml.XmlNodeType.Element)
                                 {
-                                    currentSoftlist =
-                                        line.Substring(10).Trim();
-
-                                    currentKeys.Clear();
-                                    sb.Clear();
-
                                     continue;
                                 }
 
-                                if (line.StartsWith(
-                                        "$info=",
+                                if (!reader.Name.Equals(
+                                        "entry",
                                         StringComparison.OrdinalIgnoreCase))
                                 {
-                                    if (currentKeys.Count > 0 &&
-                                        sb.Length > 0 &&
-                                        !string.IsNullOrEmpty(
-                                            currentSoftlist))
-                                    {
-                                        string sectionContent =
-                                            sb.ToString().Trim();
-
-                                        foreach (var k in currentKeys)
-                                        {
-                                            string cacheKey =
-                                                $"{currentSoftlist}_{k}"
-                                                .ToLowerInvariant();
-
-                                            dict[cacheKey] =
-                                                sectionContent;
-                                        }
-
-                                        sb.Clear();
-                                    }
-
-                                    currentKeys.Clear();
-
-                                    string rawLine =
-                                        line.Substring(6).Trim();
-
-                                    var parts =
-                                        rawLine.Split(',');
-
-                                    foreach (var p in parts)
-                                    {
-                                        string trimmedKey =
-                                            p.Trim();
-
-                                        if (!string.IsNullOrEmpty(
-                                                trimmedKey))
-                                        {
-                                            currentKeys.Add(
-                                                trimmedKey);
-                                        }
-                                    }
-
                                     continue;
                                 }
 
-                                if (line.Equals(
-                                        "$end",
-                                        StringComparison.OrdinalIgnoreCase))
+                                using var subtree =
+                                    reader.ReadSubtree();
+
+                                var entry =
+                                    System.Xml.Linq.XElement.Load(
+                                        subtree);
+
+                                entryCount++;
+
+                                // ====================================================
+                                // 取得 history text
+                                // ====================================================
+
+                                string content =
+                                    entry.Element("text")?.Value.Trim()
+                                    ?? string.Empty;
+
+                                if (string.IsNullOrWhiteSpace(
+                                        content))
                                 {
-                                    if (currentKeys.Count > 0 &&
-                                        sb.Length > 0 &&
-                                        !string.IsNullOrEmpty(
-                                            currentSoftlist))
-                                    {
-                                        string sectionContent =
-                                            sb.ToString().Trim();
-
-                                        foreach (var k in currentKeys)
-                                        {
-                                            string cacheKey =
-                                                $"{currentSoftlist}_{k}"
-                                                .ToLowerInvariant();
-
-                                            dict[cacheKey] =
-                                                sectionContent;
-                                        }
-                                    }
-
-                                    currentKeys.Clear();
-                                    sb.Clear();
-
                                     continue;
                                 }
 
-                                if (currentKeys.Count > 0 &&
-                                    !line.StartsWith("$"))
+                                // ====================================================
+                                // 1. MAME / Systems
+                                // ====================================================
+
+                                var systems =
+                                    entry.Element("systems")?
+                                         .Elements("system");
+
+                                if (systems != null)
                                 {
-                                    sb.AppendLine(line);
+                                    foreach (var system in systems)
+                                    {
+                                        string? name =
+                                            system.Attribute("name")?.Value;
+
+                                        if (string.IsNullOrWhiteSpace(
+                                                name))
+                                        {
+                                            continue;
+                                        }
+
+                                        name = name.Trim();
+
+                                        // 不判斷 game="yes/no"
+                                        //
+                                        // 你的 history.xml 裡：
+                                        // game="yes"
+                                        // game="no"
+                                        // 都可能存在有效 history。
+                                        systemsDict[name] =
+                                            content;
+
+                                        systemCount++;
+                                    }
+                                }
+
+                                // ====================================================
+                                // 2. Softlist / Software
+                                // ====================================================
+
+                                var software =
+                                    entry.Element("software")?
+                                         .Elements("item");
+
+                                if (software != null)
+                                {
+                                    foreach (var item in software)
+                                    {
+                                        string? list =
+                                            item.Attribute("list")?.Value;
+
+                                        string? name =
+                                            item.Attribute("name")?.Value;
+
+                                        if (string.IsNullOrWhiteSpace(
+                                                list) ||
+                                            string.IsNullOrWhiteSpace(
+                                                name))
+                                        {
+                                            continue;
+                                        }
+
+                                        list = list.Trim();
+                                        name = name.Trim();
+
+                                        string key =
+                                            $"{list}|{name}";
+
+                                        softwareDict[key] =
+                                            content;
+
+                                        softwareCount++;
+                                    }
                                 }
                             }
+
+                            Debug.WriteLine(
+                                $"[History XML] Entry = {entryCount}");
+
+                            Debug.WriteLine(
+                                $"[History XML] Systems = {systemCount}");
+
+                            Debug.WriteLine(
+                                $"[History XML] Software = {softwareCount}");
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine(
-                                $"❌ Softlist DAT 解析失敗 [{datPath}]: {ex.Message}");
+                            Debug.WriteLine(
+                                $"❌ [History XML] 解析失敗：{ex}");
+
+                            TxtStatus.Text =
+                                $"❌ History.xml 解析失敗：{ex.Message}";
                         }
 
                         _datStructuredCache[
-                            softlistCacheKey] = dict;
+                            systemsCacheKey] =
+                            systemsDict;
+
+                        _datStructuredCache[
+                            softwareCacheKey] =
+                            softwareDict;
                     }
 
-                    if (!string.IsNullOrEmpty(
-                            softlistPlatform))
-                    {
-                        string targetKey =
-                            $"{softlistPlatform}_{gameKey}"
-                            .ToLowerInvariant();
 
-                        if (_datStructuredCache[
-                                softlistCacheKey]
-                            .TryGetValue(
-                                targetKey,
-                                out string? matchedContent))
+                    // ============================================================
+                    // History.xml：MAME System 查詢
+                    // ============================================================
+
+                    string GetRawHistoryXmlSystemContent(
+                        string xmlPath,
+                        string gameKey)
+                    {
+                        if (string.IsNullOrWhiteSpace(
+                                xmlPath) ||
+                            string.IsNullOrWhiteSpace(
+                                gameKey) ||
+                            !File.Exists(xmlPath))
                         {
-                            return matchedContent;
+                            return string.Empty;
                         }
-                    }
 
-                    foreach (var kvp in
-                             _datStructuredCache[
-                                 softlistCacheKey])
-                    {
-                        if (kvp.Key.EndsWith(
-                                "_" + gameKey.ToLowerInvariant()))
+                        EnsureHistoryXmlCache(xmlPath);
+
+                        string cacheKey =
+                            xmlPath + "|history_xml_systems";
+
+                        if (_datStructuredCache!.TryGetValue(
+                                cacheKey,
+                                out var dict))
                         {
-                            return kvp.Value;
+                            if (dict.TryGetValue(
+                                    gameKey,
+                                    out string? content))
+                            {
+                                return content;
+                            }
                         }
+
+                        return string.Empty;
                     }
 
-                    return string.Empty;
-                }
 
+                    // ============================================================
+                    // History.xml：Softlist Software 查詢
+                    // ============================================================
 
-                // ============================================================
-                // ⭐ 新增：History.xml Parser
-                //
-                // 一次讀完整個 XML，建立兩個 Dictionary：
-                //
-                //   systems:
-                //       pacman → history
-                //
-                //   software:
-                //       nes|mario → history
-                //
-                // 注意：不使用 game="yes/no" 作為過濾條件。
-                // 因為你提供的實際 history.xml 有些 item 沒有 game 屬性。
-                // ============================================================
-
-                void EnsureHistoryXmlCache(
-                    string xmlPath)
-                {
-                    if (string.IsNullOrWhiteSpace(xmlPath) ||
-                        !File.Exists(xmlPath))
+                    string GetRawHistoryXmlSoftwareContent(
+                        string xmlPath,
+                        string softlist,
+                        string softwareName)
                     {
-                        return;
-                    }
-
-                    string systemsCacheKey =
-                        xmlPath + "|history_xml_systems";
-
-                    string softwareCacheKey =
-                        xmlPath + "|history_xml_software";
-
-                    // 已經解析過
-                    if (_datStructuredCache!.ContainsKey(
-                            systemsCacheKey) &&
-                        _datStructuredCache.ContainsKey(
-                            softwareCacheKey))
-                    {
-                        return;
-                    }
-
-                    var systemsDict =
-                        new Dictionary<string, string>(
-                            StringComparer.OrdinalIgnoreCase);
-
-                    var softwareDict =
-                        new Dictionary<string, string>(
-                            StringComparer.OrdinalIgnoreCase);
-
-                    try
-                    {
-                        Debug.WriteLine(
-                            $"[History XML] 開始建立快取：{xmlPath}");
-
-                        var settings =
-                            new System.Xml.XmlReaderSettings
-                            {
-                                IgnoreComments = true,
-                                IgnoreWhitespace = false
-                            };
-
-                        using var reader =
-                            System.Xml.XmlReader.Create(
-                                xmlPath,
-                                settings);
-
-                        int entryCount = 0;
-                        int systemCount = 0;
-                        int softwareCount = 0;
-
-                        while (reader.Read())
+                        if (string.IsNullOrWhiteSpace(
+                                xmlPath) ||
+                            string.IsNullOrWhiteSpace(
+                                softlist) ||
+                            string.IsNullOrWhiteSpace(
+                                softwareName) ||
+                            !File.Exists(xmlPath))
                         {
-                            if (reader.NodeType !=
-                                System.Xml.XmlNodeType.Element)
+                            return string.Empty;
+                        }
+
+                        EnsureHistoryXmlCache(xmlPath);
+
+                        string cacheKey =
+                            xmlPath + "|history_xml_software";
+
+                        string lookupKey =
+                            $"{softlist.Trim()}|{softwareName.Trim()}";
+
+                        if (_datStructuredCache!.TryGetValue(
+                                cacheKey,
+                                out var dict))
+                        {
+                            if (dict.TryGetValue(
+                                    lookupKey,
+                                    out string? content))
                             {
-                                continue;
+                                return content;
                             }
+                        }
 
-                            if (!reader.Name.Equals(
-                                    "entry",
-                                    StringComparison.OrdinalIgnoreCase))
-                            {
-                                continue;
-                            }
+                        return string.Empty;
+                    }
 
-                            using var subtree =
-                                reader.ReadSubtree();
 
-                            var entry =
-                                System.Xml.Linq.XElement.Load(
-                                    subtree);
+                    // ============================================================
+                    // DAT：主項目 → Parent fallback
+                    // ============================================================
 
-                            entryCount++;
-
-                            // ====================================================
-                            // 取得 history text
-                            // ====================================================
-
+                    string GetCachedDatContentWithParent(
+                        string datPath,
+                        string primaryKey,
+                        string? parentKey)
+                    {
+                        if (!string.IsNullOrEmpty(primaryKey))
+                        {
                             string content =
-                                entry.Element("text")?.Value.Trim()
-                                ?? string.Empty;
+                                GetRawDatContent(
+                                    datPath,
+                                    primaryKey);
 
-                            if (string.IsNullOrWhiteSpace(
-                                    content))
+                            if (!string.IsNullOrEmpty(content))
                             {
-                                continue;
-                            }
-
-                            // ====================================================
-                            // 1. MAME / Systems
-                            // ====================================================
-
-                            var systems =
-                                entry.Element("systems")?
-                                     .Elements("system");
-
-                            if (systems != null)
-                            {
-                                foreach (var system in systems)
-                                {
-                                    string? name =
-                                        system.Attribute("name")?.Value;
-
-                                    if (string.IsNullOrWhiteSpace(
-                                            name))
-                                    {
-                                        continue;
-                                    }
-
-                                    name = name.Trim();
-
-                                    // 不判斷 game="yes/no"
-                                    //
-                                    // 你的 history.xml 裡：
-                                    // game="yes"
-                                    // game="no"
-                                    // 都可能存在有效 history。
-                                    systemsDict[name] =
-                                        content;
-
-                                    systemCount++;
-                                }
-                            }
-
-                            // ====================================================
-                            // 2. Softlist / Software
-                            // ====================================================
-
-                            var software =
-                                entry.Element("software")?
-                                     .Elements("item");
-
-                            if (software != null)
-                            {
-                                foreach (var item in software)
-                                {
-                                    string? list =
-                                        item.Attribute("list")?.Value;
-
-                                    string? name =
-                                        item.Attribute("name")?.Value;
-
-                                    if (string.IsNullOrWhiteSpace(
-                                            list) ||
-                                        string.IsNullOrWhiteSpace(
-                                            name))
-                                    {
-                                        continue;
-                                    }
-
-                                    list = list.Trim();
-                                    name = name.Trim();
-
-                                    string key =
-                                        $"{list}|{name}";
-
-                                    softwareDict[key] =
-                                        content;
-
-                                    softwareCount++;
-                                }
+                                return content;
                             }
                         }
 
-                        Debug.WriteLine(
-                            $"[History XML] Entry = {entryCount}");
-
-                        Debug.WriteLine(
-                            $"[History XML] Systems = {systemCount}");
-
-                        Debug.WriteLine(
-                            $"[History XML] Software = {softwareCount}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine(
-                            $"❌ [History XML] 解析失敗：{ex}");
-
-                        TxtStatus.Text =
-                            $"❌ History.xml 解析失敗：{ex.Message}";
-                    }
-
-                    _datStructuredCache[
-                        systemsCacheKey] =
-                        systemsDict;
-
-                    _datStructuredCache[
-                        softwareCacheKey] =
-                        softwareDict;
-                }
-
-
-                // ============================================================
-                // History.xml：MAME System 查詢
-                // ============================================================
-
-                string GetRawHistoryXmlSystemContent(
-                    string xmlPath,
-                    string gameKey)
-                {
-                    if (string.IsNullOrWhiteSpace(
-                            xmlPath) ||
-                        string.IsNullOrWhiteSpace(
-                            gameKey) ||
-                        !File.Exists(xmlPath))
-                    {
-                        return string.Empty;
-                    }
-
-                    EnsureHistoryXmlCache(xmlPath);
-
-                    string cacheKey =
-                        xmlPath + "|history_xml_systems";
-
-                    if (_datStructuredCache!.TryGetValue(
-                            cacheKey,
-                            out var dict))
-                    {
-                        if (dict.TryGetValue(
-                                gameKey,
-                                out string? content))
+                        if (!string.IsNullOrEmpty(parentKey) &&
+                            !parentKey.Equals(
+                                primaryKey,
+                                StringComparison.OrdinalIgnoreCase))
                         {
-                            return content;
+                            string content =
+                                GetRawDatContent(
+                                    datPath,
+                                    parentKey);
+
+                            if (!string.IsNullOrEmpty(content))
+                            {
+                                return content;
+                            }
                         }
-                    }
 
-                    return string.Empty;
-                }
-
-
-                // ============================================================
-                // History.xml：Softlist Software 查詢
-                // ============================================================
-
-                string GetRawHistoryXmlSoftwareContent(
-                    string xmlPath,
-                    string softlist,
-                    string softwareName)
-                {
-                    if (string.IsNullOrWhiteSpace(
-                            xmlPath) ||
-                        string.IsNullOrWhiteSpace(
-                            softlist) ||
-                        string.IsNullOrWhiteSpace(
-                            softwareName) ||
-                        !File.Exists(xmlPath))
-                    {
                         return string.Empty;
                     }
 
-                    EnsureHistoryXmlCache(xmlPath);
 
-                    string cacheKey =
-                        xmlPath + "|history_xml_software";
+                    // ============================================================
+                    // ⭐ 開始取得目前遊戲的 History
+                    // ============================================================
 
                     string lookupKey =
-                        $"{softlist.Trim()}|{softwareName.Trim()}";
+                        !string.IsNullOrEmpty(
+                            selectedGame!.MameName)
+                                ? selectedGame.MameName
+                                : romFileNameWithoutExt;
 
-                    if (_datStructuredCache!.TryGetValue(
-                            cacheKey,
-                            out var dict))
+                    string? parentKey =
+                        selectedGame.GroupId;
+
+                    bool isSoftlistPlatform =
+                        !string.IsNullOrEmpty(
+                            selectedGame.SoftlistPlatform);
+
+
+                    // ============================================================
+                    // Arcade
+                    // ============================================================
+
+                    if (isArcadePlatform)
                     {
-                        if (dict.TryGetValue(
+                        // --------------------------------------------------------
+                        // mameinfo.dat
+                        // --------------------------------------------------------
+
+                        string c1 =
+                            GetCachedDatContentWithParent(
+                                mameInfoPath,
                                 lookupKey,
-                                out string? content))
-                        {
-                            return content;
-                        }
-                    }
-
-                    return string.Empty;
-                }
-
-
-                // ============================================================
-                // DAT：主項目 → Parent fallback
-                // ============================================================
-
-                string GetCachedDatContentWithParent(
-                    string datPath,
-                    string primaryKey,
-                    string? parentKey)
-                {
-                    if (!string.IsNullOrEmpty(primaryKey))
-                    {
-                        string content =
-                            GetRawDatContent(
-                                datPath,
-                                primaryKey);
-
-                        if (!string.IsNullOrEmpty(content))
-                        {
-                            return content;
-                        }
-                    }
-
-                    if (!string.IsNullOrEmpty(parentKey) &&
-                        !parentKey.Equals(
-                            primaryKey,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        string content =
-                            GetRawDatContent(
-                                datPath,
                                 parentKey);
 
-                        if (!string.IsNullOrEmpty(content))
+                        if (!string.IsNullOrEmpty(c1))
                         {
-                            return content;
+                            var txtBox =
+                                new TextBox
+                                {
+                                    Text = c1,
+                                    IsReadOnly = true,
+                                    AcceptsReturn = true,
+                                    TextWrapping =
+                                        TextWrapping.Wrap,
+                                    VerticalScrollBarVisibility =
+                                        ScrollBarVisibility.Auto,
+                                    FontFamily =
+                                        new System.Windows.Media.FontFamily(
+                                            "Consolas"),
+                                    FontSize = 12,
+                                    Padding = new Thickness(5)
+                                };
+
+                            GameImageTabControl.Items.Add(
+                                new TabItem
+                                {
+                                    Header = "mameinfo",
+                                    Content = txtBox
+                                });
                         }
-                    }
-
-                    return string.Empty;
-                }
 
 
-                // ============================================================
-                // ⭐ 開始取得目前遊戲的 History
-                // ============================================================
+                        // --------------------------------------------------------
+                        // ⭐ history
+                        //
+                        // .xml → History XML Parser
+                        // .dat → 原本 DAT Parser
+                        // --------------------------------------------------------
 
-                string lookupKey =
-                    !string.IsNullOrEmpty(
-                        selectedGame!.MameName)
-                            ? selectedGame.MameName
-                            : romFileNameWithoutExt;
+                        string c2;
 
-                string? parentKey =
-                    selectedGame.GroupId;
-
-                bool isSoftlistPlatform =
-                    !string.IsNullOrEmpty(
-                        selectedGame.SoftlistPlatform);
-
-
-                // ============================================================
-                // Arcade
-                // ============================================================
-
-                if (isArcadePlatform)
-                {
-                    // --------------------------------------------------------
-                    // mameinfo.dat
-                    // --------------------------------------------------------
-
-                    string c1 =
-                        GetCachedDatContentWithParent(
-                            mameInfoPath,
-                            lookupKey,
-                            parentKey);
-
-                    if (!string.IsNullOrEmpty(c1))
-                    {
-                        var txtBox =
-                            new TextBox
-                            {
-                                Text = c1,
-                                IsReadOnly = true,
-                                AcceptsReturn = true,
-                                TextWrapping =
-                                    TextWrapping.Wrap,
-                                VerticalScrollBarVisibility =
-                                    ScrollBarVisibility.Auto,
-                                FontFamily =
-                                    new System.Windows.Media.FontFamily(
-                                        "Consolas"),
-                                FontSize = 12,
-                                Padding = new Thickness(5)
-                            };
-
-                        GameImageTabControl.Items.Add(
-                            new TabItem
-                            {
-                                Header = "mameinfo",
-                                Content = txtBox
-                            });
-                    }
-
-
-                    // --------------------------------------------------------
-                    // ⭐ history
-                    //
-                    // .xml → History XML Parser
-                    // .dat → 原本 DAT Parser
-                    // --------------------------------------------------------
-
-                    string c2;
-
-                    if (Path.GetExtension(historyPath)
-                        .Equals(
-                            ".xml",
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        c2 =
-                            GetRawHistoryXmlSystemContent(
-                                historyPath,
-                                lookupKey);
-
-                        // XML 沒有 DAT 那種 $info Parent 結構，
-                        // 但 MAME clone 仍然可以嘗試 GroupId。
-                        if (string.IsNullOrEmpty(c2) &&
-                            !string.IsNullOrEmpty(parentKey) &&
-                            !parentKey.Equals(
-                                lookupKey,
+                        if (Path.GetExtension(historyPath)
+                            .Equals(
+                                ".xml",
                                 StringComparison.OrdinalIgnoreCase))
                         {
                             c2 =
                                 GetRawHistoryXmlSystemContent(
                                     historyPath,
+                                    lookupKey);
+
+                            // XML 沒有 DAT 那種 $info Parent 結構，
+                            // 但 MAME clone 仍然可以嘗試 GroupId。
+                            if (string.IsNullOrEmpty(c2) &&
+                                !string.IsNullOrEmpty(parentKey) &&
+                                !parentKey.Equals(
+                                    lookupKey,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                c2 =
+                                    GetRawHistoryXmlSystemContent(
+                                        historyPath,
+                                        parentKey);
+                            }
+                        }
+                        else
+                        {
+                            c2 =
+                                GetCachedDatContentWithParent(
+                                    historyPath,
+                                    lookupKey,
                                     parentKey);
                         }
-                    }
-                    else
-                    {
-                        c2 =
+
+                        if (!string.IsNullOrEmpty(c2))
+                        {
+                            var txtBox =
+                                new TextBox
+                                {
+                                    Text = c2,
+                                    IsReadOnly = true,
+                                    AcceptsReturn = true,
+                                    TextWrapping =
+                                        TextWrapping.Wrap,
+                                    VerticalScrollBarVisibility =
+                                        ScrollBarVisibility.Auto,
+                                    FontFamily =
+                                        new System.Windows.Media.FontFamily(
+                                            "Consolas"),
+                                    FontSize = 12,
+                                    Padding = new Thickness(5)
+                                };
+
+                            GameImageTabControl.Items.Add(
+                                new TabItem
+                                {
+                                    Header = "history",
+                                    Content = txtBox
+                                });
+                        }
+
+
+                        // --------------------------------------------------------
+                        // command.dat
+                        // --------------------------------------------------------
+
+                        string c3 =
                             GetCachedDatContentWithParent(
-                                historyPath,
+                                commandPath,
                                 lookupKey,
                                 parentKey);
+
+                        if (!string.IsNullOrEmpty(c3))
+                        {
+                            var txtBox =
+                                new TextBox
+                                {
+                                    Text = c3,
+                                    IsReadOnly = true,
+                                    AcceptsReturn = true,
+                                    TextWrapping =
+                                        TextWrapping.Wrap,
+                                    VerticalScrollBarVisibility =
+                                        ScrollBarVisibility.Auto,
+                                    FontFamily =
+                                        new System.Windows.Media.FontFamily(
+                                            "Consolas"),
+                                    FontSize = 12,
+                                    Padding = new Thickness(5)
+                                };
+
+                            GameImageTabControl.Items.Add(
+                                new TabItem
+                                {
+                                    Header = "command",
+                                    Content = txtBox
+                                });
+                        }
                     }
 
-                    if (!string.IsNullOrEmpty(c2))
+
+                    // ============================================================
+                    // Softlist
+                    // ============================================================
+
+                    else if (isSoftlistPlatform)
                     {
-                        var txtBox =
-                            new TextBox
-                            {
-                                Text = c2,
-                                IsReadOnly = true,
-                                AcceptsReturn = true,
-                                TextWrapping =
-                                    TextWrapping.Wrap,
-                                VerticalScrollBarVisibility =
-                                    ScrollBarVisibility.Auto,
-                                FontFamily =
-                                    new System.Windows.Media.FontFamily(
-                                        "Consolas"),
-                                FontSize = 12,
-                                Padding = new Thickness(5)
-                            };
+                        string softlistPlatform =
+                            selectedGame.SoftlistPlatform;
 
-                        GameImageTabControl.Items.Add(
-                            new TabItem
-                            {
-                                Header = "history",
-                                Content = txtBox
-                            });
-                    }
+                        string softlistContent;
 
+                        // --------------------------------------------------------
+                        // history.xml
+                        // --------------------------------------------------------
 
-                    // --------------------------------------------------------
-                    // command.dat
-                    // --------------------------------------------------------
+                        if (Path.GetExtension(historyPath)
+                            .Equals(
+                                ".xml",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            softlistContent =
+                                GetRawHistoryXmlSoftwareContent(
+                                    historyPath,
+                                    softlistPlatform,
+                                    lookupKey);
+                        }
 
-                    string c3 =
-                        GetCachedDatContentWithParent(
-                            commandPath,
-                            lookupKey,
-                            parentKey);
+                        // --------------------------------------------------------
+                        // history.dat
+                        // --------------------------------------------------------
 
-                    if (!string.IsNullOrEmpty(c3))
-                    {
-                        var txtBox =
-                            new TextBox
-                            {
-                                Text = c3,
-                                IsReadOnly = true,
-                                AcceptsReturn = true,
-                                TextWrapping =
-                                    TextWrapping.Wrap,
-                                VerticalScrollBarVisibility =
-                                    ScrollBarVisibility.Auto,
-                                FontFamily =
-                                    new System.Windows.Media.FontFamily(
-                                        "Consolas"),
-                                FontSize = 12,
-                                Padding = new Thickness(5)
-                            };
+                        else
+                        {
+                            softlistContent =
+                                GetRawSoftlistDatContent(
+                                    historyPath,
+                                    lookupKey,
+                                    softlistPlatform);
+                        }
 
-                        GameImageTabControl.Items.Add(
-                            new TabItem
-                            {
-                                Header = "command",
-                                Content = txtBox
-                            });
+                        if (!string.IsNullOrEmpty(
+                                softlistContent))
+                        {
+                            var txtBox =
+                                new TextBox
+                                {
+                                    Text = softlistContent,
+                                    IsReadOnly = true,
+                                    AcceptsReturn = true,
+                                    TextWrapping =
+                                        TextWrapping.Wrap,
+                                    VerticalScrollBarVisibility =
+                                        ScrollBarVisibility.Auto,
+                                    FontFamily =
+                                        new System.Windows.Media.FontFamily(
+                                            "Consolas"),
+                                    FontSize = 12,
+                                    Padding = new Thickness(5)
+                                };
+
+                            GameImageTabControl.Items.Add(
+                                new TabItem
+                                {
+                                    Header = "history",
+                                    Content = txtBox
+                                });
+                        }
                     }
                 }
-
-
-                // ============================================================
-                // Softlist
-                // ============================================================
-
-                else if (isSoftlistPlatform)
-                {
-                    string softlistPlatform =
-                        selectedGame.SoftlistPlatform;
-
-                    string softlistContent;
-
-                    // --------------------------------------------------------
-                    // history.xml
-                    // --------------------------------------------------------
-
-                    if (Path.GetExtension(historyPath)
-                        .Equals(
-                            ".xml",
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        softlistContent =
-                            GetRawHistoryXmlSoftwareContent(
-                                historyPath,
-                                softlistPlatform,
-                                lookupKey);
-                    }
-
-                    // --------------------------------------------------------
-                    // history.dat
-                    // --------------------------------------------------------
-
-                    else
-                    {
-                        softlistContent =
-                            GetRawSoftlistDatContent(
-                                historyPath,
-                                lookupKey,
-                                softlistPlatform);
-                    }
-
-                    if (!string.IsNullOrEmpty(
-                            softlistContent))
-                    {
-                        var txtBox =
-                            new TextBox
-                            {
-                                Text = softlistContent,
-                                IsReadOnly = true,
-                                AcceptsReturn = true,
-                                TextWrapping =
-                                    TextWrapping.Wrap,
-                                VerticalScrollBarVisibility =
-                                    ScrollBarVisibility.Auto,
-                                FontFamily =
-                                    new System.Windows.Media.FontFamily(
-                                        "Consolas"),
-                                FontSize = 12,
-                                Padding = new Thickness(5)
-                            };
-
-                        GameImageTabControl.Items.Add(
-                            new TabItem
-                            {
-                                Header = "history",
-                                Content = txtBox
-                            });
-                    }
-                }
+            }
+            finally
+            {
+                _isUpdatingRightPanelPreview = false;
             }
         }
         private void TraditionalImageMenuEdit_Click(object sender, RoutedEventArgs e)
@@ -15823,6 +15834,12 @@ private void UpdatePlatformTreeView()
                 {
                 }
             }
+
+            // ⭐ 如果是 UpdateRightPanelPreview() 自己重新建立 / 恢復 Tab，
+            //    不要把 DataGrid 強制捲回目前選取的遊戲。
+            //    這是程式內部同步，不是使用者點擊圖片 Tab。
+            if (_isUpdatingRightPanelPreview)
+                return;
 
             // ⭐ 點 Tab 後把鍵盤焦點還給遊戲列表
             Dispatcher.BeginInvoke(
