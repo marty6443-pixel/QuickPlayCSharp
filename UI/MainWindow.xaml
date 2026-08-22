@@ -624,7 +624,7 @@
                         <DataTemplate>
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="180"/>
+                                    <RowDefinition Height="170"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
@@ -723,7 +723,7 @@
                                 <StackPanel Grid.Row="1" Margin="8,4,8,4" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding RomName}"
                                        FontWeight="Bold"
-                                       FontSize="12"
+                                       FontSize="14"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding RomName}">
 
@@ -758,8 +758,8 @@
                                     </TextBlock>
                                     <TextBlock Text="{Binding AlternativeName}" Foreground="#334155" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}"/>
-                                    <TextBlock Text="{Binding DisplayPlatform}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}"/>
+                                    <TextBlock Text="{Binding DisplayPlatform}" Foreground="#475569" FontSize="12" Margin="0,1,0,0" 
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}"/>
                                     <TextBlock Text="{Binding Company}" Foreground="#475569" FontSize="10" Margin="0,1,0,0" 
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}"/>
                                     <TextBlock Text="{Binding PublishYear}" Foreground="#64748B" FontSize="10" Margin="0,1,0,0" 
