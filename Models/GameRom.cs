@@ -70,7 +70,40 @@ namespace QuickPlayCSharp.Models
         // 實作 INotifyPropertyChanged 的標準變數與方法
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
         // 🎯【群組強制黏著排序權杖】
+        // 遊戲名稱排序專用：Parent / 一般遊戲 = RomName + Platform；Child = ParentName + Platform + RomName。
+        [System.Text.Json.Serialization.JsonIgnore]
         public string SortWeight { get; set; } = string.Empty;
+
+        // 🎯【群組黏著排序欄位】
+        // 除「遊戲名稱」外，每一個可排序欄位都有自己的 Sort* 欄位。
+        // 一般遊戲 / Group Parent 使用自己的值；Group Child 使用 Group Parent 的值。
+        // 第二順位仍統一使用 SortWeight，確保 Child 永遠緊跟在 Parent 後面。
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortGameType { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortLanguage { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortPublishYear { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortCompany { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortPlatform { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int SortMaxPlayers { get; set; } = 1;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortRomPath { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool SortIs18Plus { get; set; } = false;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortEmulator { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortParameters { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool SortIsCompleted { get; set; } = false;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortComment { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortAlternativeName { get; set; } = string.Empty;
 
         // 📌 配合使用的輔助欄位（用來快取老大的名字，方便子遊戲隨身攜帶）
         public string? ParentGroupName { get; set; } = null;
