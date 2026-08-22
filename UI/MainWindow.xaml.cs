@@ -957,6 +957,11 @@ namespace QuickPlayCSharp.UI
 
             this.Visibility = Visibility.Visible;
             this.Activate();
+
+            // ⭐ 傳統模式水平 ScrollBar 箭號：一次移動一個欄位。
+            //    此時 DataGrid 的 ScrollViewer / ScrollBar Template 已經建立完成。
+            InitTraditionalHorizontalScrollBarArrowHandling();
+
             loader.Close();
 
         }
@@ -4285,49 +4290,339 @@ private void UpdatePlatformTreeView()
         }
         private void RomDataGrid_HorizontalPreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0) return;
-            if (e.Key == System.Windows.Input.Key.Left || e.Key == System.Windows.Input.Key.Right)
+            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
+                return;
+
+            if (e.Key != System.Windows.Input.Key.Left &&
+                e.Key != System.Windows.Input.Key.Right)
+                return;
+
+            if (e.OriginalSource is System.Windows.Controls.TextBox)
+                return;
+
+            e.Handled = true;
+            ScrollTraditionalDataGridOneColumn(
+                e.Key == System.Windows.Input.Key.Right);
+        }
+
+        // ================================================================
+        // ⭐ 傳統模式：水平 ScrollBar 左右「箭號」一次移動一個欄位
+        //
+        // WPF DataGrid 原生的 ScrollBar 箭號只會移動固定像素，
+        // 因此即使鍵盤 ← / → 已經能一次對齊一欄，
+        // 滑鼠按 ScrollBar 左右箭號仍可能停在欄位中間。
+        //
+        // 這裡直接攔截 Horizontal ScrollBar 的 LineLeft / LineRight
+        // Button，改成使用和鍵盤 ← / → 完全相同的欄位邊界計算。
+        // ================================================================
+        private void InitTraditionalHorizontalScrollBarArrowHandling()
+        {
+            if (RomDataGrid == null)
+                return;
+
+            // 目前只需要在傳統模式處理。
+            if (_isModernCardView)
+                return;
+
+            var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+            if (scrollViewer == null)
             {
-                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+                // Loaded 當下若 Template 尚未完成，下一個 Render 再試一次。
+                Dispatcher.BeginInvoke(
+                    new Action(InitTraditionalHorizontalScrollBarArrowHandling),
+                    DispatcherPriority.Render);
+                return;
+            }
 
-                var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
-                if (scrollViewer != null)
+            var horizontalScrollBar = FindHorizontalScrollBar(scrollViewer);
+            if (horizontalScrollBar == null)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(InitTraditionalHorizontalScrollBarArrowHandling),
+                    DispatcherPriority.Render);
+                return;
+            }
+
+            // 避免同一個 ScrollBar 重複綁定。
+            horizontalScrollBar.PreviewMouseLeftButtonDown -=
+                RomDataGrid_HorizontalScrollBarArrowPreviewMouseDown;
+            horizontalScrollBar.PreviewMouseLeftButtonDown +=
+                RomDataGrid_HorizontalScrollBarArrowPreviewMouseDown;
+
+            // 點擊 ScrollBar 空白區域（PageLeft / PageRight）也改成一次一欄。
+            // 拖曳 Thumb 則在放開滑鼠時吸附到最近的欄位邊界。
+            horizontalScrollBar.PreviewMouseLeftButtonUp -=
+                RomDataGrid_HorizontalScrollBarPreviewMouseUp;
+            horizontalScrollBar.PreviewMouseLeftButtonUp +=
+                RomDataGrid_HorizontalScrollBarPreviewMouseUp;
+        }
+
+        private System.Windows.Controls.Primitives.ScrollBar? FindHorizontalScrollBar(
+            ScrollViewer scrollViewer)
+        {
+            foreach (var child in GetDescendants(scrollViewer))
+            {
+                if (child is System.Windows.Controls.Primitives.ScrollBar scrollBar &&
+                    scrollBar.Orientation == Orientation.Horizontal)
                 {
-                    e.Handled = true;
-
-                    double currentOffset = scrollViewer.HorizontalOffset;
-                    double targetOffset = currentOffset;
-                    double accumulatedWidth = 0;
-
-                    foreach (var column in RomDataGrid.Columns)
-                    {
-                        if (column == RomDataGrid.Columns[0]) continue;
-
-                        double colWidth = column.ActualWidth > 0 ? column.ActualWidth : column.Width.Value;
-
-                        if (e.Key == System.Windows.Input.Key.Right)
-                        {
-                            accumulatedWidth += colWidth;
-                            if (accumulatedWidth > currentOffset + 1)
-                            {
-                                targetOffset = accumulatedWidth;
-                                break;
-                            }
-                        }
-                        else if (e.Key == System.Windows.Input.Key.Left)
-                        {
-                            if (accumulatedWidth + colWidth >= currentOffset - 1)
-                            {
-                                targetOffset = accumulatedWidth;
-                                break;
-                            }
-                            accumulatedWidth += colWidth;
-                        }
-                    }
-
-                    scrollViewer.ScrollToHorizontalOffset(targetOffset);
+                    return scrollBar;
                 }
             }
+
+            return null;
+        }
+
+        private IEnumerable<DependencyObject> GetDescendants(DependencyObject root)
+        {
+            if (root == null)
+                yield break;
+
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                yield return child;
+
+                foreach (var descendant in GetDescendants(child))
+                    yield return descendant;
+            }
+        }
+
+        private void RomDataGrid_HorizontalScrollBarArrowPreviewMouseDown(
+            object sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // 卡片模式完全不處理。
+            if (_isModernCardView)
+                return;
+
+            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
+                return;
+
+            if (sender is not System.Windows.Controls.Primitives.ScrollBar scrollBar ||
+                scrollBar.Orientation != Orientation.Horizontal)
+                return;
+
+            // =========================================================
+            // ⭐ 不再依賴 ScrollBar Template 裡的按鈕名稱。
+            // 不同 WPF Theme / Windows Theme 可能使用不同的
+            // RepeatButton Name，因此之前用 PART_PageRightButton 等
+            // 名稱判斷，會造成「點左右空白區」仍走 WPF 原生 PageScroll。
+            //
+            // 現在直接依照滑鼠位置與 Thumb 的實際位置判斷：
+            //   Thumb 本身       → 放行，交給拖曳 / MouseUp 吸附
+            //   Thumb 左側空白   → 一欄向左
+            //   Thumb 右側空白   → 一欄向右
+            //
+            // 左右箭頭本身也位於 Thumb 左右兩側，因此同樣會
+            // 統一成「一次一欄」。
+            // =========================================================
+
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            if (source == null)
+                return;
+
+            // 如果真正點到的是 Thumb（或 Thumb 裡面的視覺元素），
+            // 不要在 MouseDown 攔截，讓使用者正常拖曳。
+            if (FindVisualParent<System.Windows.Controls.Primitives.Thumb>(source) != null)
+                return;
+
+            var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+            if (scrollViewer == null)
+                return;
+
+            var track = GetDescendantByType<System.Windows.Controls.Primitives.Track>(scrollBar);
+            var thumb = FindHorizontalScrollBarThumb(scrollBar);
+
+            if (track == null || thumb == null)
+                return;
+
+            // 把滑鼠位置轉換成 Track 的座標。
+            System.Windows.Point mousePoint = e.GetPosition(track);
+
+            // 把 Thumb 左上角轉換成 Track 座標。
+            System.Windows.Point thumbPoint = thumb.TranslatePoint(new System.Windows.Point(0, 0), track);
+
+            double thumbLeft = thumbPoint.X;
+            double thumbRight = thumbLeft + thumb.ActualWidth;
+
+            bool moveRight;
+
+            if (mousePoint.X < thumbLeft)
+            {
+                // Thumb 左側：一次向左一欄。
+                moveRight = false;
+            }
+            else if (mousePoint.X > thumbRight)
+            {
+                // Thumb 右側：一次向右一欄。
+                moveRight = true;
+            }
+            else
+            {
+                // 理論上已經被上面的 Thumb ancestor 判斷攔截，
+                // 這裡只是額外保護。
+                return;
+            }
+
+            // ⭐ 阻止 WPF 原生 Line/Page Scroll 行為。
+            e.Handled = true;
+
+            ScrollTraditionalDataGridOneColumn(moveRight);
+        }
+
+        private System.Windows.Controls.Primitives.Thumb? FindHorizontalScrollBarThumb(
+            System.Windows.Controls.Primitives.ScrollBar scrollBar)
+        {
+            foreach (var child in GetDescendants(scrollBar))
+            {
+                if (child is System.Windows.Controls.Primitives.Thumb thumb)
+                    return thumb;
+            }
+
+            return null;
+        }
+
+        // ================================================================
+        // ⭐ 傳統模式：水平 ScrollBar 完整操作統一
+        //
+        // 1. 左右箭號       → 一次一欄
+        // 2. 左右空白區域   → 一次一欄
+        // 3. 拖曳 Thumb      → 放開時吸附到最近欄位邊界
+        // 4. 鍵盤 ← / →      → 一次一欄（由 PreviewKeyDown 處理）
+        // ================================================================
+        private void RomDataGrid_HorizontalScrollBarPreviewMouseUp(
+            object sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (_isModernCardView)
+                return;
+
+            if (sender is not System.Windows.Controls.Primitives.ScrollBar scrollBar ||
+                scrollBar.Orientation != Orientation.Horizontal)
+                return;
+
+            // 只有真正拖曳 Thumb 時才需要在 MouseUp 吸附。
+            // Page / Line 按鈕已在 MouseDown 時直接處理。
+            DependencyObject? current = e.OriginalSource as DependencyObject;
+            bool fromThumb = false;
+
+            while (current != null && current != scrollBar)
+            {
+                if (current is System.Windows.Controls.Primitives.Thumb)
+                {
+                    fromThumb = true;
+                    break;
+                }
+
+                current = VisualTreeHelper.GetParent(current);
+            }
+
+            if (!fromThumb)
+                return;
+
+            SnapTraditionalDataGridHorizontalOffset();
+        }
+
+        private void SnapTraditionalDataGridHorizontalOffset()
+        {
+            var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+            if (scrollViewer == null)
+                return;
+
+            double currentOffset = scrollViewer.HorizontalOffset;
+            double nearestOffset = 0;
+            double nearestDistance = double.MaxValue;
+            double accumulatedWidth = 0;
+
+            foreach (var column in RomDataGrid.Columns)
+            {
+                if (column == RomDataGrid.Columns[0])
+                    continue;
+
+                double colWidth =
+                    column.ActualWidth > 0
+                        ? column.ActualWidth
+                        : (column.Width.IsAbsolute ? column.Width.Value : 0);
+
+                if (colWidth <= 0)
+                    continue;
+
+                accumulatedWidth += colWidth;
+
+                double distance = Math.Abs(accumulatedWidth - currentOffset);
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearestOffset = accumulatedWidth;
+                }
+            }
+
+            // 最前端也是合法的欄位邊界。
+            if (Math.Abs(currentOffset) < nearestDistance)
+            {
+                nearestOffset = 0;
+                nearestDistance = Math.Abs(currentOffset);
+            }
+
+            if (nearestDistance > 0.5)
+                scrollViewer.ScrollToHorizontalOffset(nearestOffset);
+        }
+
+        // 與鍵盤 ← / → 共用相同的欄位邊界計算。
+        private void ScrollTraditionalDataGridOneColumn(bool moveRight)
+        {
+            var scrollViewer = GetDescendantByType<ScrollViewer>(RomDataGrid);
+            if (scrollViewer == null)
+                return;
+
+            double currentOffset = scrollViewer.HorizontalOffset;
+            double targetOffset = currentOffset;
+            double accumulatedWidth = 0;
+
+            foreach (var column in RomDataGrid.Columns)
+            {
+                // 第一欄為 FrozenColumn，不參與水平捲動。
+                if (column == RomDataGrid.Columns[0])
+                    continue;
+
+                double colWidth =
+                    column.ActualWidth > 0
+                        ? column.ActualWidth
+                        : (column.Width.IsAbsolute
+                            ? column.Width.Value
+                            : 0);
+
+                if (colWidth <= 0)
+                    continue;
+
+                if (moveRight)
+                {
+                    accumulatedWidth += colWidth;
+
+                    if (accumulatedWidth > currentOffset + 1)
+                    {
+                        targetOffset = accumulatedWidth;
+                        break;
+                    }
+                }
+                else
+                {
+                    if (accumulatedWidth + colWidth >= currentOffset - 1)
+                    {
+                        targetOffset = accumulatedWidth;
+                        break;
+                    }
+
+                    accumulatedWidth += colWidth;
+                }
+            }
+
+            // 避免浮點誤差造成極小位移。
+            if (Math.Abs(targetOffset - currentOffset) > 0.5)
+                scrollViewer.ScrollToHorizontalOffset(targetOffset);
+            else if (moveRight)
+                scrollViewer.ScrollToHorizontalOffset(targetOffset);
         }
 
         private T? GetDescendantByType<T>(DependencyObject element) where T : DependencyObject
