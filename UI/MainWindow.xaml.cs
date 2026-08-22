@@ -2500,6 +2500,16 @@ private void UpdatePlatformTreeView()
                         sortPath,
                         _activeSortDirection));
 
+                // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」
+                // 作為穩定的次排序，讓傳統 / 卡片模式的順序完全一致。
+                if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+                {
+                    view.SortDescriptions.Add(
+                        new System.ComponentModel.SortDescription(
+                            "SortWeight",
+                            System.ComponentModel.ListSortDirection.Ascending));
+                }
+
                 RomDataGrid.ItemsSource = null;
                 RomDataGrid.ItemsSource = view;
 
@@ -2652,6 +2662,17 @@ private void UpdatePlatformTreeView()
                 new System.ComponentModel.SortDescription(
                     GetActiveSortPath(),
                     _activeSortDirection));
+
+            // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」。
+            // 遊戲名稱本身排序時不重複加入。
+            if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+            {
+                view.SortDescriptions.Add(
+                    new System.ComponentModel.SortDescription(
+                        "SortWeight",
+                        System.ComponentModel.ListSortDirection.Ascending));
+            }
+
             view.Refresh();
 
             return view.Cast<GameRom>().ToList();
@@ -2792,6 +2813,16 @@ private void UpdatePlatformTreeView()
                         new System.ComponentModel.SortDescription(
                             sortPath,
                             _activeSortDirection));
+
+                    // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」。
+                    if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+                    {
+                        view.SortDescriptions.Add(
+                            new System.ComponentModel.SortDescription(
+                                "SortWeight",
+                                System.ComponentModel.ListSortDirection.Ascending));
+                    }
+
                     view.Refresh();
                 }
 
@@ -8233,12 +8264,18 @@ private void UpdatePlatformTreeView()
                                    ? System.ComponentModel.ListSortDirection.Ascending
                                    : System.ComponentModel.ListSortDirection.Descending;
 
+            // ⭐ 完全接管傳統模式排序。
+            // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
+            e.Handled = true;
+
+            // 依照目前的全域排序狀態重新套用：
+            //   第一順位 = 使用者選擇的欄位 / 方向
+            //   第二順位 = 遊戲名稱（SortWeight，固定遞增）
+            ApplyDefaultSort();
+
             // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
-
-            // 如果你要讓 DataGrid 自動排序，這裡不要設 e.Handled = true
-            // 如果要完全自己控制排序，則設為 true 並自己呼叫 view.Refresh()
         }
         /// <summary>
         /// 🌟 強制將全域排序狀態同步回 DataGrid 欄位視覺箭頭
