@@ -354,12 +354,18 @@ namespace QuickPlayCSharp.UI
         }
 
         // =========================================================
-        // ⭐ SortWeight 統一規則
+        // ⭐【統一群組排序鍵】
         //
-        // 單一遊戲 / Group Parent：RomName + Platform
-        // Group Child：ParentName + Platform + RomName
+        // SortWeight：遊戲名稱排序專用。
+        //   一般遊戲 / Group Parent = RomName + Platform
+        //   Group Child              = ParentName + Platform + RomName
         //
-        // 注意：SortWeight 不再使用 \u001F 分隔字元。
+        // Sort*：除「遊戲名稱」之外，每一個可排序欄位各自都有排序鍵。
+        //   一般遊戲 / Group Parent = 自己的欄位值
+        //   Group Child              = Group Parent 的欄位值
+        //
+        // 第二順位固定使用 SortWeight，因此不管第一順位是公司、類型、
+        // 平台、年份或其他欄位，Child 都會緊跟在自己的 Group Parent 後面。
         // =========================================================
         private static string BuildSortWeight(
             string? romName,
@@ -377,14 +383,59 @@ namespace QuickPlayCSharp.UI
             return $"{name}{plat}";
         }
 
-        // ⭐ Window_Loaded / 名稱變更 / 掃描後統一使用這裡重新建立權重。
+        private static string GetSortPlatformValue(string? platform)
+        {
+            return platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? string.Empty;
+        }
+
+        private static string NormalizeSortPropertyName(string? propertyName)
+        {
+            string value = propertyName?.Trim() ?? string.Empty;
+
+            // 舊版 last_selected_rom.txt / 舊版記憶體狀態相容轉換。
+            return value switch
+            {
+                "GameType" => "SortGameType",
+                "Language" => "SortLanguage",
+                "PublishYear" => "SortPublishYear",
+                "Company" => "SortCompany",
+                "DisplayPlatform" => "SortPlatform",
+                "Platform" => "SortPlatform",
+                "MaxPlayers" => "SortMaxPlayers",
+                "RomPath" => "SortRomPath",
+                "Is18Plus" => "SortIs18Plus",
+                "Emulator" => "SortEmulator",
+                "Emulator.EmulatorName" => "SortEmulator",
+                "Parameters" => "SortParameters",
+                "IsCompleted" => "SortIsCompleted",
+                "Comment" => "SortComment",
+                "AlternativeName" => "SortAlternativeName",
+                "SortWeight" => "SortWeight",
+                "SortGameType" => "SortGameType",
+                "SortLanguage" => "SortLanguage",
+                "SortPublishYear" => "SortPublishYear",
+                "SortCompany" => "SortCompany",
+                "SortPlatform" => "SortPlatform",
+                "SortMaxPlayers" => "SortMaxPlayers",
+                "SortRomPath" => "SortRomPath",
+                "SortIs18Plus" => "SortIs18Plus",
+                "SortEmulator" => "SortEmulator",
+                "SortParameters" => "SortParameters",
+                "SortIsCompleted" => "SortIsCompleted",
+                "SortComment" => "SortComment",
+                "SortAlternativeName" => "SortAlternativeName",
+                _ => "SortWeight"
+            };
+        }
+
+        // ⭐ Window_Loaded / 掃描後 / 名稱或欄位修改後，統一重建全部排序鍵。
         private void RebuildAllSortWeights()
         {
             if (_allScannedRoms == null || _allScannedRoms.Count == 0)
                 return;
 
-            // Parent 的查找必須同時使用 Platform + GroupId，
-            // 避免混合平台中相同 GroupId 互相污染。
+            // Parent 查找同時使用 Platform + GroupId，避免混合平台中
+            // 相同 GroupId 的群組互相污染。
             var parentLookup = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
                 .GroupBy(
@@ -392,31 +443,38 @@ namespace QuickPlayCSharp.UI
                     EqualityComparer<(string Platform, string GroupId)>.Default)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName
-                         ?? g.First().RomName
-                         ?? string.Empty);
+                    g => g.First(),
+                    EqualityComparer<(string Platform, string GroupId)>.Default);
 
             foreach (var rom in _allScannedRoms)
             {
+                GameRom sortSource = rom;
+                string parentName = string.Empty;
+
                 if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                 {
-                    string parentName = string.Empty;
-                    var key = (Platform: rom.Platform ?? string.Empty, GroupId: rom.GroupId);
+                    var key = (Platform: rom.Platform ?? string.Empty, GroupId: rom.GroupId!);
 
-                    if (parentLookup.TryGetValue(key, out var foundParentName))
+                    if (parentLookup.TryGetValue(key, out var parent))
                     {
-                        parentName = foundParentName;
+                        sortSource = parent;
+                        parentName = parent.RomName ?? string.Empty;
                     }
                     else if (!string.IsNullOrEmpty(rom.ParentGroupName))
                     {
-                        parentName = rom.ParentGroupName;
+                        // 找不到 Parent 時，至少保留舊快取中的 Parent 名稱。
+                        parentName = rom.ParentGroupName!;
                     }
+                }
 
+                // 「遊戲名稱」的特殊排序鍵仍保留 Child 的 RomName，
+                // 以 ParentName + Platform + ChildName 形成穩定群組順序。
+                if (rom.IsGroupChild)
+                {
                     rom.SortWeight = BuildSortWeight(
                         rom.RomName,
                         rom.Platform,
                         parentName);
-
                     rom.DisplayMargin = "24,0,0,0";
                 }
                 else
@@ -426,10 +484,25 @@ namespace QuickPlayCSharp.UI
                         rom.Platform);
 
                     if (rom.IsGroupParent)
-                    {
                         rom.DisplayMargin = "0,0,0,0";
-                    }
                 }
+
+                // 除遊戲名稱之外，所有排序欄位都使用同一個「排序來源」。
+                // Child 的排序來源就是 Parent，因此任何第一順位排序都能
+                // 讓 Child 與 Parent 保持在同一組。
+                rom.SortGameType = sortSource.GameType ?? string.Empty;
+                rom.SortLanguage = sortSource.Language ?? string.Empty;
+                rom.SortPublishYear = sortSource.PublishYear ?? string.Empty;
+                rom.SortCompany = sortSource.Company ?? string.Empty;
+                rom.SortPlatform = GetSortPlatformValue(sortSource.Platform);
+                rom.SortMaxPlayers = sortSource.MaxPlayers;
+                rom.SortRomPath = sortSource.RomPath ?? string.Empty;
+                rom.SortIs18Plus = sortSource.Is18Plus;
+                rom.SortEmulator = sortSource.Emulator?.EmulatorName ?? string.Empty;
+                rom.SortParameters = sortSource.Parameters ?? string.Empty;
+                rom.SortIsCompleted = sortSource.IsCompleted;
+                rom.SortComment = sortSource.Comment ?? string.Empty;
+                rom.SortAlternativeName = sortSource.AlternativeName ?? string.Empty;
             }
         }
 
@@ -633,10 +706,7 @@ namespace QuickPlayCSharp.UI
                                 if (parts.Length >= 1 && !string.IsNullOrWhiteSpace(parts[0]))
                                 {
                                     string loadedProperty = parts[0].Trim();
-                                    _activeSortPropertyName =
-                                        loadedProperty.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
-                                            ? "Emulator"
-                                            : loadedProperty;
+                                    _activeSortPropertyName = NormalizeSortPropertyName(loadedProperty);
                                 }
 
                                 if (parts.Length >= 2 &&
@@ -810,10 +880,16 @@ namespace QuickPlayCSharp.UI
 
                     if (currentScope != null && currentScope.Count > 0)
                     {
-                        _allFilteredGames = currentScope;
+                        // ⭐ 卡片模式 F5 / 重啟時，必須沿用 last_selected_rom.txt
+                        //    所記錄的目前排序。
+                        //
+                        //    其他排序邏輯完全不動；只是原本這裡直接使用
+                        //    currentScope，沒有經過 ApplyActiveSort()，
+                        //    所以卡片模式重啟後會回到原始資料順序。
+                        _allFilteredGames = ApplyActiveSort(currentScope);
 
                         // ⭐ F5 還原時，這裡才是圖片種類清單真正準備好的時機
-                        UpdateCardImageTypesDropdown(currentScope);
+                        UpdateCardImageTypesDropdown(_allFilteredGames);
 
                         // ⭐ ComboBox 建立完成後，再強制選回 last_selected_rom.txt 第 5 行
                         if (!string.IsNullOrWhiteSpace(savedImageType) &&
@@ -2664,9 +2740,7 @@ namespace QuickPlayCSharp.UI
         }
         private string GetActiveSortPath()
         {
-            return _activeSortPropertyName == "Emulator"
-                ? "Emulator.EmulatorName"
-                : _activeSortPropertyName;
+            return NormalizeSortPropertyName(_activeSortPropertyName);
         }
 
         /// <summary>
@@ -2710,7 +2784,7 @@ namespace QuickPlayCSharp.UI
             {
                 foreach (ComboBoxItem item in CmbCardSort.Items)
                 {
-                    string tag = item.Tag?.ToString() ?? string.Empty;
+                    string tag = NormalizeSortPropertyName(item.Tag?.ToString());
                     if (tag.Equals(_activeSortPropertyName, StringComparison.OrdinalIgnoreCase))
                     {
                         CmbCardSort.SelectedItem = item;
@@ -2735,20 +2809,47 @@ namespace QuickPlayCSharp.UI
             if (_isSyncingCardSortControls || !_isModernCardView || CmbCardSort.SelectedItem is not ComboBoxItem item)
                 return;
 
-            string sortProperty = item.Tag?.ToString() ?? string.Empty;
+            string sortProperty = NormalizeSortPropertyName(item.Tag?.ToString());
             if (string.IsNullOrWhiteSpace(sortProperty))
                 return;
 
             // 群組展開時仍允許排序。
             // SortWeight 已包含 RomName + Platform（Child 則為 ParentName + Platform + RomName），
             // 因此排序不會再因群組展開而造成資料結構混亂。
+            // ⭐ 更換排序前先記住目前選中的遊戲。
+            // 排序後如果遊戲跑到其他頁面，仍要自動跳到它所在的位置。
+            GameRom? selectedGame =
+                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
             _activeSortPropertyName = sortProperty;
-            _currentPage = 1;
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+
+            // 依照排序後遊戲的新位置重新計算頁碼，而不是固定回第 1 頁。
+            if (selectedGame != null)
+            {
+                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
+                _currentPage = selectedIndex >= 0
+                    ? (selectedIndex / _pageSize) + 1
+                    : 1;
+            }
+            else
+            {
+                _currentPage = 1;
+            }
+
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
+
+            // ⭐ 排序完成後恢復選取，並把卡片捲到目前選中的遊戲。
+            if (selectedGame != null && RomCardListBox != null &&
+                RomCardListBox.Items.Contains(selectedGame))
+            {
+                RomCardListBox.SelectedItem = selectedGame;
+                _selectedGame = selectedGame;
+                RomCardListBox.ScrollIntoView(selectedGame);
+            }
         }
 
         private async void BtnCardSortDirection_Click(object sender, RoutedEventArgs e)
@@ -2761,16 +2862,44 @@ namespace QuickPlayCSharp.UI
                     ? System.ComponentModel.ListSortDirection.Descending
                     : System.ComponentModel.ListSortDirection.Ascending;
 
-            _currentPage = 1;
+            // ⭐ 更換排序前先記住目前選中的遊戲。
+            GameRom? selectedGame =
+                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+
+            // 重新計算選中遊戲排序後所在的頁面。
+            if (selectedGame != null)
+            {
+                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
+                _currentPage = selectedIndex >= 0
+                    ? (selectedIndex / _pageSize) + 1
+                    : 1;
+            }
+            else
+            {
+                _currentPage = 1;
+            }
+
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
+
+            // ⭐ 排序完成後回到原本選中的卡片。
+            if (selectedGame != null && RomCardListBox != null &&
+                RomCardListBox.Items.Contains(selectedGame))
+            {
+                RomCardListBox.SelectedItem = selectedGame;
+                _selectedGame = selectedGame;
+                RomCardListBox.ScrollIntoView(selectedGame);
+            }
         }
 
         private void SaveCurrentSortToPendingLastSelectedState()
         {
+            _activeSortPropertyName = NormalizeSortPropertyName(_activeSortPropertyName);
+
             string sortLine =
                 $"{_activeSortPropertyName}|" +
                 (_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc");
@@ -2841,8 +2970,7 @@ namespace QuickPlayCSharp.UI
                 DataGridColumn? targetColumn = null;
                 foreach (var col in RomDataGrid.Columns)
                 {
-                    if (col.SortMemberPath == sortPath ||
-                        (sortPath == "Emulator.EmulatorName" && col.SortMemberPath == "Emulator"))
+                    if (NormalizeSortPropertyName(col.SortMemberPath) == sortPath)
                     {
                         targetColumn = col;
                         break;
@@ -4047,51 +4175,11 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 🎯【SortWeight 排序權重連動同步】：當遊戲名稱修改成功後，依據身分同步更新 SortWeight
-                string newName = editingRom.RomName ?? string.Empty;
-
-                if (editingRom.IsGroupParent)
-                {
-                    // 1. 編輯的是 Parent (老大)：更新老大自身的 SortWeight
-                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
-
-                    // 2. 找出所有屬於這個群組的 Child，全面更新其 SortWeight 的「前綴」
-                    if (!string.IsNullOrEmpty(editingRom.GroupId))
-                    {
-                        var children = _allScannedRoms.Where(r =>
-                            r.IsGroupChild &&
-                            r.GroupId == editingRom.GroupId &&
-                            string.Equals(r.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
-                        foreach (var child in children)
-                        {
-                            child.ParentGroupName = newName;
-                            string childOriginalName = child.RomName ?? string.Empty;
-                            child.SortWeight = BuildSortWeight(childOriginalName, child.Platform, newName);
-                        }
-                    }
-                }
-                else if (editingRom.IsGroupChild)
-                {
-                    // 3. 編輯的是 Child (子項目)：取得其所屬的 Parent 名稱作為前綴，更新其後綴
-                    string parentName = string.Empty;
-                    if (!string.IsNullOrEmpty(editingRom.GroupId))
-                    {
-                        var parent = _allScannedRoms.FirstOrDefault(p =>
-                            p.IsGroupParent &&
-                            p.GroupId == editingRom.GroupId &&
-                            string.Equals(p.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
-                        if (parent != null) parentName = parent.RomName ?? string.Empty;
-                    }
-
-                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform, parentName);
-                }
-                else
-                {
-                    // 4. 獨立一般遊戲
-                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
-                }
+                // 🎯【排序鍵統一重建】
+                // 名稱、公司、類型、平台、模擬器等任何欄位修改後，
+                // 都重新計算 Parent / Child 的全部 Sort*，避免排序鍵殘留舊值。
+                RebuildAllSortWeights();
             }
-
             if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
             {
                 string romFileNameTemp =
@@ -4123,18 +4211,8 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
-
-                    var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
-                    if (nameColumn != null) nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
-
-                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
-                    if (view != null)
-                    {
-                        view.SortDescriptions.Clear();
-                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
-                        view.Refresh();
-                    }
+                    // 編輯資料後維持目前使用者的排序方式，不再強制跳回「遊戲名稱」。
+                    ApplyDefaultSort();
                 }
             });
         }
@@ -4217,7 +4295,7 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 🎯【SortWeight 寫入對齊】：不再沿用舊快取中的 SortWeight，
-                        // 直接依照新的規則重建，避免舊版 \u001F 格式殘留。
+                        // 直接依照新的規則重建，不再沿用舊版 SortWeight 格式。
                         if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                         {
                             string parentName = rom.ParentGroupName ?? string.Empty;
@@ -5013,7 +5091,7 @@ namespace QuickPlayCSharp.UI
 
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -6739,7 +6817,12 @@ namespace QuickPlayCSharp.UI
 
 
                 // =====================================================
-                // 12. 排序
+                // 12. 重建所有排序鍵
+                // =====================================================
+                RebuildAllSortWeights();
+
+                // =====================================================
+                // 13. 排序
                 // =====================================================
 
                 _allScannedRoms.Sort(
@@ -6806,6 +6889,7 @@ namespace QuickPlayCSharp.UI
 
                 _allScannedRoms.Add(diag.GroupResult);
                 BuildGroupIndex();
+                RebuildAllSortWeights();
 
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
@@ -6841,6 +6925,8 @@ namespace QuickPlayCSharp.UI
                     }
 
                     _allScannedRoms.Remove(parentRom);
+                    BuildGroupIndex();
+                    RebuildAllSortWeights();
 
                     await SaveRomCacheToDiskAsync();
                     RefreshListKeepSearchMode();
@@ -8527,9 +8613,7 @@ namespace QuickPlayCSharp.UI
             // SortWeight 已提供穩定的第二順位，不再需要因群組展開而鎖定排序。
             // 🌟 更新全域鎖定器
             _activeSortPropertyName =
-                e.Column.SortMemberPath.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
-                    ? "Emulator"
-                    : e.Column.SortMemberPath;
+                NormalizeSortPropertyName(e.Column.SortMemberPath);
             _activeSortDirection = (e.Column.SortDirection != System.ComponentModel.ListSortDirection.Descending)
                                    ? System.ComponentModel.ListSortDirection.Ascending
                                    : System.ComponentModel.ListSortDirection.Descending;
@@ -8538,10 +8622,29 @@ namespace QuickPlayCSharp.UI
             // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
             e.Handled = true;
 
+            // ⭐ 排序前先記住目前選中的遊戲。
+            // 排序會改變 DataGrid 的列順序，因此排序完成後要把它重新捲回可視範圍。
+            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+
             // 依照目前的全域排序狀態重新套用：
             //   第一順位 = 使用者選擇的欄位 / 方向
             //   第二順位 = 遊戲名稱（SortWeight，固定遞增）
             ApplyDefaultSort();
+
+            // ⭐ 排序完成後恢復原本選中的遊戲並捲到該列。
+            if (selectedGame != null)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (RomDataGrid.Items.Contains(selectedGame))
+                        {
+                            RomDataGrid.SelectedItem = selectedGame;
+                            RomDataGrid.ScrollIntoView(selectedGame);
+                        }
+                    }),
+                    DispatcherPriority.Loaded);
+            }
 
             // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
             SyncCardSortControls();
@@ -8557,7 +8660,7 @@ namespace QuickPlayCSharp.UI
             foreach (var col in RomDataGrid.Columns)
             {
                 // 如果該欄位的成員路徑與我們鎖定的排序屬性一致，就強行補上箭頭
-                if (col.SortMemberPath == _activeSortPropertyName)
+                if (NormalizeSortPropertyName(col.SortMemberPath) == _activeSortPropertyName)
                 {
                     col.SortDirection = _activeSortDirection;
                 }
@@ -11507,7 +11610,7 @@ namespace QuickPlayCSharp.UI
                 $"{currentMode}\n" +
                 $"{currentImageType}\n" +
                 $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
-                $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -12671,28 +12774,33 @@ namespace QuickPlayCSharp.UI
             // 1. 找出所有真正的 Parent 字典 (以 Platform + GroupId 為唯一鍵)
             var trueParents = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                .GroupBy(
+                    r => (Platform: r.Platform ?? string.Empty, GroupId: r.GroupId!),
+                    EqualityComparer<(string Platform, string GroupId)>.Default)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.First(),
+                    EqualityComparer<(string Platform, string GroupId)>.Default);
 
-            // 2. 徹底清查所有 Child，確保它們的血緣、前綴、邊距 100% 正確，絕不抓錯老大
+            // 2. 徹底清查所有 Child，確保血緣與 Parent 名稱正確。
             foreach (var rom in _allScannedRoms)
             {
                 if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                 {
-                    string lookupKey = $"{rom.Platform}_{rom.GroupId}";
+                    string lookupPlatform = rom.Platform ?? string.Empty;
+                    var lookupKey = (Platform: lookupPlatform, GroupId: rom.GroupId!);
+
                     if (trueParents.TryGetValue(lookupKey, out var parentObj))
                     {
                         rom.ParentGroupName = parentObj.RomName;
-                        rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentObj.RomName ?? string.Empty);
-                        rom.DisplayMargin = "24,0,0,0";
                     }
                 }
-                else if (rom.IsGroupParent)
-                {
-                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
-                    rom.DisplayMargin = "0,0,0,0";
-                }
             }
+
+            // 3. 所有群組 / 非群組排序鍵一次完整重建。
+            //    不再在這裡自行拼 SortWeight，避免 SortWeight 與 SortCompany、
+            //    SortGameType 等新排序欄位彼此不同步。
+            RebuildAllSortWeights();
         }
         private bool _isModernCardView = false; // 預設為傳統模式
 
@@ -13306,7 +13414,7 @@ namespace QuickPlayCSharp.UI
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -16302,7 +16410,7 @@ namespace QuickPlayCSharp.UI
                         $"{currentMode}\n" +
                         $"{imageType}\n" +
                         $"{selectionType}\n" +
-                        $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                 }
                 catch
                 {
