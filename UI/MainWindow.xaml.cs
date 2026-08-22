@@ -354,18 +354,12 @@ namespace QuickPlayCSharp.UI
         }
 
         // =========================================================
-        // ⭐【統一群組排序鍵】
+        // ⭐ SortWeight 統一規則
         //
-        // SortWeight：遊戲名稱排序專用。
-        //   一般遊戲 / Group Parent = RomName + Platform
-        //   Group Child              = ParentName + Platform + RomName
+        // 單一遊戲 / Group Parent：RomName + Platform
+        // Group Child：ParentName + Platform + RomName
         //
-        // Sort*：除「遊戲名稱」之外，每一個可排序欄位各自都有排序鍵。
-        //   一般遊戲 / Group Parent = 自己的欄位值
-        //   Group Child              = Group Parent 的欄位值
-        //
-        // 第二順位固定使用 SortWeight，因此不管第一順位是公司、類型、
-        // 平台、年份或其他欄位，Child 都會緊跟在自己的 Group Parent 後面。
+        // 注意：SortWeight 不再使用 \u001F 分隔字元。
         // =========================================================
         private static string BuildSortWeight(
             string? romName,
@@ -383,59 +377,14 @@ namespace QuickPlayCSharp.UI
             return $"{name}{plat}";
         }
 
-        private static string GetSortPlatformValue(string? platform)
-        {
-            return platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? string.Empty;
-        }
-
-        private static string NormalizeSortPropertyName(string? propertyName)
-        {
-            string value = propertyName?.Trim() ?? string.Empty;
-
-            // 舊版 last_selected_rom.txt / 舊版記憶體狀態相容轉換。
-            return value switch
-            {
-                "GameType" => "SortGameType",
-                "Language" => "SortLanguage",
-                "PublishYear" => "SortPublishYear",
-                "Company" => "SortCompany",
-                "DisplayPlatform" => "SortPlatform",
-                "Platform" => "SortPlatform",
-                "MaxPlayers" => "SortMaxPlayers",
-                "RomPath" => "SortRomPath",
-                "Is18Plus" => "SortIs18Plus",
-                "Emulator" => "SortEmulator",
-                "Emulator.EmulatorName" => "SortEmulator",
-                "Parameters" => "SortParameters",
-                "IsCompleted" => "SortIsCompleted",
-                "Comment" => "SortComment",
-                "AlternativeName" => "SortAlternativeName",
-                "SortWeight" => "SortWeight",
-                "SortGameType" => "SortGameType",
-                "SortLanguage" => "SortLanguage",
-                "SortPublishYear" => "SortPublishYear",
-                "SortCompany" => "SortCompany",
-                "SortPlatform" => "SortPlatform",
-                "SortMaxPlayers" => "SortMaxPlayers",
-                "SortRomPath" => "SortRomPath",
-                "SortIs18Plus" => "SortIs18Plus",
-                "SortEmulator" => "SortEmulator",
-                "SortParameters" => "SortParameters",
-                "SortIsCompleted" => "SortIsCompleted",
-                "SortComment" => "SortComment",
-                "SortAlternativeName" => "SortAlternativeName",
-                _ => "SortWeight"
-            };
-        }
-
-        // ⭐ Window_Loaded / 掃描後 / 名稱或欄位修改後，統一重建全部排序鍵。
+        // ⭐ Window_Loaded / 名稱變更 / 掃描後統一使用這裡重新建立權重。
         private void RebuildAllSortWeights()
         {
             if (_allScannedRoms == null || _allScannedRoms.Count == 0)
                 return;
 
-            // Parent 查找同時使用 Platform + GroupId，避免混合平台中
-            // 相同 GroupId 的群組互相污染。
+            // Parent 的查找必須同時使用 Platform + GroupId，
+            // 避免混合平台中相同 GroupId 互相污染。
             var parentLookup = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
                 .GroupBy(
@@ -443,38 +392,31 @@ namespace QuickPlayCSharp.UI
                     EqualityComparer<(string Platform, string GroupId)>.Default)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.First(),
-                    EqualityComparer<(string Platform, string GroupId)>.Default);
+                    g => g.FirstOrDefault(x => x.IsGroupParent)?.RomName
+                         ?? g.First().RomName
+                         ?? string.Empty);
 
             foreach (var rom in _allScannedRoms)
             {
-                GameRom sortSource = rom;
-                string parentName = string.Empty;
-
                 if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                 {
-                    var key = (Platform: rom.Platform ?? string.Empty, GroupId: rom.GroupId!);
+                    string parentName = string.Empty;
+                    var key = (Platform: rom.Platform ?? string.Empty, GroupId: rom.GroupId);
 
-                    if (parentLookup.TryGetValue(key, out var parent))
+                    if (parentLookup.TryGetValue(key, out var foundParentName))
                     {
-                        sortSource = parent;
-                        parentName = parent.RomName ?? string.Empty;
+                        parentName = foundParentName;
                     }
                     else if (!string.IsNullOrEmpty(rom.ParentGroupName))
                     {
-                        // 找不到 Parent 時，至少保留舊快取中的 Parent 名稱。
-                        parentName = rom.ParentGroupName!;
+                        parentName = rom.ParentGroupName;
                     }
-                }
 
-                // 「遊戲名稱」的特殊排序鍵仍保留 Child 的 RomName，
-                // 以 ParentName + Platform + ChildName 形成穩定群組順序。
-                if (rom.IsGroupChild)
-                {
                     rom.SortWeight = BuildSortWeight(
                         rom.RomName,
                         rom.Platform,
                         parentName);
+
                     rom.DisplayMargin = "24,0,0,0";
                 }
                 else
@@ -484,25 +426,10 @@ namespace QuickPlayCSharp.UI
                         rom.Platform);
 
                     if (rom.IsGroupParent)
+                    {
                         rom.DisplayMargin = "0,0,0,0";
+                    }
                 }
-
-                // 除遊戲名稱之外，所有排序欄位都使用同一個「排序來源」。
-                // Child 的排序來源就是 Parent，因此任何第一順位排序都能
-                // 讓 Child 與 Parent 保持在同一組。
-                rom.SortGameType = sortSource.GameType ?? string.Empty;
-                rom.SortLanguage = sortSource.Language ?? string.Empty;
-                rom.SortPublishYear = sortSource.PublishYear ?? string.Empty;
-                rom.SortCompany = sortSource.Company ?? string.Empty;
-                rom.SortPlatform = GetSortPlatformValue(sortSource.Platform);
-                rom.SortMaxPlayers = sortSource.MaxPlayers;
-                rom.SortRomPath = sortSource.RomPath ?? string.Empty;
-                rom.SortIs18Plus = sortSource.Is18Plus;
-                rom.SortEmulator = sortSource.Emulator?.EmulatorName ?? string.Empty;
-                rom.SortParameters = sortSource.Parameters ?? string.Empty;
-                rom.SortIsCompleted = sortSource.IsCompleted;
-                rom.SortComment = sortSource.Comment ?? string.Empty;
-                rom.SortAlternativeName = sortSource.AlternativeName ?? string.Empty;
             }
         }
 
@@ -706,7 +633,10 @@ namespace QuickPlayCSharp.UI
                                 if (parts.Length >= 1 && !string.IsNullOrWhiteSpace(parts[0]))
                                 {
                                     string loadedProperty = parts[0].Trim();
-                                    _activeSortPropertyName = NormalizeSortPropertyName(loadedProperty);
+                                    _activeSortPropertyName =
+                                        loadedProperty.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
+                                            ? "Emulator"
+                                            : loadedProperty;
                                 }
 
                                 if (parts.Length >= 2 &&
@@ -877,7 +807,7 @@ namespace QuickPlayCSharp.UI
                     var currentScope = GetBaseScopeRoms()
                         .Where(r => !r.IsGroupChild || r.IsVisibleOnList)
                         .ToList();
-                    
+
                     if (currentScope != null && currentScope.Count > 0)
                     {
                         _allFilteredGames = currentScope;
@@ -1095,105 +1025,105 @@ namespace QuickPlayCSharp.UI
             RefreshListKeepSearchMode();
         }
 
-private void UpdatePlatformTreeView()
-{
-    // ====================================================================
-    // 🔒【TreeView 重建保護】
-    //
-    // UpdatePlatformTreeView() 會執行：
-    //
-    //     PlatformTreeView.Items.Clear()
-    //
-    // WPF 在 Clear() / 重新建立節點 / RestoreTreeViewSelectionByTag()
-    // 過程中可能自動觸發 SelectedItemChanged。
-    //
-    // 這些都是「重建 TreeView 所產生的暫時事件」，
-    // 不是使用者真的切換平台。
-    //
-    // 因此整個重建期間都暫停 PlatformTreeView_SelectedItemChanged。
-    // ====================================================================
-    _isRebuildingPlatformTreeView = true;
-
-    try
-    {
-        // ====================================================================
-        // 🔒【鋼鐵防線】：搜尋模式下就地刷洗
-        // ====================================================================
-        if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
+        private void UpdatePlatformTreeView()
         {
-            int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
-            int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
+            // ====================================================================
+            // 🔒【TreeView 重建保護】
+            //
+            // UpdatePlatformTreeView() 會執行：
+            //
+            //     PlatformTreeView.Items.Clear()
+            //
+            // WPF 在 Clear() / 重新建立節點 / RestoreTreeViewSelectionByTag()
+            // 過程中可能自動觸發 SelectedItemChanged。
+            //
+            // 這些都是「重建 TreeView 所產生的暫時事件」，
+            // 不是使用者真的切換平台。
+            //
+            // 因此整個重建期間都暫停 PlatformTreeView_SelectedItemChanged。
+            // ====================================================================
+            _isRebuildingPlatformTreeView = true;
 
-            foreach (var rootItem in PlatformTreeView.Items)
+            try
             {
-                if (rootItem is TreeViewItem rootNode && rootNode.Tag != null)
+                // ====================================================================
+                // 🔒【鋼鐵防線】：搜尋模式下就地刷洗
+                // ====================================================================
+                if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
                 {
-                    string tagStr = rootNode.Tag.ToString()!;
+                    int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+                    int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
 
-                    if (tagStr == "FAVORITE_GAMES" && rootNode.Header is StackPanel favStack)
+                    foreach (var rootItem in PlatformTreeView.Items)
                     {
-                        var tb = favStack.Children.OfType<TextBlock>().FirstOrDefault();
-                        if (tb != null)
-                            tb.Text = $"我的最愛 ({favoriteCount})";
+                        if (rootItem is TreeViewItem rootNode && rootNode.Tag != null)
+                        {
+                            string tagStr = rootNode.Tag.ToString()!;
+
+                            if (tagStr == "FAVORITE_GAMES" && rootNode.Header is StackPanel favStack)
+                            {
+                                var tb = favStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                if (tb != null)
+                                    tb.Text = $"我的最愛 ({favoriteCount})";
+                            }
+                            else if (tagStr == "ALL_GAMES" && rootNode.Header is StackPanel allStack)
+                            {
+                                var tb = allStack.Children.OfType<TextBlock>().FirstOrDefault();
+                                if (tb != null)
+                                    tb.Text = $"全部遊戲 ({allGamesCount})";
+                            }
+                        }
                     }
-                    else if (tagStr == "ALL_GAMES" && rootNode.Header is StackPanel allStack)
-                    {
-                        var tb = allStack.Children.OfType<TextBlock>().FirstOrDefault();
-                        if (tb != null)
-                            tb.Text = $"全部遊戲 ({allGamesCount})";
-                    }
+
+                    return;
                 }
-            }
 
-            return;
-        }
+                // ====================================================================
+                // ⬇️ 普通重繪邏輯
+                // ====================================================================
+                string? savedSelectedTag =
+                    (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
 
-        // ====================================================================
-        // ⬇️ 普通重繪邏輯
-        // ====================================================================
-        string? savedSelectedTag =
-            (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
+                // ====================================================================
+                // 重要：
+                // 這裡會觸發 TreeView 的 SelectedItemChanged，
+                // 但現在 _isRebuildingPlatformTreeView == true，
+                // 所以 PlatformTreeView_SelectedItemChanged() 會直接 return。
+                // ====================================================================
+                PlatformTreeView.Items.Clear();
 
-        // ====================================================================
-        // 重要：
-        // 這裡會觸發 TreeView 的 SelectedItemChanged，
-        // 但現在 _isRebuildingPlatformTreeView == true，
-        // 所以 PlatformTreeView_SelectedItemChanged() 會直接 return。
-        // ====================================================================
-        PlatformTreeView.Items.Clear();
+                // ====================================================================
+                // 1. 我的最愛
+                // ====================================================================
+                int normalFavoriteCount =
+                    _allScannedRoms.FindAll(r => r.IsFavorite).Count;
 
-        // ====================================================================
-        // 1. 我的最愛
-        // ====================================================================
-        int normalFavoriteCount =
-            _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+                var favoriteNode =
+                    CreateIconicTreeViewItem(
+                        $"我的最愛 ({normalFavoriteCount})",
+                        "FAVORITE_GAMES",
+                        "UI/icons/44.ico");
 
-        var favoriteNode =
-            CreateIconicTreeViewItem(
-                $"我的最愛 ({normalFavoriteCount})",
-                "FAVORITE_GAMES",
-                "UI/icons/44.ico");
+                PlatformTreeView.Items.Add(favoriteNode);
 
-        PlatformTreeView.Items.Add(favoriteNode);
+                // ====================================================================
+                // 2. 全部遊戲
+                // ====================================================================
+                int normalAllGamesCount =
+                    _allScannedRoms.Count(r => !r.IsGroupChild);
 
-        // ====================================================================
-        // 2. 全部遊戲
-        // ====================================================================
-        int normalAllGamesCount =
-            _allScannedRoms.Count(r => !r.IsGroupChild);
+                var allGamesNode =
+                    CreateIconicTreeViewItem(
+                        $"全部遊戲 ({normalAllGamesCount})",
+                        "ALL_GAMES",
+                        "UI/icons/All.ico");
 
-        var allGamesNode =
-            CreateIconicTreeViewItem(
-                $"全部遊戲 ({normalAllGamesCount})",
-                "ALL_GAMES",
-                "UI/icons/All.ico");
+                PlatformTreeView.Items.Add(allGamesNode);
 
-        PlatformTreeView.Items.Add(allGamesNode);
-
-        // ====================================================================
-        // 3. 四大分類
-        // ====================================================================
-        var categories = new List<string>
+                // ====================================================================
+                // 3. 四大分類
+                // ====================================================================
+                var categories = new List<string>
         {
             "大型電玩",
             "家用主機",
@@ -1201,7 +1131,7 @@ private void UpdatePlatformTreeView()
             "個人電腦"
         };
 
-        var categoryIcons = new Dictionary<string, string>
+                var categoryIcons = new Dictionary<string, string>
         {
             { "大型電玩", "UI/icons/arcade.ico" },
             { "家用主機", "UI/icons/console.ico" },
@@ -1209,420 +1139,420 @@ private void UpdatePlatformTreeView()
             { "個人電腦", "UI/icons/pc.ico" }
         };
 
-        var safePlatforms =
-            _customPlatforms ?? new List<CustomPlatformConfig>();
+                var safePlatforms =
+                    _customPlatforms ?? new List<CustomPlatformConfig>();
 
-        bool hasSoftlistContainer =
-            safePlatforms.Any(p =>
-                (p.Category ?? string.Empty)
-                    .Equals("大型電玩", StringComparison.OrdinalIgnoreCase) &&
-                (p.PlatformName ?? string.Empty)
-                    .Equals("Softlist", StringComparison.OrdinalIgnoreCase));
-
-        foreach (var cat in categories)
-        {
-            if (cat == "大型電玩")
-            {
-                var platsInCat = safePlatforms.FindAll(p =>
-                {
-                    string name = p.PlatformName ?? string.Empty;
-                    string category = p.Category ?? string.Empty;
-
-                    if (!category.Equals(
-                            cat,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        return false;
-                    }
-
-                    if (hasSoftlistContainer)
-                    {
-                        return
-                            !name.Equals(
-                                "Softlist",
-                                StringComparison.OrdinalIgnoreCase) &&
-                            !name.EndsWith(
-                                "-SL",
-                                StringComparison.OrdinalIgnoreCase) &&
-                            !category.Equals(
-                                "SoftlistContainer",
-                                StringComparison.OrdinalIgnoreCase);
-                    }
-                    else
-                    {
-                        return !name.EndsWith(
-                            "-SL",
-                            StringComparison.OrdinalIgnoreCase);
-                    }
-                });
-
-                var platNamesInCat =
-                    platsInCat
-                        .Select(p => p.PlatformName ?? string.Empty)
-                        .ToList();
-
-                // 🎯【修正 1：大型電玩大類計數】
-                int regularCatCount =
-                    _allScannedRoms.FindAll(rom =>
-                        platNamesInCat.Any(name =>
-                            name.Equals(
-                                rom.Platform ?? string.Empty,
-                                StringComparison.OrdinalIgnoreCase)) &&
-                        !rom.IsGroupChild)
-                    .Count;
-
-                // 加上 Softlist 的總數
-                int softlistTotalCount =
-                    _allScannedRoms.FindAll(rom =>
-                        !rom.IsGroupChild &&
-                        safePlatforms.Any(sp =>
-                            sp.PlatformName.Equals(
-                                rom.Platform,
-                                StringComparison.OrdinalIgnoreCase) &&
-                            sp.PlatformName.EndsWith(
-                                "-SL",
-                                StringComparison.OrdinalIgnoreCase)))
-                    .Count;
-
-                int catGameCount =
-                    regularCatCount + softlistTotalCount;
-
-                string catIcon =
-                    categoryIcons.ContainsKey(cat)
-                        ? categoryIcons[cat]
-                        : "UI/icons/series.ico";
-
-                var catNode =
-                    CreateIconicTreeViewItem(
-                        $"{cat} ({catGameCount})",
-                        $"CAT_{cat}",
-                        catIcon);
-
-                catNode.IsExpanded = true;
-
-                var softlistContainerConfig =
-                    safePlatforms.FirstOrDefault(p =>
+                bool hasSoftlistContainer =
+                    safePlatforms.Any(p =>
                         (p.Category ?? string.Empty)
-                            .Equals(
-                                cat,
-                                StringComparison.OrdinalIgnoreCase) &&
+                            .Equals("大型電玩", StringComparison.OrdinalIgnoreCase) &&
                         (p.PlatformName ?? string.Empty)
-                            .Equals(
-                                "Softlist",
-                                StringComparison.OrdinalIgnoreCase));
+                            .Equals("Softlist", StringComparison.OrdinalIgnoreCase));
 
-                string slIconName =
-                    string.IsNullOrWhiteSpace(
-                        softlistContainerConfig?.PlatformIcon)
-                        ? "mess.ico"
-                        : Path.GetFileName(
-                            softlistContainerConfig.PlatformIcon);
-
-                string localSlIconPath =
-                    Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory,
-                        "icons",
-                        slIconName);
-
-                string slIconUri =
-                    File.Exists(localSlIconPath)
-                        ? new Uri(localSlIconPath).AbsoluteUri
-                        : "UI/icons/mess.ico";
-
-                foreach (var plat in
-                    platsInCat.OrderBy(
-                        p => p.PlatformName ?? string.Empty,
-                        StringComparer.OrdinalIgnoreCase))
+                foreach (var cat in categories)
                 {
-                    int platGameCount =
-                        _allScannedRoms.FindAll(r =>
-                            (r.Platform ?? string.Empty)
-                                .Equals(
-                                    plat.PlatformName ?? string.Empty,
-                                    StringComparison.OrdinalIgnoreCase) &&
-                            !r.IsGroupChild)
-                        .Count;
-
-                    string iconName =
-                        string.IsNullOrWhiteSpace(plat.PlatformIcon)
-                            ? "series.ico"
-                            : Path.GetFileName(plat.PlatformIcon);
-
-                    string localDiskPath =
-                        Path.Combine(
-                            AppDomain.CurrentDomain.BaseDirectory,
-                            "icons",
-                            iconName);
-
-                    string platIconPath =
-                        File.Exists(localDiskPath)
-                            ? new Uri(localDiskPath).AbsoluteUri
-                            : "UI/icons/series.ico";
-
-                    var platNode =
-                        CreateIconicTreeViewItem(
-                            $"{plat.PlatformName} ({platGameCount})",
-                            $"PLAT_{plat.PlatformName}",
-                            platIconPath);
-
-                    catNode.Items.Add(platNode);
-                }
-
-                // ==========================================================
-                // 🎯【條件式 Softlist 渲染與向上加總】
-                // ==========================================================
-                if (hasSoftlistContainer)
-                {
-                    var softlistPlatforms =
-                        safePlatforms.FindAll(p =>
-                            (p.PlatformName ?? string.Empty)
-                                .EndsWith(
-                                    "-SL",
-                                    StringComparison.OrdinalIgnoreCase));
-
-                    var softlistMainNode =
-                        CreateIconicTreeViewItem(
-                            $"Softlist ({softlistTotalCount})",
-                            "PLAT_Softlist",
-                            slIconUri);
-
-                    softlistMainNode.IsExpanded = false;
-
-                    var thirdLayerSoftlists =
-                        softlistPlatforms
-                            .Where(p =>
-                                !p.PlatformName!.Contains(" - "))
-                            .ToList();
-
-                    foreach (var softPlat in
-                        thirdLayerSoftlists.OrderBy(
-                            p => p.PlatformName ?? string.Empty,
-                            StringComparer.OrdinalIgnoreCase))
+                    if (cat == "大型電玩")
                     {
-                        string baseNameWithoutSl =
-                            softPlat.PlatformName!.Replace("-SL", "");
+                        var platsInCat = safePlatforms.FindAll(p =>
+                        {
+                            string name = p.PlatformName ?? string.Empty;
+                            string category = p.Category ?? string.Empty;
 
-                        var childDevicePlatforms =
-                            softlistPlatforms.Where(p =>
-                                p.PlatformName!.StartsWith(
-                                    baseNameWithoutSl + " - ",
+                            if (!category.Equals(
+                                    cat,
                                     StringComparison.OrdinalIgnoreCase))
-                            .ToList();
+                            {
+                                return false;
+                            }
 
-                        bool hasChildren =
-                            childDevicePlatforms.Count > 0;
+                            if (hasSoftlistContainer)
+                            {
+                                return
+                                    !name.Equals(
+                                        "Softlist",
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    !name.EndsWith(
+                                        "-SL",
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    !category.Equals(
+                                        "SoftlistContainer",
+                                        StringComparison.OrdinalIgnoreCase);
+                            }
+                            else
+                            {
+                                return !name.EndsWith(
+                                    "-SL",
+                                    StringComparison.OrdinalIgnoreCase);
+                            }
+                        });
 
-                        int subPlatGameCount = 0;
+                        var platNamesInCat =
+                            platsInCat
+                                .Select(p => p.PlatformName ?? string.Empty)
+                                .ToList();
 
-                        if (!hasChildren)
-                        {
-                            subPlatGameCount =
-                                _allScannedRoms.FindAll(r =>
-                                    (r.Platform ?? string.Empty)
-                                        .Equals(
-                                            softPlat.PlatformName ??
-                                                string.Empty,
-                                            StringComparison.OrdinalIgnoreCase) &&
-                                    !r.IsGroupChild)
-                                .Count;
-                        }
-                        else
-                        {
-                            // 🎯【修正 2：第三層 Softlist 計數】
-                            subPlatGameCount =
-                                _allScannedRoms.FindAll(r =>
-                                    childDevicePlatforms.Any(dev =>
-                                        (r.Platform ?? string.Empty)
-                                            .Equals(
-                                                dev.PlatformName ??
-                                                    string.Empty,
-                                                StringComparison.OrdinalIgnoreCase)) &&
-                                    !r.IsGroupChild)
-                                .Count;
-                        }
+                        // 🎯【修正 1：大型電玩大類計數】
+                        int regularCatCount =
+                            _allScannedRoms.FindAll(rom =>
+                                platNamesInCat.Any(name =>
+                                    name.Equals(
+                                        rom.Platform ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase)) &&
+                                !rom.IsGroupChild)
+                            .Count;
 
-                        string iconName =
+                        // 加上 Softlist 的總數
+                        int softlistTotalCount =
+                            _allScannedRoms.FindAll(rom =>
+                                !rom.IsGroupChild &&
+                                safePlatforms.Any(sp =>
+                                    sp.PlatformName.Equals(
+                                        rom.Platform,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    sp.PlatformName.EndsWith(
+                                        "-SL",
+                                        StringComparison.OrdinalIgnoreCase)))
+                            .Count;
+
+                        int catGameCount =
+                            regularCatCount + softlistTotalCount;
+
+                        string catIcon =
+                            categoryIcons.ContainsKey(cat)
+                                ? categoryIcons[cat]
+                                : "UI/icons/series.ico";
+
+                        var catNode =
+                            CreateIconicTreeViewItem(
+                                $"{cat} ({catGameCount})",
+                                $"CAT_{cat}",
+                                catIcon);
+
+                        catNode.IsExpanded = true;
+
+                        var softlistContainerConfig =
+                            safePlatforms.FirstOrDefault(p =>
+                                (p.Category ?? string.Empty)
+                                    .Equals(
+                                        cat,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                (p.PlatformName ?? string.Empty)
+                                    .Equals(
+                                        "Softlist",
+                                        StringComparison.OrdinalIgnoreCase));
+
+                        string slIconName =
                             string.IsNullOrWhiteSpace(
-                                softPlat.PlatformIcon)
-                                ? "series.ico"
+                                softlistContainerConfig?.PlatformIcon)
+                                ? "mess.ico"
                                 : Path.GetFileName(
-                                    softPlat.PlatformIcon);
+                                    softlistContainerConfig.PlatformIcon);
 
-                        string localDiskPath =
+                        string localSlIconPath =
                             Path.Combine(
                                 AppDomain.CurrentDomain.BaseDirectory,
                                 "icons",
-                                iconName);
+                                slIconName);
 
-                        string subIconPath =
-                            File.Exists(localDiskPath)
-                                ? new Uri(localDiskPath).AbsoluteUri
-                                : "UI/icons/series.ico";
+                        string slIconUri =
+                            File.Exists(localSlIconPath)
+                                ? new Uri(localSlIconPath).AbsoluteUri
+                                : "UI/icons/mess.ico";
 
-                        // 顯示時去掉 -SL
-                        var platNode =
-                            CreateIconicTreeViewItem(
-                                $"{baseNameWithoutSl} ({subPlatGameCount})",
-                                $"PLAT_{softPlat.PlatformName}",
-                                subIconPath);
-
-                        foreach (var devicePlat in
-                            childDevicePlatforms.OrderBy(
+                        foreach (var plat in
+                            platsInCat.OrderBy(
                                 p => p.PlatformName ?? string.Empty,
                                 StringComparer.OrdinalIgnoreCase))
                         {
-                            int deviceGameCount =
+                            int platGameCount =
                                 _allScannedRoms.FindAll(r =>
                                     (r.Platform ?? string.Empty)
                                         .Equals(
-                                            devicePlat.PlatformName ??
-                                                string.Empty,
+                                            plat.PlatformName ?? string.Empty,
                                             StringComparison.OrdinalIgnoreCase) &&
                                     !r.IsGroupChild)
                                 .Count;
 
-                            string devIconName =
-                                string.IsNullOrWhiteSpace(
-                                    devicePlat.PlatformIcon)
+                            string iconName =
+                                string.IsNullOrWhiteSpace(plat.PlatformIcon)
                                     ? "series.ico"
-                                    : Path.GetFileName(
-                                        devicePlat.PlatformIcon);
+                                    : Path.GetFileName(plat.PlatformIcon);
 
-                            string devLocalPath =
+                            string localDiskPath =
                                 Path.Combine(
                                     AppDomain.CurrentDomain.BaseDirectory,
                                     "icons",
-                                    devIconName);
+                                    iconName);
 
-                            string devIconPath =
-                                File.Exists(devLocalPath)
-                                    ? new Uri(devLocalPath).AbsoluteUri
+                            string platIconPath =
+                                File.Exists(localDiskPath)
+                                    ? new Uri(localDiskPath).AbsoluteUri
                                     : "UI/icons/series.ico";
 
-                            string fullDevName =
-                                devicePlat.PlatformName ?? "";
-
-                            string devDisplayName =
-                                fullDevName;
-
-                            int lastDashIndex =
-                                fullDevName.LastIndexOf(" - ");
-
-                            if (lastDashIndex >= 0)
-                            {
-                                devDisplayName =
-                                    fullDevName
-                                        .Substring(lastDashIndex + 3)
-                                        .Replace("-SL", "");
-                            }
-
-                            // 第四層裝置平台顯示乾淨名稱
-                            var devNode =
+                            var platNode =
                                 CreateIconicTreeViewItem(
-                                    $"{devDisplayName} ({deviceGameCount})",
-                                    $"PLAT_{devicePlat.PlatformName}",
-                                    devIconPath);
+                                    $"{plat.PlatformName} ({platGameCount})",
+                                    $"PLAT_{plat.PlatformName}",
+                                    platIconPath);
 
-                            platNode.Items.Add(devNode);
+                            catNode.Items.Add(platNode);
                         }
 
-                        softlistMainNode.Items.Add(platNode);
+                        // ==========================================================
+                        // 🎯【條件式 Softlist 渲染與向上加總】
+                        // ==========================================================
+                        if (hasSoftlistContainer)
+                        {
+                            var softlistPlatforms =
+                                safePlatforms.FindAll(p =>
+                                    (p.PlatformName ?? string.Empty)
+                                        .EndsWith(
+                                            "-SL",
+                                            StringComparison.OrdinalIgnoreCase));
+
+                            var softlistMainNode =
+                                CreateIconicTreeViewItem(
+                                    $"Softlist ({softlistTotalCount})",
+                                    "PLAT_Softlist",
+                                    slIconUri);
+
+                            softlistMainNode.IsExpanded = false;
+
+                            var thirdLayerSoftlists =
+                                softlistPlatforms
+                                    .Where(p =>
+                                        !p.PlatformName!.Contains(" - "))
+                                    .ToList();
+
+                            foreach (var softPlat in
+                                thirdLayerSoftlists.OrderBy(
+                                    p => p.PlatformName ?? string.Empty,
+                                    StringComparer.OrdinalIgnoreCase))
+                            {
+                                string baseNameWithoutSl =
+                                    softPlat.PlatformName!.Replace("-SL", "");
+
+                                var childDevicePlatforms =
+                                    softlistPlatforms.Where(p =>
+                                        p.PlatformName!.StartsWith(
+                                            baseNameWithoutSl + " - ",
+                                            StringComparison.OrdinalIgnoreCase))
+                                    .ToList();
+
+                                bool hasChildren =
+                                    childDevicePlatforms.Count > 0;
+
+                                int subPlatGameCount = 0;
+
+                                if (!hasChildren)
+                                {
+                                    subPlatGameCount =
+                                        _allScannedRoms.FindAll(r =>
+                                            (r.Platform ?? string.Empty)
+                                                .Equals(
+                                                    softPlat.PlatformName ??
+                                                        string.Empty,
+                                                    StringComparison.OrdinalIgnoreCase) &&
+                                            !r.IsGroupChild)
+                                        .Count;
+                                }
+                                else
+                                {
+                                    // 🎯【修正 2：第三層 Softlist 計數】
+                                    subPlatGameCount =
+                                        _allScannedRoms.FindAll(r =>
+                                            childDevicePlatforms.Any(dev =>
+                                                (r.Platform ?? string.Empty)
+                                                    .Equals(
+                                                        dev.PlatformName ??
+                                                            string.Empty,
+                                                        StringComparison.OrdinalIgnoreCase)) &&
+                                            !r.IsGroupChild)
+                                        .Count;
+                                }
+
+                                string iconName =
+                                    string.IsNullOrWhiteSpace(
+                                        softPlat.PlatformIcon)
+                                        ? "series.ico"
+                                        : Path.GetFileName(
+                                            softPlat.PlatformIcon);
+
+                                string localDiskPath =
+                                    Path.Combine(
+                                        AppDomain.CurrentDomain.BaseDirectory,
+                                        "icons",
+                                        iconName);
+
+                                string subIconPath =
+                                    File.Exists(localDiskPath)
+                                        ? new Uri(localDiskPath).AbsoluteUri
+                                        : "UI/icons/series.ico";
+
+                                // 顯示時去掉 -SL
+                                var platNode =
+                                    CreateIconicTreeViewItem(
+                                        $"{baseNameWithoutSl} ({subPlatGameCount})",
+                                        $"PLAT_{softPlat.PlatformName}",
+                                        subIconPath);
+
+                                foreach (var devicePlat in
+                                    childDevicePlatforms.OrderBy(
+                                        p => p.PlatformName ?? string.Empty,
+                                        StringComparer.OrdinalIgnoreCase))
+                                {
+                                    int deviceGameCount =
+                                        _allScannedRoms.FindAll(r =>
+                                            (r.Platform ?? string.Empty)
+                                                .Equals(
+                                                    devicePlat.PlatformName ??
+                                                        string.Empty,
+                                                    StringComparison.OrdinalIgnoreCase) &&
+                                            !r.IsGroupChild)
+                                        .Count;
+
+                                    string devIconName =
+                                        string.IsNullOrWhiteSpace(
+                                            devicePlat.PlatformIcon)
+                                            ? "series.ico"
+                                            : Path.GetFileName(
+                                                devicePlat.PlatformIcon);
+
+                                    string devLocalPath =
+                                        Path.Combine(
+                                            AppDomain.CurrentDomain.BaseDirectory,
+                                            "icons",
+                                            devIconName);
+
+                                    string devIconPath =
+                                        File.Exists(devLocalPath)
+                                            ? new Uri(devLocalPath).AbsoluteUri
+                                            : "UI/icons/series.ico";
+
+                                    string fullDevName =
+                                        devicePlat.PlatformName ?? "";
+
+                                    string devDisplayName =
+                                        fullDevName;
+
+                                    int lastDashIndex =
+                                        fullDevName.LastIndexOf(" - ");
+
+                                    if (lastDashIndex >= 0)
+                                    {
+                                        devDisplayName =
+                                            fullDevName
+                                                .Substring(lastDashIndex + 3)
+                                                .Replace("-SL", "");
+                                    }
+
+                                    // 第四層裝置平台顯示乾淨名稱
+                                    var devNode =
+                                        CreateIconicTreeViewItem(
+                                            $"{devDisplayName} ({deviceGameCount})",
+                                            $"PLAT_{devicePlat.PlatformName}",
+                                            devIconPath);
+
+                                    platNode.Items.Add(devNode);
+                                }
+
+                                softlistMainNode.Items.Add(platNode);
+                            }
+
+                            catNode.Items.Add(softlistMainNode);
+                        }
+
+                        PlatformTreeView.Items.Add(catNode);
                     }
+                    else
+                    {
+                        var platsInCat =
+                            safePlatforms.FindAll(p =>
+                                (p.Category ?? string.Empty)
+                                    .Equals(
+                                        cat,
+                                        StringComparison.OrdinalIgnoreCase));
 
-                    catNode.Items.Add(softlistMainNode);
+                        var platNamesInCat =
+                            platsInCat
+                                .Select(p => p.PlatformName ?? string.Empty)
+                                .ToList();
+
+                        int catGameCount =
+                            _allScannedRoms.FindAll(rom =>
+                                platNamesInCat.Any(name =>
+                                    name.Equals(
+                                        rom.Platform ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase)) &&
+                                !rom.IsGroupChild)
+                            .Count;
+
+                        string catIcon =
+                            categoryIcons.ContainsKey(cat)
+                                ? categoryIcons[cat]
+                                : "UI/icons/series.ico";
+
+                        var catNode =
+                            CreateIconicTreeViewItem(
+                                $"{cat} ({catGameCount})",
+                                $"CAT_{cat}",
+                                catIcon);
+
+                        catNode.IsExpanded = true;
+
+                        foreach (var plat in
+                            platsInCat.OrderBy(
+                                p => p.PlatformName ?? string.Empty,
+                                StringComparer.OrdinalIgnoreCase))
+                        {
+                            int platGameCount =
+                                _allScannedRoms.FindAll(r =>
+                                    (r.Platform ?? string.Empty)
+                                        .Equals(
+                                            plat.PlatformName ?? string.Empty,
+                                            StringComparison.OrdinalIgnoreCase) &&
+                                    !r.IsGroupChild)
+                                .Count;
+
+                            string iconName =
+                                string.IsNullOrWhiteSpace(plat.PlatformIcon)
+                                    ? "series.ico"
+                                    : Path.GetFileName(plat.PlatformIcon);
+
+                            string localDiskPath =
+                                Path.Combine(
+                                    AppDomain.CurrentDomain.BaseDirectory,
+                                    "icons",
+                                    iconName);
+
+                            string platIconPath =
+                                File.Exists(localDiskPath)
+                                    ? new Uri(localDiskPath).AbsoluteUri
+                                    : "UI/icons/series.ico";
+
+                            var platNode =
+                                CreateIconicTreeViewItem(
+                                    $"{plat.PlatformName} ({platGameCount})",
+                                    $"PLAT_{plat.PlatformName}",
+                                    platIconPath);
+
+                            catNode.Items.Add(platNode);
+                        }
+
+                        PlatformTreeView.Items.Add(catNode);
+                    }
                 }
 
-                PlatformTreeView.Items.Add(catNode);
-            }
-            else
-            {
-                var platsInCat =
-                    safePlatforms.FindAll(p =>
-                        (p.Category ?? string.Empty)
-                            .Equals(
-                                cat,
-                                StringComparison.OrdinalIgnoreCase));
-
-                var platNamesInCat =
-                    platsInCat
-                        .Select(p => p.PlatformName ?? string.Empty)
-                        .ToList();
-
-                int catGameCount =
-                    _allScannedRoms.FindAll(rom =>
-                        platNamesInCat.Any(name =>
-                            name.Equals(
-                                rom.Platform ?? string.Empty,
-                                StringComparison.OrdinalIgnoreCase)) &&
-                        !rom.IsGroupChild)
-                    .Count;
-
-                string catIcon =
-                    categoryIcons.ContainsKey(cat)
-                        ? categoryIcons[cat]
-                        : "UI/icons/series.ico";
-
-                var catNode =
+                // ====================================================================
+                // 4. 經典系列
+                // ====================================================================
+                var mainSeriesNode =
                     CreateIconicTreeViewItem(
-                        $"{cat} ({catGameCount})",
-                        $"CAT_{cat}",
-                        catIcon);
+                        "經典系列",
+                        "MAIN_SERIES",
+                        "UI/icons/series.ico");
 
-                catNode.IsExpanded = true;
-
-                foreach (var plat in
-                    platsInCat.OrderBy(
-                        p => p.PlatformName ?? string.Empty,
-                        StringComparer.OrdinalIgnoreCase))
-                {
-                    int platGameCount =
-                        _allScannedRoms.FindAll(r =>
-                            (r.Platform ?? string.Empty)
-                                .Equals(
-                                    plat.PlatformName ?? string.Empty,
-                                    StringComparison.OrdinalIgnoreCase) &&
-                            !r.IsGroupChild)
-                        .Count;
-
-                    string iconName =
-                        string.IsNullOrWhiteSpace(plat.PlatformIcon)
-                            ? "series.ico"
-                            : Path.GetFileName(plat.PlatformIcon);
-
-                    string localDiskPath =
-                        Path.Combine(
-                            AppDomain.CurrentDomain.BaseDirectory,
-                            "icons",
-                            iconName);
-
-                    string platIconPath =
-                        File.Exists(localDiskPath)
-                            ? new Uri(localDiskPath).AbsoluteUri
-                            : "UI/icons/series.ico";
-
-                    var platNode =
-                        CreateIconicTreeViewItem(
-                            $"{plat.PlatformName} ({platGameCount})",
-                            $"PLAT_{plat.PlatformName}",
-                            platIconPath);
-
-                    catNode.Items.Add(platNode);
-                }
-
-                PlatformTreeView.Items.Add(catNode);
-            }
-        }
-
-        // ====================================================================
-        // 4. 經典系列
-        // ====================================================================
-        var mainSeriesNode =
-            CreateIconicTreeViewItem(
-                "經典系列",
-                "MAIN_SERIES",
-                "UI/icons/series.ico");
-
-        mainSeriesNode.IsExpanded = true;
+                mainSeriesNode.IsExpanded = true;
 
                 // =========================================================
                 // 📚 經典系列根節點右鍵選單
@@ -1646,93 +1576,93 @@ private void UpdatePlatformTreeView()
             _customSeries.OrderBy(
                 s => s.SeriesName,
                 StringComparer.OrdinalIgnoreCase))
-        {
-            int seriesGameCount =
-                _allScannedRoms.Count(r =>
-                    !string.IsNullOrEmpty(r.Series) &&
-                    r.Series.Equals(
-                        series.SeriesName,
-                        StringComparison.OrdinalIgnoreCase));
-
-            string localDiskPath =
-                Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    series.SeriesIcon);
-
-            string seriesIconPath =
-                File.Exists(localDiskPath)
-                    ? new Uri(localDiskPath).AbsoluteUri
-                    : "UI/icons/series.ico";
-
-            var subSeriesNode =
-                CreateIconicTreeViewItem(
-                    $"{series.SeriesName} ({seriesGameCount})",
-                    $"SERIES_{series.SeriesName}",
-                    seriesIconPath);
-
-            mainSeriesNode.Items.Add(subSeriesNode);
-        }
-
-        PlatformTreeView.Items.Add(mainSeriesNode);
-
-        // ====================================================================
-        // 5. 如果沒有 Softlist Container，移除相關虛擬節點
-        // ====================================================================
-        if (!hasSoftlistContainer)
-        {
-            for (int i = PlatformTreeView.Items.Count - 1; i >= 0; i--)
-            {
-                if (PlatformTreeView.Items[i] is TreeViewItem tvItem)
                 {
-                    string tagStr =
-                        tvItem.Tag?.ToString() ?? "";
+                    int seriesGameCount =
+                        _allScannedRoms.Count(r =>
+                            !string.IsNullOrEmpty(r.Series) &&
+                            r.Series.Equals(
+                                series.SeriesName,
+                                StringComparison.OrdinalIgnoreCase));
 
-                    string headerStr =
-                        tvItem.Header?.ToString() ?? "";
+                    string localDiskPath =
+                        Path.Combine(
+                            AppDomain.CurrentDomain.BaseDirectory,
+                            series.SeriesIcon);
 
-                    if (tagStr == "MAIN_SOFTLIST" ||
-                        tagStr == "PLAT_Softlist" ||
-                        tagStr.Equals(
-                            "Softlist",
-                            StringComparison.OrdinalIgnoreCase) ||
-                        headerStr.Contains("Softlist"))
+                    string seriesIconPath =
+                        File.Exists(localDiskPath)
+                            ? new Uri(localDiskPath).AbsoluteUri
+                            : "UI/icons/series.ico";
+
+                    var subSeriesNode =
+                        CreateIconicTreeViewItem(
+                            $"{series.SeriesName} ({seriesGameCount})",
+                            $"SERIES_{series.SeriesName}",
+                            seriesIconPath);
+
+                    mainSeriesNode.Items.Add(subSeriesNode);
+                }
+
+                PlatformTreeView.Items.Add(mainSeriesNode);
+
+                // ====================================================================
+                // 5. 如果沒有 Softlist Container，移除相關虛擬節點
+                // ====================================================================
+                if (!hasSoftlistContainer)
+                {
+                    for (int i = PlatformTreeView.Items.Count - 1; i >= 0; i--)
                     {
-                        PlatformTreeView.Items.RemoveAt(i);
+                        if (PlatformTreeView.Items[i] is TreeViewItem tvItem)
+                        {
+                            string tagStr =
+                                tvItem.Tag?.ToString() ?? "";
+
+                            string headerStr =
+                                tvItem.Header?.ToString() ?? "";
+
+                            if (tagStr == "MAIN_SOFTLIST" ||
+                                tagStr == "PLAT_Softlist" ||
+                                tagStr.Equals(
+                                    "Softlist",
+                                    StringComparison.OrdinalIgnoreCase) ||
+                                headerStr.Contains("Softlist"))
+                            {
+                                PlatformTreeView.Items.RemoveAt(i);
+                            }
+                        }
                     }
                 }
+
+                // ====================================================================
+                // 6. 恢復原本 TreeView 的選取節點
+                //
+                // 這裡也可能觸發 SelectedItemChanged。
+                // 但目前仍然處於：
+                //
+                //     _isRebuildingPlatformTreeView == true
+                //
+                // 所以事件會被安全忽略。
+                // ====================================================================
+                if (!string.IsNullOrEmpty(savedSelectedTag))
+                {
+                    RestoreTreeViewSelectionByTag(
+                        PlatformTreeView.Items,
+                        savedSelectedTag);
+                }
+            }
+            finally
+            {
+                // ====================================================================
+                // 🔓 TreeView 重建完成
+                //
+                // 從這裡開始，真正的使用者 TreeView 點擊才恢復正常處理。
+                // ====================================================================
+                _isRebuildingPlatformTreeView = false;
+
+                //Debug.WriteLine(
+                //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
             }
         }
-
-        // ====================================================================
-        // 6. 恢復原本 TreeView 的選取節點
-        //
-        // 這裡也可能觸發 SelectedItemChanged。
-        // 但目前仍然處於：
-        //
-        //     _isRebuildingPlatformTreeView == true
-        //
-        // 所以事件會被安全忽略。
-        // ====================================================================
-        if (!string.IsNullOrEmpty(savedSelectedTag))
-        {
-            RestoreTreeViewSelectionByTag(
-                PlatformTreeView.Items,
-                savedSelectedTag);
-        }
-    }
-    finally
-    {
-        // ====================================================================
-        // 🔓 TreeView 重建完成
-        //
-        // 從這裡開始，真正的使用者 TreeView 點擊才恢復正常處理。
-        // ====================================================================
-        _isRebuildingPlatformTreeView = false;
-
-        //Debug.WriteLine(
-         //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
-    }
-}        
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
         {
             var item = new TreeViewItem { Tag = tagValue };
@@ -2734,7 +2664,9 @@ private void UpdatePlatformTreeView()
         }
         private string GetActiveSortPath()
         {
-            return NormalizeSortPropertyName(_activeSortPropertyName);
+            return _activeSortPropertyName == "Emulator"
+                ? "Emulator.EmulatorName"
+                : _activeSortPropertyName;
         }
 
         /// <summary>
@@ -2778,7 +2710,7 @@ private void UpdatePlatformTreeView()
             {
                 foreach (ComboBoxItem item in CmbCardSort.Items)
                 {
-                    string tag = NormalizeSortPropertyName(item.Tag?.ToString());
+                    string tag = item.Tag?.ToString() ?? string.Empty;
                     if (tag.Equals(_activeSortPropertyName, StringComparison.OrdinalIgnoreCase))
                     {
                         CmbCardSort.SelectedItem = item;
@@ -2803,47 +2735,20 @@ private void UpdatePlatformTreeView()
             if (_isSyncingCardSortControls || !_isModernCardView || CmbCardSort.SelectedItem is not ComboBoxItem item)
                 return;
 
-            string sortProperty = NormalizeSortPropertyName(item.Tag?.ToString());
+            string sortProperty = item.Tag?.ToString() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(sortProperty))
                 return;
 
             // 群組展開時仍允許排序。
             // SortWeight 已包含 RomName + Platform（Child 則為 ParentName + Platform + RomName），
             // 因此排序不會再因群組展開而造成資料結構混亂。
-            // ⭐ 更換排序前先記住目前選中的遊戲。
-            // 排序後如果遊戲跑到其他頁面，仍要自動跳到它所在的位置。
-            GameRom? selectedGame =
-                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
-
             _activeSortPropertyName = sortProperty;
+            _currentPage = 1;
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
-
-            // 依照排序後遊戲的新位置重新計算頁碼，而不是固定回第 1 頁。
-            if (selectedGame != null)
-            {
-                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
-                _currentPage = selectedIndex >= 0
-                    ? (selectedIndex / _pageSize) + 1
-                    : 1;
-            }
-            else
-            {
-                _currentPage = 1;
-            }
-
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
-
-            // ⭐ 排序完成後恢復選取，並把卡片捲到目前選中的遊戲。
-            if (selectedGame != null && RomCardListBox != null &&
-                RomCardListBox.Items.Contains(selectedGame))
-            {
-                RomCardListBox.SelectedItem = selectedGame;
-                _selectedGame = selectedGame;
-                RomCardListBox.ScrollIntoView(selectedGame);
-            }
         }
 
         private async void BtnCardSortDirection_Click(object sender, RoutedEventArgs e)
@@ -2856,44 +2761,16 @@ private void UpdatePlatformTreeView()
                     ? System.ComponentModel.ListSortDirection.Descending
                     : System.ComponentModel.ListSortDirection.Ascending;
 
-            // ⭐ 更換排序前先記住目前選中的遊戲。
-            GameRom? selectedGame =
-                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
-
+            _currentPage = 1;
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
-
-            // 重新計算選中遊戲排序後所在的頁面。
-            if (selectedGame != null)
-            {
-                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
-                _currentPage = selectedIndex >= 0
-                    ? (selectedIndex / _pageSize) + 1
-                    : 1;
-            }
-            else
-            {
-                _currentPage = 1;
-            }
-
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
-
-            // ⭐ 排序完成後回到原本選中的卡片。
-            if (selectedGame != null && RomCardListBox != null &&
-                RomCardListBox.Items.Contains(selectedGame))
-            {
-                RomCardListBox.SelectedItem = selectedGame;
-                _selectedGame = selectedGame;
-                RomCardListBox.ScrollIntoView(selectedGame);
-            }
         }
 
         private void SaveCurrentSortToPendingLastSelectedState()
         {
-            _activeSortPropertyName = NormalizeSortPropertyName(_activeSortPropertyName);
-
             string sortLine =
                 $"{_activeSortPropertyName}|" +
                 (_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc");
@@ -2964,7 +2841,8 @@ private void UpdatePlatformTreeView()
                 DataGridColumn? targetColumn = null;
                 foreach (var col in RomDataGrid.Columns)
                 {
-                    if (NormalizeSortPropertyName(col.SortMemberPath) == sortPath)
+                    if (col.SortMemberPath == sortPath ||
+                        (sortPath == "Emulator.EmulatorName" && col.SortMemberPath == "Emulator"))
                     {
                         targetColumn = col;
                         break;
@@ -4169,11 +4047,51 @@ private void UpdatePlatformTreeView()
                     }
                 }
 
-                // 🎯【排序鍵統一重建】
-                // 名稱、公司、類型、平台、模擬器等任何欄位修改後，
-                // 都重新計算 Parent / Child 的全部 Sort*，避免排序鍵殘留舊值。
-                RebuildAllSortWeights();
+                // 🎯【SortWeight 排序權重連動同步】：當遊戲名稱修改成功後，依據身分同步更新 SortWeight
+                string newName = editingRom.RomName ?? string.Empty;
+
+                if (editingRom.IsGroupParent)
+                {
+                    // 1. 編輯的是 Parent (老大)：更新老大自身的 SortWeight
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
+
+                    // 2. 找出所有屬於這個群組的 Child，全面更新其 SortWeight 的「前綴」
+                    if (!string.IsNullOrEmpty(editingRom.GroupId))
+                    {
+                        var children = _allScannedRoms.Where(r =>
+                            r.IsGroupChild &&
+                            r.GroupId == editingRom.GroupId &&
+                            string.Equals(r.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
+                        foreach (var child in children)
+                        {
+                            child.ParentGroupName = newName;
+                            string childOriginalName = child.RomName ?? string.Empty;
+                            child.SortWeight = BuildSortWeight(childOriginalName, child.Platform, newName);
+                        }
+                    }
+                }
+                else if (editingRom.IsGroupChild)
+                {
+                    // 3. 編輯的是 Child (子項目)：取得其所屬的 Parent 名稱作為前綴，更新其後綴
+                    string parentName = string.Empty;
+                    if (!string.IsNullOrEmpty(editingRom.GroupId))
+                    {
+                        var parent = _allScannedRoms.FirstOrDefault(p =>
+                            p.IsGroupParent &&
+                            p.GroupId == editingRom.GroupId &&
+                            string.Equals(p.Platform, editingRom.Platform, StringComparison.OrdinalIgnoreCase));
+                        if (parent != null) parentName = parent.RomName ?? string.Empty;
+                    }
+
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform, parentName);
+                }
+                else
+                {
+                    // 4. 獨立一般遊戲
+                    editingRom.SortWeight = BuildSortWeight(newName, editingRom.Platform);
+                }
             }
+
             if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
             {
                 string romFileNameTemp =
@@ -4205,8 +4123,18 @@ private void UpdatePlatformTreeView()
                         }
                     }
 
-                    // 編輯資料後維持目前使用者的排序方式，不再強制跳回「遊戲名稱」。
-                    ApplyDefaultSort();
+                    foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
+
+                    var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
+                    if (nameColumn != null) nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+
+                    var view = System.Windows.Data.CollectionViewSource.GetDefaultView(RomDataGrid.ItemsSource);
+                    if (view != null)
+                    {
+                        view.SortDescriptions.Clear();
+                        view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SortWeight", System.ComponentModel.ListSortDirection.Ascending));
+                        view.Refresh();
+                    }
                 }
             });
         }
@@ -4289,7 +4217,7 @@ private void UpdatePlatformTreeView()
                         }
 
                         // 🎯【SortWeight 寫入對齊】：不再沿用舊快取中的 SortWeight，
-                        // 直接依照新的規則重建，不再沿用舊版 SortWeight 格式。
+                        // 直接依照新的規則重建，避免舊版 \u001F 格式殘留。
                         if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                         {
                             string parentName = rom.ParentGroupName ?? string.Empty;
@@ -5085,7 +5013,7 @@ private void UpdatePlatformTreeView()
 
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -6811,12 +6739,7 @@ private void UpdatePlatformTreeView()
 
 
                 // =====================================================
-                // 12. 重建所有排序鍵
-                // =====================================================
-                RebuildAllSortWeights();
-
-                // =====================================================
-                // 13. 排序
+                // 12. 排序
                 // =====================================================
 
                 _allScannedRoms.Sort(
@@ -6883,7 +6806,6 @@ private void UpdatePlatformTreeView()
 
                 _allScannedRoms.Add(diag.GroupResult);
                 BuildGroupIndex();
-                RebuildAllSortWeights();
 
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
@@ -6919,8 +6841,6 @@ private void UpdatePlatformTreeView()
                     }
 
                     _allScannedRoms.Remove(parentRom);
-                    BuildGroupIndex();
-                    RebuildAllSortWeights();
 
                     await SaveRomCacheToDiskAsync();
                     RefreshListKeepSearchMode();
@@ -8443,15 +8363,15 @@ private void UpdatePlatformTreeView()
             }
 
 
-                // 🔒 這裡不再直接呼叫
-                // PlatformTreeView_SelectedItemChanged()
-                //
-                // 而是直接呼叫真正的刷新核心。
-                //
-                // true = 保留目前遊戲選取狀態，
-                //        不直接顯示平台預覽。
-                RefreshCurrentListCore(true);
-            
+            // 🔒 這裡不再直接呼叫
+            // PlatformTreeView_SelectedItemChanged()
+            //
+            // 而是直接呼叫真正的刷新核心。
+            //
+            // true = 保留目前遊戲選取狀態，
+            //        不直接顯示平台預覽。
+            RefreshCurrentListCore(true);
+
         }
         private GameRom? FindTargetRom(SelectionState state)
         {
@@ -8607,7 +8527,9 @@ private void UpdatePlatformTreeView()
             // SortWeight 已提供穩定的第二順位，不再需要因群組展開而鎖定排序。
             // 🌟 更新全域鎖定器
             _activeSortPropertyName =
-                NormalizeSortPropertyName(e.Column.SortMemberPath);
+                e.Column.SortMemberPath.Equals("Emulator.EmulatorName", StringComparison.OrdinalIgnoreCase)
+                    ? "Emulator"
+                    : e.Column.SortMemberPath;
             _activeSortDirection = (e.Column.SortDirection != System.ComponentModel.ListSortDirection.Descending)
                                    ? System.ComponentModel.ListSortDirection.Ascending
                                    : System.ComponentModel.ListSortDirection.Descending;
@@ -8616,29 +8538,10 @@ private void UpdatePlatformTreeView()
             // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
             e.Handled = true;
 
-            // ⭐ 排序前先記住目前選中的遊戲。
-            // 排序會改變 DataGrid 的列順序，因此排序完成後要把它重新捲回可視範圍。
-            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
-
             // 依照目前的全域排序狀態重新套用：
             //   第一順位 = 使用者選擇的欄位 / 方向
             //   第二順位 = 遊戲名稱（SortWeight，固定遞增）
             ApplyDefaultSort();
-
-            // ⭐ 排序完成後恢復原本選中的遊戲並捲到該列。
-            if (selectedGame != null)
-            {
-                Dispatcher.BeginInvoke(
-                    new Action(() =>
-                    {
-                        if (RomDataGrid.Items.Contains(selectedGame))
-                        {
-                            RomDataGrid.SelectedItem = selectedGame;
-                            RomDataGrid.ScrollIntoView(selectedGame);
-                        }
-                    }),
-                    DispatcherPriority.Loaded);
-            }
 
             // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
             SyncCardSortControls();
@@ -8654,7 +8557,7 @@ private void UpdatePlatformTreeView()
             foreach (var col in RomDataGrid.Columns)
             {
                 // 如果該欄位的成員路徑與我們鎖定的排序屬性一致，就強行補上箭頭
-                if (NormalizeSortPropertyName(col.SortMemberPath) == _activeSortPropertyName)
+                if (col.SortMemberPath == _activeSortPropertyName)
                 {
                     col.SortDirection = _activeSortDirection;
                 }
@@ -11604,7 +11507,7 @@ private void UpdatePlatformTreeView()
                 $"{currentMode}\n" +
                 $"{currentImageType}\n" +
                 $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
-                $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -12768,36 +12671,31 @@ private void UpdatePlatformTreeView()
             // 1. 找出所有真正的 Parent 字典 (以 Platform + GroupId 為唯一鍵)
             var trueParents = _allScannedRoms
                 .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(
-                    r => (Platform: r.Platform ?? string.Empty, GroupId: r.GroupId!),
-                    EqualityComparer<(string Platform, string GroupId)>.Default)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.First(),
-                    EqualityComparer<(string Platform, string GroupId)>.Default);
+                .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-            // 2. 徹底清查所有 Child，確保血緣與 Parent 名稱正確。
+            // 2. 徹底清查所有 Child，確保它們的血緣、前綴、邊距 100% 正確，絕不抓錯老大
             foreach (var rom in _allScannedRoms)
             {
                 if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
                 {
-                    string lookupPlatform = rom.Platform ?? string.Empty;
-                    var lookupKey = (Platform: lookupPlatform, GroupId: rom.GroupId!);
-
+                    string lookupKey = $"{rom.Platform}_{rom.GroupId}";
                     if (trueParents.TryGetValue(lookupKey, out var parentObj))
                     {
                         rom.ParentGroupName = parentObj.RomName;
+                        rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentObj.RomName ?? string.Empty);
+                        rom.DisplayMargin = "24,0,0,0";
                     }
                 }
+                else if (rom.IsGroupParent)
+                {
+                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
+                    rom.DisplayMargin = "0,0,0,0";
+                }
             }
-
-            // 3. 所有群組 / 非群組排序鍵一次完整重建。
-            //    不再在這裡自行拼 SortWeight，避免 SortWeight 與 SortCompany、
-            //    SortGameType 等新排序欄位彼此不同步。
-            RebuildAllSortWeights();
         }
         private bool _isModernCardView = false; // 預設為傳統模式
-                                                
+
         private bool _isSwitchingViewMode = false; // 🎯 Modern ↔ Traditional 模式切換期間，禁止 DataGrid SelectionChanged 改寫 _selectedGame
 
         private async void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
@@ -13408,7 +13306,7 @@ private void UpdatePlatformTreeView()
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                     }
                     catch { }
                 }
@@ -16404,7 +16302,7 @@ private void UpdatePlatformTreeView()
                         $"{currentMode}\n" +
                         $"{imageType}\n" +
                         $"{selectionType}\n" +
-                        $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        $"{_activeSortPropertyName}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
                 }
                 catch
                 {
@@ -16441,7 +16339,13 @@ private void UpdatePlatformTreeView()
 
             foreach (var rom in _allScannedRoms)
             {
-                if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
+                if (rom == null ||
+                    string.IsNullOrWhiteSpace(rom.RomPath))
+                    continue;
+
+                // 已經有 RomFileName 就不要再從 RomPath 重新解析。
+                // 這是為了避免 F5 / 重啟時對整個資料庫做不必要的全量同步。
+                if (!string.IsNullOrWhiteSpace(rom.RomFileName))
                     continue;
 
                 string romFileNameTemp =
@@ -16450,14 +16354,8 @@ private void UpdatePlatformTreeView()
                 if (string.IsNullOrWhiteSpace(romFileNameTemp))
                     continue;
 
-                if (!string.Equals(
-                        rom.RomFileName,
-                        romFileNameTemp,
-                        StringComparison.Ordinal))
-                {
-                    rom.RomFileName = romFileNameTemp;
-                    hasChanges = true;
-                }
+                rom.RomFileName = romFileNameTemp;
+                hasChanges = true;
             }
 
             return hasChanges;
