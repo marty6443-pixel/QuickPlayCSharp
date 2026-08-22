@@ -2810,13 +2810,40 @@ private void UpdatePlatformTreeView()
             // 群組展開時仍允許排序。
             // SortWeight 已包含 RomName + Platform（Child 則為 ParentName + Platform + RomName），
             // 因此排序不會再因群組展開而造成資料結構混亂。
+            // ⭐ 更換排序前先記住目前選中的遊戲。
+            // 排序後如果遊戲跑到其他頁面，仍要自動跳到它所在的位置。
+            GameRom? selectedGame =
+                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
             _activeSortPropertyName = sortProperty;
-            _currentPage = 1;
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+
+            // 依照排序後遊戲的新位置重新計算頁碼，而不是固定回第 1 頁。
+            if (selectedGame != null)
+            {
+                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
+                _currentPage = selectedIndex >= 0
+                    ? (selectedIndex / _pageSize) + 1
+                    : 1;
+            }
+            else
+            {
+                _currentPage = 1;
+            }
+
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
+
+            // ⭐ 排序完成後恢復選取，並把卡片捲到目前選中的遊戲。
+            if (selectedGame != null && RomCardListBox != null &&
+                RomCardListBox.Items.Contains(selectedGame))
+            {
+                RomCardListBox.SelectedItem = selectedGame;
+                _selectedGame = selectedGame;
+                RomCardListBox.ScrollIntoView(selectedGame);
+            }
         }
 
         private async void BtnCardSortDirection_Click(object sender, RoutedEventArgs e)
@@ -2829,12 +2856,38 @@ private void UpdatePlatformTreeView()
                     ? System.ComponentModel.ListSortDirection.Descending
                     : System.ComponentModel.ListSortDirection.Ascending;
 
-            _currentPage = 1;
+            // ⭐ 更換排序前先記住目前選中的遊戲。
+            GameRom? selectedGame =
+                RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
             _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+
+            // 重新計算選中遊戲排序後所在的頁面。
+            if (selectedGame != null)
+            {
+                int selectedIndex = _allFilteredGames.IndexOf(selectedGame);
+                _currentPage = selectedIndex >= 0
+                    ? (selectedIndex / _pageSize) + 1
+                    : 1;
+            }
+            else
+            {
+                _currentPage = 1;
+            }
+
             SyncCardSortControls();
             SaveCurrentSortToPendingLastSelectedState();
 
             await LoadPagedGamesAsync(_allFilteredGames);
+
+            // ⭐ 排序完成後回到原本選中的卡片。
+            if (selectedGame != null && RomCardListBox != null &&
+                RomCardListBox.Items.Contains(selectedGame))
+            {
+                RomCardListBox.SelectedItem = selectedGame;
+                _selectedGame = selectedGame;
+                RomCardListBox.ScrollIntoView(selectedGame);
+            }
         }
 
         private void SaveCurrentSortToPendingLastSelectedState()
@@ -8563,10 +8616,29 @@ private void UpdatePlatformTreeView()
             // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
             e.Handled = true;
 
+            // ⭐ 排序前先記住目前選中的遊戲。
+            // 排序會改變 DataGrid 的列順序，因此排序完成後要把它重新捲回可視範圍。
+            GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+
             // 依照目前的全域排序狀態重新套用：
             //   第一順位 = 使用者選擇的欄位 / 方向
             //   第二順位 = 遊戲名稱（SortWeight，固定遞增）
             ApplyDefaultSort();
+
+            // ⭐ 排序完成後恢復原本選中的遊戲並捲到該列。
+            if (selectedGame != null)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (RomDataGrid.Items.Contains(selectedGame))
+                        {
+                            RomDataGrid.SelectedItem = selectedGame;
+                            RomDataGrid.ScrollIntoView(selectedGame);
+                        }
+                    }),
+                    DispatcherPriority.Loaded);
+            }
 
             // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
             SyncCardSortControls();
