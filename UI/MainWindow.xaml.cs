@@ -12395,6 +12395,59 @@ private void UpdatePlatformTreeView()
         }
         private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            // =========================================================
+            // ⭐ 傳統模式：再次點擊「目前已選中的相同平台」
+            //    = 取消目前遊戲選取，回到平台層級預覽。
+            //
+            // 例：
+            // Nintendo N64 → 選 A 遊戲
+            // 再點一次 Nintendo N64
+            // → 清除遊戲選取
+            // → 顯示 Nintendo N64 平台圖片與說明
+            //
+            // 注意：只有「相同平台 + 已有遊戲選取」才執行。
+            // 點其他平台仍交給原本的 SelectedItemChanged 流程。
+            // =========================================================
+            if (!_isModernCardView &&
+                RomDataGrid != null &&
+                RomDataGrid.SelectedItem is GameRom &&
+                e.OriginalSource is DependencyObject source &&
+                VisualUpwardSearch(source) is TreeViewItem clickedItem &&
+                PlatformTreeView.SelectedItem is TreeViewItem currentTreeItem)
+            {
+                string clickedTag = clickedItem.Tag?.ToString() ?? string.Empty;
+                string currentTag = currentTreeItem.Tag?.ToString() ?? string.Empty;
+
+                if (!string.IsNullOrEmpty(clickedTag) &&
+                    string.Equals(clickedTag, currentTag, StringComparison.OrdinalIgnoreCase) &&
+                    clickedTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                {
+                    // 先清除 DataGrid 選取，避免右側仍被視為遊戲預覽。
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
+
+                    // 現代模式的跨模式選取狀態也一起清除。
+                    _selectedGame = null;
+
+                    // 直接回到目前平台的圖片＋說明。
+                    UpdateRightPanelPreview();
+
+                    // 與真正切換平台相同：ScrollBar 回到最上方，但不選取第一筆遊戲。
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            var scrollViewer =
+                                GetDescendantByType<ScrollViewer>(RomDataGrid);
+                            scrollViewer?.ScrollToVerticalOffset(0);
+                        }),
+                        DispatcherPriority.Loaded);
+
+                    // 阻止 WPF 對同一個已選取 TreeViewItem 再做一次預設點擊處理。
+                    e.Handled = true;
+                    return;
+                }
+            }
+
             // 🛡️ 如果當前有任何群組處於展開狀態，且左側被停用/鎖定
             if (HasAnyGroupExpanded())
             {
