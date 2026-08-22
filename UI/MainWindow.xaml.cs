@@ -606,8 +606,10 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 5) savedImageType = lines[4].Trim();
                         if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
 
-                        // ⭐ F5 / 重啟才還原上一次排序；一般全新啟動仍固定「遊戲名稱 ↑」。
-                        if (_restoreSortFromLastFile && lines.Length >= 7)
+                        // ⭐ 只要 last_selected_rom.txt 有排序紀錄，就還原上一次排序。
+                        //    F5 / Reboot 與一般重新開啟程式使用完全相同的規則。
+                        //    若沒有第 7 行，才使用預設的「遊戲名稱 ↑」。
+                        if (lines.Length >= 7)
                         {
                             string savedSort = lines[6].Trim();
                             if (!string.IsNullOrWhiteSpace(savedSort))
