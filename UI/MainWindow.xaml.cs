@@ -10641,6 +10641,9 @@ private void UpdatePlatformTreeView()
                 double currentTop = this.Top;
                 WindowState currentState = this.WindowState;
 
+                double fullScreenWidth = this.Width;
+                double fullScreenHeight = this.Height;
+
                 if (currentState == WindowState.Maximized)
                 {
                     var interopHelper =
@@ -10651,8 +10654,35 @@ private void UpdatePlatformTreeView()
 
                     if (screen != null)
                     {
-                        currentLeft = screen.WorkingArea.Left;
-                        currentTop = screen.WorkingArea.Top;
+                        double resizeBorderX =
+                            SystemParameters.ResizeFrameVerticalBorderWidth;
+
+                        double resizeBorderY =
+                            SystemParameters.ResizeFrameHorizontalBorderHeight;
+
+                        // =========================================================
+                        // ⭐ Normal Window 模擬全螢幕
+                        //
+                        // WPF Normal Window 還存在：
+                        //   左右 Resize Border
+                        //   上方 Resize Border
+                        //   Title Bar / Caption
+                        //
+                        // 因此需要把這些 Non-Client Area 補回來。
+                        // =========================================================
+
+                        currentLeft =
+                            screen.Bounds.Left - resizeBorderX - 3;
+
+                        currentTop =
+                            screen.Bounds.Top - resizeBorderY;
+
+                        fullScreenWidth =
+                            screen.Bounds.Width + resizeBorderX * 2 + 6;
+
+                        fullScreenHeight =
+                            screen.Bounds.Height
+                            + resizeBorderY * 2;
                     }
                     else
                     {
@@ -10760,15 +10790,15 @@ private void UpdatePlatformTreeView()
                     currentTag,
                     currentLeft,
                     currentTop,
-                    currentWidth,
-                    currentHeight,
-                    WindowState.Maximized);
+                    fullScreenWidth,
+                    fullScreenHeight,
+                    WindowState.Normal);
 
                 // =========================================================
                 // ⭐ 關鍵 1：
                 // 新視窗從一開始就不可見
                 // =========================================================
-                freshFullScreenWindow.Opacity = 0.0;
+                //freshFullScreenWindow.Opacity = 0.0;
 
                 // =========================================================
                 // ⭐ 關鍵 2：
