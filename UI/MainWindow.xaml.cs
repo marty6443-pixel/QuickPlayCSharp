@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -128,6 +128,7 @@ namespace QuickPlayCSharp.UI
         {
             public string? RomPath { get; init; }
             public string? MameName { get; init; }
+            public string? Platform { get; init; }
         }
         // 僅用於平台切換時的群組展開保護；排序已不再受群組展開狀態限制。
         private bool HasAnyGroupExpanded()
@@ -695,6 +696,7 @@ namespace QuickPlayCSharp.UI
                 string savedImageType = string.Empty;
                 string savedSelectionType = string.Empty;
                 string savedGroupId = string.Empty;
+                string savedPlatform = string.Empty;
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
@@ -707,6 +709,7 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 5) savedImageType = lines[4].Trim();
                         if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
                         if (lines.Length >= 8) savedGroupId = lines[7].Trim();
+                        if (lines.Length >= 9) savedPlatform = lines[8].Trim();
 
                         // ⭐ 只要 last_selected_rom.txt 有排序紀錄，就還原上一次排序。
                         //    F5 / Reboot 與一般重新開啟程式使用完全相同的規則。
@@ -759,7 +762,8 @@ namespace QuickPlayCSharp.UI
 
                 if (!string.IsNullOrEmpty(savedPath) ||
                     !string.IsNullOrEmpty(savedMameName) ||
-                    !string.IsNullOrEmpty(savedGroupId))
+                    !string.IsNullOrEmpty(savedGroupId) ||
+                    !string.IsNullOrEmpty(savedPlatform))
                 {
                     _focusedRomPath = savedPath;
 
@@ -790,6 +794,8 @@ namespace QuickPlayCSharp.UI
                              targetTag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase) ||
                              (targetTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
                               string.Equals(r.Platform, targetTag.Substring(5), StringComparison.OrdinalIgnoreCase))) &&
+                            (string.IsNullOrWhiteSpace(savedPlatform) ||
+                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                             // GroupId 只能定位到「群組」，Child 還必須用 MameName / RomPath 定位到真正的 Child。
                             (!savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
                              (string.IsNullOrWhiteSpace(savedMameName) ||
@@ -810,10 +816,14 @@ namespace QuickPlayCSharp.UI
                                 r.MameName.Equals(
                                     savedMameName,
                                     StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                 string.Equals(
                                     r.RomPath,
                                     savedPath,
-                                    StringComparison.OrdinalIgnoreCase));
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                         }
                         else if (savedSelectionType.Equals(
                                      "Parent",
@@ -825,10 +835,14 @@ namespace QuickPlayCSharp.UI
                                 r.MameName.Equals(
                                     savedMameName,
                                     StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                 string.Equals(
                                     r.RomPath,
                                     savedPath,
-                                    StringComparison.OrdinalIgnoreCase));
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                         }
                         else
                         {
@@ -840,10 +854,14 @@ namespace QuickPlayCSharp.UI
                                 r.MameName.Equals(
                                     savedMameName,
                                     StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                 string.Equals(
                                     r.RomPath,
                                     savedPath,
-                                    StringComparison.OrdinalIgnoreCase));
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                         }
                     }
 
@@ -859,7 +877,9 @@ namespace QuickPlayCSharp.UI
                             !string.IsNullOrEmpty(r.MameName) &&
                             r.MameName.Equals(
                                 savedMameName,
-                                StringComparison.OrdinalIgnoreCase));
+                                StringComparison.OrdinalIgnoreCase) &&
+                            (string.IsNullOrWhiteSpace(savedPlatform) ||
+                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                     }
 
                     // 明確記錄為 Parent 時，RomPath 不得 fallback 到 Child。
@@ -872,7 +892,9 @@ namespace QuickPlayCSharp.UI
                             string.Equals(
                                 r.RomPath,
                                 savedPath,
-                                StringComparison.OrdinalIgnoreCase));
+                                StringComparison.OrdinalIgnoreCase) &&
+                            (string.IsNullOrWhiteSpace(savedPlatform) ||
+                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                     }
 
                     // 只有「上次明確選的是 Child」才允許為還原 Child 而展開 Parent。
@@ -973,13 +995,17 @@ namespace QuickPlayCSharp.UI
                             {
                                 targetRom = currentScope.FirstOrDefault(r =>
                                     r.IsGroupParent &&
-                                    string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase));
+                                    string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                             }
                             else if (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase))
                             {
                                 targetRom = currentScope.FirstOrDefault(r =>
                                     r.IsGroupChild &&
                                     string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                     (string.IsNullOrEmpty(savedMameName) ||
                                      string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)) &&
                                     (string.IsNullOrEmpty(savedPath) ||
@@ -999,6 +1025,8 @@ namespace QuickPlayCSharp.UI
                                     r.MameName.Equals(
                                         savedMameName,
                                         StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                     string.Equals(
                                         r.RomPath,
                                         savedPath,
@@ -1014,6 +1042,8 @@ namespace QuickPlayCSharp.UI
                                     r.MameName.Equals(
                                         savedMameName,
                                         StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                     string.Equals(
                                         r.RomPath,
                                         savedPath,
@@ -1028,6 +1058,8 @@ namespace QuickPlayCSharp.UI
                                     r.MameName.Equals(
                                         savedMameName,
                                         StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                                     string.Equals(
                                         r.RomPath,
                                         savedPath,
@@ -1046,7 +1078,9 @@ namespace QuickPlayCSharp.UI
                                 !string.IsNullOrEmpty(r.MameName) &&
                                 r.MameName.Equals(
                                     savedMameName,
-                                    StringComparison.OrdinalIgnoreCase));
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                         }
 
                         if (targetRom == null &&
@@ -1056,7 +1090,9 @@ namespace QuickPlayCSharp.UI
                                 string.Equals(
                                     r.RomPath,
                                     savedPath,
-                                    StringComparison.OrdinalIgnoreCase));
+                                    StringComparison.OrdinalIgnoreCase) &&
+                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                         }
                         if (targetRom != null)
                         {
@@ -1090,7 +1126,7 @@ namespace QuickPlayCSharp.UI
                         try
                         {
                             await Task.Delay(150);
-                            await FocusAndScrollToRomSmart(savedMameName, savedPath, savedSelectionType, savedGroupId);
+                            await FocusAndScrollToRomSmart(savedMameName, savedPath, savedSelectionType, savedGroupId, savedPlatform);
 
                             // =========================================================
                             // ⭐ Parent 最終選取保護
@@ -1115,7 +1151,9 @@ namespace QuickPlayCSharp.UI
                                             .OfType<GameRom>()
                                             .FirstOrDefault(r =>
                                                 r.IsGroupParent &&
-                                                string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase));
+                                                string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                                     }
 
                                     // 舊版記錄沒有 GroupId：先由 RomPath 找 Child，再取得同 Group 的 Parent。
@@ -1123,7 +1161,9 @@ namespace QuickPlayCSharp.UI
                                     {
                                         var childForParent = _allScannedRoms.FirstOrDefault(r =>
                                             r.IsGroupChild &&
-                                            string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase));
+                                            string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase) &&
+                                            (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
 
                                         if (childForParent != null && !string.IsNullOrWhiteSpace(childForParent.GroupId))
                                         {
@@ -5461,7 +5501,7 @@ namespace QuickPlayCSharp.UI
 
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}\n{selectedRom.Platform ?? string.Empty}";
                     }
                     catch { }
                 }
@@ -5490,7 +5530,8 @@ namespace QuickPlayCSharp.UI
             string targetMameName,
             string targetRomPath,
             string savedSelectionType = "",
-            string savedGroupId = "")
+            string savedGroupId = "",
+            string savedPlatform = "")
         {
             if (RomDataGrid == null)
                 return;
@@ -5517,6 +5558,8 @@ namespace QuickPlayCSharp.UI
                     string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
                     ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
                      (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild)) &&
+                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                     (!savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
                      (string.IsNullOrWhiteSpace(targetMameName) ||
                       string.Equals(r.MameName, targetMameName, StringComparison.OrdinalIgnoreCase)) &&
@@ -5538,6 +5581,8 @@ namespace QuickPlayCSharp.UI
                     r.MameName.Equals(
                         targetMameName,
                         StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
                     (string.IsNullOrWhiteSpace(savedSelectionType) ||
                      (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
                      (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
@@ -5559,7 +5604,9 @@ namespace QuickPlayCSharp.UI
                     string.Equals(
                         r.RomPath,
                         targetRomPath,
-                        StringComparison.OrdinalIgnoreCase));
+                        StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(savedPlatform) ||
+                     string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
             }
 
             if (targetRom == null)
@@ -8912,7 +8959,8 @@ namespace QuickPlayCSharp.UI
                 return new SelectionState
                 {
                     RomPath = rom.RomPath,
-                    MameName = rom.MameName
+                    MameName = rom.MameName,
+                    Platform = rom.Platform
                 };
             }
 
@@ -8953,7 +9001,9 @@ namespace QuickPlayCSharp.UI
                     .FirstOrDefault(r =>
                         !string.IsNullOrEmpty(r.MameName) &&
                         r.MameName.Equals(state.MameName,
-                            StringComparison.OrdinalIgnoreCase));
+                            StringComparison.OrdinalIgnoreCase) &&
+                        (string.IsNullOrWhiteSpace(state.Platform) ||
+                         string.Equals(r.Platform, state.Platform, StringComparison.OrdinalIgnoreCase)));
             }
 
             if (targetRom == null &&
@@ -8962,7 +9012,9 @@ namespace QuickPlayCSharp.UI
                 targetRom = RomDataGrid.Items
                     .Cast<GameRom>()
                     .FirstOrDefault(r =>
-                        r.RomPath == state.RomPath);
+                        r.RomPath == state.RomPath &&
+                        (string.IsNullOrWhiteSpace(state.Platform) ||
+                         string.Equals(r.Platform, state.Platform, StringComparison.OrdinalIgnoreCase)));
             }
 
             return targetRom;
@@ -12098,7 +12150,8 @@ namespace QuickPlayCSharp.UI
                 $"{currentImageType}\n" +
                 $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
                 $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
-                $"{selectedRom.GroupId ?? string.Empty}";
+                $"{selectedRom.GroupId ?? string.Empty}\n" +
+                $"{selectedRom.Platform ?? string.Empty}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -13917,7 +13970,7 @@ namespace QuickPlayCSharp.UI
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}\n{selectedRom.Platform ?? string.Empty}";
                     }
                     catch { }
                 }
@@ -16913,7 +16966,9 @@ namespace QuickPlayCSharp.UI
                         $"{currentMode}\n" +
                         $"{imageType}\n" +
                         $"{selectionType}\n" +
-                        $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
+                        $"{selectedRom.GroupId ?? string.Empty}\n" +
+                        $"{selectedRom.Platform ?? string.Empty}";
                 }
                 catch
                 {
