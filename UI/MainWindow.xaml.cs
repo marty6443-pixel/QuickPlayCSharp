@@ -3532,9 +3532,11 @@ namespace QuickPlayCSharp.UI
                     string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist", $"{fileNameWithoutExt}_lost.txt");
                     List<string> lostList = new List<string>();
 
-                    var existingMameNames = new HashSet<string>(_allScannedRoms.Where(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)).Select(r => r.MameName), StringComparer.OrdinalIgnoreCase);
-
-                    // 2. 移除該平台舊的資料，避免重複累積
+                    // 2. 移除該平台舊的資料，避免重複累積。
+                    // 注意：Softlist Scan 是「重建該平台」而不是增量追加，
+                    // 因此不能在移除舊資料前建立 existingMameNames 再拿來跳過掃描。
+                    // 否則原本已有資料時，所有既有 Softlist 都會被 continue，
+                    // platformRoms 最後變成空清單，導致掃描後該平台被清空。
                     _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
                     List<GameRom> platformRoms = new List<GameRom>();
@@ -3545,8 +3547,6 @@ namespace QuickPlayCSharp.UI
                     // 3. 第一階段：極速檔案配對迴圈 (使用暫存清單，不直接碰觸大庫)
                     foreach (var soft in softwareList)
                     {
-                        if (existingMameNames.Contains(soft.Name ?? string.Empty)) continue;
-
                         string foundPath = "";
 
                         // 核心判斷邏輯
@@ -3640,7 +3640,6 @@ namespace QuickPlayCSharp.UI
                             }
 
                             platformRoms.Add(newRom);
-                            existingMameNames.Add(soft.Name ?? string.Empty);
                             foundCount++;
                         }
                         else
@@ -3649,7 +3648,36 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 4. 輸出遺漏清單
+                    // 4. 掃描完成後立即依目前「遊戲名稱管理」設定套用名稱互換。
+                    //    Window_Loaded 時才套用會造成：F5/重啟前看起來沒有互換。
+                    //    Softlist 新建立的 GameRom 預設 IsNameExchanged=false，
+                    //    因此這裡必須在加入總資料庫前直接套用。
+                    if (_cachedGameAISettings != null &&
+                        _cachedGameAISettings.RenameAction == "ChangeToLangName")
+                    {
+                        foreach (var rom in platformRoms)
+                        {
+                            bool hasLangDiff =
+                                !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                                (
+                                    string.IsNullOrWhiteSpace(rom.Language) ||
+                                    !string.Equals(
+                                        rom.Language,
+                                        _cachedGameAISettings.TargetLanguage,
+                                        StringComparison.OrdinalIgnoreCase)
+                                );
+
+                            if (hasLangDiff && !rom.IsNameExchanged)
+                            {
+                                string temp = rom.RomName ?? string.Empty;
+                                rom.RomName = rom.AlternativeName;
+                                rom.AlternativeName = temp;
+                                rom.IsNameExchanged = true;
+                            }
+                        }
+                    }
+
+                    // 5. 輸出遺漏清單
                     try
                     {
                         string softlistDatsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist");
@@ -3775,9 +3803,7 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
                     BuildGroupIndex();
                     // 7. 完成掃描資料整理後，再一次完整寫入快取。
-                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
-
-                    EnsureSortWeights();
+                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗；此方法已完整重建 SortWeight
                     BuildGroupIndex();
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
@@ -3903,7 +3929,6 @@ namespace QuickPlayCSharp.UI
                     if (advancedScanWin.IsAutoGroupEnabled)
                     {
                         // 建立本平台 MameName -> Rom 物件的對應字典
-                        var romDict = platformRoms.ToDictionary(r => r.MameName, StringComparer.OrdinalIgnoreCase);
 
                         // 找出有哪些 Parent 代號實際存在於這次掃到的清單中
                         var activeParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -4011,9 +4036,7 @@ namespace QuickPlayCSharp.UI
                     BuildGroupIndex();
 
                     // 6. 完成掃描資料整理後，再一次完整寫入快取。
-                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
-
-                    EnsureSortWeights();
+                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗；此方法已完整重建 SortWeight
                     BuildGroupIndex();
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
