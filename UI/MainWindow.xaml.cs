@@ -789,7 +789,13 @@ namespace QuickPlayCSharp.UI
                             (targetTag == "ALL_GAMES" ||
                              targetTag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase) ||
                              (targetTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
-                              string.Equals(r.Platform, targetTag.Substring(5), StringComparison.OrdinalIgnoreCase))));
+                              string.Equals(r.Platform, targetTag.Substring(5), StringComparison.OrdinalIgnoreCase))) &&
+                            // GroupId 只能定位到「群組」，Child 還必須用 MameName / RomPath 定位到真正的 Child。
+                            (!savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
+                             (string.IsNullOrWhiteSpace(savedMameName) ||
+                              string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)) &&
+                             (string.IsNullOrWhiteSpace(savedPath) ||
+                              string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase))));
                     }
 
                     if (savedTargetRom == null && !string.IsNullOrEmpty(savedMameName))
@@ -971,7 +977,9 @@ namespace QuickPlayCSharp.UI
                                     r.IsGroupChild &&
                                     string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
                                     (string.IsNullOrEmpty(savedMameName) ||
-                                     string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)));
+                                     string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)) &&
+                                    (string.IsNullOrEmpty(savedPath) ||
+                                     string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase)));
                             }
                         }
 
@@ -5441,7 +5449,12 @@ namespace QuickPlayCSharp.UI
                 targetRom = _allScannedRoms.FirstOrDefault(r =>
                     string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
                     ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
-                     (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild)));
+                     (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild)) &&
+                    (!savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
+                     (string.IsNullOrWhiteSpace(targetMameName) ||
+                      string.Equals(r.MameName, targetMameName, StringComparison.OrdinalIgnoreCase)) &&
+                     (string.IsNullOrWhiteSpace(targetRomPath) ||
+                      string.Equals(r.RomPath, targetRomPath, StringComparison.OrdinalIgnoreCase))));
             }
 
             // =========================================================
@@ -5585,9 +5598,15 @@ namespace QuickPlayCSharp.UI
                     .OfType<GameRom>()
                     .FirstOrDefault(r =>
                         string.Equals(r.GroupId, targetRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.Platform, targetRom.Platform, StringComparison.OrdinalIgnoreCase) &&
                         ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
                          (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
-                         (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)));
+                         (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)) &&
+                        (!savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
+                         (string.IsNullOrWhiteSpace(targetRom.MameName) ||
+                          string.Equals(r.MameName, targetRom.MameName, StringComparison.OrdinalIgnoreCase)) &&
+                         (string.IsNullOrWhiteSpace(targetRom.RomPath) ||
+                          string.Equals(r.RomPath, targetRom.RomPath, StringComparison.OrdinalIgnoreCase))));
             }
 
             if (gridTarget == null && !string.IsNullOrEmpty(targetRom.MameName))
@@ -11889,8 +11908,12 @@ namespace QuickPlayCSharp.UI
                 selectedRom = RomDataGrid?.SelectedItem as GameRom;
             }
 
+            // 一般平台手動建立的 Group Parent 可能沒有 RomPath / MameName。
+            // 只要有 GroupId，就仍然可以完整記錄 F5 / Reboot 的選取狀態。
             if (selectedRom == null ||
-                string.IsNullOrWhiteSpace(selectedRom.RomPath))
+                (string.IsNullOrWhiteSpace(selectedRom.RomPath) &&
+                 string.IsNullOrWhiteSpace(selectedRom.MameName) &&
+                 string.IsNullOrWhiteSpace(selectedRom.GroupId)))
             {
                 return;
             }
