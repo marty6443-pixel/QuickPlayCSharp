@@ -862,8 +862,11 @@ namespace QuickPlayCSharp.UI
                                 StringComparison.OrdinalIgnoreCase));
                     }
 
+                    // 明確記錄為 Parent 時，RomPath 不得 fallback 到 Child。
+                    // Parent 的 RomPath 可能只是其所屬 Child 的檔案路徑。
                     if (savedTargetRom == null &&
-                        !string.IsNullOrEmpty(savedPath))
+                        !string.IsNullOrEmpty(savedPath) &&
+                        !savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase))
                     {
                         savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
                             string.Equals(
@@ -872,8 +875,9 @@ namespace QuickPlayCSharp.UI
                                 StringComparison.OrdinalIgnoreCase));
                     }
 
-                    // 如果上次選的是 Child，就先把 Parent 展開
-                    if (savedTargetRom != null &&
+                    // 只有「上次明確選的是 Child」才允許為還原 Child 而展開 Parent。
+                    if (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) &&
+                        savedTargetRom != null &&
                         savedTargetRom.IsGroupChild &&
                         !string.IsNullOrEmpty(savedTargetRom.GroupId))
                     {
@@ -1087,6 +1091,61 @@ namespace QuickPlayCSharp.UI
                         {
                             await Task.Delay(150);
                             await FocusAndScrollToRomSmart(savedMameName, savedPath, savedSelectionType, savedGroupId);
+
+                            // =========================================================
+                            // ⭐ Parent 最終選取保護
+                            //
+                            // FocusAndScrollToRomSmart 主要負責定位 / 滾動。
+                            // 開機還原時若 Group Parent 沒有自己的 RomPath，
+                            // 或其 RomPath 與 Child 共用，不能再讓一般 Selection
+                            // 邏輯用 RomPath 猜測目標。
+                            // 這裡在最後一個 UI cycle 明確依「選取類型 + GroupId」
+                            // 再選一次真正的 Parent。
+                            // =========================================================
+                            if (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase))
+                            {
+                                await Dispatcher.InvokeAsync(() =>
+                                {
+                                    GameRom? parentToSelect = null;
+
+                                    // 第一優先：GroupId + Parent
+                                    if (!string.IsNullOrWhiteSpace(savedGroupId))
+                                    {
+                                        parentToSelect = RomDataGrid.Items
+                                            .OfType<GameRom>()
+                                            .FirstOrDefault(r =>
+                                                r.IsGroupParent &&
+                                                string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase));
+                                    }
+
+                                    // 舊版記錄沒有 GroupId：先由 RomPath 找 Child，再取得同 Group 的 Parent。
+                                    if (parentToSelect == null && !string.IsNullOrWhiteSpace(savedPath))
+                                    {
+                                        var childForParent = _allScannedRoms.FirstOrDefault(r =>
+                                            r.IsGroupChild &&
+                                            string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase));
+
+                                        if (childForParent != null && !string.IsNullOrWhiteSpace(childForParent.GroupId))
+                                        {
+                                            parentToSelect = RomDataGrid.Items
+                                                .OfType<GameRom>()
+                                                .FirstOrDefault(r =>
+                                                    r.IsGroupParent &&
+                                                    string.Equals(r.GroupId, childForParent.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                                                    string.Equals(r.Platform, childForParent.Platform, StringComparison.OrdinalIgnoreCase));
+                                        }
+                                    }
+
+                                    if (parentToSelect != null)
+                                    {
+                                        // Parent 本身必須保持收合；這裡只負責選取，不展開。
+                                        RomDataGrid.SelectedItem = parentToSelect;
+                                        RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(parentToSelect);
+                                        RomDataGrid.ScrollIntoView(parentToSelect);
+                                    }
+                                }, DispatcherPriority.Loaded);
+                            }
+
                             // 🌟【關鍵修正】：在傳統模式對焦完成後，強制手動觸發一次右側預覽面板更新！
                             UpdateRightPanelPreview(savedImageType);
                         }
@@ -1101,8 +1160,16 @@ namespace QuickPlayCSharp.UI
                 }), System.Windows.Threading.DispatcherPriority.Loaded);
 
             }, System.Windows.Threading.DispatcherPriority.Background);
-            // 🎯 關鍵：在視窗載入完成、資料就緒的最後一刻，強制套用預設排序並點亮欄位箭頭！
-            ApplyDefaultSort();
+            // 🎯 開機 / F5 還原時，前面已從 last_selected_rom.txt 載入
+            // _activeSortPropertyName / _activeSortDirection。
+            // 這裡不能再呼叫 ApplyDefaultSort()，否則會把使用者上次的排序
+            // （例如 SortWeight|Asc）覆蓋成預設排序。
+            //
+            // 一般首次啟動沒有保存排序時，載入流程本身會維持既有預設值。
+            if (!_isRestoringState)
+            {
+                ApplyDefaultSort();
+            }
 
             this.Visibility = Visibility.Visible;
             this.Activate();
@@ -5481,8 +5548,11 @@ namespace QuickPlayCSharp.UI
             // 2. MameName 找不到，再退回 RomPath
             // =========================================================
 
+            // Parent 的 RomPath 可能實際屬於 Child。
+            // savedSelectionType 已明確是 Parent 時，不能用 RomPath 把 Child 找回來。
             if (targetRom == null &&
-                !string.IsNullOrEmpty(targetRomPath))
+                !string.IsNullOrEmpty(targetRomPath) &&
+                !savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase))
             {
                 targetRom = _allScannedRoms.FirstOrDefault(r =>
                     !string.IsNullOrEmpty(r.RomPath) &&
@@ -8794,6 +8864,13 @@ namespace QuickPlayCSharp.UI
         /// </summary>
         private void ExpandGroupIfNeeded(GameRom targetRom)
         {
+            // 開機 / F5 還原期間，群組展開由開機還原核心統一處理。
+            // RestoreSelection() 只有 RomPath / MameName，對 Group Parent 而言
+            // RomPath 可能指向 Child；此時若再執行這裡的自動展開，就會把
+            // 「上次選 Parent」誤判成「目前要還原 Child」。
+            if (_isRestoringState)
+                return;
+
             if (!targetRom.IsGroupChild)
                 return;
 
