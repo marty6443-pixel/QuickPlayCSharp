@@ -670,11 +670,12 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // ⭐ 每次 Window_Loaded 都強制重建，淘汰舊版 SortWeight。
-            RebuildAllSortWeights();
-
+            // ⭐ 開機只在群組血緣清洗完成後重建一次 SortWeight。
+            // SanitizeAndFixGroups() 會先修正 ParentGroupName，最後統一呼叫
+            // RebuildAllSortWeights()；避免 F5 同一批資料重建兩次。
             BuildGroupIndex();
-            SanitizeAndFixGroups(); // 🎯 新增這行：開機載入時立刻大清洗
+            SanitizeAndFixGroups();
+            BuildGroupIndex();
             if (hadRomChanges || romFileNameChanged)
                 await SaveRomCacheToDiskAsync(fullSave: true);
             else
@@ -693,6 +694,7 @@ namespace QuickPlayCSharp.UI
                 string savedMode = string.Empty;
                 string savedImageType = string.Empty;
                 string savedSelectionType = string.Empty;
+                string savedGroupId = string.Empty;
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
@@ -704,6 +706,7 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 4) savedMode = lines[3].Trim();
                         if (lines.Length >= 5) savedImageType = lines[4].Trim();
                         if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
+                        if (lines.Length >= 8) savedGroupId = lines[7].Trim();
 
                         // ⭐ 只要 last_selected_rom.txt 有排序紀錄，就還原上一次排序。
                         //    F5 / Reboot 與一般重新開啟程式使用完全相同的規則。
@@ -754,7 +757,9 @@ namespace QuickPlayCSharp.UI
                     _lastSelectedImageType = savedImageType;
                 }
 
-                if (!string.IsNullOrEmpty(savedPath))
+                if (!string.IsNullOrEmpty(savedPath) ||
+                    !string.IsNullOrEmpty(savedMameName) ||
+                    !string.IsNullOrEmpty(savedGroupId))
                 {
                     _focusedRomPath = savedPath;
 
@@ -773,7 +778,21 @@ namespace QuickPlayCSharp.UI
                     // 所以不能只靠 MameName / RomPath 判斷。
                     // =========================================================
 
-                    if (!string.IsNullOrEmpty(savedMameName))
+                    // 一般平台手動建立的 Group Parent 可能沒有 MameName / RomPath。
+                    // 這類 Parent 優先使用 GroupId 還原。
+                    if (!string.IsNullOrEmpty(savedGroupId))
+                    {
+                        savedTargetRom = _allScannedRoms.FirstOrDefault(r =>
+                            string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                            ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                             (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild)) &&
+                            (targetTag == "ALL_GAMES" ||
+                             targetTag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase) ||
+                             (targetTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
+                              string.Equals(r.Platform, targetTag.Substring(5), StringComparison.OrdinalIgnoreCase))));
+                    }
+
+                    if (savedTargetRom == null && !string.IsNullOrEmpty(savedMameName))
                     {
                         if (savedSelectionType.Equals(
                                 "Child",
@@ -938,7 +957,25 @@ namespace QuickPlayCSharp.UI
                         // ⭐ Modern 模式：同樣依 Parent / Child 類型找真正目標
                         // =========================================================
 
-                        if (!string.IsNullOrEmpty(savedMameName))
+                        if (!string.IsNullOrEmpty(savedGroupId))
+                        {
+                            if (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = currentScope.FirstOrDefault(r =>
+                                    r.IsGroupParent &&
+                                    string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase));
+                            }
+                            else if (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = currentScope.FirstOrDefault(r =>
+                                    r.IsGroupChild &&
+                                    string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                                    (string.IsNullOrEmpty(savedMameName) ||
+                                     string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)));
+                            }
+                        }
+
+                        if (targetRom == null && !string.IsNullOrEmpty(savedMameName))
                         {
                             if (savedSelectionType.Equals(
                                     "Child",
@@ -1034,12 +1071,14 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     // 傳統模式的還原保持原本的 FocusAndScrollToRomSmart
-                    if (!string.IsNullOrEmpty(savedPath))
+                    if (!string.IsNullOrEmpty(savedPath) ||
+                        !string.IsNullOrEmpty(savedMameName) ||
+                        !string.IsNullOrEmpty(savedGroupId))
                     {
                         try
                         {
                             await Task.Delay(150);
-                            await FocusAndScrollToRomSmart(savedMameName, savedPath);
+                            await FocusAndScrollToRomSmart(savedMameName, savedPath, savedSelectionType, savedGroupId);
                             // 🌟【關鍵修正】：在傳統模式對焦完成後，強制手動觸發一次右側預覽面板更新！
                             UpdateRightPanelPreview(savedImageType);
                         }
@@ -5331,7 +5370,6 @@ namespace QuickPlayCSharp.UI
             {
                 _selectedGame = selectedRom;
 
-                if (!string.IsNullOrEmpty(selectedRom.RomPath))
                 {
                     try
                     {
@@ -5348,7 +5386,7 @@ namespace QuickPlayCSharp.UI
 
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}";
                     }
                     catch { }
                 }
@@ -5375,7 +5413,9 @@ namespace QuickPlayCSharp.UI
         }
         private async Task FocusAndScrollToRomSmart(
             string targetMameName,
-            string targetRomPath)
+            string targetRomPath,
+            string savedSelectionType = "",
+            string savedGroupId = "")
         {
             if (RomDataGrid == null)
                 return;
@@ -5394,6 +5434,16 @@ namespace QuickPlayCSharp.UI
 
             GameRom? targetRom = null;
 
+            // 一般平台手動建立的 Group Parent 可能沒有 MameName / RomPath。
+            // 優先使用 GroupId + 選取類型。
+            if (!string.IsNullOrEmpty(savedGroupId))
+            {
+                targetRom = _allScannedRoms.FirstOrDefault(r =>
+                    string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                    ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                     (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild)));
+            }
+
             // =========================================================
             // 1. 優先用 MameName 找
             //
@@ -5407,7 +5457,11 @@ namespace QuickPlayCSharp.UI
                     !string.IsNullOrEmpty(r.MameName) &&
                     r.MameName.Equals(
                         targetMameName,
-                        StringComparison.OrdinalIgnoreCase));
+                        StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(savedSelectionType) ||
+                     (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                     (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
+                     (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)));
             }
 
             // =========================================================
@@ -5533,7 +5587,11 @@ namespace QuickPlayCSharp.UI
                         !string.IsNullOrEmpty(r.MameName) &&
                         r.MameName.Equals(
                             targetRom.MameName,
-                            StringComparison.OrdinalIgnoreCase));
+                            StringComparison.OrdinalIgnoreCase) &&
+                        (string.IsNullOrWhiteSpace(savedSelectionType) ||
+                         (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                         (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
+                         (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)));
             }
 
             // =========================================================
@@ -11869,7 +11927,8 @@ namespace QuickPlayCSharp.UI
                 $"{currentMode}\n" +
                 $"{currentImageType}\n" +
                 $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
-                $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
+                $"{selectedRom.GroupId ?? string.Empty}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -13672,7 +13731,6 @@ namespace QuickPlayCSharp.UI
             {
                 _selectedGame = selectedRom;
 
-                if (!string.IsNullOrEmpty(selectedRom.RomPath))
                 {
                     try
                     {
@@ -13689,7 +13747,7 @@ namespace QuickPlayCSharp.UI
                         string selectionType = selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal";
 
                         // 完美記錄當前卡片模式下的完整狀態
-                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}";
+                        _pendingLastSelectedContent = $"{selectedRom.RomPath}\n{currentTag}\n{mameNameLine}\n{currentMode}\n{currentImageType}\n{selectionType}\n{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n{selectedRom.GroupId ?? string.Empty}";
                     }
                     catch { }
                 }
