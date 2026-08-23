@@ -17064,19 +17064,80 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog() != true)
                 return;
 
-            string company = dialog.CompanyValue;
+            // =========================================================
+            // 🛡️ 公司批次修改防呆
+            // 不要求使用者一定要先按 Enter；Dialog 關閉後直接取最終值。
+            // =========================================================
+            string company = (dialog.CompanyValue ?? string.Empty).Trim();
 
-            foreach (var rom in selectedRoms)
+            if (string.IsNullOrWhiteSpace(company))
             {
-                rom.Company = company;
+                MessageBox.Show(
+                    "公司名稱不能為空白，未執行批次修改。",
+                    "批次修改公司",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
             }
 
-            RomDataGrid.Items.Refresh();
+            // 重新建立選取快照，避免 Dialog 編輯期間 DataGrid Selection 狀態不同步。
+            var targets = RomDataGrid.SelectedItems
+                .OfType<GameRom>()
+                .ToList();
 
-            await SaveRomCacheToDiskAsync();
+            if (targets.Count == 0)
+            {
+                MessageBox.Show(
+                    "目前沒有有效的選取遊戲，未執行批次修改。",
+                    "批次修改公司",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
 
-            TxtStatus.Text =
-                $"✅ 已將【{selectedRoms.Count}】款遊戲的公司修改為「{company}」。";
+            try
+            {
+                foreach (var rom in targets)
+                {
+                    if (rom == null)
+                        continue;
+
+                    rom.Company = company;
+                }
+
+                RomDataGrid.Items.Refresh();
+
+                bool saved = await SaveRomCacheToDiskAsync();
+
+                if (!saved)
+                {
+                    MessageBox.Show(
+                        "公司已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
+                        "儲存警告",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    TxtStatus.Text =
+                        $"⚠️ 已修改【{targets.Count}】款遊戲，但資料寫入未完成。";
+                    return;
+                }
+
+                TxtStatus.Text =
+                    $"✅ 已將【{targets.Count}】款遊戲的公司修改為「{company}」。";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEditCompany] Exception: {ex}");
+
+                MessageBox.Show(
+                    $"批次修改公司時發生錯誤，已停止此次操作。\n\n{ex.Message}",
+                    "批次修改失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                TxtStatus.Text = "❌ 批次修改公司失敗，已停止後續操作。";
+            }
         }
         private async void MenuBatchEdit18Plus_Click(object sender, RoutedEventArgs e)
         {
