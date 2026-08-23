@@ -16566,6 +16566,26 @@ namespace QuickPlayCSharp.UI
 
             dialog.Owner = this;
 
+            // ⭐ 批次編輯「公司」開啟後，直接把鍵盤焦點放到文字框。
+            //    使用 Loaded + Input 優先級，確保 Dialog 的控制項已完成建立。
+            dialog.Loaded += (s, args) =>
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        var companyTextBox =
+                            FindVisualChild<System.Windows.Controls.TextBox>(dialog);
+
+                        if (companyTextBox != null)
+                        {
+                            companyTextBox.Focus();
+                            System.Windows.Input.Keyboard.Focus(companyTextBox);
+                            companyTextBox.CaretIndex = companyTextBox.Text?.Length ?? 0;
+                        }
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Input);
+            };
+
             if (dialog.ShowDialog() != true)
                 return;
 
