@@ -112,6 +112,11 @@ namespace QuickPlayCSharp.UI
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
         private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
+
+        // ROM 掃描期間禁止切換平台
+        private bool _isScanningRoms = false;
+        private bool _isRestoringScanLockedPlatformSelection = false;
+        private string _scanLockedPlatformTag = string.Empty;
         private bool _isUpdatingRightPanelPreview = false;
         private sealed class SelectionState
         {
@@ -2089,6 +2094,45 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // ROM 掃描期間禁止切換平台。
+            // SelectedItemChanged 發生後才會進入這裡，所以恢復原平台。
+            if (_isScanningRoms &&
+                !_isRestoringScanLockedPlatformSelection)
+            {
+                string blockedTag =
+                    (e.NewValue as TreeViewItem)?.Tag?.ToString()
+                    ?? string.Empty;
+
+                if (blockedTag.StartsWith(
+                        "PLAT_",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(
+                        "目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。" +
+                        "請等待掃描完成後，再切換平台。",
+                        "掃描進行中",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    if (!string.IsNullOrWhiteSpace(_scanLockedPlatformTag))
+                    {
+                        try
+                        {
+                            _isRestoringScanLockedPlatformSelection = true;
+                            SelectTreeViewItemByTag(
+                                PlatformTreeView.Items,
+                                _scanLockedPlatformTag);
+                        }
+                        finally
+                        {
+                            _isRestoringScanLockedPlatformSelection = false;
+                        }
+                    }
+
+                    return;
+                }
+            }
+
 
             // =========================================================
             // 🔒 系統正在寫入資料
@@ -3406,6 +3450,11 @@ namespace QuickPlayCSharp.UI
 
             if (advancedScanWin.ShowDialog() != true) return;
 
+            // 從這裡開始是真正的 ROM 掃描流程。
+            _isScanningRoms = true;
+            _scanLockedPlatformTag =
+                "PLAT_" + (currentPlatform ?? string.Empty);
+
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
             var isArcade = (targetPlatformConfig.Category == "大型電玩") && !isSoftlistDevice;
@@ -3821,7 +3870,7 @@ namespace QuickPlayCSharp.UI
                                 Language = game.Language,
                                 GameType = game.Type,
                                 Emulator = assignedEmu,
-                                Platform = currentPlatform
+                                Platform = currentPlatform ?? string.Empty
                             };
 
                             platformRoms.Add(newRom);
@@ -3962,7 +4011,7 @@ namespace QuickPlayCSharp.UI
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
 
-                    string cleanPlatformName = currentPlatform.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
                     MessageBox.Show($"[掃描診斷報告]\n" +
                                     $"平台類型：大型電玩 Arcade ({cleanPlatformName})\n" +
@@ -3995,7 +4044,7 @@ namespace QuickPlayCSharp.UI
 
                             if (string.IsNullOrEmpty(fileName)) fileName = System.IO.Path.GetFileName(file);
 
-                            var newRom = new GameRom(romName: fileName, romPath: file, extension: ext, platform: currentPlatform);
+                            var newRom = new GameRom(romName: fileName, romPath: file, extension: ext, platform: currentPlatform ?? string.Empty);
                             newRom.RomFileName = fileName;
                             newRom.Emulator = assignedEmu;
                             newRom.GameType = "";
@@ -4014,7 +4063,7 @@ namespace QuickPlayCSharp.UI
                         foreach (var directory in activeFoldersToScan)
                         {
                             TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
-                            var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform);
+                            var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform ?? string.Empty);
 
                             foreach (var rom in folderRoms)
                             {
@@ -4050,7 +4099,7 @@ namespace QuickPlayCSharp.UI
                                                 var fileName = System.IO.Path.GetFileName(file);
                                                 if (string.IsNullOrEmpty(fileName)) continue;
 
-                                                var newRom = new GameRom(romName: fileName, romPath: file, extension: "", platform: currentPlatform);
+                                                var newRom = new GameRom(romName: fileName, romPath: file, extension: "", platform: currentPlatform ?? string.Empty);
                                                 newRom.RomFileName = fileName;
                                                 newRom.Emulator = assignedEmu;
 
@@ -4120,6 +4169,11 @@ namespace QuickPlayCSharp.UI
             {
                 BtnScan.IsEnabled = true;
                 ScanProgressBar.Visibility = Visibility.Collapsed;
+
+                // 掃描完成、失敗或例外後解除平台切換鎖。
+                _isScanningRoms = false;
+                _scanLockedPlatformTag = string.Empty;
+                _isRestoringScanLockedPlatformSelection = false;
             }
         }
         private void EnsureSortWeights()
