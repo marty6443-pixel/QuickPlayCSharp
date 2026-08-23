@@ -5001,6 +5001,12 @@ namespace QuickPlayCSharp.UI
             var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (boxResult != MessageBoxResult.Yes) return;
 
+
+            // 🔒 與 ROM 掃描相同：放棄修改的整個還原流程期間鎖定左側樹狀圖。
+            PlatformTreeView.IsEnabled = false;
+            TxtStatus.Text =
+                "🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。";
+
             // 1. 記憶焦點：在切換模式前，記住當前選中的遊戲路徑
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
                 _focusedRomPath = selectedRom.RomPath;
@@ -5072,45 +5078,95 @@ namespace QuickPlayCSharp.UI
                 BtnBackupManager.Visibility = Visibility.Visible;
                 BtnImageSettings.Visibility = Visibility.Visible;
 
-                PlatformTreeView.IsEnabled = true;
 
-                // 3. 呼叫安全的中央存檔方法，將還原後的狀態寫回硬碟
+                // =========================================================
+                // ⭐ 3. 還原後重新建立全部 Sort* / SortWeight
+                //
+                // _romsBackupJson 是「進入編輯模式前」的完整資料快照。
+                // 還原 JSON 後，明確重新建立排序鍵，確保：
+                //   SortCompany
+                //   SortGameType
+                //   SortLanguage
+                //   SortPublishYear
+                //   SortPlatform
+                //   SortMaxPlayers
+                //   SortRomPath
+                //   SortIs18Plus
+                //   SortEmulator
+                //   SortParameters
+                //   SortIsCompleted
+                //   SortComment
+                //   SortAlternativeName
+                //   SortWeight
+                // 全部與還原後的 Parent / Child 資料重新同步。
+                // =========================================================
+                RebuildAllSortWeights();
+
+                // 4. 呼叫安全的中央存檔方法，將還原後的狀態寫回硬碟
                 await SaveRomCacheToDiskAsync();
 
-                RefreshListKeepSearchMode();
+                // =========================================================
+                // ⭐ 5. 不再使用 RefreshListKeepSearchMode()。
+                //
+                // 原本這裡的問題是：
+                //   - RefreshListKeepSearchMode() 使用延遲 Timer
+                //   - 後面的 Dispatcher 又把欄位箭頭強制指定成「遊戲名稱 ↑」
+                //   - 但 _activeSortPropertyName / _activeSortDirection
+                //     並沒有被同步
+                //
+                // 結果就是「畫面看似遊戲名稱排序，但實際 CollectionView
+                // 排序狀態與全域排序狀態不同步」，之後再按排序也可能失效，
+                // 直到 F5 重新建立視窗才恢復。
+                //
+                // 現在直接走中央刷新核心，由 ApplyDefaultSort() 使用目前
+                // 的 _activeSortPropertyName / _activeSortDirection。
+                // =========================================================
+                ExecuteActualRefresh();
 
-                var _ = Dispatcher.BeginInvoke(new Action(() =>
+                // ExecuteActualRefresh() 已經依目前排序建立 DataGrid。
+                // 再明確同步一次欄位箭頭 / 卡片排序控制，不改排序值。
+                ApplyDefaultSort();
+
+                // =========================================================
+                // ⭐ 6. 還原後重新找回剛才選中的遊戲
+                // =========================================================
+                if (!string.IsNullOrEmpty(targetRomPathToFocus))
                 {
-                    if (RomDataGrid.ItemsSource != null)
+                    GameRom? restoredTarget =
+                        _allScannedRoms.FirstOrDefault(r =>
+                            string.Equals(
+                                r.RomPath,
+                                targetRomPathToFocus,
+                                StringComparison.OrdinalIgnoreCase));
+
+                    if (restoredTarget != null &&
+                        RomDataGrid.Items.Contains(restoredTarget))
                     {
-                        foreach (var col in RomDataGrid.Columns) col.SortDirection = null;
-                        var nameColumn = RomDataGrid.Columns.FirstOrDefault(c => c.Header?.ToString() == "遊戲名稱");
-                        if (nameColumn != null) nameColumn.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
-                        RomDataGrid.Items.Refresh();
+                        RomDataGrid.SelectedItem = restoredTarget;
+                        _selectedGame = restoredTarget;
+                        RomDataGrid.ScrollIntoView(restoredTarget);
 
-                        if (!string.IsNullOrEmpty(targetRomPathToFocus))
-                        {
-                            foreach (var item in RomDataGrid.Items)
-                            {
-                                if (item is GameRom rowRom && rowRom.RomPath == targetRomPathToFocus)
-                                {
-                                    RomDataGrid.SelectedItem = item;
-                                    RomDataGrid.ScrollIntoView(item);
+                        var rowContainer =
+                            RomDataGrid.ItemContainerGenerator
+                                .ContainerFromItem(restoredTarget)
+                            as System.Windows.Controls.DataGridRow;
 
-                                    var rowContainer = RomDataGrid.ItemContainerGenerator.ContainerFromItem(item) as System.Windows.Controls.DataGridRow;
-                                    rowContainer?.Focus();
-                                    break;
-                                }
-                            }
-                        }
+                        rowContainer?.Focus();
                     }
-                }), System.Windows.Threading.DispatcherPriority.Background);
+                }
 
-                TxtStatus.Text = "↩️ 放棄修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
+                TxtStatus.Text =
+                    "↩️ 放棄修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"放棄修改時發生未預期錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            finally
+            {
+                // 🔓 還原成功、失敗或例外都必須解除鎖定。
+                PlatformTreeView.IsEnabled = true;
             }
         }
         private bool _isRebootingByF5 = false;
