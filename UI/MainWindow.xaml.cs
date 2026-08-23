@@ -83,6 +83,12 @@ namespace QuickPlayCSharp.UI
                                          // 狀態標記：系統自動監控遊戲運行狀態
                                          // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
         private bool _isDataDirty = false; // 標記記憶體資料是否被修改過但尚未寫入硬碟
+        private readonly string _romChangesPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_changes.json");
+        private readonly Dictionary<string, string> _romBaselineFingerprints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, RomChangeRecord> _pendingRomChanges = new Dictionary<string, RomChangeRecord>(StringComparer.OrdinalIgnoreCase);
+        private bool _romChangeBaselineReady = false;
+        private bool _isMergingRomChanges = false;
+        private sealed class RomChangeRecord { public string Action { get; set; } = "Update"; public string Key { get; set; } = string.Empty; public GameRom? Rom { get; set; } }
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
@@ -630,12 +636,8 @@ namespace QuickPlayCSharp.UI
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
+            bool hadRomChanges = await MergeRomChangesIntoMemoryAsync();
             bool romFileNameChanged = SynchronizeRomFileNamesFromRomPath();
-
-            if (romFileNameChanged)
-            {
-                await SaveRomCacheToDiskAsync();
-            }
 
             // 🎯 名稱互換完成後，統一重新建立 SortWeight。
             // 這裡刻意放在 Window_Loaded，確保舊版快取裡的舊 SortWeight
@@ -673,6 +675,10 @@ namespace QuickPlayCSharp.UI
 
             BuildGroupIndex();
             SanitizeAndFixGroups(); // 🎯 新增這行：開機載入時立刻大清洗
+            if (hadRomChanges || romFileNameChanged)
+                await SaveRomCacheToDiskAsync(fullSave: true);
+            else
+                RebuildRomChangeBaseline();
             progress.Report(80);
             UpdatePlatformTreeView();
             _isInitializing = false;
@@ -3441,7 +3447,6 @@ namespace QuickPlayCSharp.UI
             if (removedCount > 0)
             {
                 System.Diagnostics.Debug.WriteLine($"發現並移除了 {removedCount} 個殘留的孤兒 ROM。");
-                await SaveRomCacheToDiskAsync(); // 同步更新檔案
             }
             // ---------------------------------------------------
 
@@ -3769,11 +3774,12 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
                     BuildGroupIndex();
-                    // 7. 立即寫入快取與重新整理介面
-                    await SaveRomCacheToDiskAsync();
+                    // 7. 完成掃描資料整理後，再一次完整寫入快取。
                     SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
 
                     EnsureSortWeights();
+                    BuildGroupIndex();
+                    await SaveRomCacheToDiskAsync(fullSave: true);
 
                     ApplyDefaultSort();
 
@@ -4004,11 +4010,12 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
                     BuildGroupIndex();
 
-                    // 6. 寫入快取與介面瞬間重新整理
-                    await SaveRomCacheToDiskAsync();
+                    // 6. 完成掃描資料整理後，再一次完整寫入快取。
                     SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗
 
                     EnsureSortWeights();
+                    BuildGroupIndex();
+                    await SaveRomCacheToDiskAsync(fullSave: true);
 
                     ApplyDefaultSort();
 
@@ -4144,7 +4151,7 @@ namespace QuickPlayCSharp.UI
                     // Parent / Child 可以立即展開與收合。
                     BuildGroupIndex();
 
-                    await SaveRomCacheToDiskAsync();
+                    await SaveRomCacheToDiskAsync(fullSave: true);
 
                     ApplyDefaultSort();
 
@@ -4287,18 +4294,100 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 💾【中央萬能存檔隔離核心】：全專案唯一最高權限寫入大門
         // ====================================================================
-        // 1. 平時的呼叫點改為只標記狀態，避免頻繁 I/O
-        private async Task SaveRomCacheToDiskAsync()
+        private string GetRomChangeKey(GameRom rom)
         {
-            _isDataDirty = true; // 標記記憶體資料已經被修改
-            await FlushRomCacheToDiskRealAsync(); // 🌟 加上 async 後，這裡就能正確 await 了！
-            TxtStatus.Text = "💾 變更已成功同步寫入硬碟快取。";
+            string kind = rom.IsGroupChild ? "Child" : rom.IsGroupParent ? "Parent" : "Game";
+            return string.Join("|", rom.Platform ?? string.Empty, rom.RomPath ?? string.Empty, rom.MameName ?? string.Empty, rom.GroupId ?? string.Empty, kind);
         }
 
-        // 2. 真正的硬碟寫入核心（只在關閉或強制同步時執行）
-        private async Task FlushRomCacheToDiskRealAsync()
+        private string ComputeRomFingerprint(GameRom rom)
         {
-            if (!_isDataDirty) return; // 如果沒被修改過，就不需要浪費效能寫入
+            string value = string.Join("\u001F", rom.RomName ?? string.Empty, rom.AlternativeName ?? string.Empty, rom.RomPath ?? string.Empty, rom.RomFileName ?? string.Empty, rom.MameName ?? string.Empty, rom.PublishYear ?? string.Empty, rom.Company ?? string.Empty, rom.GameType ?? string.Empty, rom.Language ?? string.Empty, rom.Series ?? string.Empty, rom.Comment ?? string.Empty, rom.MaxPlayers.ToString(), rom.IsFavorite, rom.IsExecutable, rom.Is18Plus, rom.IsCompleted, rom.Parameters ?? string.Empty, rom.Platform ?? string.Empty, rom.Emulator?.EmulatorName ?? string.Empty, rom.IsGroupParent, rom.IsGroupChild, rom.GroupId ?? string.Empty, rom.ParentGroupName ?? string.Empty, rom.IsGroupExpanded, rom.IsVisibleOnList, rom.DisplayMargin ?? string.Empty, rom.ForceShowChildIcon, rom.IsFileMissing, rom.IsSoftlist, rom.SoftlistPlatform ?? string.Empty, rom.IsNameExchanged, rom.SortWeight ?? string.Empty, rom.SortGameType ?? string.Empty, rom.SortLanguage ?? string.Empty, rom.SortPublishYear ?? string.Empty, rom.SortCompany ?? string.Empty, rom.SortPlatform ?? string.Empty, rom.SortMaxPlayers.ToString(), rom.SortRomPath ?? string.Empty, rom.SortIs18Plus, rom.SortEmulator ?? string.Empty, rom.SortParameters ?? string.Empty, rom.SortIsCompleted, rom.SortComment ?? string.Empty, rom.SortAlternativeName ?? string.Empty);
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+        }
+
+        private void RebuildRomChangeBaseline()
+        {
+            _romBaselineFingerprints.Clear();
+            foreach (var rom in _allScannedRoms) _romBaselineFingerprints[GetRomChangeKey(rom)] = ComputeRomFingerprint(rom);
+            _pendingRomChanges.Clear();
+            _romChangeBaselineReady = true;
+        }
+
+        private void ClearRomChangesFile()
+        {
+            try { if (File.Exists(_romChangesPath)) File.Delete(_romChangesPath); } catch (Exception ex) { Debug.WriteLine($"[rom_changes] 刪除失敗：{ex.Message}"); }
+        }
+
+        private async Task<bool> WriteRomChangesAsync()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_romChangesPath)!);
+                string json = await Task.Run(() => System.Text.Json.JsonSerializer.Serialize(_pendingRomChanges.Values.ToList(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true, ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles }));
+                string tempPath = _romChangesPath + ".tmp";
+                await File.WriteAllTextAsync(tempPath, json);
+                if (File.Exists(_romChangesPath)) File.Replace(tempPath, _romChangesPath, null); else File.Move(tempPath, _romChangesPath);
+                return true;
+            }
+            catch (Exception ex) { Debug.WriteLine($"[rom_changes] 寫入失敗：{ex}"); return false; }
+        }
+
+        private async Task<bool> MergeRomChangesIntoMemoryAsync()
+        {
+            if (!File.Exists(_romChangesPath)) return false;
+            try
+            {
+                _isMergingRomChanges = true;
+                string json = await File.ReadAllTextAsync(_romChangesPath);
+                var records = System.Text.Json.JsonSerializer.Deserialize<List<RomChangeRecord>>(json, new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles });
+                if (records == null || records.Count == 0) return false;
+                foreach (var record in records)
+                {
+                    if (string.IsNullOrWhiteSpace(record.Key)) continue;
+                    if (string.Equals(record.Action, "Delete", StringComparison.OrdinalIgnoreCase)) { _allScannedRoms.RemoveAll(r => string.Equals(GetRomChangeKey(r), record.Key, StringComparison.OrdinalIgnoreCase)); continue; }
+                    if (record.Rom == null) continue;
+                    int index = _allScannedRoms.FindIndex(r => string.Equals(GetRomChangeKey(r), record.Key, StringComparison.OrdinalIgnoreCase));
+                    if (index >= 0) _allScannedRoms[index] = record.Rom; else _allScannedRoms.Add(record.Rom);
+                }
+                return true;
+            }
+            catch (Exception ex) { Debug.WriteLine($"[rom_changes] 合併失敗：{ex}"); return false; }
+            finally { _isMergingRomChanges = false; }
+        }
+
+        private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false)
+        {
+            _isDataDirty = true;
+            if (fullSave) return await FlushRomCacheToDiskRealAsync(true);
+            if (!_romChangeBaselineReady || _isMergingRomChanges) return true;
+            await _writeLock.WaitAsync();
+            try
+            {
+                _isSavingToDisk = true;
+                var currentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var rom in _allScannedRoms)
+                {
+                    string key = GetRomChangeKey(rom); currentKeys.Add(key); string fp = ComputeRomFingerprint(rom);
+                    if (!_romBaselineFingerprints.TryGetValue(key, out var baseFp) || !string.Equals(baseFp, fp, StringComparison.Ordinal))
+                    {
+                        var clone = System.Text.Json.JsonSerializer.Deserialize<GameRom>(System.Text.Json.JsonSerializer.Serialize(rom, new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles }), new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles });
+                        _pendingRomChanges[key] = new RomChangeRecord { Action = "Update", Key = key, Rom = clone };
+                    }
+                    else _pendingRomChanges.Remove(key);
+                }
+                foreach (var key in _romBaselineFingerprints.Keys) if (!currentKeys.Contains(key)) _pendingRomChanges[key] = new RomChangeRecord { Action = "Delete", Key = key };
+                bool ok = _pendingRomChanges.Count == 0 ? true : await WriteRomChangesAsync();
+                if (_pendingRomChanges.Count == 0) ClearRomChangesFile();
+                if (ok) { _isDataDirty = false; TxtStatus.Text = "💾 變更已寫入增量快取。"; }
+                return ok;
+            }
+            finally { _isSavingToDisk = false; _writeLock.Release(); }
+        }
+
+        private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false)
+        {
+            if (!_isDataDirty && !forceFullSave) return true; // 沒有變更時不需要寫入
 
             await _writeLock.WaitAsync();
             try
@@ -4311,6 +4400,24 @@ namespace QuickPlayCSharp.UI
                 // 在背景執行緒進行大型資料的序列化
                 string cacheJson = await Task.Run(() =>
                 {
+                    // ⭐ Parent Lookup 優化：只建立一次索引，避免每個 Child 都對
+                    // _allScannedRoms 執行 FirstOrDefault()，造成大量 O(N²) 搜尋。
+                    // Key = Platform + GroupId（大小寫不敏感），與原本查找條件完全一致。
+                    var parentLookup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var parentRom in _allScannedRoms)
+                    {
+                        if (!parentRom.IsGroupParent || string.IsNullOrEmpty(parentRom.GroupId))
+                            continue;
+
+                        string parentKey = string.Concat(
+                            parentRom.Platform ?? string.Empty,
+                            "\u001F",
+                            parentRom.GroupId);
+
+                        if (!parentLookup.ContainsKey(parentKey))
+                            parentLookup[parentKey] = parentRom.RomName ?? string.Empty;
+                    }
+
                     var dataToSerialize = _allScannedRoms.Select(rom =>
                     {
                         var clone = new GameRom
@@ -4367,14 +4474,14 @@ namespace QuickPlayCSharp.UI
                         {
                             string parentName = rom.ParentGroupName ?? string.Empty;
 
-                            var parent = _allScannedRoms.FirstOrDefault(p =>
-                                p.IsGroupParent &&
-                                string.Equals(p.Platform, rom.Platform, StringComparison.OrdinalIgnoreCase) &&
-                                string.Equals(p.GroupId, rom.GroupId, StringComparison.OrdinalIgnoreCase));
+                            string parentKey = string.Concat(
+                                rom.Platform ?? string.Empty,
+                                "\u001F",
+                                rom.GroupId);
 
-                            if (parent != null)
+                            if (parentLookup.TryGetValue(parentKey, out var indexedParentName))
                             {
-                                parentName = parent.RomName ?? parentName;
+                                parentName = indexedParentName;
                             }
 
                             clone.SortWeight = BuildSortWeight(
@@ -4404,6 +4511,14 @@ namespace QuickPlayCSharp.UI
                     File.Move(tempPath, cachePath);
 
                 _isDataDirty = false; // 寫入完成，解除髒狀態
+                ClearRomChangesFile();
+                RebuildRomChangeBaseline();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[rom_cache] 完整寫入失敗：{ex}");
+                return false;
             }
             finally
             {
@@ -4935,13 +5050,6 @@ namespace QuickPlayCSharp.UI
 
 
                 // =====================================================
-                // 儲存至硬碟
-                // =====================================================
-
-                await SaveRomCacheToDiskAsync();
-
-
-                // =====================================================
                 // ⭐ 重新建立名稱相關衍生資料
                 //
                 // 確保：
@@ -4960,6 +5068,9 @@ namespace QuickPlayCSharp.UI
                 // =====================================================
 
                 BuildGroupIndex();
+
+                // 完成編輯：只寫入本次變動的 rom_changes.json。
+                await SaveRomCacheToDiskAsync();
 
 
                 // =====================================================
@@ -5102,8 +5213,8 @@ namespace QuickPlayCSharp.UI
                 // =========================================================
                 RebuildAllSortWeights();
 
-                // 4. 呼叫安全的中央存檔方法，將還原後的狀態寫回硬碟
-                await SaveRomCacheToDiskAsync();
+                // 4. 放棄修改：只還原 RAM，不寫入任何 ROM 快取檔。
+                RebuildRomChangeBaseline();
 
                 // =========================================================
                 // ⭐ 5. 不再使用 RefreshListKeepSearchMode()。
@@ -7430,6 +7541,8 @@ namespace QuickPlayCSharp.UI
                     };
                     string updatedJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
                     System.IO.File.WriteAllText(cachePath, updatedJson);
+                    ClearRomChangesFile();
+                    RebuildRomChangeBaseline();
 
                     if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
                     else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = null;
