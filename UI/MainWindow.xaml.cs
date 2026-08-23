@@ -5451,7 +5451,7 @@ namespace QuickPlayCSharp.UI
             // 所以這裡必須讓 MameName 優先。
             // =========================================================
 
-            if (!string.IsNullOrEmpty(targetMameName))
+            if (targetRom == null && !string.IsNullOrEmpty(targetMameName))
             {
                 targetRom = _allScannedRoms.FirstOrDefault(r =>
                     !string.IsNullOrEmpty(r.MameName) &&
@@ -5579,7 +5579,18 @@ namespace QuickPlayCSharp.UI
             // 所以這裡也必須 MameName 優先。
             // =========================================================
 
-            if (!string.IsNullOrEmpty(targetRom.MameName))
+            if (!string.IsNullOrEmpty(targetRom.GroupId))
+            {
+                gridTarget = RomDataGrid.Items
+                    .OfType<GameRom>()
+                    .FirstOrDefault(r =>
+                        string.Equals(r.GroupId, targetRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                        ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                         (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
+                         (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)));
+            }
+
+            if (gridTarget == null && !string.IsNullOrEmpty(targetRom.MameName))
             {
                 gridTarget = RomDataGrid.Items
                     .OfType<GameRom>()
@@ -5633,7 +5644,18 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.UpdateLayout();
 
                 // 先用 MameName
-                if (!string.IsNullOrEmpty(targetRom.MameName))
+                if (gridTarget == null && !string.IsNullOrEmpty(targetRom.GroupId))
+                {
+                    gridTarget = RomDataGrid.Items
+                        .OfType<GameRom>()
+                        .FirstOrDefault(r =>
+                            string.Equals(r.GroupId, targetRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                            ((savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) && r.IsGroupParent) ||
+                             (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) && r.IsGroupChild) ||
+                             (savedSelectionType.Equals("Normal", StringComparison.OrdinalIgnoreCase) && !r.IsGroupParent && !r.IsGroupChild)));
+                }
+
+                if (gridTarget == null && !string.IsNullOrEmpty(targetRom.MameName))
                 {
                     gridTarget = RomDataGrid.Items
                         .OfType<GameRom>()
@@ -8611,10 +8633,58 @@ namespace QuickPlayCSharp.UI
         }
 
 
+        // 🎯 收合所有群組前：如果目前選中的是 Child，先把選取轉移到對應 Parent。
+        //    這樣超過 10,000 筆而需要 RebootMainWindow() 時，F5 還原不會因為
+        //    Child 必須自動展開 Parent 而把「全部收合」又重新打開。
+        private void MoveSelectionFromChildToParentBeforeCollapse()
+        {
+            GameRom? selectedRom = null;
+
+            if (_isModernCardView)
+                selectedRom = RomCardListBox?.SelectedItem as GameRom;
+            else
+                selectedRom = RomDataGrid?.SelectedItem as GameRom;
+
+            if (selectedRom == null || !selectedRom.IsGroupChild ||
+                string.IsNullOrWhiteSpace(selectedRom.GroupId))
+                return;
+
+            var parentRom = _allScannedRoms.FirstOrDefault(r =>
+                r.IsGroupParent &&
+                string.Equals(r.GroupId, selectedRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform, selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+            if (parentRom == null)
+                return;
+
+            _selectedGame = parentRom;
+
+            if (_isModernCardView)
+            {
+                if (RomCardListBox != null)
+                {
+                    RomCardListBox.SelectedItem = parentRom;
+                    RomCardListBox.ScrollIntoView(parentRom);
+                }
+            }
+            else
+            {
+                if (RomDataGrid != null)
+                {
+                    RomDataGrid.SelectedItem = parentRom;
+                    RomDataGrid.ScrollIntoView(parentRom);
+                }
+            }
+        }
+
         private async void BtnCollapseAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
             {
+                // 🎯 Child 不作為「全部收合」之後的選取目標。
+                //    先轉到 Parent，再進行收合 / Reboot。
+                MoveSelectionFromChildToParentBeforeCollapse();
+
                 // 🎯 取得目前畫面顯示清單中的所有項目數量
                 var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
                 int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
