@@ -3455,6 +3455,16 @@ namespace QuickPlayCSharp.UI
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
+            // 🔒 掃描期間直接停用左側平台樹狀圖。
+            // 不再讓使用者實際點選其他平台，因此不會發生
+            // SelectedItemChanged → 切換平台 → 還原平台的來回流程。
+            // 原本的 _isScanningRoms / 警告防護仍保留，作為程式內部的第二層保護。
+            PlatformTreeView.IsEnabled = false;
+
+            // 📢 掃描期間在下方狀態列持續告知使用者：左側平台樹狀圖暫時鎖定。
+            TxtStatus.Text =
+                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成後，再切換平台。";
+
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
             var isArcade = (targetPlatformConfig.Category == "大型電玩") && !isSoftlistDevice;
@@ -3503,7 +3513,7 @@ namespace QuickPlayCSharp.UI
                     // ====================================================================
                     // 🌟【極速批次優化版】Softlist 完美對齊 MAME 架構
                     // ====================================================================
-                    TxtStatus.Text = "正在解析 Softlist XML 軟體清單...";
+                    TxtStatus.Text = "🔒 正在解析 Softlist XML 軟體清單...（掃描中，請等待掃描完成後再切換平台）";
                     var softwareList = ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!);
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
 
@@ -4009,7 +4019,7 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform);*/
 
                     int missingCount = totalDbCount - foundCount;
-                    TxtStatus.Text = $"資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。";
+                    TxtStatus.Text = $"🔒 資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。（掃描中，請等待掃描完成後再切換平台）";
 
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
@@ -4028,7 +4038,7 @@ namespace QuickPlayCSharp.UI
 
                     if (advancedScanWin.IsManualMode)
                     {
-                        TxtStatus.Text = $"正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...";
+                        TxtStatus.Text = $"🔒 正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...（掃描中，請等待掃描完成後再切換平台）";
                         ScanProgressBar.Value = 20;
 
                         foreach (string file in advancedScanWin.SelectedManualRomPaths)
@@ -4062,7 +4072,7 @@ namespace QuickPlayCSharp.UI
 
                         foreach (var directory in activeFoldersToScan)
                         {
-                            TxtStatus.Text = $"正在全自動掃描目錄: {directory}...";
+                            TxtStatus.Text = $"🔒 正在全自動掃描目錄: {directory}...（掃描中，請等待掃描完成後再切換平台）";
                             var folderRoms = await scanner.ScanDirectoryAsync(directory, customExtensions ?? new List<string>(), currentPlatform ?? string.Empty);
 
                             foreach (var rom in folderRoms)
@@ -4174,6 +4184,9 @@ namespace QuickPlayCSharp.UI
                 _isScanningRoms = false;
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
+
+                // 🔓 掃描結束後重新啟用左側平台樹狀圖。
+                PlatformTreeView.IsEnabled = true;
             }
         }
         private void EnsureSortWeights()
