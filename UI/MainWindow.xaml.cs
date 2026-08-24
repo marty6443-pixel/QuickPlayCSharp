@@ -2279,6 +2279,12 @@ namespace QuickPlayCSharp.UI
 
                                     if (parentToSelect != null)
                                     {
+                                        // ⭐ Startup 還原期間 SelectionChanged 被鎖住，
+                                        // 所以這裡必須同步 _selectedGame。
+                                        // 否則 DataGrid 看起來已經選中 Parent，
+                                        // 但圖檔編輯仍會判定沒有選取遊戲。
+                                        _selectedGame = parentToSelect;
+
                                         // Parent 本身必須保持收合；這裡只負責選取，不展開。
                                         RomDataGrid.SelectedItem = parentToSelect;
                                         RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(parentToSelect);
@@ -7306,6 +7312,12 @@ namespace QuickPlayCSharp.UI
             // 7. ⭐ 精準選取 Child
             // =========================================================
 
+            // ⭐ 開機 / F5 還原時 _isRestoringState 會暫時攔截
+            // RomDataGrid_SelectionChanged，因此不能只靠 SelectionChanged
+            // 來同步 _selectedGame。否則畫面雖然已經選到遊戲，
+            // 但圖檔編輯等功能仍會認為「沒有選取遊戲」。
+            _selectedGame = gridTarget;
+
             RomDataGrid.SelectedItem = null;
             RomDataGrid.SelectedIndex = -1;
 
@@ -10582,6 +10594,10 @@ namespace QuickPlayCSharp.UI
             {
                 // 如果目標是 Child，必要時展開群組
                 ExpandGroupIfNeeded(targetRom);
+
+                // ⭐ RefreshCurrentListCore 也可能在還原鎖定期間執行，
+                // SelectionChanged 不一定會同步 _selectedGame。
+                _selectedGame = targetRom;
 
                 // ⭐ 立即恢復原本的選取
                 RomDataGrid.SelectedItem = targetRom;
