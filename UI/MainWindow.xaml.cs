@@ -5334,7 +5334,7 @@ namespace QuickPlayCSharp.UI
                         .ToList();
 
                     var oldGroups = CaptureGeneralPlatformGroups(oldPlatformRoms);
-                    var recoveryBeforeScan = LoadPlatformGroupRecoveryDatabase(currentPlatform);
+                    var recoveryBeforeScan = LoadPlatformGroupRecoveryDatabase(currentPlatform ?? string.Empty);
 
                     var existingPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var scannedPlatformRoms = new List<GameRom>();
@@ -5457,7 +5457,7 @@ namespace QuickPlayCSharp.UI
                     // 🌟 重新掃描後的資料移植
                     // ====================================================================
                     await LoadAndApplyGeneralPlatformDataAsync(
-                        currentPlatform,
+                        currentPlatform ?? string.Empty,
                         scannedPlatformRoms,
                         oldPlatformRoms,
                         oldGroups);
