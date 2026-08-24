@@ -9268,85 +9268,156 @@ namespace QuickPlayCSharp.UI
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
-            if (result == MessageBoxResult.Yes)
+            if (result != MessageBoxResult.Yes)
+                return;
+
+            // ================================================================
+            // 🚀【清空優化】：先處理 RAM / UI，再寫大型 rom_cache.json
+            //
+            // 清空本身只是從 _allScannedRoms 移除資料，這個動作非常快。
+            // 舊版在這裡先取得 _writeLock，再 Serialize 整個大庫並
+            // File.WriteAllText，導致畫面必須等 rom_cache.json 寫完才清空。
+            //
+            // 現在改成：
+            //   1. 先從記憶體移除指定範圍。
+            //   2. 立即更新 DataGrid / TreeView / 卡片畫面。
+            //   3. 再呼叫既有 SaveRomCacheToDiskAsync(fullSave:true)。
+            //      大型 JSON 序列化 / 寫檔在背景 Task 執行，UI 不被卡住。
+            //   4. SaveRomCacheToDiskAsync 仍使用 _writeLock，並且
+            //      _isSavingToDisk 會阻止下一個寫入 / 掃描 / 平台切換撞車。
+            //
+            // 注意：不在這裡手動 ClearRomChangesFile / RebuildBaseline，
+            // 因為完整 Save 成功後本身就會處理這兩件事。
+            // ================================================================
+            if (_isSavingToDisk)
             {
-                await _writeLock.WaitAsync(); // 🔒 改用非同步等待，絕不卡住 UI！
-                try
+                MessageBox.Show(
+                    "系統正在安全寫入大庫快取中，請稍候再進行清空！",
+                    "防撞鎖定",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
+                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
+
+                // ============================================================
+                // 1. 先快速從記憶體移除指定範圍
+                // ============================================================
+                if (currentTag == "FAVORITE_GAMES")
+                    _allScannedRoms.RemoveAll(r => r.IsFavorite);
+                else if (currentTag == "ALL_GAMES")
+                    _allScannedRoms.Clear();
+                else if (currentTag.StartsWith("CAT_"))
                 {
-                    RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
-                    RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
-
-                    if (currentTag == "FAVORITE_GAMES") _allScannedRoms.RemoveAll(r => r.IsFavorite);
-                    else if (currentTag == "ALL_GAMES") _allScannedRoms.Clear();
-                    else if (currentTag.StartsWith("CAT_"))
-                    {
-                        string currentCategory = currentTag.Replace("CAT_", "");
-                        var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                        _allScannedRoms.RemoveAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
-                    }
-                    else if (currentTag.StartsWith("PLAT_"))
-                    {
-                        string purePlatName = currentTag.Replace("PLAT_", "");
-                        _allScannedRoms.RemoveAll(rom => rom.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
-                    }
-
-                    // 💾【模組加固點 8】：一鍵清除列表，同步安全覆寫硬碟快取
-                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                    if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
-                    string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
-
-                    var options = new System.Text.Json.JsonSerializerOptions
-                    {
-                        WriteIndented = true,
-                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                    };
-                    string updatedJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
-                    System.IO.File.WriteAllText(cachePath, updatedJson);
-                    ClearRomChangesFile();
-                    RebuildRomChangeBaseline();
-
-                    if (currentTag == "FAVORITE_GAMES") RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
-                    else if (currentTag == "ALL_GAMES") RomDataGrid.ItemsSource = null;
-                    else if (currentTag.StartsWith("CAT_"))
-                    {
-                        string currentCategory = currentTag.Replace("CAT_", "");
-                        var platsInCat = _customPlatforms.FindAll(p => p.Category == currentCategory).Select(p => p.PlatformName).ToList();
-                        RomDataGrid.ItemsSource = _allScannedRoms.FindAll(rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
-                    }
-                    else if (currentTag.StartsWith("PLAT_"))
-                    {
-                        string purePlatName = currentTag.Replace("PLAT_", "");
-                        RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
-                    }
-
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.Items.Refresh();
-
-                    // =========================================================
-                    // ⭐ 卡片模式同步刷新
-                    // =========================================================
-                    if (_isModernCardView)
-                    {
-                        // 先清掉目前畫面上的舊卡片，避免殘影
-                        RomCardListBox.ItemsSource = null;
-                        RomCardListBox.Items.Refresh();
-
-                        // 重新依照目前選取的平台 / 分類建立卡片清單
-                        RefreshCurrentList();
-                    }
-
-                    UpdatePlatformTreeView();
-                    ApplyDefaultSort();
-
-                    _romsBackupJson = System.Text.Json.JsonSerializer.Serialize(_allScannedRoms, options);
-                    TxtStatus.Text = $"🗑️ 已成功物理清空 {platformDisplayName} 分類下的所有遊戲歷史快取！";
-                    MessageBox.Show($"{platformDisplayName} 列表快取已成功清除完畢！", "分流清除成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    string currentCategory = currentTag.Replace("CAT_", "");
+                    var platsInCat = _customPlatforms
+                        .FindAll(p => p.Category == currentCategory)
+                        .Select(p => p.PlatformName)
+                        .ToList();
+                    _allScannedRoms.RemoveAll(
+                        rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
                 }
-                catch (Exception ex)
+                else if (currentTag.StartsWith("PLAT_"))
                 {
-                    MessageBox.Show($"分流清除列表時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    string purePlatName = currentTag.Replace("PLAT_", "");
+                    _allScannedRoms.RemoveAll(
+                        rom => rom.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
                 }
-                finally { _writeLock.Release(); }
+
+                Debug.WriteLine(
+                    $"[ClearList] RAM clear complete. Tag={currentTag}, RemainingRoms={_allScannedRoms.Count}");
+
+                // ============================================================
+                // 2. 立即更新畫面，不等待 rom_cache.json
+                // ============================================================
+                if (currentTag == "FAVORITE_GAMES")
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                else if (currentTag == "ALL_GAMES")
+                    RomDataGrid.ItemsSource = null;
+                else if (currentTag.StartsWith("CAT_"))
+                {
+                    string currentCategory = currentTag.Replace("CAT_", "");
+                    var platsInCat = _customPlatforms
+                        .FindAll(p => p.Category == currentCategory)
+                        .Select(p => p.PlatformName)
+                        .ToList();
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(
+                        rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+                }
+                else if (currentTag.StartsWith("PLAT_"))
+                {
+                    string purePlatName = currentTag.Replace("PLAT_", "");
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(
+                        r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.Items.Refresh();
+
+                // =========================================================
+                // ⭐ 卡片模式同步刷新
+                // =========================================================
+                if (_isModernCardView)
+                {
+                    RomCardListBox.ItemsSource = null;
+                    RomCardListBox.Items.Refresh();
+                    RefreshCurrentList();
+                }
+
+                UpdatePlatformTreeView();
+                ApplyDefaultSort();
+
+                // 不再為了 _romsBackupJson 在 UI 執行緒重新 Serialize 整個大庫。
+                // 進入編輯模式時會重新建立當下的 Backup，因此這裡不需要更新。
+                _romsBackupJson = string.Empty;
+
+                TxtStatus.Text =
+                    $"🗑️ {platformDisplayName} 已從記憶體清空，正在背景寫入 rom_cache.json…";
+
+                Debug.WriteLine(
+                    $"[ClearList] UI clear complete. Start full cache save. Tag={currentTag}");
+
+                // ============================================================
+                // 3. UI 已先完成，再完整寫入 rom_cache.json
+                //
+                // await 不會阻塞 WPF UI；SaveRomCacheToDiskAsync 內部會把
+                // 大型 Serialize 放到 Task.Run，並透過 _writeLock 防止
+                // 同時間發生第二個硬碟寫入。
+                // ============================================================
+                bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+
+                if (!saved)
+                {
+                    TxtStatus.Text =
+                        $"⚠️ {platformDisplayName} 已從畫面清空，但 rom_cache.json 寫入失敗，請稍後重試。";
+                    MessageBox.Show(
+                        $"{platformDisplayName} 已先從畫面清空，但寫入 rom_cache.json 時發生錯誤。\n\n實體遊戲檔案不受影響。",
+                        "快取寫入失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
+                TxtStatus.Text =
+                    $"🗑️ 已成功清空 {platformDisplayName}，並完成 rom_cache.json 寫入！";
+                MessageBox.Show(
+                    $"{platformDisplayName} 列表快取已成功清除完畢！",
+                    "分流清除成功",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ClearList] 清空列表失敗：{ex}");
+                MessageBox.Show(
+                    $"分流清除列表時發生錯誤：{ex.Message}",
+                    "錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
 
