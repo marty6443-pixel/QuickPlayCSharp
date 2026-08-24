@@ -6616,6 +6616,15 @@ namespace QuickPlayCSharp.UI
                     DataGridEditingUnit.Row,
                     true);
 
+                // =====================================================
+                // ⭐ 資料鎖定時立即套用「譯名 / 遊戲名稱互換」
+                //
+                // 編輯模式中修改 AlternativeName 時，只先留在記憶體。
+                // CommitEdit 完成後才依目前「遊戲名稱管理」設定交換，
+                // 因此不需要等 F5 / 重啟才能看到交換結果。
+                // =====================================================
+                ApplyNameExchangeSettingNow();
+
                 RomDataGrid.IsReadOnly = true;
 
                 _isEditingMode = false;
@@ -13960,6 +13969,60 @@ namespace QuickPlayCSharp.UI
             //    普通 / Parent = RomName + Platform
             //    Child       = ParentName + Platform + RomName
             RebuildAllSortWeights();
+        }
+
+        // =========================================================
+        // ⭐ 編輯模式 Commit 專用：立即套用名稱互換設定
+        //
+        // 與 Window_Loaded / 掃描後使用相同規則，
+        // 但不必等待 F5 / 重啟。
+        // =========================================================
+        private void ApplyNameExchangeSettingNow()
+        {
+            string targetNameLang =
+                _cachedGameAISettings?.TargetLanguage ?? string.Empty;
+
+            bool shouldExchange =
+                _cachedGameAISettings != null &&
+                _cachedGameAISettings.RenameAction == "ChangeToLangName";
+
+            int exchangedCount = 0;
+
+            foreach (var rom in _allScannedRoms)
+            {
+                bool hasLangDiff =
+                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                    (
+                        string.IsNullOrWhiteSpace(rom.Language) ||
+                        !string.Equals(
+                            rom.Language,
+                            targetNameLang,
+                            StringComparison.OrdinalIgnoreCase)
+                    );
+
+                if (shouldExchange && hasLangDiff)
+                {
+                    if (!rom.IsNameExchanged)
+                    {
+                        string temp = rom.RomName ?? string.Empty;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
+                        rom.IsNameExchanged = true;
+                        exchangedCount++;
+                    }
+                }
+                else if (!shouldExchange && rom.IsNameExchanged)
+                {
+                    string temp = rom.RomName ?? string.Empty;
+                    rom.RomName = rom.AlternativeName;
+                    rom.AlternativeName = temp;
+                    rom.IsNameExchanged = false;
+                    exchangedCount++;
+                }
+            }
+
+            Debug.WriteLine(
+                $"[NameExchange][Commit] Applied={exchangedCount}, ShouldExchange={shouldExchange}, TargetLanguage={targetNameLang}");
         }
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
