@@ -5460,6 +5460,16 @@ namespace QuickPlayCSharp.UI
                 // =====================================================
                 // 退出編輯模式
                 // =====================================================
+                //
+                // 🔎 在任何排序 / 群組重建 / Refresh 之前，先記住目前
+                // 使用者真正選中的 ROM。
+                //
+                // 因為「資料鎖定」後會重建 SortWeight，原本那一筆
+                // 可能換到很後面；如果等 Refresh 完才 Capture，
+                // SelectedItem 有機會已經被清掉或跑到別的位置。
+                // =====================================================
+                SelectionState selectionBeforeLock =
+                    CaptureCurrentSelection();
 
                 RomDataGrid.CommitEdit(
                     DataGridEditingUnit.Cell,
@@ -5566,6 +5576,32 @@ namespace QuickPlayCSharp.UI
 
                 RefreshListKeepSearchMode();
 
+                // =====================================================
+                // ⭐ 鎖定後自動追蹤原本選中的遊戲
+                //
+                // RefreshListKeepSearchMode() 使用 80ms debounce，
+                // 而且鎖定時又可能重新排序 / 建立群組。
+                //
+                // 因此不能在 RefreshListKeepSearchMode() 後立刻
+                // ScrollIntoView；要等實際 Refresh 完成後，再用
+                // 鎖定前保存的 SelectionState 找回原本的 ROM。
+                // =====================================================
+                if (!string.IsNullOrEmpty(selectionBeforeLock.RomPath) ||
+                    !string.IsNullOrEmpty(selectionBeforeLock.MameName))
+                {
+                    await Task.Delay(160);
+
+                    if (RomDataGrid != null)
+                    {
+                        RestoreSelection(selectionBeforeLock);
+
+                        // 再確保 DataGrid 將目標列帶進可視區域。
+                        if (RomDataGrid.SelectedItem is GameRom restoredRom)
+                        {
+                            RomDataGrid.ScrollIntoView(restoredRom);
+                        }
+                    }
+                }
 
                 TxtStatus.Text =
                     "🔒 資料已重新鎖定，儲存完畢！";
@@ -17519,7 +17555,10 @@ namespace QuickPlayCSharp.UI
                 // GameRom 若有 INotifyPropertyChanged，Company 修改會
                 // 自動更新畫面；若目前版本需要完整 Refresh，則延到
                 // 本次事件離開 DataGrid 編輯狀態後再做。
-                await Dispatcher.BeginInvoke(
+                // 等待延後 Refresh 完成，避免 CS4014「未等待此呼叫」警告。
+                // 這裡本身就在 async 方法內，因此直接 await DispatcherOperation，
+                // 同時維持原本「離開 DataGrid 編輯事件後再 Refresh」的行為。
+                await Dispatcher.InvokeAsync(
                     new Action(() =>
                     {
                         try
