@@ -4479,8 +4479,55 @@ namespace QuickPlayCSharp.UI
 
         private string ComputeRomFingerprint(GameRom rom)
         {
-            string value = string.Join("\u001F", rom.RomName ?? string.Empty, rom.AlternativeName ?? string.Empty, rom.RomPath ?? string.Empty, rom.RomFileName ?? string.Empty, rom.MameName ?? string.Empty, rom.PublishYear ?? string.Empty, rom.Company ?? string.Empty, rom.GameType ?? string.Empty, rom.Language ?? string.Empty, rom.Series ?? string.Empty, rom.Comment ?? string.Empty, rom.MaxPlayers.ToString(), rom.IsFavorite, rom.IsExecutable, rom.Is18Plus, rom.IsCompleted, rom.Parameters ?? string.Empty, rom.Platform ?? string.Empty, rom.Emulator?.EmulatorName ?? string.Empty, rom.IsGroupParent, rom.IsGroupChild, rom.GroupId ?? string.Empty, rom.ParentGroupName ?? string.Empty, rom.IsGroupExpanded, rom.IsVisibleOnList, rom.DisplayMargin ?? string.Empty, rom.ForceShowChildIcon, rom.IsFileMissing, rom.IsSoftlist, rom.SoftlistPlatform ?? string.Empty, rom.IsNameExchanged, rom.SortWeight ?? string.Empty, rom.SortGameType ?? string.Empty, rom.SortLanguage ?? string.Empty, rom.SortPublishYear ?? string.Empty, rom.SortCompany ?? string.Empty, rom.SortPlatform ?? string.Empty, rom.SortMaxPlayers.ToString(), rom.SortRomPath ?? string.Empty, rom.SortIs18Plus, rom.SortEmulator ?? string.Empty, rom.SortParameters ?? string.Empty, rom.SortIsCompleted, rom.SortComment ?? string.Empty, rom.SortAlternativeName ?? string.Empty);
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+            // ================================================================
+            // 💾 rom_changes 第一階段修正：Fingerprint 只追蹤「真正資料」
+            //
+            // 以前把 UI / 排序衍生欄位也放進 Fingerprint：
+            //   IsGroupExpanded
+            //   IsVisibleOnList
+            //   DisplayMargin
+            //   SortWeight / SortGameType / SortLanguage / ...
+            //
+            // 這些欄位會因為排序、Refresh、Group 展開狀態等正常 UI
+            // 操作而改變。只改少數 ROM 時，這會讓整個平台大量 ROM
+            // 被誤判成 Update，進而全部寫進 rom_changes.json。
+            //
+            // 本階段只移除這些「UI / Sort 衍生欄位」，暫時不改
+            // RomChangeRecord 的完整 Rom 儲存格式。
+            // ================================================================
+
+            string value = string.Join("\u001F",
+                rom.RomName ?? string.Empty,
+                rom.AlternativeName ?? string.Empty,
+                rom.RomPath ?? string.Empty,
+                rom.RomFileName ?? string.Empty,
+                rom.MameName ?? string.Empty,
+                rom.PublishYear ?? string.Empty,
+                rom.Company ?? string.Empty,
+                rom.GameType ?? string.Empty,
+                rom.Language ?? string.Empty,
+                rom.Series ?? string.Empty,
+                rom.Comment ?? string.Empty,
+                rom.MaxPlayers.ToString(),
+                rom.IsFavorite,
+                rom.IsExecutable,
+                rom.Is18Plus,
+                rom.IsCompleted,
+                rom.Parameters ?? string.Empty,
+                rom.Platform ?? string.Empty,
+                rom.Emulator?.EmulatorName ?? string.Empty,
+                rom.IsGroupParent,
+                rom.IsGroupChild,
+                rom.GroupId ?? string.Empty,
+                rom.ParentGroupName ?? string.Empty,
+                rom.ForceShowChildIcon,
+                rom.IsFileMissing,
+                rom.IsSoftlist,
+                rom.SoftlistPlatform ?? string.Empty,
+                rom.IsNameExchanged);
+
+            return Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(value)));
         }
 
         private void RebuildRomChangeBaseline()
@@ -4535,6 +4582,26 @@ namespace QuickPlayCSharp.UI
 
         private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false)
         {
+            // ================================================================
+            // 🔒 編輯模式暫存規則
+            //
+            // 「資料鎖定」才是編輯交易的 Commit 點。
+            //
+            // 編輯模式中即使批次修改、刪除、改名等流程呼叫
+            // SaveRomCacheToDiskAsync()，也只能留在記憶體中，
+            // 不可以提前產生 / 更新 rom_changes.json。
+            //
+            // 當 BtnToggleEdit_Click() 按下「資料鎖定」後，
+            // _isEditingMode 已設為 false，再由同一流程呼叫本方法，
+            // 才會真正寫入 rom_changes.json。
+            // ================================================================
+            if (_isEditingMode && !fullSave)
+            {
+                Debug.WriteLine(
+                    "[rom_changes] EditSession: deferred until 資料鎖定.");
+                return true;
+            }
+
             _isDataDirty = true;
             if (fullSave) return await FlushRomCacheToDiskRealAsync(true);
             if (!_romChangeBaselineReady || _isMergingRomChanges) return true;
@@ -7934,10 +8001,27 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // 如果有未儲存的變更，在關閉前夕統一寫入硬碟
-            if (_isDataDirty)
+            // ================================================================
+            // 🔒 編輯模式的變更尚未 Commit
+            //
+            // 使用者如果：
+            //   解鎖資料 → 修改 ROM → 沒有按「資料鎖定」→ 直接關閉程式
+            //
+            // 這些修改只能存在於目前記憶體中的編輯工作階段，
+            // 絕對不能在關閉時被 FlushRomCacheToDiskRealAsync()
+            // 寫進 rom_cache.json。
+            //
+            // 因此編輯模式下直接關閉 = 放棄尚未鎖定的修改。
+            // 不做任何資料 Flush。
+            // ================================================================
+            if (_isEditingMode)
             {
-                // 可以在狀態列或跳出極短的提示，或直接非同步await寫完
+                Debug.WriteLine(
+                    "[EditSession] Application closing before 資料鎖定; discard uncommitted edits.");
+            }
+            else if (_isDataDirty)
+            {
+                // 非編輯模式的既有資料異動，仍維持原本的安全寫入行為。
                 await FlushRomCacheToDiskRealAsync();
             }
 
