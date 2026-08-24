@@ -17041,6 +17041,45 @@ namespace QuickPlayCSharp.UI
 
             dialog.Owner = this;
 
+            // =========================================================
+            // 🛡️ Auto-Commit：在 Dialog 關閉的「瞬間」先抓 TextBox.Text
+            //
+            // 不能等 ShowDialog() 返回後才第一次處理，因為 Dialog
+            // 自己可能在按下確認按鈕時先把 DialogResult 設為 true，
+            // 而 CompanyValue 的更新可能只在 Enter / 其他事件中發生。
+            //
+            // 因此在 Closing 事件中直接保存目前 TextBox.Text，讓
+            // 「不按 Enter → 直接改公司」也能取得使用者最後輸入。
+            // =========================================================
+            string autoCommittedCompany = string.Empty;
+
+            dialog.Closing += (s, args) =>
+            {
+                var textBox =
+                    FindVisualChild<System.Windows.Controls.TextBox>(dialog);
+
+                if (textBox != null)
+                {
+                    // 先要求 WPF Binding 把目前 TextBox.Text 寫回來源。
+                    try
+                    {
+                        textBox.GetBindingExpression(
+                            System.Windows.Controls.TextBox.TextProperty)
+                            ?.UpdateSource();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"[BatchEditCompany][AutoCommit] UpdateSource failed: {ex}");
+                    }
+
+                    autoCommittedCompany = textBox.Text ?? string.Empty;
+
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[BatchEditCompany][AutoCommit] Closing TextBox.Text = '{autoCommittedCompany}'");
+                }
+            };
+
             // ⭐ 批次編輯「公司」開啟後，直接把鍵盤焦點放到文字框。
             //    使用 Loaded + Input 優先級，確保 Dialog 的控制項已完成建立。
             dialog.Loaded += (s, args) =>
@@ -17068,7 +17107,34 @@ namespace QuickPlayCSharp.UI
             // 🛡️ 公司批次修改防呆
             // 不要求使用者一定要先按 Enter；Dialog 關閉後直接取最終值。
             // =========================================================
-            string company = (dialog.CompanyValue ?? string.Empty).Trim();
+            // =========================================================
+            // 🛡️【Auto-Commit】公司批次修改
+            //
+            // BatchEditCompanyWindow 原本可能只有在 Enter 時才把
+            // TextBox 的內容寫入 CompanyValue。
+            //
+            // 使用者直接按確認/改公司時，不要求 Enter：
+            // 先從 Dialog 裡實際存在的 TextBox 取得目前文字，
+            // 並以這個值作為本次操作的最終 Company。
+            //
+            // 因此「複製文字 → 不按 Enter → 直接改公司」也會正常。
+            // =========================================================
+            // 優先使用 Closing 事件在 Dialog 尚未完全關閉前抓到的
+            // TextBox.Text；這才是真正的 Auto-Commit。
+            string companyFromTextBox = autoCommittedCompany;
+
+            if (string.IsNullOrWhiteSpace(companyFromTextBox))
+            {
+                var companyTextBox =
+                    FindVisualChild<System.Windows.Controls.TextBox>(dialog);
+
+                companyFromTextBox =
+                    companyTextBox?.Text ?? string.Empty;
+            }
+
+            string company = !string.IsNullOrWhiteSpace(companyFromTextBox)
+                ? companyFromTextBox.Trim()
+                : (dialog.CompanyValue ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(company))
             {
@@ -17097,6 +17163,26 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                // =========================================================
+                // 🛡️ 先結束 DataGrid 目前的 Cell / Row 編輯狀態
+                //
+                // 使用者若正在 Company Cell 內編輯、複製文字後直接按
+                // 「改公司」，DataGrid 仍可能處於 AddNew/EditItem 狀態。
+                // 此時直接 Items.Refresh() 會拋出：
+                //
+                //   Refresh is not allowed during AddNew or EditItem.
+                //
+                // 因此批次修改前先 CommitEdit，確保 DataGrid 已離開
+                // 編輯狀態，再進行資料修改。
+                // =========================================================
+                RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Cell,
+                    true);
+
+                RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Row,
+                    true);
+
                 foreach (var rom in targets)
                 {
                     if (rom == null)
@@ -17105,7 +17191,23 @@ namespace QuickPlayCSharp.UI
                     rom.Company = company;
                 }
 
-                RomDataGrid.Items.Refresh();
+                // GameRom 若有 INotifyPropertyChanged，Company 修改會
+                // 自動更新畫面；若目前版本需要完整 Refresh，則延到
+                // 本次事件離開 DataGrid 編輯狀態後再做。
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            RomDataGrid.Items.Refresh();
+                        }
+                        catch (Exception refreshEx)
+                        {
+                            System.Diagnostics.Debug.WriteLine(
+                                $"[BatchEditCompany] Deferred Refresh skipped: {refreshEx}");
+                        }
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Background);
 
                 bool saved = await SaveRomCacheToDiskAsync();
 
