@@ -10348,11 +10348,19 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        private void BtnExpandAllGroups_Click(object sender, RoutedEventArgs e)
+        private async void BtnExpandAllGroups_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                // 🛡️ 啟動群組切換防護旗標，放行內部的選取變動
+                // ⭐ 先記住目前真正選中的遊戲。
+                //    RefreshListKeepSearchMode() 有 80ms debounce，若等到刷新核心才抓選取，
+                //    DataGrid 在大量群組重新建立時可能已經改變視覺位置。
+                GameRom? selectionBeforeExpand = null;
+                if (!_isModernCardView)
+                    selectionBeforeExpand = RomDataGrid?.SelectedItem as GameRom;
+                else
+                    selectionBeforeExpand = RomCardListBox?.SelectedItem as GameRom;
+
                 try
                 {
                     foreach (var rom in _allScannedRoms)
@@ -10365,6 +10373,12 @@ namespace QuickPlayCSharp.UI
                     }
 
                     RefreshListKeepSearchMode();
+
+                    // ⭐ RefreshListKeepSearchMode() 不是立即刷新，而是 80ms 後才執行。
+                    //    再等一小段時間，等 DataGrid 完成 Layout，再把原本選中的遊戲
+                    //    強制選回並 ScrollIntoView，避免遊戲跑到畫面外。
+                    await RestoreSelectionAfterGroupViewChangedAsync(selectionBeforeExpand);
+
                     TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）";
                 }
                 finally
@@ -10427,12 +10441,20 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                // 🎯 Child 不作為「全部收合」之後的選取目標。
-                //    先轉到 Parent，再進行收合 / Reboot。
+                // 🎯 收合前先處理 Child：若目前選中的是 Child，立即改選對應 Parent。
+                //    Parent 是收合後唯一仍然存在於畫面的群組代表。
                 MoveSelectionFromChildToParentBeforeCollapse();
 
+                // ⭐ 保存「收合後應該追蹤的目標」。
+                //    MoveSelectionFromChildToParentBeforeCollapse() 可能已把 Child 轉成 Parent。
+                GameRom? selectionAfterCollapse = null;
+                if (!_isModernCardView)
+                    selectionAfterCollapse = RomDataGrid?.SelectedItem as GameRom;
+                else
+                    selectionAfterCollapse = RomCardListBox?.SelectedItem as GameRom;
+
                 // 🎯 取得目前畫面顯示清單中的所有項目數量
-                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
+                var currentItemsSource = RomDataGrid?.ItemsSource as System.Collections.IEnumerable;
                 int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
 
                 if (visibleCount == 0) return;
@@ -10455,11 +10477,15 @@ namespace QuickPlayCSharp.UI
                 {
                     TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
                     await RebootMainWindow();
+
+                    // Reboot 已經有自己的選取還原流程；若仍有目標，再補一次最終追蹤。
+                    await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
                 }
                 else
                 {
                     // 5000 筆以下直接局部刷新，不寫入硬碟
                     RefreshListKeepSearchMode();
+                    await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
                     TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
                 }
             }
@@ -10467,6 +10493,57 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        // ⭐ 群組全部展開 / 收合後的最終選取追蹤。
+        // RefreshListKeepSearchMode() 使用 80ms debounce，因此不能只在呼叫後立即 ScrollIntoView。
+        private async Task RestoreSelectionAfterGroupViewChangedAsync(GameRom? targetRom)
+        {
+            if (targetRom == null)
+                return;
+
+            // 等待 debounce + WPF DataGrid Layout 完成。
+            await Task.Delay(160);
+
+            if (_isModernCardView)
+            {
+                if (RomCardListBox == null)
+                    return;
+
+                RomCardListBox.SelectedItem = targetRom;
+                _selectedGame = targetRom;
+                RomCardListBox.UpdateLayout();
+                RomCardListBox.ScrollIntoView(targetRom);
+                return;
+            }
+
+            if (RomDataGrid == null)
+                return;
+
+            // 目標必須仍存在於目前 ItemsSource，避免收合後追蹤到已隱藏 Child。
+            bool exists = RomDataGrid.Items
+                .Cast<object>()
+                .OfType<GameRom>()
+                .Any(r => ReferenceEquals(r, targetRom));
+
+            if (!exists)
+                return;
+
+            _selectedGame = targetRom;
+            RomDataGrid.SelectedItem = targetRom;
+            RomDataGrid.UpdateLayout();
+            RomDataGrid.ScrollIntoView(targetRom);
+
+            // 再補一次 Dispatcher Input 優先級，確保大量項目重新生成 Row 後仍停在目標。
+            await Dispatcher.InvokeAsync(
+                () =>
+                {
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.SelectedItem = targetRom;
+                    RomDataGrid.ScrollIntoView(targetRom);
+                    UpdateRightPanelPreview();
+                },
+                System.Windows.Threading.DispatcherPriority.Input);
         }
         private void RefreshCurrentViewData()
         {
