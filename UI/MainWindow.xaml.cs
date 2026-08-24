@@ -85,10 +85,30 @@ namespace QuickPlayCSharp.UI
         private bool _isDataDirty = false; // 標記記憶體資料是否被修改過但尚未寫入硬碟
         private readonly string _romChangesPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_changes.json");
         private readonly Dictionary<string, string> _romBaselineFingerprints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, RomChangeRecord> _pendingRomChanges = new Dictionary<string, RomChangeRecord>(StringComparer.OrdinalIgnoreCase);
+
+        // 🔹 Delta Change：保存「基準快照」的可追蹤欄位，用來找出真正改變的欄位。
+        //    不保存整個 GameRom，因此 rom_changes.json 不再複製完整 ROM。
+        private readonly Dictionary<string, Dictionary<string, string>> _romBaselineSnapshots =
+            new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+        private readonly Dictionary<string, RomChangeRecord> _pendingRomChanges =
+            new Dictionary<string, RomChangeRecord>(StringComparer.OrdinalIgnoreCase);
+
         private bool _romChangeBaselineReady = false;
         private bool _isMergingRomChanges = false;
-        private sealed class RomChangeRecord { public string Action { get; set; } = "Update"; public string Key { get; set; } = string.Empty; public GameRom? Rom { get; set; } }
+
+        private sealed class RomChangeRecord
+        {
+            public string Action { get; set; } = "Update";
+            public string Key { get; set; } = string.Empty;
+
+            // 舊版相容：舊 rom_changes.json 仍可能包含完整 GameRom。
+            // 新版寫入時不再使用 Rom。
+            public GameRom? Rom { get; set; }
+
+            // 新版：只保存真正變更的欄位。
+            public Dictionary<string, System.Text.Json.JsonElement>? Changes { get; set; }
+        }
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
@@ -4530,10 +4550,106 @@ namespace QuickPlayCSharp.UI
                 SHA256.HashData(Encoding.UTF8.GetBytes(value)));
         }
 
+        // 只追蹤與 ComputeRomFingerprint 相同的真正資料欄位。
+        // UI / Sort 欄位刻意不列入 Delta。
+        private static readonly string[] RomChangeTrackedProperties =
+        {
+            nameof(GameRom.RomName),
+            nameof(GameRom.AlternativeName),
+            nameof(GameRom.RomPath),
+            nameof(GameRom.RomFileName),
+            nameof(GameRom.MameName),
+            nameof(GameRom.PublishYear),
+            nameof(GameRom.Company),
+            nameof(GameRom.GameType),
+            nameof(GameRom.Language),
+            nameof(GameRom.Series),
+            nameof(GameRom.Comment),
+            nameof(GameRom.MaxPlayers),
+            nameof(GameRom.IsFavorite),
+            nameof(GameRom.IsExecutable),
+            nameof(GameRom.Is18Plus),
+            nameof(GameRom.IsCompleted),
+            nameof(GameRom.Parameters),
+            nameof(GameRom.Platform),
+            nameof(GameRom.Emulator),
+            nameof(GameRom.IsGroupParent),
+            nameof(GameRom.IsGroupChild),
+            nameof(GameRom.GroupId),
+            nameof(GameRom.ParentGroupName),
+            nameof(GameRom.ForceShowChildIcon),
+            nameof(GameRom.IsFileMissing),
+            nameof(GameRom.IsSoftlist),
+            nameof(GameRom.SoftlistPlatform),
+            nameof(GameRom.IsNameExchanged)
+        };
+
+        private static string SerializeTrackedPropertyValue(object? value)
+        {
+            return System.Text.Json.JsonSerializer.Serialize(
+                value,
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                });
+        }
+
+        private static Dictionary<string, string> CaptureRomChangeSnapshot(GameRom rom)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string propertyName in RomChangeTrackedProperties)
+            {
+                var property = typeof(GameRom).GetProperty(propertyName);
+                if (property == null || !property.CanRead)
+                    continue;
+
+                result[propertyName] =
+                    SerializeTrackedPropertyValue(property.GetValue(rom));
+            }
+
+            return result;
+        }
+
+        private static Dictionary<string, System.Text.Json.JsonElement> BuildRomDelta(
+            GameRom rom,
+            Dictionary<string, string> baseline)
+        {
+            var changes =
+                new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string propertyName in RomChangeTrackedProperties)
+            {
+                var property = typeof(GameRom).GetProperty(propertyName);
+                if (property == null || !property.CanRead)
+                    continue;
+
+                string currentJson =
+                    SerializeTrackedPropertyValue(property.GetValue(rom));
+
+                if (!baseline.TryGetValue(propertyName, out string? baselineJson) ||
+                    !string.Equals(currentJson, baselineJson, StringComparison.Ordinal))
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(currentJson);
+                    changes[propertyName] = doc.RootElement.Clone();
+                }
+            }
+
+            return changes;
+        }
+
         private void RebuildRomChangeBaseline()
         {
             _romBaselineFingerprints.Clear();
-            foreach (var rom in _allScannedRoms) _romBaselineFingerprints[GetRomChangeKey(rom)] = ComputeRomFingerprint(rom);
+            _romBaselineSnapshots.Clear();
+
+            foreach (var rom in _allScannedRoms)
+            {
+                string key = GetRomChangeKey(rom);
+                _romBaselineFingerprints[key] = ComputeRomFingerprint(rom);
+                _romBaselineSnapshots[key] = CaptureRomChangeSnapshot(rom);
+            }
+
             _pendingRomChanges.Clear();
             _romChangeBaselineReady = true;
         }
@@ -4548,7 +4664,14 @@ namespace QuickPlayCSharp.UI
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_romChangesPath)!);
-                string json = await Task.Run(() => System.Text.Json.JsonSerializer.Serialize(_pendingRomChanges.Values.ToList(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true, ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles }));
+                string json = await Task.Run(() => System.Text.Json.JsonSerializer.Serialize(
+                    _pendingRomChanges.Values.ToList(),
+                    new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true,
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+                        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+                    }));
                 string tempPath = _romChangesPath + ".tmp";
                 await File.WriteAllTextAsync(tempPath, json);
                 if (File.Exists(_romChangesPath)) File.Replace(tempPath, _romChangesPath, null); else File.Move(tempPath, _romChangesPath);
@@ -4560,24 +4683,118 @@ namespace QuickPlayCSharp.UI
         private async Task<bool> MergeRomChangesIntoMemoryAsync()
         {
             if (!File.Exists(_romChangesPath)) return false;
+
             try
             {
                 _isMergingRomChanges = true;
+
                 string json = await File.ReadAllTextAsync(_romChangesPath);
-                var records = System.Text.Json.JsonSerializer.Deserialize<List<RomChangeRecord>>(json, new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles });
-                if (records == null || records.Count == 0) return false;
+                var records = System.Text.Json.JsonSerializer.Deserialize<List<RomChangeRecord>>(
+                    json,
+                    new System.Text.Json.JsonSerializerOptions
+                    {
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                    });
+
+                if (records == null || records.Count == 0)
+                    return false;
+
+                bool appliedAny = false;
+
                 foreach (var record in records)
                 {
-                    if (string.IsNullOrWhiteSpace(record.Key)) continue;
-                    if (string.Equals(record.Action, "Delete", StringComparison.OrdinalIgnoreCase)) { _allScannedRoms.RemoveAll(r => string.Equals(GetRomChangeKey(r), record.Key, StringComparison.OrdinalIgnoreCase)); continue; }
-                    if (record.Rom == null) continue;
-                    int index = _allScannedRoms.FindIndex(r => string.Equals(GetRomChangeKey(r), record.Key, StringComparison.OrdinalIgnoreCase));
-                    if (index >= 0) _allScannedRoms[index] = record.Rom; else _allScannedRoms.Add(record.Rom);
+                    if (string.IsNullOrWhiteSpace(record.Key))
+                        continue;
+
+                    if (string.Equals(record.Action, "Delete", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int removed = _allScannedRoms.RemoveAll(
+                            r => string.Equals(
+                                GetRomChangeKey(r),
+                                record.Key,
+                                StringComparison.OrdinalIgnoreCase));
+
+                        appliedAny |= removed > 0;
+                        continue;
+                    }
+
+                    int index = _allScannedRoms.FindIndex(
+                        r => string.Equals(
+                            GetRomChangeKey(r),
+                            record.Key,
+                            StringComparison.OrdinalIgnoreCase));
+
+                    // --------------------------------------------------------
+                    // 舊格式相容：
+                    // record.Rom != null → 使用舊版完整 GameRom。
+                    // 新格式不再寫 Rom。
+                    // --------------------------------------------------------
+                    if (record.Rom != null)
+                    {
+                        if (index >= 0)
+                            _allScannedRoms[index] = record.Rom;
+                        else
+                            _allScannedRoms.Add(record.Rom);
+
+                        appliedAny = true;
+                        continue;
+                    }
+
+                    // --------------------------------------------------------
+                    // 新格式 Delta：
+                    // 找到原始 ROM，只套用 Changes，不替換整個 GameRom。
+                    // --------------------------------------------------------
+                    if (record.Changes == null || record.Changes.Count == 0)
+                        continue;
+
+                    if (index < 0)
+                        continue;
+
+                    GameRom targetRom = _allScannedRoms[index];
+
+                    foreach (var change in record.Changes)
+                    {
+                        var property = typeof(GameRom).GetProperty(change.Key);
+                        if (property == null || !property.CanWrite)
+                            continue;
+
+                        try
+                        {
+                            // JsonElement.Deserialize(...) 是 extension method。
+                            // 目前檔案沒有引用 System.Text.Json namespace，
+                            // 因此改用 JsonSerializer.Deserialize(...)，避免 CS1061。
+                            object? value =
+                                System.Text.Json.JsonSerializer.Deserialize(
+                                    change.Value.GetRawText(),
+                                    property.PropertyType,
+                                    new System.Text.Json.JsonSerializerOptions
+                                    {
+                                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                                    });
+
+                            property.SetValue(targetRom, value);
+                        }
+                        catch (Exception propertyEx)
+                        {
+                            Debug.WriteLine(
+                                $"[rom_changes] Delta 套用失敗 Key={record.Key}, Property={change.Key}: {propertyEx}");
+                        }
+                    }
+
+                    appliedAny = true;
                 }
-                return true;
+
+                return appliedAny;
             }
-            catch (Exception ex) { Debug.WriteLine($"[rom_changes] 合併失敗：{ex}"); return false; }
-            finally { _isMergingRomChanges = false; }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[rom_changes] 合併失敗：{ex}");
+                return false;
+            }
+            finally
+            {
+                _isMergingRomChanges = false;
+            }
         }
 
         private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false)
@@ -4612,13 +4829,37 @@ namespace QuickPlayCSharp.UI
                 var currentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var rom in _allScannedRoms)
                 {
-                    string key = GetRomChangeKey(rom); currentKeys.Add(key); string fp = ComputeRomFingerprint(rom);
-                    if (!_romBaselineFingerprints.TryGetValue(key, out var baseFp) || !string.Equals(baseFp, fp, StringComparison.Ordinal))
+                    string key = GetRomChangeKey(rom);
+                    currentKeys.Add(key);
+
+                    string fp = ComputeRomFingerprint(rom);
+
+                    if (_romBaselineFingerprints.TryGetValue(key, out var baseFp) &&
+                        string.Equals(baseFp, fp, StringComparison.Ordinal))
                     {
-                        var clone = System.Text.Json.JsonSerializer.Deserialize<GameRom>(System.Text.Json.JsonSerializer.Serialize(rom, new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles }), new System.Text.Json.JsonSerializerOptions { ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles });
-                        _pendingRomChanges[key] = new RomChangeRecord { Action = "Update", Key = key, Rom = clone };
+                        // 回復到原始基準 → 這筆 Delta 不再需要保存。
+                        _pendingRomChanges.Remove(key);
+                        continue;
                     }
-                    else _pendingRomChanges.Remove(key);
+
+                    if (_romBaselineSnapshots.TryGetValue(key, out var baselineSnapshot))
+                    {
+                        var delta = BuildRomDelta(rom, baselineSnapshot);
+
+                        if (delta.Count == 0)
+                        {
+                            _pendingRomChanges.Remove(key);
+                        }
+                        else
+                        {
+                            _pendingRomChanges[key] = new RomChangeRecord
+                            {
+                                Action = "Update",
+                                Key = key,
+                                Changes = delta
+                            };
+                        }
+                    }
                 }
                 foreach (var key in _romBaselineFingerprints.Keys) if (!currentKeys.Contains(key)) _pendingRomChanges[key] = new RomChangeRecord { Action = "Delete", Key = key };
                 bool ok = _pendingRomChanges.Count == 0 ? true : await WriteRomChangesAsync();
@@ -17278,7 +17519,7 @@ namespace QuickPlayCSharp.UI
                 // GameRom 若有 INotifyPropertyChanged，Company 修改會
                 // 自動更新畫面；若目前版本需要完整 Refresh，則延到
                 // 本次事件離開 DataGrid 編輯狀態後再做。
-                Dispatcher.BeginInvoke(
+                await Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         try
