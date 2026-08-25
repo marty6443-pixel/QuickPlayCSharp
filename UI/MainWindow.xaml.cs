@@ -21,6 +21,7 @@ using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -380,6 +381,7 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
@@ -431,6 +433,7 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             this.KeyDown += MainWindow_KeyDown;
@@ -19258,6 +19261,218 @@ namespace QuickPlayCSharp.UI
 
             TxtStatus.Text =
                 $"✅ 已將【{selectedRoms.Count}】款【{platformName}】遊戲的執行模擬器修改為「{selectedEmulator.EmulatorName}」。";
+        }
+        // ====================================================================
+        // 📋【Alt + 滑鼠左鍵快速複製遊戲資料】
+        //
+        // Alt + 滑鼠左鍵
+        //     → 複製滑鼠所在欄位的資料
+        //
+        // 特殊：
+        //     「檔案路徑」+ Alt + 左鍵
+        //         → 直接複製 RomFileName
+        //         → 不複製 RomPath
+        //
+        // 不使用 Ctrl，避免與 Ctrl + 滑鼠左鍵原本功能衝突。
+        // 不進入編輯模式、不修改資料。
+        // ====================================================================
+        private void RomDataGrid_PreviewMouseLeftButtonDown(
+            object sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // ------------------------------------------------------------
+            // 1. 只有 Alt + 左鍵才處理
+            // ------------------------------------------------------------
+            if ((Keyboard.Modifiers & ModifierKeys.Alt) != ModifierKeys.Alt)
+                return;
+
+            // ------------------------------------------------------------
+            // 2. 找出滑鼠所在的 DataGridCell
+            // ------------------------------------------------------------
+            DependencyObject? source =
+                e.OriginalSource as DependencyObject;
+
+            DataGridCell? cell =
+                FindVisualParent<DataGridCell>(source);
+
+            if (cell == null)
+                return;
+
+            // 不處理欄位標題
+            if (FindVisualParent<DataGridColumnHeader>(source) != null)
+                return;
+
+            // ------------------------------------------------------------
+            // 3. 找出這個 Cell 所屬的 DataGridRow
+            // ------------------------------------------------------------
+            DataGridRow? row =
+                FindVisualParent<DataGridRow>(cell);
+
+            if (row == null)
+                return;
+
+            if (row.Item is not GameRom rom)
+                return;
+
+            // ------------------------------------------------------------
+            // 4. 取得目前欄位
+            // ------------------------------------------------------------
+            DataGridColumn? column = cell.Column;
+
+            if (column == null)
+                return;
+
+            string header =
+                column.Header?.ToString()?.Trim()
+                ?? string.Empty;
+
+            // ------------------------------------------------------------
+            // 5. 依欄位取得要複製的資料
+            // ------------------------------------------------------------
+            string? value =
+                GetGameRomCopyValue(
+                    rom,
+                    header);
+
+            if (value == null)
+                return;
+
+            // ------------------------------------------------------------
+            // 6. 寫入 Clipboard
+            // ------------------------------------------------------------
+            CopyGameTextToClipboard(
+                value,
+                header);
+
+            // ------------------------------------------------------------
+            // 7. 不讓 Alt + 左鍵繼續觸發 DataGrid 的其他滑鼠行為
+            // ------------------------------------------------------------
+            e.Handled = true;
+        }
+        // ====================================================================
+        // 📋 依照 DataGrid 欄位 Header 取得 GameRom 要複製的資料
+        // ====================================================================
+        private static string? GetGameRomCopyValue(
+            GameRom rom,
+            string header)
+        {
+            switch (header)
+            {
+                // ------------------------------------------------------------
+                // 遊戲名稱
+                // ------------------------------------------------------------
+                case "遊戲名稱":
+                    return rom.RomName ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 類型
+                // ------------------------------------------------------------
+                case "類型":
+                    return rom.GameType ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 語言
+                // ------------------------------------------------------------
+                case "語言":
+                    return rom.Language ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 發行年份
+                // ------------------------------------------------------------
+                case "發行年份":
+                    return rom.PublishYear ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 公司
+                // ------------------------------------------------------------
+                case "公司":
+                    return rom.Company ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 運行平台
+                // ------------------------------------------------------------
+                case "運行平台":
+                    return rom.DisplayPlatform ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 玩家
+                // ------------------------------------------------------------
+                case "玩家":
+                    return rom.MaxPlayers.ToString();
+
+                // ------------------------------------------------------------
+                // ⭐ 檔案路徑
+                //
+                // 不再複製 RomPath。
+                //
+                // Alt + 左鍵直接複製：
+                //     RomFileName
+                //
+                // RomFileName 本身就是無副檔名的實際檔名。
+                // ------------------------------------------------------------
+                case "檔案路徑":
+                    return rom.RomFileName ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 18+
+                // ------------------------------------------------------------
+                case "18+":
+                    return rom.Is18Plus ? "是" : "否";
+
+                // ------------------------------------------------------------
+                // 執行模擬器
+                // ------------------------------------------------------------
+                case "執行模擬器":
+                    return rom.Emulator?.EmulatorName ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 專屬參數
+                // ------------------------------------------------------------
+                case "專屬參數":
+                    return rom.Parameters ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // 已通關
+                // ------------------------------------------------------------
+                case "已通關":
+                    return rom.IsCompleted ? "是" : "否";
+
+                // ------------------------------------------------------------
+                // ⭐ 備註說明
+                // XAML 實際 Binding = Comment
+                // ------------------------------------------------------------
+                case "備註說明":
+                    return rom.Comment ?? string.Empty;
+
+                // ------------------------------------------------------------
+                // ⭐ 別名 / 譯名
+                // XAML 實際 Binding = AlternativeName
+                // ------------------------------------------------------------
+                case "別名/譯名":
+                    return rom.AlternativeName ?? string.Empty;
+
+                default:
+                    return null;
+            }
+        }
+        // ====================================================================
+        // 📋 實際寫入 Windows Clipboard
+        // ====================================================================
+        private static void CopyGameTextToClipboard(
+            string? value,
+            string fieldName)
+        {
+            string text = value ?? string.Empty;
+
+            try
+            {
+                Clipboard.SetText(text);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[CopyGameText] 複製 {fieldName} 失敗：{ex.Message}");
+            }
         }
     }
 }
