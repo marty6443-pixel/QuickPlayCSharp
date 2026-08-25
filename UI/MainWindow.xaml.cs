@@ -4619,20 +4619,89 @@ namespace QuickPlayCSharp.UI
                             {
                                 // 🌟【更新一般與共用欄位】
                                 targetConfig.Category = editWin.SelectedCategory;
-                                targetConfig.PlatformName = editWin.PlatformName; // 確保名稱（包含第四層的組合名稱）正確更新
-                                targetConfig.ScanDirectories = editWin.RomDirectories; // 統一對應共用的 ROM 路徑
-                                targetConfig.AllowedExtensions = editWin.RomExtensions;
+                                targetConfig.PlatformName = editWin.PlatformName;
                                 targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
 
-                                // 🎯【補上漏掉的 CHD 路徑寫入】
-                                targetConfig.ChdDirectories = editWin.ChdDirectories;
-                                targetConfig.ChdExtensions = editWin.ChdExtensions;
-
-                                // 🎯【補上第四層專屬的 DeviceXmlPath 寫入】
-                                if (editWin.GeneralPlatform.SelectedIndex == 3)
+                                // ============================================================
+                                // ⭐ 路徑 / 副檔名依平台類型正確取得
+                                // ============================================================
+                                if (editWin.GeneralPlatform.SelectedIndex == 0)
                                 {
-                                    targetConfig.DeviceXmlPath = editWin.DeviceXmlPath;
+                                    // 一般平台
+                                    targetConfig.ScanDirectories =
+                                        editWin.ParsedDirectories;
+
+                                    targetConfig.AllowedExtensions =
+                                        editWin.ParsedExtensions;
+
+                                    targetConfig.ChdDirectories =
+                                        new List<string>();
+
+                                    targetConfig.ChdExtensions =
+                                        new List<string>();
+
+                                    targetConfig.DeviceXmlPath = null;
                                 }
+                                else
+                                {
+                                    // 大型電玩 / Softlist / 第四層裝置
+                                    targetConfig.ScanDirectories =
+                                        editWin.RomDirectories;
+
+                                    targetConfig.AllowedExtensions =
+                                        editWin.RomExtensions;
+
+                                    targetConfig.ChdDirectories =
+                                        editWin.ChdDirectories;
+
+                                    targetConfig.ChdExtensions =
+                                        editWin.ChdExtensions;
+
+                                    if (editWin.GeneralPlatform.SelectedIndex == 3)
+                                    {
+                                        targetConfig.DeviceXmlPath =
+                                            editWin.DeviceXmlPath;
+                                    }
+                                    else
+                                    {
+                                        targetConfig.DeviceXmlPath = null;
+                                    }
+                                }
+
+                                // ============================================================
+                                // ⭐ 防止空白項目與重複項目進入設定檔
+                                // ============================================================
+                                targetConfig.ScanDirectories =
+                                    targetConfig.ScanDirectories?
+                                        .Where(d => !string.IsNullOrWhiteSpace(d))
+                                        .Select(d => d.Trim())
+                                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                                        .ToList()
+                                    ?? new List<string>();
+
+                                targetConfig.AllowedExtensions =
+                                    targetConfig.AllowedExtensions?
+                                        .Where(e => !string.IsNullOrWhiteSpace(e))
+                                        .Select(e => e.Trim().ToLowerInvariant())
+                                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                                        .ToList()
+                                    ?? new List<string>();
+
+                                targetConfig.ChdDirectories =
+                                    targetConfig.ChdDirectories?
+                                        .Where(d => !string.IsNullOrWhiteSpace(d))
+                                        .Select(d => d.Trim())
+                                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                                        .ToList()
+                                    ?? new List<string>();
+
+                                targetConfig.ChdExtensions =
+                                    targetConfig.ChdExtensions?
+                                        .Where(e => !string.IsNullOrWhiteSpace(e))
+                                        .Select(e => e.Trim().ToLowerInvariant())
+                                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                                        .ToList()
+                                    ?? new List<string>();
                             }
 
                             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
@@ -10472,7 +10541,7 @@ namespace QuickPlayCSharp.UI
                     selectionAfterCollapse = RomCardListBox?.SelectedItem as GameRom;
 
                 // 🎯 取得目前畫面顯示清單中的所有項目數量
-                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
+                var currentItemsSource = RomDataGrid?.ItemsSource as System.Collections.IEnumerable;
                 int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
 
                 if (visibleCount == 0) return;

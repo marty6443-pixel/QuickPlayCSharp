@@ -372,7 +372,7 @@ namespace QuickPlayCSharp.UI
             {
                 Title = "新增副檔名",
                 Width = 280,
-                Height = 140,
+                Height = 160,
                 ResizeMode = ResizeMode.NoResize,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this
