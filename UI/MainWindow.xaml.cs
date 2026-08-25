@@ -5342,7 +5342,15 @@ namespace QuickPlayCSharp.UI
                     var oldGroups = CaptureGeneralPlatformGroups(oldPlatformRoms);
                     var recoveryBeforeScan = LoadPlatformGroupRecoveryDatabase(currentPlatform ?? string.Empty);
 
-                    var existingPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    // 本次掃描的「新增數量」要以掃描前的 _allScannedRoms 為準。
+                    // existingPlatformPaths：原本就存在的實際 ROM 路徑，只用來判斷是否為新遊戲。
+                    // scannedPaths：本次掃描內部去重，避免同一檔案被多個資料夾 / 掃描規則加入兩次。
+                    var existingPlatformPaths = new HashSet<string>(
+                        oldPlatformRoms
+                            .Where(r => !string.IsNullOrWhiteSpace(r.RomPath))
+                            .Select(r => r.RomPath),
+                        StringComparer.OrdinalIgnoreCase);
+                    var scannedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     var scannedPlatformRoms = new List<GameRom>();
                     int newCount = 0;
                     int skipCount = 0;
@@ -5354,7 +5362,7 @@ namespace QuickPlayCSharp.UI
 
                         foreach (string file in advancedScanWin.SelectedManualRomPaths)
                         {
-                            if (existingPaths.Contains(file))
+                            if (!scannedPaths.Add(file))
                             {
                                 skipCount++;
                                 continue;
@@ -5376,8 +5384,8 @@ namespace QuickPlayCSharp.UI
                             newRom.Language = "";
 
                             scannedPlatformRoms.Add(newRom);
-                            existingPaths.Add(file);
-                            newCount++;
+                            if (!existingPlatformPaths.Contains(file))
+                                newCount++;
                         }
                         ScanProgressBar.Value = 100;
                     }
@@ -5395,7 +5403,7 @@ namespace QuickPlayCSharp.UI
 
                             foreach (var rom in folderRoms)
                             {
-                                if (existingPaths.Contains(rom.RomPath))
+                                if (!scannedPaths.Add(rom.RomPath))
                                 {
                                     skipCount++;
                                     continue;
@@ -5403,8 +5411,8 @@ namespace QuickPlayCSharp.UI
 
                                 rom.Emulator = assignedEmu;
                                 scannedPlatformRoms.Add(rom);
-                                existingPaths.Add(rom.RomPath);
-                                newCount++;
+                                if (!existingPlatformPaths.Contains(rom.RomPath))
+                                    newCount++;
                             }
 
                             if (customExtensions != null &&
@@ -5427,7 +5435,7 @@ namespace QuickPlayCSharp.UI
                                             if (!string.IsNullOrEmpty(Path.GetExtension(file)))
                                                 continue;
 
-                                            if (existingPaths.Contains(file))
+                                            if (!scannedPaths.Add(file))
                                             {
                                                 skipCount++;
                                                 continue;
@@ -5446,8 +5454,8 @@ namespace QuickPlayCSharp.UI
                                             newRom.Emulator = assignedEmu;
 
                                             scannedPlatformRoms.Add(newRom);
-                                            existingPaths.Add(file);
-                                            newCount++;
+                                            if (!existingPlatformPaths.Contains(file))
+                                                newCount++;
                                         }
                                     }
                                 }
@@ -5495,19 +5503,29 @@ namespace QuickPlayCSharp.UI
                             ? "精準手動挑選"
                             : "資料夾全自動掃描";
 
+                    // 與目前平台狀態列使用相同的計數來源：
+                    // fullScope 包含所有 Child（不論展開/收合），
+                    // GetFileCountForScope 只扣除 Group Parent。
+                    int scanFoundCount = GetFileCountForScope(
+                        _allScannedRoms.FindAll(r =>
+                            r.Platform.Equals(
+                                currentPlatform,
+                                StringComparison.OrdinalIgnoreCase)));
+
                     MessageBox.Show(
                         $"[掃描診斷報告]\n" +
                         $"平台名稱：{currentPlatform}\n" +
-                        $"- 掃描模式：{scanTypeStr}\n" +
-                        $"- 本次掃描找到：{newCount} 筆\n" +
-                        $"- 掃描過程跳過重複檔案：{skipCount} 筆\n" +
-                        $"- 已套用平台基本資料 / 舊使用者資料 / 群組恢復規則。",
+                        $" - 掃描模式：{scanTypeStr}\n" +
+                        $" - 本次掃描找到：{scanFoundCount} 筆\n" +
+                        $" - 本次新增遊戲：{newCount} 筆\n" +
+                        $" - 掃描過程跳過重複檔案：{skipCount} 筆\n" +
+                        $" - 已套用平台基本資料 / 舊使用者資料 / 群組恢復規則。",
                         "掃描完成",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
 
                     TxtStatus.Text =
-                        $"🔍 【{scanTypeStr}】完畢！已依檔名自動恢復既有資料與群組。";
+                        $"🔍 【{scanTypeStr}】完畢！本次新增 {newCount} 筆遊戲，跳過重複 {skipCount} 筆，並已依檔名自動恢復既有資料與群組。";
 
                     RefreshListKeepSearchMode();
                 }
@@ -10454,7 +10472,7 @@ namespace QuickPlayCSharp.UI
                     selectionAfterCollapse = RomCardListBox?.SelectedItem as GameRom;
 
                 // 🎯 取得目前畫面顯示清單中的所有項目數量
-                var currentItemsSource = RomDataGrid?.ItemsSource as System.Collections.IEnumerable;
+                var currentItemsSource = RomDataGrid.ItemsSource as System.Collections.IEnumerable;
                 int visibleCount = currentItemsSource != null ? currentItemsSource.Cast<object>().Count() : _allScannedRoms.Count;
 
                 if (visibleCount == 0) return;
