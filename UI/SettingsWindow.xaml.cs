@@ -57,35 +57,115 @@ namespace QuickPlayCSharp.UI
         private void LoadPlatformComboBox()
         {
             CboPlatformSelect.Items.Clear();
-            foreach (var p in _allPlatforms)
-            {
-                string platName = p.PlatformName ?? string.Empty;
 
-                // 🎯 將平台名稱中的 "-SL" 移除（不分大小寫），讓顯示名稱更乾淨
-                string displayName = platName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+            // ============================================================
+            // 🎯 只過濾「第三層 Softlist」
+            //
+            // 第三層：
+            //     -SL + 沒有 DeviceXmlPath → 隱藏
+            //
+            // 第四層：
+            //     -SL + 有 DeviceXmlPath → 保留
+            //
+            // 一般平台：
+            //     → 保留
+            // ============================================================
+
+            var platformNames = _allPlatforms
+                .Where(p =>
+                    p != null &&
+                    !string.IsNullOrWhiteSpace(p.PlatformName))
+                .Where(p =>
+                {
+                    string platformName =
+                        p.PlatformName.Trim();
+
+                    bool isThirdLayerSoftlist =
+                        platformName.EndsWith(
+                            "-SL",
+                            StringComparison.OrdinalIgnoreCase)
+                        &&
+                        string.IsNullOrWhiteSpace(
+                            p.DeviceXmlPath);
+
+                    return !isThirdLayerSoftlist;
+                })
+                .Select(p => p.PlatformName.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(
+                    name => name,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var platformName in platformNames)
+            {
+                string displayName = platformName;
+
+                if (displayName.EndsWith(
+                        "-SL",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    displayName =
+                        displayName.Substring(
+                            0,
+                            displayName.Length - 3)
+                        .Trim();
+                }
 
                 CboPlatformSelect.Items.Add(displayName);
             }
-            if (CboPlatformSelect.Items.Count > 0) CboPlatformSelect.SelectedIndex = 0;
+
+            if (CboPlatformSelect.Items.Count > 0)
+            {
+                CboPlatformSelect.SelectedIndex = 0;
+            }
         }
-
         // 當切換平台類型下拉選單時
-        private void CboPlatformSelect_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void CboPlatformSelect_SelectionChanged(
+            object sender,
+            SelectionChangedEventArgs e)
         {
-            if (CboPlatformSelect.SelectedItem == null) return;
-            string selectedDisplayName = CboPlatformSelect.SelectedItem.ToString()!.Trim();
+            if (CboPlatformSelect.SelectedItem == null)
+                return;
 
-            // 🎯 核心修正：將設定檔中的平台名稱也移除 "-SL" 後再與下拉選單的顯示名稱進行比對
+            string selectedPlatformName =
+                CboPlatformSelect.SelectedItem
+                    .ToString()!
+                    .Trim();
+
+            // ============================================================
+            // 🎯 只尋找目前下拉選單真正允許選擇的平台
+            // ============================================================
             _selectedPlatform = _allPlatforms.Find(p =>
             {
-                string pName = p.PlatformName ?? string.Empty;
-                string normalizedPName = pName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
-                return string.Equals(normalizedPName, selectedDisplayName, StringComparison.OrdinalIgnoreCase);
+                if (p == null ||
+                    string.IsNullOrWhiteSpace(p.PlatformName))
+                {
+                    return false;
+                }
+
+                string platformName =
+                    p.PlatformName.Trim();
+
+                bool isThirdLayerSoftlist =
+                    platformName.EndsWith(
+                        "-SL",
+                        StringComparison.OrdinalIgnoreCase)
+                    &&
+                    string.IsNullOrWhiteSpace(
+                        p.DeviceXmlPath);
+
+                // 第三層 Softlist 不參與這個設定
+                if (isThirdLayerSoftlist)
+                    return false;
+
+                return platformName.Equals(
+                    selectedPlatformName,
+                    StringComparison.OrdinalIgnoreCase);
             });
 
             RefreshEmulatorList();
         }
-
         // 刷新左下角的模擬器清單
         private void RefreshEmulatorList()
         {

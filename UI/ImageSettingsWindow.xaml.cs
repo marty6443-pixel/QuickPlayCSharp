@@ -73,39 +73,150 @@ namespace QuickPlayCSharp
         {
             _isInitializing = true;
 
-            var platformItems = _platforms.Select(p => new {
-                DisplayName = p.PlatformName.Replace("-SL", ""),
-                ActualName = p.PlatformName
-            }).ToList();
+            // ============================================================
+            // 🎯 平台下拉選單
+            //
+            // 第三層 Softlist：
+            //     PlatformName 以 -SL 結尾
+            //     且沒有 DeviceXmlPath
+            //     → 隱藏
+            //
+            // 第四層 Softlist Device：
+            //     PlatformName 以 -SL 結尾
+            //     且有 DeviceXmlPath
+            //     → 保留
+            //
+            // 一般平台：
+            //     → 保留
+            // ============================================================
+
+            var platformItems = _platforms
+                .Where(p =>
+                    p != null &&
+                    !string.IsNullOrWhiteSpace(p.PlatformName))
+                .Where(p =>
+                {
+                    string platformName = p.PlatformName.Trim();
+
+                    // 第三層 Softlist：
+                    // -SL + 沒有 DeviceXmlPath
+                    // → 隱藏
+                    bool isThirdLayerSoftlist =
+                        platformName.EndsWith(
+                            "-SL",
+                            StringComparison.OrdinalIgnoreCase)
+                        &&
+                        string.IsNullOrWhiteSpace(
+                            p.DeviceXmlPath);
+
+                    return !isThirdLayerSoftlist;
+                })
+                .Select(p =>
+                {
+                    string actualName = p.PlatformName.Trim();
+
+                    // 第四層也可能是 -SL，
+                    // 但只移除「顯示文字」最後的 -SL
+                    string displayName = actualName;
+
+                    if (displayName.EndsWith(
+                            "-SL",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        displayName =
+                            displayName.Substring(
+                                0,
+                                displayName.Length - 3)
+                            .Trim();
+                    }
+
+                    return new
+                    {
+                        DisplayName = displayName,
+                        ActualName = actualName
+                    };
+                })
+                .GroupBy(
+                    p => p.DisplayName,
+                    StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .OrderBy(
+                    p => p.DisplayName,
+                    StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             CmbPlatforms.DisplayMemberPath = "DisplayName";
             CmbPlatforms.SelectedValuePath = "ActualName";
             CmbPlatforms.ItemsSource = platformItems;
 
-            if (!string.IsNullOrEmpty(initialPlatform))
+            // ============================================================
+            // 🎯 自動選取原本的平台
+            // ============================================================
+            if (!string.IsNullOrWhiteSpace(initialPlatform))
             {
-                var match = platformItems.FirstOrDefault(p => p.ActualName.Equals(initialPlatform, StringComparison.OrdinalIgnoreCase));
-                if (match != null) CmbPlatforms.SelectedItem = match;
-                else if (platformItems.Count > 0) CmbPlatforms.SelectedIndex = 0;
+                string normalizedInitialPlatform =
+                    initialPlatform.Trim();
+
+                var match = platformItems.FirstOrDefault(
+                    p => p.ActualName.Equals(
+                        normalizedInitialPlatform,
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (match != null)
+                {
+                    CmbPlatforms.SelectedItem = match;
+                }
+                else
+                {
+                    // 如果傳入的是第三層 Softlist，
+                    // 找不到時不要錯誤選到另一個同名平台。
+                    string baseName =
+                        normalizedInitialPlatform
+                            .Replace(
+                                "-SL",
+                                "",
+                                StringComparison.OrdinalIgnoreCase)
+                            .Trim();
+
+                    match = platformItems.FirstOrDefault(
+                        p => p.DisplayName.Equals(
+                            baseName,
+                            StringComparison.OrdinalIgnoreCase));
+
+                    if (match != null)
+                    {
+                        CmbPlatforms.SelectedItem = match;
+                    }
+                }
             }
-            else if (platformItems.Count > 0)
+
+            if (CmbPlatforms.SelectedIndex < 0 &&
+                platformItems.Count > 0)
             {
                 CmbPlatforms.SelectedIndex = 0;
             }
 
             _isInitializing = false;
 
+            // ============================================================
+            // 🎯 初始化目前平台
+            // ============================================================
             if (CmbPlatforms.SelectedItem != null)
             {
                 var selectedItem = CmbPlatforms.SelectedItem;
-                string actualName = (selectedItem.GetType().GetProperty("ActualName")?.GetValue(selectedItem) as string) ?? string.Empty;
-                if (!string.IsNullOrEmpty(actualName))
+
+                string actualName =
+                    selectedItem.GetType()
+                        .GetProperty("ActualName")?
+                        .GetValue(selectedItem) as string
+                    ?? string.Empty;
+
+                if (!string.IsNullOrWhiteSpace(actualName))
                 {
                     SwitchPlatform(actualName);
                 }
             }
         }
-
         private void CmbPlatforms_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_isInitializing) return;
