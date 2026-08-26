@@ -38,6 +38,11 @@ namespace QuickPlayCSharp.UI
         private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
         // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
         private string _romsBackupJson = string.Empty;
+
+        // 編輯工作階段的 RAM Snapshot。
+        // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
+        private Dictionary<string, GameRom> _editBackupRoms =
+            new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
 
@@ -6698,24 +6703,22 @@ namespace QuickPlayCSharp.UI
 
 
                 // -----------------------------------------------------
-                // 非同步建立編輯前完整備份
+                // 建立編輯前 RAM Snapshot
+                //
+                // 不再把 4~5 萬筆資料 Serialize 成巨大 JSON。
+                // 這份 Snapshot 只存在本次編輯工作階段的記憶體中。
                 // -----------------------------------------------------
-
                 await Task.Run(() =>
                 {
-                    var options =
-                        new System.Text.Json.JsonSerializerOptions
-                        {
-                            ReferenceHandler =
-                                System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                        };
-
-                    _romsBackupJson =
-                        System.Text.Json.JsonSerializer.Serialize(
-                            _allScannedRoms,
-                            options);
+                    _editBackupRoms =
+                        _allScannedRoms
+                            .Where(r => r != null && !string.IsNullOrWhiteSpace(r.RomPath))
+                            .GroupBy(r => r.RomPath, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(
+                                g => g.Key,
+                                g => CloneGameRomForEditBackup(g.First()),
+                                StringComparer.OrdinalIgnoreCase);
                 });
-
 
                 RomDataGrid.IsReadOnly = false;
                 _isEditingMode = true;
@@ -6922,199 +6925,158 @@ namespace QuickPlayCSharp.UI
             if (BtnOpenMameParser != null)
                 BtnOpenMameParser.Visibility = visibility;
         }
+        // ============================================================
+        // 編輯工作階段 Snapshot
+        // ============================================================
+
+        private GameRom CloneGameRomForEditBackup(GameRom source)
+        {
+            // GameRom 是資料模型；以 JSON 做「單筆」Clone，
+            // 避免整個 4~5 萬筆 ROM 清單進行 Serialize。
+            var options = new System.Text.Json.JsonSerializerOptions
+            {
+                ReferenceHandler =
+                    System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(source, options);
+            return System.Text.Json.JsonSerializer.Deserialize<GameRom>(json, options)
+                   ?? new GameRom();
+        }
+
+        private void RestoreGameRomFromEditBackup(GameRom target, GameRom source)
+        {
+            // 使用單筆 JSON Clone 的反向還原，能完整涵蓋 GameRom 未來新增的欄位，
+            // 同時保持目前 _allScannedRoms 中的物件參考不變。
+            var options = new System.Text.Json.JsonSerializerOptions
+            {
+                ReferenceHandler =
+                    System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+            };
+
+            var json = System.Text.Json.JsonSerializer.Serialize(source, options);
+            var restored =
+                System.Text.Json.JsonSerializer.Deserialize<GameRom>(json, options);
+
+            if (restored == null)
+                return;
+
+            foreach (var property in typeof(GameRom).GetProperties(
+                         System.Reflection.BindingFlags.Public |
+                         System.Reflection.BindingFlags.Instance))
+            {
+                if (!property.CanRead || !property.CanWrite)
+                    continue;
+
+                try
+                {
+                    property.SetValue(target, property.GetValue(restored));
+                }
+                catch
+                {
+                    // 個別唯讀／特殊屬性不能寫入時，不影響其他欄位還原。
+                }
+            }
+        }
+
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
-            // 🔍【DEBUG 檢查】：一進入放棄修改按鈕時的狀態
-            int countOnCancelClick = _allScannedRoms.Count(r => r.IsNameExchanged);
-            //System.Diagnostics.Debug.WriteLine($"=== [DEBUG 放棄修改瞬間] BtnCancelEdit_Click 觸發時 IsNameExchanged == true 數量: {countOnCancelClick} ===");
+            var boxResult = MessageBox.Show(
+                "確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？",
+                "放棄修改確認",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
 
-            var boxResult = MessageBox.Show("確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？", "放棄修改確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (boxResult != MessageBoxResult.Yes) return;
+            if (boxResult != MessageBoxResult.Yes)
+                return;
 
-
-            // 🔒 與 ROM 掃描相同：放棄修改的整個還原流程期間鎖定左側樹狀圖。
             PlatformTreeView.IsEnabled = false;
             TxtStatus.Text =
                 "🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。";
 
-            // 1. 記憶焦點：在切換模式前，記住當前選中的遊戲路徑
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
                 _focusedRomPath = selectedRom.RomPath;
-            else
-                _focusedRomPath = null;
 
             try
             {
-                TxtStatus.Text = "🔄 正在發動還原線，回滾記憶體與硬碟檔案數據...";
-
-                string? targetRomPathToFocus = null;
-                if (RomDataGrid.SelectedItem is GameRom currentlySelectedRom)
+                // ============================================================
+                // ⭐ RAM Rollback
+                //
+                // 這裡不讀檔、不寫檔、不 Serialize、不 Deserialize。
+                // 直接把編輯開始前的 Snapshot 複製回目前的 GameRom。
+                // ============================================================
+                await Task.Run(() =>
                 {
-                    targetRomPathToFocus = currentlySelectedRom.RomPath;
-                }
-
-                RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
-                RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
-                RomDataGrid.ItemsSource = null;
-
-                // 2. 直接將進入編輯前拍下的備份 JSON 還原回記憶體清單
-                if (!string.IsNullOrEmpty(_romsBackupJson))
-                {
-                    var options = new System.Text.Json.JsonSerializerOptions
+                    foreach (var rom in _allScannedRoms)
                     {
-                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                    };
-                    var restoredRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(_romsBackupJson, options);
-                    if (restoredRoms != null)
-                    {
-                        _allScannedRoms.Clear();
+                        if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
+                            continue;
 
-                        foreach (var rom in restoredRoms)
+                        if (_editBackupRoms.TryGetValue(rom.RomPath, out var backup))
                         {
-                            if (_customPlatforms != null)
-                            {
-                                var platConfig = _customPlatforms.Find(p => p?.PlatformName != null && p.PlatformName.Equals(rom.Platform, StringComparison.OrdinalIgnoreCase));
-                                if (platConfig != null && platConfig.Emulators?.Count > 0)
-                                {
-                                    var matchedEmu = platConfig.Emulators.Find(em => em.EmulatorName == rom.Emulator?.EmulatorName);
-                                    rom.Emulator = matchedEmu ?? platConfig.Emulators[0];
-                                }
-                            }
-                            _allScannedRoms.Add(rom);
+                            RestoreGameRomFromEditBackup(rom, backup);
                         }
                     }
-                }
-                // 🔍【DEBUG 檢查點 B】：JSON 反序列化還原剛結束的瞬間
-                int countAfterDeserialize = _allScannedRoms.Count(r => r.IsNameExchanged);
-                //System.Diagnostics.Debug.WriteLine($"=== [DEBUG 還原點 B] 反序列化 _romsBackupJson 結束後 IsNameExchanged == true 數量: {countAfterDeserialize} ===");
+                });
 
-                RomDataGrid.IsReadOnly = true;
-                _isEditingMode = false;
+                // 編輯模式中不應該留下任何待 Commit 的 Delta。
+                _pendingRomChanges.Clear();
 
-                BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                BtnToggleEdit.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(224, 224, 224));
-                BtnCancelEdit.Visibility = Visibility.Collapsed;
-
-                // 恢復 UI 顯示
-                BtnAddPlatform.Visibility = Visibility.Visible;
-                BtnEditPlatform.Visibility = Visibility.Visible;
-                if (BtnAddSeries != null) BtnAddSeries.Visibility = Visibility.Visible;
-                if (BtnEditSeries != null) BtnEditSeries.Visibility = Visibility.Visible;
-                BtnSettings.Visibility = Visibility.Visible;
-                BtnClearList.Visibility = Visibility.Visible;
-                if (BtnImportIni != null) BtnImportIni.Visibility = Visibility.Visible;
-                BtnLaunchGame.Visibility = Visibility.Visible;
-                BtnOpenMameParser.Visibility = Visibility.Visible;
-                BtnBackupManager.Visibility = Visibility.Visible;
-                BtnImageSettings.Visibility = Visibility.Visible;
-
-
-                // =========================================================
-                // ⭐ 3. 還原後重新建立全部 Sort* / SortWeight
-                //
-                // _romsBackupJson 是「進入編輯模式前」的完整資料快照。
-                // 還原 JSON 後，明確重新建立排序鍵，確保：
-                //   SortCompany
-                //   SortGameType
-                //   SortLanguage
-                //   SortPublishYear
-                //   SortPlatform
-                //   SortMaxPlayers
-                //   SortRomPath
-                //   SortIs18Plus
-                //   SortEmulator
-                //   SortParameters
-                //   SortIsCompleted
-                //   SortComment
-                //   SortAlternativeName
-                //   SortWeight
-                // 全部與還原後的 Parent / Child 資料重新同步。
-                // =========================================================
+                // Snapshot 本身就是本次編輯開始前的狀態，
+                // 不需要重新建立 Baseline。
                 RebuildAllSortWeights();
 
-                // 4. 放棄修改：只還原 RAM，不寫入任何 ROM 快取檔。
-                RebuildRomChangeBaseline();
+                _isEditingMode = false;
+                RomDataGrid.IsReadOnly = true;
+                BtnCancelEdit.Visibility = Visibility.Collapsed;
+                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Background = System.Windows.Media.Brushes.SteelBlue;
 
-                // =========================================================
-                // ⭐ 5. 不再使用 RefreshListKeepSearchMode()。
-                //
-                // 原本這裡的問題是：
-                //   - RefreshListKeepSearchMode() 使用延遲 Timer
-                //   - 後面的 Dispatcher 又把欄位箭頭強制指定成「遊戲名稱 ↑」
-                //   - 但 _activeSortPropertyName / _activeSortDirection
-                //     並沒有被同步
-                //
-                // 結果就是「畫面看似遊戲名稱排序，但實際 CollectionView
-                // 排序狀態與全域排序狀態不同步」，之後再按排序也可能失效，
-                // 直到 F5 重新建立視窗才恢復。
-                //
-                // 現在直接走中央刷新核心，由 ApplyDefaultSort() 使用目前
-                // 的 _activeSortPropertyName / _activeSortDirection。
-                // =========================================================
+                ToggleEditModeUI(true);
+                PlatformTreeView.IsEnabled = true;
+
+                // 清除本次編輯 Snapshot，避免下一次誤用。
+                _editBackupRoms.Clear();
+                _romsBackupJson = string.Empty;
+
                 ExecuteActualRefresh();
 
-                // ExecuteActualRefresh() 已經依目前排序建立 DataGrid。
-                // 再明確同步一次欄位箭頭 / 卡片排序控制，不改排序值。
-                ApplyDefaultSort();
-
-                // =========================================================
-                // ⭐ 6. 還原後重新找回剛才選中的遊戲
-                // =========================================================
-                if (!string.IsNullOrEmpty(targetRomPathToFocus))
+                // 恢復原本選中的遊戲。
+                if (!string.IsNullOrWhiteSpace(_focusedRomPath))
                 {
-                    GameRom? restoredTarget =
-                        _allScannedRoms.FirstOrDefault(r =>
-                            string.Equals(
-                                r.RomPath,
-                                targetRomPathToFocus,
-                                StringComparison.OrdinalIgnoreCase));
+                    var restoredSelection = _allScannedRoms.FirstOrDefault(
+                        r => string.Equals(
+                            r.RomPath,
+                            _focusedRomPath,
+                            StringComparison.OrdinalIgnoreCase));
 
-                    if (restoredTarget != null &&
-                        RomDataGrid.Items.Contains(restoredTarget))
+                    if (restoredSelection != null)
                     {
-                        RomDataGrid.SelectedItem = restoredTarget;
-                        _selectedGame = restoredTarget;
-                        RomDataGrid.ScrollIntoView(restoredTarget);
-
-                        var rowContainer =
-                            RomDataGrid.ItemContainerGenerator
-                                .ContainerFromItem(restoredTarget)
-                            as System.Windows.Controls.DataGridRow;
-
-                        rowContainer?.Focus();
+                        RomDataGrid.SelectedItem = restoredSelection;
+                        RomDataGrid.ScrollIntoView(restoredSelection);
                     }
                 }
 
                 TxtStatus.Text =
-                    "↩️ 放棄修改成功！資料已重置回溯，且視覺已自動導航至您剛才選取的遊戲！";
+                    "↩️ 已放棄修改，資料已從記憶體快照快速還原。";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"放棄修改時發生未預期錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-
-            finally
-            {
-                // 🔓 還原成功、失敗或例外都必須解除鎖定。
                 PlatformTreeView.IsEnabled = true;
+                _isEditingMode = false;
+                RomDataGrid.IsReadOnly = true;
+                BtnCancelEdit.Visibility = Visibility.Collapsed;
+                ToggleEditModeUI(true);
+
+                MessageBox.Show(
+                    $"放棄修改時發生錯誤：\n{ex.Message}",
+                    "還原失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
             }
         }
-        // =========================================================
-        // ⌨️ F1～F12 全域快捷鍵
-        //
-        // F1  = 關於 GPC
-        // F2  = 切換搜尋模式（直接循環，不開啟下拉選單）
-        // F3  = 全選搜尋文字
-        // F4  = 清除搜尋
-        // F5  = 重啟
-        // F6  = 傳統 / 卡片顯示模式
-        // F7  = 資料編輯模式
-        // F8  = 放棄修改
-        // F9  = 清空列表
-        // F10 = 掃描 ROM
-        // F11 = 展開所有群組
-        // F12 = 收合所有群組
-        // =========================================================
+
+
         private async void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             // ⭐ F10 在部分 Windows / WPF 情況下可能以 Key.System 傳遞，
