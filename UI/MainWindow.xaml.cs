@@ -41,8 +41,8 @@ namespace QuickPlayCSharp.UI
 
         // 編輯工作階段的 RAM Snapshot。
         // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
-        private Dictionary<string, GameRom> _editBackupRoms =
-            new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, GameRomEditSnapshot> _editBackupRoms =
+            new Dictionary<string, GameRomEditSnapshot>(StringComparer.OrdinalIgnoreCase);
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
 
@@ -6716,7 +6716,7 @@ namespace QuickPlayCSharp.UI
                             .GroupBy(r => r.RomPath, StringComparer.OrdinalIgnoreCase)
                             .ToDictionary(
                                 g => g.Key,
-                                g => CloneGameRomForEditBackup(g.First()),
+                                g => CreateGameRomEditSnapshot(g.First()),
                                 StringComparer.OrdinalIgnoreCase);
                 });
 
@@ -6731,7 +6731,7 @@ namespace QuickPlayCSharp.UI
                             255,
                             180,
                             0));
-
+                
                 BtnCancelEdit.Visibility =
                     Visibility.Visible;
 
@@ -6927,54 +6927,133 @@ namespace QuickPlayCSharp.UI
         }
         // ============================================================
         // 編輯工作階段 Snapshot
+        //
+        // 這裡不再對每一筆 GameRom 做 JSON Serialize / Deserialize。
+        // Snapshot 直接保存 GameRom 的可寫入屬性值，因此：
+        //   進入編輯：一次建立 RAM Snapshot
+        //   放棄修改：直接把值寫回原物件
+        //
+        // _allScannedRoms 裡的 GameRom 物件參考完全不變。
         // ============================================================
 
-        private GameRom CloneGameRomForEditBackup(GameRom source)
+        private sealed class GameRomEditSnapshot
         {
-            // GameRom 是資料模型；以 JSON 做「單筆」Clone，
-            // 避免整個 4~5 萬筆 ROM 清單進行 Serialize。
-            var options = new System.Text.Json.JsonSerializerOptions
-            {
-                ReferenceHandler =
-                    System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-            };
+            public Dictionary<System.Reflection.PropertyInfo, object?> Values { get; } =
+                new Dictionary<System.Reflection.PropertyInfo, object?>();
 
-            var json = System.Text.Json.JsonSerializer.Serialize(source, options);
-            return System.Text.Json.JsonSerializer.Deserialize<GameRom>(json, options)
-                   ?? new GameRom();
+            public Dictionary<System.Reflection.FieldInfo, object?> Fields { get; } =
+                new Dictionary<System.Reflection.FieldInfo, object?>();
         }
 
-        private void RestoreGameRomFromEditBackup(GameRom target, GameRom source)
+        private static readonly System.Reflection.PropertyInfo[] _gameRomSnapshotProperties =
+            typeof(GameRom)
+                .GetProperties(
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.Instance)
+                .Where(p => p.CanRead && p.CanWrite &&
+                            p.GetIndexParameters().Length == 0)
+                .ToArray();
+
+        private static readonly System.Reflection.FieldInfo[] _gameRomSnapshotFields =
+            typeof(GameRom)
+                .GetFields(
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.Instance)
+                .Where(f => !f.IsInitOnly && !f.IsLiteral)
+                .ToArray();
+
+        private GameRomEditSnapshot CreateGameRomEditSnapshot(GameRom source)
         {
-            // 使用單筆 JSON Clone 的反向還原，能完整涵蓋 GameRom 未來新增的欄位，
-            // 同時保持目前 _allScannedRoms 中的物件參考不變。
-            var options = new System.Text.Json.JsonSerializerOptions
+            var snapshot = new GameRomEditSnapshot();
+
+            foreach (var property in _gameRomSnapshotProperties)
             {
-                ReferenceHandler =
-                    System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-            };
-
-            var json = System.Text.Json.JsonSerializer.Serialize(source, options);
-            var restored =
-                System.Text.Json.JsonSerializer.Deserialize<GameRom>(json, options);
-
-            if (restored == null)
-                return;
-
-            foreach (var property in typeof(GameRom).GetProperties(
-                         System.Reflection.BindingFlags.Public |
-                         System.Reflection.BindingFlags.Instance))
-            {
-                if (!property.CanRead || !property.CanWrite)
-                    continue;
-
                 try
                 {
-                    property.SetValue(target, property.GetValue(restored));
+                    var value = property.GetValue(source);
+
+                    // 字串、數值、bool、enum 等 immutable/value 類型可直接保存。
+                    // reference type 若目前是可編輯集合，使用現有 JSON clone
+                    // 只針對該欄位處理，避免整筆 GameRom JSON 化。
+                    snapshot.Values[property] = CloneSnapshotValue(value);
                 }
                 catch
                 {
-                    // 個別唯讀／特殊屬性不能寫入時，不影響其他欄位還原。
+                    // 個別特殊屬性失敗不影響其他欄位。
+                }
+            }
+
+            foreach (var field in _gameRomSnapshotFields)
+            {
+                try
+                {
+                    snapshot.Fields[field] = CloneSnapshotValue(field.GetValue(source));
+                }
+                catch
+                {
+                }
+            }
+
+            return snapshot;
+        }
+
+        private object? CloneSnapshotValue(object? value)
+        {
+            if (value == null)
+                return null;
+
+            var type = value.GetType();
+
+            if (type.IsValueType || value is string)
+                return value;
+
+            // 常見 immutable / framework reference type 直接保留。
+            if (value is Uri ||
+                value is Type ||
+                value is System.Windows.Media.Brush)
+                return value;
+
+            // 對真正可能被編輯的 reference value 做單欄位 clone。
+            try
+            {
+                var options = new System.Text.Json.JsonSerializerOptions
+                {
+                    ReferenceHandler =
+                        System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                };
+
+                var json = System.Text.Json.JsonSerializer.Serialize(value, type, options);
+                return System.Text.Json.JsonSerializer.Deserialize(json, type, options);
+            }
+            catch
+            {
+                return value;
+            }
+        }
+
+        private void RestoreGameRomFromEditBackup(
+            GameRom target,
+            GameRomEditSnapshot snapshot)
+        {
+            foreach (var pair in snapshot.Values)
+            {
+                try
+                {
+                    pair.Key.SetValue(target, pair.Value);
+                }
+                catch
+                {
+                }
+            }
+
+            foreach (var pair in snapshot.Fields)
+            {
+                try
+                {
+                    pair.Key.SetValue(target, pair.Value);
+                }
+                catch
+                {
                 }
             }
         }
