@@ -23,7 +23,7 @@
             <Button x:Name="BtnCreate" Content="➕ 產生備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnCreate_Click"/>
             <Button x:Name="BtnRestore" Content="🔄 還原備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False"/>
             <Button x:Name="BtnDelete" Content="🗑️ 移除備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False"/>
-            <Button x:Name="BtnClose" Content="關閉" Width="70" Height="28" Click="BtnClose_Click"/>
+            <Button x:Name="BtnClose" Content="關閉" Width="70" Height="28" IsDefault="True" Click="BtnClose_Click"/>
         </StackPanel>
     </Grid>
 </Window>

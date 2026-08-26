@@ -97,6 +97,6 @@
         </GroupBox>
 
         <!-- 5. 底部：儲存按鈕 -->
-        <Button x:Name="BtnSave" Grid.Row="4" Content="儲存此平台圖檔位置設定" Height="40" Background="#FF007ACC" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click"/>
+        <Button x:Name="BtnSave" Grid.Row="4" Content="儲存此平台圖檔位置設定" Height="40" Background="#FF007ACC" IsDefault="True" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click"/>
     </Grid>
 </Window>

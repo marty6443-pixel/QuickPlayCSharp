@@ -27,6 +27,6 @@
         <TextBlock Grid.Row="3" Text="本軟體是以 GPL v3 授權條款開放原始碼" HorizontalAlignment="Center" FontSize="12" Foreground="#666" Margin="0,0,0,16"/>
 
         <!-- 5. 關閉按鈕 -->
-        <Button Grid.Row="5" Content="確定" Width="80" Height="26" HorizontalAlignment="Center" Click="BtnClose_Click"/>
+        <Button Grid.Row="5" Content="確定" Width="80" Height="26" IsDefault="True" HorizontalAlignment="Center" Click="BtnClose_Click"/>
     </Grid>
 </Window>

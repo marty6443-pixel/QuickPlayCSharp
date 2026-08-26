@@ -8,7 +8,7 @@
         <!-- 底部共通按鈕區 -->
         <Border DockPanel.Dock="Bottom" BorderBrush="#D1D1D1" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,15,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="BtnGenerate" Content="產生資料庫" Width="100" Margin="0,0,8,0" Click="BtnGenerate_Click"/>
+                <Button x:Name="BtnGenerate" Content="產生資料庫" Width="100" Margin="0,0,8,0" IsDefault="True" Click="BtnGenerate_Click"/>
                 <Button Content="取消" Width="80" Click="BtnCancel_Click"/>
             </StackPanel>
         </Border>

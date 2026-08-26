@@ -159,7 +159,7 @@
             </StackPanel>
 
             <!-- 🎯 儲存按鈕 -->
-            <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" VerticalAlignment="Bottom"/>
+            <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" IsDefault="True" VerticalAlignment="Bottom"/>
         </Grid>
     </Grid>
 </Window>
