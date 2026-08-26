@@ -419,6 +419,7 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
+            this.PreviewKeyDown += MainWindow_PreviewKeyDown;
             this.KeyDown += MainWindow_KeyDown;
             // ⭕ 全新綁定：當使用者在右邊遊戲區域按下鍵盤按鍵時觸發
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
@@ -469,6 +470,7 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
+            this.PreviewKeyDown += MainWindow_PreviewKeyDown;
             this.KeyDown += MainWindow_KeyDown;
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
 
@@ -7070,6 +7072,56 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.IsEnabled = true;
             }
         }
+        // ============================================================
+        // Enter 全域預先攔截
+        //
+        // 問題：
+        // 使用者只有選取左側「平台」，沒有選取遊戲時，
+        // 焦點可能仍在 TreeView / Button。此時 Enter 不會先經過
+        // RomDataGrid_KeyDown，而會繼續傳給 WPF 預設按鈕，
+        // 導致「選擇搜尋模式」被觸發。
+        //
+        // 同時也處理 Traditional 模式「畫面看起來有選取遊戲，
+        // 但焦點不在 DataGrid，所以 Enter 無效」的情況。
+        // ============================================================
+        private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key != System.Windows.Input.Key.Enter)
+                return;
+
+            if (_isEditingMode)
+                return;
+
+            // 文字輸入框 / 可編輯 ComboBox 的 Enter 交給它們自己處理。
+            if (e.OriginalSource is System.Windows.Controls.TextBox)
+                return;
+
+            if (e.OriginalSource is System.Windows.Controls.ComboBox)
+                return;
+
+            GameRom? selectedRom = null;
+
+            // Traditional
+            if (!_isModernCardView)
+                selectedRom = RomDataGrid.SelectedItem as GameRom;
+
+            // Modern
+            if (selectedRom == null && _isModernCardView)
+                selectedRom = RomCardListBox.SelectedItem as GameRom;
+
+            // 沒有選取遊戲：一定攔截 Enter，禁止它落到 WPF Default Button。
+            if (selectedRom == null)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            // 有選取遊戲：不管目前焦點是在 TreeView 還是 DataGrid，
+            // 都直接執行 Enter 的啟動行為。
+            e.Handled = true;
+            LaunchGameWithDefaultEmulator(selectedRom);
+        }
+
         private bool _isRebootingByF5 = false;
         private async void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
