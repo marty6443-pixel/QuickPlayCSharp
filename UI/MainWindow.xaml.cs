@@ -362,6 +362,39 @@ namespace QuickPlayCSharp.UI
                 .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key!, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         }
+        // ================================================================
+        //  可編輯「類型／語言」ComboBox：進入編輯儲存格後，直接把鍵盤焦點
+        //  交給 ComboBox 內部的 PART_EditableTextBox，避免第一次點擊只取得
+        //  ComboBox 焦點、還要再點一次才能輸入。
+        // ================================================================
+        private void EditableGameComboBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ComboBox comboBox || !comboBox.IsEditable)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!comboBox.IsKeyboardFocusWithin)
+                    comboBox.Focus();
+
+                if (comboBox.Template.FindName("PART_EditableTextBox", comboBox) is TextBox textBox)
+                {
+                    textBox.Focus();
+
+                    // 如果「類型／語言」原本已有值，第一次進入編輯時直接全選，
+                    // 方便使用者直接輸入新內容覆蓋；空白時則維持一般游標行為。
+                    if (!string.IsNullOrWhiteSpace(textBox.Text))
+                    {
+                        textBox.SelectAll();
+                    }
+                    else
+                    {
+                        textBox.CaretIndex = 0;
+                    }
+                }
+            }), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
         public MainWindow()
         {
             InitializeComponent();

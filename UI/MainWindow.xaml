@@ -332,7 +332,7 @@
                                         <DataTemplate>
                                             <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.GameTypes}" 
                                                       SelectedValue="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
-                                                      IsEditable="True"/>
+                                                      IsEditable="True" IsTextSearchEnabled="True" Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -348,7 +348,7 @@
                                         <DataTemplate>
                                             <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.Languages}" 
                                                       SelectedValue="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
-                                                      IsEditable="True"/>
+                                                      IsEditable="True" IsTextSearchEnabled="True" Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
