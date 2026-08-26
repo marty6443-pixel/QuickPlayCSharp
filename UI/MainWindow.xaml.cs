@@ -470,7 +470,6 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
-            this.PreviewKeyDown += MainWindow_PreviewKeyDown;
             this.KeyDown += MainWindow_KeyDown;
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
 
@@ -4381,14 +4380,32 @@ namespace QuickPlayCSharp.UI
             }
             if (e.Key == System.Windows.Input.Key.Enter)
             {
-                if (_isEditingMode) return;
-                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+                if (_isEditingMode)
+                    return;
 
-                if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                if (e.OriginalSource is System.Windows.Controls.TextBox)
+                    return;
+
+                var selectedRom = GetCurrentSelectedGame();
+
+                // 沒有真正選取遊戲時，Enter 不做任何事。
+                // 同時攔截 WPF 預設按鈕行為。
+                if (selectedRom == null)
                 {
                     e.Handled = true;
-                    LaunchGameWithDefaultEmulator(selectedRom);
+                    return;
                 }
+
+                // 若畫面選取存在但 SelectedItem 尚未同步，
+                // 先補回 DataGrid 選取狀態。
+                if (!ReferenceEquals(RomDataGrid.SelectedItem, selectedRom))
+                {
+                    RomDataGrid.SelectedItem = selectedRom;
+                    RomDataGrid.ScrollIntoView(selectedRom);
+                }
+
+                e.Handled = true;
+                LaunchGameWithDefaultEmulator(selectedRom);
             }
             if (e.Key == System.Windows.Input.Key.Home)
             {
@@ -7072,18 +7089,6 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.IsEnabled = true;
             }
         }
-        // ============================================================
-        // Enter 全域預先攔截
-        //
-        // 問題：
-        // 使用者只有選取左側「平台」，沒有選取遊戲時，
-        // 焦點可能仍在 TreeView / Button。此時 Enter 不會先經過
-        // RomDataGrid_KeyDown，而會繼續傳給 WPF 預設按鈕，
-        // 導致「選擇搜尋模式」被觸發。
-        //
-        // 同時也處理 Traditional 模式「畫面看起來有選取遊戲，
-        // 但焦點不在 DataGrid，所以 Enter 無效」的情況。
-        // ============================================================
         private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key != System.Windows.Input.Key.Enter)
@@ -7092,32 +7097,29 @@ namespace QuickPlayCSharp.UI
             if (_isEditingMode)
                 return;
 
-            // 文字輸入框 / 可編輯 ComboBox 的 Enter 交給它們自己處理。
             if (e.OriginalSource is System.Windows.Controls.TextBox)
                 return;
 
             if (e.OriginalSource is System.Windows.Controls.ComboBox)
                 return;
 
-            GameRom? selectedRom = null;
+            GameRom? selectedRom = _isModernCardView
+                ? RomCardListBox.SelectedItem as GameRom
+                : GetCurrentSelectedGame();
 
-            // Traditional
-            if (!_isModernCardView)
-                selectedRom = RomDataGrid.SelectedItem as GameRom;
-
-            // Modern
-            if (selectedRom == null && _isModernCardView)
-                selectedRom = RomCardListBox.SelectedItem as GameRom;
-
-            // 沒有選取遊戲：一定攔截 Enter，禁止它落到 WPF Default Button。
             if (selectedRom == null)
             {
                 e.Handled = true;
                 return;
             }
 
-            // 有選取遊戲：不管目前焦點是在 TreeView 還是 DataGrid，
-            // 都直接執行 Enter 的啟動行為。
+            if (!_isModernCardView &&
+                !ReferenceEquals(RomDataGrid.SelectedItem, selectedRom))
+            {
+                RomDataGrid.SelectedItem = selectedRom;
+                RomDataGrid.ScrollIntoView(selectedRom);
+            }
+
             e.Handled = true;
             LaunchGameWithDefaultEmulator(selectedRom);
         }
@@ -7588,6 +7590,28 @@ namespace QuickPlayCSharp.UI
                 if (foundElement != null) break;
             }
             return foundElement;
+        }
+
+        // ============================================================
+        // 取得目前真正選中的遊戲
+        //
+        // Traditional 模式有時畫面上的選取狀態已經恢復，
+        // 但 RomDataGrid.SelectedItem 暫時沒有同步。
+        // 優先使用 SelectedItem；若沒有，再使用 _selectedGame，
+        // 但必須確認它仍存在於目前 DataGrid。
+        // ============================================================
+        private GameRom? GetCurrentSelectedGame()
+        {
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                return selectedRom;
+
+            if (_selectedGame != null &&
+                RomDataGrid.Items.Contains(_selectedGame))
+            {
+                return _selectedGame;
+            }
+
+            return null;
         }
 
         private async void RomDataGrid_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
