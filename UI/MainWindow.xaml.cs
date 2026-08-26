@@ -80,7 +80,7 @@ namespace QuickPlayCSharp.UI
         private bool _restoreSortFromLastFile = false;
         private bool _isSyncingCardSortControls = false;
         // 在 MainWindow 類別中加入
-        private string _currentSearchCriteria = "RomName"; // 預設模式
+        private string _currentSearchCriteria = "GameNameComposite"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
         private string? _focusedRomPath; // 用於記憶編輯前選中的遊戲路徑
                                          // 狀態標記：系統自動監控遊戲運行狀態
@@ -9713,16 +9713,6 @@ namespace QuickPlayCSharp.UI
             // 移除阻擋空字串的 return 邏輯，讓選單無論如何都會彈出
             ContextMenu searchMenu = new ContextMenu();
 
-            MenuItem mRomName = new MenuItem { Header = "以「遊戲名稱」搜尋" };
-            mRomName.Click += (s, ex) =>
-            {
-                _currentSearchCriteria = "RomName";
-                UpdateSearchButtonLabel("RomName");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("RomName", TxtSearchKey.Text.Trim(), true);
-            };
-            searchMenu.Items.Add(mRomName);
-
             MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
             mName.Click += (s, ex) =>
             {
@@ -9732,6 +9722,16 @@ namespace QuickPlayCSharp.UI
                     FilterRomList("GameNameComposite", TxtSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mName);
+
+            MenuItem mRomName = new MenuItem { Header = "以「遊戲名稱」搜尋" };
+            mRomName.Click += (s, ex) =>
+            {
+                _currentSearchCriteria = "RomName";
+                UpdateSearchButtonLabel("RomName");
+                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
+                    FilterRomList("RomName", TxtSearchKey.Text.Trim(), true);
+            };
+            searchMenu.Items.Add(mRomName);
 
             MenuItem mCompany = new MenuItem { Header = "以「發行公司」搜尋" };
             mCompany.Click += (s, ex) =>
