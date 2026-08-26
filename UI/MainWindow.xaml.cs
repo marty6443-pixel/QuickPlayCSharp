@@ -4621,6 +4621,11 @@ namespace QuickPlayCSharp.UI
                     AddPlatformWindow editWin = new AddPlatformWindow(targetConfig, _customPlatforms);
                     editWin.Owner = this;
 
+                    // ⭐ 先記住修改前的平台名稱。
+                    // AddPlatformWindow 關閉後 targetConfig.PlatformName 可能已經被更新，
+                    // 因此不能事後才回頭取得舊名稱。
+                    string originalPlatformName = targetConfig.PlatformName ?? string.Empty;
+
                     if (editWin.ShowDialog() == true)
                     {
                         await _writeLock.WaitAsync();
@@ -4676,6 +4681,25 @@ namespace QuickPlayCSharp.UI
                                 targetConfig.Category = editWin.SelectedCategory;
                                 targetConfig.PlatformName = editWin.PlatformName;
                                 targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+
+                                // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
+                                // 這樣不需要 Reboot / 重新載入 rom_cache，就能立即使用新平台名稱。
+                                if (!string.Equals(
+                                        originalPlatformName,
+                                        targetConfig.PlatformName,
+                                        StringComparison.OrdinalIgnoreCase))
+                                {
+                                    foreach (var rom in _allScannedRoms)
+                                    {
+                                        if (string.Equals(
+                                                rom.Platform,
+                                                originalPlatformName,
+                                                StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            rom.Platform = targetConfig.PlatformName;
+                                        }
+                                    }
+                                }
 
                                 // ============================================================
                                 // ⭐ 路徑 / 副檔名依平台類型正確取得
@@ -4773,47 +4797,33 @@ namespace QuickPlayCSharp.UI
                             _writeLock.Release();
                         }
 
-                        string currentTag = "ALL_GAMES";
-                        if (!editWin.IsDeleted && !string.IsNullOrEmpty(nodeTag))
+                        // ============================================================
+                        // ⭐ 儲存完成後直接刷新，不再 Reboot MainWindow。
+                        // ============================================================
+                        // UpdatePlatformTreeView() 會重建左側樹狀圖；
+                        // 完成後再用新的平台 Tag 選回剛剛修改的平台。
+                        // 整個 MainWindow 不會被關閉，也不會重新載入大型 ROM cache。
+
+                        UpdatePlatformTreeView();
+
+                        if (editWin.IsDeleted)
                         {
-                            currentTag = nodeTag;
+                            // 刪除平台後回到全部遊戲。
+                            SelectTreeViewItemByTag(PlatformTreeView.Items, "ALL_GAMES");
+                        }
+                        else
+                        {
+                            // 平台可能已經改名，所以不能再使用舊的 nodeTag。
+                            string newPlatformTag = $"PLAT_{editWin.PlatformName}";
+                            SelectTreeViewItemByTag(PlatformTreeView.Items, newPlatformTag);
                         }
 
-                        // 🎯【完美流暢交接】：智慧抓取目前螢幕坐標與視窗狀態
-                        double currentLeft = this.Left;
-                        double currentTop = this.Top;
-                        double currentWidth = this.Width;
-                        double currentHeight = this.Height;
-                        WindowState currentState = this.WindowState;
+                        // 使用既有 Refresh 管線更新目前遊戲列表。
+                        RefreshListKeepSearchMode();
 
-                        if (currentState == WindowState.Maximized)
-                        {
-                            var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
-                            var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
-                            if (screen != null)
-                            {
-                                currentLeft = screen.WorkingArea.Left;
-                                currentTop = screen.WorkingArea.Top;
-                            }
-                            else
-                            {
-                                currentLeft = this.RestoreBounds.Left;
-                                currentTop = this.RestoreBounds.Top;
-                            }
-                        }
-
-                        // 1. 先將舊視窗隱藏，避免視覺殘影或衝突
-                        this.Hide();
-
-                        // 2. 建立新視窗（若為全螢幕，先以 Normal 安全誕生以避開 DWM 黑白 Bug）
-                        WindowState targetStateForNewWin = currentState;
-                        MainWindow freshWindow = new MainWindow(currentTag, currentLeft, currentTop, currentWidth, currentHeight, targetStateForNewWin);
-
-                        Application.Current.MainWindow = freshWindow;
-
-                        // 3. 瞬間秀出新視窗，然後關閉舊視窗
-                        freshWindow.Show();
-                        this.Close();
+                        TxtStatus.Text = editWin.IsDeleted
+                            ? "✅ 自訂平台已刪除並即時刷新畫面！"
+                            : "✅ 自訂平台已更新並即時刷新畫面！";
                     }
                 }
             }
