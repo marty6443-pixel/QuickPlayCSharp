@@ -6731,7 +6731,7 @@ namespace QuickPlayCSharp.UI
                             255,
                             180,
                             0));
-                
+
                 BtnCancelEdit.Visibility =
                     Visibility.Visible;
 
@@ -7109,7 +7109,15 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.IsReadOnly = true;
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
                 BtnToggleEdit.Content = " 🔒 資料編輯 ";
-                BtnToggleEdit.Background = System.Windows.Media.Brushes.SteelBlue;
+
+                // 與「資料鎖定」正常退出編輯模式保持完全相同的外觀。
+                // 這裡不能使用 SteelBlue；那會讓按鈕看起來像仍被選取。
+                BtnToggleEdit.Background =
+                    new System.Windows.Media.SolidColorBrush(
+                        System.Windows.Media.Color.FromRgb(
+                            224,
+                            224,
+                            224));
 
                 ToggleEditModeUI(true);
                 PlatformTreeView.IsEnabled = true;
@@ -7120,7 +7128,16 @@ namespace QuickPlayCSharp.UI
 
                 ExecuteActualRefresh();
 
-                // 恢復原本選中的遊戲。
+                // ============================================================
+                // ⭐ 還原放棄修改前的焦點
+                //
+                // 有選遊戲：
+                //   回到原本那一筆遊戲，並讓 DataGrid 聚焦。
+                //
+                // 沒有選遊戲：
+                //   不把焦點留在「編輯模式」按鈕，
+                //   改回目前所選的平台 TreeView。
+                // ============================================================
                 if (!string.IsNullOrWhiteSpace(_focusedRomPath))
                 {
                     var restoredSelection = _allScannedRoms.FirstOrDefault(
@@ -7133,6 +7150,19 @@ namespace QuickPlayCSharp.UI
                     {
                         RomDataGrid.SelectedItem = restoredSelection;
                         RomDataGrid.ScrollIntoView(restoredSelection);
+                        // 回到原本選中的遊戲，並讓 DataGrid 保持鍵盤焦點。
+                        Keyboard.Focus(RomDataGrid);
+                    }
+                }
+                else
+                {
+                    // 原本沒有選遊戲 → 恢復到目前所選的平台。
+                    Keyboard.Focus(PlatformTreeView);
+
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedPlatformNode)
+                    {
+                        selectedPlatformNode.Focus();
+                        selectedPlatformNode.BringIntoView();
                     }
                 }
 
