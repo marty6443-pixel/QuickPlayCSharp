@@ -9825,8 +9825,9 @@ namespace QuickPlayCSharp.UI
             }
 
             RomDataGrid.ItemsSource = null;
-            RomDataGrid.ItemsSource = finalFiltered;
+            var sortedFiltered = ApplyActiveSort(finalFiltered);
 
+            RomDataGrid.ItemsSource = sortedFiltered;
             ApplySortVisualSync();
 
             if (transferFocus && RomDataGrid.Items.Count > 0)
