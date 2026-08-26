@@ -7099,9 +7099,41 @@ namespace QuickPlayCSharp.UI
                 PlatformTreeView.IsEnabled = true;
             }
         }
-        private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        // =========================================================
+        // ⌨️ F1～F12 全域快捷鍵
+        //
+        // F1  = 關於 GPC
+        // F2  = 切換搜尋模式（直接循環，不開啟下拉選單）
+        // F3  = 全選搜尋文字
+        // F4  = 清除搜尋
+        // F5  = 重啟
+        // F6  = 傳統 / 卡片顯示模式
+        // F7  = 資料編輯模式
+        // F8  = 放棄修改
+        // F9  = 清空列表
+        // F10 = 掃描 ROM
+        // F11 = 展開所有群組
+        // F12 = 收合所有群組
+        // =========================================================
+        private async void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (e.Key != System.Windows.Input.Key.Enter)
+            // ⭐ F10 在部分 Windows / WPF 情況下可能以 Key.System 傳遞，
+            // 實際按鍵會放在 SystemKey，因此不能只檢查 e.Key。
+            // 先統一取得真正的功能鍵。
+            System.Windows.Input.Key actualKey =
+                e.Key == System.Windows.Input.Key.System
+                    ? e.SystemKey
+                    : e.Key;
+
+            if (actualKey >= System.Windows.Input.Key.F1 &&
+                actualKey <= System.Windows.Input.Key.F12)
+            {
+                e.Handled = true;
+                await HandleFunctionShortcutAsync(actualKey);
+                return;
+            }
+
+            if (actualKey != System.Windows.Input.Key.Enter)
                 return;
 
             if (_isEditingMode)
@@ -7135,18 +7167,146 @@ namespace QuickPlayCSharp.UI
         }
 
         private bool _isRebootingByF5 = false;
+
+        private async Task HandleFunctionShortcutAsync(System.Windows.Input.Key key)
+        {
+            switch (key)
+            {
+                case System.Windows.Input.Key.F1:
+                    // F1：關於 GPC
+                    MenuAbout_Click(this, new RoutedEventArgs());
+                    break;
+
+                case System.Windows.Input.Key.F2:
+                    // F2：搜尋模式直接循環，不開啟 ContextMenu。
+                    CycleSearchMode();
+                    break;
+
+                case System.Windows.Input.Key.F3:
+                    // F3：全選搜尋文字
+                    BtnSelectAllSearch_Click(this, new RoutedEventArgs());
+                    break;
+
+                case System.Windows.Input.Key.F4:
+                    // F4：清除搜尋
+                    BtnClearSearch_Click(this, new RoutedEventArgs());
+                    break;
+
+                case System.Windows.Input.Key.F5:
+                    // F5：保留原本的重啟邏輯。
+                    if (_isSavingToDisk)
+                    {
+                        TxtStatus.Text =
+                            "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
+                        return;
+                    }
+
+                    await RebootMainWindow();
+                    break;
+
+                case System.Windows.Input.Key.F6:
+                    // F6：傳統 / 卡片模式
+                    await BtnToggleViewMode_ClickAsyncWrapper();
+                    break;
+
+                case System.Windows.Input.Key.F7:
+                    // F7：切換資料編輯模式
+                    await InvokeAsyncHandler(BtnToggleEdit_Click);
+                    break;
+
+                case System.Windows.Input.Key.F8:
+                    // F8：只有真的在編輯模式時才執行「放棄修改」。
+                    if (_isEditingMode)
+                        await InvokeAsyncHandler(BtnCancelEdit_Click);
+                    break;
+
+                case System.Windows.Input.Key.F9:
+                    // F9：清空目前列表
+                    await InvokeAsyncHandler(BtnClearList_Click);
+                    break;
+
+                case System.Windows.Input.Key.F10:
+                    // F10：掃描 ROM
+                    await InvokeAsyncHandler(BtnScan_Click);
+                    break;
+
+                case System.Windows.Input.Key.F11:
+                    // F11：展開所有群組
+                    await InvokeAsyncHandler(BtnExpandAllGroups_Click);
+                    break;
+
+                case System.Windows.Input.Key.F12:
+                    // F12：收合所有群組
+                    await InvokeAsyncHandler(BtnCollapseAllGroups_Click);
+                    break;
+            }
+        }
+
+        // WPF 的既有按鈕事件是 async void，這裡只負責觸發，
+        // 不改動原本按鈕事件本身。
+        private async Task InvokeAsyncHandler(
+            Action<object, RoutedEventArgs> handler)
+        {
+            handler(this, new RoutedEventArgs());
+
+            await Dispatcher.InvokeAsync(
+                () => { },
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        // F6 的既有事件是 async void，因此以同樣方式觸發，
+        // 不修改原本 BtnToggleViewMode_Click 的實作。
+        private async Task BtnToggleViewMode_ClickAsyncWrapper()
+        {
+            BtnToggleViewMode_Click(this, new RoutedEventArgs());
+
+            await Dispatcher.InvokeAsync(() => { },
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        // F2：依照目前搜尋選項循環：
+        // 綜合搜尋 → 遊戲名稱 → 發行公司 → 發行年份 → 遊戲類型 → 綜合搜尋
+        private void CycleSearchMode()
+        {
+            string[] modes =
+            {
+                "GameNameComposite",
+                "RomName",
+                "Company",
+                "Year",
+                "Type"
+            };
+
+            int currentIndex = Array.FindIndex(
+                modes,
+                m => string.Equals(
+                    m,
+                    _currentSearchCriteria,
+                    StringComparison.OrdinalIgnoreCase));
+
+            int nextIndex = currentIndex < 0
+                ? 0
+                : (currentIndex + 1) % modes.Length;
+
+            string nextCriteria = modes[nextIndex];
+
+            _currentSearchCriteria = nextCriteria;
+            UpdateSearchButtonLabel(nextCriteria);
+
+            // 已經有關鍵字時，切換搜尋模式後立即重新搜尋。
+            // 沒有關鍵字時，只切換模式，不會跳出任何選單，也不會啟動搜尋。
+            string keyword = TxtSearchKey?.Text?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                FilterRomList(nextCriteria, keyword, true);
+            }
+        }
+
         private async void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (e.Key == System.Windows.Input.Key.F5)
-            {
-                e.Handled = true;
-                if (_isSavingToDisk)
-                {
-                    TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
-                    return;
-                }
-                await RebootMainWindow();
-            }
+            // F1～F12 已由 MainWindow_PreviewKeyDown 統一處理。
+            // 保留此事件供其他既有鍵盤流程使用。
         }
 
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
