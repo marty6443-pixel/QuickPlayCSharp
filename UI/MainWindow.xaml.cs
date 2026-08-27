@@ -7244,8 +7244,8 @@ namespace QuickPlayCSharp.UI
             switch (key)
             {
                 case System.Windows.Input.Key.F1:
-                    // F1：關於 GPC
-                    MenuAbout_Click(this, new RoutedEventArgs());
+                    // F1：快速功能鍵說明
+                    MenuShortcutHelp_Click(this, new RoutedEventArgs());
                     break;
 
                 case System.Windows.Input.Key.F2:
@@ -14315,6 +14315,147 @@ namespace QuickPlayCSharp.UI
             var aboutWin = new AboutWindow();
             aboutWin.Owner = this;
             aboutWin.ShowDialog();
+        }
+
+        private void MenuShortcutHelp_Click(object sender, RoutedEventArgs e)
+        {
+            var helpWindow = new Window
+            {
+                Title = "快速功能鍵說明",
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = 620,
+                Height = 650,
+                MinWidth = 520,
+                MinHeight = 520,
+                ResizeMode = ResizeMode.CanResize,
+                ShowInTaskbar = false
+            };
+
+            var root = new Grid
+            {
+                Margin = new Thickness(24)
+            };
+
+            root.RowDefinitions.Add(new RowDefinition
+            {
+                Height = GridLength.Auto
+            });
+            root.RowDefinitions.Add(new RowDefinition
+            {
+                Height = new GridLength(1, GridUnitType.Star)
+            });
+            root.RowDefinitions.Add(new RowDefinition
+            {
+                Height = GridLength.Auto
+            });
+
+            var title = new TextBlock
+            {
+                Text = "⌨️ 快速功能鍵說明",
+                FontSize = 22,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 0, 0, 16)
+            };
+            Grid.SetRow(title, 0);
+            root.Children.Add(title);
+
+            var shortcutPanel = new StackPanel();
+
+            var shortcuts = new (string Key, string Description)[]
+            {
+                ("F1", "快速功能鍵說明"),
+                ("F2", "變更搜尋模式（直接循環切換，不開啟下拉選單）"),
+                ("F3", "全選搜尋欄位內容"),
+                ("F4", "清除搜尋"),
+                ("F5", "重啟 GPC"),
+                ("F6", "切換顯示模式（傳統模式／卡片模式）"),
+                ("F7", "切換資料編輯模式"),
+                ("F8", "放棄目前的資料修改"),
+                ("F9", "清空目前平台的遊戲列表"),
+                ("F10", "掃描 ROM"),
+                ("F11", "展開所有群組"),
+                ("F12", "收合所有群組")
+            };
+
+            foreach (var item in shortcuts)
+            {
+                var row = new Grid
+                {
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+
+                row.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(70)
+                });
+                row.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star)
+                });
+
+                var keyBlock = new Border
+                {
+                    Width = 58,
+                    Padding = new Thickness(6, 4, 6, 4),
+                    Margin = new Thickness(0, 0, 12, 0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(235, 235, 235)),
+                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(190, 190, 190)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4)
+                };
+
+                var keyText = new TextBlock
+                {
+                    Text = item.Key,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                };
+
+                keyBlock.Child = keyText;
+                Grid.SetColumn(keyBlock, 0);
+                row.Children.Add(keyBlock);
+
+                var desc = new TextBlock
+                {
+                    Text = item.Description,
+                    FontSize = 15,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                Grid.SetColumn(desc, 1);
+                row.Children.Add(desc);
+
+                shortcutPanel.Children.Add(row);
+            }
+
+            var scrollViewer = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = shortcutPanel
+            };
+            Grid.SetRow(scrollViewer, 1);
+            root.Children.Add(scrollViewer);
+
+            var closeButton = new Button
+            {
+                Content = "關閉",
+                Width = 90,
+                Height = 32,
+                Margin = new Thickness(0, 16, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                IsDefault = true
+            };
+            closeButton.Click += (_, __) => helpWindow.Close();
+
+            Grid.SetRow(closeButton, 2);
+            root.Children.Add(closeButton);
+
+            helpWindow.Content = root;
+            helpWindow.ShowDialog();
         }
 
         private void MenuGitHub_Click(object sender, RoutedEventArgs e)

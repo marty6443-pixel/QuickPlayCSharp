@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
+<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="UIWindow"
@@ -116,6 +116,8 @@
                 <!-- 說明選單 -->
                 <Menu Background="Transparent" VerticalAlignment="Center">
                     <MenuItem Header="📖 說明" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="MenuShortcutHelp" Header="⌨️ 快速功能鍵說明" Click="MenuShortcutHelp_Click"/>
+                        <Separator/>
                         <MenuItem x:Name="MenuAbout" Header="ℹ️ 關於 GPC" Click="MenuAbout_Click"/>
                         <MenuItem x:Name="MenuGitHub" Header="🌐 GitHub 專案網頁" Click="MenuGitHub_Click"/>
                     </MenuItem>
