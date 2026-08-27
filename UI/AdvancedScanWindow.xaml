@@ -139,11 +139,39 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="4. 請選取欲手動加入的 ROM 檔案 (可按 Ctrl / Shift 複選)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF005BB7"/>
+                        <TextBlock Text="4. 請選取欲手動加入的 ROM 檔案：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF005BB7"/>
                         <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
-                            <ListBox x:Name="LstManualFiles" BorderThickness="0" Padding="3" SelectionMode="Extended" DisplayMemberPath="FileName"/>
+                            <ListBox x:Name="TxtManualSelectedFiles"
+                                     SelectionMode="Extended"
+                                     Background="White"
+                                     BorderThickness="0"
+                                     Padding="6"
+                                     FontSize="12"
+                                     HorizontalContentAlignment="Left"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.CanContentScroll="True"/>
                         </Border>
+                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0"
+                                    x:Name="BtnAddManualFiles"
+                                    Content="＋ 增加"
+                                    Height="30"
+                                    Margin="0,0,4,0"
+                                    Click="BtnAddManualFiles_Click"/>
+                            <Button Grid.Column="1"
+                                    x:Name="BtnRemoveManualFiles"
+                                    Content="－ 移除"
+                                    Height="30"
+                                    Margin="4,0,0,0"
+                                    Click="BtnRemoveManualFiles_Click"/>
+                        </Grid>
                     </Grid>
                 </Grid>
             </TabItem>

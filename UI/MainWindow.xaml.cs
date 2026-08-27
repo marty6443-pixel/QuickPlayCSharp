@@ -5496,13 +5496,40 @@ namespace QuickPlayCSharp.UI
 
                     if (advancedScanWin.IsManualMode)
                     {
+                        // ====================================================================
+                        // ⭐ 手動增加 ROM：增量加入，不是「重建平台」
+                        //
+                        // 手動模式的用途是「在目前平台保留舊資料的前提下，再加入指定遊戲」。
+                        // 因此先把目前平台的舊資料完整帶入本次結果，再只加入真正不存在的新檔案。
+                        //
+                        // 這樣按「確定新增」時：
+                        //   ① 舊遊戲全部保留。
+                        //   ② 已存在的 ROM 直接 bypass。
+                        //   ③ 新 ROM 才建立 GameRom 並計入 newCount。
+                        //   ④ 後續仍走既有 Platform Basic DB / 使用者資料 / Group Recovery。
+                        // ====================================================================
                         TxtStatus.Text = $"🔒 正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...（掃描中，請等待掃描完成後再切換平台）";
                         ScanProgressBar.Value = 20;
 
+                        // 先保留目前平台所有舊資料。
+                        // Group Parent 雖然是容器，也必須一併保留，後面的 Group Recovery 會重新整理其狀態。
+                        scannedPlatformRoms.AddRange(oldPlatformRoms);
+
+                        // 舊平台已有的實際路徑視為「已存在」，手動再次選到時直接 bypass。
+                        foreach (var oldRom in oldPlatformRoms)
+                        {
+                            if (!string.IsNullOrWhiteSpace(oldRom.RomPath))
+                                scannedPaths.Add(oldRom.RomPath);
+                        }
+
                         foreach (string file in advancedScanWin.SelectedManualRomPaths)
                         {
+                            if (!File.Exists(file))
+                                continue;
+
                             if (!scannedPaths.Add(file))
                             {
+                                // 這個檔案已存在於目前平台，或本次手動清單重複選取。
                                 skipCount++;
                                 continue;
                             }
@@ -5523,8 +5550,7 @@ namespace QuickPlayCSharp.UI
                             newRom.Language = "";
 
                             scannedPlatformRoms.Add(newRom);
-                            if (!existingPlatformPaths.Contains(file))
-                                newCount++;
+                            newCount++;
                         }
                         ScanProgressBar.Value = 100;
                     }

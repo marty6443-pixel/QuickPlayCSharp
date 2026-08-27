@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -45,7 +45,6 @@ namespace QuickPlayCSharp.UI
         }
 
         private List<ExtItem> _extList = new List<ExtItem>();
-        private bool _isBindingReady = false; // 防靠開機連動載入報錯的開關
 
         // 🎯【核心大改裝】：宣告一個動態同步的字串集合，專門與 XAML 的 LstTargetFolders 物理連動
         private ObservableCollection<string> _scanFolderList = new ObservableCollection<string>();
@@ -175,87 +174,191 @@ namespace QuickPlayCSharp.UI
                 }
                 LstExtensions.ItemsSource = _extList;
 
-                _isBindingReady = true;
+                // 手動增加頁面的「副檔名過濾」直接顯示平台定義的全部副檔名。
+                // 這裡必須在 _extList 載入完成後立即更新，否則第一次開啟視窗時會是空白。
+                UpdateManualExtensionTip();
 
-                // 開機全自動初次裝填手動檔案列表清單
-                RefreshManualFileList();
+                // 手動模式：使用 ListBox 顯示目前已加入的檔案。
+                // SelectionMode=Extended 由 XAML 提供 Ctrl 隨機多選、Shift 範圍選取及 Ctrl+A。
+                TxtManualSelectedFiles.ItemsSource = SelectedManualRomPaths;
+                RefreshManualSelectedFilesText();
             }
         }
 
         /// <summary>
-        /// 🎯【即時連動核心】：根據當前路徑與打勾的副檔名，全自動即時掃描目錄更新手動清單
+        /// 更新手動增加 ROM 清單。
+        /// ListBox 本身負責單選/多選，真正的資料來源仍是 SelectedManualRomPaths。
         /// </summary>
-        private void RefreshManualFileList()
+        private void RefreshManualSelectedFilesText()
         {
-            if (!_isBindingReady) return;
+            if (TxtManualSelectedFiles == null)
+                return;
 
-            try
-            {
-                // 決定要抓哪一頁的路徑字串
-                string activePath = "";
-                if (TabScanMode.SelectedItem == TabManual)
-                {
-                    activePath = TxtScanPathManual.Text;
-                }
-                else
-                {
-                    // 🎯【多目錄調配】：如果是自動掃描頁面，手動清單優先抓取玩家點選高亮的那一條路徑；若沒選，就抓清單第一條
-                    activePath = LstTargetFolders.SelectedItem is string sel ? sel : _scanFolderList.FirstOrDefault() ?? "";
-                }
-
-                activePath = activePath?.Trim() ?? "";
-
-                // 收集目前被勾選的所有副檔名格式
-                var activeExts = _extList.Where(item => item.IsSelected).Select(item => item.Extension).ToList();
-
-                // 更新提示文字
-                if (TxtExtsTip != null)
-                {
-                    TxtExtsTip.Text = activeExts.Count == 0 ? "⚠️ 未勾選任何格式" : string.Join(", ", activeExts);
-                }
-
-                if (string.IsNullOrEmpty(activePath) || !Directory.Exists(activePath) || activeExts.Count == 0)
-                {
-                    LstManualFiles.ItemsSource = null;
-                    return;
-                }
-
-                // 實體從該資料夾抓取符合的檔案 (不遞迴子目錄，方便精準手動選取)
-                var fileItems = new List<ManualFileItem>();
-                var allFiles = Directory.GetFiles(activePath, "*.*", SearchOption.TopDirectoryOnly);
-
-                foreach (var file in allFiles)
-                {
-                    string ext = Path.GetExtension(file);
-                    if (activeExts.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                    {
-                        fileItems.Add(new ManualFileItem
-                        {
-                            FileName = Path.GetFileName(file),
-                            FullPath = file
-                        });
-                    }
-                }
-
-                // 重新綁定給手動清單控制項
-                LstManualFiles.ItemsSource = fileItems;
-            }
-            catch
-            {
-                if (LstManualFiles != null) LstManualFiles.ItemsSource = null;
-            }
+            // SelectedManualRomPaths 是一般 List，不會自動通知 ListBox。
+            // 每次增加/移除後重新整理目前的 CollectionView 即可。
+            TxtManualSelectedFiles.Items.Refresh();
         }
 
-        // 當手動分頁的文字框路徑改變時，依然保持即時刷新連動
+        private void UpdateManualExtensionTip()
+        {
+            if (TxtExtsTip == null)
+                return;
+
+            // 顯示平台目前「定義」的全部副檔名，與勾選狀態無關。
+            // 例如：.nsp; .xci
+            // 勾選狀態只用於「增加」時的檔案對話框 Filter。
+            var allDefinedExts = _extList
+                .Select(item => item.Extension?.Trim() ?? string.Empty)
+                .Where(ext => !string.IsNullOrWhiteSpace(ext))
+                .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            TxtExtsTip.Text = allDefinedExts.Count == 0
+                ? string.Empty
+                : string.Join("; ", allDefinedExts);
+        }
+
         private void TxtScanPath_TextChanged(object sender, TextChangedEventArgs e)
         {
-            RefreshManualFileList();
+            UpdateManualExtensionTip();
         }
 
-        // 當副檔名被勾選或取消時，觸發即時連動刷新
         private void CheckBoxExt_Click(object sender, RoutedEventArgs e)
         {
-            RefreshManualFileList();
+            UpdateManualExtensionTip();
+        }
+
+        /// <summary>
+        /// 「增加」：依目前勾選的副檔名開啟檔案選擇器。
+        /// 可連續按很多次，每次都累積到既有清單；重複檔案直接略過。
+        /// </summary>
+        private void BtnAddManualFiles_Click(object sender, RoutedEventArgs e)
+        {
+            // 手動增加時：若有勾選格式，只顯示勾選的格式；
+            // 若完全沒有勾選，則顯示平台所定義的全部格式。
+            var selectedExts = _extList
+                .Where(item => item.IsSelected)
+                .Select(item => item.Extension?.Trim() ?? string.Empty)
+                .Where(ext => !string.IsNullOrWhiteSpace(ext))
+                .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var allDefinedExts = _extList
+                .Select(item => item.Extension?.Trim() ?? string.Empty)
+                .Where(ext => !string.IsNullOrWhiteSpace(ext))
+                .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var activeExts = selectedExts.Count > 0 ? selectedExts : allDefinedExts;
+
+            if (activeExts.Count == 0)
+            {
+                MessageBox.Show(
+                    "目前平台沒有定義任何副檔名格式。",
+                    "系統提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            // 每一種副檔名各自建立一個 Windows 檔案對話框 Filter。
+            // 例如：ROM 檔案 (.nsp) (*.nsp) / ROM 檔案 (.xci) (*.xci)
+            var filterParts = activeExts
+                .Select(ext => $"ROM 檔案 ({ext})|*{ext}")
+                .ToList();
+
+            var dialog = new System.Windows.Forms.OpenFileDialog
+            {
+                Title = "選擇要手動加入的 ROM 檔案",
+                Multiselect = true,
+                CheckFileExists = true,
+                CheckPathExists = true,
+                RestoreDirectory = true,
+                Filter = string.Join("|", filterParts)
+            };
+
+            string targetDirectory = TxtScanPathManual.Text?.Trim() ?? string.Empty;
+            if (Directory.Exists(targetDirectory))
+                dialog.InitialDirectory = targetDirectory;
+
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                return;
+
+            var existing = new HashSet<string>(SelectedManualRomPaths, StringComparer.OrdinalIgnoreCase);
+            int addedCount = 0;
+
+            foreach (string file in dialog.FileNames)
+            {
+                if (!File.Exists(file))
+                    continue;
+
+                if (existing.Add(file))
+                {
+                    SelectedManualRomPaths.Add(file);
+                    addedCount++;
+                }
+            }
+
+            RefreshManualSelectedFilesText();
+
+            if (addedCount == 0 && dialog.FileNames.Length > 0)
+            {
+                MessageBox.Show(
+                    "這次選取的檔案都已經在清單中，沒有新增重複項目。",
+                    "手動增加 ROM",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+        }
+
+        /// <summary>
+        /// 「移除」：移除 ListBox 目前選取的項目。
+        /// 支援標準 WPF Extended Selection：
+        ///   - 單擊：單選
+        ///   - Ctrl + 單擊：隨機多選/取消選取
+        ///   - Shift + 單擊：連續範圍選取
+        ///   - Ctrl + A：全選
+        /// </summary>
+        private void BtnRemoveManualFiles_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedManualRomPaths.Count == 0 || TxtManualSelectedFiles == null)
+                return;
+
+            var selectedPaths = TxtManualSelectedFiles.SelectedItems
+                .Cast<string>()
+                .ToList();
+
+            if (selectedPaths.Count == 0)
+                return;
+
+            // 記住第一個被選取項目的位置，移除後讓畫面停在合理的位置。
+            int firstSelectedIndex = TxtManualSelectedFiles.SelectedItems
+                .Cast<object>()
+                .Select(item => TxtManualSelectedFiles.Items.IndexOf(item))
+                .Where(index => index >= 0)
+                .DefaultIfEmpty(0)
+                .Min();
+
+            // 由尾端往前刪除，避免 List 索引因移除而改變。
+            var selectedSet = new HashSet<string>(selectedPaths, StringComparer.OrdinalIgnoreCase);
+            for (int i = SelectedManualRomPaths.Count - 1; i >= 0; i--)
+            {
+                if (selectedSet.Contains(SelectedManualRomPaths[i]))
+                    SelectedManualRomPaths.RemoveAt(i);
+            }
+
+            RefreshManualSelectedFilesText();
+
+            if (SelectedManualRomPaths.Count > 0)
+            {
+                int targetIndex = Math.Min(firstSelectedIndex, SelectedManualRomPaths.Count - 1);
+                TxtManualSelectedFiles.SelectedIndex = targetIndex;
+                TxtManualSelectedFiles.ScrollIntoView(TxtManualSelectedFiles.SelectedItem);
+                TxtManualSelectedFiles.Focus();
+            }
         }
 
         // ➕ 🎯【全新加入】：「＋」按鈕點擊，開啟資料夾瀏覽並加入列表
@@ -289,7 +392,7 @@ namespace QuickPlayCSharp.UI
 
                 // 全自動幫他高亮點選最新加入的這一行
                 LstTargetFolders.SelectedItem = selectedPath;
-                RefreshManualFileList();
+                UpdateManualExtensionTip();
             }
         }
 
@@ -299,7 +402,7 @@ namespace QuickPlayCSharp.UI
             if (LstTargetFolders.SelectedItem is string selectedPath)
             {
                 _scanFolderList.Remove(selectedPath);
-                RefreshManualFileList();
+                UpdateManualExtensionTip();
             }
             else
             {
@@ -317,7 +420,7 @@ namespace QuickPlayCSharp.UI
             if (selectedPath != null)
             {
                 TxtScanPathManual.Text = selectedPath;
-                RefreshManualFileList();
+                UpdateManualExtensionTip();
             }
         }
 
@@ -381,20 +484,18 @@ namespace QuickPlayCSharp.UI
                 // 🎯【手動分頁專用防線】
                 if (isManual)
                 {
-                    if (LstManualFiles.SelectedItems == null || LstManualFiles.SelectedItems.Count == 0)
+                    SelectedManualRomPaths = SelectedManualRomPaths
+                        .Where(File.Exists)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    if (SelectedManualRomPaths.Count == 0)
                     {
-                        MessageBox.Show("您選擇了手動增加模式，請在檔案列表中至少點選一款遊戲！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show("您選擇了手動增加模式，請按【增加】至少選取一款遊戲！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
 
-                    var pathList = new List<string>();
-                    foreach (var item in LstManualFiles.SelectedItems)
-                    {
-                        if (item is ManualFileItem fileItem) pathList.Add(fileItem.FullPath);
-                    }
-
                     IsManualMode = true;
-                    SelectedManualRomPaths = pathList;
 
                     // 手動模式回傳單一路徑
                     TargetScanDirectory = TxtScanPathManual.Text.Trim();
