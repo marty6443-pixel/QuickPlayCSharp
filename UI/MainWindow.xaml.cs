@@ -436,6 +436,7 @@ namespace QuickPlayCSharp.UI
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
+            this.PreviewKeyUp += MainWindow_PreviewKeyUp;
             this.KeyDown += MainWindow_KeyDown;
             // ⭕ 全新綁定：當使用者在右邊遊戲區域按下鍵盤按鍵時觸發
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
@@ -496,6 +497,7 @@ namespace QuickPlayCSharp.UI
             // ⭕ F5 建立的新 MainWindow 也必須註冊 PreviewKeyDown，
             // 否則新視窗雖然有 KeyDown，F1～F12 的總攔截器卻不會執行。
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
+            this.PreviewKeyUp += MainWindow_PreviewKeyUp;
             this.KeyDown += MainWindow_KeyDown;
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
 
@@ -7254,11 +7256,28 @@ namespace QuickPlayCSharp.UI
                     ? e.SystemKey
                     : e.Key;
 
+            // F1～F12 統一在 WPF Window 的 PreviewKeyDown 處理。
+            // PreviewKeyDown 是 Tunnel 路徑，會先於 DataGrid / TextBox / ComboBox
+            // 等子控制項取得按鍵，因此不需要再透過 WndProc 走第二條快捷鍵路徑。
+            // 這也避免 F5 重建 MainWindow 時，新舊視窗各自收到一次 F5。
             if (actualKey >= System.Windows.Input.Key.F1 &&
                 actualKey <= System.Windows.Input.Key.F12)
             {
                 e.Handled = true;
-                await HandleFunctionShortcutAsync(actualKey);
+
+                // F5 的「按住/連按」防護由 static gate + KeyUp 控制。
+                if (actualKey == System.Windows.Input.Key.F5)
+                {
+                    Interlocked.Exchange(ref _f5KeyDown, 1);
+
+                    if (Volatile.Read(ref _suppressF5UntilKeyUp) != 0 ||
+                        Volatile.Read(ref _f5RebootInProgress) != 0)
+                        return;
+
+                    Interlocked.Exchange(ref _suppressF5UntilKeyUp, 1);
+                }
+
+                _ = RunFunctionShortcutFromPreviewAsync(actualKey);
                 return;
             }
 
@@ -7297,6 +7316,80 @@ namespace QuickPlayCSharp.UI
 
         private bool _isRebootingByF5 = false;
 
+        // F5 是「跨 MainWindow」的重啟操作。F5 建立新 MainWindow 後，
+        // 新視窗的 instance 欄位會重新初始化，因此單純使用 instance bool
+        // 無法阻止「舊視窗排隊的 F5」在新視窗出現後再次觸發重啟。
+        // 以下狀態刻意做成 process-wide static，並配合 F5 KeyUp 解鎖。
+        private static int _f5RebootInProgress = 0;
+        private static int _f5KeyDown = 0;
+        private static int _suppressF5UntilKeyUp = 0;
+
+        // F5 重啟完成後不要立刻解除 process-wide gate。
+        // 快速連按時，後續輸入可能已排在 Dispatcher queue；若 Show() 後立即解鎖，
+        // 這些輸入可能被新的 MainWindow 接手，造成第二次 Reboot。
+        // 先等 ContextIdle，再等 ApplicationIdle，讓目前排隊的輸入消化完。
+        private static void ReleaseF5RebootGateAfterInputDrain(
+            System.Windows.Threading.Dispatcher dispatcher)
+        {
+            if (dispatcher == null)
+                return;
+
+            dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            Interlocked.Exchange(ref _f5RebootInProgress, 0);
+
+                            if (Volatile.Read(ref _f5KeyDown) == 0)
+                                Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+                        }),
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                }),
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        private async Task RunFunctionShortcutFromPreviewAsync(System.Windows.Input.Key key)
+        {
+            if (_functionShortcutBusy)
+                return;
+
+            _functionShortcutBusy = true;
+            try
+            {
+                await HandleFunctionShortcutAsync(key);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    TxtStatus.Text = $"⚠️ 快捷鍵 {key} 執行失敗：{ex.Message}";
+                }
+                catch
+                {
+                }
+            }
+            finally
+            {
+                _functionShortcutBusy = false;
+            }
+        }
+
+        private void MainWindow_PreviewKeyUp(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            System.Windows.Input.Key actualKey =
+                e.Key == System.Windows.Input.Key.System
+                    ? e.SystemKey
+                    : e.Key;
+
+            if (actualKey == System.Windows.Input.Key.F5)
+            {
+                Interlocked.Exchange(ref _f5KeyDown, 0);
+                Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+            }
+        }
+
         private async Task HandleFunctionShortcutAsync(System.Windows.Input.Key key)
         {
             switch (key)
@@ -7323,9 +7416,7 @@ namespace QuickPlayCSharp.UI
 
                 case System.Windows.Input.Key.F5:
                     // F5：完全保留原本的重啟流程。
-                    // 這裡只增加「防止連續按鍵造成多次排隊重啟」的閘門。
-                    // 重要：閘門必須在呼叫 RebootMainWindow() 前就設下，
-                    // 因為 WndProc 的 Dispatcher.BeginInvoke 可能已經排入多個 F5。
+                    // 這裡只處理「重複 F5」防護，不改變 RebootMainWindow 的核心流程。
                     if (_isSavingToDisk)
                     {
                         TxtStatus.Text =
@@ -7333,12 +7424,26 @@ namespace QuickPlayCSharp.UI
                         return;
                     }
 
-                    if (_isRebootingByF5)
+                    // 跨 MainWindow 的原子閘門：同一時間整個 GPC process 只允許一個 F5 reboot。
+                    if (Interlocked.CompareExchange(ref _f5RebootInProgress, 1, 0) != 0)
                         return;
 
+                    // 保留 instance 狀態供既有流程使用，但真正防重入以 static gate 為準。
                     _isRebootingByF5 = true;
+                    Interlocked.Exchange(ref _suppressF5UntilKeyUp, 1);
 
-                    await RebootMainWindow();
+                    try
+                    {
+                        await RebootMainWindow();
+                    }
+                    catch
+                    {
+                        // RebootMainWindow 既有 catch 會處理錯誤；這裡只確保 gate 不會卡死。
+                        Interlocked.Exchange(ref _f5RebootInProgress, 0);
+                        if (Volatile.Read(ref _f5KeyDown) == 0)
+                            Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+                        throw;
+                    }
                     break;
 
                 case System.Windows.Input.Key.F6:
@@ -11621,52 +11726,9 @@ namespace QuickPlayCSharp.UI
             const int VK_F1 = 0x70;
             const int VK_F12 = 0x7B;
 
-            // =========================================================
-            // ⌨️ F1~F12：在 HWND 原生訊息層先攔截。
-            // 這一層比 WPF PreviewKeyDown 更早，DataGrid / TextBox / ComboBox
-            // 即使取得鍵盤焦點，也不會把功能鍵吃掉。
-            // =========================================================
-            if (!handled &&
-                (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN))
-            {
-                int virtualKey = unchecked((int)wParam.ToInt64());
-
-                if (virtualKey >= VK_F1 && virtualKey <= VK_F12)
-                {
-                    // lParam bit 30 = previous key state；1 代表這是 Key Repeat。
-                    // 快捷鍵採「按一下執行一次」，避免長按 F7/F8 連續切換。
-                    long nativeLParam = lParam.ToInt64();
-                    bool isKeyRepeat = (nativeLParam & (1L << 30)) != 0;
-
-                    if (!isKeyRepeat)
-                    {
-                        var key = (System.Windows.Input.Key)
-                            ((int)System.Windows.Input.Key.F1 + (virtualKey - VK_F1));
-
-                        long now = Environment.TickCount64;
-
-                        if (_lastNativeFunctionKey == key &&
-                            now - _lastNativeFunctionTick < 80)
-                        {
-                            handled = true;
-                            return IntPtr.Zero;
-                        }
-
-                        _lastNativeFunctionKey = key;
-                        _lastNativeFunctionTick = now;
-                        handled = true;
-
-                        Dispatcher.BeginInvoke(
-                            new Action(() => RunFunctionShortcutFromNativeMessage(key)),
-                            DispatcherPriority.Input);
-
-                        return IntPtr.Zero;
-                    }
-
-                    handled = true;
-                    return IntPtr.Zero;
-                }
-            }
+            // F1～F12 不在 WndProc 處理。
+            // 快捷鍵統一由 Window.PreviewKeyDown 處理，避免原生訊息層與 WPF
+            // 事件層同時觸發，並避免 F5 重建 MainWindow 時產生重複 Reboot。
 
             if (msg == WM_SYSCOMMAND)
             {
@@ -14235,6 +14297,10 @@ namespace QuickPlayCSharp.UI
 
                     this.Close();
 
+                    // 不在 Show() 後立即解除 F5 gate。
+                    // 等目前 Dispatcher 的輸入佇列消化完，再允許下一個真正新的 F5。
+                    ReleaseF5RebootGateAfterInputDrain(freshWindow.Dispatcher);
+
                     return;
                 }
 
@@ -14323,6 +14389,12 @@ namespace QuickPlayCSharp.UI
 
                                     this.Close();
 
+                                    // 新全螢幕視窗已經完成交接。
+                                    // 不立即解除 gate；先讓目前排隊的 F5 輸入消化完，
+                                    // 再允許真正新的 F5，避免一次連按造成第二次 Reboot。
+                                    ReleaseF5RebootGateAfterInputDrain(
+                                        freshFullScreenWindow.Dispatcher);
+
                                 }),
                                 System.Windows.Threading.DispatcherPriority.Render);
 
@@ -14344,6 +14416,9 @@ namespace QuickPlayCSharp.UI
             {
                 // 重啟失敗時，解除 F5 閘門，讓使用者仍可再次嘗試。
                 _isRebootingByF5 = false;
+                Interlocked.Exchange(ref _f5RebootInProgress, 0);
+                if (Volatile.Read(ref _f5KeyDown) == 0)
+                    Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
 
                 MessageBox.Show(
                     $"重載失敗: {ex.Message}",
