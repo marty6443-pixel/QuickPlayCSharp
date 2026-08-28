@@ -1,4 +1,4 @@
-using Microsoft.VisualBasic;
+﻿using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -412,6 +412,9 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
 
+            this.Closing += (s, e) => _windowClosingOrClosed = true;
+            this.Closed += (s, e) => _windowClosingOrClosed = true;
+
             this.DataContext = this;
 
             // 直接從 AboutWindow 讀取統一的版本號來設定標題
@@ -452,6 +455,10 @@ namespace QuickPlayCSharp.UI
 
         }
         // 🌟 記錄開機時要強行指定的螢幕坐標與狀態
+        // F5 重啟時，舊 MainWindow 可能已經 Close()，但其 async 初始化仍在等待 Dispatcher。
+        // 若初始化完成後再碰 Visibility / Activate，就會拋出 InvalidOperationException。
+        private bool _windowClosingOrClosed = false;
+
         private double? _initLeft = null;
         private double? _initTop = null;
         private double? _initWidth = null;
@@ -463,6 +470,9 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
+
+            this.Closing += (s, e) => _windowClosingOrClosed = true;
+            this.Closed += (s, e) => _windowClosingOrClosed = true;
             this.DataContext = this;
             this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
 
@@ -2369,6 +2379,17 @@ namespace QuickPlayCSharp.UI
             if (!_isRestoringState)
             {
                 ApplyDefaultSort();
+            }
+
+            // 🛡️ F5 重啟競速保護：
+            // 舊視窗在 RebootMainWindow() 中可能已經 Close()，
+            // 但這個 async 初始化流程仍可能從 Dispatcher 回來。
+            // 此時絕對不能再設定 Visibility / Activate。
+            if (_windowClosingOrClosed ||
+                Dispatcher.HasShutdownStarted ||
+                Dispatcher.HasShutdownFinished)
+            {
+                return;
             }
 
             this.Visibility = Visibility.Visible;
@@ -7301,13 +7322,21 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F5:
-                    // F5：保留原本的重啟邏輯。
+                    // F5：完全保留原本的重啟流程。
+                    // 這裡只增加「防止連續按鍵造成多次排隊重啟」的閘門。
+                    // 重要：閘門必須在呼叫 RebootMainWindow() 前就設下，
+                    // 因為 WndProc 的 Dispatcher.BeginInvoke 可能已經排入多個 F5。
                     if (_isSavingToDisk)
                     {
                         TxtStatus.Text =
                             "⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！";
                         return;
                     }
+
+                    if (_isRebootingByF5)
+                        return;
+
+                    _isRebootingByF5 = true;
 
                     await RebootMainWindow();
                     break;
@@ -14313,6 +14342,9 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
+                // 重啟失敗時，解除 F5 閘門，讓使用者仍可再次嘗試。
+                _isRebootingByF5 = false;
+
                 MessageBox.Show(
                     $"重載失敗: {ex.Message}",
                     "錯誤",
