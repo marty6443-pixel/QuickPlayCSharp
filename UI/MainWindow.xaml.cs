@@ -147,6 +147,14 @@ namespace QuickPlayCSharp.UI
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
         private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
 
+        // ⌨️ F1~F12 原生訊息層快捷鍵防線。
+        // 透過既有 MainWindow 的 WndProc/HwndSourceHook 攔截 WM_KEYDOWN，
+        // 不依賴目前焦點落在哪個 WPF 控制項，因此 TextBox / DataGrid / ComboBox
+        // 不會把功能鍵吃掉。
+        private bool _functionShortcutBusy = false;
+        private System.Windows.Input.Key _lastNativeFunctionKey = System.Windows.Input.Key.None;
+        private long _lastNativeFunctionTick = 0;
+
         // ROM 掃描期間禁止切換平台
         private bool _isScanningRoms = false;
         private bool _isRestoringScanLockedPlatformSelection = false;
@@ -475,6 +483,9 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
+            // ⭕ F5 建立的新 MainWindow 也必須註冊 PreviewKeyDown，
+            // 否則新視窗雖然有 KeyDown，F1～F12 的總攔截器卻不會執行。
+            this.PreviewKeyDown += MainWindow_PreviewKeyDown;
             this.KeyDown += MainWindow_KeyDown;
             RomDataGrid.KeyDown += RomDataGrid_KeyDown;
 
@@ -7307,13 +7318,18 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F7:
-                    // F7：切換資料編輯模式
-                    await InvokeAsyncHandler(BtnToggleEdit_Click);
+                    // F7：卡片模式 → 循環切換卡片圖片種類；傳統模式 → 編輯模式。
+                    if (_isModernCardView)
+                        await CycleCardImageTypeByShortcutAsync();
+                    else
+                        await InvokeAsyncHandler(BtnToggleEdit_Click);
                     break;
 
                 case System.Windows.Input.Key.F8:
-                    // F8：只有真的在編輯模式時才執行「放棄修改」。
-                    if (_isEditingMode)
+                    // F8：卡片模式 → 循環切換排序；傳統模式 → 放棄目前修改。
+                    if (_isModernCardView)
+                        await CycleCardSortByShortcutAsync();
+                    else if (_isEditingMode)
                         await InvokeAsyncHandler(BtnCancelEdit_Click);
                     break;
 
@@ -7336,6 +7352,80 @@ namespace QuickPlayCSharp.UI
                     // F12：收合所有群組
                     await InvokeAsyncHandler(BtnCollapseAllGroups_Click);
                     break;
+            }
+        }
+
+        private static int GetNextShortcutComboIndex(ComboBox comboBox)
+        {
+            if (comboBox == null || comboBox.Items.Count == 0)
+                return -1;
+
+            int currentIndex = comboBox.SelectedIndex;
+            if (currentIndex < 0)
+                return 0;
+
+            return (currentIndex + 1) % comboBox.Items.Count;
+        }
+
+        private async Task CycleCardImageTypeByShortcutAsync()
+        {
+            if (!_isModernCardView ||
+                CmbCardImageType == null ||
+                CmbCardImageType.Items.Count == 0)
+                return;
+
+            int nextIndex = GetNextShortcutComboIndex(CmbCardImageType);
+            if (nextIndex < 0)
+                return;
+
+            CmbCardImageType.SelectedIndex = nextIndex;
+
+            await Dispatcher.InvokeAsync(
+                () => { },
+                DispatcherPriority.ContextIdle);
+        }
+
+        private async Task CycleCardSortByShortcutAsync()
+        {
+            if (!_isModernCardView ||
+                CmbCardSort == null ||
+                CmbCardSort.Items.Count == 0)
+                return;
+
+            int nextIndex = GetNextShortcutComboIndex(CmbCardSort);
+            if (nextIndex < 0)
+                return;
+
+            CmbCardSort.SelectedIndex = nextIndex;
+
+            await Dispatcher.InvokeAsync(
+                () => { },
+                DispatcherPriority.ContextIdle);
+        }
+
+        private async void RunFunctionShortcutFromNativeMessage(System.Windows.Input.Key key)
+        {
+            if (_functionShortcutBusy)
+                return;
+
+            _functionShortcutBusy = true;
+            try
+            {
+                await HandleFunctionShortcutAsync(key);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    TxtStatus.Text = $"⚠️ 快捷鍵 {key} 執行失敗：{ex.Message}";
+                }
+                catch
+                {
+                }
+            }
+            finally
+            {
+                _functionShortcutBusy = false;
             }
         }
 
@@ -11495,8 +11585,59 @@ namespace QuickPlayCSharp.UI
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
+            const int WM_KEYDOWN = 0x0100;
+            const int WM_SYSKEYDOWN = 0x0104;
             const int WM_SYSCOMMAND = 0x0112;
             const int SC_RESTORE = 0xF120;
+            const int VK_F1 = 0x70;
+            const int VK_F12 = 0x7B;
+
+            // =========================================================
+            // ⌨️ F1~F12：在 HWND 原生訊息層先攔截。
+            // 這一層比 WPF PreviewKeyDown 更早，DataGrid / TextBox / ComboBox
+            // 即使取得鍵盤焦點，也不會把功能鍵吃掉。
+            // =========================================================
+            if (!handled &&
+                (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN))
+            {
+                int virtualKey = unchecked((int)wParam.ToInt64());
+
+                if (virtualKey >= VK_F1 && virtualKey <= VK_F12)
+                {
+                    // lParam bit 30 = previous key state；1 代表這是 Key Repeat。
+                    // 快捷鍵採「按一下執行一次」，避免長按 F7/F8 連續切換。
+                    long nativeLParam = lParam.ToInt64();
+                    bool isKeyRepeat = (nativeLParam & (1L << 30)) != 0;
+
+                    if (!isKeyRepeat)
+                    {
+                        var key = (System.Windows.Input.Key)
+                            ((int)System.Windows.Input.Key.F1 + (virtualKey - VK_F1));
+
+                        long now = Environment.TickCount64;
+
+                        if (_lastNativeFunctionKey == key &&
+                            now - _lastNativeFunctionTick < 80)
+                        {
+                            handled = true;
+                            return IntPtr.Zero;
+                        }
+
+                        _lastNativeFunctionKey = key;
+                        _lastNativeFunctionTick = now;
+                        handled = true;
+
+                        Dispatcher.BeginInvoke(
+                            new Action(() => RunFunctionShortcutFromNativeMessage(key)),
+                            DispatcherPriority.Input);
+
+                        return IntPtr.Zero;
+                    }
+
+                    handled = true;
+                    return IntPtr.Zero;
+                }
+            }
 
             if (msg == WM_SYSCOMMAND)
             {
@@ -11505,10 +11646,11 @@ namespace QuickPlayCSharp.UI
                 // 如果遊戲正在運行，攔截所有的「還原視窗」指令
                 if (IsGameRunning && command == SC_RESTORE)
                 {
-                    handled = true; // 告訴 Windows：這個動作我處理了(忽略它)
+                    handled = true;
                     return IntPtr.Zero;
                 }
             }
+
             return IntPtr.Zero;
         }
         private void BtnOpenMameParser_Click(object sender, RoutedEventArgs e)
@@ -14396,8 +14538,8 @@ namespace QuickPlayCSharp.UI
                 ("F4", "清除搜尋"),
                 ("F5", "重啟 GPC"),
                 ("F6", "切換顯示模式（傳統模式／卡片模式）"),
-                ("F7", "切換資料編輯模式"),
-                ("F8", "放棄目前的資料修改"),
+                ("F7", "傳統模式：切換資料編輯模式；卡片模式：切換卡片圖片種類"),
+                ("F8", "傳統模式：放棄目前的資料修改；卡片模式：切換排序"),
                 ("F9", "清空目前平台的遊戲列表"),
                 ("F10", "掃描 ROM"),
                 ("F11", "展開所有群組"),
