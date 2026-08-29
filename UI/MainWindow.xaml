@@ -55,7 +55,7 @@
                     <TextBox x:Name="TxtSearchKey" Width="140" Height="26" VerticalContentAlignment="Center" Padding="4,0" TextChanged="TxtSearchKey_TextChanged" KeyDown="TxtSearchKey_KeyDown" ToolTip="請輸入想搜尋的關鍵字"/>
                     <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
                 </Grid>
-                <Button x:Name="BtnSearch" IsDefault="True" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
+                <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 3. 狀態切換 -->

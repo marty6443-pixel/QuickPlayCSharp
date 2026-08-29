@@ -152,9 +152,6 @@ namespace QuickPlayCSharp.UI
         // 不依賴目前焦點落在哪個 WPF 控制項，因此 TextBox / DataGrid / ComboBox
         // 不會把功能鍵吃掉。
         private bool _functionShortcutBusy = false;
-        private System.Windows.Input.Key _lastNativeFunctionKey = System.Windows.Input.Key.None;
-        private long _lastNativeFunctionTick = 0;
-
         // ROM 掃描期間禁止切換平台
         private bool _isScanningRoms = false;
         private bool _isRestoringScanLockedPlatformSelection = false;
@@ -11719,12 +11716,8 @@ namespace QuickPlayCSharp.UI
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            const int WM_KEYDOWN = 0x0100;
-            const int WM_SYSKEYDOWN = 0x0104;
             const int WM_SYSCOMMAND = 0x0112;
             const int SC_RESTORE = 0xF120;
-            const int VK_F1 = 0x70;
-            const int VK_F12 = 0x7B;
 
             // F1～F12 不在 WndProc 處理。
             // 快捷鍵統一由 Window.PreviewKeyDown 處理，避免原生訊息層與 WPF
