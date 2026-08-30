@@ -50,6 +50,64 @@ namespace QuickPlayCSharp.UI
         // 💾【中央防撞寫入排隊隔離艙】：隔離任何多執行緒互撞的黃金神盾
         // ====================================================================
         private static readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1); // 🔒 萬能鋼鐵排隊鎖
+
+        // 💾【存檔安全防護】每次完整快取提交都取得新的世代編號。
+        // 避免較舊的背景工作在時序異常時覆蓋較新的資料。
+        private static long _cacheSaveGeneration = 0;
+
+        private static string GetRomCachePath()
+        {
+            return Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "dats",
+                "rom_cache.json");
+        }
+
+        private static bool IsValidRomCacheJson(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                    return false;
+
+                using var stream = File.OpenRead(path);
+                using var document = System.Text.Json.JsonDocument.Parse(stream);
+
+                return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void CommitRomCacheAtomically(
+            string tempPath,
+            string cachePath,
+            string backupPath)
+        {
+            // 絕對禁止空白或無法解析的 JSON 成為正式 cache。
+            if (!File.Exists(tempPath) || new FileInfo(tempPath).Length == 0)
+                throw new IOException("拒絕以空白暫存檔覆蓋 rom_cache.json。");
+
+            if (!IsValidRomCacheJson(tempPath))
+                throw new IOException("拒絕以無效 JSON 暫存檔覆蓋 rom_cache.json。");
+
+            if (File.Exists(cachePath))
+            {
+                // 先保留目前可用版本，作為最後一道復原防線。
+                File.Copy(cachePath, backupPath, true);
+                File.Replace(tempPath, cachePath, null);
+            }
+            else
+            {
+                File.Move(tempPath, cachePath);
+            }
+
+            // Replace / Move 完成後再確認一次正式檔案。
+            if (!IsValidRomCacheJson(cachePath))
+                throw new IOException("rom_cache.json 提交後驗證失敗。");
+        }
         private bool _isSavingToDisk = false; // 💾 硬碟防撞安全鎖：當正在寫入硬碟快取時，此值為 true
         // 🚦 Startup Full Save 會在背景執行，但所有後續寫入仍必須經過
         // _writeLock；因此同一時間最多只有一個寫入者。
@@ -6034,23 +6092,85 @@ namespace QuickPlayCSharp.UI
 
         private async Task<bool> WriteRomChangesAsync()
         {
+            string tempPath = _romChangesPath + ".tmp";
+            string backupPath = _romChangesPath + ".bak";
+
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_romChangesPath)!);
-                string json = await Task.Run(() => System.Text.Json.JsonSerializer.Serialize(
-                    _pendingRomChanges.Values.ToList(),
-                    new System.Text.Json.JsonSerializerOptions
+
+                // 先把 Dictionary 複製成 snapshot，背景序列化期間不再直接讀取
+                // 可能同時被 UI 修改的 _pendingRomChanges。
+                var recordsSnapshot = _pendingRomChanges.Values
+                    .Select(r => new RomChangeRecord
                     {
-                        WriteIndented = true,
-                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
-                        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-                    }));
-                string tempPath = _romChangesPath + ".tmp";
-                await File.WriteAllTextAsync(tempPath, json);
-                if (File.Exists(_romChangesPath)) File.Replace(tempPath, _romChangesPath, null); else File.Move(tempPath, _romChangesPath);
+                        Action = r.Action,
+                        Key = r.Key,
+                        Rom = r.Rom,
+                        Changes = r.Changes == null
+                            ? null
+                            : new Dictionary<string, System.Text.Json.JsonElement>(r.Changes)
+                    })
+                    .ToList();
+
+                string json = await Task.Run(() =>
+                    System.Text.Json.JsonSerializer.Serialize(
+                        recordsSnapshot,
+                        new System.Text.Json.JsonSerializerOptions
+                        {
+                            WriteIndented = true,
+                            ReferenceHandler =
+                                System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+                            DefaultIgnoreCondition =
+                                System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+                        }));
+
+                if (string.IsNullOrWhiteSpace(json))
+                    throw new IOException("rom_changes 序列化結果為空。");
+
+                await File.WriteAllTextAsync(tempPath, json, Encoding.UTF8);
+
+                if (!IsValidRomCacheJson(tempPath))
+                    throw new IOException("rom_changes 暫存檔 JSON 驗證失敗。");
+
+                // 舊版 delta 仍保留一份備份。
+                if (File.Exists(_romChangesPath))
+                    File.Copy(_romChangesPath, backupPath, true);
+
+                if (File.Exists(_romChangesPath))
+                    File.Replace(tempPath, _romChangesPath, null);
+                else
+                    File.Move(tempPath, _romChangesPath);
+
                 return true;
             }
-            catch (Exception ex) { Debug.WriteLine($"[rom_changes] 寫入失敗：{ex}"); return false; }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[rom_changes] 安全寫入失敗，保留舊檔：{ex}");
+
+                try
+                {
+                    if (!File.Exists(_romChangesPath) &&
+                        File.Exists(backupPath) &&
+                        new FileInfo(backupPath).Length > 0)
+                    {
+                        File.Copy(backupPath, _romChangesPath, true);
+                    }
+                }
+                catch (Exception restoreEx)
+                {
+                    Debug.WriteLine($"[rom_changes] 備份復原失敗：{restoreEx}");
+                }
+
+                try
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch { }
+
+                return false;
+            }
         }
 
         private async Task<bool> MergeRomChangesIntoMemoryAsync()
@@ -6245,26 +6365,48 @@ namespace QuickPlayCSharp.UI
 
         private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false)
         {
-            if (!_isDataDirty && !forceFullSave) return true; // 沒有變更時不需要寫入
+            if (!_isDataDirty && !forceFullSave)
+                return true;
 
             await _writeLock.WaitAsync();
+
+            long saveGeneration =
+                Interlocked.Increment(ref _cacheSaveGeneration);
+
             try
             {
                 _isSavingToDisk = true;
-                string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-                string cachePath = Path.Combine(datsFolder, "rom_cache.json");
-                string tempPath = cachePath + ".tmp";
 
-                // 在背景執行緒進行大型資料的序列化
+                string cachePath = GetRomCachePath();
+                string tempPath = cachePath + ".tmp";
+                string backupPath = cachePath + ".bak";
+
+                Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
+
+                // ================================================================
+                // 💾【核心防護】先建立完整、獨立的 snapshot。
+                //
+                // 原本背景 Task 會直接 foreach _allScannedRoms。
+                // 如果 UI 同時掃描 / 編輯 / 清除 / 重建群組，
+                // 背景 Serialize 就可能讀到中途狀態。
+                //
+                // 現在：
+                //     UI 資料 → snapshot → 背景 Serialize snapshot
+                // ================================================================
+                var romSnapshot = _allScannedRoms
+                    .Select(rom => CloneRomForDiskSnapshot(rom))
+                    .ToList();
+
                 string cacheJson = await Task.Run(() =>
                 {
-                    // ⭐ Parent Lookup 優化：只建立一次索引，避免每個 Child 都對
-                    // _allScannedRoms 執行 FirstOrDefault()，造成大量 O(N²) 搜尋。
-                    // Key = Platform + GroupId（大小寫不敏感），與原本查找條件完全一致。
-                    var parentLookup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var parentRom in _allScannedRoms)
+                    var parentLookup =
+                        new Dictionary<string, string>(
+                            StringComparer.OrdinalIgnoreCase);
+
+                    foreach (var parentRom in romSnapshot)
                     {
-                        if (!parentRom.IsGroupParent || string.IsNullOrEmpty(parentRom.GroupId))
+                        if (!parentRom.IsGroupParent ||
+                            string.IsNullOrEmpty(parentRom.GroupId))
                             continue;
 
                         string parentKey = string.Concat(
@@ -6273,117 +6415,219 @@ namespace QuickPlayCSharp.UI
                             parentRom.GroupId);
 
                         if (!parentLookup.ContainsKey(parentKey))
-                            parentLookup[parentKey] = parentRom.RomName ?? string.Empty;
+                        {
+                            parentLookup[parentKey] =
+                                parentRom.RomName ?? string.Empty;
+                        }
                     }
 
-                    var dataToSerialize = _allScannedRoms.Select(rom =>
+                    var dataToSerialize = romSnapshot.Select(rom =>
                     {
-                        var clone = new GameRom
-                        {
-                            RomPath = rom.RomPath,
-                            RomFileName = rom.RomFileName,
-                            MameName = rom.MameName,
-                            PublishYear = rom.PublishYear,
-                            Company = rom.Company,
-                            GameType = rom.GameType,
-                            Language = rom.Language,
-                            Series = rom.Series,
-                            Comment = rom.Comment,
-                            MaxPlayers = rom.MaxPlayers,
-                            IsFavorite = rom.IsFavorite,
-                            IsExecutable = rom.IsExecutable,
-                            Is18Plus = rom.Is18Plus,
-                            IsCompleted = rom.IsCompleted,
-                            Parameters = rom.Parameters,
-                            Platform = rom.Platform,
-                            Emulator = rom.Emulator,
-                            IsGroupParent = rom.IsGroupParent,
-                            IsGroupChild = rom.IsGroupChild,
-                            GroupId = rom.GroupId,
-                            ParentGroupName = rom.ParentGroupName,
-                            IsGroupExpanded = rom.IsGroupExpanded,
-                            IsVisibleOnList = rom.IsVisibleOnList,
-                            DisplayMargin = rom.DisplayMargin,
-                            ForceShowChildIcon = rom.ForceShowChildIcon,
-                            IsFileMissing = rom.IsFileMissing,
-                            IsSoftlist = rom.IsSoftlist,
-                            SoftlistPlatform = rom.SoftlistPlatform,
-                            IsNameExchanged = false
-                        };
+                        string finalDiskRomName =
+                            rom.RomName ?? string.Empty;
 
-                        // 🎯 決定寫入硬碟時的「最終實際 RomName」
-                        string finalDiskRomName = rom.RomName;
                         if (rom.IsNameExchanged)
                         {
-                            clone.RomName = rom.AlternativeName;
-                            clone.AlternativeName = rom.RomName;
-                            finalDiskRomName = rom.AlternativeName; // 寫入硬碟時還原成未交換前的原始名稱
-                        }
-                        else
-                        {
-                            clone.RomName = rom.RomName;
-                            clone.AlternativeName = rom.AlternativeName;
-                            finalDiskRomName = rom.RomName;
+                            string temp = rom.RomName ?? string.Empty;
+                            rom.RomName = rom.AlternativeName;
+                            rom.AlternativeName = temp;
+                            finalDiskRomName =
+                                rom.RomName ?? string.Empty;
                         }
 
-                        // 🎯【SortWeight 寫入對齊】：不再沿用舊快取中的 SortWeight，
-                        // 直接依照新的規則重建，不再沿用舊版 SortWeight 格式。
-                        if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                        rom.IsNameExchanged = false;
+
+                        if (rom.IsGroupChild &&
+                            !string.IsNullOrEmpty(rom.GroupId))
                         {
-                            string parentName = rom.ParentGroupName ?? string.Empty;
+                            string parentName =
+                                rom.ParentGroupName ?? string.Empty;
 
                             string parentKey = string.Concat(
                                 rom.Platform ?? string.Empty,
                                 "\u001F",
                                 rom.GroupId);
 
-                            if (parentLookup.TryGetValue(parentKey, out var indexedParentName))
+                            if (parentLookup.TryGetValue(
+                                parentKey,
+                                out var indexedParentName))
                             {
                                 parentName = indexedParentName;
                             }
 
-                            clone.SortWeight = BuildSortWeight(
+                            rom.SortWeight = BuildSortWeight(
                                 finalDiskRomName,
                                 rom.Platform,
                                 parentName);
                         }
                         else
                         {
-                            clone.SortWeight = BuildSortWeight(
+                            rom.SortWeight = BuildSortWeight(
                                 finalDiskRomName,
                                 rom.Platform);
                         }
 
-                        return clone;
+                        return rom;
                     }).ToList();
 
-                    var options = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
-                    return System.Text.Json.JsonSerializer.Serialize(dataToSerialize, options);
+                    return System.Text.Json.JsonSerializer.Serialize(
+                        dataToSerialize,
+                        new System.Text.Json.JsonSerializerOptions
+                        {
+                            WriteIndented = true
+                        });
                 });
 
-                await File.WriteAllTextAsync(tempPath, cacheJson);
+                // 如果未來有新的完整儲存要求在此期間產生，
+                // 舊世代不能再覆蓋較新的儲存結果。
+                if (saveGeneration !=
+                    Volatile.Read(ref _cacheSaveGeneration))
+                {
+                    Debug.WriteLine(
+                        $"[rom_cache] Save generation {saveGeneration} superseded; commit skipped.");
+                    return false;
+                }
 
-                if (File.Exists(cachePath))
-                    File.Replace(tempPath, cachePath, null);
-                else
-                    File.Move(tempPath, cachePath);
+                if (string.IsNullOrWhiteSpace(cacheJson))
+                    throw new IOException(
+                        "rom_cache 序列化結果為空。");
 
-                _isDataDirty = false; // 寫入完成，解除髒狀態
+                await File.WriteAllTextAsync(
+                    tempPath,
+                    cacheJson,
+                    Encoding.UTF8);
+
+                // ================================================================
+                // 💾【原子提交】
+                // temp 必須：
+                //     1. 非 0 bytes
+                //     2. JSON 可以 Parse
+                //     3. Root 必須是 Array
+                // 才允許取代正式 rom_cache.json。
+                // ================================================================
+                CommitRomCacheAtomically(
+                    tempPath,
+                    cachePath,
+                    backupPath);
+
+                _isDataDirty = false;
+
+                // ⭐ 只有正式 cache 已經安全提交並驗證成功，
+                // 才可以清除 delta。
                 ClearRomChangesFile();
                 RebuildRomChangeBaseline();
+
+                Debug.WriteLine(
+                    $"[rom_cache] Full save committed safely. Generation={saveGeneration}, Roms={romSnapshot.Count}");
+
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[rom_cache] 完整寫入失敗：{ex}");
+                Debug.WriteLine(
+                    $"[rom_cache] 完整寫入失敗，正式快取保持不變：{ex}");
+
+                try
+                {
+                    string cachePath = GetRomCachePath();
+                    string backupPath = cachePath + ".bak";
+
+                    if ((!File.Exists(cachePath) ||
+                         new FileInfo(cachePath).Length == 0) &&
+                        IsValidRomCacheJson(backupPath))
+                    {
+                        File.Copy(
+                            backupPath,
+                            cachePath,
+                            true);
+
+                        Debug.WriteLine(
+                            "[rom_cache] 已從 .bak 復原有效快取。");
+                    }
+                }
+                catch (Exception restoreEx)
+                {
+                    Debug.WriteLine(
+                        $"[rom_cache] .bak 復原失敗：{restoreEx}");
+                }
+
+                // 注意：這裡故意不 ClearRomChangesFile()，
+                // 讓下一次啟動仍可從 delta 恢復。
                 return false;
             }
             finally
             {
+                try
+                {
+                    string tempPath =
+                        GetRomCachePath() + ".tmp";
+
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch (Exception cleanupEx)
+                {
+                    Debug.WriteLine(
+                        $"[rom_cache] temp 清理失敗：{cleanupEx.Message}");
+                }
+
                 _isSavingToDisk = false;
                 _writeLock.Release();
             }
         }
+
+        private static GameRom CloneRomForDiskSnapshot(GameRom rom)
+        {
+            return new GameRom
+            {
+                RomPath = rom.RomPath,
+                RomFileName = rom.RomFileName,
+                RomName = rom.RomName,
+                AlternativeName = rom.AlternativeName,
+                MameName = rom.MameName,
+                PublishYear = rom.PublishYear,
+                Company = rom.Company,
+                GameType = rom.GameType,
+                Language = rom.Language,
+                Series = rom.Series,
+                Comment = rom.Comment,
+                MaxPlayers = rom.MaxPlayers,
+                IsFavorite = rom.IsFavorite,
+                IsExecutable = rom.IsExecutable,
+                Is18Plus = rom.Is18Plus,
+                IsCompleted = rom.IsCompleted,
+                Parameters = rom.Parameters,
+                Platform = rom.Platform,
+                Emulator = rom.Emulator,
+                IsGroupParent = rom.IsGroupParent,
+                IsGroupChild = rom.IsGroupChild,
+                GroupId = rom.GroupId,
+                ParentGroupName = rom.ParentGroupName,
+                IsGroupExpanded = rom.IsGroupExpanded,
+                IsVisibleOnList = rom.IsVisibleOnList,
+                DisplayMargin = rom.DisplayMargin,
+                ForceShowChildIcon = rom.ForceShowChildIcon,
+                IsFileMissing = rom.IsFileMissing,
+                IsSoftlist = rom.IsSoftlist,
+                SoftlistPlatform = rom.SoftlistPlatform,
+                IsNameExchanged = rom.IsNameExchanged,
+                SortWeight = rom.SortWeight,
+                SortGameType = rom.SortGameType,
+                SortLanguage = rom.SortLanguage,
+                SortPublishYear = rom.SortPublishYear,
+                SortCompany = rom.SortCompany,
+                SortPlatform = rom.SortPlatform,
+                SortMaxPlayers = rom.SortMaxPlayers,
+                SortRomPath = rom.SortRomPath,
+                SortIs18Plus = rom.SortIs18Plus,
+                SortEmulator = rom.SortEmulator,
+                SortParameters = rom.SortParameters,
+                SortIsCompleted = rom.SortIsCompleted,
+                SortComment = rom.SortComment,
+                SortAlternativeName = rom.SortAlternativeName
+            };
+        }
+
         private void RomDataGrid_HorizontalPreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
