@@ -9,6 +9,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>UI\icons\QuickPlayCSharp.ico</ApplicationIcon>
     <AssemblyName>GamePowerCenter</AssemblyName>
+    
+    <Version>0.9.0</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
+    <InformationalVersion>0.9.0</InformationalVersion>
+
+    <Product>GamePowerCenter</Product>
+    <Description>GamePowerCenter - 復古遊戲管理前端</Description>
   </PropertyGroup>
   <!-- 🌟【重磅加入這段防線】：強制沒收 WinForms 的全域全自動 using 污染！ -->
   <ItemGroup>

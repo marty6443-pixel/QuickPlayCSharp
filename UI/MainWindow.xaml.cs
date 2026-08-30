@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+﻿﻿using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -5677,6 +5677,28 @@ namespace QuickPlayCSharp.UI
                     _ = recoveryBeforeScan;
 
                     // 本平台正式替換；其他平台完全不動。
+                    // 一般平台自動掃描採「增量合併」：本次掃描結果必須包含掃描前
+                    // 的所有舊資料，再追加新掃描到的 ROM。這裡再做最後一道防護，
+                    // 避免任何掃描分支漏掉舊資料而造成「只剩本次掃到的檔案」。
+                    if (!advancedScanWin.IsManualMode)
+                    {
+                        var mergedPaths = new HashSet<string>(
+                            scannedPlatformRoms
+                                .Where(r => !string.IsNullOrWhiteSpace(r.RomPath))
+                                .Select(r => r.RomPath),
+                            StringComparer.OrdinalIgnoreCase);
+
+                        foreach (var oldRom in oldPlatformRoms)
+                        {
+                            if (string.IsNullOrWhiteSpace(oldRom.RomPath) ||
+                                mergedPaths.Contains(oldRom.RomPath))
+                                continue;
+
+                            scannedPlatformRoms.Add(oldRom);
+                            mergedPaths.Add(oldRom.RomPath);
+                        }
+                    }
+
                     _allScannedRoms.RemoveAll(r =>
                         string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
                     _allScannedRoms.AddRange(scannedPlatformRoms);

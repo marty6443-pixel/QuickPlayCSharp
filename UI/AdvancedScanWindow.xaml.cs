@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -266,8 +266,20 @@ namespace QuickPlayCSharp.UI
 
             // 每一種副檔名各自建立一個 Windows 檔案對話框 Filter。
             // 例如：ROM 檔案 (.nsp) (*.nsp) / ROM 檔案 (.xci) (*.xci)
+            // 每一種副檔名各自建立 Filter。
+            // 「.」是本專案約定的「無副檔名」：
+            // OpenFileDialog 無法用可靠的 wildcard 只顯示無副檔名檔案，
+            // 因此這一項使用 "*" 顯示檔案，再由 FileOk 嚴格驗證。
             var filterParts = activeExts
-                .Select(ext => $"ROM 檔案 ({ext})|*{ext}")
+                .Select(ext =>
+                {
+                    ext = ext.Trim();
+
+                    if (string.Equals(ext, ".", StringComparison.Ordinal))
+                        return "無副檔名檔案|*";
+
+                    return $"ROM 檔案 ({ext})|*{ext}";
+                })
                 .ToList();
 
             var dialog = new System.Windows.Forms.OpenFileDialog
@@ -278,6 +290,36 @@ namespace QuickPlayCSharp.UI
                 CheckPathExists = true,
                 RestoreDirectory = true,
                 Filter = string.Join("|", filterParts)
+            };
+
+            // 「無副檔名」不能單靠 Windows Filter 判斷。
+            // 使用者選取檔案後，再依目前 FilterIndex 做最後驗證。
+            dialog.FileOk += (s, e) =>
+            {
+                int filterIndex = dialog.FilterIndex - 1;
+
+                if (filterIndex < 0 || filterIndex >= activeExts.Count)
+                    return;
+
+                string selectedExt = activeExts[filterIndex].Trim();
+
+                if (!string.Equals(selectedExt, ".", StringComparison.Ordinal))
+                    return;
+
+                foreach (string file in dialog.FileNames)
+                {
+                    if (!string.IsNullOrEmpty(Path.GetExtension(file)))
+                    {
+                        MessageBox.Show(
+                            "目前選擇的是「無副檔名」格式，請只選擇沒有副檔名的檔案。",
+                            "檔案格式不符",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+
+                        e.Cancel = true;
+                        return;
+                    }
+                }
             };
 
             string targetDirectory = TxtScanPathManual.Text?.Trim() ?? string.Empty;
