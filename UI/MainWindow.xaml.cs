@@ -11525,6 +11525,28 @@ namespace QuickPlayCSharp.UI
         // 🌟【新增】用來緩衝重新整理的計時器
         private System.Windows.Threading.DispatcherTimer? _refreshDebounceTimer;
 
+        private async Task RestoreSelectionAfterNameRefreshAsync(SelectionState state)
+        {
+            if (string.IsNullOrEmpty(state.RomPath) &&
+                string.IsNullOrEmpty(state.MameName))
+                return;
+
+            await Task.Delay(160);
+
+            if (RomDataGrid == null || RomDataGrid.Items.Count == 0)
+                return;
+
+            RestoreSelection(state);
+
+            if (RomDataGrid.SelectedItem is GameRom restoredRom)
+            {
+                RomDataGrid.UpdateLayout();
+                RomDataGrid.ScrollIntoView(restoredRom);
+                _selectedGame = restoredRom;
+                UpdateRightPanelPreview();
+            }
+        }
+
         private void RefreshListKeepSearchMode()
         {
             if (RomDataGrid == null) return;
@@ -15376,6 +15398,16 @@ namespace QuickPlayCSharp.UI
             // 5. 取得真正的原始遊戲名稱
             // =========================================================
 
+            // 🎯 AI 譯名可能造成排序改變，所以記住「遊戲本身」，
+            // 而不是記住目前第幾列。
+            SelectionState selectionBeforeAI =
+                new SelectionState
+                {
+                    RomPath = selectedRom.RomPath,
+                    MameName = selectedRom.MameName,
+                    Platform = selectedRom.Platform
+                };
+
             string originalName =
                 selectedRom.IsNameExchanged
                     ? selectedRom.AlternativeName
@@ -15535,6 +15567,11 @@ namespace QuickPlayCSharp.UI
             // =========================================================
 
             RefreshListKeepSearchMode();
+
+            // ⭐ 名稱變更後可能已重新排序；等畫面刷新完成，
+            // 再找回原本同一款遊戲並 ScrollIntoView。
+            await RestoreSelectionAfterNameRefreshAsync(selectionBeforeAI);
+
 
 
             // =========================================================
@@ -15783,6 +15820,11 @@ namespace QuickPlayCSharp.UI
         private async void MenuSearchAliasBatch_Click(object sender, RoutedEventArgs e)
         {
             var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+
+            // 🎯 批次開始前記住目前選中的遊戲。
+            SelectionState batchSelectionBeforeAI =
+                CaptureCurrentSelection();
+
             if (selectedItems.Count == 0) return;
 
             string targetNameLang = _cachedGameAISettings?.TargetLanguage ?? "English";
@@ -15892,6 +15934,7 @@ namespace QuickPlayCSharp.UI
                 // 批次完成後寫入硬碟快取並刷新畫面
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
+                await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
 
                 MessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -15900,6 +15943,7 @@ namespace QuickPlayCSharp.UI
                 // 確保中斷時也把已完成的部分存檔
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
+                await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
 
                 MessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
             }
