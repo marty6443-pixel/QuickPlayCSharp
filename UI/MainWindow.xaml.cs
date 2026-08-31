@@ -7588,6 +7588,59 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // =========================================================
+            // ⭐ 卡片模式分頁快捷鍵
+            // Home      → 第一頁
+            // End       → 最後一頁
+            // Page Up   → 上一頁
+            // Page Down → 下一頁
+            //
+            // 只在卡片模式作用；傳統列表模式的 Home / End 保持原邏輯。
+            // =========================================================
+            if (_isModernCardView &&
+                e.OriginalSource is not System.Windows.Controls.TextBox &&
+                e.OriginalSource is not System.Windows.Controls.ComboBox)
+            {
+                int targetPage = _currentPage;
+                bool handledPageKey = false;
+
+                switch (actualKey)
+                {
+                    case System.Windows.Input.Key.Home:
+                        targetPage = 1;
+                        handledPageKey = true;
+                        break;
+
+                    case System.Windows.Input.Key.End:
+                        targetPage = _totalPages;
+                        handledPageKey = true;
+                        break;
+
+                    case System.Windows.Input.Key.PageUp:
+                        targetPage = Math.Max(1, _currentPage - 1);
+                        handledPageKey = true;
+                        break;
+
+                    case System.Windows.Input.Key.PageDown:
+                        targetPage = Math.Min(_totalPages, _currentPage + 1);
+                        handledPageKey = true;
+                        break;
+                }
+
+                if (handledPageKey)
+                {
+                    e.Handled = true;
+
+                    if (targetPage != _currentPage)
+                    {
+                        _currentPage = targetPage;
+                        await LoadPagedGamesAsync(_allFilteredGames);
+                    }
+
+                    return;
+                }
+            }
+
             if (actualKey != System.Windows.Input.Key.Enter)
                 return;
 
