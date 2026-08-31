@@ -4053,6 +4053,50 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.ItemsSource = null;
                 RomDataGrid.ItemsSource = view;
 
+                // =========================================================
+                // ⭐ F5 / 啟動時避免「第一筆 → 上次遊戲」的閃爍
+                //
+                // DataGrid 在 ItemsSource 第一次指定後，WPF 可能會先把
+                // CurrentItem / 第一筆當成暫時選取狀態。
+                //
+                // 如果目前正處於 F5 / 啟動還原，而且已經知道上次遊戲，
+                // 必須在同一個 UI 呼叫堆疊中立即指定真正的目標，
+                // 不能等 Dispatcher 或 150ms timer 才還原。
+                //
+                // 這樣畫面第一次 Render 時就會直接是「上次的遊戲」。
+                // =========================================================
+                if (_isRestoringState &&
+                    !string.IsNullOrWhiteSpace(_focusedRomPath))
+                {
+                    var startupTarget =
+                        filteredScope.FirstOrDefault(r =>
+                            !string.IsNullOrWhiteSpace(r.RomPath) &&
+                            string.Equals(
+                                r.RomPath,
+                                _focusedRomPath,
+                                StringComparison.OrdinalIgnoreCase));
+
+                    if (startupTarget != null)
+                    {
+                        _selectedGame = startupTarget;
+                        RomDataGrid.SelectedItem = startupTarget;
+                        RomDataGrid.SelectedIndex =
+                            RomDataGrid.Items.IndexOf(startupTarget);
+                    }
+                    else
+                    {
+                        // 還原目標尚未出現在目前範圍時，維持真正的無選取狀態。
+                        RomDataGrid.SelectedItem = null;
+                        RomDataGrid.SelectedIndex = -1;
+                    }
+                }
+                else if (!preserveSelection)
+                {
+                    // 一般切換平台 / 一般刷新：預設完全不選遊戲。
+                    RomDataGrid.SelectedItem = null;
+                    RomDataGrid.SelectedIndex = -1;
+                }
+
                 UpdateCardImageTypesDropdown(filteredScope);
             }
 
@@ -10695,46 +10739,38 @@ namespace QuickPlayCSharp.UI
 
             if (transferFocus && RomDataGrid.Items.Count > 0)
             {
+                // ⚠️ 不要因為需要把 DataGrid Focus 起來，就先選第一筆。
+                // F5 / 啟動時會另外由 RestoreSelection() 還原上次的遊戲。
+                // 這裡只負責讓 DataGrid 取得 Focus，不建立「第一筆遊戲」的假選取。
                 var firstItem = RomDataGrid.Items[0];
-                RomDataGrid.SelectedItem = firstItem;
 
-                Dispatcher.BeginInvoke(new Action(async () =>
+                Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    RomDataGrid.ScrollIntoView(firstItem);
                     RomDataGrid.Focus();
 
                     if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(firstItem) is System.Windows.Controls.DataGridRow row)
                     {
                         row.Focus();
                     }
-
-                    await FocusAndScrollToRom(((GameRom)firstItem).RomPath);
                 }), System.Windows.Threading.DispatcherPriority.Loaded);
             }
-            else if (RomDataGrid.Items.Count > 0)
+            else
             {
-                RomDataGrid.SelectedItem = RomDataGrid.Items[0];
+                // 預設狀態：完全不選遊戲。
+                // 若有之前選中的遊戲，呼叫端的 RestoreSelection()
+                // 會在此之後直接恢復該遊戲。
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
             }
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
 
+            // 預設不選任何遊戲。
+            // ⚠️ 不可在 transferFocus 時再呼叫 FocusAndScrollToRom(firstItem)：
+            // FocusAndScrollToRom() 會設定 SelectedItem，會造成 F5 / 啟動時
+            // 先閃到第一筆，之後才跳回 last_selected_rom。
             RomDataGrid.SelectedItem = null;
-
-            if (RomDataGrid.Items.Count > 0)
-            {
-                var firstItem = RomDataGrid.Items[0] as GameRom;
-
-                if (firstItem != null && !string.IsNullOrEmpty(firstItem.RomPath))
-                {
-                    if (transferFocus)
-                    {
-                        Dispatcher.BeginInvoke(new Action(async () =>
-                        {
-                            await FocusAndScrollToRom(firstItem.RomPath);
-                        }), System.Windows.Threading.DispatcherPriority.Loaded);
-                    }
-                }
-            }
+            RomDataGrid.SelectedIndex = -1;
         }
         private List<GameRom> GetBaseScopeRoms()
         {
