@@ -177,6 +177,12 @@ namespace QuickPlayCSharp.UI
         }
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
+
+        // ⭐ AI 搜尋畫面追蹤世代。
+        // 每次新的單筆 AI 搜尋都會取得新世代；舊的非同步結果不能再把
+        // DataGrid 選取/捲動覆蓋成較早的遊戲。
+        private long _aiTrackingGeneration = 0;
+
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
         private System.Windows.Threading.DispatcherTimer? _previewDebounceTimer;
         private GameRom? _pendingPreviewRom = null;
@@ -6025,7 +6031,6 @@ namespace QuickPlayCSharp.UI
                 rom.IsGroupChild,
                 rom.GroupId ?? string.Empty,
                 rom.ParentGroupName ?? string.Empty,
-                rom.ForceShowChildIcon,
                 rom.IsFileMissing,
                 rom.IsSoftlist,
                 rom.SoftlistPlatform ?? string.Empty);
@@ -6061,7 +6066,6 @@ namespace QuickPlayCSharp.UI
             nameof(GameRom.IsGroupChild),
             nameof(GameRom.GroupId),
             nameof(GameRom.ParentGroupName),
-            nameof(GameRom.ForceShowChildIcon),
             nameof(GameRom.IsFileMissing),
             nameof(GameRom.IsSoftlist),
             nameof(GameRom.SoftlistPlatform),
@@ -11741,25 +11745,97 @@ namespace QuickPlayCSharp.UI
         // 🌟【新增】用來緩衝重新整理的計時器
         private System.Windows.Threading.DispatcherTimer? _refreshDebounceTimer;
 
-        private async Task RestoreSelectionAfterNameRefreshAsync(SelectionState state)
+        private async Task RestoreSelectionAfterNameRefreshAsync(
+            SelectionState state,
+            long? aiGeneration = null)
         {
             if (string.IsNullOrEmpty(state.RomPath) &&
                 string.IsNullOrEmpty(state.MameName))
                 return;
 
-            await Task.Delay(160);
+            // RefreshListKeepSearchMode() 有 80ms debounce，而且大型清單重新
+            // 建立 DataGrid ItemsSource 所需時間可能遠超過 160ms。
+            // 不再固定只等一次 160ms，而是等「真正的目標遊戲出現在目前
+            // ItemsSource」後再定位；最多等待 3 秒。
+            const int pollIntervalMs = 50;
+            const int maxWaitMs = 3000;
+            int waitedMs = 0;
 
-            if (RomDataGrid == null || RomDataGrid.Items.Count == 0)
+            while (waitedMs < maxWaitMs)
+            {
+                // 若這是 AI 搜尋，新的 AI 搜尋已經開始，就放棄舊追蹤，
+                // 避免舊結果把最新遊戲的位置覆蓋掉。
+                if (aiGeneration.HasValue &&
+                    aiGeneration.Value != System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
+                    return;
+
+                if (RomDataGrid != null && RomDataGrid.Items.Count > 0)
+                {
+                    bool targetExists = RomDataGrid.Items
+                        .Cast<object>()
+                        .OfType<GameRom>()
+                        .Any(r =>
+                            (!string.IsNullOrWhiteSpace(state.RomPath) &&
+                             string.Equals(r.RomPath, state.RomPath, StringComparison.OrdinalIgnoreCase)) ||
+                            (string.IsNullOrWhiteSpace(state.RomPath) &&
+                             !string.IsNullOrWhiteSpace(state.MameName) &&
+                             string.Equals(r.MameName, state.MameName, StringComparison.OrdinalIgnoreCase)));
+
+                    if (targetExists)
+                    {
+                        RestoreSelection(state);
+
+                        if (RomDataGrid.SelectedItem is GameRom restoredRom)
+                        {
+                            RomDataGrid.UpdateLayout();
+                            RomDataGrid.ScrollIntoView(restoredRom);
+                            _selectedGame = restoredRom;
+                            UpdateRightPanelPreview();
+
+                            // 再補一個 Loaded/Input cycle，處理大量資料時
+                            // Row 尚未完全生成的情況。
+                            await Dispatcher.InvokeAsync(
+                                () =>
+                                {
+                                    if (aiGeneration.HasValue &&
+                                        aiGeneration.Value != System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
+                                        return;
+
+                                    if (RomDataGrid.Items.Contains(restoredRom))
+                                    {
+                                        RomDataGrid.SelectedItem = restoredRom;
+                                        RomDataGrid.ScrollIntoView(restoredRom);
+                                        _selectedGame = restoredRom;
+                                        UpdateRightPanelPreview();
+                                    }
+                                },
+                                DispatcherPriority.Input);
+
+                            return;
+                        }
+                    }
+                }
+
+                await Task.Delay(pollIntervalMs);
+                waitedMs += pollIntervalMs;
+            }
+
+            // 超時後最後再嘗試一次，但仍受 AI 世代保護。
+            if (aiGeneration.HasValue &&
+                aiGeneration.Value != System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
                 return;
 
-            RestoreSelection(state);
-
-            if (RomDataGrid.SelectedItem is GameRom restoredRom)
+            if (RomDataGrid != null && RomDataGrid.Items.Count > 0)
             {
-                RomDataGrid.UpdateLayout();
-                RomDataGrid.ScrollIntoView(restoredRom);
-                _selectedGame = restoredRom;
-                UpdateRightPanelPreview();
+                RestoreSelection(state);
+
+                if (RomDataGrid.SelectedItem is GameRom restoredRom)
+                {
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.ScrollIntoView(restoredRom);
+                    _selectedGame = restoredRom;
+                    UpdateRightPanelPreview();
+                }
             }
         }
 
@@ -15659,8 +15735,20 @@ namespace QuickPlayCSharp.UI
             // 8. 呼叫 AI
             // =========================================================
 
+            // ⭐ 本次單筆 AI 搜尋的追蹤世代。
+            // 如果使用者在 API 尚未完成前又開始另一筆搜尋，舊結果只准
+            // 顯示在狀態列，不准再修改/定位畫面。
+            long aiTrackingGeneration =
+                System.Threading.Interlocked.Increment(ref _aiTrackingGeneration);
+
             string aiResultName =
                 await CallAIServiceAsync(prompt);
+
+            if (aiTrackingGeneration !=
+                System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
+            {
+                return;
+            }
 
 
             // =========================================================
@@ -15786,7 +15874,7 @@ namespace QuickPlayCSharp.UI
 
             // ⭐ 名稱變更後可能已重新排序；等畫面刷新完成，
             // 再找回原本同一款遊戲並 ScrollIntoView。
-            await RestoreSelectionAfterNameRefreshAsync(selectionBeforeAI);
+            await RestoreSelectionAfterNameRefreshAsync(selectionBeforeAI, aiTrackingGeneration);
 
 
 
