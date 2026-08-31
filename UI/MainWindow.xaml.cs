@@ -5991,9 +5991,19 @@ namespace QuickPlayCSharp.UI
             // RomChangeRecord 的完整 Rom 儲存格式。
             // ================================================================
 
+            // 名稱互換只是 UI 顯示狀態；Fingerprint 一律使用「實際語意」的
+            // RomName / AlternativeName，避免開啟「遊戲名稱與譯名互換」後，
+            // 編輯畫面上的譯名被誤認成 RomName 的資料修改。
+            string semanticRomName = rom.IsNameExchanged
+                ? (rom.AlternativeName ?? string.Empty)
+                : (rom.RomName ?? string.Empty);
+            string semanticAlternativeName = rom.IsNameExchanged
+                ? (rom.RomName ?? string.Empty)
+                : (rom.AlternativeName ?? string.Empty);
+
             string value = string.Join("\u001F",
-                rom.RomName ?? string.Empty,
-                rom.AlternativeName ?? string.Empty,
+                semanticRomName,
+                semanticAlternativeName,
                 rom.RomPath ?? string.Empty,
                 rom.RomFileName ?? string.Empty,
                 rom.MameName ?? string.Empty,
@@ -6018,8 +6028,7 @@ namespace QuickPlayCSharp.UI
                 rom.ForceShowChildIcon,
                 rom.IsFileMissing,
                 rom.IsSoftlist,
-                rom.SoftlistPlatform ?? string.Empty,
-                rom.IsNameExchanged);
+                rom.SoftlistPlatform ?? string.Empty);
 
             return Convert.ToHexString(
                 SHA256.HashData(Encoding.UTF8.GetBytes(value)));
@@ -6093,17 +6102,111 @@ namespace QuickPlayCSharp.UI
             var changes =
                 new Dictionary<string, System.Text.Json.JsonElement>(StringComparer.OrdinalIgnoreCase);
 
+            // ================================================================
+            // ⭐ 名稱互換模式的 Delta 必須以「語意欄位」比較
+            //
+            // UI 開啟「遊戲名稱與譯名互換」時：
+            //     記憶體 RomName         = 譯名（顯示中的遊戲名稱）
+            //     記憶體 AlternativeName  = 原始遊戲名稱
+            //
+            // 使用者編輯「遊戲名稱」其實是在修改 AlternativeName。
+            // 如果直接用目前記憶體屬性比較，就會把它寫成 RomName 變更。
+            // F5 Merge 後便可能再次套用名稱交換，造成兩邊名稱錯亂。
+            //
+            // 因此這裡先把 current / baseline 都還原成固定語意：
+            //     RomName        = 原始遊戲名稱
+            //     AlternativeName = 譯名/別名
+            // 再產生 Delta。
+            // IsNameExchanged 是 UI 狀態，不寫入 rom_changes.json。
+            // ================================================================
+
+            string currentRomName = rom.IsNameExchanged
+                ? (rom.AlternativeName ?? string.Empty)
+                : (rom.RomName ?? string.Empty);
+            string currentAlternativeName = rom.IsNameExchanged
+                ? (rom.RomName ?? string.Empty)
+                : (rom.AlternativeName ?? string.Empty);
+
             foreach (string propertyName in RomChangeTrackedProperties)
             {
+                if (string.Equals(propertyName, nameof(GameRom.IsNameExchanged),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    // 名稱互換只由 GameNameSettings 決定，不保存到 Delta。
+                    continue;
+                }
+
                 var property = typeof(GameRom).GetProperty(propertyName);
                 if (property == null || !property.CanRead)
                     continue;
 
-                string currentJson =
-                    SerializeTrackedPropertyValue(property.GetValue(rom));
+                string currentJson;
+                if (string.Equals(propertyName, nameof(GameRom.RomName),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    currentJson = SerializeTrackedPropertyValue(currentRomName);
+                }
+                else if (string.Equals(propertyName, nameof(GameRom.AlternativeName),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    currentJson = SerializeTrackedPropertyValue(currentAlternativeName);
+                }
+                else
+                {
+                    currentJson = SerializeTrackedPropertyValue(property.GetValue(rom));
+                }
 
-                if (!baseline.TryGetValue(propertyName, out string? baselineJson) ||
-                    !string.Equals(currentJson, baselineJson, StringComparison.Ordinal))
+                string baselineJson;
+                if (string.Equals(propertyName, nameof(GameRom.RomName),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    string baselineRomName = baseline.TryGetValue(
+                        nameof(GameRom.RomName), out var rawRomName)
+                        ? DeserializeTrackedString(rawRomName)
+                        : string.Empty;
+                    string baselineAlternativeName = baseline.TryGetValue(
+                        nameof(GameRom.AlternativeName), out var rawAlternativeName)
+                        ? DeserializeTrackedString(rawAlternativeName)
+                        : string.Empty;
+                    bool baselineExchanged = baseline.TryGetValue(
+                        nameof(GameRom.IsNameExchanged), out var rawExchanged) &&
+                        DeserializeTrackedBool(rawExchanged);
+
+                    string semanticBaselineRomName = baselineExchanged
+                        ? baselineAlternativeName
+                        : baselineRomName;
+                    baselineJson = SerializeTrackedPropertyValue(semanticBaselineRomName);
+                }
+                else if (string.Equals(propertyName, nameof(GameRom.AlternativeName),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    string baselineRomName = baseline.TryGetValue(
+                        nameof(GameRom.RomName), out var rawRomName)
+                        ? DeserializeTrackedString(rawRomName)
+                        : string.Empty;
+                    string baselineAlternativeName = baseline.TryGetValue(
+                        nameof(GameRom.AlternativeName), out var rawAlternativeName)
+                        ? DeserializeTrackedString(rawAlternativeName)
+                        : string.Empty;
+                    bool baselineExchanged = baseline.TryGetValue(
+                        nameof(GameRom.IsNameExchanged), out var rawExchanged) &&
+                        DeserializeTrackedBool(rawExchanged);
+
+                    string semanticBaselineAlternativeName = baselineExchanged
+                        ? baselineRomName
+                        : baselineAlternativeName;
+                    baselineJson = SerializeTrackedPropertyValue(semanticBaselineAlternativeName);
+                }
+                else if (!baseline.TryGetValue(propertyName, out string? storedBaselineJson))
+                {
+                    baselineJson = string.Empty;
+                }
+                else
+                {
+                    baselineJson = storedBaselineJson;
+                }
+
+                if (!string.Equals(currentJson, baselineJson, StringComparison.Ordinal))
                 {
                     using var doc = System.Text.Json.JsonDocument.Parse(currentJson);
                     changes[propertyName] = doc.RootElement.Clone();
@@ -6111,6 +6214,30 @@ namespace QuickPlayCSharp.UI
             }
 
             return changes;
+        }
+
+        private static string DeserializeTrackedString(string json)
+        {
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<string>(json) ?? string.Empty;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private static bool DeserializeTrackedBool(string json)
+        {
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<bool>(json);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private void RebuildRomChangeBaseline()

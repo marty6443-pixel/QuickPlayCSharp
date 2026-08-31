@@ -5,7 +5,7 @@ namespace QuickPlayCSharp.UI
     public partial class AboutWindow : Window
     {
         // 🎯 統一定義版本號（未來只要在這裏修改版號即可）
-        public static readonly string AppVersion = "0.9.0"; // 或者用 "1.0.1" 等
+        public static readonly string AppVersion = "0.9.5"; // 或者用 "1.0.1" 等
 
         public AboutWindow()
         {
