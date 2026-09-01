@@ -1,4 +1,4 @@
-﻿﻿using Microsoft.VisualBasic;
+﻿using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -218,6 +218,10 @@ namespace QuickPlayCSharp.UI
         private bool _functionShortcutBusy = false;
         // ROM 掃描期間禁止切換平台
         private bool _isScanningRoms = false;
+        // 掃描重建平台期間 _allScannedRoms 可能暫時不完整，
+        // 此期間禁止產生 rom_changes Delta，避免誤判大量 Delete。
+        private bool _isRomScanningForDeltaProtection = false;
+
         private bool _isRestoringScanLockedPlatformSelection = false;
         private string _scanLockedPlatformTag = string.Empty;
         private bool _isUpdatingRightPanelPreview = false;
@@ -4996,6 +5000,7 @@ namespace QuickPlayCSharp.UI
 
             // 從這裡開始是真正的 ROM 掃描流程。
             _isScanningRoms = true;
+            _isRomScanningForDeltaProtection = true;
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
@@ -5867,6 +5872,7 @@ namespace QuickPlayCSharp.UI
 
                 // 掃描完成、失敗或例外後解除平台切換鎖。
                 _isScanningRoms = false;
+                _isRomScanningForDeltaProtection = false;
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
 
@@ -6490,6 +6496,9 @@ namespace QuickPlayCSharp.UI
             _isDataDirty = true;
             if (fullSave) return await FlushRomCacheToDiskRealAsync(true);
             if (!_romChangeBaselineReady || _isMergingRomChanges) return true;
+            // 掃描中 _allScannedRoms 可能暫時不完整，禁止 Delta 計算。
+            if (_isRomScanningForDeltaProtection && !fullSave)
+                return true;
             await _writeLock.WaitAsync();
             try
             {
