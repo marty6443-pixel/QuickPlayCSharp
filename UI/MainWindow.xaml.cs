@@ -8273,21 +8273,47 @@ namespace QuickPlayCSharp.UI
                 // ⭐ RAM Rollback
                 //
                 // 這裡不讀檔、不寫檔、不 Serialize、不 Deserialize。
-                // 直接把編輯開始前的 Snapshot 複製回目前的 GameRom。
+                //
+                // ⚠️ 重要：不能用 Task.Run() 還原 GameRom。
+                // GameRom 是 DataGrid 的 Binding 來源，在背景執行緒修改
+                // 會觸發 PropertyChanged / CollectionView / DataGrid
+                // 的跨執行緒問題，可能造成 UI 整個卡住。
+                //
+                // 所以改成 UI 執行緒分批還原，每批完成後讓 Dispatcher
+                // 讓出控制權，避免 4~5 萬筆資料一次把 UI 鎖死。
                 // ============================================================
-                await Task.Run(() =>
-                {
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
-                            continue;
 
-                        if (_editBackupRoms.TryGetValue(rom.RomPath, out var backup))
+                // 先取消目前正在編輯的 Cell / Row，避免 TextBox Binding
+                // 在還原 GameRom 時又把尚未 Commit 的值寫回去。
+                RomDataGrid.CancelEdit(
+                    DataGridEditingUnit.Cell);
+
+                RomDataGrid.CancelEdit(
+                    DataGridEditingUnit.Row);
+
+                const int rollbackBatchSize = 300;
+                int rollbackCount = 0;
+
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
+                        continue;
+
+                    if (_editBackupRoms.TryGetValue(rom.RomPath, out var backup))
+                    {
+                        RestoreGameRomFromEditBackup(rom, backup);
+                        rollbackCount++;
+
+                        if (rollbackCount % rollbackBatchSize == 0)
                         {
-                            RestoreGameRomFromEditBackup(rom, backup);
+                            TxtStatus.Text =
+                                $"🔄 正在還原編輯前資料... {rollbackCount:N0} / {_editBackupRoms.Count:N0}";
+
+                            await Dispatcher.Yield(
+                                System.Windows.Threading.DispatcherPriority.Background);
                         }
                     }
-                });
+                }
 
                 // 編輯模式中不應該留下任何待 Commit 的 Delta。
                 _pendingRomChanges.Clear();
