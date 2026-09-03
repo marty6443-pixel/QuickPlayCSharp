@@ -496,6 +496,7 @@ namespace QuickPlayCSharp.UI
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+            RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
@@ -557,6 +558,7 @@ namespace QuickPlayCSharp.UI
             // 將事件註冊與初始化搬過來，確保重啟時也能正常運作
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+            RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
@@ -4813,71 +4815,118 @@ namespace QuickPlayCSharp.UI
 
             SyncCardSortControls();
         }
+        // ================================================================
+        // ⭐ 傳統模式：鍵盤方向鍵 / Enter 與 DataGrid「錨點」同步
+        //
+        // WPF DataGrid 在 Cell 編輯模式中，Enter 可能會把 CurrentCell
+        // 移到下一格，但 SelectedItem 不一定同步更新；如果下一次再按
+        // ↑ / ↓ / ← / →，畫面上的編輯游標與程式的「目前選取遊戲」就會
+        // 分離，後續輸入資料可能寫回上一列。
+        //
+        // 這裡統一以 CurrentCell.Item 作為編輯模式下的真正鍵盤錨點，
+        // 並在方向鍵移動時同步：
+        //   CurrentCell / CurrentColumn
+        //   SelectedItem / SelectedIndex
+        //   _selectedGame
+        //
+        // 非編輯模式則維持原本的上下移動行為。
+        // ================================================================
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
-            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0) return;
+            if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
+                return;
 
-            // 🎯【新增】優化鍵盤上下鍵的流暢度與強制視圖跟隨
-            if (e.Key == System.Windows.Input.Key.Up || e.Key == System.Windows.Input.Key.Down)
+            bool isArrowKey =
+                e.Key == System.Windows.Input.Key.Up ||
+                e.Key == System.Windows.Input.Key.Down ||
+                e.Key == System.Windows.Input.Key.Left ||
+                e.Key == System.Windows.Input.Key.Right;
+
+            // ------------------------------------------------------------
+            // 編輯模式：方向鍵直接以 DataGrid 的 CurrentCell 做導航。
+            // 不讓 TextBox 把方向鍵只當成游標移動，造成 SelectedItem 落後。
+            // ------------------------------------------------------------
+            if (_isEditingMode && isArrowKey)
             {
-                if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+                NavigateEditingCellWithArrowKey(e.Key);
+                e.Handled = true;
+                return;
+            }
+
+            // ------------------------------------------------------------
+            // 編輯模式：Enter 由 WPF DataGrid 完成原生「下一格」移動，
+            // 我們在事件完成後只同步「錨點」，不攔截 Enter。
+            // ------------------------------------------------------------
+            if (_isEditingMode && e.Key == System.Windows.Input.Key.Enter)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() => SyncSelectionToCurrentCell()),
+                    System.Windows.Threading.DispatcherPriority.Input);
+                return;
+            }
+
+            // ------------------------------------------------------------
+            // 非編輯模式：維持原本的上下鍵快速換列。
+            // ------------------------------------------------------------
+            if (e.Key == System.Windows.Input.Key.Up ||
+                e.Key == System.Windows.Input.Key.Down)
+            {
+                if (e.OriginalSource is System.Windows.Controls.TextBox)
+                    return;
 
                 int currentIndex = RomDataGrid.SelectedIndex;
                 int maxIndex = RomDataGrid.Items.Count - 1;
 
-                if (maxIndex < 0) return;
+                if (maxIndex < 0)
+                    return;
 
                 int targetIndex = currentIndex;
+
                 if (e.Key == System.Windows.Input.Key.Up && currentIndex > 0)
-                {
                     targetIndex = currentIndex - 1;
-                }
                 else if (e.Key == System.Windows.Input.Key.Down && currentIndex < maxIndex)
-                {
                     targetIndex = currentIndex + 1;
-                }
 
                 if (targetIndex != currentIndex)
                 {
                     RomDataGrid.SelectedIndex = targetIndex;
                     var targetItem = RomDataGrid.Items[targetIndex];
 
-                    // 確保選中的項目立刻滾動到可視範圍內，且使用非同步確保 UI 執行緒不卡頓
-                    RomDataGrid.ScrollIntoView(targetItem);
+                    RomDataGrid.CurrentCell =
+                        new System.Windows.Controls.DataGridCellInfo(
+                            targetItem,
+                            RomDataGrid.CurrentColumn);
 
-                    e.Handled = true; // 攔截預設事件，由我們精準控制索引與滾動，消除遲滯感
+                    RomDataGrid.ScrollIntoView(targetItem);
+                    e.Handled = true;
                 }
+
                 return;
             }
+
             if (e.Key == System.Windows.Input.Key.Delete)
             {
                 if (e.OriginalSource is System.Windows.Controls.TextBox)
                     return;
 
                 e.Handled = true;
-
                 DeleteSelectedGames();
+                return;
             }
+
             if (e.Key == System.Windows.Input.Key.Enter)
             {
-                if (_isEditingMode)
-                    return;
-
                 if (e.OriginalSource is System.Windows.Controls.TextBox)
                     return;
 
                 var selectedRom = GetCurrentSelectedGame();
 
-                // 沒有真正選取遊戲時，Enter 不做任何事。
-                // 同時攔截 WPF 預設按鈕行為。
                 if (selectedRom == null)
                 {
                     e.Handled = true;
                     return;
                 }
 
-                // 若畫面選取存在但 SelectedItem 尚未同步，
-                // 先補回 DataGrid 選取狀態。
                 if (!ReferenceEquals(RomDataGrid.SelectedItem, selectedRom))
                 {
                     RomDataGrid.SelectedItem = selectedRom;
@@ -4886,7 +4935,9 @@ namespace QuickPlayCSharp.UI
 
                 e.Handled = true;
                 LaunchGameWithDefaultEmulator(selectedRom);
+                return;
             }
+
             if (e.Key == System.Windows.Input.Key.Home)
             {
                 if (RomDataGrid.Items.Count > 0)
@@ -4894,16 +4945,15 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.SelectedIndex = 0;
                     RomDataGrid.ScrollIntoView(RomDataGrid.Items[0]);
 
-                    // 讓焦點轉移到該行，並強制選取
-                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(0) is System.Windows.Controls.DataGridRow row)
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(0)
+                        is System.Windows.Controls.DataGridRow row)
                     {
                         row.Focus();
                     }
-                    e.Handled = true; // 阻止預設行為
+
+                    e.Handled = true;
                 }
             }
-
-            // 🌟 新增：處理 End 鍵 (跳至最下方)
             else if (e.Key == System.Windows.Input.Key.End)
             {
                 if (RomDataGrid.Items.Count > 0)
@@ -4912,14 +4962,155 @@ namespace QuickPlayCSharp.UI
                     RomDataGrid.SelectedIndex = lastIndex;
                     RomDataGrid.ScrollIntoView(RomDataGrid.Items[lastIndex]);
 
-                    // 讓焦點轉移到該行
-                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(lastIndex) is System.Windows.Controls.DataGridRow row)
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(lastIndex)
+                        is System.Windows.Controls.DataGridRow row)
                     {
                         row.Focus();
                     }
-                    e.Handled = true; // 阻止預設行為
+
+                    e.Handled = true;
                 }
             }
+        }
+
+        // ================================================================
+        // ⭐ 編輯模式方向鍵導航
+        // ================================================================
+        private void NavigateEditingCellWithArrowKey(System.Windows.Input.Key key)
+        {
+            if (RomDataGrid.Items.Count == 0)
+                return;
+
+            // 優先使用 CurrentCell.Item，因為 Enter 後它才是 WPF 真正的
+            // 鍵盤焦點所在列；SelectedItem 可能仍停在上一列。
+            GameRom? currentRom =
+                RomDataGrid.CurrentCell.Item as GameRom
+                ?? RomDataGrid.SelectedItem as GameRom;
+
+            if (currentRom == null)
+                return;
+
+            int currentRowIndex = RomDataGrid.Items.IndexOf(currentRom);
+            if (currentRowIndex < 0)
+                currentRowIndex = RomDataGrid.SelectedIndex;
+
+            if (currentRowIndex < 0)
+                return;
+
+            int targetRowIndex = currentRowIndex;
+            int targetColumnIndex =
+                RomDataGrid.CurrentColumn != null
+                    ? RomDataGrid.Columns.IndexOf(RomDataGrid.CurrentColumn)
+                    : 0;
+
+            if (targetColumnIndex < 0)
+                targetColumnIndex = 0;
+
+            if (key == System.Windows.Input.Key.Up)
+            {
+                targetRowIndex = Math.Max(0, currentRowIndex - 1);
+            }
+            else if (key == System.Windows.Input.Key.Down)
+            {
+                targetRowIndex = Math.Min(
+                    RomDataGrid.Items.Count - 1,
+                    currentRowIndex + 1);
+            }
+            else if (key == System.Windows.Input.Key.Left)
+            {
+                targetColumnIndex = Math.Max(0, targetColumnIndex - 1);
+            }
+            else if (key == System.Windows.Input.Key.Right)
+            {
+                targetColumnIndex = Math.Min(
+                    RomDataGrid.Columns.Count - 1,
+                    targetColumnIndex + 1);
+            }
+
+            if (targetRowIndex == currentRowIndex &&
+                targetColumnIndex ==
+                    RomDataGrid.Columns.IndexOf(RomDataGrid.CurrentColumn))
+            {
+                return;
+            }
+
+            if (targetRowIndex < 0 || targetRowIndex >= RomDataGrid.Items.Count)
+                return;
+
+            if (targetColumnIndex < 0 ||
+                targetColumnIndex >= RomDataGrid.Columns.Count)
+                return;
+
+            // 先提交目前編輯值，避免移動後仍把資料寫回舊 Cell。
+            RomDataGrid.CommitEdit(
+                System.Windows.Controls.DataGridEditingUnit.Cell,
+                true);
+
+            var targetItem = RomDataGrid.Items[targetRowIndex] as GameRom;
+            if (targetItem == null)
+                return;
+
+            var targetColumn = RomDataGrid.Columns[targetColumnIndex];
+
+            // ⭐ 四個狀態一起更新，確保「畫面 Cell」與「程式錨點」完全一致。
+            RomDataGrid.SelectedItem = targetItem;
+            RomDataGrid.SelectedIndex = targetRowIndex;
+            _selectedGame = targetItem;
+
+            RomDataGrid.CurrentCell =
+                new System.Windows.Controls.DataGridCellInfo(
+                    targetItem,
+                    targetColumn);
+
+            RomDataGrid.ScrollIntoView(targetItem, targetColumn);
+            RomDataGrid.UpdateLayout();
+
+            // 保持編輯模式：移動到的新 Cell 立即進入編輯狀態，
+            // 使用者接著輸入的文字就會寫入「目前選中的新遊戲」。
+            if (_isEditingMode)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            RomDataGrid.CurrentCell =
+                                new System.Windows.Controls.DataGridCellInfo(
+                                    targetItem,
+                                    targetColumn);
+
+                            RomDataGrid.BeginEdit();
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(
+                                $"[DataGridKeyboard] BeginEdit failed: {ex.Message}");
+                        }
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+
+        // ================================================================
+        // ⭐ Enter / WPF 原生導航後，把 SelectedItem 錨點同步到 CurrentCell
+        // ================================================================
+        private void SyncSelectionToCurrentCell()
+        {
+            if (RomDataGrid.CurrentCell.Item is not GameRom currentRom)
+                return;
+
+            if (!ReferenceEquals(RomDataGrid.SelectedItem, currentRom))
+            {
+                RomDataGrid.SelectedItem = currentRom;
+            }
+
+            int index = RomDataGrid.Items.IndexOf(currentRom);
+            if (index >= 0 && RomDataGrid.SelectedIndex != index)
+            {
+                RomDataGrid.SelectedIndex = index;
+            }
+
+            _selectedGame = currentRom;
         }
 
         // ====================================================================
@@ -10745,7 +10936,46 @@ namespace QuickPlayCSharp.UI
                 {
                     TxtStatus.Text = "🔓 正在解散遊戲群組並恢復獨立檔案血緣...";
 
-                    var children = _allScannedRoms.Where(r => r.GroupId == parentRom.GroupId && r.IsGroupChild).ToList();
+                    // ============================================================
+                    // 🎯 先記住「原本 Parent 所代表的 Anchor Child」。
+                    //
+                    // Group Parent 本身就是 Anchor Child 的容器；建立 / 恢復群組時
+                    // Parent 的 RomPath / RomFileName 都以 Anchor 為準。
+                    // 因此取消群組後，不應再無條件選第一筆遊戲，而是回到原本
+                    // Parent 所參考的那一個 Child。
+                    // ============================================================
+                    string anchorRomPath = parentRom.RomPath ?? string.Empty;
+                    string anchorRomFileName = parentRom.RomFileName ?? string.Empty;
+
+                    var children = _allScannedRoms
+                        .Where(r =>
+                            r.GroupId == parentRom.GroupId &&
+                            r.IsGroupChild)
+                        .ToList();
+
+                    // 優先依 Parent 的 RomPath 找 Anchor；若舊資料沒有路徑，
+                    // 再依 RomFileName 找。
+                    GameRom? anchorChild = null;
+
+                    if (!string.IsNullOrWhiteSpace(anchorRomPath))
+                    {
+                        anchorChild = children.FirstOrDefault(r =>
+                            string.Equals(
+                                r.RomPath ?? string.Empty,
+                                anchorRomPath,
+                                StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    if (anchorChild == null &&
+                        !string.IsNullOrWhiteSpace(anchorRomFileName))
+                    {
+                        anchorChild = children.FirstOrDefault(r =>
+                            string.Equals(
+                                r.RomFileName ?? string.Empty,
+                                anchorRomFileName,
+                                StringComparison.OrdinalIgnoreCase));
+                    }
+
                     foreach (var child in children)
                     {
                         child.IsGroupChild = false;
@@ -10776,9 +11006,23 @@ namespace QuickPlayCSharp.UI
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
 
-                    if (RomDataGrid.Items.Count > 0 && RomDataGrid.Items[0] is GameRom firstRom)
+                    // ============================================================
+                    // 🎯 取消群組後回到「原 Parent 對應的 Anchor Child」。
+                    //
+                    // 不再使用 Items[0]，因為排序 / 搜尋 / 篩選改變後第一筆
+                    // 不一定就是原本 Parent 所代表的遊戲。
+                    // ============================================================
+                    if (anchorChild != null &&
+                        !string.IsNullOrWhiteSpace(anchorChild.RomPath))
                     {
-                        if (!string.IsNullOrEmpty(firstRom.RomPath))
+                        await FocusAndScrollToRom(anchorChild.RomPath);
+                    }
+                    else
+                    {
+                        // 舊資料若沒有可靠 Anchor，才退回第一筆作為安全 fallback。
+                        if (RomDataGrid.Items.Count > 0 &&
+                            RomDataGrid.Items[0] is GameRom firstRom &&
+                            !string.IsNullOrWhiteSpace(firstRom.RomPath))
                         {
                             await FocusAndScrollToRom(firstRom.RomPath);
                         }
