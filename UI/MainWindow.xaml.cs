@@ -149,6 +149,8 @@ namespace QuickPlayCSharp.UI
                                          // 狀態標記：系統自動監控遊戲運行狀態
                                          // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
         private bool _isDataDirty = false; // 標記記憶體資料是否被修改過但尚未寫入硬碟
+        // Scan 的 Full Save 若仍有未成功移植的 rom_changes，絕對不能把 Delta 清掉。
+        private bool _preserveRomChangesAfterFullSave = false;
         private readonly string _romChangesPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_changes.json");
         private readonly Dictionary<string, string> _romBaselineFingerprints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -1273,6 +1275,10 @@ namespace QuickPlayCSharp.UI
             string currentPlatform,
             List<GameRom> platformRoms)
         {
+            // 每次 Scan 重新計算；只要本次平台仍有無法定位的 Delta，
+            // 後面的 Full Save 就不能清掉 rom_changes.json。
+            _preserveRomChangesAfterFullSave = false;
+
             if (!File.Exists(_romChangesPath))
                 return;
 
@@ -1291,30 +1297,43 @@ namespace QuickPlayCSharp.UI
                     return;
 
                 int migrated = 0;
+                var unmigratedRelevantKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 foreach (var record in records)
                 {
                     if (!string.Equals(record.Action, "Update", StringComparison.OrdinalIgnoreCase) ||
-                        record.Changes == null ||
-                        record.Changes.Count == 0 ||
                         string.IsNullOrWhiteSpace(record.Key))
+                        continue;
+
+                    if (record.Rom == null &&
+                        (record.Changes == null || record.Changes.Count == 0))
                         continue;
 
                     string[] parts = record.Key.Split('|');
                     if (parts.Length < 5)
+                    {
+                        // 無法解析的 Update 不能被 Full Save 靜默吃掉。
+                        unmigratedRelevantKeys.Add(record.Key);
                         continue;
+                    }
 
                     string recordPlatform = parts[0];
                     string oldPath = parts[1];
                     string kind = parts[4];
 
-                    if (!string.Equals(recordPlatform, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                    // Platform 空白代表尚未建立平台資料的孤兒 Delta。
+                    // 這類資料必須允許在本次 Scan 被接管。
+                    if (!string.IsNullOrWhiteSpace(recordPlatform) &&
+                        !string.Equals(recordPlatform, currentPlatform, StringComparison.OrdinalIgnoreCase))
                         continue;
+
+                    unmigratedRelevantKeys.Add(record.Key);
 
                     string fileName = string.Empty;
                     try
                     {
-                        fileName = NormalizePlatformGameFileName(Path.GetFileNameWithoutExtension(oldPath));
+                        fileName = NormalizePlatformGameFileName(
+                            Path.GetFileNameWithoutExtension(oldPath));
                     }
                     catch { }
 
@@ -1323,32 +1342,77 @@ namespace QuickPlayCSharp.UI
 
                     GameRom? target = null;
 
-                    if (string.Equals(kind, "Parent", StringComparison.OrdinalIgnoreCase))
+                    // 第一優先：完整舊路徑。
+                    string normalizedOldPath = string.Empty;
+                    try
                     {
-                        target = platformRoms.FirstOrDefault(r =>
-                            r.IsGroupParent &&
-                            string.Equals(NormalizePlatformGameFileName(r.RomFileName), fileName, StringComparison.OrdinalIgnoreCase));
+                        if (!string.IsNullOrWhiteSpace(oldPath))
+                            normalizedOldPath = Path.GetFullPath(oldPath);
                     }
-                    else if (string.Equals(kind, "Child", StringComparison.OrdinalIgnoreCase))
+                    catch { }
+
+                    if (!string.IsNullOrWhiteSpace(normalizedOldPath))
                     {
                         target = platformRoms.FirstOrDefault(r =>
-                            r.IsGroupChild &&
-                            string.Equals(NormalizePlatformGameFileName(r.RomFileName), fileName, StringComparison.OrdinalIgnoreCase));
-                    }
-                    else
-                    {
-                        target = platformRoms.FirstOrDefault(r =>
-                            !r.IsGroupParent && !r.IsGroupChild &&
-                            string.Equals(NormalizePlatformGameFileName(r.RomFileName), fileName, StringComparison.OrdinalIgnoreCase));
+                        {
+                            if (string.IsNullOrWhiteSpace(r.RomPath))
+                                return false;
+
+                            try
+                            {
+                                return string.Equals(
+                                    Path.GetFullPath(r.RomPath),
+                                    normalizedOldPath,
+                                    StringComparison.OrdinalIgnoreCase);
+                            }
+                            catch
+                            {
+                                return false;
+                            }
+                        });
                     }
 
-                    // 若目前還沒建立 Group 狀態，退回所有實際遊戲；避免 Delta 因為
-                    // Group 尚未重建而完全遺失。之後 Group 重建仍會保留這些欄位。
+                    // 第二優先：依 Group Kind + 實際檔名。
+                    if (target == null)
+                    {
+                        if (string.Equals(kind, "Parent", StringComparison.OrdinalIgnoreCase))
+                        {
+                            target = platformRoms.FirstOrDefault(r =>
+                                r.IsGroupParent &&
+                                string.Equals(
+                                    NormalizePlatformGameFileName(r.RomFileName),
+                                    fileName,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                        else if (string.Equals(kind, "Child", StringComparison.OrdinalIgnoreCase))
+                        {
+                            target = platformRoms.FirstOrDefault(r =>
+                                r.IsGroupChild &&
+                                string.Equals(
+                                    NormalizePlatformGameFileName(r.RomFileName),
+                                    fileName,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                        else
+                        {
+                            target = platformRoms.FirstOrDefault(r =>
+                                !r.IsGroupParent && !r.IsGroupChild &&
+                                string.Equals(
+                                    NormalizePlatformGameFileName(r.RomFileName),
+                                    fileName,
+                                    StringComparison.OrdinalIgnoreCase));
+                        }
+                    }
+
+                    // 第三優先：目前尚未建立 Group 狀態時，退回所有實際遊戲。
                     if (target == null)
                     {
                         target = platformRoms.FirstOrDefault(r =>
                             !r.IsGroupParent &&
-                            string.Equals(NormalizePlatformGameFileName(r.RomFileName), fileName, StringComparison.OrdinalIgnoreCase));
+                            string.Equals(
+                                NormalizePlatformGameFileName(r.RomFileName),
+                                fileName,
+                                StringComparison.OrdinalIgnoreCase));
                     }
 
                     if (target == null)
@@ -1358,43 +1422,102 @@ namespace QuickPlayCSharp.UI
                         continue;
                     }
 
-                    foreach (var change in record.Changes)
+                    if (record.Rom != null)
                     {
-                        var property = typeof(GameRom).GetProperty(change.Key);
-                        if (property == null || !property.CanWrite)
+                        // 舊格式完整 GameRom：移植資料，但保留本次 Scan 的
+                        // RomPath / RomFileName / Platform。
+                        string keepPath = target.RomPath ?? string.Empty;
+                        string keepFileName = target.RomFileName ?? string.Empty;
+
+                        target.RomName = record.Rom.RomName;
+                        target.AlternativeName = record.Rom.AlternativeName;
+                        target.MameName = record.Rom.MameName;
+                        target.PublishYear = record.Rom.PublishYear;
+                        target.Company = record.Rom.Company;
+                        target.GameType = record.Rom.GameType;
+                        target.Language = record.Rom.Language;
+                        target.Series = record.Rom.Series;
+                        target.Comment = record.Rom.Comment;
+                        target.MaxPlayers = record.Rom.MaxPlayers;
+                        target.IsFavorite = record.Rom.IsFavorite;
+                        target.IsExecutable = record.Rom.IsExecutable;
+                        target.Is18Plus = record.Rom.Is18Plus;
+                        target.IsCompleted = record.Rom.IsCompleted;
+                        target.Parameters = record.Rom.Parameters;
+                        if (record.Rom.Emulator != null)
+                            target.Emulator = record.Rom.Emulator;
+                        target.IsGroupParent = record.Rom.IsGroupParent;
+                        target.IsGroupChild = record.Rom.IsGroupChild;
+                        target.GroupId = record.Rom.GroupId;
+                        target.ParentGroupName = record.Rom.ParentGroupName;
+                        target.IsGroupExpanded = record.Rom.IsGroupExpanded;
+                        target.IsVisibleOnList = record.Rom.IsVisibleOnList;
+                        target.DisplayMargin = record.Rom.DisplayMargin;
+                        target.ForceShowChildIcon = record.Rom.ForceShowChildIcon;
+                        target.IsFileMissing = false;
+                        target.IsSoftlist = record.Rom.IsSoftlist;
+                        target.SoftlistPlatform = record.Rom.SoftlistPlatform;
+                        target.IsNameExchanged = record.Rom.IsNameExchanged;
+                        target.SortWeight = record.Rom.SortWeight;
+                        target.SortGameType = record.Rom.SortGameType;
+                        target.SortLanguage = record.Rom.SortLanguage;
+                        target.SortPublishYear = record.Rom.SortPublishYear;
+                        target.SortCompany = record.Rom.SortCompany;
+
+                        target.RomPath = keepPath;
+                        target.RomFileName = keepFileName;
+                        target.Platform = currentPlatform ?? string.Empty;
+                    }
+                    else
+                    {
+                        if (record.Changes == null || record.Changes.Count == 0)
                             continue;
 
-                        // 路徑 / FileName 必須使用本次 Scan 的新值，不能把舊資料夾路徑搬回來。
-                        if (string.Equals(change.Key, nameof(GameRom.RomPath), StringComparison.Ordinal) ||
-                            string.Equals(change.Key, nameof(GameRom.RomFileName), StringComparison.Ordinal))
-                            continue;
+                        foreach (var change in record.Changes)
+                        {
+                            var property = typeof(GameRom).GetProperty(change.Key);
+                            if (property == null || !property.CanWrite)
+                                continue;
 
-                        try
-                        {
-                            object? value = System.Text.Json.JsonSerializer.Deserialize(
-                                change.Value.GetRawText(),
-                                property.PropertyType,
-                                new System.Text.Json.JsonSerializerOptions
-                                {
-                                    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-                                });
-                            property.SetValue(target, value);
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.WriteLine(
-                                $"[GeneralPlatformRescan][Delta] 套用失敗 File={fileName}, Property={change.Key}: {ex.Message}");
+                            // 路徑 / FileName / Platform 永遠使用本次 Scan 的值。
+                            if (string.Equals(change.Key, nameof(GameRom.RomPath), StringComparison.Ordinal) ||
+                                string.Equals(change.Key, nameof(GameRom.RomFileName), StringComparison.Ordinal) ||
+                                string.Equals(change.Key, nameof(GameRom.Platform), StringComparison.Ordinal))
+                                continue;
+
+                            try
+                            {
+                                object? value = System.Text.Json.JsonSerializer.Deserialize(
+                                    change.Value.GetRawText(),
+                                    property.PropertyType,
+                                    new System.Text.Json.JsonSerializerOptions
+                                    {
+                                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                                    });
+                                property.SetValue(target, value);
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine(
+                                    $"[GeneralPlatformRescan][Delta] 套用失敗 File={fileName}, Property={change.Key}: {ex.Message}");
+                            }
                         }
                     }
 
                     migrated++;
+                    unmigratedRelevantKeys.Remove(record.Key);
                 }
 
+                // 只有「本次平台的所有相關 Delta 都成功定位」才允許 Full Save 清除
+                // rom_changes.json。否則必須留下，下一次 Scan / F5 還能繼續救回。
+                _preserveRomChangesAfterFullSave = unmigratedRelevantKeys.Count > 0;
+
                 Debug.WriteLine(
-                    $"[GeneralPlatformRescan][Delta] Platform={currentPlatform}, Migrated={migrated}");
+                    $"[GeneralPlatformRescan][Delta] Platform={currentPlatform}, Migrated={migrated}, PreserveDelta={_preserveRomChangesAfterFullSave}");
             }
             catch (Exception ex)
             {
+                _preserveRomChangesAfterFullSave = true;
                 Debug.WriteLine($"[GeneralPlatformRescan][Delta] 讀取 / 移植失敗：{ex}");
             }
         }
@@ -1425,6 +1548,43 @@ namespace QuickPlayCSharp.UI
                     .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => g.First().Rom, StringComparer.OrdinalIgnoreCase);
 
+                // ============================================================
+                // ⭐ 舊 rom_cache 中「尚未分配 Platform」的孤兒資料
+                //
+                // 這類資料不是 oldPlatformRoms 的成員，因為 oldPlatformRoms
+                // 是用 Platform == currentPlatform 篩出的。
+                // 但它們仍然可能已經保存完整的 Company / Language /
+                // RomName / Favorite / Series / 使用者修改資料。
+                //
+                // 重新 Scan 時如果只建立新的 GameRom，這些資料就會被
+                // 當成「全新檔案」而遺失。
+                //
+                // 因此建立兩層索引：
+                //   ① 完整 RomPath
+                //   ② Platform 空白 + 實際檔名
+                // ============================================================
+                var orphanCacheByPath = _allScannedRoms
+                    .Where(r => string.IsNullOrWhiteSpace(r.Platform) &&
+                                !string.IsNullOrWhiteSpace(r.RomPath))
+                    .GroupBy(r => r.RomPath, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                var orphanCacheByFileName = _allScannedRoms
+                    .Where(r => string.IsNullOrWhiteSpace(r.Platform) &&
+                                !r.IsGroupParent)
+                    .Select(r => new
+                    {
+                        Rom = r,
+                        Key = GetGeneralPlatformRomFileKey(r)
+                    })
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+                    .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First().Rom, StringComparer.OrdinalIgnoreCase);
+
+                // 記錄本次已經成功移植的孤兒資料；掃描完成後會從
+                // _allScannedRoms 移除原本 Platform 空白的舊副本，避免重複。
+                var migratedOrphanPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                 foreach (var rom in platformRoms)
                 {
                     // 重新掃描時，真正的檔案路徑才是最可靠的 key。
@@ -1435,10 +1595,164 @@ namespace QuickPlayCSharp.UI
                     if (databaseLookup.TryGetValue(key, out var basic))
                         ApplyPlatformBasicGameRecord(rom, basic);
 
-                    // ② 再套舊 cache 的使用者資料。
-                    //    舊 cache 是使用者最後確認的狀態，因此優先權高於基本 Database。
+                    // ② 再套舊 cache。
+                    //
+                    // ⭐ 關鍵修正：
+                    // 如果目前平台還沒有建立 {Platform}.json，舊 cache 就是目前
+                    // 唯一的基本資料來源，不能只呼叫 PreserveGeneralPlatformUserState()。
+                    // 否則第一次 Scan 後雖然資料已成功寫入 rom_cache.json，第二次 Scan
+                    // 時它已經屬於 oldPlatformRoms，便不再走下面的 orphan 分支，
+                    // RomName / Company / Language / Year / GameType / Comment ...
+                    // 就會被新建的空白 GameRom 洗掉。
+                    //
+                    // 因此：
+                    //   有 Platform Basic DB  → DB + 使用者狀態 + rom_changes Delta
+                    //   沒有 Platform Basic DB → 舊 cache 整筆基本資料 + 使用者狀態 + Delta
                     if (oldLookup.TryGetValue(key, out var old))
-                        PreserveGeneralPlatformUserState(rom, old);
+                    {
+                        if (!databaseLookup.ContainsKey(key))
+                        {
+                            string keepPath = rom.RomPath ?? string.Empty;
+                            string keepFileName = rom.RomFileName ?? string.Empty;
+
+                            rom.RomName = old.RomName;
+                            rom.AlternativeName = old.AlternativeName;
+                            rom.MameName = old.MameName;
+                            rom.PublishYear = old.PublishYear;
+                            rom.Company = old.Company;
+                            rom.GameType = old.GameType;
+                            rom.Language = old.Language;
+                            rom.Series = old.Series;
+                            rom.Comment = old.Comment;
+                            rom.MaxPlayers = old.MaxPlayers;
+                            rom.IsFavorite = old.IsFavorite;
+                            rom.IsExecutable = old.IsExecutable;
+                            rom.Is18Plus = old.Is18Plus;
+                            rom.IsCompleted = old.IsCompleted;
+                            rom.Parameters = old.Parameters;
+                            if (old.Emulator != null)
+                                rom.Emulator = old.Emulator;
+
+                            rom.IsGroupParent = old.IsGroupParent;
+                            rom.IsGroupChild = old.IsGroupChild;
+                            rom.GroupId = old.GroupId;
+                            rom.ParentGroupName = old.ParentGroupName;
+                            rom.IsGroupExpanded = old.IsGroupExpanded;
+                            rom.IsVisibleOnList = old.IsVisibleOnList;
+                            rom.DisplayMargin = old.DisplayMargin;
+                            rom.ForceShowChildIcon = old.ForceShowChildIcon;
+                            rom.IsFileMissing = false;
+                            rom.IsSoftlist = old.IsSoftlist;
+                            rom.SoftlistPlatform = old.SoftlistPlatform;
+                            rom.IsNameExchanged = old.IsNameExchanged;
+                            rom.SortWeight = old.SortWeight;
+                            rom.SortGameType = old.SortGameType;
+                            rom.SortLanguage = old.SortLanguage;
+                            rom.SortPublishYear = old.SortPublishYear;
+                            rom.SortCompany = old.SortCompany;
+
+                            // 路徑 / 實際檔名 / Platform 永遠使用本次 Scan 的值。
+                            rom.RomPath = keepPath;
+                            rom.RomFileName = keepFileName;
+                            rom.Platform = currentPlatform ?? string.Empty;
+                        }
+                        else
+                        {
+                            // 有 Platform Basic Database 時，基本資料由 DB 提供；
+                            // 舊 cache 只負責非 DB 的使用者 / UI 狀態，最後再由
+                            // ApplyMigratedRomChangesToGeneralPlatform() 套用 Delta。
+                            PreserveGeneralPlatformUserState(rom, old);
+                        }
+                    }
+                    else
+                    {
+                        // --------------------------------------------------------
+                        // ⭐ 如果目前平台沒有舊資料，再嘗試找「Platform 空白」
+                        // 的既有 cache 記錄。
+                        // --------------------------------------------------------
+                        GameRom? orphan = null;
+
+                        if (!string.IsNullOrWhiteSpace(rom.RomPath))
+                            orphanCacheByPath.TryGetValue(rom.RomPath, out orphan);
+
+                        if (orphan == null &&
+                            orphanCacheByFileName.TryGetValue(key, out var orphanByName))
+                        {
+                            orphan = orphanByName;
+                        }
+
+                        if (orphan != null)
+                        {
+                            // ========================================================
+                            // ⭐ 沒有 Platform Basic Database 的孤兒 cache，
+                            // 必須保留整筆既有 GameRom 資料。
+                            //
+                            // 以前只呼叫 PreserveGeneralPlatformUserState()，
+                            // 只會保留 Series / Favorite / Completed 等少數欄位；
+                            // Company / Language / RomName / Comment / Year ...
+                            // 會因為沒有 {Platform}.json 而被新的 GameRom 空值覆蓋。
+                            // ========================================================
+                            if (!databaseLookup.ContainsKey(key))
+                            {
+                                string keepPath = rom.RomPath ?? string.Empty;
+                                string keepFileName = rom.RomFileName ?? string.Empty;
+                                string keepPlatform = currentPlatform ?? string.Empty;
+
+                                rom.RomName = orphan.RomName;
+                                rom.AlternativeName = orphan.AlternativeName;
+                                rom.MameName = orphan.MameName;
+                                rom.PublishYear = orphan.PublishYear;
+                                rom.Company = orphan.Company;
+                                rom.GameType = orphan.GameType;
+                                rom.Language = orphan.Language;
+                                rom.Series = orphan.Series;
+                                rom.Comment = orphan.Comment;
+                                rom.MaxPlayers = orphan.MaxPlayers;
+                                rom.IsFavorite = orphan.IsFavorite;
+                                rom.IsExecutable = orphan.IsExecutable;
+                                rom.Is18Plus = orphan.Is18Plus;
+                                rom.IsCompleted = orphan.IsCompleted;
+                                rom.Parameters = orphan.Parameters;
+                                rom.Emulator = orphan.Emulator ?? rom.Emulator;
+                                rom.IsGroupParent = orphan.IsGroupParent;
+                                rom.IsGroupChild = orphan.IsGroupChild;
+                                rom.GroupId = orphan.GroupId;
+                                rom.ParentGroupName = orphan.ParentGroupName;
+                                rom.IsGroupExpanded = orphan.IsGroupExpanded;
+                                rom.IsVisibleOnList = orphan.IsVisibleOnList;
+                                rom.DisplayMargin = orphan.DisplayMargin;
+                                rom.ForceShowChildIcon = orphan.ForceShowChildIcon;
+                                rom.IsFileMissing = false;
+                                rom.IsSoftlist = orphan.IsSoftlist;
+                                rom.SoftlistPlatform = orphan.SoftlistPlatform;
+                                rom.IsNameExchanged = orphan.IsNameExchanged;
+                                rom.SortWeight = orphan.SortWeight;
+                                rom.SortGameType = orphan.SortGameType;
+                                rom.SortLanguage = orphan.SortLanguage;
+                                rom.SortPublishYear = orphan.SortPublishYear;
+                                rom.SortCompany = orphan.SortCompany;
+
+                                rom.RomPath = keepPath;
+                                rom.RomFileName = keepFileName;
+                                rom.Platform = keepPlatform;
+                            }
+                            else
+                            {
+                                // 有 Platform Basic Database 時，仍維持原本設計：
+                                // 基本資料交給 Database / rom_changes，這裡只保留
+                                // 使用者狀態，避免舊 cache 空白值覆蓋基本資料。
+                                PreserveGeneralPlatformUserState(rom, orphan);
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(orphan.RomPath))
+                                migratedOrphanPaths.Add(orphan.RomPath);
+
+                            Debug.WriteLine(
+                                $"[GeneralPlatformRescan] Migrated orphan cache: " +
+                                $"File={key}, HasPlatformDatabase={databaseLookup.ContainsKey(key)}, " +
+                                $"OldPlatform='{orphan.Platform}', NewPlatform='{currentPlatform}'");
+                        }
+                    }
 
                     // 路徑與實際檔名永遠以這次 Scan 為準。
                     rom.RomPath = rom.RomPath ?? string.Empty;
@@ -1456,23 +1770,41 @@ namespace QuickPlayCSharp.UI
                         rom.RomFileName = scannedFileName;
                     else if (string.IsNullOrWhiteSpace(rom.RomFileName))
                         rom.RomFileName = key;
-                    rom.Platform = currentPlatform;
+                    rom.Platform = currentPlatform ?? string.Empty;
                     rom.IsFileMissing = false;
                     rom.IsSoftlist = false;
                     rom.SoftlistPlatform = string.Empty;
                 }
 
-                var recovery = LoadPlatformGroupRecoveryDatabase(currentPlatform);
+                var recovery = LoadPlatformGroupRecoveryDatabase(currentPlatform ?? string.Empty);
                 RebuildGeneralPlatformGroups(platformRoms, oldGroups, recovery);
                 SavePlatformGroupRecoveryDatabase(recovery);
 
                 // 群組已經依新掃描結果完成後，再把舊 rom_changes.json 的使用者 Delta
                 // 以「平台 + 無副檔名檔名」移植過來。這樣資料夾搬家時 Company /
                 // Language / RomName 等使用者修改也不會因舊 RomPath 改變而遺失。
-                ApplyMigratedRomChangesToGeneralPlatform(currentPlatform, platformRoms);
+                ApplyMigratedRomChangesToGeneralPlatform(currentPlatform ?? string.Empty, platformRoms);
+
+                // ============================================================
+                // ⭐ 孤兒 cache 已經成功移植到本次 Scan 的 GameRom 後，
+                // 移除 _allScannedRoms 中原本 Platform 空白的舊副本。
+                // 否則同一個檔案會同時存在：
+                //     舊：Platform = ""
+                //     新：Platform = currentPlatform
+                // ============================================================
+                if (migratedOrphanPaths.Count > 0)
+                {
+                    _allScannedRoms.RemoveAll(r =>
+                        string.IsNullOrWhiteSpace(r.Platform) &&
+                        !string.IsNullOrWhiteSpace(r.RomPath) &&
+                        migratedOrphanPaths.Contains(r.RomPath));
+
+                    Debug.WriteLine(
+                        $"[GeneralPlatformRescan] Removed migrated orphan cache records: {migratedOrphanPaths.Count}");
+                }
 
                 Debug.WriteLine(
-                    $"[GeneralPlatformRescan] Platform={currentPlatform}, Scan={platformRoms.Count}, Old={oldPlatformRoms.Count}, OldGroups={oldGroups.Count}, Recovery={recovery.Groups.Count}");
+                    $"[GeneralPlatformRescan] Platform={currentPlatform}, Scan={platformRoms.Count}, Old={oldPlatformRoms.Count}, OldGroups={oldGroups.Count}, Recovery={recovery.Groups.Count}, MigratedOrphans={migratedOrphanPaths.Count}");
 
                 return true;
             }
@@ -6499,11 +6831,18 @@ namespace QuickPlayCSharp.UI
             // 掃描中 _allScannedRoms 可能暫時不完整，禁止 Delta 計算。
             if (_isRomScanningForDeltaProtection && !fullSave)
                 return true;
+
             await _writeLock.WaitAsync();
             try
             {
                 _isSavingToDisk = true;
-                var currentKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                var currentKeys =
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                // ============================================================
+                // 🔑 目前存在的完整 Change Key
+                // ============================================================
                 foreach (var rom in _allScannedRoms)
                 {
                     string key = GetRomChangeKey(rom);
@@ -6538,13 +6877,156 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
-                foreach (var key in _romBaselineFingerprints.Keys) if (!currentKeys.Contains(key)) _pendingRomChanges[key] = new RomChangeRecord { Action = "Delete", Key = key };
-                bool ok = _pendingRomChanges.Count == 0 ? true : await WriteRomChangesAsync();
-                if (_pendingRomChanges.Count == 0) ClearRomChangesFile();
-                if (ok) { _isDataDirty = false; TxtStatus.Text = "💾 變更已寫入增量快取。"; }
+
+                // ============================================================
+                // 🛡️ Delete 判斷修正
+                //
+                // GetRomChangeKey() 的最後一段包含：
+                //     Parent / Child / Game
+                //
+                // 因此「取消群組」時：
+                //
+                //     舊：Platform|Path|Mame|GroupId|Child
+                //     新：Platform|Path|Mame||Game
+                //
+                // 雖然 Change Key 不同，但其實是同一個實體 ROM。
+                // 舊版只比較完整 Key，會錯誤產生：
+                //     Action = Delete
+                //     Key = ...|Child
+                //
+                // 這筆 Delete 在 F5 時又會被 MergeRomChangesIntoMemoryAsync()
+                // 真正執行，造成取消群組後 Child 消失。
+                //
+                // 本版只在「舊 Key 是 Child / Game」時做實體 ROM 身分
+                // 判斷；Parent 仍然必須正常產生 Delete。
+                //
+                // 實體身分使用 Key 的前三段：
+                //     Platform | RomPath | MameName
+                //
+                // 不改 GetRomChangeKey()，因此仍保留 Parent / Child / Game
+                // 的 collision 防護。
+                // ============================================================
+                foreach (var key in _romBaselineFingerprints.Keys.ToList())
+                {
+                    if (currentKeys.Contains(key))
+                        continue;
+
+                    // --------------------------------------------------------
+                    // 解析舊 Key 的最後一段 Kind。
+                    // --------------------------------------------------------
+                    string oldKind = string.Empty;
+                    string oldPhysicalIdentity = string.Empty;
+
+                    string[] oldParts = key.Split('|');
+
+                    if (oldParts.Length >= 3)
+                    {
+                        oldPhysicalIdentity = string.Join("|", oldParts.Take(3));
+                    }
+
+                    if (oldParts.Length >= 1)
+                    {
+                        oldKind = oldParts[oldParts.Length - 1];
+                    }
+
+                    // --------------------------------------------------------
+                    // Parent 是虛擬群組容器。
+                    //
+                    // Parent 與 Child 可能共用相同的 Platform / RomPath /
+                    // MameName，所以不能因為同一實體仍存在就把 Parent 的
+                    // Delete 吃掉。
+                    // --------------------------------------------------------
+                    bool isChildOrGame =
+                        string.Equals(oldKind, "Child", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(oldKind, "Game", StringComparison.OrdinalIgnoreCase);
+
+                    if (isChildOrGame && !string.IsNullOrWhiteSpace(oldPhysicalIdentity))
+                    {
+                        // ----------------------------------------------------
+                        // 尋找目前是否仍存在相同「實體 ROM」的 Key。
+                        // 只要前三段相同，就代表不是實體檔案 / 遊戲消失，
+                        // 而只是 Group 狀態或 GroupId 改變。
+                        // ----------------------------------------------------
+                        bool physicalRomStillExists = false;
+                        string? newKeyForSameRom = null;
+
+                        foreach (string currentKey in currentKeys)
+                        {
+                            string[] currentParts = currentKey.Split('|');
+
+                            if (currentParts.Length < 3)
+                                continue;
+
+                            string currentPhysicalIdentity =
+                                string.Join("|", currentParts.Take(3));
+
+                            if (string.Equals(
+                                    oldPhysicalIdentity,
+                                    currentPhysicalIdentity,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                physicalRomStillExists = true;
+                                newKeyForSameRom = currentKey;
+                                break;
+                            }
+                        }
+
+                        if (physicalRomStillExists)
+                        {
+                            Debug.WriteLine(
+                                $"[rom_changes] Group identity transition detected; " +
+                                $"NOT Delete. OldKey={key}, NewKey={newKeyForSameRom}, " +
+                                $"OldKind={oldKind}, Identity={oldPhysicalIdentity}");
+
+                            // ------------------------------------------------
+                            // ⭐ 關鍵：
+                            //
+                            // 舊 Child/Game Key 消失，但實體 ROM 仍存在。
+                            // 這是 Group 狀態轉換，不是 ROM Delete。
+                            //
+                            // 如果新的 Key 已經在前面的迴圈產生 Update，保留它。
+                            // 舊 Key 絕對不能留下 Delete。
+                            // ------------------------------------------------
+                            _pendingRomChanges.Remove(key);
+                            continue;
+                        }
+                    }
+
+                    // ========================================================
+                    // 到這裡才是真正 Delete：
+                    //
+                    // 1. Parent 被移除
+                    // 2. Child / Game 的實體 ROM 也真的不存在
+                    // 3. 其他任何 Baseline Key 消失
+                    // ========================================================
+                    _pendingRomChanges[key] = new RomChangeRecord
+                    {
+                        Action = "Delete",
+                        Key = key
+                    };
+                }
+
+                bool ok =
+                    _pendingRomChanges.Count == 0
+                        ? true
+                        : await WriteRomChangesAsync();
+
+                if (_pendingRomChanges.Count == 0)
+                    ClearRomChangesFile();
+
+                if (ok)
+                {
+                    _isDataDirty = false;
+                    TxtStatus.Text = "💾 變更已寫入增量快取。";
+                }
+
                 return ok;
             }
-            finally { _isSavingToDisk = false; _writeLock.Release(); }
+            finally
+            {
+                _isSavingToDisk = false;
+                _writeLock.Release();
+            }
         }
 
         private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false)
@@ -6696,9 +7178,20 @@ namespace QuickPlayCSharp.UI
 
                 _isDataDirty = false;
 
-                // ⭐ 只有正式 cache 已經安全提交並驗證成功，
-                // 才可以清除 delta。
-                ClearRomChangesFile();
+                // ⭐ 只有正式 cache 已經安全提交、而且本次 Scan 沒有
+                // 未成功移植的 Delta，才可以清除 rom_changes.json。
+                // 若仍有無法定位的資料，必須保留 Delta，避免「Scan 一次
+                // 就把原有使用者資料永久清空」。
+                if (_preserveRomChangesAfterFullSave)
+                {
+                    Debug.WriteLine(
+                        "[rom_cache] Preserve rom_changes.json because some Scan Delta was not migrated.");
+                }
+                else
+                {
+                    ClearRomChangesFile();
+                }
+
                 RebuildRomChangeBaseline();
 
                 Debug.WriteLine(
@@ -10113,7 +10606,12 @@ namespace QuickPlayCSharp.UI
                     BuildGroupIndex();
                     RebuildAllSortWeights();
 
-                    await SaveRomCacheToDiskAsync();
+                    // 手動解除群組後，Child → 一般 Game 是「實際快取狀態」的變更。
+                    // 不能只寫 rom_changes.json：新的 Game Key 並不存在於舊 Baseline，
+                    // F5 時無法靠 Delta 把舊 Child Key 轉成新的 Game Key。
+                    // 因此這裡必須做一次完整快取提交，讓 rom_cache.json 立即保存
+                    // IsGroupChild=false / GroupId=null 等最終狀態。
+                    await SaveRomCacheToDiskAsync(fullSave: true);
                     RefreshListKeepSearchMode();
 
                     TxtStatus.Text = $"🔓 成功解除群組「{parentRom.RomName}」！子遊戲已全部獨立，且完美維持當前搜尋與編輯視野。";
