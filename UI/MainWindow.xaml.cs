@@ -10513,47 +10513,207 @@ namespace QuickPlayCSharp.UI
         {
             DeleteSelectedGames();
         }
+        private static void SaveManualPlatformGroupRecovery(
+            GameRom groupParent,
+            IEnumerable<GameRom> selectedRoms)
+        {
+            if (groupParent == null ||
+                string.IsNullOrWhiteSpace(groupParent.Platform) ||
+                string.IsNullOrWhiteSpace(groupParent.GroupId))
+            {
+                return;
+            }
+
+            try
+            {
+                string anchorKey =
+                    NormalizePlatformGameFileName(groupParent.RomFileName);
+
+                if (string.IsNullOrWhiteSpace(anchorKey))
+                    anchorKey = GetGeneralPlatformRomFileKey(groupParent);
+
+                var memberKeys = selectedRoms
+                    .Where(r =>
+                        r != null &&
+                        r.IsGroupChild &&
+                        string.Equals(
+                            r.GroupId,
+                            groupParent.GroupId,
+                            StringComparison.OrdinalIgnoreCase))
+                    .Select(GetGeneralPlatformRomFileKey)
+                    .Where(k => !string.IsNullOrWhiteSpace(k))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                // Group Parent 本身就是 Anchor A 的容器，不重複加入 Member。
+                if (memberKeys.Count == 0 || string.IsNullOrWhiteSpace(anchorKey))
+                {
+                    Debug.WriteLine(
+                        $"[PlatformGroupRecovery] 手動建立群組失敗：" +
+                        $"Platform={groupParent.Platform}, GroupId={groupParent.GroupId}, " +
+                        $"Anchor={anchorKey}, Members={memberKeys.Count}");
+                    return;
+                }
+
+                var database =
+                    LoadPlatformGroupRecoveryDatabase(groupParent.Platform);
+
+                database.PlatformName = groupParent.Platform ?? string.Empty;
+
+                // 同 GroupId 只保留一份最新定義。
+                database.Groups.RemoveAll(g =>
+                    string.Equals(
+                        g.GroupId,
+                        groupParent.GroupId,
+                        StringComparison.OrdinalIgnoreCase));
+
+                database.Groups.Add(
+                    new PlatformGroupRecoveryRecord
+                    {
+                        GroupId = groupParent.GroupId ?? string.Empty,
+                        AnchorRomFileName = anchorKey,
+                        ParentRomName = groupParent.RomName ?? string.Empty,
+                        ParentAlternativeName = groupParent.AlternativeName ?? string.Empty,
+                        ParentIsGroupExpanded = groupParent.IsGroupExpanded,
+                        ParentForceShowChildIcon = groupParent.ForceShowChildIcon,
+                        MemberRomFileNames = memberKeys
+                    });
+
+                SavePlatformGroupRecoveryDatabase(database);
+
+                Debug.WriteLine(
+                    $"[PlatformGroupRecovery] 手動建立群組已保存：" +
+                    $"Platform={database.PlatformName}, GroupId={groupParent.GroupId}, " +
+                    $"Anchor={anchorKey}, Members={memberKeys.Count}");
+            }
+            catch (Exception ex)
+            {
+                // Recovery 寫入失敗不能阻止 rom_cache 的 Full Save；
+                // 但必須留下明確診斷訊息。
+                Debug.WriteLine(
+                    $"[PlatformGroupRecovery] 手動建立群組保存失敗：{ex}");
+            }
+        }
+
         private async void MenuCreateGroup_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            if (selectedRoms.Count < 2)
+            {
+                MessageBox.Show(
+                    "建立群組至少需要選取 2 個遊戲。",
+                    "建立群組",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
             GroupWindow diag = new GroupWindow(selectedRoms);
             diag.Owner = this;
 
             if (diag.ShowDialog() == true && diag.GroupResult != null)
             {
-                // 🎯【SortWeight 權重補正】：確保新建立的群組老大（Parent）具有正確的排序權重
-                diag.GroupResult.SortWeight = BuildSortWeight(diag.GroupResult.RomName, diag.GroupResult.Platform);
-                diag.GroupResult.DisplayMargin = "0,0,0,0";
+                GameRom groupParent = diag.GroupResult;
 
-                // 如果 GroupWindow 產生的結果中包含子項目，同步為子項目補上對應的權重與縮排邊距
-                if (!string.IsNullOrEmpty(diag.GroupResult.GroupId))
+                // ============================================================
+                // 1. 新群組 Parent 的顯示 / 排序資料
+                // ============================================================
+                groupParent.SortWeight =
+                    BuildSortWeight(
+                        groupParent.RomName,
+                        groupParent.Platform);
+                groupParent.DisplayMargin = "0,0,0,0";
+
+                // ============================================================
+                // 2. 確保 GroupWindow 產生的 Child 具有正確排序資料
+                // ============================================================
+                if (!string.IsNullOrWhiteSpace(groupParent.GroupId))
                 {
-                    var createdChildren = selectedRoms; // 或是從 GroupWindow 內部對應的子項目
-                    foreach (var child in createdChildren)
+                    foreach (var child in selectedRoms)
                     {
-                        if (child.IsGroupChild && child.GroupId == diag.GroupResult.GroupId)
+                        if (child.IsGroupChild &&
+                            string.Equals(
+                                child.GroupId,
+                                groupParent.GroupId,
+                                StringComparison.OrdinalIgnoreCase))
                         {
-                            child.SortWeight = BuildSortWeight(child.RomName, child.Platform, diag.GroupResult.RomName ?? string.Empty);
+                            child.SortWeight =
+                                BuildSortWeight(
+                                    child.RomName,
+                                    child.Platform,
+                                    groupParent.RomName ?? string.Empty);
                             child.DisplayMargin = "24,0,0,0";
+                            child.IsVisibleOnList = groupParent.IsGroupExpanded;
+                            child.ParentGroupName = groupParent.RomName ?? string.Empty;
                         }
                     }
                 }
 
-                _allScannedRoms.Add(diag.GroupResult);
+                // ============================================================
+                // 3. 加入目前記憶體清單
+                // ============================================================
+                _allScannedRoms.Add(groupParent);
+
                 BuildGroupIndex();
                 RebuildAllSortWeights();
 
-                await SaveRomCacheToDiskAsync();
+                // ============================================================
+                // 4. ⭐⭐⭐ 關鍵修正：群組建立不是普通 Delta Update
+                //
+                // 建立群組會同時造成：
+                //     Game   → Child
+                //     新增   → Parent
+                //
+                // 這些新 Key 不存在舊 Baseline，單靠 SaveRomCacheToDiskAsync()
+                // 無法可靠記錄完整的 Group 結構。
+                //
+                // 因此這裡直接 Full Save，把「目前所有編輯內容 + 新群組」
+                // 一次寫入 rom_cache.json，並重新建立 Delta Baseline。
+                //
+                // ⭐ 即使使用者是在「資料編輯模式」中先修改資料、再建立群組，
+                // fullSave:true 也會直接保存目前 RAM 的最終狀態，避免：
+                //     編輯資料 + 建立群組 → F5 後兩者一起消失。
+                // ============================================================
+                bool saved =
+                    await SaveRomCacheToDiskAsync(fullSave: true);
+
+                if (!saved)
+                {
+                    TxtStatus.Text =
+                        "⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。";
+
+                    MessageBox.Show(
+                        "群組已建立，但 rom_cache.json 尚未安全寫入。\n\n" +
+                        "請先確認磁碟 / 權限後再重試，避免重啟造成未儲存資料遺失。",
+                        "群組儲存失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
+                // ============================================================
+                // 6. Full Save 成功後再保存 Group Recovery。
+                //
+                // rom_cache.json 與 Recovery 必須盡量維持一致：
+                //   ① 先確定目前完整 RAM 狀態已安全寫入
+                //   ② 再保存 Scan 時用來重建群組的 Recovery 定義
+                // ============================================================
+                SaveManualPlatformGroupRecovery(
+                    groupParent,
+                    selectedRoms);
+
                 RefreshListKeepSearchMode();
 
-                TxtStatus.Text = $"🎉 成功建立群組【{diag.GroupResult.RomName}】，且完美維持當前的搜尋與編輯狀態！";
+                TxtStatus.Text =
+                    $"🎉 成功建立群組【{groupParent.RomName}】，群組與目前編輯資料均已完整保存。";
 
-                if (diag.GroupResult != null && !string.IsNullOrEmpty(diag.GroupResult.RomPath))
+                if (!string.IsNullOrWhiteSpace(groupParent.RomPath))
                 {
-                    await FocusAndScrollToRom(diag.GroupResult.RomPath);
+                    await FocusAndScrollToRom(groupParent.RomPath);
                 }
             }
         }
+
 
         private static void RemovePlatformGroupRecovery(string? platformName, string? groupId)
         {
