@@ -5197,6 +5197,44 @@ namespace QuickPlayCSharp.UI
                     ? new System.Windows.Style(typeof(System.Windows.Controls.DataGridCell), originalStyle)
                     : new System.Windows.Style(typeof(System.Windows.Controls.DataGridCell));
 
+                // ⭐【v21】取消 WPF DataGridCell 原生的 FocusVisual 黑框。
+                // 同時處理「滑鼠點擊 ReadOnly Cell 後仍出現黑框」的情況：
+                // IsKeyboardFocusWithin 的原生邊框也一律隱藏。
+                // 編輯模式的白框由後面的 GpcCurrentCell Trigger 單獨負責。
+                style.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.FocusVisualStyleProperty,
+                        null));
+
+                var keyboardFocusTrigger = new System.Windows.Trigger
+                {
+                    Property = System.Windows.Controls.DataGridCell.IsKeyboardFocusWithinProperty,
+                    Value = true
+                };
+                keyboardFocusTrigger.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.BorderBrushProperty,
+                        System.Windows.Media.Brushes.Transparent));
+                keyboardFocusTrigger.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.BorderThicknessProperty,
+                        new Thickness(0)));
+                style.Triggers.Add(keyboardFocusTrigger);
+
+                // ⭐【v21】目前選取列的文字固定保持白色。
+                // 避免從編輯模式切回 ReadOnly 時，因失去鍵盤焦點而被 WPF
+                // 套用系統預設的黑色文字。
+                var selectedForegroundTrigger = new System.Windows.Trigger
+                {
+                    Property = System.Windows.Controls.DataGridCell.IsSelectedProperty,
+                    Value = true
+                };
+                selectedForegroundTrigger.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.ForegroundProperty,
+                        System.Windows.Media.Brushes.White));
+                style.Triggers.Add(selectedForegroundTrigger);
+
                 var trigger = new System.Windows.Trigger
                 {
                     Property = GpcCurrentCellProperty,
@@ -5239,7 +5277,10 @@ namespace QuickPlayCSharp.UI
                 _highlightedCurrentCell = null;
             }
 
-            if ((!_isEditingMode && RomDataGrid.IsReadOnly) || RomDataGrid.Items.Count == 0)
+            // ⭐ 只有真正的資料編輯模式才顯示白框。
+            // 離開編輯模式後，即使 DataGrid 仍然保有 CurrentCell，
+            // 也不能重新套用任何目前 Cell 框線。
+            if (!_isEditingMode || RomDataGrid.IsReadOnly || RomDataGrid.Items.Count == 0)
                 return;
 
             GameRom? currentRom =
@@ -8519,6 +8560,15 @@ namespace QuickPlayCSharp.UI
 
                 _isEditingMode = false;
 
+                // ⭐【v21】離開編輯模式立即移除「目前 Cell」白框。
+                // 即使 CurrentCell / KeyboardFocus 尚未在同一個 UI cycle 更新，
+                // 也不能留下任何編輯模式框線。
+                if (_highlightedCurrentCell != null)
+                {
+                    _highlightedCurrentCell.SetValue(GpcCurrentCellProperty, false);
+                    _highlightedCurrentCell = null;
+                }
+                UpdateCurrentCellHighlight();
 
                 BtnToggleEdit.Content =
                     " 🔒 資料編輯 ";
@@ -8868,6 +8918,15 @@ namespace QuickPlayCSharp.UI
 
                 _isEditingMode = false;
                 RomDataGrid.IsReadOnly = true;
+
+                // ⭐【v21】放棄修改離開編輯模式時同樣立即移除白框。
+                if (_highlightedCurrentCell != null)
+                {
+                    _highlightedCurrentCell.SetValue(GpcCurrentCellProperty, false);
+                    _highlightedCurrentCell = null;
+                }
+                UpdateCurrentCellHighlight();
+
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
                 BtnToggleEdit.Content = " 🔒 資料編輯 ";
 
