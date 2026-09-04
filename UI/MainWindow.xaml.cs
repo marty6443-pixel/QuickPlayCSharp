@@ -1,4 +1,4 @@
-using Microsoft.VisualBasic;
+﻿using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -242,6 +242,11 @@ namespace QuickPlayCSharp.UI
             public string? RomPath { get; init; }
             public string? MameName { get; init; }
             public string? Platform { get; init; }
+            // Parent / Child 可能共用同一個 RomPath / MameName，
+            // 因此恢復選取時必須保留群組角色與 GroupId。
+            public string? GroupId { get; init; }
+            public bool IsGroupParent { get; init; }
+            public bool IsGroupChild { get; init; }
         }
         // 僅用於平台切換時的群組展開保護；排序已不再受群組展開狀態限制。
         private bool HasAnyGroupExpanded()
@@ -5290,7 +5295,7 @@ namespace QuickPlayCSharp.UI
             // F5 / 重啟後，如果目前仍是可編輯狀態，強制把鍵盤焦點放回目前 Cell。
             if (_isEditingMode || !RomDataGrid.IsReadOnly)
             {
-                Dispatcher.BeginInvoke(
+                _ = Dispatcher.BeginInvoke(
                     new Action(FocusCurrentCellForEditNavigation),
                     DispatcherPriority.Input);
             }
@@ -13253,15 +13258,7 @@ namespace QuickPlayCSharp.UI
 
                 if (RomDataGrid != null && RomDataGrid.Items.Count > 0)
                 {
-                    bool targetExists = RomDataGrid.Items
-                        .Cast<object>()
-                        .OfType<GameRom>()
-                        .Any(r =>
-                            (!string.IsNullOrWhiteSpace(state.RomPath) &&
-                             string.Equals(r.RomPath, state.RomPath, StringComparison.OrdinalIgnoreCase)) ||
-                            (string.IsNullOrWhiteSpace(state.RomPath) &&
-                             !string.IsNullOrWhiteSpace(state.MameName) &&
-                             string.Equals(r.MameName, state.MameName, StringComparison.OrdinalIgnoreCase)));
+                    bool targetExists = FindTargetRom(state) != null;
 
                     if (targetExists)
                     {
@@ -13397,7 +13394,10 @@ namespace QuickPlayCSharp.UI
                 {
                     RomPath = rom.RomPath,
                     MameName = rom.MameName,
-                    Platform = rom.Platform
+                    Platform = rom.Platform,
+                    GroupId = rom.GroupId,
+                    IsGroupParent = rom.IsGroupParent,
+                    IsGroupChild = rom.IsGroupChild
                 };
             }
 
@@ -13429,33 +13429,56 @@ namespace QuickPlayCSharp.UI
         }
         private GameRom? FindTargetRom(SelectionState state)
         {
-            GameRom? targetRom = null;
+            IEnumerable<GameRom> candidates = RomDataGrid.Items
+                .Cast<GameRom>();
 
-            if (!string.IsNullOrEmpty(state.MameName))
+            if (!string.IsNullOrWhiteSpace(state.Platform))
             {
-                targetRom = RomDataGrid.Items
-                    .Cast<GameRom>()
-                    .FirstOrDefault(r =>
-                        !string.IsNullOrEmpty(r.MameName) &&
-                        r.MameName.Equals(state.MameName,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        (string.IsNullOrWhiteSpace(state.Platform) ||
-                         string.Equals(r.Platform, state.Platform, StringComparison.OrdinalIgnoreCase)));
+                candidates = candidates.Where(r =>
+                    string.Equals(r.Platform, state.Platform, StringComparison.OrdinalIgnoreCase));
             }
 
-            if (targetRom == null &&
-                !string.IsNullOrEmpty(state.RomPath))
+            // Parent / Child 可能共用 RomPath / MameName。
+            // 先用 GroupId + 角色鎖定真正的那一筆，避免 Parent 還原成 Child。
+            if (!string.IsNullOrWhiteSpace(state.GroupId))
             {
-                targetRom = RomDataGrid.Items
-                    .Cast<GameRom>()
-                    .FirstOrDefault(r =>
-                        r.RomPath == state.RomPath &&
-                        (string.IsNullOrWhiteSpace(state.Platform) ||
-                         string.Equals(r.Platform, state.Platform, StringComparison.OrdinalIgnoreCase)));
+                var roleTarget = candidates.FirstOrDefault(r =>
+                    string.Equals(r.GroupId, state.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == state.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild &&
+                    (!string.IsNullOrWhiteSpace(state.RomPath)
+                        ? string.Equals(r.RomPath, state.RomPath, StringComparison.OrdinalIgnoreCase)
+                        : string.Equals(r.MameName, state.MameName, StringComparison.OrdinalIgnoreCase)));
+
+                if (roleTarget != null)
+                    return roleTarget;
             }
 
-            return targetRom;
+            // 沒有 GroupId 時仍然用角色區分，避免一般 Game 與特殊資料誤配。
+            if (!string.IsNullOrWhiteSpace(state.RomPath))
+            {
+                var roleTarget = candidates.FirstOrDefault(r =>
+                    string.Equals(r.RomPath, state.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == state.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild &&
+                    (string.IsNullOrWhiteSpace(state.MameName) ||
+                     string.Equals(r.MameName, state.MameName, StringComparison.OrdinalIgnoreCase)));
+
+                if (roleTarget != null)
+                    return roleTarget;
+            }
+
+            if (!string.IsNullOrWhiteSpace(state.MameName))
+            {
+                return candidates.FirstOrDefault(r =>
+                    string.Equals(r.MameName, state.MameName, StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == state.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild);
+            }
+
+            return null;
         }
+
         private void RestoreSelection(SelectionState state)
         {
             // =========================================================
@@ -13587,12 +13610,41 @@ namespace QuickPlayCSharp.UI
         {
             // ⭐ 群組展開時也允許手動點擊表頭排序。
             // SortWeight 已提供穩定的第二順位，不再需要因群組展開而鎖定排序。
-            // 🌟 更新全域鎖定器
-            _activeSortPropertyName =
+            //
+            // ⭐【v19 修正】：完全由我們自己的全域排序狀態控制方向。
+            // 不再依賴 e.Column.SortDirection，因為本方法會設定 e.Handled = true，
+            // WPF 原生排序不會替我們更新該欄位的 SortDirection。
+            //
+            // 規則：
+            //   1. 第一次點某個新欄位 → 遞增 ↑
+            //   2. 再次點目前相同欄位 → 遞減 ↓
+            //   3. 再點一次 → 再次反轉
+            string clickedProperty =
                 NormalizeSortPropertyName(e.Column.SortMemberPath);
-            _activeSortDirection = (e.Column.SortDirection != System.ComponentModel.ListSortDirection.Descending)
-                                   ? System.ComponentModel.ListSortDirection.Ascending
-                                   : System.ComponentModel.ListSortDirection.Descending;
+
+            if (string.IsNullOrWhiteSpace(clickedProperty))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (string.Equals(
+                    clickedProperty,
+                    _activeSortPropertyName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                // 同一欄位再次點擊：遞增 ↔ 遞減
+                _activeSortDirection =
+                    _activeSortDirection == System.ComponentModel.ListSortDirection.Ascending
+                        ? System.ComponentModel.ListSortDirection.Descending
+                        : System.ComponentModel.ListSortDirection.Ascending;
+            }
+            else
+            {
+                // 換到新的欄位：第一次固定從遞增開始
+                _activeSortPropertyName = clickedProperty;
+                _activeSortDirection = System.ComponentModel.ListSortDirection.Ascending;
+            }
 
             // ⭐ 完全接管傳統模式排序。
             // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
@@ -17084,6 +17136,34 @@ namespace QuickPlayCSharp.UI
             Debug.WriteLine(
                 $"[NameExchange][Commit] Applied={exchangedCount}, ShouldExchange={shouldExchange}, TargetLanguage={targetNameLang}");
         }
+        // =========================================================
+        // ⭐ AI 名稱同步：一定要以「同一物件 / 群組角色」辨識 ROM。
+        //
+        // Group Parent 與其 Anchor Child 可能共用 RomPath、RomFileName、
+        // 甚至 MameName。只用 RomPath FirstOrDefault() 會先找到 Child，
+        // 導致「替 Parent 查譯名，Child 也被改名」。
+        // =========================================================
+        private GameRom? FindSameRomInAllScannedRoms(GameRom source)
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                return null;
+
+            // 最可靠：目前 DataGrid 與全域清單通常持有同一個 GameRom 物件。
+            var sameReference = _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, source));
+            if (sameReference != null)
+                return sameReference;
+
+            // 若未共用 reference，至少必須把 Platform + GroupId + Parent/Child
+            // 角色一起納入，不能只靠 RomPath。
+            return _allScannedRoms.FirstOrDefault(r =>
+                r.IsGroupParent == source.IsGroupParent &&
+                r.IsGroupChild == source.IsGroupChild &&
+                string.Equals(r.Platform ?? string.Empty, source.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.GroupId ?? string.Empty, source.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.RomPath ?? string.Empty, source.RomPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MameName ?? string.Empty, source.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+        }
+
         // 點擊「搜尋別名/譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
@@ -17179,7 +17259,10 @@ namespace QuickPlayCSharp.UI
                 {
                     RomPath = selectedRom.RomPath,
                     MameName = selectedRom.MameName,
-                    Platform = selectedRom.Platform
+                    Platform = selectedRom.Platform,
+                    GroupId = selectedRom.GroupId,
+                    IsGroupParent = selectedRom.IsGroupParent,
+                    IsGroupChild = selectedRom.IsGroupChild
                 };
 
             string originalName =
@@ -17703,7 +17786,7 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 同步更新全域清單
-                        var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == rom.RomPath);
+                        var targetInAll = FindSameRomInAllScannedRoms(rom);
                         if (targetInAll != null)
                         {
                             targetInAll.RomName = rom.RomName;
@@ -17891,7 +17974,7 @@ namespace QuickPlayCSharp.UI
                         }
 
                         // 同步更新全域清單
-                        var targetInAll = _allScannedRoms.FirstOrDefault(r => r.RomPath == rom.RomPath);
+                        var targetInAll = FindSameRomInAllScannedRoms(rom);
                         if (targetInAll != null)
                         {
                             targetInAll.RomName = rom.RomName;
@@ -21984,7 +22067,7 @@ namespace QuickPlayCSharp.UI
 
             var dialog =
                 new BatchEditBooleanWindow(
-                    "批次修改已完成",
+                    "批次修改已通關",
                     selectedRoms.Count);
 
             dialog.Owner = this;
@@ -22006,7 +22089,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 TxtStatus.Text =
-                    $"✅ 已將【{selectedRoms.Count}】款遊戲的「已完成」設定修改完成。";
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的「已通關」設定修改完成。";
             }
         }
         private async void MenuBatchEditEmulator_Click(object sender, RoutedEventArgs e)

@@ -261,7 +261,7 @@
                                               Click="MenuBatchEdit18Plus_Click"/>
 
                                         <MenuItem Name="MenuBatchEditCompleted"
-                                              Header="已完成"
+                                              Header="已通關"
                                               Click="MenuBatchEditCompleted_Click"/>
 
                                         <MenuItem Name="MenuBatchEditEmulator"
