@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -45,6 +45,16 @@ namespace QuickPlayCSharp.UI
             new Dictionary<string, GameRomEditSnapshot>(StringComparer.OrdinalIgnoreCase);
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
+
+        // ⭐ 編輯模式目前 Cell 的白色框提示
+        private System.Windows.Controls.DataGridCell? _highlightedCurrentCell;
+        private bool _currentCellHighlightStyleInstalled = false;
+        private static readonly DependencyProperty GpcCurrentCellProperty =
+            DependencyProperty.RegisterAttached(
+                "GpcCurrentCell",
+                typeof(bool),
+                typeof(MainWindow),
+                new PropertyMetadata(false));
 
         // ====================================================================
         // 💾【中央防撞寫入排隊隔離艙】：隔離任何多執行緒互撞的黃金神盾
@@ -498,7 +508,13 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            RomDataGrid.PreviewTextInput += RomDataGrid_PreviewTextInput;
+            // ⭐ Window 層再接一次：F5 / 重啟後若鍵盤焦點暫時不在 DataGrid，
+            // 仍能讓「選格後直接打字」進入目前 Cell，而不是落到搜尋。
+            this.PreviewTextInput += MainWindow_PreviewTextInput;
+            RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            this.Loaded += MainWindow_EditNavigationLoaded;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
@@ -560,7 +576,13 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
+            RomDataGrid.PreviewTextInput += RomDataGrid_PreviewTextInput;
+            // ⭐ Window 層再接一次：F5 / 重啟後若鍵盤焦點暫時不在 DataGrid，
+            // 仍能讓「選格後直接打字」進入目前 Cell，而不是落到搜尋。
+            this.PreviewTextInput += MainWindow_PreviewTextInput;
+            RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            this.Loaded += MainWindow_EditNavigationLoaded;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             // ⭕ F5 建立的新 MainWindow 也必須註冊 PreviewKeyDown，
@@ -2796,6 +2818,15 @@ namespace QuickPlayCSharp.UI
             this.Visibility = Visibility.Visible;
             this.Activate();
 
+            InstallCurrentCellHighlightStyle();
+            UpdateCurrentCellHighlight();
+            if (_isEditingMode || !RomDataGrid.IsReadOnly)
+            {
+                _ = Dispatcher.BeginInvoke(
+                    new Action(FocusCurrentCellForEditNavigation),
+                    DispatcherPriority.Input);
+            }
+
             // ⭐ 傳統模式水平 ScrollBar 箭號：一次移動一個欄位。
             //    此時 DataGrid 的 ScrollViewer / ScrollBar Template 已經建立完成。
             InitTraditionalHorizontalScrollBarArrowHandling();
@@ -4816,91 +4847,225 @@ namespace QuickPlayCSharp.UI
             SyncCardSortControls();
         }
         // ================================================================
-        // ⭐ 傳統模式：鍵盤方向鍵 / Enter 與 DataGrid「錨點」同步
+        // ⭐ 傳統模式：編輯中的方向鍵 / Enter 行為
         //
-        // WPF DataGrid 在 Cell 編輯模式中，Enter 可能會把 CurrentCell
-        // 移到下一格，但 SelectedItem 不一定同步更新；如果下一次再按
-        // ↑ / ↓ / ← / →，畫面上的編輯游標與程式的「目前選取遊戲」就會
-        // 分離，後續輸入資料可能寫回上一列。
+        // 重要原則：
+        // 1. 只有「真正正在編輯的 DataGridCell」才視為編輯狀態。
+        //    不使用 _isEditingMode 判斷，因為它代表的是整體資料編輯模式，
+        //    Enter 確定後它通常仍然是 true。
+        // 2. 編輯 TextBox 時，← / → 必須交給 TextBox，讓它移動文字游標。
+        // 3. 編輯時 ↑ / ↓ 也不由這裡攔截，保留 WPF 編輯器原生行為。
+        // 4. Enter 只提交目前 Cell / Row，不允許 DataGrid 自動跳到下一列。
+        // 5. Enter 確定後仍停在原本的 Cell；此時再按 ← / →，才換 DataGrid 格子。
         //
-        // 這裡統一以 CurrentCell.Item 作為編輯模式下的真正鍵盤錨點，
-        // 並在方向鍵移動時同步：
-        //   CurrentCell / CurrentColumn
-        //   SelectedItem / SelectedIndex
-        //   _selectedGame
-        //
-        // 非編輯模式則維持原本的上下移動行為。
+        // 非編輯模式則維持原本的 ↑ / ↓ 快速換列行為。
         // ================================================================
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
                 return;
 
-            bool isArrowKey =
-                e.Key == System.Windows.Input.Key.Up ||
-                e.Key == System.Windows.Input.Key.Down ||
-                e.Key == System.Windows.Input.Key.Left ||
-                e.Key == System.Windows.Input.Key.Right;
+            // 只有真正的 DataGridCell 正在編輯時，方向鍵才交給文字編輯器。
+            // _isEditingMode 代表「整體資料編輯模式」，不能拿來判斷目前 Cell 是否正在輸入。
+            var editingCell = FindVisualParent<System.Windows.Controls.DataGridCell>(
+                e.OriginalSource as DependencyObject);
+            bool isCellEditing = editingCell?.IsEditing == true;
 
             // ------------------------------------------------------------
-            // 編輯模式：方向鍵直接以 DataGrid 的 CurrentCell 做導航。
-            // 不讓 TextBox 把方向鍵只當成游標移動，造成 SelectedItem 落後。
+            // 編輯中的 Enter：只確定目前 Cell / Row，絕對不跳下一列。
             // ------------------------------------------------------------
-            if (_isEditingMode && isArrowKey)
+            if (isCellEditing && e.Key == System.Windows.Input.Key.Enter)
             {
-                NavigateEditingCellWithArrowKey(e.Key);
+                bool cellCommitted = RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Cell,
+                    true);
+
+                if (cellCommitted)
+                {
+                    RomDataGrid.CommitEdit(
+                        System.Windows.Controls.DataGridEditingUnit.Row,
+                        true);
+                }
+
+                // Commit 後 WPF 可能把焦點狀態更新到 CurrentCell；同步我們自己的選取錨點。
+                SyncSelectionToCurrentCell();
+
+                // Enter 只做「確定」，不做任何上下左右導航，也不啟動遊戲。
                 e.Handled = true;
                 return;
             }
 
             // ------------------------------------------------------------
-            // 編輯模式：Enter 由 WPF DataGrid 完成原生「下一格」移動，
-            // 我們在事件完成後只同步「錨點」，不攔截 Enter。
+            // 編輯中的方向鍵：全部交給 TextBox / ComboBox 編輯器。
+            // 尤其 ← / → 必須移動「文字游標」，不能換 DataGrid 格子。
             // ------------------------------------------------------------
-            if (_isEditingMode && e.Key == System.Windows.Input.Key.Enter)
+            if (isCellEditing &&
+                (e.Key == System.Windows.Input.Key.Up ||
+                 e.Key == System.Windows.Input.Key.Down ||
+                 e.Key == System.Windows.Input.Key.Left ||
+                 e.Key == System.Windows.Input.Key.Right))
             {
-                Dispatcher.BeginInvoke(
-                    new Action(() => SyncSelectionToCurrentCell()),
-                    System.Windows.Threading.DispatcherPriority.Input);
                 return;
             }
 
             // ------------------------------------------------------------
-            // 非編輯模式：維持原本的上下鍵快速換列。
+            // 非 Cell 編輯狀態：↑ ↓ ← → 都用來移動 DataGrid 的「目前格子」。
+            // _isEditingMode == true 時，移到新格子後仍然停留在選取狀態，
+            // 不自動 BeginEdit；接著直接打字，PreviewTextInput 會幫你進入編輯。
             // ------------------------------------------------------------
             if (e.Key == System.Windows.Input.Key.Up ||
-                e.Key == System.Windows.Input.Key.Down)
+                e.Key == System.Windows.Input.Key.Down ||
+                e.Key == System.Windows.Input.Key.Left ||
+                e.Key == System.Windows.Input.Key.Right)
             {
-                if (e.OriginalSource is System.Windows.Controls.TextBox)
+                // 如果事件其實來自 TextBox / ComboBox，不能把方向鍵拿走。
+                if (e.OriginalSource is System.Windows.Controls.TextBox ||
+                    e.OriginalSource is System.Windows.Controls.ComboBox)
                     return;
 
-                int currentIndex = RomDataGrid.SelectedIndex;
-                int maxIndex = RomDataGrid.Items.Count - 1;
-
-                if (maxIndex < 0)
+                int maxRowIndex = RomDataGrid.Items.Count - 1;
+                if (maxRowIndex < 0)
                     return;
 
-                int targetIndex = currentIndex;
+                GameRom? currentRom =
+                    RomDataGrid.CurrentCell.Item as GameRom
+                    ?? RomDataGrid.SelectedItem as GameRom
+                    ?? _selectedGame;
 
-                if (e.Key == System.Windows.Input.Key.Up && currentIndex > 0)
-                    targetIndex = currentIndex - 1;
-                else if (e.Key == System.Windows.Input.Key.Down && currentIndex < maxIndex)
-                    targetIndex = currentIndex + 1;
+                int currentRowIndex = currentRom != null
+                    ? RomDataGrid.Items.IndexOf(currentRom)
+                    : RomDataGrid.SelectedIndex;
 
-                if (targetIndex != currentIndex)
+                if (currentRowIndex < 0)
                 {
-                    RomDataGrid.SelectedIndex = targetIndex;
-                    var targetItem = RomDataGrid.Items[targetIndex];
-
-                    RomDataGrid.CurrentCell =
-                        new System.Windows.Controls.DataGridCellInfo(
-                            targetItem,
-                            RomDataGrid.CurrentColumn);
-
-                    RomDataGrid.ScrollIntoView(targetItem);
-                    e.Handled = true;
+                    currentRowIndex =
+                        (e.Key == System.Windows.Input.Key.Up ||
+                         e.Key == System.Windows.Input.Key.Left)
+                        ? maxRowIndex
+                        : 0;
                 }
 
+                // 先決定目前欄位。
+                int currentColumnIndex = -1;
+                if (RomDataGrid.CurrentColumn != null)
+                    currentColumnIndex = RomDataGrid.Columns.IndexOf(RomDataGrid.CurrentColumn);
+
+                if (currentColumnIndex < 0 ||
+                    currentColumnIndex >= RomDataGrid.Columns.Count ||
+                    RomDataGrid.Columns[currentColumnIndex].Visibility != Visibility.Visible)
+                {
+                    currentColumnIndex = RomDataGrid.Columns
+                        .Select((column, index) => new { column, index })
+                        .FirstOrDefault(x => x.column.Visibility == Visibility.Visible)?.index ?? -1;
+                }
+
+                if (currentColumnIndex < 0)
+                    return;
+
+                int targetRowIndex = currentRowIndex;
+                int targetColumnIndex = currentColumnIndex;
+
+                switch (e.Key)
+                {
+                    case System.Windows.Input.Key.Up:
+                        targetRowIndex = Math.Max(0, currentRowIndex - 1);
+                        break;
+
+                    case System.Windows.Input.Key.Down:
+                        targetRowIndex = Math.Min(maxRowIndex, currentRowIndex + 1);
+                        break;
+
+                    case System.Windows.Input.Key.Left:
+                        targetColumnIndex = Math.Max(0, currentColumnIndex - 1);
+                        break;
+
+                    case System.Windows.Input.Key.Right:
+                        targetColumnIndex = Math.Min(
+                            RomDataGrid.Columns.Count - 1,
+                            currentColumnIndex + 1);
+                        break;
+                }
+
+                // 不跳到隱藏欄位。
+                if (targetColumnIndex >= 0 &&
+                    targetColumnIndex < RomDataGrid.Columns.Count &&
+                    RomDataGrid.Columns[targetColumnIndex].Visibility != Visibility.Visible)
+                {
+                    int step =
+                        (e.Key == System.Windows.Input.Key.Left ||
+                         e.Key == System.Windows.Input.Key.Up) ? -1 : 1;
+
+                    int scan = targetColumnIndex;
+                    while (scan >= 0 && scan < RomDataGrid.Columns.Count &&
+                           RomDataGrid.Columns[scan].Visibility != Visibility.Visible)
+                    {
+                        scan += step;
+                    }
+
+                    if (scan < 0 || scan >= RomDataGrid.Columns.Count)
+                        return;
+
+                    targetColumnIndex = scan;
+                }
+
+                if (targetRowIndex == currentRowIndex &&
+                    targetColumnIndex == currentColumnIndex)
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                if (targetRowIndex < 0 || targetRowIndex >= RomDataGrid.Items.Count ||
+                    targetColumnIndex < 0 || targetColumnIndex >= RomDataGrid.Columns.Count)
+                    return;
+
+                var targetItem = RomDataGrid.Items[targetRowIndex] as GameRom;
+                var targetColumn = RomDataGrid.Columns[targetColumnIndex];
+                if (targetItem == null || targetColumn.Visibility != Visibility.Visible)
+                    return;
+
+                // 如果之前有殘留 Cell 編輯狀態，先確定它；正常情況這裡不會觸發。
+                RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Cell,
+                    true);
+
+                RomDataGrid.SelectedItem = targetItem;
+                RomDataGrid.SelectedIndex = targetRowIndex;
+                _selectedGame = targetItem;
+
+                RomDataGrid.CurrentCell =
+                    new System.Windows.Controls.DataGridCellInfo(
+                        targetItem,
+                        targetColumn);
+
+                RomDataGrid.ScrollIntoView(targetItem, targetColumn);
+                RomDataGrid.UpdateLayout();
+
+                // 把鍵盤焦點留在 DataGrid，而不是讓字母鍵落到搜尋欄。
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetItem)
+                                is System.Windows.Controls.DataGridRow row)
+                            {
+                                row.Focus();
+                            }
+
+                            RomDataGrid.CurrentCell =
+                                new System.Windows.Controls.DataGridCellInfo(
+                                    targetItem,
+                                    targetColumn);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[DataGridKeyboard] Focus failed: {ex.Message}");
+                        }
+                    }),
+                    DispatcherPriority.Input);
+
+                e.Handled = true;
                 return;
             }
 
@@ -4914,10 +5079,32 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 非編輯狀態的 Enter：維持原本「啟動遊戲」功能。
             if (e.Key == System.Windows.Input.Key.Enter)
             {
                 if (e.OriginalSource is System.Windows.Controls.TextBox)
                     return;
+
+                // 在「資料編輯模式」中，如果目前沒有正在編輯 Cell，
+                // Enter 不應該啟動遊戲；它的用途是開始編輯目前 Cell。
+                if (_isEditingMode)
+                {
+                    e.Handled = true;
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            try
+                            {
+                                RomDataGrid.BeginEdit();
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine($"[DataGridKeyboard] BeginEdit failed: {ex.Message}");
+                            }
+                        }),
+                        DispatcherPriority.Input);
+                    return;
+                }
 
                 var selectedRom = GetCurrentSelectedGame();
 
@@ -4971,6 +5158,359 @@ namespace QuickPlayCSharp.UI
                     e.Handled = true;
                 }
             }
+        }
+
+        // ================================================================
+        // ⭐ 編輯模式：選中 DataGrid Cell 後直接打字
+        //
+        // 問題：原本 RomDataGrid_KeyDown 會把字母 / 數字視為「連續搜尋」，
+        // 因此即使使用者已經開啟「資料編輯模式」，按鍵仍然跑去搜尋。
+        //
+        // 現在改成：
+        //   1. 目前沒有正在編輯 Cell + _isEditingMode = true
+        //   2. 使用者直接輸入文字
+        //   3. 立刻 BeginEdit 目前 CurrentCell
+        //   4. 把這次輸入的文字放進編輯器，並選取原值後取代
+        //
+        // 這樣操作就和一般表格的「選格 → 直接打字」一致。
+        // ================================================================
+        // ================================================================
+        // ⭐ 編輯模式目前 Cell 視覺提示
+        //
+        // 藍底代表 DataGrid 的選取；白色框代表「真正可以開始編輯的目前 Cell」。
+        // 滑鼠點選、↑↓←→ 移動、F5 / 開機還原都會重新同步。
+        // ================================================================
+        private void InstallCurrentCellHighlightStyle()
+        {
+            if (_currentCellHighlightStyleInstalled || RomDataGrid == null)
+                return;
+
+            try
+            {
+                var originalStyle = RomDataGrid.CellStyle;
+                var style = originalStyle != null
+                    ? new System.Windows.Style(typeof(System.Windows.Controls.DataGridCell), originalStyle)
+                    : new System.Windows.Style(typeof(System.Windows.Controls.DataGridCell));
+
+                var trigger = new System.Windows.Trigger
+                {
+                    Property = GpcCurrentCellProperty,
+                    Value = true
+                };
+                trigger.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.BorderBrushProperty,
+                        System.Windows.Media.Brushes.White));
+                trigger.Setters.Add(
+                    new System.Windows.Setter(
+                        System.Windows.Controls.DataGridCell.BorderThicknessProperty,
+                        new Thickness(2)));
+
+                style.Triggers.Add(trigger);
+                RomDataGrid.CellStyle = style;
+                _currentCellHighlightStyleInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[DataGridKeyboard] Install cell highlight failed: {ex.Message}");
+            }
+        }
+
+        private void RomDataGrid_CurrentCellChanged(object? sender, EventArgs e)
+        {
+            UpdateCurrentCellHighlight();
+        }
+
+        private void UpdateCurrentCellHighlight()
+        {
+            if (RomDataGrid == null)
+                return;
+
+            InstallCurrentCellHighlightStyle();
+
+            if (_highlightedCurrentCell != null)
+            {
+                _highlightedCurrentCell.SetValue(GpcCurrentCellProperty, false);
+                _highlightedCurrentCell = null;
+            }
+
+            if ((!_isEditingMode && RomDataGrid.IsReadOnly) || RomDataGrid.Items.Count == 0)
+                return;
+
+            GameRom? currentRom =
+                RomDataGrid.CurrentCell.Item as GameRom
+                ?? RomDataGrid.SelectedItem as GameRom
+                ?? _selectedGame;
+
+            if (currentRom == null || !RomDataGrid.Items.Contains(currentRom))
+                return;
+
+            DataGridColumn? currentColumn = RomDataGrid.CurrentColumn;
+            if (currentColumn == null || currentColumn.Visibility != Visibility.Visible)
+            {
+                currentColumn = RomDataGrid.Columns.FirstOrDefault(
+                    c => c.Visibility == Visibility.Visible);
+            }
+
+            if (currentColumn == null)
+                return;
+
+            // 開機 / F5 / Refresh 後 Cell 尚未產生時，下一個 UI cycle 再試一次。
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    try
+                    {
+                        var cell = FindDataGridCell(currentRom, currentColumn);
+                        if (cell == null)
+                        {
+                            RomDataGrid.ScrollIntoView(currentRom, currentColumn);
+                            Dispatcher.BeginInvoke(
+                                new Action(UpdateCurrentCellHighlight),
+                                DispatcherPriority.Render);
+                            return;
+                        }
+
+                        _highlightedCurrentCell = cell;
+                        cell.SetValue(GpcCurrentCellProperty, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[DataGridKeyboard] Update cell highlight failed: {ex.Message}");
+                    }
+                }),
+                DispatcherPriority.Render);
+        }
+
+        private void MainWindow_EditNavigationLoaded(object? sender, RoutedEventArgs e)
+        {
+            InstallCurrentCellHighlightStyle();
+            UpdateCurrentCellHighlight();
+
+            // F5 / 重啟後，如果目前仍是可編輯狀態，強制把鍵盤焦點放回目前 Cell。
+            if (_isEditingMode || !RomDataGrid.IsReadOnly)
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(FocusCurrentCellForEditNavigation),
+                    DispatcherPriority.Input);
+            }
+        }
+
+        private void RomDataGrid_SelectionChangedForEditVisual(object? sender, SelectionChangedEventArgs e)
+        {
+            UpdateCurrentCellHighlight();
+        }
+
+        private void FocusCurrentCellForEditNavigation()
+        {
+            if (RomDataGrid == null || RomDataGrid.Items.Count == 0)
+                return;
+
+            GameRom? currentRom =
+                RomDataGrid.CurrentCell.Item as GameRom
+                ?? RomDataGrid.SelectedItem as GameRom
+                ?? _selectedGame;
+
+            if (currentRom == null || !RomDataGrid.Items.Contains(currentRom))
+                return;
+
+            DataGridColumn? column = RomDataGrid.CurrentColumn;
+            if (column == null || column.Visibility != Visibility.Visible)
+                column = RomDataGrid.Columns.FirstOrDefault(c => c.Visibility == Visibility.Visible);
+
+            if (column == null)
+                return;
+
+            RomDataGrid.SelectedItem = currentRom;
+            RomDataGrid.CurrentCell = new DataGridCellInfo(currentRom, column);
+            RomDataGrid.ScrollIntoView(currentRom, column);
+            RomDataGrid.UpdateLayout();
+
+            if (FindDataGridCell(currentRom, column) is DataGridCell cell)
+            {
+                cell.Focus();
+                Keyboard.Focus(cell);
+                _highlightedCurrentCell = cell;
+                cell.SetValue(GpcCurrentCellProperty, true);
+            }
+        }
+
+        private void MainWindow_PreviewTextInput(object? sender, System.Windows.Input.TextCompositionEventArgs e)
+        {
+            if ((!_isEditingMode && RomDataGrid.IsReadOnly) || RomDataGrid.Items.Count == 0)
+                return;
+
+            // 已在編輯器內：不要接管文字，讓 TextBox / ComboBox 正常輸入.
+            var editingCell = FindVisualParent<DataGridCell>(e.OriginalSource as DependencyObject);
+            if (editingCell?.IsEditing == true)
+                return;
+
+            // 只處理真正來自 DataGrid 的輸入，避免搜尋框也被我們吃掉。
+            if (!IsDescendantOf(e.OriginalSource as DependencyObject, RomDataGrid))
+                return;
+
+            HandleDirectCellTextInput(e.Text ?? string.Empty, e);
+        }
+
+        private static bool IsDescendantOf(DependencyObject? source, DependencyObject parent)
+        {
+            DependencyObject? current = source;
+            while (current != null)
+            {
+                if (ReferenceEquals(current, parent))
+                    return true;
+                current = VisualTreeHelper.GetParent(current);
+            }
+            return false;
+        }
+
+        private void HandleDirectCellTextInput(string inputText, System.Windows.Input.TextCompositionEventArgs e)
+        {
+            if (string.IsNullOrEmpty(inputText))
+                return;
+
+            GameRom? currentRom =
+                RomDataGrid.CurrentCell.Item as GameRom
+                ?? RomDataGrid.SelectedItem as GameRom
+                ?? _selectedGame;
+
+            DataGridColumn? currentColumn = RomDataGrid.CurrentColumn;
+            if (currentRom == null || currentColumn == null ||
+                currentColumn.Visibility != Visibility.Visible)
+                return;
+
+            e.Handled = true;
+
+            RomDataGrid.SelectedItem = currentRom;
+            RomDataGrid.CurrentCell = new DataGridCellInfo(currentRom, currentColumn);
+            RomDataGrid.ScrollIntoView(currentRom, currentColumn);
+
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    try
+                    {
+                        RomDataGrid.UpdateLayout();
+                        if (!RomDataGrid.BeginEdit())
+                            return;
+
+                        var cell = FindDataGridCell(currentRom, currentColumn);
+                        if (cell == null)
+                            return;
+
+                        TextBox? textBox =
+                            cell.Content as TextBox
+                            ?? FindVisualChild<TextBox>(cell);
+
+                        if (textBox != null)
+                        {
+                            textBox.SelectAll();
+                            textBox.Text = inputText;
+                            textBox.CaretIndex = textBox.Text.Length;
+                            textBox.Focus();
+                            Keyboard.Focus(textBox);
+                        }
+                        else
+                        {
+                            cell.Focus();
+                            Keyboard.Focus(cell);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[DataGridKeyboard] Direct edit failed: {ex.Message}");
+                    }
+                }),
+                DispatcherPriority.Input);
+        }
+
+        private void RomDataGrid_PreviewTextInput(object? sender, System.Windows.Input.TextCompositionEventArgs e)
+        {
+            if (!_isEditingMode ||
+                RomDataGrid.ItemsSource == null ||
+                RomDataGrid.Items.Count == 0)
+                return;
+
+            var editingCell = FindVisualParent<System.Windows.Controls.DataGridCell>(
+                e.OriginalSource as DependencyObject);
+
+            // 已經在編輯時，讓真正的 TextBox / ComboBox 自己處理文字輸入。
+            if (editingCell?.IsEditing == true)
+                return;
+
+            if (RomDataGrid.CurrentCell.Item is not GameRom currentRom)
+                return;
+
+            var currentColumn = RomDataGrid.CurrentColumn;
+            if (currentColumn == null || currentColumn.Visibility != Visibility.Visible)
+                return;
+
+            string inputText = e.Text ?? string.Empty;
+            if (string.IsNullOrEmpty(inputText))
+                return;
+
+            // 先讓 DataGrid 進入目前 Cell 的編輯狀態。
+            bool started = RomDataGrid.BeginEdit();
+            if (!started)
+                return;
+
+            // 這個事件的原始鍵值不能再交給「連續搜尋」處理。
+            e.Handled = true;
+
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    try
+                    {
+                        var cell = FindDataGridCell(currentRom, currentColumn);
+                        if (cell == null)
+                            return;
+
+                        // DataGridTextColumn / 可編輯 ComboBox 最終都會有 TextBox。
+                        TextBox? textBox =
+                            cell.Content as TextBox
+                            ?? FindVisualChild<TextBox>(cell);
+
+                        if (textBox != null)
+                        {
+                            // 第一次直接打字：取代原內容，只留下這次輸入的字元。
+                            textBox.SelectAll();
+                            textBox.Text = inputText;
+                            textBox.CaretIndex = textBox.Text.Length;
+                            textBox.Focus();
+                            return;
+                        }
+
+                        // 如果該欄位不是 TextBox（例如某些 Template），
+                        // 至少把鍵盤焦點放到 Cell，讓控制項自行接手後續輸入。
+                        cell.Focus();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[DataGridKeyboard] Direct text edit failed: {ex.Message}");
+                    }
+                }),
+                DispatcherPriority.Input);
+        }
+
+        private System.Windows.Controls.DataGridCell? FindDataGridCell(
+            GameRom item,
+            System.Windows.Controls.DataGridColumn column)
+        {
+            if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(item)
+                is not System.Windows.Controls.DataGridRow row)
+                return null;
+
+            int columnIndex = RomDataGrid.Columns.IndexOf(column);
+            if (columnIndex < 0)
+                return null;
+
+            var presenter = FindVisualChild<System.Windows.Controls.Primitives.DataGridCellsPresenter>(row);
+            if (presenter == null)
+                return null;
+
+            return presenter.ItemContainerGenerator.ContainerFromIndex(columnIndex)
+                as System.Windows.Controls.DataGridCell;
         }
 
         // ================================================================
@@ -7501,16 +8041,10 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
                 return;
 
-            if (e.Key != System.Windows.Input.Key.Left &&
-                e.Key != System.Windows.Input.Key.Right)
-                return;
-
-            if (e.OriginalSource is System.Windows.Controls.TextBox)
-                return;
-
-            e.Handled = true;
-            ScrollTraditionalDataGridOneColumn(
-                e.Key == System.Windows.Input.Key.Right);
+            // 鍵盤 ← / → 現在由 RomDataGrid_PreviewKeyDown 統一處理「換目前格子」。
+            // 這個事件保留給其他既有水平捲動邏輯，不再攔截鍵盤方向鍵，
+            // 避免「換格」與「水平捲動」互相打架。
+            return;
         }
 
         // ================================================================
@@ -7913,6 +8447,11 @@ namespace QuickPlayCSharp.UI
 
                 RomDataGrid.IsReadOnly = false;
                 _isEditingMode = true;
+
+                InstallCurrentCellHighlightStyle();
+                _ = Dispatcher.BeginInvoke(
+                    new Action(FocusCurrentCellForEditNavigation),
+                    DispatcherPriority.Input);
 
                 BtnToggleEdit.Content = " 🔓 資料鎖定 ";
 
@@ -8842,6 +9381,7 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            UpdateCurrentCellHighlight();
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
                                            // 🎯 Modern → Traditional 切換期間，
                                            // RefreshListKeepSearchMode() 可能讓 DataGrid 暫時選到第一筆。
@@ -9318,6 +9858,11 @@ namespace QuickPlayCSharp.UI
         private async void RomDataGrid_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.OriginalSource is System.Windows.Controls.TextBox) return;
+
+            // 🔒 資料編輯模式下，字母 / 數字不能再被這個事件拿去做遊戲搜尋。
+            // PreviewTextInput 會先負責「選格後直接打字 → 進入 Cell 編輯」。
+            if (_isEditingMode)
+                return;
 
             char targetChar = '\0';
             string pressedKey = e.Key.ToString();
