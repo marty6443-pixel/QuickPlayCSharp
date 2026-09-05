@@ -9984,8 +9984,13 @@ namespace QuickPlayCSharp.UI
             var foundRom = _allScannedRoms.FirstOrDefault(r => r.RomPath == targetRomPath);
             if (foundRom == null) return;
 
-            // 單純做好選取與滾動，不要觸發任何多選定錨的魔法，交給 PreviewMouseDown 去處理 Shift
+            // 單純做好選取；編輯模式下若目前正在保護 ScrollBar，
+            // 絕對不能因為群組建立 / 解除群組等後續定位再次捲動。
             RomDataGrid.SelectedItem = foundRom;
+
+            if (_suppressDataGridAutoScrollAfterBatch)
+                return;
+
             RomDataGrid.ScrollIntoView(foundRom);
         }
         private T? GetDescendantByType<T>(Visual element) where T : Visual
@@ -11633,6 +11638,9 @@ namespace QuickPlayCSharp.UI
                     groupParent,
                     selectedRoms);
 
+                if (!_isModernCardView && _isEditingMode)
+                    _suppressDataGridAutoScrollAfterBatch = true;
+
                 RefreshListKeepSearchMode();
 
                 TxtStatus.Text =
@@ -11741,6 +11749,9 @@ namespace QuickPlayCSharp.UI
                     // F5 時無法靠 Delta 把舊 Child Key 轉成新的 Game Key。
                     // 因此這裡必須做一次完整快取提交，讓 rom_cache.json 立即保存
                     // IsGroupChild=false / GroupId=null 等最終狀態。
+                    if (!_isModernCardView && _isEditingMode)
+                        _suppressDataGridAutoScrollAfterBatch = true;
+
                     await SaveRomCacheToDiskAsync(fullSave: true);
                     RefreshListKeepSearchMode();
 
@@ -11777,6 +11788,21 @@ namespace QuickPlayCSharp.UI
                 !parentRom.IsGroupParent)
             {
                 return;
+            }
+
+            // =========================================================
+            // ⭐ 編輯模式下「單一群組展開 / 收合」也會重新建立
+            //    DataGrid Row / CurrentCell。
+            //
+            //    與「展開所有群組」相同，這些重新建立過程可能排入
+            //    延遲的 ScrollIntoView()，導致使用者拖 ScrollBar 後
+            //    又被拉回目前選取遊戲。
+            //
+            //    因此單一群組操作也必須進入同一個 auto-scroll 抑制狀態。
+            // =========================================================
+            if (_isEditingMode)
+            {
+                ReleaseDataGridAfterBatchEdit();
             }
 
             parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
@@ -13230,6 +13256,15 @@ namespace QuickPlayCSharp.UI
                 else
                     selectionBeforeExpand = RomCardListBox?.SelectedItem as GameRom;
 
+                // ⭐ 編輯模式展開全部群組時，重新建立 DataGrid Row / CurrentCell
+                //    會觸發多個延遲的 CurrentCell / Focus 回呼。
+                //    這些回呼若再次 ScrollIntoView(目前選取遊戲)，使用者剛拖動
+                //    ScrollBar 就會被立即拉回原本選取列。
+                //    先沿用既有的 auto-scroll 抑制機制，讓這次「展開全部」
+                //    完成後由使用者自己決定 ScrollBar 位置。
+                if (!_isModernCardView && _isEditingMode)
+                    _suppressDataGridAutoScrollAfterBatch = true;
+
                 try
                 {
                     foreach (var rom in _allScannedRoms)
@@ -13400,6 +13435,27 @@ namespace QuickPlayCSharp.UI
 
             _selectedGame = targetRom;
             RomDataGrid.SelectedItem = targetRom;
+
+            // ⭐ 編輯模式展開/重建群組後，如果 auto-scroll 正在被抑制，
+            //    只恢復「選取」，絕對不要 ScrollIntoView。
+            //    否則即使第一次沒有捲動，下面的 Dispatcher 回呼仍會把
+            //    ScrollBar 強制拉回目前選取遊戲。
+            if (_suppressDataGridAutoScrollAfterBatch)
+            {
+                await Dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        if (RomDataGrid == null)
+                            return;
+
+                        RomDataGrid.SelectedItem = targetRom;
+                        UpdateRightPanelPreview();
+                    },
+                    System.Windows.Threading.DispatcherPriority.Input);
+
+                return;
+            }
+
             RomDataGrid.UpdateLayout();
             RomDataGrid.ScrollIntoView(targetRom);
 
@@ -13474,6 +13530,15 @@ namespace QuickPlayCSharp.UI
 
                         if (RomDataGrid.SelectedItem is GameRom restoredRom)
                         {
+                            // 編輯模式的批次刷新若正在保護 ScrollBar，
+                            // 只恢復選取，不做任何自動捲動。
+                            if (_suppressDataGridAutoScrollAfterBatch)
+                            {
+                                _selectedGame = restoredRom;
+                                UpdateRightPanelPreview();
+                                return;
+                            }
+
                             RomDataGrid.UpdateLayout();
                             RomDataGrid.ScrollIntoView(restoredRom);
                             _selectedGame = restoredRom;
@@ -13518,10 +13583,14 @@ namespace QuickPlayCSharp.UI
 
                 if (RomDataGrid.SelectedItem is GameRom restoredRom)
                 {
-                    RomDataGrid.UpdateLayout();
-                    RomDataGrid.ScrollIntoView(restoredRom);
                     _selectedGame = restoredRom;
                     UpdateRightPanelPreview();
+
+                    if (_suppressDataGridAutoScrollAfterBatch)
+                        return;
+
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.ScrollIntoView(restoredRom);
                 }
             }
         }
@@ -13747,6 +13816,12 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.SelectedIndex =
                     RomDataGrid.Items.IndexOf(targetRom);
 
+                // 編輯模式下的資料刷新可能重建 Row。
+                // 若目前處於「使用者自行控制 ScrollBar」狀態，
+                // 只恢復選取，不得再次 ScrollIntoView。
+                if (_suppressDataGridAutoScrollAfterBatch)
+                    return;
+
                 // 排序完成後再更新 Layout，確保 ScrollIntoView 針對的是
                 // 最終排序下的 DataGridRow。
                 RomDataGrid.UpdateLayout();
@@ -13777,6 +13852,19 @@ namespace QuickPlayCSharp.UI
                 _isModernCardView &&
                 (!string.IsNullOrEmpty(selection.RomPath ?? string.Empty) ||
                  !string.IsNullOrEmpty(selection.MameName ?? string.Empty));
+
+            // =========================================================
+            // ⭐ 編輯模式的所有「資料刷新」統一進入 ScrollBar 保護狀態。
+            //
+            // 不只批次修改 / 群組操作，排序、最愛、系列、可執行狀態、
+            // AI 名稱更新等都可能重建 DataGrid Row / CurrentCell。
+            // 若不在 Refresh 前先封鎖，延遲的 ScrollIntoView 仍可能把
+            // 使用者正在拖動的 ScrollBar 拉回選取遊戲。
+            //
+            // 使用者真正點擊遊戲列或使用鍵盤導航後，既有事件會解除此狀態。
+            // =========================================================
+            if (!_isModernCardView && _isEditingMode)
+                _suppressDataGridAutoScrollAfterBatch = true;
 
             RefreshCurrentList();
 
@@ -13968,6 +14056,12 @@ namespace QuickPlayCSharp.UI
             // 不讓 DataGrid 內建排序覆蓋我們的「第二順位＝遊戲名稱」規則。
             e.Handled = true;
 
+            // ⭐ 編輯模式排序也屬於「結構性刷新」。
+            // 先進入 ScrollBar 保護狀態，避免排序完成後的延遲回呼
+            // 把使用者正在拖動的 ScrollBar 拉回目前選取遊戲。
+            if (_isEditingMode)
+                _suppressDataGridAutoScrollAfterBatch = true;
+
             // ⭐ 排序前先記住目前選中的遊戲。
             // 排序會改變 DataGrid 的列順序，因此排序完成後要把它重新捲回可視範圍。
             GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
@@ -13986,7 +14080,9 @@ namespace QuickPlayCSharp.UI
                         if (RomDataGrid.Items.Contains(selectedGame))
                         {
                             RomDataGrid.SelectedItem = selectedGame;
-                            RomDataGrid.ScrollIntoView(selectedGame);
+
+                            if (!_suppressDataGridAutoScrollAfterBatch)
+                                RomDataGrid.ScrollIntoView(selectedGame);
                         }
                     }),
                     DispatcherPriority.Loaded);
@@ -18119,6 +18215,12 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 批次完成後寫入硬碟快取並刷新畫面
+                // ⭐ 先啟動 ScrollBar 保護，再進入 Refresh / Selection 還原。
+                // ReleaseDataGridAfterBatchEdit() 放在最後會太晚，因為中間
+                // 的 RestoreSelectionAfterNameRefreshAsync 可能已經 ScrollIntoView。
+                if (!_isModernCardView && _isEditingMode)
+                    _suppressDataGridAutoScrollAfterBatch = true;
+
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
@@ -18129,6 +18231,9 @@ namespace QuickPlayCSharp.UI
             catch (OperationCanceledException)
             {
                 // 確保中斷時也把已完成的部分存檔
+                if (!_isModernCardView && _isEditingMode)
+                    _suppressDataGridAutoScrollAfterBatch = true;
+
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
@@ -20249,6 +20354,9 @@ namespace QuickPlayCSharp.UI
                             // 儲存 + 重新整理
                             // =================================================
 
+                            if (!_isModernCardView && _isEditingMode)
+                                _suppressDataGridAutoScrollAfterBatch = true;
+
                             await SaveRomCacheToDiskAsync();
 
                             RefreshListKeepSearchMode();
@@ -20977,6 +21085,9 @@ namespace QuickPlayCSharp.UI
             // =========================================================
             // 儲存
             // =========================================================
+
+            if (!_isModernCardView && _isEditingMode)
+                _suppressDataGridAutoScrollAfterBatch = true;
 
             await SaveRomCacheToDiskAsync();
 
@@ -22086,6 +22197,15 @@ namespace QuickPlayCSharp.UI
             //    不要把 DataGrid 強制捲回目前選取的遊戲。
             //    這是程式內部同步，不是使用者點擊圖片 Tab。
             if (_isUpdatingRightPanelPreview)
+                return;
+
+            // ⭐ 群組「全部展開」/ 批次修改完成後，已經進入「使用者自行
+            //    控制 ScrollBar」狀態。
+            //    這裡原本仍會排一個 Dispatcher 回呼，稍後再次呼叫
+            //    ScrollIntoView(selectedRom)，因此即使前面的防線已經擋住，
+            //    ScrollBar 拖動後仍會被瞬間拉回目前選取遊戲。
+            //    在排入回呼前直接切斷這條最後的自動定位鏈。
+            if (_suppressDataGridAutoScrollAfterBatch)
                 return;
 
             // ⭐ 點 Tab 後把鍵盤焦點還給遊戲列表
