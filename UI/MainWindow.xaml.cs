@@ -1,4 +1,4 @@
-﻿using Microsoft.VisualBasic;
+using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -44,6 +44,12 @@ namespace QuickPlayCSharp.UI
         private Dictionary<string, GameRomEditSnapshot> _editBackupRoms =
             new Dictionary<string, GameRomEditSnapshot>(StringComparer.OrdinalIgnoreCase);
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
+
+        // 批次修改完成後，禁止「目前 Cell 白框」的延遲回呼再次
+        // ScrollIntoView 目前選取遊戲。否則 ScrollBar 會被強制拉回
+        // 選取遊戲所在位置，看起來像 ScrollBar 卡住。
+        // 使用者實際點擊遊戲或 ScrollBar 後再解除。
+        private bool _suppressDataGridAutoScrollAfterBatch = false;
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
 
         // ⭐ 編輯模式目前 Cell 的白色框提示
@@ -248,6 +254,13 @@ namespace QuickPlayCSharp.UI
             public bool IsGroupParent { get; init; }
             public bool IsGroupChild { get; init; }
         }
+        // 🔒 清除搜尋關鍵字時，先保存真正選中的遊戲。
+        // 清除搜尋會重新建立整個清單；此快照用來避免卡片模式先跳第 1 頁，
+        // 以及傳統模式最後停在第 1 筆。
+        private SelectionState? _pendingSearchClearSelection;
+
+        // ⭐ 卡片模式非同步載入世代。只允許最新一次載入回寫 ItemsSource。
+        private long _cardLoadGeneration = 0;
         // 僅用於平台切換時的群組展開保護；排序已不再受群組展開狀態限制。
         private bool HasAnyGroupExpanded()
         {
@@ -4396,7 +4409,65 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             if (_isModernCardView)
             {
-                _currentPage = 1;
+                // =========================================================
+                // ⭐ 清除搜尋後不要無條件回到第 1 頁。
+                //
+                // ExecuteActualRefresh() 會重新建立 filteredScope，
+                // 而 TxtSearchKey_TextChanged() 已經在清除搜尋前保存
+                // _pendingSearchClearSelection。
+                //
+                // 這裡才是「真正決定卡片第一次顯示哪一頁」的地方。
+                // 必須在 LoadPagedGamesAsync() 之前依照目標遊戲重新計算
+                // _currentPage，否則即使後面的 RestoreCardSelection()
+                // 找到了正確遊戲，畫面仍然只會停留在第 1 頁。
+                // =========================================================
+                GameRom? pendingCardTarget = null;
+
+                if (_pendingSearchClearSelection != null)
+                {
+                    var state = _pendingSearchClearSelection;
+
+                    pendingCardTarget = filteredScope.FirstOrDefault(r =>
+                        string.Equals(
+                            r.RomPath ?? string.Empty,
+                            state.RomPath ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(
+                            r.MameName ?? string.Empty,
+                            state.MameName ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(
+                            r.Platform ?? string.Empty,
+                            state.Platform ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(
+                            r.GroupId ?? string.Empty,
+                            state.GroupId ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        r.IsGroupParent == state.IsGroupParent &&
+                        r.IsGroupChild == state.IsGroupChild);
+                }
+
+                if (pendingCardTarget == null && _selectedGame != null)
+                {
+                    pendingCardTarget = filteredScope.FirstOrDefault(r =>
+                        ReferenceEquals(r, _selectedGame));
+                }
+
+                if (pendingCardTarget != null)
+                {
+                    int targetIndex = filteredScope.IndexOf(pendingCardTarget);
+
+                    _currentPage = targetIndex >= 0
+                        ? (targetIndex / Math.Max(1, _pageSize)) + 1
+                        : 1;
+
+                    _selectedGame = pendingCardTarget;
+                }
+                else
+                {
+                    _currentPage = 1;
+                }
 
                 UpdateCardImageTypesDropdown(filteredScope);
 
@@ -4870,6 +4941,21 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
                 return;
 
+            // 批次修改後，真正的鍵盤導航代表使用者主動操作資料列；
+            // ScrollBar 本身不會經過這條路徑，因此不會解除抑制。
+            if (_suppressDataGridAutoScrollAfterBatch &&
+                (e.Key == System.Windows.Input.Key.Up ||
+                 e.Key == System.Windows.Input.Key.Down ||
+                 e.Key == System.Windows.Input.Key.Left ||
+                 e.Key == System.Windows.Input.Key.Right ||
+                 e.Key == System.Windows.Input.Key.Home ||
+                 e.Key == System.Windows.Input.Key.End ||
+                 e.Key == System.Windows.Input.Key.PageUp ||
+                 e.Key == System.Windows.Input.Key.PageDown))
+            {
+                _suppressDataGridAutoScrollAfterBatch = false;
+            }
+
             // 只有真正的 DataGridCell 正在編輯時，方向鍵才交給文字編輯器。
             // _isEditingMode 代表「整體資料編輯模式」，不能拿來判斷目前 Cell 是否正在輸入。
             var editingCell = FindVisualParent<System.Windows.Controls.DataGridCell>(
@@ -5283,6 +5369,11 @@ namespace QuickPlayCSharp.UI
             if (!_isEditingMode || RomDataGrid.IsReadOnly || RomDataGrid.Items.Count == 0)
                 return;
 
+            // 批次修改後不要再啟動任何自動定位。
+            // 使用者點擊遊戲或 ScrollBar 後才解除這個防線。
+            if (_suppressDataGridAutoScrollAfterBatch)
+                return;
+
             GameRom? currentRom =
                 RomDataGrid.CurrentCell.Item as GameRom
                 ?? RomDataGrid.SelectedItem as GameRom
@@ -5307,6 +5398,14 @@ namespace QuickPlayCSharp.UI
                 {
                     try
                     {
+                        // 這個回呼可能在批次修改完成後才真正執行。
+                        // 再檢查一次，避免它把 ScrollBar 強制捲回選取列。
+                        if (_suppressDataGridAutoScrollAfterBatch)
+                            return;
+
+                        if (!_isEditingMode || RomDataGrid.IsReadOnly)
+                            return;
+
                         var cell = FindDataGridCell(currentRom, currentColumn);
                         if (cell == null)
                         {
@@ -5350,6 +5449,9 @@ namespace QuickPlayCSharp.UI
         private void FocusCurrentCellForEditNavigation()
         {
             if (RomDataGrid == null || RomDataGrid.Items.Count == 0)
+                return;
+
+            if (_suppressDataGridAutoScrollAfterBatch)
                 return;
 
             GameRom? currentRom =
@@ -8559,6 +8661,7 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.IsReadOnly = true;
 
                 _isEditingMode = false;
+                _suppressDataGridAutoScrollAfterBatch = false;
 
                 // ⭐【v21】離開編輯模式立即移除「目前 Cell」白框。
                 // 即使 CurrentCell / KeyboardFocus 尚未在同一個 UI cycle 更新，
@@ -8917,6 +9020,7 @@ namespace QuickPlayCSharp.UI
                 RebuildAllSortWeights();
 
                 _isEditingMode = false;
+                _suppressDataGridAutoScrollAfterBatch = false;
                 RomDataGrid.IsReadOnly = true;
 
                 // ⭐【v21】放棄修改離開編輯模式時同樣立即移除白框。
@@ -9452,6 +9556,7 @@ namespace QuickPlayCSharp.UI
                                            // 此時絕對不能覆寫真正要恢復的 _selectedGame。
             if (_isSwitchingViewMode) return;
             if (_isModernCardView) return; // 現代模式下隔離傳統 DataGrid
+
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
@@ -12444,12 +12549,56 @@ namespace QuickPlayCSharp.UI
             if (_isModernCardView)
             {
                 _allFilteredGames = ApplyActiveSort(finalFiltered);
-                _currentPage = 1;
 
-                if (_selectedGame != null &&
-                    !_allFilteredGames.Contains(_selectedGame))
+                // ⭐ 清除搜尋時不要先把卡片頁碼重設為第 1 頁。
+                // 先依「清除搜尋前真正選中的遊戲」計算目標頁，
+                // 再第一次載入卡片，避免畫面先閃到第 1 頁。
+                GameRom? pendingTarget = null;
+                if (_pendingSearchClearSelection != null)
                 {
-                    _selectedGame = null;
+                    var state = _pendingSearchClearSelection;
+                    pendingTarget = _allFilteredGames.FirstOrDefault(r =>
+                        string.Equals(r.RomPath ?? string.Empty,
+                            state.RomPath ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.MameName ?? string.Empty,
+                            state.MameName ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.Platform ?? string.Empty,
+                            state.Platform ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.GroupId ?? string.Empty,
+                            state.GroupId ?? string.Empty,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        r.IsGroupParent == state.IsGroupParent &&
+                        r.IsGroupChild == state.IsGroupChild);
+                }
+
+                if (pendingTarget != null)
+                {
+                    int targetIndex = _allFilteredGames.IndexOf(pendingTarget);
+                    _currentPage = targetIndex >= 0
+                        ? (targetIndex / Math.Max(1, _pageSize)) + 1
+                        : 1;
+                    _selectedGame = pendingTarget;
+                }
+                else if (_selectedGame != null &&
+                         _allFilteredGames.Contains(_selectedGame))
+                {
+                    int selectedIndex = _allFilteredGames.IndexOf(_selectedGame);
+                    _currentPage = selectedIndex >= 0
+                        ? (selectedIndex / Math.Max(1, _pageSize)) + 1
+                        : 1;
+                }
+                else
+                {
+                    _currentPage = 1;
+
+                    if (_selectedGame != null &&
+                        !_allFilteredGames.Contains(_selectedGame))
+                    {
+                        _selectedGame = null;
+                    }
                 }
 
                 UpdateCardImageTypesDropdown(
@@ -13447,6 +13596,22 @@ namespace QuickPlayCSharp.UI
         }
         private SelectionState CaptureCurrentSelection()
         {
+            // ⭐ 卡片模式的真正選取來源是 RomCardListBox。
+            // 不可再只讀 RomDataGrid，否則清除搜尋時會抓不到目前卡片，
+            // _currentPage 便會維持搜尋結果的第 1 頁。
+            if (_isModernCardView && RomCardListBox?.SelectedItem is GameRom cardRom)
+            {
+                return new SelectionState
+                {
+                    RomPath = cardRom.RomPath,
+                    MameName = cardRom.MameName,
+                    Platform = cardRom.Platform,
+                    GroupId = cardRom.GroupId,
+                    IsGroupParent = cardRom.IsGroupParent,
+                    IsGroupChild = cardRom.IsGroupChild
+                };
+            }
+
             if (RomDataGrid?.SelectedItem is GameRom rom)
             {
                 return new SelectionState
@@ -13538,60 +13703,53 @@ namespace QuickPlayCSharp.UI
             return null;
         }
 
-        private void RestoreSelection(SelectionState state)
+                private void RestoreSelection(SelectionState state)
         {
+            if (RomDataGrid == null)
+                return;
+
             // =========================================================
-            // ⭐ 重新整理後立即恢復原本選取的遊戲
+            // ⭐ 先套用最終排序，再找目標、再 ScrollIntoView。
             //
-            // 不再使用 Dispatcher.BeginInvoke()
-            // 避免 DataGrid 在「清除選取」與「恢復選取」之間
-            // 出現短暫跳到第一筆的畫面。
+            // 舊順序是：
+            //     找目標 → ScrollIntoView → ApplyDefaultSort()
+            //
+            // WPF 在排序後會重新建立視覺項目，前面的 ScrollIntoView
+            // 可能因此失效，導致清除搜尋後仍停在第 1 頁。
             // =========================================================
+            ApplyDefaultSort();
 
             if (RomDataGrid.Items.Count == 0)
             {
                 RomDataGrid.SelectedItem = null;
                 RomDataGrid.SelectedIndex = -1;
-
-                ApplyDefaultSort();
                 return;
             }
-
-
-            // =========================================================
-            // 沒有原本的選取項目
-            // =========================================================
 
             if (string.IsNullOrEmpty(state.RomPath) &&
                 string.IsNullOrEmpty(state.MameName))
             {
                 RomDataGrid.SelectedItem = null;
                 RomDataGrid.SelectedIndex = -1;
-
-                ApplyDefaultSort();
                 return;
             }
-
-
-            // =========================================================
-            // 找回原本的遊戲
-            // =========================================================
 
             GameRom? targetRom = FindTargetRom(state);
 
             if (targetRom != null)
             {
-                // 如果目標是 Child，必要時展開群組
+                // 如果目標是 Child，必要時展開群組。
+                // 清除搜尋後的目標定位也必須保留 Parent / Child 身分。
                 ExpandGroupIfNeeded(targetRom);
 
-                // ⭐ RefreshCurrentListCore 也可能在還原鎖定期間執行，
-                // SelectionChanged 不一定會同步 _selectedGame。
                 _selectedGame = targetRom;
-
-                // ⭐ 立即恢復原本的選取
                 RomDataGrid.SelectedItem = targetRom;
+                RomDataGrid.SelectedIndex =
+                    RomDataGrid.Items.IndexOf(targetRom);
 
-                // 保持原本遊戲在可視範圍
+                // 排序完成後再更新 Layout，確保 ScrollIntoView 針對的是
+                // 最終排序下的 DataGridRow。
+                RomDataGrid.UpdateLayout();
                 RomDataGrid.ScrollIntoView(targetRom);
             }
             else
@@ -13599,44 +13757,142 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.SelectedItem = null;
                 RomDataGrid.SelectedIndex = -1;
             }
-
-
-            // =========================================================
-            // 套用目前排序
-            // =========================================================
-
-            ApplyDefaultSort();
         }
+
         // 實際執行的核心重新整理邏輯
-        private void ExecuteActualRefresh()
+                private async void ExecuteActualRefresh()
         {
             if (RomDataGrid == null)
                 return;
 
-            // 1. 記住目前選取
+            // 先在真正刷新前保存目前選取。
             SelectionState selection = CaptureCurrentSelection();
 
-            // 2. 更新目前清單
+            // 清除搜尋時，TextChanged 已經在刷新前保存了選取。
+            // 優先使用那份快照，避免清單重建過程中 SelectedItem 被 WPF 改成第一筆。
+            if (_pendingSearchClearSelection != null)
+                selection = _pendingSearchClearSelection;
+
+            bool restoreCardSelection =
+                _isModernCardView &&
+                (!string.IsNullOrEmpty(selection.RomPath ?? string.Empty) ||
+                 !string.IsNullOrEmpty(selection.MameName ?? string.Empty));
+
             RefreshCurrentList();
 
-            // 3. DataGrid 狀態
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
-            // 4. 還原選取
-            RestoreSelection(selection);
+            if (_isModernCardView)
+            {
+                // 卡片模式的頁碼已在 RefreshCurrentListCore() 中依照
+                // pending selection 計算，因此這裡只等待目標卡片真正產生。
+                if (restoreCardSelection)
+                    await RestoreCardSelectionAfterRefreshAsync(selection);
+            }
+            else
+            {
+                // 傳統模式必須在 ItemsSource / 最終排序完成後才 ScrollIntoView。
+                RestoreSelection(selection);
+            }
 
-            // 5. 更新 TreeView
+            _pendingSearchClearSelection = null;
+
             UpdatePlatformTreeView();
         }
+
+        private async Task RestoreCardSelectionAfterRefreshAsync(SelectionState state)
+        {
+            const int pollIntervalMs = 30;
+            const int maxWaitMs = 3000;
+            int waitedMs = 0;
+
+            while (waitedMs < maxWaitMs)
+            {
+                if (RomCardListBox != null &&
+                    RomCardListBox.Items.Count > 0)
+                {
+                    GameRom? target = _allFilteredGames
+                        .FirstOrDefault(r =>
+                            string.Equals(r.RomPath ?? string.Empty,
+                                state.RomPath ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.MameName ?? string.Empty,
+                                state.MameName ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.Platform ?? string.Empty,
+                                state.Platform ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.GroupId ?? string.Empty,
+                                state.GroupId ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            r.IsGroupParent == state.IsGroupParent &&
+                            r.IsGroupChild == state.IsGroupChild);
+
+                    if (target != null &&
+                        RomCardListBox.Items.Contains(target))
+                    {
+                        _selectedGame = target;
+                        RomCardListBox.SelectedItem = target;
+                        RomCardListBox.ScrollIntoView(target);
+                        return;
+                    }
+                }
+
+                await Task.Delay(pollIntervalMs);
+                waitedMs += pollIntervalMs;
+            }
+
+            // 最後再依目前清單做一次角色安全的尋找。
+            if (RomCardListBox == null)
+                return;
+
+            GameRom? finalTarget = _allFilteredGames
+                .FirstOrDefault(r =>
+                    string.Equals(r.RomPath ?? string.Empty,
+                        state.RomPath ?? string.Empty,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.MameName ?? string.Empty,
+                        state.MameName ?? string.Empty,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform ?? string.Empty,
+                        state.Platform ?? string.Empty,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.GroupId ?? string.Empty,
+                        state.GroupId ?? string.Empty,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == state.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild);
+
+            if (finalTarget != null &&
+                RomCardListBox.Items.Contains(finalTarget))
+            {
+                _selectedGame = finalTarget;
+                RomCardListBox.SelectedItem = finalTarget;
+                RomCardListBox.ScrollIntoView(finalTarget);
+            }
+        }
+
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
         {
             string keyword = TxtSearchKey.Text.Trim();
 
             if (string.IsNullOrEmpty(keyword))
             {
-                // 只有當 timer 已經被建立過才需要 stop
+                // ⭐ 清除搜尋前先保存真正選中的遊戲。
+                // WPF 在重新指定 ItemsSource 時可能暫時選到第一筆；
+                // 後續刷新一律以這份快照定位。
+                _pendingSearchClearSelection = CaptureCurrentSelection();
+
+                // ⭐ 清除搜尋的瞬間淘汰舊搜尋卡片載入，避免舊工作晚一步
+                // 完成後把畫面重新覆蓋成搜尋結果的第 1 頁。
+                if (_isModernCardView)
+                {
+                    System.Threading.Interlocked.Increment(ref _cardLoadGeneration);
+                }
+
                 _searchDebounceTimer?.Stop();
-                _isSearching = false; // 💡 關鍵修正：告知系統搜尋模式已結束
+                _isSearching = false;
+                _currentSearchKeyword = string.Empty;
                 RefreshListKeepSearchMode();
                 BtnClearSearch.Visibility = Visibility.Collapsed;
                 return;
@@ -13657,12 +13913,15 @@ namespace QuickPlayCSharp.UI
 
         private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
         {
+            // ⭐ 只讓 TextChanged 統一處理清除搜尋與刷新。
+            // 舊版這裡又手動呼叫 PlatformTreeView_SelectedItemChanged，
+            // 會造成「一次按鈕 → 兩次刷新」：卡片先到第 1 頁，再跳回目標頁。
+            _pendingSearchClearSelection = CaptureCurrentSelection();
+
             _isSearching = false;
             TxtSearchKey.Text = "";
 
-            var dummyArgs = new RoutedPropertyChangedEventArgs<object>(new object(), new object());
-            PlatformTreeView_SelectedItemChanged(PlatformTreeView, dummyArgs);
-
+            BtnClearSearch.Visibility = Visibility.Collapsed;
             TxtStatus.Text = "🧹 已清空關鍵字並還原遊戲清單。";
         }
         private void RomDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
@@ -17863,6 +18122,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
+                ReleaseDataGridAfterBatchEdit();
 
                 MessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -17872,6 +18132,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
+                ReleaseDataGridAfterBatchEdit();
 
                 MessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -19387,6 +19648,12 @@ namespace QuickPlayCSharp.UI
         }
         private async Task LoadPagedGamesAsync(List<GameRom> sourceGames, string? imageTypeOverride = null)
         {
+            // ⭐ 每次卡片載入都取得新的世代。
+            // 搜尋 → 清除搜尋 → 翻頁等連續操作時，舊的非同步圖片載入
+            // 即使晚一步完成，也不得把最新頁面覆蓋掉。
+            long loadGeneration = System.Threading.Interlocked.Increment(
+                ref _cardLoadGeneration);
+
             _allFilteredGames = sourceGames ?? new List<GameRom>();
             _totalPages = Math.Max(1, (int)Math.Ceiling((double)_allFilteredGames.Count / _pageSize));
 
@@ -19554,6 +19821,10 @@ namespace QuickPlayCSharp.UI
                 return results;
             });
 
+            // ⭐ 本次載入已經過期，直接丟棄。
+            if (loadGeneration != System.Threading.Interlocked.Read(ref _cardLoadGeneration))
+                return;
+
             // 3. 在主執行緒將位元組轉為 WPF 專用的 BitmapImage 賦值給遊戲物件
             foreach (var game in pagedList)
             {
@@ -19587,6 +19858,9 @@ namespace QuickPlayCSharp.UI
             }
 
             // 4. 繫結至 UI 並刷新
+            if (loadGeneration != System.Threading.Interlocked.Read(ref _cardLoadGeneration))
+                return;
+
             if (RomCardListBox != null)
             {
                 RomCardListBox.ItemsSource = pagedList;
@@ -21859,6 +22133,60 @@ namespace QuickPlayCSharp.UI
 
             return hasChanges;
         }
+        private void ReleaseDataGridAfterBatchEdit()
+        {
+            if (RomDataGrid == null)
+                return;
+
+            // 批次修改完成後先鎖住「目前 Cell 自動定位」。
+            // 這個狀態不是鎖 ScrollBar，而是防止既有的 Dispatcher
+            // 回呼再把 ScrollIntoView 叫回來。
+            _suppressDataGridAutoScrollAfterBatch = true;
+
+            try
+            {
+                // 批次操作前後都確保 Cell / Row 不再處於編輯交易。
+                RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Cell,
+                    true);
+                RomDataGrid.CommitEdit(
+                    System.Windows.Controls.DataGridEditingUnit.Row,
+                    true);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEdit] CommitEdit cleanup failed: {ex}");
+            }
+
+            try
+            {
+                // Dialog 關閉後若滑鼠捕獲仍留在 DataGridCell / TextBox，
+                // ScrollBar 會表現成「拉不動」，直到選另一筆或再次操作。
+                if (System.Windows.Input.Mouse.Captured != null)
+                    System.Windows.Input.Mouse.Capture(null);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEdit] Mouse capture cleanup failed: {ex}");
+            }
+
+            try
+            {
+                // 不在這裡呼叫 UpdateLayout()。
+                // 批次操作剛完成時強制 Layout 可能立即喚醒其他延遲的
+                // CurrentCell / Focus 回呼，反而再次觸發 ScrollIntoView。
+                RomDataGrid.ReleaseMouseCapture();
+                RomDataGrid.ReleaseStylusCapture();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEdit] Capture release failed: {ex}");
+            }
+        }
+
         private async void MenuBatchEditCompany_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms =
@@ -21979,6 +22307,9 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // Dialog 關閉後先解除 DataGrid / ScrollBar 的殘留捕獲狀態。
+            ReleaseDataGridAfterBatchEdit();
+
             // 重新建立選取快照，避免 Dialog 編輯期間 DataGrid Selection 狀態不同步。
             var targets = RomDataGrid.SelectedItems
                 .OfType<GameRom>()
@@ -22060,6 +22391,10 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
+                // ⭐ 最後再清一次編輯 / Mouse Capture，確保批次修改完成後
+                // ScrollBar 可以立即正常拖曳，不必先選另一個遊戲。
+                ReleaseDataGridAfterBatchEdit();
+
                 TxtStatus.Text =
                     $"✅ 已將【{targets.Count}】款遊戲的公司修改為「{company}」。";
             }
@@ -22097,6 +22432,8 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog() != true)
                 return;
 
+            ReleaseDataGridAfterBatchEdit();
+
             if (dialog.SelectedValue.HasValue)
             {
                 bool value = dialog.SelectedValue.Value;
@@ -22109,6 +22446,8 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.Items.Refresh();
 
                 await SaveRomCacheToDiskAsync();
+
+                ReleaseDataGridAfterBatchEdit();
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的 18+ 設定修改完成。";
@@ -22134,6 +22473,8 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog() != true)
                 return;
 
+            ReleaseDataGridAfterBatchEdit();
+
             if (dialog.SelectedValue.HasValue)
             {
                 bool value = dialog.SelectedValue.Value;
@@ -22146,6 +22487,8 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.Items.Refresh();
 
                 await SaveRomCacheToDiskAsync();
+
+                ReleaseDataGridAfterBatchEdit();
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的「已通關」設定修改完成。";
@@ -22238,6 +22581,8 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog() != true)
                 return;
 
+            ReleaseDataGridAfterBatchEdit();
+
             Emulator? selectedEmulator =
                 dialog.SelectedEmulator;
 
@@ -22256,6 +22601,8 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.Items.Refresh();
 
             await SaveRomCacheToDiskAsync();
+
+            ReleaseDataGridAfterBatchEdit();
 
             TxtStatus.Text =
                 $"✅ 已將【{selectedRoms.Count}】款【{platformName}】遊戲的執行模擬器修改為「{selectedEmulator.EmulatorName}」。";
@@ -22278,6 +22625,17 @@ namespace QuickPlayCSharp.UI
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            // ⭐ 批次修改後，不能把 ScrollBar 的滑鼠事件當成「選擇遊戲」。
+            // PreviewMouseLeftButtonDown 會沿著視覺樹路由到 DataGrid，
+            // 如果一按 Thumb 就解除抑制，CurrentCell 的延遲回呼便可能
+            // 立刻再次 ScrollIntoView，把 Thumb 拉回原位置。
+            DependencyObject? mouseSource = e.OriginalSource as DependencyObject;
+            bool fromScrollBar =
+                FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(mouseSource) != null;
+
+            if (_suppressDataGridAutoScrollAfterBatch && !fromScrollBar)
+                _suppressDataGridAutoScrollAfterBatch = false;
+
             // ------------------------------------------------------------
             // 1. 只有 Alt + 左鍵才處理
             // ------------------------------------------------------------
