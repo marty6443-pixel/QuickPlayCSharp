@@ -20132,8 +20132,159 @@ namespace QuickPlayCSharp.UI
                 RomCardListBox.Items.Refresh();
             }
 
+            // ⭐ 卡片容器完成產生後，在遊戲名稱前補上 18+ 符號。
+            ApplyCard18PlusMarkers();
+
             UpdatePaginationUI();
         }
+        // =========================================================
+        // ⭐ v39：卡片模式 18+ 視覺標記（紅色符號）
+        //
+        // 只在卡片模式的遊戲名稱前顯示「🔞」。
+        // 不修改 GameRom.RomName，也不寫入任何資料 / Cache / Delta。
+        // Parent / Child 各自依自己的 Is18Plus 狀態顯示。
+        // =========================================================
+        private void ApplyCard18PlusMarkers()
+        {
+            if (!_isModernCardView || RomCardListBox == null)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_isModernCardView || RomCardListBox == null)
+                    return;
+
+                RomCardListBox.UpdateLayout();
+
+                for (int i = 0; i < RomCardListBox.Items.Count; i++)
+                {
+                    if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i)
+                        is not ListBoxItem item)
+                    {
+                        continue;
+                    }
+
+                    if (item.DataContext is not GameRom game)
+                        continue;
+
+                    TextBlock? nameTextBlock =
+                        FindCardGameNameTextBlock(item, game);
+
+                    if (nameTextBlock == null)
+                        continue;
+
+                    string currentText = nameTextBlock.Text ?? string.Empty;
+
+                    // v39：不再把「🔞」直接塞進 TextBlock.Text，
+                    // 改用 Inline Run，讓 18+ 符號可以單獨使用紅色。
+                    // 這樣遊戲名稱本身仍維持原本的文字與樣式。
+                    if (currentText.StartsWith("🔞 ", StringComparison.Ordinal))
+                    {
+                        currentText = currentText.Substring(2);
+                    }
+
+                    nameTextBlock.ClearValue(TextBlock.TextProperty);
+                    nameTextBlock.Inlines.Clear();
+
+                    if (game.Is18Plus)
+                    {
+                        var markerRun = new System.Windows.Documents.Run("🔞 ")
+                        {
+                            Foreground = System.Windows.Media.Brushes.Red
+                        };
+                        nameTextBlock.Inlines.Add(markerRun);
+                    }
+
+                    nameTextBlock.Inlines.Add(new System.Windows.Documents.Run(currentText));
+                }
+            }), DispatcherPriority.Loaded);
+        }
+
+        private TextBlock? FindCardGameNameTextBlock(
+            DependencyObject root,
+            GameRom game)
+        {
+            TextBlock? best = null;
+            int bestScore = -1;
+
+            string romName = game.RomName ?? string.Empty;
+            string alternativeName = game.AlternativeName ?? string.Empty;
+
+            foreach (DependencyObject child in GetVisualDescendants(root))
+            {
+                if (child is not TextBlock tb)
+                    continue;
+
+                // 讀取 TextBlock 原本的 Binding，優先找真正綁定 RomName 的文字。
+                var bindingExpression =
+                    System.Windows.Data.BindingOperations
+                        .GetBindingExpressionBase(tb, TextBlock.TextProperty);
+
+                int score = 0;
+
+                if (bindingExpression?.ParentBindingBase is System.Windows.Data.Binding binding)
+                {
+                    string path = binding.Path?.Path ?? string.Empty;
+
+                    if (string.Equals(path, nameof(GameRom.RomName),
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        score = 100;
+                    }
+                    else if (path.Contains(nameof(GameRom.RomName),
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        score = 80;
+                    }
+                }
+
+                string text = tb.Text ?? string.Empty;
+
+                if (string.Equals(text, romName,
+                    StringComparison.Ordinal))
+                {
+                    score = Math.Max(score, 90);
+                }
+                else if (!string.IsNullOrEmpty(alternativeName) &&
+                         string.Equals(text, alternativeName,
+                             StringComparison.Ordinal))
+                {
+                    score = Math.Max(score, 85);
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = tb;
+                }
+            }
+
+            return bestScore >= 80 ? best : null;
+        }
+
+        private IEnumerable<DependencyObject> GetVisualDescendants(
+            DependencyObject root)
+        {
+            if (root == null)
+                yield break;
+
+            int count = VisualTreeHelper.GetChildrenCount(root);
+
+            for (int i = 0; i < count; i++)
+            {
+                DependencyObject child =
+                    VisualTreeHelper.GetChild(root, i);
+
+                yield return child;
+
+                foreach (DependencyObject descendant in
+                         GetVisualDescendants(child))
+                {
+                    yield return descendant;
+                }
+            }
+        }
+
         private void UpdatePaginationUI()
         {
             if (TxtCurrentPageInput != null)
