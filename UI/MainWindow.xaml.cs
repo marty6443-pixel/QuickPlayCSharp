@@ -539,6 +539,8 @@ namespace QuickPlayCSharp.UI
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
+            this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
@@ -607,6 +609,8 @@ namespace QuickPlayCSharp.UI
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
+            this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
@@ -9117,6 +9121,116 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
+        // =========================================================
+        // 🖱️【滑鼠中鍵：回到目前選擇的遊戲】
+        //
+        // 約定：不管傳統模式或卡片模式，只要按一下滑鼠中鍵，
+        // 就把畫面帶回「目前真正選中的遊戲」。
+        //
+        // Traditional：遊戲本身就在目前 DataGrid 清單中，直接定位。
+        // Modern Card：依目前完整過濾清單計算遊戲所在頁，先切頁，
+        //               等卡片載入完成後再選取並 ScrollIntoView。
+        //
+        // 這個功能是「使用者主動要求定位」，因此不受編輯模式下的
+        // ScrollBar 自動定位保護限制；但它只在中鍵按下的這一刻主動
+        // 定位一次，不會持續干涉後續 ScrollBar 操作。
+        // =========================================================
+        private async void MainWindow_PreviewMouseDown(
+            object sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Middle)
+                return;
+
+            GameRom? target = _isModernCardView
+                ? (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame)
+                : GetCurrentSelectedGame();
+
+            if (target == null)
+                return;
+
+            e.Handled = true;
+
+            try
+            {
+                if (_isModernCardView)
+                {
+                    if (RomCardListBox == null || _allFilteredGames == null ||
+                        _allFilteredGames.Count == 0)
+                        return;
+
+                    // 優先用 ReferenceEquals，因為同一個 GameRom 物件才是
+                    // 目前畫面與 _selectedGame 真正共用的選取來源。
+                    int targetIndex = _allFilteredGames.FindIndex(
+                        game => ReferenceEquals(game, target));
+
+                    // 若資料重建後物件參考已經換掉，再用穩定欄位尋找一次。
+                    if (targetIndex < 0)
+                    {
+                        targetIndex = _allFilteredGames.FindIndex(game =>
+                            string.Equals(game.RomPath ?? string.Empty,
+                                target.RomPath ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(game.MameName ?? string.Empty,
+                                target.MameName ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(game.Platform ?? string.Empty,
+                                target.Platform ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(game.GroupId ?? string.Empty,
+                                target.GroupId ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            game.IsGroupParent == target.IsGroupParent &&
+                            game.IsGroupChild == target.IsGroupChild);
+                    }
+
+                    if (targetIndex < 0)
+                        return;
+
+                    int targetPage =
+                        (targetIndex / Math.Max(1, _pageSize)) + 1;
+
+                    _currentPage = Math.Max(1,
+                        Math.Min(_totalPages > 0 ? _totalPages : 1, targetPage));
+
+                    // 中鍵是使用者主動要求定位，因此這一次必須允許
+                    // ScrollIntoView，不受編輯模式的自動定位抑制影響。
+                    _suppressDataGridAutoScrollAfterBatch = false;
+
+                    await LoadPagedGamesAsync(_allFilteredGames);
+
+                    if (RomCardListBox.Items.Contains(target))
+                    {
+                        _selectedGame = target;
+                        RomCardListBox.SelectedItem = target;
+                        RomCardListBox.ScrollIntoView(target);
+                    }
+                }
+                else
+                {
+                    if (!RomDataGrid.Items.Contains(target))
+                        return;
+
+                    // 使用者主動按中鍵，這一次允許定位。
+                    _suppressDataGridAutoScrollAfterBatch = false;
+                    _selectedGame = target;
+                    RomDataGrid.SelectedItem = target;
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.ScrollIntoView(target);
+                    UpdateRightPanelPreview();
+
+                    // 定位完成後重新禁止其他背景 / 延遲回呼偷偷再捲動，
+                    // 但不影響使用者之後正常拖 ScrollBar。
+                    _suppressDataGridAutoScrollAfterBatch = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[MiddleClickRestore] Restore selected game failed: {ex.Message}");
+            }
+        }
 
         private async void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
