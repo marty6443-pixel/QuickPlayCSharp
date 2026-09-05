@@ -17943,9 +17943,9 @@ namespace QuickPlayCSharp.UI
             // 11. 同步更新 _allScannedRoms
             // =========================================================
 
-            var targetInAll =
-                _allScannedRoms.FirstOrDefault(
-                    r => r.RomPath == selectedRom.RomPath);
+            // Group Parent 與 Anchor Child 可能共用 RomPath，
+            // 因此同步 _allScannedRoms 時絕對不能只用 RomPath。
+            var targetInAll = FindSameRomInAllScannedRoms(selectedRom);
 
             if (targetInAll != null)
             {
@@ -18260,9 +18260,20 @@ namespace QuickPlayCSharp.UI
             string targetNameLang = _cachedGameAISettings?.TargetLanguage ?? "English";
 
             // 🎯 點擊執行時同樣進行嚴格過濾，只抓出符合條件的遊戲
+            var selectedGroupParentIds = selectedItems
+                .Where(rom => rom.IsGroupParent && !string.IsNullOrWhiteSpace(rom.GroupId))
+                .Select(rom => $"{rom.Platform ?? string.Empty}|{rom.GroupId}")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // 如果 Group Parent 被選中，不讓同群組的 Group Child 因為
+            // Parent 的批次 AI 操作而一起翻譯。Child 只有在沒有被 Parent
+            // 同時選中的情況下，才可作為獨立 AI 目標。
             var targetGames = selectedItems.Where(rom =>
                 !string.IsNullOrWhiteSpace(rom.Language) &&
-                !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase)
+                !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase) &&
+                !(rom.IsGroupChild &&
+                  !string.IsNullOrWhiteSpace(rom.GroupId) &&
+                  selectedGroupParentIds.Contains($"{rom.Platform ?? string.Empty}|{rom.GroupId}"))
             ).ToList();
 
             if (targetGames.Count == 0) return;
