@@ -50,6 +50,13 @@ namespace QuickPlayCSharp.UI
         // 選取遊戲所在位置，看起來像 ScrollBar 卡住。
         // 使用者實際點擊遊戲或 ScrollBar 後再解除。
         private bool _suppressDataGridAutoScrollAfterBatch = false;
+        // 使用者是否實際操作過 DataGrid 的 ScrollBar。只要使用者拉動 ScrollBar，
+        // 本次操作完成後就不得再把畫面自動捲回選取遊戲。
+        private bool _dataGridScrollBarUserInteracted = false;
+        // 每次操作完成後的自動定位都有自己的世代編號。新的操作或使用者
+        // 開始操作 ScrollBar 時，舊的 Dispatcher 回呼立即失效，避免多個
+        // 延遲 ScrollIntoView 疊在一起搶奪 ScrollBar。
+        private long _dataGridAutoRestoreGeneration = 0;
         private string _editingCellOriginalValue = string.Empty; // 🎯 記憶體防線：點擊進入儲存格時，用來暫存那一格的原始字串
 
         // ⭐ 編輯模式目前 Cell 的白色框提示
@@ -4954,6 +4961,7 @@ namespace QuickPlayCSharp.UI
                  e.Key == System.Windows.Input.Key.PageDown))
             {
                 _suppressDataGridAutoScrollAfterBatch = false;
+                _dataGridScrollBarUserInteracted = false;
             }
 
             // 只有真正的 DataGridCell 正在編輯時，方向鍵才交給文字編輯器。
@@ -11649,6 +11657,7 @@ namespace QuickPlayCSharp.UI
                 if (!string.IsNullOrWhiteSpace(groupParent.RomPath))
                 {
                     await FocusAndScrollToRom(groupParent.RomPath);
+                    RestoreSelectedGameViewAfterOperation();
                 }
             }
         }
@@ -11767,6 +11776,7 @@ namespace QuickPlayCSharp.UI
                         !string.IsNullOrWhiteSpace(anchorChild.RomPath))
                     {
                         await FocusAndScrollToRom(anchorChild.RomPath);
+                        RestoreSelectedGameViewAfterOperation();
                     }
                     else
                     {
@@ -11777,6 +11787,8 @@ namespace QuickPlayCSharp.UI
                         {
                             await FocusAndScrollToRom(firstRom.RomPath);
                         }
+
+                        RestoreSelectedGameViewAfterOperation();
                     }
                 }
             }
@@ -13282,6 +13294,7 @@ namespace QuickPlayCSharp.UI
                     //    再等一小段時間，等 DataGrid 完成 Layout，再把原本選中的遊戲
                     //    強制選回並 ScrollIntoView，避免遊戲跑到畫面外。
                     await RestoreSelectionAfterGroupViewChangedAsync(selectionBeforeExpand);
+                    RestoreSelectedGameViewAfterOperation();
 
                     TxtStatus.Text = "🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）";
                 }
@@ -13336,7 +13349,10 @@ namespace QuickPlayCSharp.UI
                 if (RomDataGrid != null)
                 {
                     RomDataGrid.SelectedItem = parentRom;
-                    RomDataGrid.ScrollIntoView(parentRom);
+                    // 編輯模式下不要在「收合全部」的操作途中定位。
+                    // 統一交給操作完成後的一次性還原，避免搶 ScrollBar。
+                    if (!_isEditingMode)
+                        RomDataGrid.ScrollIntoView(parentRom);
                 }
             }
         }
@@ -13384,12 +13400,14 @@ namespace QuickPlayCSharp.UI
 
                     // Reboot 已經有自己的選取還原流程；若仍有目標，再補一次最終追蹤。
                     await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
+                    RestoreSelectedGameViewAfterOperation();
                 }
                 else
                 {
                     // 5000 筆以下直接局部刷新，不寫入硬碟
                     RefreshListKeepSearchMode();
                     await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
+                    RestoreSelectedGameViewAfterOperation();
                     TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
                 }
             }
@@ -13449,10 +13467,15 @@ namespace QuickPlayCSharp.UI
                             return;
 
                         RomDataGrid.SelectedItem = targetRom;
+                        _selectedGame = targetRom;
                         UpdateRightPanelPreview();
                     },
                     System.Windows.Threading.DispatcherPriority.Input);
 
+                // 到這裡群組展開 / 收合的刷新已完成。
+                // 沒有拉 ScrollBar 就把選取遊戲重新帶回畫面；
+                // 有拉 ScrollBar 則保持使用者位置。
+                RestoreSelectedGameViewAfterOperation();
                 return;
             }
 
@@ -13886,6 +13909,11 @@ namespace QuickPlayCSharp.UI
             _pendingSearchClearSelection = null;
 
             UpdatePlatformTreeView();
+
+            // ⭐ 所有傳統編輯模式的 Refresh 到這裡才算真正完成。
+            // 沒有碰 ScrollBar → 把目前選取遊戲捲回畫面；
+            // 使用者已拉 ScrollBar → 完全尊重使用者的視野。
+            RestoreSelectedGameViewAfterOperation();
         }
 
         private async Task RestoreCardSelectionAfterRefreshAsync(SelectionState state)
@@ -14080,6 +14108,7 @@ namespace QuickPlayCSharp.UI
                         if (RomDataGrid.Items.Contains(selectedGame))
                         {
                             RomDataGrid.SelectedItem = selectedGame;
+                            _selectedGame = selectedGame;
 
                             if (!_suppressDataGridAutoScrollAfterBatch)
                                 RomDataGrid.ScrollIntoView(selectedGame);
@@ -14087,6 +14116,10 @@ namespace QuickPlayCSharp.UI
                     }),
                     DispatcherPriority.Loaded);
             }
+
+            // 排序完成後的視野最終還原。
+            // 使用者若已開始拖 ScrollBar，旗標會阻止這次自動捲回。
+            RestoreSelectedGameViewAfterOperation();
 
             // 傳統模式點欄位排序後，立即同步卡片模式的排序控制，並寫入第 7 行。
             SyncCardSortControls();
@@ -18225,6 +18258,7 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
                 ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
                 MessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -18238,6 +18272,7 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
                 await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
                 ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
                 MessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
             }
@@ -22253,19 +22288,115 @@ namespace QuickPlayCSharp.UI
 
             return hasChanges;
         }
+        // ================================================================
+        // ⭐ 操作完成後的最終視野還原
+        //
+        // 規則：
+        //   1. 操作 / Refresh 過程中先禁止延遲 ScrollIntoView。
+        //   2. 操作真正完成後，如果使用者沒有碰 ScrollBar，
+        //      自動把目前選取遊戲捲回可視範圍。
+        //   3. 如果使用者已經拉動 ScrollBar，立即尊重使用者的位置，
+        //      絕對不再把畫面拉回選取遊戲。
+        //   4. 使用者之後點遊戲列或用方向鍵，才重新取得自動定位權。
+        // ================================================================
+        private void RestoreSelectedGameViewAfterOperation()
+        {
+            if (RomDataGrid == null ||
+                _isModernCardView ||
+                !_isEditingMode ||
+                RomDataGrid.Items.Count == 0)
+                return;
+
+            GameRom? targetRom =
+                RomDataGrid.SelectedItem as GameRom
+                ?? _selectedGame
+                ?? RomDataGrid.CurrentCell.Item as GameRom;
+
+            if (targetRom == null || !RomDataGrid.Items.Contains(targetRom))
+                return;
+
+            // 這裡不要立即解除 suppress。真正的 ScrollIntoView 必須等這次
+            // Refresh / 群組重建完全離開目前的 Input 事件後才做。
+            // 否則 CurrentCellChanged / SelectionChanged 的延遲回呼會和
+            // 「操作完成後定位」同時搶 ScrollBar。
+            _suppressDataGridAutoScrollAfterBatch = true;
+            _dataGridScrollBarUserInteracted = false;
+
+            long generation = ++_dataGridAutoRestoreGeneration;
+
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    try
+                    {
+                        if (generation != _dataGridAutoRestoreGeneration)
+                            return;
+
+                        if (RomDataGrid == null ||
+                            RomDataGrid.Items.Count == 0 ||
+                            !_isEditingMode ||
+                            !RomDataGrid.Items.Contains(targetRom))
+                            return;
+
+                        // 使用者已經開始操作 ScrollBar，這次自動定位作廢。
+                        // 注意：這裡不碰 Mouse/Stylus Capture。
+                        if (_dataGridScrollBarUserInteracted ||
+                            IsDataGridScrollBarBeingManipulated())
+                        {
+                            _suppressDataGridAutoScrollAfterBatch = true;
+                            return;
+                        }
+
+                        RomDataGrid.SelectedItem = targetRom;
+                        _selectedGame = targetRom;
+
+                        // 只做一次最終定位。定位完成後立刻重新鎖住自動定位，
+                        // 防止 CurrentCell / Highlight / Refresh 的後續回呼再次
+                        // ScrollIntoView，這正是先前 ScrollBar「卡住」的來源。
+                        _suppressDataGridAutoScrollAfterBatch = false;
+                        RomDataGrid.UpdateLayout();
+                        RomDataGrid.ScrollIntoView(targetRom);
+                        UpdateRightPanelPreview();
+                        _suppressDataGridAutoScrollAfterBatch = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _suppressDataGridAutoScrollAfterBatch = true;
+                        Debug.WriteLine(
+                            $"[DataGridViewRestore] Restore selected game failed: {ex.Message}");
+                    }
+                }),
+                DispatcherPriority.Background);
+        }
+
+        private bool IsDataGridScrollBarBeingManipulated()
+        {
+            if (RomDataGrid == null)
+                return false;
+
+            // 滑鼠左鍵仍按著時，不允許任何延遲的自動定位插入 Thumb 拖曳。
+            if (Mouse.LeftButton == MouseButtonState.Pressed)
+                return true;
+
+            DependencyObject? source = Mouse.DirectlyOver as DependencyObject;
+            if (source == null)
+                return false;
+
+            return FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(source) != null;
+        }
+
         private void ReleaseDataGridAfterBatchEdit()
         {
             if (RomDataGrid == null)
                 return;
 
-            // 批次修改完成後先鎖住「目前 Cell 自動定位」。
-            // 這個狀態不是鎖 ScrollBar，而是防止既有的 Dispatcher
-            // 回呼再把 ScrollIntoView 叫回來。
+            // 僅結束 DataGrid 的編輯交易。
+            // 絕對不要在這裡碰 Mouse/Stylus Capture，因為 WPF ScrollBar
+            // 的 Thumb 拖曳本身就是靠 Mouse Capture 工作。
             _suppressDataGridAutoScrollAfterBatch = true;
 
             try
             {
-                // 批次操作前後都確保 Cell / Row 不再處於編輯交易。
                 RomDataGrid.CommitEdit(
                     System.Windows.Controls.DataGridEditingUnit.Cell,
                     true);
@@ -22279,32 +22410,10 @@ namespace QuickPlayCSharp.UI
                     $"[BatchEdit] CommitEdit cleanup failed: {ex}");
             }
 
-            try
-            {
-                // Dialog 關閉後若滑鼠捕獲仍留在 DataGridCell / TextBox，
-                // ScrollBar 會表現成「拉不動」，直到選另一筆或再次操作。
-                if (System.Windows.Input.Mouse.Captured != null)
-                    System.Windows.Input.Mouse.Capture(null);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[BatchEdit] Mouse capture cleanup failed: {ex}");
-            }
-
-            try
-            {
-                // 不在這裡呼叫 UpdateLayout()。
-                // 批次操作剛完成時強制 Layout 可能立即喚醒其他延遲的
-                // CurrentCell / Focus 回呼，反而再次觸發 ScrollIntoView。
-                RomDataGrid.ReleaseMouseCapture();
-                RomDataGrid.ReleaseStylusCapture();
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[BatchEdit] Capture release failed: {ex}");
-            }
+            // 不呼叫 Mouse.Capture(null)
+            // 不呼叫 ReleaseMouseCapture()
+            // 不呼叫 ReleaseStylusCapture()
+            // 不呼叫 UpdateLayout()
         }
 
         private async void MenuBatchEditCompany_Click(object sender, RoutedEventArgs e)
@@ -22514,6 +22623,7 @@ namespace QuickPlayCSharp.UI
                 // ⭐ 最後再清一次編輯 / Mouse Capture，確保批次修改完成後
                 // ScrollBar 可以立即正常拖曳，不必先選另一個遊戲。
                 ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
                 TxtStatus.Text =
                     $"✅ 已將【{targets.Count}】款遊戲的公司修改為「{company}」。";
@@ -22568,6 +22678,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的 18+ 設定修改完成。";
@@ -22609,6 +22720,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的「已通關」設定修改完成。";
@@ -22723,6 +22835,7 @@ namespace QuickPlayCSharp.UI
             await SaveRomCacheToDiskAsync();
 
             ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
 
             TxtStatus.Text =
                 $"✅ 已將【{selectedRoms.Count}】款【{platformName}】遊戲的執行模擬器修改為「{selectedEmulator.EmulatorName}」。";
@@ -22753,8 +22866,22 @@ namespace QuickPlayCSharp.UI
             bool fromScrollBar =
                 FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(mouseSource) != null;
 
-            if (_suppressDataGridAutoScrollAfterBatch && !fromScrollBar)
+            if (fromScrollBar)
+            {
+                // 只要使用者真的碰 ScrollBar，就把本次「自動捲回選取遊戲」取消。
+                // 後續任何延遲 Dispatcher 回呼都必須尊重這個旗標。
+                _dataGridScrollBarUserInteracted = true;
+                _suppressDataGridAutoScrollAfterBatch = true;
+                // 讓所有尚未執行的「操作完成後自動定位」回呼失效。
+                ++_dataGridAutoRestoreGeneration;
+            }
+            else if (_suppressDataGridAutoScrollAfterBatch)
+            {
+                // 點資料列 = 使用者重新取得視野控制權。
                 _suppressDataGridAutoScrollAfterBatch = false;
+                _dataGridScrollBarUserInteracted = false;
+                ++_dataGridAutoRestoreGeneration;
+            }
 
             // ------------------------------------------------------------
             // 1. 只有 Alt + 左鍵才處理
