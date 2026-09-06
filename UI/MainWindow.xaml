@@ -270,6 +270,7 @@
 
                                     </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuSearchCrossPlatformSimilar" Header="🔍 跨平台搜尋相似遊戲" Click="MenuSearchCrossPlatformSimilar_Click"/>
                                     <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲別名/譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 編輯模式專用刪除 -->
@@ -552,6 +553,11 @@
                       Visibility="Collapsed"/>
 
                             <Separator/>
+
+                            <Separator Name="CardMenuSeparatorCrossPlatformSimilar"/>
+                            <MenuItem Name="CardMenuSearchCrossPlatformSimilar"
+                      Header="🔍 跨平台搜尋相似遊戲"
+                                      Click="MenuSearchCrossPlatformSimilar_Click"/>
 
                             <MenuItem Name="CardMenuImageEdit"
                       Header="🖼️ 圖片編輯"

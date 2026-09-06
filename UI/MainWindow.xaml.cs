@@ -1,3 +1,4 @@
+// GamePowerCenter v51 - Cross-platform search keyword logic corrected
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -6,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics; // 確保 Process 可以使用
+using System.Globalization;
 using System.IO;
 using System.IO.Compression; // 記得在檔案上方引入此命名空間
 using System.Linq; // 補上 LINQ 支援MainWindow
@@ -168,6 +170,12 @@ namespace QuickPlayCSharp.UI
         // 在 MainWindow 類別中加入
         private string _currentSearchCriteria = "GameNameComposite"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
+
+        // ⭐ 跨平台搜尋：改用既有「關鍵字」搜尋機制，不另做模糊相似度掃描。
+        // 右鍵操作只負責決定「全部遊戲」範圍、定位原遊戲，以及產生最多四個單字的關鍵字。
+        private bool _isCrossPlatformKeywordSearch = false;
+        private SelectionState? _crossPlatformKeywordSearchSourceSelection = null;
+        private bool _suppressSearchTextChanged = false;
         private string? _focusedRomPath; // 用於記憶編輯前選中的遊戲路徑
                                          // 狀態標記：系統自動監控遊戲運行狀態
                                          // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
@@ -12738,7 +12746,11 @@ namespace QuickPlayCSharp.UI
                 // 先依「清除搜尋前真正選中的遊戲」計算目標頁，
                 // 再第一次載入卡片，避免畫面先閃到第 1 頁。
                 GameRom? pendingTarget = null;
-                if (_pendingSearchClearSelection != null)
+                if (_isCrossPlatformKeywordSearch && _crossPlatformKeywordSearchSourceSelection != null)
+                {
+                    pendingTarget = FindCrossPlatformKeywordSearchTarget(_allFilteredGames);
+                }
+                if (pendingTarget == null && _pendingSearchClearSelection != null)
                 {
                     var state = _pendingSearchClearSelection;
                     pendingTarget = _allFilteredGames.FirstOrDefault(r =>
@@ -12800,6 +12812,27 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.ItemsSource = sortedFiltered;
             ApplySortVisualSync();
 
+            // ⭐ 跨平台關鍵字搜尋：一般關鍵字篩選完成後，將選取點放回原遊戲。
+            if (_isCrossPlatformKeywordSearch && _crossPlatformKeywordSearchSourceSelection != null)
+            {
+                var targetRom = FindCrossPlatformKeywordSearchTarget(sortedFiltered);
+                if (targetRom != null)
+                {
+                    RomDataGrid.SelectedItem = targetRom;
+                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
+                    _selectedGame = targetRom;
+
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!_isCrossPlatformKeywordSearch || RomDataGrid.SelectedItem != targetRom)
+                            return;
+                        RomDataGrid.UpdateLayout();
+                        RomDataGrid.ScrollIntoView(targetRom);
+                        UpdateRightPanelPreview();
+                    }), DispatcherPriority.Loaded);
+                }
+            }
+
             if (transferFocus && RomDataGrid.Items.Count > 0)
             {
                 // ⚠️ 不要因為需要把 DataGrid Focus 起來，就先選第一筆。
@@ -12828,12 +12861,13 @@ namespace QuickPlayCSharp.UI
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
 
-            // 預設不選任何遊戲。
-            // ⚠️ 不可在 transferFocus 時再呼叫 FocusAndScrollToRom(firstItem)：
-            // FocusAndScrollToRom() 會設定 SelectedItem，會造成 F5 / 啟動時
-            // 先閃到第一筆，之後才跳回 last_selected_rom。
-            RomDataGrid.SelectedItem = null;
-            RomDataGrid.SelectedIndex = -1;
+            // 一般搜尋預設不選任何遊戲；跨平台關鍵字搜尋則保留原本遊戲的選取點。
+            if (!(_isCrossPlatformKeywordSearch && _crossPlatformKeywordSearchSourceSelection != null &&
+                  FindCrossPlatformKeywordSearchTarget(sortedFiltered) != null))
+            {
+                RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
+            }
         }
         private List<GameRom> GetBaseScopeRoms()
         {
@@ -12875,6 +12909,33 @@ namespace QuickPlayCSharp.UI
         // 輔助方法：搜尋比對邏輯 (建議抽離)
         private bool IsMatch(GameRom rom, string criteria, string keyword)
         {
+            // ⭐ 跨平台搜尋是特殊的 GameNameComposite：
+            // 只比對「遊戲名稱、譯名、ROM 檔名（去除副檔名）」；
+            // 不把完整 RomPath 的資料夾路徑拿來比對，避免因資料夾名稱相同
+            // 而產生與遊戲名稱無關的結果。
+            if (_isCrossPlatformKeywordSearch &&
+                string.Equals(criteria, "GameNameComposite", StringComparison.OrdinalIgnoreCase))
+            {
+                string filenameWithoutExtension = string.Empty;
+                if (!string.IsNullOrWhiteSpace(rom.RomPath))
+                {
+                    try
+                    {
+                        filenameWithoutExtension =
+                            Path.GetFileNameWithoutExtension(rom.RomPath);
+                    }
+                    catch
+                    {
+                        filenameWithoutExtension = string.Empty;
+                    }
+                }
+
+                return
+                    (rom.RomName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (rom.AlternativeName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    filenameWithoutExtension.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+            }
+
             return criteria switch
             {
                 "RomName" => rom.RomName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
@@ -14164,6 +14225,9 @@ namespace QuickPlayCSharp.UI
 
         private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (_suppressSearchTextChanged)
+                return;
+
             string keyword = TxtSearchKey.Text.Trim();
 
             if (string.IsNullOrEmpty(keyword))
@@ -14182,6 +14246,9 @@ namespace QuickPlayCSharp.UI
 
                 _searchDebounceTimer?.Stop();
                 _isSearching = false;
+                _isCrossPlatformKeywordSearch = false;
+                _crossPlatformKeywordSearchSourceSelection = null;
+                
                 _currentSearchKeyword = string.Empty;
                 RefreshListKeepSearchMode();
                 BtnClearSearch.Visibility = Visibility.Collapsed;
@@ -14196,6 +14263,11 @@ namespace QuickPlayCSharp.UI
             -----*/
             BtnClearSearch.Visibility = Visibility.Visible;
 
+            // 使用者開始一般文字搜尋時，離開跨平台相似搜尋特殊模式。
+            _isCrossPlatformKeywordSearch = false;
+            _crossPlatformKeywordSearchSourceSelection = null;
+            
+
             // 這裡存取 SearchDebounceTimer 屬性，第一次會自動呼叫 CreateSearchTimer()
             SearchDebounceTimer.Stop();
             SearchDebounceTimer.Start();
@@ -14209,6 +14281,9 @@ namespace QuickPlayCSharp.UI
             _pendingSearchClearSelection = CaptureCurrentSelection();
 
             _isSearching = false;
+            _isCrossPlatformKeywordSearch = false;
+            _crossPlatformKeywordSearchSourceSelection = null;
+            
             TxtSearchKey.Text = "";
 
             BtnClearSearch.Visibility = Visibility.Collapsed;
@@ -18529,6 +18604,284 @@ namespace QuickPlayCSharp.UI
                 _batchSearchCancellationTokenSource = null;
             }
         }
+        // =========================================================
+        // ⭐ 跨平台搜尋相似遊戲
+        //
+        // 不再自行執行模糊相似度演算法。
+        // 直接沿用程式原本的「關鍵字」搜尋：
+        //   1. 先切到「全部遊戲」
+        //   2. 直接使用「遊戲名稱管理」目前顯示的遊戲名稱（RomName）；
+        //      不論名稱/譯名是否交換，都以目前畫面上的遊戲名稱為準
+        //   3. 從名稱開頭取最多四個單字
+        //   4. 遇到 '-' 立即停止，不把 '-' 後面的內容放進關鍵字
+        //   5. 將關鍵字填入既有 TxtSearchKey，使用既有 IsMatch / 搜尋流程
+        //
+        // 這樣速度與一般關鍵字搜尋一致，也不需要另外的相似度分數。
+        // =========================================================
+        private string GetCrossPlatformSearchName(GameRom rom)
+        {
+            if (rom == null)
+                return string.Empty;
+
+            // =========================================================
+            // ⭐ 跨平台搜尋：永遠使用「譯名」。
+            //
+            // 依「遊戲名稱與譯名」目前的 ON / OFF 定義：
+            //
+            //   ON：
+            //       RomName         = 原遊戲名稱
+            //       AlternativeName = 譯名
+            //       → 使用 AlternativeName
+            //
+            //   OFF：
+            //       RomName         = 譯名
+            //       AlternativeName = 原遊戲名稱
+            //       → 使用 RomName
+            //
+            // 因此兩種狀態最後都得到同一個「譯名」。
+            //
+            // 例如：
+            //
+            //   ON：
+            //       RomName         = 悪魔城 ドラキュラ
+            //       AlternativeName = Akumajou Dracula
+            //       → Akumajou Dracula
+            //
+            //   OFF：
+            //       RomName         = Akumajou Dracula
+            //       AlternativeName = 悪魔城 ドラキュラ
+            //       → Akumajou Dracula
+            //
+            // ⭐ 注意：
+            // 這裡不使用 TargetLanguage，也不使用 RenameAction。
+            // 跨平台搜尋的唯一目的，是取得這筆 ROM 的「譯名」。
+            // =========================================================
+
+            string translationName;
+
+            if (rom.IsNameExchanged)
+            {
+                // ⭐ ON：RomName = 原名、AlternativeName = 譯名
+                translationName = rom.AlternativeName ?? string.Empty;
+            }
+            else
+            {
+                // ⭐ OFF：RomName = 譯名、AlternativeName = 原名
+                translationName = rom.RomName ?? string.Empty;
+            }
+
+            // 沒有譯名時，退回另一個欄位。
+            if (string.IsNullOrWhiteSpace(translationName))
+            {
+                translationName = rom.IsNameExchanged
+                    ? (rom.RomName ?? string.Empty)
+                    : (rom.AlternativeName ?? string.Empty);
+            }
+
+            return translationName.Trim();
+        }
+
+        private static string BuildCrossPlatformKeyword(string baseName)
+        {
+            if (string.IsNullOrWhiteSpace(baseName))
+                return string.Empty;
+
+            // =========================================================
+            // ⭐ 建立跨平台搜尋關鍵字
+            //
+            // 從名稱開頭依序讀取單字，但遇到以下任一情況就立即停止：
+            //
+            //   1. '-'
+            //   2. 數字（0~9）
+            //   3. 古羅馬數字：
+            //      I, II, III, IV, V, VI, VII, VIII, IX, X,
+            //      XI, XII, XIII... 等
+            //
+            // 注意：
+            // - 數字是「看到數字就停止」，例如：
+            //     Game 2 → 只取 Game
+            //     Mega Man 2X → 只取 Mega Man
+            //
+            // - 羅馬數字必須是一個獨立的名稱單字（允許旁邊有一般
+            //   標點符號），避免把一般英文單字誤判成羅馬數字。
+            //
+            // 最多仍然只取前四個單字。
+            // =========================================================
+
+            int hyphenIndex = baseName.IndexOf('-', StringComparison.Ordinal);
+            string prefix = hyphenIndex >= 0
+                ? baseName.Substring(0, hyphenIndex)
+                : baseName;
+
+            prefix = prefix.Trim();
+            if (prefix.Length == 0)
+                return string.Empty;
+
+            var words = prefix
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .ToList();
+
+            var selectedWords = new List<string>();
+
+            foreach (string rawWord in words)
+            {
+                if (string.IsNullOrWhiteSpace(rawWord))
+                    continue;
+
+                // ⭐ 看到任何阿拉伯數字就停止。
+                if (rawWord.Any(char.IsDigit))
+                    break;
+
+                // ⭐ 判斷是否為獨立的古羅馬數字。
+                // 去除常見包圍標點，例如 "III:"、"(IV)"、"V,"。
+                string romanCandidate = rawWord.Trim(
+                    '(', ')', '[', ']', '{', '}', 
+                    '.', ',', ';', ':', '!', '?',
+                    '"', '\'', '“', '”', '‘', '’');
+
+                if (IsRomanNumeralToken(romanCandidate))
+                    break;
+
+                selectedWords.Add(rawWord);
+
+                if (selectedWords.Count >= 4)
+                    break;
+            }
+
+            return string.Join(" ", selectedWords);
+        }
+
+        private static bool IsRomanNumeralToken(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            // 僅接受標準形式的古羅馬數字，範圍至 3999：
+            // I, II, III, IV, V, VI, VII, VIII, IX, X ...
+            // XL, L, XC, C, CD, D, CM, M ...
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                value,
+                @"^(?=.)M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        private GameRom? FindCrossPlatformKeywordSearchTarget(IEnumerable<GameRom> source)
+        {
+            var state = _crossPlatformKeywordSearchSourceSelection;
+            if (state == null)
+                return null;
+
+            var list = source as IList<GameRom> ?? source.ToList();
+
+            // 第一優先：完整身份。
+            var exact = list.FirstOrDefault(r =>
+                string.Equals(r.RomPath ?? string.Empty, state.RomPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MameName ?? string.Empty, state.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform ?? string.Empty, state.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.GroupId ?? string.Empty, state.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                r.IsGroupParent == state.IsGroupParent &&
+                r.IsGroupChild == state.IsGroupChild);
+            if (exact != null) return exact;
+
+            // 第二優先：切到「全部遊戲」後，群組角色可能改變，但仍是同一實體 ROM。
+            var physical = list.FirstOrDefault(r =>
+                string.Equals(r.RomPath ?? string.Empty, state.RomPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MameName ?? string.Empty, state.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform ?? string.Empty, state.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+            if (physical != null) return physical;
+
+            return list.FirstOrDefault(r =>
+                string.Equals(r.RomPath ?? string.Empty, state.RomPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MameName ?? string.Empty, state.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async void MenuSearchCrossPlatformSimilar_Click(object sender, RoutedEventArgs e)
+        {
+            GameRom? selectedRom = _isModernCardView
+                ? RomCardListBox?.SelectedItem as GameRom
+                : RomDataGrid?.SelectedItem as GameRom;
+
+            if (selectedRom == null)
+            {
+                MessageBox.Show("請先選擇一款遊戲，再使用「跨平台搜尋相似遊戲」。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string baseName = GetCrossPlatformSearchName(selectedRom).Trim();
+            string keyword = BuildCrossPlatformKeyword(baseName);
+
+            if (string.IsNullOrWhiteSpace(keyword))
+            {
+                MessageBox.Show("這款遊戲沒有可用的關鍵字，無法進行跨平台搜尋。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 記住右鍵當下真正的遊戲；切到「全部遊戲」後再用分層身份找回。
+            _crossPlatformKeywordSearchSourceSelection = new SelectionState
+            {
+                RomPath = selectedRom.RomPath,
+                MameName = selectedRom.MameName,
+                Platform = selectedRom.Platform,
+                GroupId = selectedRom.GroupId,
+                IsGroupParent = selectedRom.IsGroupParent,
+                IsGroupChild = selectedRom.IsGroupChild
+            };
+
+            _isCrossPlatformKeywordSearch = true;
+            _isSearching = true;
+            _currentSearchCriteria = "GameNameComposite";
+            _currentSearchKeyword = keyword;
+            _pendingSearchClearSelection = null;
+
+            // 先切到「全部遊戲」。PlatformTreeView_SelectedItemChanged 會完成既有刷新。
+            string currentTag = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
+            if (!string.Equals(currentTag, "ALL_GAMES", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectTreeViewItemByTag(PlatformTreeView.Items, "ALL_GAMES");
+            }
+
+            // 切換到全部遊戲後，先把選取點定位回原遊戲。
+            var allTarget = FindCrossPlatformKeywordSearchTarget(_allScannedRoms);
+            if (allTarget != null)
+            {
+                _selectedGame = allTarget;
+
+                if (_isModernCardView)
+                {
+                    int targetIndex = _allFilteredGames.IndexOf(allTarget);
+                    if (targetIndex >= 0)
+                        _currentPage = (targetIndex / Math.Max(1, _pageSize)) + 1;
+                }
+                else if (RomDataGrid != null && RomDataGrid.Items.Contains(allTarget))
+                {
+                    RomDataGrid.SelectedItem = allTarget;
+                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(allTarget);
+                    RomDataGrid.ScrollIntoView(allTarget);
+                }
+            }
+
+            // 使用既有關鍵字搜尋機制；不自行計算相似度。
+            _suppressSearchTextChanged = true;
+            try
+            {
+                TxtSearchKey.Text = keyword;
+                BtnClearSearch.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                _suppressSearchTextChanged = false;
+            }
+
+            UpdateSearchButtonLabel("GameNameComposite");
+            TxtStatus.Text = $"🔍 跨平台搜尋：已使用關鍵字【{keyword}】搜尋全部遊戲。";
+
+            // 直接呼叫既有搜尋管線，避免等待 SearchDebounceTimer。
+            FilterRomList("GameNameComposite", keyword, true);
+
+            // 等待目前 UI layout，讓卡片 / DataGrid 的最終選取有機會完成。
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        }
+
         private void HideAllAliasMenus()
         {
             if (MenuSearchAlias != null) MenuSearchAlias.Visibility = Visibility.Collapsed;
@@ -20246,6 +20599,18 @@ namespace QuickPlayCSharp.UI
             {
                 RomCardListBox.ItemsSource = pagedList;
                 RomCardListBox.Items.Refresh();
+
+                if (_isCrossPlatformKeywordSearch &&
+                    _crossPlatformKeywordSearchSourceSelection != null)
+                {
+                    var targetRom = FindCrossPlatformKeywordSearchTarget(pagedList);
+                    if (targetRom != null)
+                    {
+                        RomCardListBox.SelectedItem = targetRom;
+                        _selectedGame = targetRom;
+                        RomCardListBox.ScrollIntoView(targetRom);
+                    }
+                }
             }
 
             // ⭐ 卡片容器完成產生後，在遊戲名稱前補上 18+ 符號。
