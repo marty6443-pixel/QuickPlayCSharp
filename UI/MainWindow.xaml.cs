@@ -517,6 +517,14 @@ namespace QuickPlayCSharp.UI
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
+            // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
+            //    對「目前這個已 Hide 的 MainWindow」重新啟用 UI。
+            //    這裡直接監聽 WPF 的 Activated / IsVisibleChanged / StateChanged，
+            //    不處理第二個程式實例，也不使用 Mutex。
+            this.Activated += MainWindow_Activated;
+            this.IsVisibleChanged += MainWindow_IsVisibleChanged;
+            this.StateChanged += MainWindow_StateChanged;
+
             this.DataContext = this;
 
             // 直接從 AboutWindow 讀取統一的版本號來設定標題
@@ -585,6 +593,14 @@ namespace QuickPlayCSharp.UI
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
+
+            // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
+            //    對「目前這個已 Hide 的 MainWindow」重新啟用 UI。
+            //    這裡直接監聽 WPF 的 Activated / IsVisibleChanged / StateChanged，
+            //    不處理第二個程式實例，也不使用 Mutex。
+            this.Activated += MainWindow_Activated;
+            this.IsVisibleChanged += MainWindow_IsVisibleChanged;
+            this.StateChanged += MainWindow_StateChanged;
             this.DataContext = this;
             this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
 
@@ -10410,6 +10426,9 @@ namespace QuickPlayCSharp.UI
                 // 遊戲啟動前：鎖定狀態
                 IsGameRunning = true;
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
+                // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
+                //    避免使用者誤點工作列 GPC icon 時，Windows 將隱藏中的主視窗重新顯示。
+                this.ShowInTaskbar = false;
                 this.Hide();
 
                 // 2. 核心啟動邏輯重構
@@ -10447,6 +10466,15 @@ namespace QuickPlayCSharp.UI
                 }
                 // 遊戲結束後：解鎖狀態
                 IsGameRunning = false;
+
+                // 如果使用者在遊戲期間從通知區右鍵選擇「關閉程式」，
+                // 就不要再把已關閉的主視窗重新顯示出來。
+                if (_windowClosingOrClosed || Application.Current?.Dispatcher.HasShutdownStarted == true)
+                    return;
+
+                // 遊戲結束後恢復工作列按鈕。
+                this.ShowInTaskbar = true;
+
                 // 結束後：恢復預設提示文字
                 if (_notifyIcon != null)
                 {
@@ -10483,8 +10511,12 @@ namespace QuickPlayCSharp.UI
                 if (_notifyIcon != null)
                     _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
 
-                this.Show();
-                MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!_windowClosingOrClosed && Application.Current?.Dispatcher.HasShutdownStarted != true)
+                {
+                    this.ShowInTaskbar = true;
+                    this.Show();
+                    MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
@@ -13143,6 +13175,34 @@ namespace QuickPlayCSharp.UI
                 }
 
                 _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
+
+                // ⭐ 通知區域右鍵選單：提供「關閉程式」。
+                //    使用 ContextMenuStrip 可直接由 NotifyIcon 顯示標準 Windows 右鍵選單。
+                var trayMenu = new System.Windows.Forms.ContextMenuStrip();
+                var exitMenuItem = new System.Windows.Forms.ToolStripMenuItem("關閉程式");
+                exitMenuItem.Click += (s, e) =>
+                {
+                    // 先隱藏通知圖示，避免 Shutdown 過程中留下殘影。
+                    try
+                    {
+                        if (_notifyIcon != null)
+                        {
+                            _notifyIcon.Visible = false;
+                            _notifyIcon.Dispose();
+                            _notifyIcon = null;
+                        }
+                    }
+                    catch { }
+
+                    // 關閉整個 WPF 應用程式。
+                    try
+                    {
+                        Application.Current?.Shutdown();
+                    }
+                    catch { }
+                };
+                trayMenu.Items.Add(exitMenuItem);
+                _notifyIcon.ContextMenuStrip = trayMenu;
                 _notifyIcon.Visible = true;
 
                 _notifyIcon.DoubleClick += (s, e) =>
@@ -14378,6 +14438,62 @@ namespace QuickPlayCSharp.UI
             // 2. 執行全選，這會無視中間的空格或符號
             TxtSearchKey.SelectAll();
         }
+        // =========================================================
+        // ⭐ 遊戲執行期間的「Hide → Show」防護
+        //
+        // 重點不是阻止新的 MainWindow，而是阻止 Windows Shell / 工作列
+        // 點擊目前 GPC 的 Icon 後，把同一個已 Hide 的 Window 再次叫回來。
+        //
+        // Activated：工作列 / 釘選 Icon 點擊後最直接的 WPF 層事件。
+        // IsVisibleChanged：如果 Shell 已經把 Visibility 改成 Visible，立即收回。
+        // StateChanged：避免 Shell 在啟用過程中同步改變 WindowState。
+        // =========================================================
+        private void MainWindow_Activated(object? sender, EventArgs e)
+        {
+            if (!IsGameRunning || _windowClosingOrClosed)
+                return;
+
+            // 不讓工作列 / 釘選 Icon 的啟用動作把 GPC 帶回前景。
+            this.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (IsGameRunning && !_windowClosingOrClosed)
+                    this.Hide();
+            }), System.Windows.Threading.DispatcherPriority.Send);
+        }
+
+        private void MainWindow_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsGameRunning || _windowClosingOrClosed)
+                return;
+
+            if (e.NewValue is bool visible && visible)
+            {
+                // 這裡只處理「遊戲執行期間被外部叫醒」的情況。
+                // 遊戲結束後 IsGameRunning=false，因此正常 Show() 完全不受影響。
+                this.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (IsGameRunning && !_windowClosingOrClosed && this.IsVisible)
+                        this.Hide();
+                }), System.Windows.Threading.DispatcherPriority.Send);
+            }
+        }
+
+        private void MainWindow_StateChanged(object? sender, EventArgs e)
+        {
+            if (!IsGameRunning || _windowClosingOrClosed)
+                return;
+
+            // 如果工作列操作讓狀態回到 Normal / Activated，維持隱藏。
+            if (this.IsVisible)
+            {
+                this.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (IsGameRunning && !_windowClosingOrClosed)
+                        this.Hide();
+                }), System.Windows.Threading.DispatcherPriority.Send);
+            }
+        }
+
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
