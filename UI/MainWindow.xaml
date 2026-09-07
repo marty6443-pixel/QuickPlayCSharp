@@ -554,7 +554,6 @@
 
                             <Separator/>
 
-                            <Separator Name="CardMenuSeparatorCrossPlatformSimilar"/>
                             <MenuItem Name="CardMenuSearchCrossPlatformSimilar"
                       Header="🔍 跨平台搜尋相似遊戲"
                                       Click="MenuSearchCrossPlatformSimilar_Click"/>

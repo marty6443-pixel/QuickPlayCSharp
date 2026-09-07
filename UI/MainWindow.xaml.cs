@@ -10917,7 +10917,8 @@ namespace QuickPlayCSharp.UI
 
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
-            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            var selectedItems = RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
+                ?? new List<GameRom>();
             if (selectedItems.Count == 0) return;
 
             var selectedRom = selectedItems.First();
@@ -13078,7 +13079,8 @@ namespace QuickPlayCSharp.UI
 
         private async void MenuRemoveFromSeries_Click(object sender, RoutedEventArgs e)
         {
-            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            var selectedItems = RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
+                ?? new List<GameRom>();
             if (selectedItems.Count == 0) return;
 
             TxtStatus.Text = $"❌ 正在將【{selectedItems.Count}】款項目自經典系列中移出...";
@@ -17920,6 +17922,39 @@ namespace QuickPlayCSharp.UI
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
+            // ⭐ 編輯模式 AI 搜尋防線
+            //
+            // AI 搜尋是非同步操作；如果目前 DataGrid 還停留在 Cell / Row
+            // 編輯交易中，後面修改 RomName / AlternativeName 並刷新
+            // ItemsSource，WPF 可能同時處理舊編輯控制項與新資料列，
+            // 造成編輯模式下的例外 / Crash。
+            //
+            // 因此 AI 搜尋開始前先提交目前編輯中的 Cell / Row。
+            // 不退出整體「編輯模式」，使用者仍可繼續編輯其他資料。
+            // =========================================================
+            if (_isEditingMode && RomDataGrid != null)
+            {
+                try
+                {
+                    RomDataGrid.CommitEdit(
+                        System.Windows.Controls.DataGridEditingUnit.Cell,
+                        true);
+                    RomDataGrid.CommitEdit(
+                        System.Windows.Controls.DataGridEditingUnit.Row,
+                        true);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[AI Search] Commit current DataGrid edit failed: {ex}");
+                }
+
+                // 名稱 AI 搜尋後一定會 RefreshListKeepSearchMode()；
+                // 先抑制舊編輯模式的延遲 ScrollIntoView。
+                _suppressDataGridAutoScrollAfterBatch = true;
+            }
+
+            // =========================================================
             // 1. 找出要搜尋譯名的遊戲
             // =========================================================
 
@@ -17927,9 +17962,9 @@ namespace QuickPlayCSharp.UI
                 _cachedGameAISettings?.TargetLanguage ?? "English";
 
             var selectedItems =
-                RomDataGrid.SelectedItems
-                    .Cast<GameRom>()
-                    .ToList();
+                RomDataGrid?.SelectedItems
+                    ?.Cast<GameRom>()
+                    .ToList() ?? new List<GameRom>();
 
             GameRom? selectedRom = null;
 
@@ -17947,7 +17982,7 @@ namespace QuickPlayCSharp.UI
             // 如果多選中沒有符合條件的，
             // 再退回目前單一 SelectedItem
             if (selectedRom == null &&
-                RomDataGrid.SelectedItem is GameRom currentSingle)
+                RomDataGrid?.SelectedItem is GameRom currentSingle)
             {
                 selectedRom = currentSingle;
             }
@@ -18440,7 +18475,32 @@ namespace QuickPlayCSharp.UI
         // 2. 點擊「批次搜尋遊戲別名/譯名」後的執行邏輯
         private async void MenuSearchAliasBatch_Click(object sender, RoutedEventArgs e)
         {
-            var selectedItems = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+            // 編輯模式下先提交目前 Cell / Row，避免批次 AI 非同步刷新
+            // 與 WPF 尚未結束的編輯交易同時進行。
+            if (_isEditingMode && RomDataGrid != null)
+            {
+                try
+                {
+                    RomDataGrid.CommitEdit(
+                        System.Windows.Controls.DataGridEditingUnit.Cell,
+                        true);
+                    RomDataGrid.CommitEdit(
+                        System.Windows.Controls.DataGridEditingUnit.Row,
+                        true);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[AI Batch Search] Commit current DataGrid edit failed: {ex}");
+                }
+
+                _suppressDataGridAutoScrollAfterBatch = true;
+            }
+
+            var selectedItems =
+                RomDataGrid?.SelectedItems
+                    ?.Cast<GameRom>()
+                    .ToList() ?? new List<GameRom>();
 
             // 🎯 批次開始前記住目前選中的遊戲。
             SelectionState batchSelectionBeforeAI =
@@ -18691,7 +18751,7 @@ namespace QuickPlayCSharp.UI
             //
             // 從名稱開頭依序讀取單字，但遇到以下任一情況就立即停止：
             //
-            //   1. '-'
+            //   1. 名稱分隔符「 - 」
             //   2. 數字（0~9）
             //   3. 古羅馬數字：
             //      I, II, III, IV, V, VI, VII, VIII, IX, X,
@@ -18708,9 +18768,11 @@ namespace QuickPlayCSharp.UI
             // 最多仍然只取前四個單字。
             // =========================================================
 
-            int hyphenIndex = baseName.IndexOf('-', StringComparison.Ordinal);
-            string prefix = hyphenIndex >= 0
-                ? baseName.Substring(0, hyphenIndex)
+            // 只有真正的「 - 」名稱分隔符才停止。
+            // 單獨出現的 "-" 不再視為停止條件。
+            int separatorIndex = baseName.IndexOf(" - ", StringComparison.Ordinal);
+            string prefix = separatorIndex >= 0
+                ? baseName.Substring(0, separatorIndex)
                 : baseName;
 
             prefix = prefix.Trim();
@@ -18804,6 +18866,49 @@ namespace QuickPlayCSharp.UI
             if (selectedRom == null)
             {
                 MessageBox.Show("請先選擇一款遊戲，再使用「跨平台搜尋相似遊戲」。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // =========================================================
+            // ⭐ 跨平台搜尋會切換到「全部遊戲」。
+            //
+            // 如果目前選的是 Child，或目前仍有任何群組處於展開狀態，
+            // 不直接進行跨平台搜尋。
+            //
+            // 原因：
+            //   - Child 在切換到「全部遊戲」後可能失去原本的可見位置。
+            //   - 已展開群組會讓平台切換後的清單結構不同，容易造成
+            //     選取、排序與 ScrollBar 狀態混亂。
+            //
+            // 因此要求使用者先手動收合群組，或直接使用「收合所有群組」。
+            // =========================================================
+            bool selectedChild = selectedRom.IsGroupChild;
+
+            bool hasExpandedGroup = _allScannedRoms.Any(r =>
+                r.IsGroupParent && r.IsGroupExpanded);
+
+            if (selectedChild || hasExpandedGroup)
+            {
+                string reason;
+
+                if (selectedChild && hasExpandedGroup)
+                {
+                    reason = "目前選取的是 Child，而且畫面上仍有已展開的群組。";
+                }
+                else if (selectedChild)
+                {
+                    reason = "目前選取的是 Child。";
+                }
+                else
+                {
+                    reason = "目前仍有已展開的群組。";
+                }
+
+                MessageBox.Show(
+                    $"{reason}\n\n請先收合群組，或使用「收合所有群組」後，再進行「跨平台搜尋相似遊戲」。",
+                    "跨平台搜尋提示",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 return;
             }
 
