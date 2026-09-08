@@ -43,8 +43,8 @@ namespace QuickPlayCSharp.UI
 
         // 編輯工作階段的 RAM Snapshot。
         // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
-        private Dictionary<string, GameRomEditSnapshot> _editBackupRoms =
-            new Dictionary<string, GameRomEditSnapshot>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<GameRom, GameRomEditSnapshot> _editBackupRoms =
+            new Dictionary<GameRom, GameRomEditSnapshot>();
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
 
         // 批次修改完成後，禁止「目前 Cell 白框」的延遲回呼再次
@@ -8621,12 +8621,10 @@ namespace QuickPlayCSharp.UI
                 {
                     _editBackupRoms =
                         _allScannedRoms
-                            .Where(r => r != null && !string.IsNullOrWhiteSpace(r.RomPath))
-                            .GroupBy(r => r.RomPath, StringComparer.OrdinalIgnoreCase)
+                            .Where(r => r != null)
                             .ToDictionary(
-                                g => g.Key,
-                                g => CreateGameRomEditSnapshot(g.First()),
-                                StringComparer.OrdinalIgnoreCase);
+                                r => r,
+                                r => CreateGameRomEditSnapshot(r));
                 });
 
                 RomDataGrid.IsReadOnly = false;
@@ -9032,7 +9030,10 @@ namespace QuickPlayCSharp.UI
                     if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
                         continue;
 
-                    if (_editBackupRoms.TryGetValue(rom.RomPath, out var backup))
+                    // ⭐ 直接以同一個 GameRom 物件取回 Snapshot。
+                    // 不再用 RomPath，避免 Parent / Child 共用 RomPath 時
+                    // 發生錯誤對應。
+                    if (_editBackupRoms.TryGetValue(rom, out var backup))
                     {
                         RestoreGameRomFromEditBackup(rom, backup);
                         rollbackCount++;
@@ -18758,9 +18759,11 @@ namespace QuickPlayCSharp.UI
             //      XI, XII, XIII... 等
             //
             // 注意：
-            // - 數字是「看到數字就停止」，例如：
+            // - 數字通常是「看到數字就停止」，例如：
             //     Game 2 → 只取 Game
             //     Mega Man 2X → 只取 Mega Man
+            // - 但如果數字／羅馬數字本身就是名稱的第一個單字，
+            //   不停止，讓它可以成為關鍵字的開頭。
             //
             // - 羅馬數字必須是一個獨立的名稱單字（允許旁邊有一般
             //   標點符號），避免把一般英文單字誤判成羅馬數字。
@@ -18785,13 +18788,22 @@ namespace QuickPlayCSharp.UI
 
             var selectedWords = new List<string>();
 
-            foreach (string rawWord in words)
+            for (int wordIndex = 0; wordIndex < words.Count; wordIndex++)
             {
+                string rawWord = words[wordIndex];
                 if (string.IsNullOrWhiteSpace(rawWord))
                     continue;
 
-                // ⭐ 看到任何阿拉伯數字就停止。
-                if (rawWord.Any(char.IsDigit))
+                // ⭐ 如果數字或羅馬數字就是名稱的第一個單字，
+                //    不要因為它是數字而中斷。
+                //    例如：
+                //      "2 Fast 2 Furious" → 允許從 2 開始取關鍵字
+                //      "II No Kuni"       → 允許從 II 開始取關鍵字
+                //    但之後再次遇到數字／羅馬數字時，仍依原規則停止。
+                bool isFirstWord = selectedWords.Count == 0;
+
+                // ⭐ 看到任何阿拉伯數字就停止；但第一個單字是數字時例外。
+                if (!isFirstWord && rawWord.Any(char.IsDigit))
                     break;
 
                 // ⭐ 判斷是否為獨立的古羅馬數字。
@@ -18801,7 +18813,9 @@ namespace QuickPlayCSharp.UI
                     '.', ',', ';', ':', '!', '?',
                     '"', '\'', '“', '”', '‘', '’');
 
-                if (IsRomanNumeralToken(romanCandidate))
+                // 第一個單字即使是羅馬數字，也不要中斷；
+                // 後續再遇到獨立羅馬數字時才停止。
+                if (!isFirstWord && IsRomanNumeralToken(romanCandidate))
                     break;
 
                 selectedWords.Add(rawWord);
