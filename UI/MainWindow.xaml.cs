@@ -4999,6 +4999,19 @@ namespace QuickPlayCSharp.UI
             bool isCellEditing = editingCell?.IsEditing == true;
 
             // ------------------------------------------------------------
+            // 編輯中的 Home / End：必須交給 TextBox / ComboBox 編輯器。
+            // Home → 文字最前端；End → 文字最後端。
+            // 只有離開 Cell 編輯狀態後，Home / End 才由 DataGrid
+            // 解讀為第一筆 / 最後一筆。
+            // ------------------------------------------------------------
+            if (isCellEditing &&
+                (e.Key == System.Windows.Input.Key.Home ||
+                 e.Key == System.Windows.Input.Key.End))
+            {
+                return;
+            }
+
+            // ------------------------------------------------------------
             // 編輯中的 Enter：只確定目前 Cell / Row，絕對不跳下一列。
             // ------------------------------------------------------------
             if (isCellEditing && e.Key == System.Windows.Input.Key.Enter)
@@ -10923,6 +10936,18 @@ namespace QuickPlayCSharp.UI
             if (selectedItems.Count == 0) return;
 
             var selectedRom = selectedItems.First();
+
+            // =========================================================
+            // 🔍 跨平台搜尋相似遊戲
+            // 編輯模式時不提供此功能；離開編輯模式後恢復顯示。
+            // =========================================================
+            if (MenuSearchCrossPlatformSimilar != null)
+            {
+                MenuSearchCrossPlatformSimilar.Visibility =
+                    _isEditingMode
+                        ? Visibility.Collapsed
+                        : Visibility.Visible;
+            }
 
             if (_cachedGameAISettings != null)
             {
