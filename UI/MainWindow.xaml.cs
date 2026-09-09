@@ -1,4 +1,4 @@
-// GamePowerCenter v51 - Cross-platform search keyword logic corrected
+﻿// GamePowerCenter v51 - Cross-platform search keyword logic corrected
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -8908,9 +8908,13 @@ namespace QuickPlayCSharp.UI
                     var value = property.GetValue(source);
 
                     // 字串、數值、bool、enum 等 immutable/value 類型可直接保存。
-                    // reference type 若目前是可編輯集合，使用現有 JSON clone
-                    // 只針對該欄位處理，避免整筆 GameRom JSON 化。
-                    snapshot.Values[property] = CloneSnapshotValue(value);
+                    // Emulator 是 ComboBox ItemsSource 中的共用設定物件，
+                    // 不能 JSON clone 成新的參考，否則 Rollback 後 SelectedItem
+                    // 無法對應到 _customPlatforms 裡的原始 Emulator 物件。
+                    if (property.Name == "Emulator")
+                        snapshot.Values[property] = value;
+                    else
+                        snapshot.Values[property] = CloneSnapshotValue(value);
                 }
                 catch
                 {
