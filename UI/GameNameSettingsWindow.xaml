@@ -25,7 +25,7 @@
 
         <!-- 2. 重新命名行為二選一 -->
         <StackPanel Grid.Row="1" Margin="0,0,0,15">
-            <TextBlock Text="重新命名行為（搜尋別名/譯名時的處理）：" FontWeight="Bold" Margin="0,0,0,5"/>
+            <TextBlock Text="重新命名行為（搜尋譯名時的處理）：" FontWeight="Bold" Margin="0,0,0,5"/>
             <RadioButton x:Name="RbKeepName" Content="維持現在遊戲名稱" GroupName="NameActionGroup" Margin="0,2,0,5" IsChecked="True"/>
             <RadioButton x:Name="RbChangeToLangName" Content="將遊戲名稱改成遊戲語言名稱" GroupName="NameActionGroup" Margin="0,2,0,0"/>
             <TextBlock Text="（目的：AI 搜尋時，只針對遊戲原本名稱與目標遊戲語言不同的部分進行補全與翻譯）" Foreground="Gray" FontSize="11" Margin="20,3,0,0"/>

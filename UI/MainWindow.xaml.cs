@@ -2004,7 +2004,7 @@ namespace QuickPlayCSharp.UI
         {
             string message =
                 "這個功能會根據目前各個「一般平台」的遊戲資料，建立 / 重建平台基本遊戲資料庫。\n\n" +
-                "資料庫會以遊戲檔案的「無副檔名檔名」作為比對依據，保存遊戲名稱、別名、類型、語言、公司、年份、玩家數等基本資料。\n\n" +
+                "資料庫會以遊戲檔案的「無副檔名檔名」作為比對依據，保存遊戲名稱、譯名、類型、語言、公司、年份、玩家數等基本資料。\n\n" +
                 "日後一般平台重新掃描時，只要找到相同檔名，就可以重新套用這些基本資料。\n\n" +
                 "MAME 與 Softlist 不會使用這個資料庫。\n\n" +
                 "Group Parent 不是獨立遊戲；建立資料庫時會使用其 clone A 的資料，Parent 自己的 RomName 不會拿來覆蓋 A。\n\n" +
@@ -3789,7 +3789,7 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuClearList);
 
-                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲別名/譯名" };
+                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲譯名" };
                 mnuBatchSearchAlias.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -8488,7 +8488,7 @@ namespace QuickPlayCSharp.UI
             //
             // 因此這裡先把 current / baseline 都還原成固定語意：
             //     RomName        = 原始遊戲名稱
-            //     AlternativeName = 譯名/別名
+            //     AlternativeName = 譯名
             // 再產生 Delta。
             // IsNameExchanged 是 UI 狀態，不寫入 rom_changes.json。
             // ================================================================
@@ -12164,7 +12164,7 @@ namespace QuickPlayCSharp.UI
                         {
                             MenuSeparatorAlias.Visibility = Visibility.Visible;
                             MenuSearchAliasBatch.Visibility = Visibility.Visible;
-                            MenuSearchAliasBatch.Header = $"🔍 批次搜尋遊戲別名/譯名 ({eligibleGames.Count} 款)";
+                            MenuSearchAliasBatch.Header = $"🔍 批次搜尋遊戲譯名 ({eligibleGames.Count} 款)";
                         }
                     }
                 }
@@ -13811,7 +13811,7 @@ namespace QuickPlayCSharp.UI
             // 移除阻擋空字串的 return 邏輯，讓選單無論如何都會彈出
             ContextMenu searchMenu = new ContextMenu();
 
-            MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 別名譯名」搜尋" };
+            MenuItem mName = new MenuItem { Header = "以「遊戲名稱 / 檔案路徑 / 譯名」搜尋" };
             mName.Click += (s, ex) =>
             {
                 _currentSearchCriteria = "GameNameComposite";
@@ -19164,7 +19164,7 @@ namespace QuickPlayCSharp.UI
                 string.Equals(r.MameName ?? string.Empty, source.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
         }
 
-        // 點擊「搜尋別名/譯名」後的執行邏輯
+        // 點擊「搜尋譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
@@ -19272,7 +19272,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show(
                     $"此遊戲的語言本身就是 【{targetNameLang}】，" +
-                    "與您設定的目標顯示語言一致，不需要搜尋別名/譯名！",
+                    "與您設定的目標顯示語言一致，不需要搜尋譯名！",
                     "提示",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -19316,7 +19316,7 @@ namespace QuickPlayCSharp.UI
 
             TxtStatus.Text =
                 $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 " +
-                $"搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名/別名...";
+                $"搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名...";
 
 
             // =========================================================
@@ -19326,7 +19326,7 @@ namespace QuickPlayCSharp.UI
             string prompt =
                 $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」" +
                 $"（原本語言為 {targetNameLang}）在 {gameLanguage} 語言下的官方譯名" +
-                "或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+                "。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
 
 
             // =========================================================
@@ -19718,7 +19718,7 @@ namespace QuickPlayCSharp.UI
         // 宣告用來控制批次搜尋中斷的 Token Source
         private CancellationTokenSource? _batchSearchCancellationTokenSource;
 
-        // 2. 點擊「批次搜尋遊戲別名/譯名」後的執行邏輯
+        // 2. 點擊「批次搜尋遊戲譯名」後的執行邏輯
         private async void MenuSearchAliasBatch_Click(object sender, RoutedEventArgs e)
         {
             // 編輯模式下先提交目前 Cell / Row，避免批次 AI 非同步刷新
@@ -19776,11 +19776,11 @@ namespace QuickPlayCSharp.UI
             if (targetGames.Count == 0) return;
 
             var msgResult = MessageBox.Show(
-                "1. 從 AI 搜尋到的別名/譯名不一定正確。\n" +
+                "1. 從 AI 搜尋到的譯名不一定正確。\n" +
                 "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
                 "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
                 $"準備開始搜尋符合條件的共計 {targetGames.Count} 款遊戲，是否繼續？",
-                "批次搜尋遊戲別名/譯名確認",
+                "批次搜尋遊戲譯名確認",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
 
@@ -19818,7 +19818,7 @@ namespace QuickPlayCSharp.UI
                     // 💡 訊息列即時顯示：名稱 + 進度 (已搜尋數量 / 可進行搜尋總量)
                     TxtStatus.Text = $"正在搜尋譯名: [{originalName}] ({searchedCount}/{totalCount})";
 
-                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
 
                     // 呼叫您原本寫好的 AI 服務核心
                     string aiResultName = await CallAIServiceAsync(prompt);
@@ -20316,11 +20316,11 @@ namespace QuickPlayCSharp.UI
 
             // 4. 跳出規格要求的 3 點注意事項 MessageBox
             var msgResult = MessageBox.Show(
-                "1. 從 AI 搜尋到的別名/譯名不一定正確。\n" +
+                "1. 從 AI 搜尋到的譯名不一定正確。\n" +
                 "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
                 "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
                 $"準備開始搜尋平台【{currentPlatform}】中符合條件的共計 {targetGames.Count} 款遊戲（包含子遊戲），是否繼續？",
-                "平台批次搜尋遊戲別名/譯名確認",
+                "平台批次搜尋遊戲譯名確認",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
 
@@ -20358,7 +20358,7 @@ namespace QuickPlayCSharp.UI
                     // 💡 訊息列即時顯示進度：(已搜尋數量 / 可進行搜尋總量)
                     TxtStatus.Text = $"正在平台[{platformName}] 搜尋譯名: [{originalName}] ({searchedCount}/{totalCount})";
 
-                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名或常用別名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
+                    string prompt = $"請提供復古遊戲平台「{platformName}」上的遊戲「{originalName}」（原本語言為 {targetNameLang}）在 {rom.Language} 語言下的官方譯名。請直接給我名稱本身就好，不要包含任何多餘的解釋或標點符號。";
 
                     string aiResultName = await CallAIServiceAsync(prompt);
 
@@ -25169,10 +25169,10 @@ namespace QuickPlayCSharp.UI
                     return rom.Comment ?? string.Empty;
 
                 // ------------------------------------------------------------
-                // ⭐ 別名 / 譯名
+                // ⭐ 譯名
                 // XAML 實際 Binding = AlternativeName
                 // ------------------------------------------------------------
-                case "別名/譯名":
+                case "譯名":
                     return rom.AlternativeName ?? string.Empty;
 
                 default:

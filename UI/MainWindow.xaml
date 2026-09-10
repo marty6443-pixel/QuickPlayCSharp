@@ -271,8 +271,8 @@
                                     </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchCrossPlatformSimilar" Header="🔍 跨平台搜尋相似遊戲" Click="MenuSearchCrossPlatformSimilar_Click"/>
-                                    <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋別名/譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲別名/譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 編輯模式專用刪除 -->
                                     <Separator x:Name="MenuSeparatorDelete" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuDeleteGame" Header="❌ 刪除" Click="MenuDeleteGame_Click" Visibility="Collapsed"/>
@@ -465,7 +465,7 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTextColumn Header="別名/譯名" SortMemberPath="SortAlternativeName" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
+                                <DataGridTextColumn Header="譯名" SortMemberPath="SortAlternativeName" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -817,7 +817,7 @@
                                 <ComboBoxItem Content="專屬參數" Tag="SortParameters"/>
                                 <ComboBoxItem Content="已通關" Tag="SortIsCompleted"/>
                                 <ComboBoxItem Content="備註說明" Tag="SortComment"/>
-                                <ComboBoxItem Content="別名/譯名" Tag="SortAlternativeName"/>
+                                <ComboBoxItem Content="譯名" Tag="SortAlternativeName"/>
                             </ComboBox>
                             <Button x:Name="BtnCardSortDirection" Width="30" Height="26" Margin="3,0,0,0"
                                     Content="↑" FontSize="14" FontWeight="Bold" Padding="0"
