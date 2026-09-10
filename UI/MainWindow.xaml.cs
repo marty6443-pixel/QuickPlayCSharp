@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v51 - Cross-platform search keyword logic corrected
+// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -45,6 +45,30 @@ namespace QuickPlayCSharp.UI
         // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
         private Dictionary<GameRom, GameRomEditSnapshot> _editBackupRoms =
             new Dictionary<GameRom, GameRomEditSnapshot>();
+
+        // 編輯模式期間若有實際改動磁碟上的遊戲 / 圖檔檔名，
+        // 必須一併記錄「舊路徑 -> 新路徑」。
+        // 按下「資料鎖定」代表正式接受這些實體改名；
+        // 按下「放棄修改」則依相反順序全部改回去。
+        private readonly List<(string OldPath, string NewPath)> _editPhysicalFileRenames =
+            new List<(string OldPath, string NewPath)>();
+
+        // 實體檔名交易記錄：編輯期間只記錄，不立即改磁碟。
+        // 「資料鎖定」成功提交後才刪除；「放棄修改」直接清除。
+        // 程式重新啟動時若看到這個檔案，代表上一個編輯工作階段
+        // 沒有正常鎖定 / 放棄，因此本次初始化一律刪除。
+        private static string EditPhysicalRenameJournalPath =>
+            Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "dats",
+                "edit_physical_rename_pending.json");
+
+        private sealed class PendingPhysicalFileRename
+        {
+            public string OldPath { get; set; } = string.Empty;
+            public string NewPath { get; set; } = string.Empty;
+        }
+
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
 
         // 批次修改完成後，禁止「目前 Cell 白框」的延遲回呼再次
@@ -522,6 +546,10 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
 
+            // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
+            // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
+            DeletePendingPhysicalRenameJournal();
+
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
@@ -598,6 +626,10 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
+
+            // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
+            // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
+            DeletePendingPhysicalRenameJournal();
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
@@ -7150,6 +7182,710 @@ namespace QuickPlayCSharp.UI
             await SaveRomCacheToDiskAsync();
         }
 
+        // ================================================================
+        // 🎯 編輯「檔案路徑」時的實體遊戲檔 / 圖檔同步改名防線
+        //
+        // A = 原本 RomPath 所指向的實體遊戲檔
+        // B = 與 A 同檔名的對應圖片檔
+        //
+        // 只有「檔名真的改變」時才進入這套詢問流程。
+        // ================================================================
+        private bool TryGetEditedPathText(
+            System.Windows.Controls.DataGridCellEditEndingEventArgs e,
+            out System.Windows.Controls.TextBox? textBox,
+            out string oldPath,
+            out string newPath)
+        {
+            textBox = e.EditingElement as System.Windows.Controls.TextBox
+                      ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+            oldPath = _editingCellOriginalValue?.Trim() ?? string.Empty;
+            newPath = textBox?.Text?.Trim() ?? string.Empty;
+
+            if (textBox == null || string.IsNullOrWhiteSpace(oldPath) || string.IsNullOrWhiteSpace(newPath))
+                return false;
+
+            try
+            {
+                string oldFileName = Path.GetFileName(oldPath);
+                string newFileName = Path.GetFileName(newPath);
+
+                return !string.Equals(
+                    oldFileName,
+                    newFileName,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private List<string> GetPlatformGameFileExtensions(string platformName)
+        {
+            CustomPlatformConfig? config =
+                _customPlatforms.FirstOrDefault(p =>
+                    string.Equals(
+                        p.PlatformName,
+                        platformName,
+                        StringComparison.OrdinalIgnoreCase));
+
+            // Softlist 平台若沒有自己的設定，退回母平台。
+            if (config == null &&
+                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                string parentName = platformName.Substring(0, platformName.Length - 3);
+                config = _customPlatforms.FirstOrDefault(p =>
+                    string.Equals(
+                        p.PlatformName,
+                        parentName,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            return config?.AllowedExtensions?
+                       .Where(ext => !string.IsNullOrWhiteSpace(ext))
+                       .Select(ext => ext.Trim())
+                       .Select(ext => ext.StartsWith(".") ? ext : "." + ext)
+                       .Distinct(StringComparer.OrdinalIgnoreCase)
+                       .ToList()
+                   ?? new List<string>();
+        }
+
+        private string BuildPlatformGameFileDialogFilter(GameRom rom)
+        {
+            List<string> extensions =
+                GetPlatformGameFileExtensions(rom.Platform ?? string.Empty);
+
+            if (extensions.Count == 0)
+                return "所有檔案 (*.*)|*.*";
+
+            string patterns = string.Join(";", extensions.Select(ext => "*" + ext));
+            string names = string.Join(", ", extensions);
+
+            return $"此平台遊戲檔案 ({names})|{patterns}|所有檔案 (*.*)|*.*";
+        }
+
+        private void DeletePendingPhysicalRenameJournal()
+        {
+            try
+            {
+                if (File.Exists(EditPhysicalRenameJournalPath))
+                    File.Delete(EditPhysicalRenameJournalPath);
+            }
+            catch
+            {
+                // 初始化清理失敗不應阻止程式啟動。
+            }
+        }
+
+        private void SavePendingPhysicalRenameJournal()
+        {
+            try
+            {
+                string? folder = Path.GetDirectoryName(EditPhysicalRenameJournalPath);
+                if (!string.IsNullOrWhiteSpace(folder))
+                    Directory.CreateDirectory(folder);
+
+                var records = _editPhysicalFileRenames
+                    .Select(x => new PendingPhysicalFileRename
+                    {
+                        OldPath = x.OldPath,
+                        NewPath = x.NewPath
+                    })
+                    .ToList();
+
+                string json = System.Text.Json.JsonSerializer.Serialize(
+                    records,
+                    new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
+
+                string tempPath = EditPhysicalRenameJournalPath + ".tmp";
+                File.WriteAllText(tempPath, json, Encoding.UTF8);
+
+                if (File.Exists(EditPhysicalRenameJournalPath))
+                    File.Delete(EditPhysicalRenameJournalPath);
+
+                File.Move(tempPath, EditPhysicalRenameJournalPath);
+            }
+            catch (Exception ex)
+            {
+                // 不能留下「記憶體有改名計畫、記錄檔卻沒有」的狀態。
+                // 這裡直接拋出，讓這次儲存格修改取消。
+                throw new InvalidOperationException(
+                    "無法建立實體檔名交易記錄，為避免關閉程式後產生不一致，這次檔名修改已取消。",
+                    ex);
+            }
+        }
+
+        private void ClearPendingPhysicalRenameJournal()
+        {
+            try
+            {
+                if (File.Exists(EditPhysicalRenameJournalPath))
+                    File.Delete(EditPhysicalRenameJournalPath);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[physical-rename] journal delete failed: {ex}");
+            }
+        }
+
+        private void QueuePhysicalFileRename(
+            string oldPath,
+            string newPath)
+        {
+            string oldFullPath = Path.GetFullPath(oldPath);
+            string newFullPath = Path.GetFullPath(newPath);
+
+            if (string.Equals(oldFullPath, newFullPath, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            // 如果同一檔案在本次編輯中已經排程過一次：
+            // A -> B，再 B -> C，直接合併成 A -> C。
+            int chainedIndex = _editPhysicalFileRenames.FindIndex(x =>
+                string.Equals(x.NewPath, oldFullPath, StringComparison.OrdinalIgnoreCase));
+
+            if (chainedIndex >= 0)
+            {
+                string originalPath = _editPhysicalFileRenames[chainedIndex].OldPath;
+                _editPhysicalFileRenames[chainedIndex] =
+                    (originalPath, newFullPath);
+                return;
+            }
+
+            int sameSourceIndex = _editPhysicalFileRenames.FindIndex(x =>
+                string.Equals(x.OldPath, oldFullPath, StringComparison.OrdinalIgnoreCase));
+
+            if (sameSourceIndex >= 0)
+            {
+                _editPhysicalFileRenames[sameSourceIndex] =
+                    (oldFullPath, newFullPath);
+                return;
+            }
+
+            _editPhysicalFileRenames.Add((oldFullPath, newFullPath));
+        }
+
+        private bool TryQueueGameAndImageFiles(
+            string oldGamePath,
+            string newGamePath,
+            IReadOnlyList<string>? imagePaths,
+            bool renameImages,
+            out string errorMessage)
+        {
+            errorMessage = string.Empty;
+
+            try
+            {
+                string oldGameFullPath = Path.GetFullPath(oldGamePath);
+                string newGameFullPath = Path.GetFullPath(newGamePath);
+                bool gameFileExists =
+                    File.Exists(oldGameFullPath) ||
+                    _editPhysicalFileRenames.Any(x =>
+                        string.Equals(x.NewPath, oldGameFullPath, StringComparison.OrdinalIgnoreCase));
+
+                // 遊戲檔 A 若實際存在，才排程 A 的實體改名。
+                if (gameFileExists &&
+                    !string.Equals(oldGameFullPath, newGameFullPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(newGameFullPath))
+                    {
+                        errorMessage =
+                            $"新的遊戲檔案名稱已經存在：\n\n{newGameFullPath}\n\n" +
+                            "為避免覆蓋既有檔案，這次改名已取消。";
+                        return false;
+                    }
+                }
+
+                var imageMoves = new List<(string OldPath, string NewPath)>();
+
+                if (renameImages && imagePaths != null)
+                {
+                    string newImageBaseName = Path.GetFileNameWithoutExtension(newGameFullPath);
+                    if (string.IsNullOrWhiteSpace(newImageBaseName))
+                    {
+                        errorMessage = "新的遊戲檔名無法取得有效的檔名主體。";
+                        return false;
+                    }
+
+                    foreach (string imagePath in imagePaths)
+                    {
+                        if (string.IsNullOrWhiteSpace(imagePath))
+                            continue;
+
+                        string oldImageFullPath = Path.GetFullPath(imagePath);
+                        bool imageExistsPhysically = File.Exists(oldImageFullPath);
+                        bool imageIsPending = _editPhysicalFileRenames.Any(x =>
+                            string.Equals(x.NewPath, oldImageFullPath, StringComparison.OrdinalIgnoreCase));
+
+                        if (!imageExistsPhysically && !imageIsPending)
+                            continue;
+
+                        string? imageDirectory = Path.GetDirectoryName(oldImageFullPath);
+                        if (string.IsNullOrWhiteSpace(imageDirectory))
+                        {
+                            errorMessage = $"無法取得圖片資料夾：\n\n{oldImageFullPath}";
+                            return false;
+                        }
+
+                        string newImageFullPath = Path.Combine(
+                            imageDirectory,
+                            newImageBaseName + Path.GetExtension(oldImageFullPath));
+
+                        if (File.Exists(newImageFullPath) &&
+                            !string.Equals(oldImageFullPath, newImageFullPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            errorMessage =
+                                $"新的圖片檔案名稱已經存在：\n\n{newImageFullPath}\n\n" +
+                                "為避免覆蓋既有圖片，這次改名已取消。";
+                            return false;
+                        }
+
+                        if (!string.Equals(oldImageFullPath, newImageFullPath, StringComparison.OrdinalIgnoreCase))
+                            imageMoves.Add((oldImageFullPath, newImageFullPath));
+                    }
+                }
+
+                // 先記錄所有預計改名，再一次寫入交易記錄檔。
+                // 這裡絕對不呼叫 File.Move；實體改名只在「資料鎖定」時提交。
+                var before = _editPhysicalFileRenames.ToList();
+
+                if (gameFileExists)
+                    QueuePhysicalFileRename(oldGameFullPath, newGameFullPath);
+
+                foreach (var move in imageMoves)
+                    QueuePhysicalFileRename(move.OldPath, move.NewPath);
+
+                if (_editPhysicalFileRenames.Count != before.Count ||
+                    !_editPhysicalFileRenames.SequenceEqual(before))
+                {
+                    try
+                    {
+                        SavePendingPhysicalRenameJournal();
+                    }
+                    catch
+                    {
+                        _editPhysicalFileRenames.Clear();
+                        _editPhysicalFileRenames.AddRange(before);
+                        throw;
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage =
+                    "無法建立這次檔名修改的交易記錄；為避免資料不一致，這次修改已取消。\n\n" +
+                    ex.Message;
+                return false;
+            }
+        }
+
+        private string CommitPhysicalFileRenamesForEditSession()
+        {
+            if (_editPhysicalFileRenames.Count == 0)
+            {
+                ClearPendingPhysicalRenameJournal();
+                return string.Empty;
+            }
+
+            var completed = new List<(string OldPath, string NewPath)>();
+
+            try
+            {
+                // 所有檢查先做完，確認沒有明顯目的地衝突，再開始真正 File.Move。
+                foreach (var move in _editPhysicalFileRenames)
+                {
+                    string oldPath = Path.GetFullPath(move.OldPath);
+                    string newPath = Path.GetFullPath(move.NewPath);
+
+                    if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (!File.Exists(oldPath))
+                        throw new FileNotFoundException(
+                            "找不到要提交的原始檔案。",
+                            oldPath);
+
+                    if (File.Exists(newPath))
+                        throw new IOException(
+                            $"新的檔案名稱已經存在，為避免覆蓋檔案，提交已取消：\n{newPath}");
+                }
+
+                foreach (var move in _editPhysicalFileRenames)
+                {
+                    string oldPath = Path.GetFullPath(move.OldPath);
+                    string newPath = Path.GetFullPath(move.NewPath);
+
+                    if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    File.Move(oldPath, newPath);
+                    completed.Add((oldPath, newPath));
+                }
+
+                // 全部實體改名成功，才正式刪除交易記錄。
+                ClearPendingPhysicalRenameJournal();
+                _editPhysicalFileRenames.Clear();
+                return string.Empty;
+            }
+            catch (Exception ex)
+            {
+                // 鎖定提交失敗：盡量把已完成的實體改名反向復原。
+                var rollbackErrors = new List<string>();
+                for (int i = completed.Count - 1; i >= 0; i--)
+                {
+                    var move = completed[i];
+                    try
+                    {
+                        if (File.Exists(move.NewPath) && !File.Exists(move.OldPath))
+                            File.Move(move.NewPath, move.OldPath);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        rollbackErrors.Add(
+                            $"{move.NewPath}\n→ {move.OldPath}\n{rollbackEx.Message}");
+                    }
+                }
+
+                string message =
+                    "實體檔案尚未完成提交，已嘗試將已改名的檔案復原。\n\n" +
+                    ex.Message;
+
+                if (rollbackErrors.Count > 0)
+                {
+                    message +=
+                        "\n\n⚠️ 部分實體檔案無法復原：\n" +
+                        string.Join("\n\n", rollbackErrors);
+                }
+
+                // 失敗時保留交易記錄，讓目前工作階段仍可由「放棄修改」處理。
+                return message;
+            }
+        }
+
+        private List<string> GetExistingTraditionalImagePaths(GameRom selectedRom)
+        {
+            var result = new List<string>();
+
+            string platformName = selectedRom.Platform ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(platformName))
+                return result;
+
+            var imageConfig = LoadSinglePlatformConfig(platformName);
+            if (imageConfig == null &&
+                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                imageConfig = LoadSinglePlatformConfig(
+                    platformName.Substring(0, platformName.Length - 3));
+            }
+
+            if (imageConfig?.TypeDetails == null)
+                return result;
+
+            // 先保留既有 marquee 行為，再掃描平台設定中的全部圖片種類。
+            var imageTypes = new List<string> { "marquee" };
+
+            foreach (var pair in imageConfig.TypeDetails)
+            {
+                string typeName = pair.Value?.GetType()
+                    .GetProperty("TypeName")?.GetValue(pair.Value)?.ToString() ?? pair.Key;
+
+                if (!string.IsNullOrWhiteSpace(typeName) &&
+                    !imageTypes.Contains(typeName, StringComparer.OrdinalIgnoreCase))
+                {
+                    imageTypes.Add(typeName);
+                }
+            }
+
+            foreach (string imageType in imageTypes)
+            {
+                try
+                {
+                    if (TryGetTraditionalImagePath(
+                            selectedRom,
+                            imageType,
+                            out string imagePath,
+                            out _)
+                        && !string.IsNullOrWhiteSpace(imagePath)
+                        && File.Exists(imagePath)
+                        && !result.Any(existing =>
+                            string.Equals(existing, imagePath, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        result.Add(imagePath);
+                    }
+                }
+                catch
+                {
+                    // 單一圖片種類設定異常，不影響其他圖片種類繼續搜尋。
+                }
+            }
+
+            return result;
+        }
+
+        private bool HandleMissingGameFileWithExistingImage(
+            GameRom rom,
+            System.Windows.Controls.TextBox textBox,
+            string newPath,
+            IReadOnlyList<string> imagePaths,
+            out bool handled)
+        {
+            handled = false;
+
+            string? originalGamePath = _editingCellOriginalValue?.Trim();
+            if (string.IsNullOrWhiteSpace(originalGamePath) ||
+                imagePaths == null ||
+                imagePaths.Count == 0)
+                return false;
+
+            // A 不存在、B 存在時，不需要再讓使用者挑選另一個遊戲檔案。
+            // 使用者在「檔案路徑」欄位輸入的新檔名，就是這次要套用到所有 B 圖檔的檔名。
+            string newGameBaseName = Path.GetFileNameWithoutExtension(newPath);
+            if (string.IsNullOrWhiteSpace(newGameBaseName))
+                return false;
+
+            string imageNames = string.Join(
+                "\n",
+                imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
+
+            MessageBoxResult startResult = MessageBox.Show(
+                $"找不到原本對應的遊戲檔案 A，但已找到 {imagePaths.Count} 個對應圖檔 B：\n\n" +
+                imageNames + "\n\n" +
+                $"是否將這些圖檔全部改成新檔名【{newGameBaseName}】？",
+                "圖檔檔名同步確認",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (startResult != MessageBoxResult.Yes)
+            {
+                // No：不碰任何實體檔案，直接放行使用者的路徑修改。
+                handled = true;
+                return true;
+            }
+
+            string? errorMessage;
+            bool success = TryQueueGameAndImageFiles(
+                originalGamePath,
+                newPath,
+                imagePaths,
+                renameImages: true,
+                out errorMessage);
+
+            if (!success)
+            {
+                MessageBox.Show(
+                    errorMessage,
+                    "圖檔改名失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                // 圖檔未能完整同步時，不提交這次路徑修改，避免資料庫/畫面與磁碟不一致。
+                handled = true;
+                return false;
+            }
+
+            handled = true;
+            return true;
+        }
+
+        private List<string> GetPendingImagePathsForCurrentGameName(string currentGamePath)
+        {
+            var result = new List<string>();
+
+            if (_editPhysicalFileRenames.Count == 0)
+                return result;
+
+            string currentBaseName;
+            try
+            {
+                currentBaseName = Path.GetFileNameWithoutExtension(currentGamePath);
+            }
+            catch
+            {
+                return result;
+            }
+
+            if (string.IsNullOrWhiteSpace(currentBaseName))
+                return result;
+
+            // 編輯期間實體檔案尚未改名，所以第二次修改同一筆 ROM 時，
+            // GetExistingTraditionalImagePaths() 會看不到第一階段的新邏輯檔名。
+            // 此時直接從本次交易記錄取得「目前邏輯檔名」對應的圖片路徑。
+            foreach (var move in _editPhysicalFileRenames)
+            {
+                try
+                {
+                    string newBaseName = Path.GetFileNameWithoutExtension(move.NewPath);
+                    // 排除遊戲檔本身：遊戲檔的 NewPath 會等於目前的 GameRom 路徑。
+                    if (string.Equals(
+                            move.NewPath,
+                            currentGamePath,
+                            StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string newExt = Path.GetExtension(move.NewPath);
+                    bool isImageExtension = new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp" }
+                        .Contains(newExt, StringComparer.OrdinalIgnoreCase);
+
+                    // 圖片只需要同名即可；副檔名沿用原圖副檔名。
+                    if (isImageExtension &&
+                        string.Equals(newBaseName, currentBaseName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!result.Any(x =>
+                                string.Equals(x, move.NewPath, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            result.Add(move.NewPath);
+                        }
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            return result;
+        }
+
+        private bool HandleGamePathRenameSync(
+            GameRom rom,
+            System.Windows.Controls.TextBox textBox,
+            string oldPath,
+            string newPath,
+            out bool cancelEdit)
+        {
+            cancelEdit = false;
+
+            string? oldFullPath = null;
+            try
+            {
+                oldFullPath = Path.GetFullPath(oldPath);
+            }
+            catch
+            {
+                return true;
+            }
+
+            bool gameFileExists = File.Exists(oldFullPath);
+
+            // B 不是單一圖片：把目前平台設定中所有實際存在的圖片全部找出來。
+            List<string> imagePaths = GetExistingTraditionalImagePaths(rom);
+
+            // 如果這一筆 ROM 在本次編輯中已經排程過一次改名，實體檔案
+            // 仍然維持舊名稱；第二次修改時要從交易記錄接續，而不是
+            // 再去磁碟找不存在的「新邏輯檔名」。
+            bool hasPendingGameRename = _editPhysicalFileRenames.Any(x =>
+                string.Equals(x.NewPath, oldFullPath, StringComparison.OrdinalIgnoreCase) &&
+                !new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp" }
+                    .Contains(Path.GetExtension(x.NewPath), StringComparer.OrdinalIgnoreCase));
+
+            var pendingImagePathsForCurrentName =
+                GetPendingImagePathsForCurrentGameName(oldFullPath);
+
+            if (hasPendingGameRename)
+                gameFileExists = true;
+
+            if (pendingImagePathsForCurrentName.Count > 0)
+                imagePaths = pendingImagePathsForCurrentName;
+
+            bool imageExists = imagePaths.Count > 0;
+
+            // ============================================================
+            // A 不存在、B 不存在：直接放行，不碰任何實體檔案。
+            // ============================================================
+            if (!gameFileExists && !imageExists)
+                return true;
+
+            // ============================================================
+            // A 不存在、B 存在：詢問是否直接把所有 B 圖檔改成使用者輸入的新檔名。
+            // ============================================================
+            if (!gameFileExists && imageExists)
+            {
+                bool handled;
+                bool missingGameHandled = HandleMissingGameFileWithExistingImage(
+                    rom,
+                    textBox,
+                    newPath,
+                    imagePaths,
+                    out handled);
+
+                if (!handled)
+                    return true;
+
+                if (!missingGameHandled)
+                {
+                    cancelEdit = true;
+                    textBox.Text = oldPath;
+                    return false;
+                }
+
+                return true;
+            }
+
+            // A 存在、B 不存在，或 A / B 都存在，都要先詢問是否同步改名。
+            MessageBoxResult result;
+
+            if (gameFileExists && imageExists)
+            {
+                string imageNames = string.Join(
+                    "\n",
+                    imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
+
+                result = MessageBox.Show(
+                    $"目前原本的遊戲檔案 A 與對應圖檔 B 都存在。\n\n" +
+                    $"A：{Path.GetFileName(oldFullPath)}\n" +
+                    $"B（共 {imagePaths.Count} 個）：\n{imageNames}\n\n" +
+                    "是否一併變動遊戲檔名與所有對應的圖檔檔名？",
+                    "遊戲與圖檔同步改名",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+            }
+            else
+            {
+                result = MessageBox.Show(
+                    $"原本的遊戲檔案 A 存在，但找不到對應的圖檔 B。\n\n" +
+                    $"A：{Path.GetFileName(oldFullPath)}\n\n" +
+                    "是否連遊戲檔名一起變動？",
+                    "遊戲檔名同步確認",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+            }
+
+            if (result != MessageBoxResult.Yes)
+            {
+                // No：完全不碰 A / B，直接放行使用者的 RomPath 修改。
+                return true;
+            }
+
+            string? errorMessage;
+            bool success = TryQueueGameAndImageFiles(
+                oldPath,
+                newPath,
+                imagePaths,
+                imageExists,
+                out errorMessage);
+
+            if (!success)
+            {
+                MessageBox.Show(
+                    errorMessage,
+                    "檔案改名失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                // 實體檔案沒有可靠完成同步，因此不要讓 DataGrid
+                // 提交一個與磁碟狀態不一致的 RomPath。
+                cancelEdit = true;
+                textBox.Text = oldPath;
+                return false;
+            }
+
+            return true;
+        }
+
         private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
         {
             if (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Escape))
@@ -7200,8 +7936,30 @@ namespace QuickPlayCSharp.UI
             }
             if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
             {
+                var pathTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                                   ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+                if (pathTextBox != null &&
+                    TryGetEditedPathText(e, out var editTextBox, out string oldPath, out string newPath) &&
+                    editTextBox != null)
+                {
+                    bool cancelPathEdit;
+                    if (!HandleGamePathRenameSync(
+                            pathEditingRom,
+                            editTextBox,
+                            oldPath,
+                            newPath,
+                            out cancelPathEdit))
+                    {
+                        e.Cancel = cancelPathEdit;
+                        return;
+                    }
+                }
+
+                // 最終以 TextBox 目前真正要提交的路徑更新 RomFileName。
+                string finalPath = pathTextBox?.Text?.Trim() ?? pathEditingRom.RomPath;
                 string romFileNameTemp =
-                    Path.GetFileNameWithoutExtension(pathEditingRom.RomPath);
+                    Path.GetFileNameWithoutExtension(finalPath);
 
                 if (!string.IsNullOrWhiteSpace(romFileNameTemp))
                 {
@@ -8624,6 +9382,10 @@ namespace QuickPlayCSharp.UI
                     (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
 
+                // 新的編輯工作階段開始時，上一個已正式鎖定的工作階段
+                // 不應留下任何實體檔案復原記錄。
+                _editPhysicalFileRenames.Clear();
+
                 // -----------------------------------------------------
                 // 建立編輯前 RAM Snapshot
                 //
@@ -8704,6 +9466,28 @@ namespace QuickPlayCSharp.UI
                 // 因此不需要等 F5 / 重啟才能看到交換結果。
                 // =====================================================
                 ApplyNameExchangeSettingNow();
+
+                // =====================================================
+                // ⭐ 實體檔名交易 Commit
+                //
+                // 編輯期間只記錄，不碰磁碟；只有按下「資料鎖定」
+                // 才真正執行所有遊戲 / 圖檔 File.Move。
+                // =====================================================
+                string physicalCommitError =
+                    CommitPhysicalFileRenamesForEditSession();
+
+                if (!string.IsNullOrWhiteSpace(physicalCommitError))
+                {
+                    MessageBox.Show(
+                        physicalCommitError,
+                        "實體檔名提交失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    // Commit 失敗時保持編輯模式，讓使用者可以重新處理
+                    // 或直接按「放棄修改」。
+                    return;
+                }
 
                 RomDataGrid.IsReadOnly = true;
 
@@ -8838,6 +9622,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
+
+                // 實體檔名已在 CommitPhysicalFileRenamesForEditSession()
+                // 全部成功後刪除交易記錄。
 
                 TxtStatus.Text =
                     "🔒 資料已重新鎖定，儲存完畢！";
@@ -9039,6 +9826,12 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.CancelEdit(
                     DataGridEditingUnit.Row);
 
+                // ⭐ 實體檔名採延後提交：編輯期間只有交易記錄，尚未碰磁碟。
+                // 因此「放棄修改」只要刪除交易記錄，不需要執行 File.Move。
+                ClearPendingPhysicalRenameJournal();
+                _editPhysicalFileRenames.Clear();
+                string physicalRollbackError = string.Empty;
+
                 const int rollbackBatchSize = 300;
                 int rollbackCount = 0;
 
@@ -9144,8 +9937,24 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                TxtStatus.Text =
-                    "↩️ 已放棄修改，資料已從記憶體快照快速還原。";
+                if (string.IsNullOrWhiteSpace(physicalRollbackError))
+                {
+                    TxtStatus.Text =
+                        "↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。";
+                }
+                else
+                {
+                    TxtStatus.Text =
+                        "⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。";
+
+                    MessageBox.Show(
+                        "記憶體中的資料已經還原，但以下實體檔案無法自動改回原檔名：\n\n" +
+                        physicalRollbackError +
+                        "\n\n請先確認這些檔案是否被其他程式移動、刪除或重新命名。",
+                        "部分檔案無法還原",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
             }
             catch (Exception ex)
             {
