@@ -109,12 +109,16 @@ namespace QuickPlayCSharp.UI
                 {
                     try
                     {
-                        if (!Directory.Exists(_datsDir))
+                        // 還原前先完整清空目前的 dats 資料夾，
+                        // 確保備份還原後不會殘留目前版本的舊檔案或舊資料夾。
+                        if (Directory.Exists(_datsDir))
                         {
-                            Directory.CreateDirectory(_datsDir);
+                            Directory.Delete(_datsDir, true);
                         }
 
-                        // 解壓縮並覆蓋原本 dats 資料夾
+                        Directory.CreateDirectory(_datsDir);
+
+                        // 解壓縮並完整還原備份中的 dats 內容
                         using (var archive = ZipFile.OpenRead(selectedItem.FilePath))
                         {
                             foreach (var entry in archive.Entries)
