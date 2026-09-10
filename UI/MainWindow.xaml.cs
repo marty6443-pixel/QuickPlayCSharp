@@ -13802,6 +13802,16 @@ namespace QuickPlayCSharp.UI
             const int maxWaitMs = 3000;
             int waitedMs = 0;
 
+            // ⭐ AI 名稱更新後，RefreshListKeepSearchMode() 會先經過 80ms debounce。
+            // 若立刻開始 RestoreSelectionAfterNameRefreshAsync()，大型清單可能仍是
+            // 「刷新前的排序」，此時 FindTargetRom() 會先找到舊列並立即 ScrollIntoView，
+            // 接著真正 Refresh 完成後排序改變，畫面就可能停在錯的位置。
+            //
+            // 先讓 debounce 有機會啟動真正的 Refresh。大型清單若 Refresh 本身較久，
+            // UI 執行緒會阻塞此 continuation；等 Refresh 完成後才會繼續，因此不會
+            // 固定依賴 160ms 這種不可靠的等待時間。
+            await Task.Delay(120);
+
             while (waitedMs < maxWaitMs)
             {
                 // 若這是 AI 搜尋，新的 AI 搜尋已經開始，就放棄舊追蹤，
