@@ -63,6 +63,17 @@ namespace QuickPlayCSharp.UI
                 "dats",
                 "edit_physical_rename_pending.json");
 
+        // 編輯模式中「刪除遊戲 / 圖檔」同樣採延後提交。
+        // 按 Delete 時只記錄要刪除的實體檔案；「資料鎖定」才真正送入資源回收桶。
+        private readonly HashSet<string> _editPendingPhysicalDeletes =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        private static string EditPhysicalDeleteJournalPath =>
+            Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "dats",
+                "edit_physical_delete_pending.json");
+
         private sealed class PendingPhysicalFileRename
         {
             public string OldPath { get; set; } = string.Empty;
@@ -549,6 +560,7 @@ namespace QuickPlayCSharp.UI
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
             // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
             DeletePendingPhysicalRenameJournal();
+            DeletePendingPhysicalDeleteJournal();
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
@@ -630,6 +642,7 @@ namespace QuickPlayCSharp.UI
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
             // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
             DeletePendingPhysicalRenameJournal();
+            DeletePendingPhysicalDeleteJournal();
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
@@ -7278,6 +7291,305 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private void DeletePendingPhysicalDeleteJournal()
+        {
+            try
+            {
+                if (File.Exists(EditPhysicalDeleteJournalPath))
+                    File.Delete(EditPhysicalDeleteJournalPath);
+            }
+            catch
+            {
+                // 初始化清理失敗不應阻止程式啟動。
+            }
+        }
+
+        private void SavePendingPhysicalDeleteJournal()
+        {
+            try
+            {
+                string? folder = Path.GetDirectoryName(EditPhysicalDeleteJournalPath);
+                if (!string.IsNullOrWhiteSpace(folder))
+                    Directory.CreateDirectory(folder);
+
+                string json = System.Text.Json.JsonSerializer.Serialize(
+                    _editPendingPhysicalDeletes.ToList(),
+                    new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
+
+                string tempPath = EditPhysicalDeleteJournalPath + ".tmp";
+                File.WriteAllText(tempPath, json, Encoding.UTF8);
+
+                if (File.Exists(EditPhysicalDeleteJournalPath))
+                    File.Delete(EditPhysicalDeleteJournalPath);
+
+                File.Move(tempPath, EditPhysicalDeleteJournalPath);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    "無法建立實體刪除交易記錄，為避免資料不一致，這次刪除已取消。",
+                    ex);
+            }
+        }
+
+        private void ClearPendingPhysicalDeleteJournal()
+        {
+            try
+            {
+                if (File.Exists(EditPhysicalDeleteJournalPath))
+                    File.Delete(EditPhysicalDeleteJournalPath);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[physical-delete] journal delete failed: {ex}");
+            }
+        }
+
+        private bool QueuePhysicalFileDelete(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            try
+            {
+                string fullPath = Path.GetFullPath(path);
+                if (!File.Exists(fullPath))
+                    return false;
+
+                if (_editPendingPhysicalDeletes.Add(fullPath))
+                {
+                    SavePendingPhysicalDeleteJournal();
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[physical-delete] queue failed: {path}: {ex}");
+                return false;
+            }
+        }
+
+        private string CommitPhysicalFileDeletesForEditSession()
+        {
+            if (_editPendingPhysicalDeletes.Count == 0)
+            {
+                ClearPendingPhysicalDeleteJournal();
+                return string.Empty;
+            }
+
+            var failures = new List<string>();
+
+            // 先做完整存在性檢查；不存在的檔案視為已經沒有需要刪除的實體。
+            foreach (string path in _editPendingPhysicalDeletes.ToList())
+            {
+                if (!File.Exists(path))
+                    _editPendingPhysicalDeletes.Remove(path);
+            }
+
+            try
+            {
+                SavePendingPhysicalDeleteJournal();
+            }
+            catch { }
+
+            foreach (string path in _editPendingPhysicalDeletes.ToList())
+            {
+                try
+                {
+                    if (!File.Exists(path))
+                        continue;
+
+                    // Windows FileIO：移至資源回收桶，不直接永久刪除。
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                        path,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add($"{path}\n{ex.Message}");
+                }
+            }
+
+            if (failures.Count > 0)
+            {
+                // 仍留在編輯模式；交易記錄保留，下一次鎖定仍可處理剩餘檔案。
+                try { SavePendingPhysicalDeleteJournal(); } catch { }
+
+                return
+                    "有部分實體檔案無法移至資源回收桶，因此這次「資料鎖定」沒有完成。\n\n" +
+                    string.Join("\n\n", failures) +
+                    "\n\n請先確認檔案是否被其他程式使用；也可以按「放棄修改」。";
+            }
+
+            _editPendingPhysicalDeletes.Clear();
+            ClearPendingPhysicalDeleteJournal();
+            return string.Empty;
+        }
+
+        private void ClearPendingPhysicalDeletes()
+        {
+            _editPendingPhysicalDeletes.Clear();
+            ClearPendingPhysicalDeleteJournal();
+        }
+
+        private string ResolvePhysicalPathForEditSession(string logicalPath)
+        {
+            if (string.IsNullOrWhiteSpace(logicalPath))
+                return logicalPath;
+
+            string fullPath;
+            try { fullPath = Path.GetFullPath(logicalPath); }
+            catch { return logicalPath; }
+
+            var pending = _editPhysicalFileRenames.FirstOrDefault(x =>
+                string.Equals(x.NewPath, fullPath, StringComparison.OrdinalIgnoreCase));
+
+            return string.IsNullOrWhiteSpace(pending.NewPath) ? fullPath : pending.NewPath;
+        }
+
+        private void QueuePhysicalDeletesForRoms(
+            IEnumerable<GameRom> roms,
+            bool deleteGameFiles,
+            bool deleteImageFiles)
+        {
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var rom in roms)
+            {
+                if (rom == null)
+                    continue;
+
+                if (deleteGameFiles && !string.IsNullOrWhiteSpace(rom.RomPath))
+                {
+                    string physicalGamePath = ResolvePhysicalPathForEditSession(rom.RomPath);
+                    if (File.Exists(physicalGamePath))
+                        paths.Add(physicalGamePath);
+                }
+
+                if (deleteImageFiles)
+                {
+                    foreach (string imagePath in GetExistingTraditionalImagePaths(rom))
+                    {
+                        string physicalImagePath = ResolvePhysicalPathForEditSession(imagePath);
+                        if (File.Exists(physicalImagePath))
+                            paths.Add(physicalImagePath);
+                    }
+
+                    foreach (string pendingImagePath in GetPendingImagePathsForCurrentGameName(rom.RomPath ?? string.Empty))
+                    {
+                        string physicalImagePath = ResolvePhysicalPathForEditSession(pendingImagePath);
+                        if (File.Exists(physicalImagePath))
+                            paths.Add(physicalImagePath);
+                    }
+                }
+            }
+
+            // 如果某個 ROM 同時被排程改名又被刪除，保留 rename transaction。
+            // 「資料鎖定」時會先完成改名，再把最終的新檔名送入資源回收桶。
+
+            if (paths.Count > 0)
+            {
+                foreach (string path in paths)
+                    _editPendingPhysicalDeletes.Add(path);
+
+                SavePendingPhysicalDeleteJournal();
+                SavePendingPhysicalRenameJournal();
+            }
+        }
+
+        private sealed class DeletePhysicalFilesDialogResult
+        {
+            public bool Confirmed { get; set; }
+            public bool DeleteGameFiles { get; set; }
+            public bool DeleteImageFiles { get; set; }
+        }
+
+        private DeletePhysicalFilesDialogResult ShowDeletePhysicalFilesDialog(
+            string message,
+            int selectedCount)
+        {
+            var result = new DeletePhysicalFilesDialogResult();
+
+            var dialog = new Window
+            {
+                Title = "刪除遊戲確認",
+                Width = 520,
+                SizeToContent = SizeToContent.Height,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ShowInTaskbar = false
+            };
+
+            var panel = new StackPanel { Margin = new Thickness(20) };
+            panel.Children.Add(new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 14)
+            });
+
+            var deleteGameCheck = new CheckBox
+            {
+                Content = "同時刪除遊戲檔",
+                IsChecked = false,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+
+            var deleteImageCheck = new CheckBox
+            {
+                Content = "同時刪除所有相關圖檔",
+                IsChecked = false,
+                Margin = new Thickness(0, 0, 0, 16)
+            };
+
+            panel.Children.Add(deleteGameCheck);
+            panel.Children.Add(deleteImageCheck);
+
+            var buttonPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            var yesButton = new Button
+            {
+                Content = "確定刪除",
+                IsDefault = true,
+                MinWidth = 90,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            var noButton = new Button
+            {
+                Content = "取消",
+                IsCancel = true,
+                MinWidth = 75
+            };
+
+            yesButton.Click += (s, e) =>
+            {
+                result.Confirmed = true;
+                result.DeleteGameFiles = deleteGameCheck.IsChecked == true;
+                result.DeleteImageFiles = deleteImageCheck.IsChecked == true;
+                dialog.DialogResult = true;
+            };
+
+            noButton.Click += (s, e) => dialog.DialogResult = false;
+
+            buttonPanel.Children.Add(yesButton);
+            buttonPanel.Children.Add(noButton);
+            panel.Children.Add(buttonPanel);
+
+            dialog.Content = panel;
+            dialog.ShowDialog();
+            return result;
+        }
+
         private void SavePendingPhysicalRenameJournal()
         {
             try
@@ -9385,6 +9697,7 @@ namespace QuickPlayCSharp.UI
                 // 新的編輯工作階段開始時，上一個已正式鎖定的工作階段
                 // 不應留下任何實體檔案復原記錄。
                 _editPhysicalFileRenames.Clear();
+                ClearPendingPhysicalDeletes();
 
                 // -----------------------------------------------------
                 // 建立編輯前 RAM Snapshot
@@ -9486,6 +9799,23 @@ namespace QuickPlayCSharp.UI
 
                     // Commit 失敗時保持編輯模式，讓使用者可以重新處理
                     // 或直接按「放棄修改」。
+                    return;
+                }
+
+                string physicalDeleteError =
+                    CommitPhysicalFileDeletesForEditSession();
+
+                if (!string.IsNullOrWhiteSpace(physicalDeleteError))
+                {
+                    MessageBox.Show(
+                        physicalDeleteError,
+                        "實體檔案刪除失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+
+                    // 刪除 Commit 失敗時同樣保持編輯模式。
+                    // 已成功送入資源回收桶的檔案無法由程式自動復原，
+                    // 因此保留未完成交易記錄與編輯模式，讓使用者處理剩餘項目。
                     return;
                 }
 
@@ -9830,6 +10160,7 @@ namespace QuickPlayCSharp.UI
                 // 因此「放棄修改」只要刪除交易記錄，不需要執行 File.Move。
                 ClearPendingPhysicalRenameJournal();
                 _editPhysicalFileRenames.Clear();
+                ClearPendingPhysicalDeletes();
                 string physicalRollbackError = string.Empty;
 
                 const int rollbackBatchSize = 300;
@@ -12118,77 +12449,57 @@ namespace QuickPlayCSharp.UI
 
 
             // =========================================================
-            // 4. 如果有選取 Group Parent
-            //    必須確認「整個群組一起刪除」
+            // 4. 刪除確認 + 實體檔案選項
+            //
+            // 兩個 CheckBox 預設都是 unchecked：
+            //   □ 同時刪除遊戲檔
+            //   □ 同時刪除所有相關圖檔
+            //
+            // 編輯模式採延後提交：此處只建立刪除交易記錄，
+            // 「資料鎖定」時才真正送入資源回收桶。
             // =========================================================
-
+            int totalChildCount = 0;
             if (selectedParents.Count > 0)
             {
-                int totalChildCount = 0;
-
                 foreach (var parent in selectedParents)
                 {
                     if (string.IsNullOrEmpty(parent.GroupId))
                         continue;
 
-                    string mapKey =
-                        $"{parent.Platform}_{parent.GroupId}";
-
-                    if (_groupMap.TryGetValue(
-                            mapKey,
-                            out var children))
-                    {
+                    string mapKey = $"{parent.Platform}_{parent.GroupId}";
+                    if (_groupMap.TryGetValue(mapKey, out var children))
                         totalChildCount += children.Count;
-                    }
                 }
+            }
 
-                string parentNames =
-                    string.Join(
-                        "、",
-                        selectedParents.Select(p => p.RomName));
-
-                string warningMessage =
+            string confirmationMessage;
+            if (selectedParents.Count > 0)
+            {
+                confirmationMessage =
                     selectedParents.Count == 1
-                        ? $"⚠️ 遊戲【{parentNames}】是群組容器。\n\n" +
-                          $"若直接刪除群組，將一併刪除群組內的 {totalChildCount} 款子遊戲。\n\n" +
+                        ? $"⚠️ 遊戲【{selectedParents[0].RomName}】是群組容器。\n\n" +
+                          $"若刪除群組，將一併移除群組內的 {totalChildCount} 款子遊戲。\n\n" +
                           "確定要刪除整個群組嗎？"
                         : $"⚠️ 您選取了 {selectedParents.Count} 個群組容器。\n\n" +
-                          $"刪除群組將一併刪除這些群組內的 {totalChildCount} 款子遊戲。\n\n" +
+                          $"刪除群組將一併移除這些群組內的 {totalChildCount} 款子遊戲。\n\n" +
                           "確定要刪除整個群組嗎？";
-
-                MessageBoxResult groupResult =
-                    MessageBox.Show(
-                        warningMessage,
-                        "刪除群組確認",
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Warning);
-
-                if (groupResult != MessageBoxResult.Yes)
-                    return;
             }
             else
             {
-                // =====================================================
-                // 5. 一般遊戲 / Child 的一般確認
-                // =====================================================
-
-                string normalMessage =
+                confirmationMessage =
                     selectedRoms.Count == 1
                         ? $"確定要將遊戲【{selectedRoms[0].RomName}】自目前的顯示清單中移除嗎？"
                         : $"確定要將選中的【{selectedRoms.Count}】款遊戲自目前的顯示清單中整批移除嗎？";
-
-                MessageBoxResult normalResult =
-                    MessageBox.Show(
-                        normalMessage +
-                        "\n\n(注意：此動作目前僅在編輯模式中暫存，按下「資料鎖定」後才會真正寫入硬碟快取。)",
-                        "移除遊戲確認",
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Question);
-
-                if (normalResult != MessageBoxResult.Yes)
-                    return;
             }
 
+            confirmationMessage +=
+                "\n\n注意：選取的實體檔案不會立即刪除；按下「資料鎖定」時才會依下方選項送入資源回收桶。";
+
+            DeletePhysicalFilesDialogResult deleteOptions =
+                ShowDeletePhysicalFilesDialog(confirmationMessage, selectedRoms.Count);
+
+            if (!deleteOptions.Confirmed)
+                return;
 
             try
             {
@@ -12354,7 +12665,20 @@ namespace QuickPlayCSharp.UI
 
 
                 // =====================================================
-                // 9. 真正從總清單移除
+                // 9. 建立實體檔案刪除交易
+                // =====================================================
+                // deleteSet 已包含群組 Parent / Child 等實際會從清單移除的所有 ROM。
+                // 圖檔會掃描平台設定中的所有 TypeDetails，而不是只處理單一圖片。
+                if (deleteOptions.DeleteGameFiles || deleteOptions.DeleteImageFiles)
+                {
+                    QueuePhysicalDeletesForRoms(
+                        deleteSet,
+                        deleteOptions.DeleteGameFiles,
+                        deleteOptions.DeleteImageFiles);
+                }
+
+                // =====================================================
+                // 10. 真正從總清單移除
                 // =====================================================
 
                 int deletedCount = deleteSet.Count;
