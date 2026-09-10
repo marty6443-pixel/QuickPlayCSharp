@@ -252,6 +252,14 @@
                                           Header="🛠️ 批次修改"
                                           Visibility="Collapsed">
 
+                                        <MenuItem Name="MenuBatchEditType"
+                                              Header="類型"
+                                              Click="MenuBatchEditType_Click"/>
+
+                                        <MenuItem Name="MenuBatchEditLanguage"
+                                              Header="語言"
+                                              Click="MenuBatchEditLanguage_Click"/>
+                                        
                                         <MenuItem Name="MenuBatchEditCompany"
                                               Header="公司"
                                               Click="MenuBatchEditCompany_Click"/>

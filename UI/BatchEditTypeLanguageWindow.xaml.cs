@@ -1,0 +1,92 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+
+namespace QuickPlayCSharp.UI
+{
+    /// <summary>
+    /// 批次修改類型／語言的模式。
+    /// </summary>
+    public enum BatchEditTypeLanguageMode
+    {
+        Type,
+        Language
+    }
+
+    /// <summary>
+    /// 批次修改類型／語言視窗。
+    /// 同一個視窗依 Mode 決定顯示「類型」或「語言」。
+    /// </summary>
+    public partial class BatchEditTypeLanguageWindow : Window
+    {
+        /// <summary>
+        /// 目前修改的項目類型。
+        /// </summary>
+        public BatchEditTypeLanguageMode Mode { get; }
+
+        /// <summary>
+        /// 使用者最後選取的值。
+        /// </summary>
+        public string? SelectedValue { get; private set; }
+
+        public BatchEditTypeLanguageWindow(
+            BatchEditTypeLanguageMode mode,
+            IEnumerable<string> values,
+            int selectedCount)
+        {
+            InitializeComponent();
+
+            Mode = mode;
+
+            // 設定視窗標題與說明文字
+            if (mode == BatchEditTypeLanguageMode.Type)
+            {
+                Title = "批次修改類型";
+                TxtTitle.Text = "批次修改類型";
+            }
+            else
+            {
+                Title = "批次修改語言";
+                TxtTitle.Text = "批次修改語言";
+            }
+
+            TxtSelectedCount.Text = $"已選取 {selectedCount} 款遊戲";
+
+            // 填入下拉選單
+            CmbValue.ItemsSource = values?.ToList() ?? new List<string>();
+
+            // 預設選取第一個項目
+            if (CmbValue.Items.Count > 0)
+            {
+                CmbValue.SelectedIndex = 0;
+            }
+
+            // 套用按鈕取得鍵盤焦點
+            Loaded += (_, _) =>
+            {
+                BtnApply.Focus();
+            };
+        }
+
+        /// <summary>
+        /// 按下「套用」。
+        /// </summary>
+        private void BtnApply_Click(object sender, RoutedEventArgs e)
+        {
+            string value = CmbValue.Text?.Trim() ?? string.Empty;
+
+            SelectedValue = value;
+
+            DialogResult = true;
+        }
+
+        /// <summary>
+        /// 按下「取消」。
+        /// </summary>
+        private void BtnCancel_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+        }
+    }
+}

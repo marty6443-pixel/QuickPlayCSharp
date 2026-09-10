@@ -24536,7 +24536,172 @@ namespace QuickPlayCSharp.UI
             // 不呼叫 ReleaseStylusCapture()
             // 不呼叫 UpdateLayout()
         }
+        private async void MenuBatchEditType_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
 
+            if (selectedRoms.Count == 0)
+                return;
+
+            // =========================================================
+            // 開啟「批次修改類型」視窗
+            // =========================================================
+            var dialog =
+                new BatchEditTypeLanguageWindow(
+                    BatchEditTypeLanguageMode.Type,
+                    _gameTypes,
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            ReleaseDataGridAfterBatchEdit();
+
+            string selectedValue =
+                dialog.SelectedValue ?? string.Empty;
+
+            try
+            {
+                // =========================================================
+                // 批次指定 GameType
+                // =========================================================
+                foreach (var rom in selectedRoms)
+                {
+                    if (rom == null)
+                        continue;
+
+                    rom.GameType = selectedValue;
+                }
+
+                // 更新 DataGrid
+                RomDataGrid.Items.Refresh();
+
+                // 儲存
+                bool saved = await SaveRomCacheToDiskAsync();
+
+                if (!saved)
+                {
+                    MessageBox.Show(
+                        "類型已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
+                        "儲存警告",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    TxtStatus.Text =
+                        $"⚠️ 已修改【{selectedRoms.Count}】款遊戲的類型，但資料寫入未完成。";
+
+                    return;
+                }
+
+                ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
+
+                TxtStatus.Text =
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的類型修改為「{selectedValue}」。";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEditType] Exception: {ex}");
+
+                MessageBox.Show(
+                    $"批次修改類型時發生錯誤，已停止此次操作。\n\n{ex.Message}",
+                    "批次修改失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                TxtStatus.Text =
+                    "❌ 批次修改類型失敗，已停止後續操作。";
+            }
+        }
+        private async void MenuBatchEditLanguage_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            // =========================================================
+            // 開啟「批次修改語言」視窗
+            // =========================================================
+            var dialog =
+                new BatchEditTypeLanguageWindow(
+                    BatchEditTypeLanguageMode.Language,
+                    _languages,
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            ReleaseDataGridAfterBatchEdit();
+
+            string selectedValue =
+                dialog.SelectedValue ?? string.Empty;
+
+            try
+            {
+                // =========================================================
+                // 批次指定 Language
+                // =========================================================
+                foreach (var rom in selectedRoms)
+                {
+                    if (rom == null)
+                        continue;
+
+                    rom.Language = selectedValue;
+                }
+
+                // 更新 DataGrid
+                RomDataGrid.Items.Refresh();
+
+                // 儲存
+                bool saved = await SaveRomCacheToDiskAsync();
+
+                if (!saved)
+                {
+                    MessageBox.Show(
+                        "語言已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
+                        "儲存警告",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    TxtStatus.Text =
+                        $"⚠️ 已修改【{selectedRoms.Count}】款遊戲的語言，但資料寫入未完成。";
+
+                    return;
+                }
+
+                ReleaseDataGridAfterBatchEdit();
+                RestoreSelectedGameViewAfterOperation();
+
+                TxtStatus.Text =
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的語言修改為「{selectedValue}」。";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEditLanguage] Exception: {ex}");
+
+                MessageBox.Show(
+                    $"批次修改語言時發生錯誤，已停止此次操作。\n\n{ex.Message}",
+                    "批次修改失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                TxtStatus.Text =
+                    "❌ 批次修改語言失敗，已停止後續操作。";
+            }
+        }
         private async void MenuBatchEditCompany_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms =
