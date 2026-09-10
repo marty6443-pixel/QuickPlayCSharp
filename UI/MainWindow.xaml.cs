@@ -587,6 +587,7 @@ namespace QuickPlayCSharp.UI
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
+            RomDataGrid.BeginningEdit += RomDataGrid_BeginningEdit;
             RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.PreviewTextInput += RomDataGrid_PreviewTextInput;
@@ -7879,6 +7880,17 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private static bool IsArchiveFilePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            string ext = Path.GetExtension(path);
+            return ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   ext.Equals(".7z", StringComparison.OrdinalIgnoreCase) ||
+                   ext.Equals(".rar", StringComparison.OrdinalIgnoreCase);
+        }
+
         private List<string> GetExistingTraditionalImagePaths(GameRom selectedRom)
         {
             var result = new List<string>();
@@ -7923,6 +7935,9 @@ namespace QuickPlayCSharp.UI
                             out string imagePath,
                             out _)
                         && !string.IsNullOrWhiteSpace(imagePath)
+                        // 只處理檔案系統中的獨立圖檔。
+                        // ZIP / 壓縮檔內部的圖片不屬於本功能處理範圍。
+                        && !IsArchiveFilePath(imagePath)
                         && File.Exists(imagePath)
                         && !result.Any(existing =>
                             string.Equals(existing, imagePath, StringComparison.OrdinalIgnoreCase)))
@@ -8248,6 +8263,24 @@ namespace QuickPlayCSharp.UI
             }
             if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
             {
+                // BeginningEdit 是第一道防線；這裡再做一次硬性防線，避免任何
+                // 其他程式化編輯流程繞過 BeginningEdit 後改到 MAME / Softlist 路徑。
+                if (_isEditingMode && IsProtectedStandardRomPath(pathEditingRom))
+                {
+                    e.Cancel = true;
+
+                    var protectedPathTextBox =
+                        e.EditingElement as System.Windows.Controls.TextBox
+                        ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+
+                    if (protectedPathTextBox != null)
+                        protectedPathTextBox.Text = _editingCellOriginalValue;
+
+                    TxtStatus.Text =
+                        "🔒 MAME / Softlist 的標準檔案路徑受到保護，編輯模式下不得修改。";
+                    return;
+                }
+
                 var pathTextBox = e.EditingElement as System.Windows.Controls.TextBox
                                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
 
@@ -14456,6 +14489,46 @@ namespace QuickPlayCSharp.UI
 
         private string _searchBuffer = "";
         private DateTime _lastSearchTime = DateTime.MinValue;
+        private bool IsProtectedStandardRomPath(GameRom rom)
+        {
+            if (rom == null)
+                return false;
+
+            // MAME：目前程式以 Arcade 作為 MAME 平台。
+            // 另外保留明確的 MAME 名稱判斷，避免未來平台命名調整時
+            // 意外開放標準 MAME 路徑修改。
+            string platform = rom.Platform ?? string.Empty;
+            bool isMame =
+                platform.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platform.Contains("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
+
+            // Softlist 及其標準路徑同樣禁止修改。
+            return isMame || rom.IsSoftlist;
+        }
+
+        private void RomDataGrid_BeginningEdit(
+            object? sender,
+            System.Windows.Controls.DataGridBeginningEditEventArgs e)
+        {
+            if (!_isEditingMode ||
+                e.Row.Item is not GameRom rom ||
+                !string.Equals(
+                    e.Column.Header?.ToString(),
+                    "檔案路徑",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (IsProtectedStandardRomPath(rom))
+            {
+                e.Cancel = true;
+                TxtStatus.Text =
+                    "🔒 MAME / Softlist 的標準檔案路徑受到保護，編輯模式下不得修改。";
+            }
+        }
+
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
             var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
