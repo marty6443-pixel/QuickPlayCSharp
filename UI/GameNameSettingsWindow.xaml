@@ -41,7 +41,12 @@
             <RadioButton x:Name="RbGemini" Content="Google Gemini API (推薦，免費額度大)" GroupName="AIServiceGroup" IsChecked="True"/>
             <DockPanel Margin="20,3,0,0">
                 <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <TextBox x:Name="TxtGeminiModel" Height="24" Margin="5,0,10,0" Text="{Binding GeminiModelName}"/>
+                <ComboBox x:Name="CbGeminiModel"
+                          Height="24"
+                          Margin="5,0,10,0"
+                          IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="False"/>
             </DockPanel>
             <TextBlock Margin="70,2,0,0" FontSize="11">
                 <Hyperlink NavigateUri="https://ai.google.dev/gemini-api/docs/models" RequestNavigate="Hyperlink_RequestNavigate">查看 Gemini 模型列表</Hyperlink>
@@ -60,7 +65,12 @@
             <RadioButton x:Name="RbGroq" Content="Groq API (速度極快)" GroupName="AIServiceGroup"/>
             <DockPanel Margin="20,3,0,0">
                 <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <TextBox x:Name="TxtGroqModel" Height="24" Margin="5,0,10,0" Text="{Binding GroqModelName}"/>
+                <ComboBox x:Name="CbGroqModel"
+                          Height="24"
+                          Margin="5,0,10,0"
+                          IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="False"/>
             </DockPanel>
             <TextBlock Margin="70,2,0,0" FontSize="11">
                 <Hyperlink NavigateUri="https://console.groq.com/docs/models" RequestNavigate="Hyperlink_RequestNavigate">查看 Groq 模型列表</Hyperlink>
@@ -79,7 +89,12 @@
             <RadioButton x:Name="RbOpenRouter" Content="OpenRouter (多模型聚合，部分付費)" GroupName="AIServiceGroup"/>
             <DockPanel Margin="20,3,0,0">
                 <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <TextBox x:Name="TxtOpenRouterModel" Height="24" Margin="5,0,10,0" Text="{Binding OpenRouterModelName}"/>
+                <ComboBox x:Name="CbOpenRouterModel"
+                          Height="24"
+                          Margin="5,0,10,0"
+                          IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="False"/>
             </DockPanel>
             <TextBlock Margin="70,2,0,0" FontSize="11">
                 <Hyperlink NavigateUri="https://openrouter.ai/models" RequestNavigate="Hyperlink_RequestNavigate">查看 OpenRouter 模型總覽</Hyperlink>

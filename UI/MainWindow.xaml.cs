@@ -9982,6 +9982,70 @@ namespace QuickPlayCSharp.UI
                         if (RomDataGrid.SelectedItem is GameRom restoredRom)
                         {
                             RomDataGrid.ScrollIntoView(restoredRom);
+
+                            // ⭐ 資料鎖定後，不只恢復「選取」，也要恢復「鍵盤焦點」。
+                            // 只呼叫 RomDataGrid.Focus() 在部分 WPF 情況下仍可能讓
+                            // Button 保留實際鍵盤焦點，因此這裡直接找到目前選取的
+                            // DataGridRow，將焦點交給 Row。
+                            //
+                            // 這樣按下「資料鎖定」後，不需要再用滑鼠點遊戲，
+                            // 直接按 A~Z / 0~9 就能讓 RomDataGrid_KeyDown 收到事件。
+                            _ = Dispatcher.BeginInvoke(
+                                new Action(() =>
+                                {
+                                    try
+                                    {
+                                        RomDataGrid.UpdateLayout();
+
+                                        var row =
+                                            RomDataGrid.ItemContainerGenerator
+                                                .ContainerFromItem(restoredRom)
+                                                as DataGridRow;
+
+                                        if (row != null)
+                                        {
+                                            row.Focus();
+                                            Keyboard.Focus(row);
+                                        }
+                                        else
+                                        {
+                                            RomDataGrid.Focus();
+                                            Keyboard.Focus(RomDataGrid);
+                                        }
+
+                                        FocusManager.SetFocusedElement(
+                                            this,
+                                            row ?? (IInputElement)RomDataGrid);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        Debug.WriteLine(
+                                            $"[DataLock] Restore keyboard focus failed: {ex.Message}");
+                                    }
+                                }),
+                                DispatcherPriority.Input);
+                        }
+                        else
+                        {
+                            // 沒有成功取得 GameRom 時，至少把焦點還給 DataGrid。
+                            _ = Dispatcher.BeginInvoke(
+                                new Action(() =>
+                                {
+                                    try
+                                    {
+                                        RomDataGrid.Focus();
+                                        Keyboard.Focus(RomDataGrid);
+                                        FocusManager.SetFocusedElement(
+                                            this,
+                                            RomDataGrid);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        Debug.WriteLine(
+                                            $"[DataLock] Restore DataGrid focus failed: {ex.Message}");
+                                    }
+                                }),
+                                DispatcherPriority.Input);
                         }
                     }
                 }
@@ -10531,6 +10595,43 @@ namespace QuickPlayCSharp.UI
                         await LoadPagedGamesAsync(_allFilteredGames);
                     }
 
+                    return;
+                }
+            }
+
+            // =========================================================
+            // ⭐ 遊戲字首快速定位的最後一道焦點防線
+            //
+            // 「資料鎖定」後即使 WPF 實際鍵盤焦點仍短暫停留在
+            // BtnToggleEdit，本事件仍會先收到 A~Z / 0~9。
+            //
+            // 因此字首搜尋不能只依賴 RomDataGrid.KeyDown；
+            // 在 Window PreviewKeyDown 這裡也直接處理一次。
+            // TextBox / ComboBox / 編輯模式一律放行，避免干擾正常輸入。
+            // =========================================================
+            if (!_isEditingMode &&
+                e.OriginalSource is not System.Windows.Controls.TextBox &&
+                e.OriginalSource is not System.Windows.Controls.ComboBox &&
+                actualKey != System.Windows.Input.Key.Enter)
+            {
+                string previewPressedKey = actualKey.ToString();
+                bool isLetterKey =
+                    previewPressedKey.Length == 1 &&
+                    char.IsLetter(previewPressedKey[0]);
+
+                bool isDigitKey =
+                    (previewPressedKey.Length == 2 &&
+                     previewPressedKey[0] == 'D' &&
+                     char.IsDigit(previewPressedKey[1]))
+                    ||
+                    (previewPressedKey.StartsWith("NumPad", StringComparison.Ordinal) &&
+                     previewPressedKey.Length == 7 &&
+                     char.IsDigit(previewPressedKey[6]));
+
+                if (isLetterKey || isDigitKey)
+                {
+                    e.Handled = true;
+                    await HandleRomPrefixSearchKeyAsync(actualKey);
                     return;
                 }
             }
@@ -11366,60 +11467,98 @@ namespace QuickPlayCSharp.UI
             return null;
         }
 
-        private async void RomDataGrid_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private async Task HandleRomPrefixSearchKeyAsync(System.Windows.Input.Key key)
         {
-            if (e.OriginalSource is System.Windows.Controls.TextBox) return;
-
-            // 🔒 資料編輯模式下，字母 / 數字不能再被這個事件拿去做遊戲搜尋。
-            // PreviewTextInput 會先負責「選格後直接打字 → 進入 Cell 編輯」。
-            if (_isEditingMode)
+            if (_isEditingMode || RomDataGrid.ItemsSource == null)
                 return;
 
             char targetChar = '\0';
-            string pressedKey = e.Key.ToString();
+            string pressedKey = key.ToString();
+
             if (pressedKey.Length == 1 && char.IsLetter(pressedKey[0]))
             {
                 targetChar = char.ToUpper(pressedKey[0]);
             }
-            else if (pressedKey.Length == 2 && pressedKey.StartsWith("D") && char.IsDigit(pressedKey[1]))
+            else if (pressedKey.Length == 2 &&
+                     pressedKey.StartsWith("D", StringComparison.Ordinal) &&
+                     char.IsDigit(pressedKey[1]))
             {
                 targetChar = pressedKey[1];
             }
-            else if (pressedKey.StartsWith("NumPad") && pressedKey.Length == 7 && char.IsDigit(pressedKey[6]))
+            else if (pressedKey.StartsWith("NumPad", StringComparison.Ordinal) &&
+                     pressedKey.Length == 7 &&
+                     char.IsDigit(pressedKey[6]))
             {
                 targetChar = pressedKey[6];
             }
-            if (RomDataGrid.ItemsSource == null) return;
 
-            if (targetChar != '\0')
+            if (targetChar == '\0')
+                return;
+
+            _searchResetTimer?.Stop();
+            _searchPrefixBuffer += targetChar;
+            _searchResetTimer?.Start();
+
+            string searchPattern = _searchPrefixBuffer;
+            TxtStatus.Text =
+                $"🔍 正在尋找開頭為 \"{searchPattern}\" 的遊戲...";
+
+            GameRom? targetRom = null;
+
+            foreach (var item in RomDataGrid.ItemsSource)
             {
-                _searchResetTimer?.Stop();
-                _searchPrefixBuffer += targetChar;
-                _searchResetTimer?.Start();
-
-                string searchPattern = _searchPrefixBuffer;
-                TxtStatus.Text = $"🔍 正在尋找開頭為 \"{searchPattern}\" 的遊戲...";
-
-                GameRom? targetRom = null;
-                foreach (var item in RomDataGrid.ItemsSource)
+                if (item is GameRom rom &&
+                    !string.IsNullOrEmpty(rom.RomName))
                 {
-                    if (item is GameRom rom && !string.IsNullOrEmpty(rom.RomName))
+                    string cleanName = rom.RomName.TrimStart();
+
+                    if (cleanName.StartsWith(
+                            searchPattern,
+                            StringComparison.OrdinalIgnoreCase))
                     {
-                        string cleanName = rom.RomName.TrimStart();
-                        if (cleanName.StartsWith(searchPattern, StringComparison.OrdinalIgnoreCase))
-                        {
-                            targetRom = rom;
-                            break;
-                        }
+                        targetRom = rom;
+                        break;
                     }
                 }
-
-                if (targetRom != null && !string.IsNullOrEmpty(targetRom.RomPath))
-                {
-                    e.Handled = true;
-                    await FocusAndScrollToRom(targetRom.RomPath);
-                }
             }
+
+            if (targetRom != null &&
+                !string.IsNullOrEmpty(targetRom.RomPath))
+            {
+                await FocusAndScrollToRom(targetRom.RomPath);
+            }
+        }
+
+        private async void RomDataGrid_KeyDown(
+            object sender,
+            System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.OriginalSource is System.Windows.Controls.TextBox)
+                return;
+
+            if (_isEditingMode)
+                return;
+
+            string pressedKey = e.Key.ToString();
+
+            bool isLetterKey =
+                pressedKey.Length == 1 &&
+                char.IsLetter(pressedKey[0]);
+
+            bool isDigitKey =
+                (pressedKey.Length == 2 &&
+                 pressedKey.StartsWith("D", StringComparison.Ordinal) &&
+                 char.IsDigit(pressedKey[1]))
+                ||
+                (pressedKey.StartsWith("NumPad", StringComparison.Ordinal) &&
+                 pressedKey.Length == 7 &&
+                 char.IsDigit(pressedKey[6]));
+
+            if (!isLetterKey && !isDigitKey)
+                return;
+
+            e.Handled = true;
+            await HandleRomPrefixSearchKeyAsync(e.Key);
         }
 
         private void BtnLaunchGame_Click(object sender, RoutedEventArgs e)

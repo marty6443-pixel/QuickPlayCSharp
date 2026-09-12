@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Navigation;
 
 namespace QuickPlayCSharp.UI
@@ -83,8 +86,60 @@ namespace QuickPlayCSharp.UI
             catch { return ""; }
         }
 
+        // 將模型清單放入可編輯 ComboBox。
+        // 舊版 ai_config.json 若只有 ModelName、沒有 Models 清單，
+        // 會自動把目前模型補進清單，保持舊設定相容。
+        private void LoadModelCombo(ComboBox comboBox, List<string>? models, string? currentModel, string defaultModel)
+        {
+            comboBox.Items.Clear();
+
+            var list = models ?? new List<string>();
+            foreach (string model in list)
+            {
+                string value = model?.Trim() ?? string.Empty;
+                if (!string.IsNullOrEmpty(value) &&
+                    !comboBox.Items.Cast<object>().Any(x => string.Equals(x?.ToString(), value, StringComparison.OrdinalIgnoreCase)))
+                {
+                    comboBox.Items.Add(value);
+                }
+            }
+
+            string selectedModel = string.IsNullOrWhiteSpace(currentModel) ? defaultModel : currentModel.Trim();
+
+            if (!string.IsNullOrEmpty(selectedModel) &&
+                !comboBox.Items.Cast<object>().Any(x => string.Equals(x?.ToString(), selectedModel, StringComparison.OrdinalIgnoreCase)))
+            {
+                comboBox.Items.Add(selectedModel);
+            }
+
+            comboBox.SelectedItem = comboBox.Items.Cast<object>()
+                .FirstOrDefault(x => string.Equals(x?.ToString(), selectedModel, StringComparison.OrdinalIgnoreCase));
+
+            if (comboBox.SelectedItem == null)
+                comboBox.Text = selectedModel;
+        }
+
+        private static void AddModelToList(List<string> models, string? modelName)
+        {
+            string model = modelName?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(model)) return;
+
+            if (!models.Any(x => string.Equals(x, model, StringComparison.OrdinalIgnoreCase)))
+                models.Add(model);
+        }
+
+        private static string GetModelText(ComboBox comboBox, string defaultModel)
+        {
+            string model = comboBox.Text?.Trim() ?? string.Empty;
+            return string.IsNullOrEmpty(model) ? defaultModel : model;
+        }
+
         private void LoadConfig()
         {
+            CurrentSettings.GeminiModels ??= new List<string>();
+            CurrentSettings.GroqModels ??= new List<string>();
+            CurrentSettings.OpenRouterModels ??= new List<string>();
+
             if (File.Exists(configPath))
             {
                 try
@@ -93,58 +148,72 @@ namespace QuickPlayCSharp.UI
                     var settings = JsonSerializer.Deserialize<GameAISettings>(json);
                     if (settings != null)
                     {
-                        // 🌟 直接將讀出來的設定指定給 CurrentSettings，畫面上的 TextBox 就會自動帶入模型名稱！
                         CurrentSettings = settings;
-                        this.DataContext = CurrentSettings; // 重新整理繫結目標
+                        CurrentSettings.GeminiModels ??= new List<string>();
+                        CurrentSettings.GroqModels ??= new List<string>();
+                        CurrentSettings.OpenRouterModels ??= new List<string>();
+                        this.DataContext = CurrentSettings;
 
-                        // 還原語言設定
                         if (!string.IsNullOrEmpty(settings.TargetLanguage) && CbLanguage.Items.Contains(settings.TargetLanguage))
-                        {
                             CbLanguage.SelectedItem = settings.TargetLanguage;
-                        }
 
-                        // 還原重新命名行為
                         if (settings.RenameAction == "ChangeToLangName") RbChangeToLangName.IsChecked = true;
                         else RbKeepName.IsChecked = true;
 
-                        // 還原 AI 選擇
                         if (settings.SelectedService == "Groq") RbGroq.IsChecked = true;
                         else if (settings.SelectedService == "OpenRouter") RbOpenRouter.IsChecked = true;
                         else RbGemini.IsChecked = true;
 
-                        // 還原並解密金鑰
                         TxtGeminiKey.Password = DecryptString(settings.GeminiKey);
                         TxtGroqKey.Password = DecryptString(settings.GroqKey);
                         TxtOpenRouterKey.Password = DecryptString(settings.OpenRouterKey);
                     }
                 }
-                catch { }
+                catch
+                {
+                    // JSON 損壞時保留預設設定，不讓設定視窗直接崩潰。
+                }
             }
+
+            LoadModelCombo(CbGeminiModel, CurrentSettings.GeminiModels, CurrentSettings.GeminiModelName, "gemini-2.5-flash");
+            LoadModelCombo(CbGroqModel, CurrentSettings.GroqModels, CurrentSettings.GroqModelName, "openai/gpt-oss-20b");
+            LoadModelCombo(CbOpenRouterModel, CurrentSettings.OpenRouterModels, CurrentSettings.OpenRouterModelName, "openrouter/free");
+            this.DataContext = CurrentSettings;
         }
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
-            var settings = new GameAISettings
-            {
-                TargetLanguage = CbLanguage.SelectedItem?.ToString() ?? "English",
-                RenameAction = RbChangeToLangName.IsChecked == true ? "ChangeToLangName" : "KeepName",
-                SelectedService = RbGroq.IsChecked == true ? "Groq" :
-                                  RbOpenRouter.IsChecked == true ? "OpenRouter" : "Gemini",
-                GeminiKey = EncryptString(TxtGeminiKey.Password),
-                GroqKey = EncryptString(TxtGroqKey.Password),
-                OpenRouterKey = EncryptString(TxtOpenRouterKey.Password),
-                // 🌟 補上這三個模型名稱的存檔
-                
-                GeminiModelName = TxtGeminiModel.Text.Trim(),
-                GroqModelName = TxtGroqModel.Text.Trim(),
-                OpenRouterModelName = TxtOpenRouterModel.Text.Trim()
-            };
+            string geminiModel = GetModelText(CbGeminiModel, "gemini-2.5-flash");
+            string groqModel = GetModelText(CbGroqModel, "openai/gpt-oss-20b");
+            string openRouterModel = GetModelText(CbOpenRouterModel, "openrouter/free");
 
-            string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            CurrentSettings.GeminiModels ??= new List<string>();
+            CurrentSettings.GroqModels ??= new List<string>();
+            CurrentSettings.OpenRouterModels ??= new List<string>();
+
+            // 使用者在可編輯下拉選單輸入新模型後，儲存時自動加入對應清單。
+            AddModelToList(CurrentSettings.GeminiModels, geminiModel);
+            AddModelToList(CurrentSettings.GroqModels, groqModel);
+            AddModelToList(CurrentSettings.OpenRouterModels, openRouterModel);
+
+            CurrentSettings.TargetLanguage = CbLanguage.SelectedItem?.ToString() ?? "English";
+            CurrentSettings.RenameAction = RbChangeToLangName.IsChecked == true ? "ChangeToLangName" : "KeepName";
+            CurrentSettings.SelectedService = RbGroq.IsChecked == true ? "Groq" : RbOpenRouter.IsChecked == true ? "OpenRouter" : "Gemini";
+            CurrentSettings.GeminiKey = EncryptString(TxtGeminiKey.Password);
+            CurrentSettings.GroqKey = EncryptString(TxtGroqKey.Password);
+            CurrentSettings.OpenRouterKey = EncryptString(TxtOpenRouterKey.Password);
+
+            // 保留目前模型名稱欄位，供 MainWindow 現有 AI 呼叫邏輯相容使用。
+            CurrentSettings.GeminiModelName = geminiModel;
+            CurrentSettings.GroqModelName = groqModel;
+            CurrentSettings.OpenRouterModelName = openRouterModel;
+
+            string json = JsonSerializer.Serialize(CurrentSettings, new JsonSerializerOptions { WriteIndented = true });
+            string? directory = Path.GetDirectoryName(configPath);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             File.WriteAllText(configPath, json);
 
             MessageBox.Show("遊戲名稱與 AI 設定已安全儲存！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-            // 🌟 關鍵：必須回傳 true，主視窗的 ShowDialog() 才會成立並進入大括號內！
-            this.DialogResult = true; 
+            this.DialogResult = true;
             this.Close();
         }
 
@@ -163,13 +232,32 @@ namespace QuickPlayCSharp.UI
     public class GameAISettings
     {
         public string TargetLanguage { get; set; } = "English";
-        public string RenameAction { get; set; } = "KeepName"; // "KeepName" 或 "ChangeToLangName"
+        public string RenameAction { get; set; } = "KeepName";
         public string SelectedService { get; set; } = "Gemini";
+
         public string GeminiKey { get; set; } = "";
         public string GroqKey { get; set; } = "";
         public string OpenRouterKey { get; set; } = "";
+
+        // 目前實際使用的模型名稱。保留這三個欄位以相容 MainWindow 現有程式碼。
         public string GeminiModelName { get; set; } = "gemini-2.5-flash";
-        public string GroqModelName { get; set; } = "llama-3.3-70b-versatile";
+        public string GroqModelName { get; set; } = "openai/gpt-oss-20b";
         public string OpenRouterModelName { get; set; } = "openrouter/free";
+
+        // 新架構：各 AI 服務自己的模型下拉選單清單，直接保存到 ai_config.json。
+        public List<string> GeminiModels { get; set; } = new List<string>
+        {
+            "gemini-2.5-flash"
+        };
+
+        public List<string> GroqModels { get; set; } = new List<string>
+        {
+            "openai/gpt-oss-20b"
+        };
+
+        public List<string> OpenRouterModels { get; set; } = new List<string>
+        {
+            "openrouter/free"
+        };
     }
 }
