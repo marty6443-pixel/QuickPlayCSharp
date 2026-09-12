@@ -4654,34 +4654,82 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             // 11. 模擬器下拉選單
             // ====================================================================
-            if (tagStr.StartsWith("PLAT_"))
+            // ⭐ V87：Softlist 父平台的右側清單可能同時包含「父平台」與
+            //    「平台 - 裝置」的 GameRom。若 ItemsSource 只放父平台的
+            //    Emulator，子平台 GameRom.Emulator 雖然有值，ComboBox
+            //    找不到相同的項目物件時仍會顯示空白。
+            //
+            //    因此改成：依目前 filteredScope 實際包含的 Platform，收集
+            //    所有對應平台的 Emulator 物件。這樣第二層 Softlist、第三層
+            //    Softlist 父平台、第四層裝置平台都能正確顯示目前 GameRom
+            //    所使用的 Emulator。
+            // ====================================================================
+            if (RomEmulatorComboBoxColumn != null)
             {
-                string currentPlatformName =
-                    tagStr.Replace("PLAT_", "");
+                var emulatorSource = new List<Emulator>();
 
-                var targetPlatConfig =
-                    _customPlatforms?.FirstOrDefault(p =>
-                        p?.PlatformName != null &&
-                        p.PlatformName.Equals(
-                            currentPlatformName,
-                            StringComparison.OrdinalIgnoreCase));
-
-                if (targetPlatConfig != null &&
-                    RomEmulatorComboBoxColumn != null)
+                if (tagStr.StartsWith("PLAT_"))
                 {
-                    RomEmulatorComboBoxColumn.ItemsSource =
-                        targetPlatConfig.Emulators;
+                    string currentPlatformName =
+                        tagStr.Replace("PLAT_", "");
+
+                    // 先加入目前 TreeView 平台本身的 Emulator。
+                    var targetPlatConfig =
+                        _customPlatforms?.FirstOrDefault(p =>
+                            p?.PlatformName != null &&
+                            p.PlatformName.Equals(
+                                currentPlatformName,
+                                StringComparison.OrdinalIgnoreCase));
+
+                    if (targetPlatConfig?.Emulators != null)
+                    {
+                        emulatorSource.AddRange(targetPlatConfig.Emulators);
+                    }
+
+                    // ⭐ 再加入目前畫面實際資料所屬平台的 Emulator。
+                    //    Softlist 第三層尤其重要：
+                    //    NES-SL + NES-SL - nes-SL 會同時出現在清單。
+                    if (filteredScope != null && _customPlatforms != null)
+                    {
+                        var scopePlatformNames =
+                            filteredScope
+                                .Where(r => r != null &&
+                                            !string.IsNullOrWhiteSpace(r.Platform))
+                                .Select(r => r.Platform)
+                                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+                        foreach (var platformName in scopePlatformNames)
+                        {
+                            var scopePlatConfig =
+                                _customPlatforms.FirstOrDefault(p =>
+                                    p?.PlatformName != null &&
+                                    p.PlatformName.Equals(
+                                        platformName,
+                                        StringComparison.OrdinalIgnoreCase));
+
+                            if (scopePlatConfig?.Emulators != null)
+                            {
+                                emulatorSource.AddRange(scopePlatConfig.Emulators);
+                            }
+                        }
+                    }
                 }
-            }
-            else if (RomEmulatorComboBoxColumn != null &&
-                     _customPlatforms != null)
-            {
+                else if (_customPlatforms != null)
+                {
+                    emulatorSource =
+                        _customPlatforms
+                            .Where(p =>
+                                p != null &&
+                                p.Emulators != null)
+                            .SelectMany(p => p.Emulators!)
+                            .ToList();
+                }
+
+                // 保留實際 Emulator 物件參考，避免 ComboBox SelectedItem
+                // 因為重新建立物件而無法對應；同一物件只加入一次。
                 RomEmulatorComboBoxColumn.ItemsSource =
-                    _customPlatforms
-                        .Where(p =>
-                            p != null &&
-                            p.Emulators != null)
-                        .SelectMany(p => p.Emulators!)
+                    emulatorSource
+                        .Where(e => e != null)
                         .Distinct()
                         .ToList();
             }
