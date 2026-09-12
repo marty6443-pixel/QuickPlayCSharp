@@ -22817,6 +22817,15 @@ namespace QuickPlayCSharp.UI
         }
         private void LaunchGameWithDefaultEmulator(GameRom selectedRom)
         {
+            // 🛡️ 編輯模式的最後一道啟動防線。
+            // 即使滑鼠雙擊 / Enter / 其他事件在「進入編輯模式」前已排入 Dispatcher，
+            // 只要真正執行啟動流程時仍處於編輯模式，就絕對不允許啟動遊戲。
+            if (_isEditingMode)
+            {
+                Debug.WriteLine("[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
+                return;
+            }
+
             // 1. 檢查 ROM 本身是否存在
             if (string.IsNullOrWhiteSpace(selectedRom.RomPath) ||
                 !System.IO.File.Exists(selectedRom.RomPath))
@@ -22832,6 +22841,14 @@ namespace QuickPlayCSharp.UI
             {
                 try
                 {
+                    // 🛡️ 再檢查一次。LaunchGameWithDefaultEmulator() 本身可能已經
+                    // 通過，但在 Dispatcher 排隊期間使用者剛好進入編輯模式。
+                    if (_isEditingMode)
+                    {
+                        Debug.WriteLine("[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
+                        return;
+                    }
+
                     QuickPlayCSharp.Models.Emulator? activeEmu =
                         selectedRom.Emulator;
 
