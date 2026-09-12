@@ -2340,6 +2340,15 @@ namespace QuickPlayCSharp.UI
                 RebuildRomChangeBaseline();
             }
 
+            // ================================================================
+            // ⭐ V86：啟動 / F5 時全面建立一次 ROM 檔案存在性快取
+            //
+            // 這是唯一的「全體 ROM」File.Exists 檢查點。
+            // 之後切換 ALL_GAMES、四大分類、系列、最愛、跨平台搜尋等大型
+            // 集合，都直接使用 rom.IsFileMissing，不再逐筆讀磁碟。
+            // ================================================================
+            RefreshAllRomFileExistence();
+
             // ⭐ 不等待背景 Full Save，立即繼續 UI 初始化。
             progress.Report(80);
             UpdatePlatformTreeView();
@@ -4103,6 +4112,15 @@ namespace QuickPlayCSharp.UI
 
 
             // =========================================================
+            // ⭐ V86：只有進入「需要檢查」的子平台時，才重新檢查該平台 ROM
+            //
+            // 大型集合（全部遊戲、四大分類、系列、最愛）不檢查。
+            // Arcade 不檢查。
+            // Softlist 只在第四層「裝置平台」檢查。
+            // =========================================================
+            RefreshRomFileExistenceForSelectedPlatform(tagStr);
+
+            // =========================================================
             // 更新目前遊戲清單
             // =========================================================
 
@@ -4445,20 +4463,21 @@ namespace QuickPlayCSharp.UI
                 return;
 
             // ====================================================================
-            // 8. 檢查 ROM 檔案 + 顯示縮排
+            // 8. 使用既有的 ROM 檔案存在性快取 + 顯示縮排
+            //
+            // ⭐ V86 效能優化：
+            // RefreshCurrentListCore() 不再對目前清單逐筆呼叫 File.Exists。
+            // 檔案存在性改由：
+            //   1. 程式啟動 / F5：全面檢查一次
+            //   2. 使用者進入指定的子平台：只檢查該平台
+            //      （Arcade、四大分類、全部遊戲、Softlist 上層不檢查）
+            //   3. Softlist：只有第四層「裝置平台」才檢查
+            //
+            // 因此跨平台搜尋切到 ALL_GAMES 時，只使用既有 IsFileMissing，
+            // 不會因為刷新大型集合再次全面讀取磁碟。
             // ====================================================================
             foreach (var rom in filteredScope)
             {
-                if (string.IsNullOrWhiteSpace(rom.RomPath) ||
-                    !System.IO.File.Exists(rom.RomPath))
-                {
-                    rom.IsFileMissing = true;
-                }
-                else
-                {
-                    rom.IsFileMissing = false;
-                }
-
                 if (isFlatView)
                 {
                     rom.ForceShowChildIcon = true;
@@ -16020,6 +16039,129 @@ namespace QuickPlayCSharp.UI
             parserWin.Owner = this;
             parserWin.ShowDialog();
         }
+        // ============================================================================
+        // ⭐ V86：ROM 實體檔案存在性快取
+        //
+        // 設計原則：
+        // 1. 啟動 / F5：全面 File.Exists 一次。
+        // 2. 大型集合切換：不檢查。
+        // 3. 一般具體子平台：進入時只檢查該平台。
+        // 4. Arcade：不檢查。
+        // 5. Softlist：只有第四層「平台 - 裝置」才檢查。
+        // 6. RefreshCurrentListCore() 本身不再做 File.Exists。
+        // ============================================================================
+        private void RefreshAllRomFileExistence()
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                return;
+
+            int checkedCount = 0;
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom == null)
+                    continue;
+
+                rom.IsFileMissing =
+                    string.IsNullOrWhiteSpace(rom.RomPath) ||
+                    !System.IO.File.Exists(rom.RomPath);
+
+                checkedCount++;
+            }
+
+            Debug.WriteLine(
+                $"[V86][FileExists] 啟動/F5 全面檢查完成，共 {checkedCount} 筆 ROM。" );
+        }
+
+        private void RefreshRomFileExistenceForSelectedPlatform(string tagStr)
+        {
+            if (string.IsNullOrWhiteSpace(tagStr) ||
+                !tagStr.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            string currentPlatform =
+                tagStr.Substring("PLAT_".Length);
+
+            if (string.IsNullOrWhiteSpace(currentPlatform))
+                return;
+
+            // --------------------------------------------------------------------
+            // 1. Softlist 總節點：不檢查
+            // --------------------------------------------------------------------
+            if (currentPlatform.Equals(
+                    "Softlist",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // --------------------------------------------------------------------
+            // 2. Arcade：不檢查
+            // --------------------------------------------------------------------
+            if (currentPlatform.Equals(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase) ||
+                currentPlatform.Contains(
+                    "Arcade",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // --------------------------------------------------------------------
+            // 3. Softlist：只有第四層「平台 - 裝置」才檢查
+            //
+            // 第三層：Nintendo Entertainment System-SL
+            // 第四層：Nintendo Entertainment System - nes-SL
+            // --------------------------------------------------------------------
+            bool isSoftlist =
+                currentPlatform.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (isSoftlist)
+            {
+                bool isFourthLayer =
+                    currentPlatform.Contains(" - ", StringComparison.Ordinal);
+
+                if (!isFourthLayer)
+                {
+                    // Softlist 第三層父平台，不檢查。
+                    return;
+                }
+            }
+
+            // --------------------------------------------------------------------
+            // 4. 一般具體子平台 / Softlist 第四層：
+            //    只檢查目前 Platform 的 ROM。
+            // --------------------------------------------------------------------
+            var scope = _allScannedRoms.FindAll(rom =>
+                rom != null &&
+                string.Equals(
+                    rom.Platform,
+                    currentPlatform,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (scope.Count == 0)
+                return;
+
+            int checkedCount = 0;
+
+            foreach (var rom in scope)
+            {
+                rom.IsFileMissing =
+                    string.IsNullOrWhiteSpace(rom.RomPath) ||
+                    !System.IO.File.Exists(rom.RomPath);
+
+                checkedCount++;
+            }
+
+            Debug.WriteLine(
+                $"[V86][FileExists] 進入平台 {currentPlatform}，檢查 {checkedCount} 筆 ROM。" );
+        }
+
         private int GetFileCountForScope(List<GameRom> scopeRoms)
         {
             // 總數量 - 群組老大數量 = 實際遊戲個體數
