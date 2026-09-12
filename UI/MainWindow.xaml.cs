@@ -1,4 +1,4 @@
-// GamePowerCenter v75 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -15004,24 +15004,36 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 🛡️ 門檻判斷：根據「畫面實際項目數」超過 10,000 筆才執行 Reboot，秒殺卡頓
-                if (visibleCount > 10000)
-                {
-                    TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
-                    await RebootMainWindow();
+                // =========================================================
+                // 🟡 暫時停用：超過 10,000 筆時自動 RebootMainWindow()
+                //
+                // TODO / MARK:
+                // 這個「超過 10,000 遊戲需要重啟」規則目前先保留程式碼，
+                // 但暫時不執行，待後續重新評估效能與實際需求後再啟用。
+                // =========================================================
+                //
+                // if (visibleCount > 10000)
+                // {
+                //     TxtStatus.Text = $"目前畫面項目共 {visibleCount} 筆 (超過 10,000 門檻)，正在重置介面...";
+                //     await RebootMainWindow();
+                //
+                //     // Reboot 已經有自己的選取還原流程；若仍有目標，再補一次最終追蹤。
+                //     await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
+                //     RestoreSelectedGameViewAfterOperation();
+                // }
+                // else
+                // {
+                //     RefreshListKeepSearchMode();
+                //     await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
+                //     RestoreSelectedGameViewAfterOperation();
+                //     TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
+                // }
 
-                    // Reboot 已經有自己的選取還原流程；若仍有目標，再補一次最終追蹤。
-                    await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
-                    RestoreSelectedGameViewAfterOperation();
-                }
-                else
-                {
-                    // 5000 筆以下直接局部刷新，不寫入硬碟
-                    RefreshListKeepSearchMode();
-                    await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
-                    RestoreSelectedGameViewAfterOperation();
-                    TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
-                }
+                // ⭐ 目前不論項目數量，一律走原本的局部刷新流程。
+                RefreshListKeepSearchMode();
+                await RestoreSelectionAfterGroupViewChangedAsync(selectionAfterCollapse);
+                RestoreSelectedGameViewAfterOperation();
+                TxtStatus.Text = $"🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {visibleCount} 項)";
             }
             catch (Exception ex)
             {
@@ -20624,19 +20636,32 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 🛡️ 如果當前有任何群組處於展開狀態，且左側被停用/鎖定
+            // =========================================================
+            // ⭐ 平台切換時，如果目前有任何遊戲群組展開：
+            //    不再阻止平台切換，也不再跳警告。
+            //
+            //    直接把所有群組收合，然後讓原本的
+            //    PlatformTreeView_SelectedItemChanged() 繼續處理平台切換。
+            //
+            //    這樣使用者只要點其他平台即可，不必先手動「收合所有群組」。
+            // =========================================================
             if (HasAnyGroupExpanded())
             {
-                // 阻止滑鼠事件繼續傳遞（也就是點了也選不到）
-                e.Handled = true;
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsGroupParent)
+                    {
+                        rom.IsGroupExpanded = false;
+                    }
 
-                // 彈出絕對不會被蓋掉的明確提示
-                MessageBox.Show(
-                    "目前有遊戲群組處於展開狀態。\n為了避免資料結構錯亂，請先「收合群組」後才能切換平台或進行排序。\n若仍有問題，請「收合所有群組」。",
-                    "平台切換已鎖定",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information
-                );
+                    if (rom.IsGroupChild)
+                    {
+                        rom.IsVisibleOnList = false;
+                    }
+                }
+
+                // 不設定 e.Handled = true。
+                // 必須讓 WPF 繼續進入 SelectedItemChanged，完成新的平台切換。
             }
         }
         private void SanitizeAndFixGroups()
