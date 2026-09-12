@@ -10325,7 +10325,7 @@ namespace QuickPlayCSharp.UI
                 _editBackupRoms.Clear();
                 _romsBackupJson = string.Empty;
 
-                ExecuteActualRefresh();
+                _ = ExecuteActualRefresh();
 
                 // ============================================================
                 // ⭐ 還原放棄修改前的焦點
@@ -11516,16 +11516,28 @@ namespace QuickPlayCSharp.UI
                             searchPattern,
                             StringComparison.OrdinalIgnoreCase))
                     {
+                        // Group Parent 不一定有自己的 RomPath。
+                        // 搜尋應以「第一個符合名稱的畫面項目」為準，
+                        // 不能因為 Parent 沒有 RomPath 就放棄選取。
                         targetRom = rom;
                         break;
                     }
                 }
             }
 
-            if (targetRom != null &&
-                !string.IsNullOrEmpty(targetRom.RomPath))
+            if (targetRom != null)
             {
-                await FocusAndScrollToRom(targetRom.RomPath);
+                // Group Parent 可以沒有 RomPath，因此直接指定 SelectedItem。
+                // 一般遊戲若有 RomPath，則保留原本的捲動定位。
+                RomDataGrid.SelectedItem = targetRom;
+
+                if (!_suppressDataGridAutoScrollAfterBatch &&
+                    !string.IsNullOrEmpty(targetRom.RomPath))
+                {
+                    RomDataGrid.ScrollIntoView(targetRom);
+                }
+
+                RestoreSelectedGameViewAfterOperation();
             }
         }
 
@@ -13329,7 +13341,7 @@ namespace QuickPlayCSharp.UI
 
             // 局部展開 / 收合：
             // 永遠直接刷新，不 Reboot。
-            ExecuteActualRefresh();
+            _ = ExecuteActualRefresh();
 
             if (parentRom.IsGroupExpanded)
             {
@@ -15266,7 +15278,7 @@ namespace QuickPlayCSharp.UI
                 _refreshDebounceTimer.Tick += (s, e) =>
                 {
                     _refreshDebounceTimer.Stop();
-                    ExecuteActualRefresh();
+                    _ = ExecuteActualRefresh();
                 };
             }
 
@@ -15492,7 +15504,7 @@ namespace QuickPlayCSharp.UI
         }
 
         // 實際執行的核心重新整理邏輯
-                private async void ExecuteActualRefresh()
+                private async Task ExecuteActualRefresh()
         {
             if (RomDataGrid == null)
                 return;
@@ -19619,11 +19631,32 @@ namespace QuickPlayCSharp.UI
             // 使用目前已經測試成功的即時刷新流程。
             // =========================================================
 
-            RefreshListKeepSearchMode();
+            // =========================================================
+            // ⭐ AI 名稱更新後，必須「等待真正的 Refresh 完成」再追選。
+            //
+            // 舊做法是：
+            //   RefreshListKeepSearchMode() → 80ms debounce → 再非同步追選
+            //
+            // 問題是 AI 改名後排序可能還沒完成，追選就先發生；
+            // 等排序完成後 DataGrid 又重新排列，畫面因此偶爾停在錯的位置。
+            //
+            // 現在直接 await ExecuteActualRefresh()，確定：
+            //   1. ItemsSource 已更新
+            //   2. 最終排序已完成
+            //   3. DataGrid Row 已依新排序建立
+            //   4. Refresh 內部原有選取恢復已完成
+            //
+            // 然後再用 AI 開始前保存的 SelectionState 做一次最終定位。
+            // =========================================================
+            await ExecuteActualRefresh();
 
-            // ⭐ 名稱變更後可能已重新排序；等畫面刷新完成，
-            // 再找回原本同一款遊戲並 ScrollIntoView。
-            await RestoreSelectionAfterNameRefreshAsync(selectionBeforeAI, aiTrackingGeneration);
+            if (aiTrackingGeneration == System.Threading.Interlocked.Read(ref _aiTrackingGeneration) &&
+                !_isModernCardView)
+            {
+                RestoreSelection(selectionBeforeAI);
+            }
+
+            RestoreSelectedGameViewAfterOperation();
 
 
 
@@ -20028,8 +20061,9 @@ namespace QuickPlayCSharp.UI
                     _suppressDataGridAutoScrollAfterBatch = true;
 
                 await SaveRomCacheToDiskAsync();
-                RefreshListKeepSearchMode();
-                await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
+                await ExecuteActualRefresh();
+                if (!_isModernCardView)
+                    RestoreSelection(batchSelectionBeforeAI);
                 ReleaseDataGridAfterBatchEdit();
                 RestoreSelectedGameViewAfterOperation();
 
@@ -20042,8 +20076,9 @@ namespace QuickPlayCSharp.UI
                     _suppressDataGridAutoScrollAfterBatch = true;
 
                 await SaveRomCacheToDiskAsync();
-                RefreshListKeepSearchMode();
-                await RestoreSelectionAfterNameRefreshAsync(batchSelectionBeforeAI);
+                await ExecuteActualRefresh();
+                if (!_isModernCardView)
+                    RestoreSelection(batchSelectionBeforeAI);
                 ReleaseDataGridAfterBatchEdit();
                 RestoreSelectedGameViewAfterOperation();
 
@@ -20882,14 +20917,14 @@ namespace QuickPlayCSharp.UI
             try
             {
                 // -----------------------------------------------------
-                // 8. 直接刷新
+                // 8. 直接刷新，而且「真正等待完成」
                 // -----------------------------------------------------
 
-                ExecuteActualRefresh();
+                await ExecuteActualRefresh();
 
 
                 // -----------------------------------------------------
-                // 9. 等待 ExecuteActualRefresh 裡面
+                // 9. ExecuteActualRefresh 已經真正完成
                 //    DispatcherPriority.Loaded 的 RestoreSelection
                 //    完成。
                 //
