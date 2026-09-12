@@ -1855,7 +1855,10 @@ namespace QuickPlayCSharp.UI
                         // DB 先提供基礎資料，再由 old cache 完整 Overlay；最後由
                         // rom_changes Delta 再套用更晚的使用者修改。
                         // 名稱若曾 IsNameExchanged=true，Overlay 前先還原成原名／譯名語意。
-                        ApplyGeneralPlatformCachedRomData(rom, old, currentPlatform);
+                        if (!string.IsNullOrWhiteSpace(currentPlatform))
+                        {
+                            ApplyGeneralPlatformCachedRomData(rom, old, currentPlatform);
+                        }
                     }
                     else
                     {
@@ -10148,10 +10151,32 @@ namespace QuickPlayCSharp.UI
                 BuildGroupIndex();
 
                 // 完成編輯：這裡才是正式 Commit 點。
-                // 檔案路徑已在 CellEditEnding 寫回 GameRom.RomPath，
-                // 因此資料鎖定時直接完整寫入 rom_cache.json，確保 F5 讀到最新路徑。
+                //
+                // ⭐ 儲存策略：
+                //   1. 只有「檔案路徑 / 檔名」真的改變時，才需要 Full Save。
+                //      因為 RomPath 同時參與 GetRomChangeKey()，Key 改變後
+                //      不能只靠原本的 Delta Key 保存。
+                //   2. 如果本次編輯只有譯名、遊戲名稱、公司、年份、類型等
+                //      一般資料變更，必須走 rom_changes.json Delta，不能直接
+                //      把整個 _allScannedRoms 寫進 rom_cache.json。
+                //
                 // 注意：這行位於 _isEditingMode = false 之後；「放棄修改」流程不會執行。
-                await SaveRomCacheToDiskAsync(fullSave: true);
+                bool editSessionHasPathChange = HasEditSessionPathChanges();
+
+                Debug.WriteLine(
+                    $"[EditSession][Commit] PathChange={editSessionHasPathChange}, " +
+                    $"PhysicalRenameCount={_editPhysicalFileRenames.Count}");
+
+                if (editSessionHasPathChange)
+                {
+                    // 檔名 / 路徑變更：正式提交到 rom_cache.json。
+                    await SaveRomCacheToDiskAsync(fullSave: true);
+                }
+                else
+                {
+                    // 一般資料變更（例如譯名）：只寫 rom_changes.json Delta。
+                    await SaveRomCacheToDiskAsync();
+                }
 
 
                 // =====================================================
@@ -10313,6 +10338,60 @@ namespace QuickPlayCSharp.UI
                     System.Reflection.BindingFlags.Instance)
                 .Where(f => !f.IsInitOnly && !f.IsLiteral)
                 .ToArray();
+
+        // ============================================================
+        // 判斷本次「資料編輯」工作階段是否真的修改了檔案路徑 / 檔名。
+        //
+        // 只有這兩個欄位改變時，資料鎖定才需要 Full Save 到
+        // rom_cache.json；純譯名 / 遊戲名稱 / 公司 / 年份等資料修改
+        // 則維持 rom_changes.json Delta。
+        //
+        // Snapshot 使用同一個 GameRom 物件作為 Dictionary Key，
+        // 因此可以精準比較編輯前與目前的 RomPath / RomFileName。
+        // ============================================================
+        private bool HasEditSessionPathChanges()
+        {
+            foreach (var pair in _editBackupRoms)
+            {
+                GameRom rom = pair.Key;
+                GameRomEditSnapshot snapshot = pair.Value;
+
+                string oldPath = string.Empty;
+                string oldFileName = string.Empty;
+
+                foreach (var valuePair in snapshot.Values)
+                {
+                    if (string.Equals(
+                        valuePair.Key.Name,
+                        nameof(GameRom.RomPath),
+                        StringComparison.Ordinal))
+                    {
+                        oldPath = valuePair.Value as string ?? string.Empty;
+                    }
+                    else if (string.Equals(
+                        valuePair.Key.Name,
+                        nameof(GameRom.RomFileName),
+                        StringComparison.Ordinal))
+                    {
+                        oldFileName = valuePair.Value as string ?? string.Empty;
+                    }
+                }
+
+                if (!string.Equals(
+                    oldPath,
+                    rom.RomPath ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(
+                        oldFileName,
+                        rom.RomFileName ?? string.Empty,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private GameRomEditSnapshot CreateGameRomEditSnapshot(GameRom source)
         {
