@@ -1018,11 +1018,23 @@ namespace QuickPlayCSharp.UI
             // 不可用 RomName 取代，也不可重新對 RomFileName 做副檔名切割。
             string databaseKey = GetGeneralPlatformRomFileKey(rom);
 
+            // ⭐ V88：Platform Basic Database 永遠保存「語意資料」，
+            // 不保存目前 UI 的名稱互換狀態。
+            // 當「遊戲名稱 / 譯名互換」開啟時，記憶體中的 RomName / AlternativeName
+            // 是反過來的；若直接寫入 DB，下一次重新 Scan 套用 DB 時就會把
+            // 遊戲名稱與譯名顛倒。
+            string semanticRomName = rom.IsNameExchanged
+                ? (rom.AlternativeName ?? string.Empty)
+                : (rom.RomName ?? string.Empty);
+            string semanticAlternativeName = rom.IsNameExchanged
+                ? (rom.RomName ?? string.Empty)
+                : (rom.AlternativeName ?? string.Empty);
+
             return new PlatformBasicGameRecord
             {
                 RomFileName = databaseKey,
-                RomName = rom.RomName ?? string.Empty,
-                AlternativeName = rom.AlternativeName ?? string.Empty,
+                RomName = semanticRomName,
+                AlternativeName = semanticAlternativeName,
                 GameType = rom.GameType ?? string.Empty,
                 Language = rom.Language ?? string.Empty,
                 Company = rom.Company ?? string.Empty,
@@ -1039,10 +1051,34 @@ namespace QuickPlayCSharp.UI
             };
         }
 
+        // ====================================================================
+        // V89：所有「填入基本資料」前，統一把記憶體中的名稱還原成語意順序。
+        // IsNameExchanged = true 時，RomName / AlternativeName 在 UI 中是反的；
+        // 不能直接把它當成資料庫的「原名 / 譯名」欄位。
+        // ====================================================================
+        private static void NormalizeGameRomNameSemantics(GameRom rom)
+        {
+            if (rom == null)
+                return;
+
+            if (rom.IsNameExchanged)
+            {
+                string originalName = rom.AlternativeName ?? string.Empty;
+                string translatedName = rom.RomName ?? string.Empty;
+
+                rom.RomName = originalName;
+                rom.AlternativeName = translatedName;
+                rom.IsNameExchanged = false;
+            }
+        }
+
         private static void ApplyPlatformBasicGameRecord(GameRom rom, PlatformBasicGameRecord record)
         {
             if (record == null)
                 return;
+
+            // V89：填入 DB 前先解除記憶體中的名稱顯示互換狀態。
+            NormalizeGameRomNameSemantics(rom);
 
             if (!string.IsNullOrWhiteSpace(record.RomName)) rom.RomName = record.RomName;
             rom.AlternativeName = record.AlternativeName ?? string.Empty;
@@ -1062,6 +1098,71 @@ namespace QuickPlayCSharp.UI
             rom.Series = record.Series ?? string.Empty;
         }
 
+        // ====================================================================
+        // V90：一般平台 Scan 的舊 cache 完整 Overlay。
+        // 舊 cache 是使用者最後一次保存的遊戲資料；Platform Basic DB 不能在 Scan
+        // 時把已填好的譯名、公司、年份、類型等資料洗掉。
+        // ====================================================================
+        private static void ApplyGeneralPlatformCachedRomData(
+            GameRom target,
+            GameRom old,
+            string currentPlatform)
+        {
+            if (target == null || old == null)
+                return;
+
+            string keepPath = target.RomPath ?? string.Empty;
+            string keepFileName = target.RomFileName ?? string.Empty;
+
+            string semanticRomName = old.IsNameExchanged
+                ? (old.AlternativeName ?? string.Empty)
+                : (old.RomName ?? string.Empty);
+            string semanticAlternativeName = old.IsNameExchanged
+                ? (old.RomName ?? string.Empty)
+                : (old.AlternativeName ?? string.Empty);
+
+            target.RomName = semanticRomName;
+            target.AlternativeName = semanticAlternativeName;
+            target.MameName = old.MameName;
+            target.PublishYear = old.PublishYear;
+            target.Company = old.Company;
+            target.GameType = old.GameType;
+            target.Language = old.Language;
+            target.Series = old.Series;
+            target.Comment = old.Comment;
+            target.MaxPlayers = old.MaxPlayers;
+            target.IsFavorite = old.IsFavorite;
+            target.IsExecutable = old.IsExecutable;
+            target.Is18Plus = old.Is18Plus;
+            target.IsCompleted = old.IsCompleted;
+            target.Parameters = old.Parameters;
+            if (old.Emulator != null)
+                target.Emulator = old.Emulator;
+
+            target.IsGroupParent = old.IsGroupParent;
+            target.IsGroupChild = old.IsGroupChild;
+            target.GroupId = old.GroupId;
+            target.ParentGroupName = old.ParentGroupName;
+            target.IsGroupExpanded = old.IsGroupExpanded;
+            target.IsVisibleOnList = old.IsVisibleOnList;
+            target.DisplayMargin = old.DisplayMargin;
+            target.ForceShowChildIcon = old.ForceShowChildIcon;
+            target.IsFileMissing = false;
+            target.IsSoftlist = old.IsSoftlist;
+            target.SoftlistPlatform = old.SoftlistPlatform;
+            target.IsNameExchanged = false;
+            target.SortWeight = old.SortWeight;
+            target.SortGameType = old.SortGameType;
+            target.SortLanguage = old.SortLanguage;
+            target.SortPublishYear = old.SortPublishYear;
+            target.SortCompany = old.SortCompany;
+
+            // 本次 Scan 找到的實體資訊永遠優先。
+            target.RomPath = keepPath;
+            target.RomFileName = keepFileName;
+            target.Platform = currentPlatform ?? string.Empty;
+        }
+
         // 只把「使用者 / 本機狀態」從舊 cache 帶到新掃描結果。
         //
         // ⚠️ 重要：基本資料（RomName / Company / Language / Year / GameType ...）
@@ -1077,7 +1178,10 @@ namespace QuickPlayCSharp.UI
             target.IsFavorite = old.IsFavorite;
             target.IsExecutable = old.IsExecutable;
             target.IsCompleted = old.IsCompleted;
-            target.IsNameExchanged = old.IsNameExchanged;
+            // V88：IsNameExchanged 是 UI 顯示狀態，不隨一般平台資料移植。
+            // 名稱本身由 Platform Basic DB / rom_changes 保存為固定語意，
+            // Scan 完成後再依目前「遊戲名稱管理」設定重新套用。
+            target.IsNameExchanged = false;
             target.ForceShowChildIcon = old.ForceShowChildIcon;
 
             // 使用者可能已經指定過該平台的實際 Emulator；搬家不應把它洗掉。
@@ -1552,8 +1656,18 @@ namespace QuickPlayCSharp.UI
                         string keepPath = target.RomPath ?? string.Empty;
                         string keepFileName = target.RomFileName ?? string.Empty;
 
-                        target.RomName = record.Rom.RomName;
-                        target.AlternativeName = record.Rom.AlternativeName;
+                        // V88：舊格式完整 GameRom 也可能帶著 UI 互換狀態。
+                        // 移植時先還原成固定語意，避免 Scan 後名稱再次顛倒。
+                        if (record.Rom.IsNameExchanged)
+                        {
+                            target.RomName = record.Rom.AlternativeName;
+                            target.AlternativeName = record.Rom.RomName;
+                        }
+                        else
+                        {
+                            target.RomName = record.Rom.RomName;
+                            target.AlternativeName = record.Rom.AlternativeName;
+                        }
                         target.MameName = record.Rom.MameName;
                         target.PublishYear = record.Rom.PublishYear;
                         target.Company = record.Rom.Company;
@@ -1580,7 +1694,8 @@ namespace QuickPlayCSharp.UI
                         target.IsFileMissing = false;
                         target.IsSoftlist = record.Rom.IsSoftlist;
                         target.SoftlistPlatform = record.Rom.SoftlistPlatform;
-                        target.IsNameExchanged = record.Rom.IsNameExchanged;
+                        // V88：移植完成後一律先回到固定語意，最後再依設定套用 UI 交換。
+                        target.IsNameExchanged = false;
                         target.SortWeight = record.Rom.SortWeight;
                         target.SortGameType = record.Rom.SortGameType;
                         target.SortLanguage = record.Rom.SortLanguage;
@@ -1715,6 +1830,9 @@ namespace QuickPlayCSharp.UI
                     string key = GetGeneralPlatformRomFileKey(rom);
 
                     // ① 先套平台基本 Database。
+                    // V89：不論記憶體目前是否曾經交換名稱，填入前一律以
+                    // 「原始遊戲名 / 譯名」的語意順序處理。
+                    NormalizeGameRomNameSemantics(rom);
                     if (databaseLookup.TryGetValue(key, out var basic))
                         ApplyPlatformBasicGameRecord(rom, basic);
 
@@ -1733,59 +1851,11 @@ namespace QuickPlayCSharp.UI
                     //   沒有 Platform Basic DB → 舊 cache 整筆基本資料 + 使用者狀態 + Delta
                     if (oldLookup.TryGetValue(key, out var old))
                     {
-                        if (!databaseLookup.ContainsKey(key))
-                        {
-                            string keepPath = rom.RomPath ?? string.Empty;
-                            string keepFileName = rom.RomFileName ?? string.Empty;
-
-                            rom.RomName = old.RomName;
-                            rom.AlternativeName = old.AlternativeName;
-                            rom.MameName = old.MameName;
-                            rom.PublishYear = old.PublishYear;
-                            rom.Company = old.Company;
-                            rom.GameType = old.GameType;
-                            rom.Language = old.Language;
-                            rom.Series = old.Series;
-                            rom.Comment = old.Comment;
-                            rom.MaxPlayers = old.MaxPlayers;
-                            rom.IsFavorite = old.IsFavorite;
-                            rom.IsExecutable = old.IsExecutable;
-                            rom.Is18Plus = old.Is18Plus;
-                            rom.IsCompleted = old.IsCompleted;
-                            rom.Parameters = old.Parameters;
-                            if (old.Emulator != null)
-                                rom.Emulator = old.Emulator;
-
-                            rom.IsGroupParent = old.IsGroupParent;
-                            rom.IsGroupChild = old.IsGroupChild;
-                            rom.GroupId = old.GroupId;
-                            rom.ParentGroupName = old.ParentGroupName;
-                            rom.IsGroupExpanded = old.IsGroupExpanded;
-                            rom.IsVisibleOnList = old.IsVisibleOnList;
-                            rom.DisplayMargin = old.DisplayMargin;
-                            rom.ForceShowChildIcon = old.ForceShowChildIcon;
-                            rom.IsFileMissing = false;
-                            rom.IsSoftlist = old.IsSoftlist;
-                            rom.SoftlistPlatform = old.SoftlistPlatform;
-                            rom.IsNameExchanged = old.IsNameExchanged;
-                            rom.SortWeight = old.SortWeight;
-                            rom.SortGameType = old.SortGameType;
-                            rom.SortLanguage = old.SortLanguage;
-                            rom.SortPublishYear = old.SortPublishYear;
-                            rom.SortCompany = old.SortCompany;
-
-                            // 路徑 / 實際檔名 / Platform 永遠使用本次 Scan 的值。
-                            rom.RomPath = keepPath;
-                            rom.RomFileName = keepFileName;
-                            rom.Platform = currentPlatform ?? string.Empty;
-                        }
-                        else
-                        {
-                            // 有 Platform Basic Database 時，基本資料由 DB 提供；
-                            // 舊 cache 只負責非 DB 的使用者 / UI 狀態，最後再由
-                            // ApplyMigratedRomChangesToGeneralPlatform() 套用 Delta。
-                            PreserveGeneralPlatformUserState(rom, old);
-                        }
+                        // V90：同一遊戲的舊 cache 代表使用者最後一次已保存的資料。
+                        // DB 先提供基礎資料，再由 old cache 完整 Overlay；最後由
+                        // rom_changes Delta 再套用更晚的使用者修改。
+                        // 名稱若曾 IsNameExchanged=true，Overlay 前先還原成原名／譯名語意。
+                        ApplyGeneralPlatformCachedRomData(rom, old, currentPlatform);
                     }
                     else
                     {
@@ -1821,8 +1891,18 @@ namespace QuickPlayCSharp.UI
                                 string keepFileName = rom.RomFileName ?? string.Empty;
                                 string keepPlatform = currentPlatform ?? string.Empty;
 
-                                rom.RomName = orphan.RomName;
-                                rom.AlternativeName = orphan.AlternativeName;
+                                // V88：孤兒 cache 也可能是目前 UI 已交換的記憶體物件。
+                                // 這裡一律還原為固定語意後再交給目前設定決定顯示方式。
+                                if (orphan.IsNameExchanged)
+                                {
+                                    rom.RomName = orphan.AlternativeName;
+                                    rom.AlternativeName = orphan.RomName;
+                                }
+                                else
+                                {
+                                    rom.RomName = orphan.RomName;
+                                    rom.AlternativeName = orphan.AlternativeName;
+                                }
                                 rom.MameName = orphan.MameName;
                                 rom.PublishYear = orphan.PublishYear;
                                 rom.Company = orphan.Company;
@@ -1848,7 +1928,8 @@ namespace QuickPlayCSharp.UI
                                 rom.IsFileMissing = false;
                                 rom.IsSoftlist = orphan.IsSoftlist;
                                 rom.SoftlistPlatform = orphan.SoftlistPlatform;
-                                rom.IsNameExchanged = orphan.IsNameExchanged;
+                                // V88：IsNameExchanged 是 UI 狀態，不從 orphan cache 移植。
+                                rom.IsNameExchanged = false;
                                 rom.SortWeight = orphan.SortWeight;
                                 rom.SortGameType = orphan.SortGameType;
                                 rom.SortLanguage = orphan.SortLanguage;
@@ -1907,6 +1988,51 @@ namespace QuickPlayCSharp.UI
                 // 以「平台 + 無副檔名檔名」移植過來。這樣資料夾搬家時 Company /
                 // Language / RomName 等使用者修改也不會因舊 RomPath 改變而遺失。
                 ApplyMigratedRomChangesToGeneralPlatform(currentPlatform ?? string.Empty, platformRoms);
+
+                // ============================================================
+                // ⭐ V88：一般平台 Scan 完成後，重新套用目前「遊戲名稱管理」設定。
+                //
+                // Platform Basic DB / rom_changes 現在一律以「原始遊戲名稱 / 譯名」
+                // 的固定語意保存；因此 Scan 後先確保 IsNameExchanged=false，
+                // 再只在目前設定要求時交換一次。
+                // 這可避免「先填譯名 → Scan ROM → 遊戲名稱與譯名顛倒」。
+                // ============================================================
+                string scanTargetNameLang =
+                    _cachedGameAISettings?.TargetLanguage ?? string.Empty;
+
+                bool scanShouldExchange =
+                    _cachedGameAISettings != null &&
+                    _cachedGameAISettings.RenameAction == "ChangeToLangName";
+
+                foreach (var scannedRom in platformRoms)
+                {
+                    // 先把任何舊 UI 交換狀態還原成固定語意。
+                    if (scannedRom.IsNameExchanged)
+                    {
+                        string temp = scannedRom.RomName ?? string.Empty;
+                        scannedRom.RomName = scannedRom.AlternativeName;
+                        scannedRom.AlternativeName = temp;
+                        scannedRom.IsNameExchanged = false;
+                    }
+
+                    bool hasLangDiff =
+                        !string.IsNullOrWhiteSpace(scannedRom.AlternativeName) &&
+                        (
+                            string.IsNullOrWhiteSpace(scannedRom.Language) ||
+                            !string.Equals(
+                                scannedRom.Language,
+                                scanTargetNameLang,
+                                StringComparison.OrdinalIgnoreCase)
+                        );
+
+                    if (scanShouldExchange && hasLangDiff)
+                    {
+                        string temp = scannedRom.RomName ?? string.Empty;
+                        scannedRom.RomName = scannedRom.AlternativeName;
+                        scannedRom.AlternativeName = temp;
+                        scannedRom.IsNameExchanged = true;
+                    }
+                }
 
                 // ============================================================
                 // ⭐ 孤兒 cache 已經成功移植到本次 Scan 的 GameRom 後，
@@ -4770,7 +4896,7 @@ namespace QuickPlayCSharp.UI
                     new Action(async () =>
                     {
                         var targetRom =
-                            filteredScope.FirstOrDefault(
+                            filteredScope!.FirstOrDefault(
                                 r => r.RomPath == targetRomPath);
 
                         if (targetRom != null)
@@ -8373,6 +8499,13 @@ namespace QuickPlayCSharp.UI
                 string romFileNameTemp =
                     Path.GetFileNameWithoutExtension(finalPath);
 
+                if (!string.IsNullOrWhiteSpace(finalPath))
+                {
+                    // 檔案路徑是 GameRom 的正式資料；編輯完成後先直接寫回 RAM。
+                    // 「資料鎖定」再將這個最終值完整寫入 rom_cache.json。
+                    pathEditingRom.RomPath = finalPath;
+                }
+
                 if (!string.IsNullOrWhiteSpace(romFileNameTemp))
                 {
                     pathEditingRom.RomFileName = romFileNameTemp;
@@ -10014,8 +10147,11 @@ namespace QuickPlayCSharp.UI
 
                 BuildGroupIndex();
 
-                // 完成編輯：只寫入本次變動的 rom_changes.json。
-                await SaveRomCacheToDiskAsync();
+                // 完成編輯：這裡才是正式 Commit 點。
+                // 檔案路徑已在 CellEditEnding 寫回 GameRom.RomPath，
+                // 因此資料鎖定時直接完整寫入 rom_cache.json，確保 F5 讀到最新路徑。
+                // 注意：這行位於 _isEditingMode = false 之後；「放棄修改」流程不會執行。
+                await SaveRomCacheToDiskAsync(fullSave: true);
 
 
                 // =====================================================
