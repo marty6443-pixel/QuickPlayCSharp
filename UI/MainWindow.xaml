@@ -544,8 +544,7 @@
                             <MenuItem Name="CardMenuLaunchWith"
                       Header="🎮 使用指定模擬器執行"/>
 
-                            <Separator Name="CardMenuSeparatorGroup"
-                       Visibility="Collapsed"/>
+                            <Separator Name="CardMenuSeparatorGroup"/>
 
                             <MenuItem Name="CardMenuToggleGroup"
                       Header="📂 展開群組"
@@ -577,6 +576,7 @@
                       Header="🔍 跨平台搜尋相似遊戲"
                                       Click="MenuSearchCrossPlatformSimilar_Click"/>
 
+                            <Separator/>
                             <MenuItem Name="CardMenuImagePreview"
                       Header="👁️ 圖檔預覽"
                                       Click="CardMenuPreviewImage_Click"/>

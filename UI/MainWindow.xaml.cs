@@ -506,6 +506,14 @@ namespace QuickPlayCSharp.UI
             public string EditorPath { get; set; } = string.Empty;
             public string PreviewPath { get; set; } = string.Empty;
             public string Arguments { get; set; } = string.Empty;
+
+            // 圖檔資料夾瀏覽器設定
+            public bool UseCustomBrowser { get; set; } = false;
+            public string BrowserPath { get; set; } = string.Empty;
+            public string BrowserArguments { get; set; } = string.Empty;
+
+            // 自訂瀏覽器勾選「用資料夾開啟」時，只傳資料夾路徑
+            public bool BrowserOpenFolder { get; set; } = false;
         }
 
         private readonly string _imageEditorConfigPath =
@@ -18434,241 +18442,281 @@ namespace QuickPlayCSharp.UI
                 }
             });
         }
+        // =========================================================
+        // ⭐ 統一的「開啟圖片資料夾」啟動器
+        //
+        // 檔案總管：
+        //   - 圖片存在：開啟資料夾並選取圖片
+        //   - 圖片不存在：只開啟資料夾
+        //
+        // 自訂瀏覽器：
+        //   - BrowserOpenFolder = true：傳資料夾路徑
+        //   - BrowserOpenFolder = false：預設傳圖片完整路徑
+        //
+        // {folder} → 圖片所在資料夾
+        // {file} / {image} → 圖片完整路徑
+        // =========================================================
+        private bool LaunchConfiguredImageFolder(
+            string imagePath,
+            string folderPath,
+            out string errorMessage)
+        {
+            errorMessage = string.Empty;
+
+            try
+            {
+                folderPath = Path.GetFullPath(folderPath ?? string.Empty);
+
+                if (string.IsNullOrWhiteSpace(folderPath) ||
+                    !Directory.Exists(folderPath))
+                {
+                    errorMessage = $"圖片資料夾不存在：\n\n{folderPath}";
+                    return false;
+                }
+
+                bool useCustom =
+                    _imageEditorConfig?.UseCustomBrowser == true;
+
+                if (!useCustom)
+                {
+                    // 檔案總管模式：有實體圖片就沿用原本「開啟並選取」行為。
+                    if (!string.IsNullOrWhiteSpace(imagePath) &&
+                        File.Exists(imagePath))
+                    {
+                        string fullPath = Path.GetFullPath(imagePath);
+
+                        int hr = SHParseDisplayName(
+                            fullPath,
+                            IntPtr.Zero,
+                            out IntPtr filePidl,
+                            0,
+                            out _);
+
+                        if (hr != 0 || filePidl == IntPtr.Zero)
+                        {
+                            errorMessage = "無法解析圖片檔案路徑。";
+                            return false;
+                        }
+
+                        try
+                        {
+                            Guid iidShellFolder =
+                                new Guid("000214E6-0000-0000-C000-000000000046");
+
+                            hr = SHBindToParent(
+                                filePidl,
+                                ref iidShellFolder,
+                                out IntPtr shellFolder,
+                                out IntPtr childPidl);
+
+                            if (hr != 0 ||
+                                shellFolder == IntPtr.Zero ||
+                                childPidl == IntPtr.Zero)
+                            {
+                                errorMessage = "無法取得圖片所在資料夾資訊。";
+                                return false;
+                            }
+
+                            try
+                            {
+                                hr = SHParseDisplayName(
+                                    folderPath,
+                                    IntPtr.Zero,
+                                    out IntPtr folderPidl,
+                                    0,
+                                    out _);
+
+                                if (hr != 0 || folderPidl == IntPtr.Zero)
+                                {
+                                    errorMessage = "無法解析圖片所在資料夾。";
+                                    return false;
+                                }
+
+                                try
+                                {
+                                    IntPtr[] items = { childPidl };
+
+                                    hr = SHOpenFolderAndSelectItems(
+                                        folderPidl,
+                                        1,
+                                        items,
+                                        0);
+
+                                    if (hr != 0)
+                                        throw new Win32Exception(hr);
+                                }
+                                finally
+                                {
+                                    Marshal.FreeCoTaskMem(folderPidl);
+                                }
+                            }
+                            finally
+                            {
+                                Marshal.Release(shellFolder);
+                            }
+                        }
+                        finally
+                        {
+                            Marshal.FreeCoTaskMem(filePidl);
+                        }
+
+                        return true;
+                    }
+
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = $"\"{folderPath}\"",
+                        UseShellExecute = true
+                    });
+
+                    return true;
+                }
+
+                string browserPath =
+                    _imageEditorConfig?.BrowserPath?.Trim()
+                    ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(browserPath))
+                {
+                    errorMessage = "尚未設定自訂檔案瀏覽器。";
+                    return false;
+                }
+
+                if (!File.Exists(browserPath))
+                {
+                    errorMessage =
+                        $"找不到設定的自訂檔案瀏覽器：\n\n{browserPath}";
+                    return false;
+                }
+
+                bool openFolder =
+                    _imageEditorConfig?.BrowserOpenFolder == true;
+
+                string targetPath =
+                    openFolder
+                        ? folderPath
+                        : (!string.IsNullOrWhiteSpace(imagePath)
+                            ? Path.GetFullPath(imagePath)
+                            : folderPath);
+
+                string arguments =
+                    _imageEditorConfig?.BrowserArguments?.Trim()
+                    ?? string.Empty;
+
+                string quotedFolder = $"\"{folderPath}\"";
+                string quotedFile = $"\"{targetPath}\"";
+
+                // {folder} 永遠代表圖片所在資料夾。
+                arguments = arguments.Replace(
+                    "{folder}",
+                    quotedFolder,
+                    StringComparison.OrdinalIgnoreCase);
+
+                // 用資料夾開啟時，{file}/{image} 也統一解析為資料夾，
+                // 確保勾選後自訂瀏覽器絕不收到圖片檔案路徑。
+                string imageArgument =
+                    openFolder
+                        ? quotedFolder
+                        : quotedFile;
+
+                arguments = arguments.Replace(
+                    "{file}",
+                    imageArgument,
+                    StringComparison.OrdinalIgnoreCase);
+
+                arguments = arguments.Replace(
+                    "{image}",
+                    imageArgument,
+                    StringComparison.OrdinalIgnoreCase);
+
+                // 沒有任何 placeholder 時，自動把目標路徑加到最後。
+                if (!arguments.Contains(
+                        quotedFolder,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !arguments.Contains(
+                        quotedFile,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrWhiteSpace(arguments))
+                        arguments += " ";
+
+                    arguments += imageArgument;
+                }
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = browserPath,
+                    Arguments = arguments,
+                    UseShellExecute = true
+                });
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+                return false;
+            }
+        }
+
         private void TraditionalImageMenuOpenFolder_Click(object sender, RoutedEventArgs e)
         {
-            // =========================================================
-            // 1. 取得目前真正選中的遊戲
-            // =========================================================
             if (_selectedGame == null)
             {
-                MessageBox.Show(
-                    "請先選擇一款遊戲。",
-                    "開啟圖片資料夾",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
+                MessageBox.Show("請先選擇一款遊戲。", "開啟圖片資料夾",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-
-            // =========================================================
-            // 2. 取得右鍵點擊的圖片種類
-            // =========================================================
             if (sender is not MenuItem menuItem ||
                 menuItem.Parent is not ContextMenu contextMenu ||
                 contextMenu.PlacementTarget is not System.Windows.Controls.Image image)
-            {
                 return;
-            }
 
-            string imageType =
-                image.Tag?.ToString()?.Trim()
-                ?? string.Empty;
-
+            string imageType = image.Tag?.ToString()?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(imageType))
                 return;
 
+            TryGetTraditionalImagePath(
+                _selectedGame,
+                imageType,
+                out string imagePath,
+                out string folderPath);
 
-            // =========================================================
-            // 3. 找實際圖片
-            // =========================================================
-            if (!TryGetTraditionalImagePath(
-                    _selectedGame,
-                    imageType,
-                    out string imagePath,
-                    out string folderPath))
+            if (string.IsNullOrWhiteSpace(folderPath) ||
+                !Directory.Exists(folderPath))
             {
-                // 找不到圖片，但資料夾存在
-                if (Directory.Exists(folderPath))
-                {
-                    try
-                    {
-                        Process.Start(
-                            new ProcessStartInfo
-                            {
-                                FileName = "explorer.exe",
-                                Arguments = $"\"{folderPath}\"",
-                                UseShellExecute = true
-                            });
-
-                        TxtStatus.Text =
-                            $"📂 已開啟【{imageType}】圖片資料夾，但找不到目前遊戲的圖片。";
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show(
-                            $"無法開啟圖片資料夾：\n\n{ex.Message}",
-                            "開啟圖片資料夾失敗",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error);
-                    }
-
-                    return;
-                }
-
                 MessageBox.Show(
                     $"找不到圖片資料夾：\n\n{folderPath}",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
-
                 return;
             }
 
-
-            // =========================================================
-            // 4. 開啟 Explorer 並選取目前圖片
-            // =========================================================
-            // =========================================================
-            // 開啟圖片資料夾，並直接選取指定圖片
-            // 【傳統模式】
-            // =========================================================
-            try
-            {
-                string fullPath = Path.GetFullPath(imagePath);
-
-                if (!File.Exists(fullPath))
-                {
-                    MessageBox.Show(
-                        "指定的圖片檔案不存在。\n\n" + fullPath,
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-
-                    return;
-                }
-
-                if (string.IsNullOrEmpty(folderPath))
-                {
-                    MessageBox.Show(
-                        "無法取得圖片所在資料夾。",
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-
-                    return;
-                }
-
-                // =====================================================
-                // 1. 取得圖片完整路徑的 PIDL
-                // =====================================================
-                int hr = SHParseDisplayName(
-                    fullPath,
-                    IntPtr.Zero,
-                    out IntPtr filePidl,
-                    0,
-                    out _);
-
-                if (hr != 0 || filePidl == IntPtr.Zero)
-                {
-                    MessageBox.Show(
-                        "無法解析圖片檔案路徑。\n\n" + fullPath,
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-
-                    return;
-                }
-
-                try
-                {
-                    // =================================================
-                    // 2. 從完整 PIDL 取得：
-                    //
-                    //    Parent Folder
-                    //    Child Item
-                    // =================================================
-                    Guid iidShellFolder =
-                        new Guid("000214E6-0000-0000-C000-000000000046");
-
-                    hr = SHBindToParent(
-                        filePidl,
-                        ref iidShellFolder,
-                        out IntPtr shellFolder,
-                        out IntPtr childPidl);
-
-                    if (hr != 0 ||
-                        shellFolder == IntPtr.Zero ||
-                        childPidl == IntPtr.Zero)
-                    {
-                        MessageBox.Show(
-                            "無法取得圖片所在資料夾資訊。",
-                            "開啟圖片資料夾",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning);
-
-                        return;
-                    }
-
-                    try
-                    {
-                        // =================================================
-                        // 3. 取得圖片所在資料夾的 PIDL
-                        // =================================================
-                        hr = SHParseDisplayName(
-                            folderPath,
-                            IntPtr.Zero,
-                            out IntPtr folderPidl,
-                            0,
-                            out _);
-
-                        if (hr != 0 || folderPidl == IntPtr.Zero)
-                        {
-                            MessageBox.Show(
-                                "無法解析圖片所在資料夾。\n\n" + folderPath,
-                                "開啟圖片資料夾",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-
-                            return;
-                        }
-
-                        try
-                        {
-                            // =================================================
-                            // 4. 直接開啟資料夾並選取圖片
-                            // =================================================
-                            IntPtr[] items =
-                            {
-                    childPidl
-                };
-
-                            hr = SHOpenFolderAndSelectItems(
-                                folderPidl,
-                                1,
-                                items,
-                                0);
-
-                            if (hr != 0)
-                            {
-                                throw new Win32Exception(hr);
-                            }
-                        }
-                        finally
-                        {
-                            Marshal.FreeCoTaskMem(folderPidl);
-                        }
-                    }
-                    finally
-                    {
-                        Marshal.Release(shellFolder);
-                    }
-                }
-                finally
-                {
-                    Marshal.FreeCoTaskMem(filePidl);
-                }
-                TxtStatus.Text =
-                    $"📂 已開啟【{imageType}】圖片資料夾，並選取【{Path.GetFileName(imagePath)}】。";
-            }
-            catch (Exception ex)
+            if (!LaunchConfiguredImageFolder(
+                    imagePath,
+                    folderPath,
+                    out string errorMessage))
             {
                 MessageBox.Show(
-                    $"無法開啟圖片資料夾：\n\n{ex.Message}",
+                    $"無法開啟圖片資料夾：\n\n{errorMessage}",
                     "開啟圖片資料夾失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+                return;
             }
+
+            string detail =
+                _imageEditorConfig?.UseCustomBrowser == true
+                    ? (_imageEditorConfig.BrowserOpenFolder
+                        ? "自訂檔案瀏覽器（資料夾）"
+                        : "自訂檔案瀏覽器")
+                    : "檔案總管";
+
+            TxtStatus.Text =
+                $"📂 已使用【{detail}】開啟【{imageType}】圖片資料夾。";
         }
         private bool TryGetTraditionalImagePath(GameRom selectedRom, string imageType, out string imagePath, out string folderPath)
         {
@@ -24138,7 +24186,11 @@ namespace QuickPlayCSharp.UI
             var win = new ImageEditorSettingsWindow(
                 _imageEditorConfig.EditorPath,
                 _imageEditorConfig.PreviewPath,
-                _imageEditorConfig.Arguments);
+                _imageEditorConfig.Arguments,
+                _imageEditorConfig.UseCustomBrowser,
+                _imageEditorConfig.BrowserPath,
+                _imageEditorConfig.BrowserArguments,
+                _imageEditorConfig.BrowserOpenFolder);
 
             win.Owner = this;
 
@@ -24152,6 +24204,18 @@ namespace QuickPlayCSharp.UI
 
                 _imageEditorConfig.Arguments =
                     win.Arguments;
+
+                _imageEditorConfig.UseCustomBrowser =
+                    win.UseCustomBrowser;
+
+                _imageEditorConfig.BrowserPath =
+                    win.BrowserPath;
+
+                _imageEditorConfig.BrowserArguments =
+                    win.BrowserArguments;
+
+                _imageEditorConfig.BrowserOpenFolder =
+                    win.BrowserOpenFolder;
 
                 SaveImageEditorConfig(
                     _imageEditorConfig);
@@ -24776,30 +24840,18 @@ namespace QuickPlayCSharp.UI
         }
         private void CardMenuOpenImageFolder_Click(object sender, RoutedEventArgs e)
         {
-            // =========================================================
-            // 1. 取得目前卡片模式選中的遊戲
-            // =========================================================
             if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
                 return;
 
-
-            // =========================================================
-            // 2. 取得目前平台
-            // =========================================================
             string currentPlatformName =
                 selectedRom.Platform ?? string.Empty;
 
             if (string.IsNullOrWhiteSpace(currentPlatformName))
                 return;
 
-
-            // =========================================================
-            // 3. 載入平台圖片設定
-            // =========================================================
             var platImageCfg =
                 LoadSinglePlatformConfig(currentPlatformName);
 
-            // SoftList 平台有時候需要去掉 -SL
             if (platImageCfg == null &&
                 currentPlatformName.EndsWith(
                     "-SL",
@@ -24822,14 +24874,9 @@ namespace QuickPlayCSharp.UI
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
-
                 return;
             }
 
-
-            // =========================================================
-            // 4. 取得目前卡片圖片種類
-            // =========================================================
             string selectedImageType = "Title";
 
             if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
@@ -24840,32 +24887,23 @@ namespace QuickPlayCSharp.UI
 
                 if (contentStr.Contains("("))
                 {
-                    int startIdx =
-                        contentStr.IndexOf('(') + 1;
-
-                    int endIdx =
-                        contentStr.IndexOf(')');
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
 
                     if (endIdx > startIdx)
                     {
                         selectedImageType =
                             contentStr.Substring(
                                 startIdx,
-                                endIdx - startIdx)
-                            .Trim();
+                                endIdx - startIdx).Trim();
                     }
                 }
                 else
                 {
-                    selectedImageType =
-                        contentStr.Trim();
+                    selectedImageType = contentStr.Trim();
                 }
             }
 
-
-            // =========================================================
-            // 5. 取得目前遊戲的圖片檔名
-            // =========================================================
             string romFileNameWithoutExt;
 
             bool isArcadePlatform =
@@ -24880,8 +24918,7 @@ namespace QuickPlayCSharp.UI
             if (isArcadePlatform &&
                 !string.IsNullOrEmpty(selectedRom.MameName))
             {
-                romFileNameWithoutExt =
-                    selectedRom.MameName;
+                romFileNameWithoutExt = selectedRom.MameName;
             }
             else
             {
@@ -24892,10 +24929,6 @@ namespace QuickPlayCSharp.UI
                             selectedRom.RomPath);
             }
 
-
-            // =========================================================
-            // 6. 找到目前圖片種類的設定
-            // =========================================================
             var targetPair =
                 platImageCfg.TypeDetails
                     .FirstOrDefault(t =>
@@ -24913,8 +24946,7 @@ namespace QuickPlayCSharp.UI
                             selectedImageType,
                             StringComparison.OrdinalIgnoreCase));
 
-            var targetDetail =
-                targetPair.Value;
+            var targetDetail = targetPair.Value;
 
             if (targetDetail == null)
             {
@@ -24923,14 +24955,9 @@ namespace QuickPlayCSharp.UI
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
-
                 return;
             }
 
-
-            // =========================================================
-            // 7. 取得圖片資料夾
-            // =========================================================
             string folderPath =
                 targetDetail.GetType()
                     .GetProperty("FolderPath")?
@@ -24945,28 +24972,17 @@ namespace QuickPlayCSharp.UI
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
-
                 return;
             }
 
-
-            // =========================================================
-            // 8. 找實際圖片
-            // =========================================================
             string imagePath = string.Empty;
 
             if (Directory.Exists(folderPath))
             {
-                string[] extensions =
+                foreach (string ext in new[]
                 {
-            ".png",
-            ".jpg",
-            ".jpeg",
-            ".bmp",
-            ".gif"
-        };
-
-                foreach (string ext in extensions)
+                    ".png", ".jpg", ".jpeg", ".bmp", ".gif"
+                })
                 {
                     string candidate =
                         Path.Combine(
@@ -24981,188 +24997,38 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-
-            // =========================================================
-            // 9. 找不到圖片
-            // =========================================================
-            if (string.IsNullOrWhiteSpace(imagePath))
+            if (!Directory.Exists(folderPath))
             {
-                // 如果圖片不存在，至少開啟圖片資料夾
-                if (Directory.Exists(folderPath))
-                {
-                    Process.Start(
-                        new ProcessStartInfo
-                        {
-                            FileName = "explorer.exe",
-                            Arguments = $"\"{folderPath}\"",
-                            UseShellExecute = true
-                        });
-
-                    TxtStatus.Text =
-                        $"📂 已開啟圖片資料夾【{selectedImageType}】，但找不到遊戲【{selectedRom.RomName}】的圖片。";
-                }
-                else
-                {
-                    MessageBox.Show(
-                        $"圖片資料夾不存在：\n\n{folderPath}",
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                }
-
+                MessageBox.Show(
+                    $"圖片資料夾不存在：\n\n{folderPath}",
+                    "開啟圖片資料夾",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
                 return;
             }
 
-
-            // =========================================================
-            // 開啟圖片資料夾，並直接選取指定圖片
-            // =========================================================
-            try
-            {
-                string fullPath = Path.GetFullPath(imagePath);
-
-                if (!File.Exists(fullPath))
-                {
-                    MessageBox.Show(
-                        "指定的圖片檔案不存在。\n\n" + fullPath,
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-
-                    return;
-                }
-
-                if (string.IsNullOrEmpty(folderPath))
-                {
-                    return;
-                }
-
-                // =====================================================
-                // 1. 取得「圖片完整路徑」的 PIDL
-                // =====================================================
-                int hr = SHParseDisplayName(
-                    fullPath,
-                    IntPtr.Zero,
-                    out IntPtr filePidl,
-                    0,
-                    out _);
-
-                if (hr != 0 || filePidl == IntPtr.Zero)
-                {
-                    MessageBox.Show(
-                        "無法解析圖片檔案路徑。",
-                        "開啟圖片資料夾",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-
-                    return;
-                }
-
-                try
-                {
-                    // =================================================
-                    // 2. 從完整 PIDL 分離出：
-                    //
-                    //    Parent PIDL = 圖片所在資料夾
-                    //    Child PIDL  = 圖片本身
-                    // =================================================
-
-                    Guid iidShellFolder =
-                        new Guid("000214E6-0000-0000-C000-000000000046");
-
-                    hr = SHBindToParent(
-                        filePidl,
-                        ref iidShellFolder,
-                        out IntPtr shellFolder,
-                        out IntPtr childPidl);
-
-                    if (hr != 0 ||
-                        shellFolder == IntPtr.Zero ||
-                        childPidl == IntPtr.Zero)
-                    {
-                        MessageBox.Show(
-                            "無法取得圖片所在資料夾資訊。",
-                            "開啟圖片資料夾",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning);
-
-                        return;
-                    }
-
-                    try
-                    {
-                        // =================================================
-                        // 3. 再取得真正的 Parent Folder PIDL
-                        // =================================================
-
-                        hr = SHParseDisplayName(
-                            folderPath,
-                            IntPtr.Zero,
-                            out IntPtr folderPidl,
-                            0,
-                            out _);
-
-                        if (hr != 0 || folderPidl == IntPtr.Zero)
-                        {
-                            MessageBox.Show(
-                                "無法解析圖片所在資料夾。",
-                                "開啟圖片資料夾",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Warning);
-
-                            return;
-                        }
-
-                        try
-                        {
-                            // =================================================
-                            // 4. 直接要求 Explorer：
-                            //    開啟 folderPath
-                            //    並選取 childPidl
-                            // =================================================
-
-                            IntPtr[] items =
-                            {
-                    childPidl
-                };
-
-                            hr = SHOpenFolderAndSelectItems(
-                                folderPidl,
-                                1,
-                                items,
-                                0);
-
-                            if (hr != 0)
-                            {
-                                throw new Win32Exception(hr);
-                            }
-                        }
-                        finally
-                        {
-                            Marshal.FreeCoTaskMem(folderPidl);
-                        }
-                    }
-                    finally
-                    {
-                        Marshal.Release(shellFolder);
-                    }
-                }
-                finally
-                {
-                    Marshal.FreeCoTaskMem(filePidl);
-                }
-                TxtStatus.Text =
-                    $"📂 已開啟【{selectedImageType}】圖片資料夾，並選取【{Path.GetFileName(imagePath)}】。";
-
-            }
-            catch (Exception ex)
+            if (!LaunchConfiguredImageFolder(
+                    imagePath,
+                    folderPath,
+                    out string errorMessage))
             {
                 MessageBox.Show(
-                    $"無法開啟圖片資料夾：\n\n{ex.Message}",
+                    $"無法開啟圖片資料夾：\n\n{errorMessage}",
                     "開啟圖片資料夾失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+                return;
             }
+
+            string detail =
+                _imageEditorConfig?.UseCustomBrowser == true
+                    ? (_imageEditorConfig.BrowserOpenFolder
+                        ? "自訂檔案瀏覽器（資料夾）"
+                        : "自訂檔案瀏覽器")
+                    : "檔案總管";
+
+            TxtStatus.Text =
+                $"📂 已使用【{detail}】開啟【{selectedImageType}】圖片資料夾。";
         }
         private void GameImageTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔相關程式設定"
         Width="650"
-        Height="280"
+        Height="350"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -14,61 +14,64 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+
         </Grid.RowDefinitions>
 
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="110"/>
+            <ColumnDefinition Width="140"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="80"/>
         </Grid.ColumnDefinitions>
 
 
-        <!-- 圖檔編輯程式 -->
-        <TextBlock Grid.Row="0"
-                   Grid.Column="0"
-                   Text="圖檔編輯程式："
-                   VerticalAlignment="Center"
-                   Margin="0,0,10,10"/>
-
-        <TextBox x:Name="TxtEditorPath"
-                 Grid.Row="0"
-                 Grid.Column="1"
-                 Height="28"
-                 VerticalContentAlignment="Center"
-                 Margin="0,0,8,10"/>
-
-        <Button x:Name="BtnBrowse"
-                Grid.Row="0"
-                Grid.Column="2"
-                Content="瀏覽"
-                Height="28"
-                Margin="0,0,0,10"
-                Click="BtnBrowse_Click"/>
-
-
         <!-- 圖檔預覽程式 -->
-        <TextBlock Grid.Row="1"
+        <TextBlock Grid.Row="0"
                    Grid.Column="0"
                    Text="圖檔預覽程式："
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
         <TextBox x:Name="TxtPreviewPath"
-                 Grid.Row="1"
+                 Grid.Row="0"
                  Grid.Column="1"
                  Height="28"
                  VerticalContentAlignment="Center"
                  Margin="0,0,8,10"/>
 
         <Button x:Name="BtnBrowsePreview"
-                Grid.Row="1"
+                Grid.Row="0"
                 Grid.Column="2"
                 Content="瀏覽"
                 Height="28"
                 Margin="0,0,0,10"
                 Click="BtnBrowsePreview_Click"/>
+
+
+        <!-- 圖檔編輯程式 -->
+        <TextBlock Grid.Row="1"
+                   Grid.Column="0"
+                   Text="圖檔編輯程式："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"/>
+
+        <TextBox x:Name="TxtEditorPath"
+                 Grid.Row="1"
+                 Grid.Column="1"
+                 Height="28"
+                 VerticalContentAlignment="Center"
+                 Margin="0,0,8,10"/>
+
+        <Button x:Name="BtnBrowse"
+                Grid.Row="1"
+                Grid.Column="2"
+                Content="瀏覽"
+                Height="28"
+                Margin="0,0,0,10"
+                Click="BtnBrowse_Click"/>
 
 
         <!-- 圖檔編輯程式參數 -->
@@ -87,8 +90,108 @@
                  Margin="0,0,0,10"/>
 
 
+        <!-- 圖檔檔案瀏覽器 -->
+        <TextBlock Grid.Row="3"
+                   Grid.Column="0"
+                   Text="圖檔檔案瀏覽器："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"/>
+
+        <StackPanel Grid.Row="3"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,10">
+
+            <!-- 使用 RadioButton，兩者只能選一個 -->
+            <RadioButton x:Name="RdoExplorer"
+                         Content="檔案總管"
+                         GroupName="BrowserMode"
+                         VerticalAlignment="Center"
+                         Margin="0,0,18,0"
+                         Checked="BrowserMode_Checked"/>
+
+            <RadioButton x:Name="RdoCustomBrowser"
+                         Content="自訂檔案瀏覽器"
+                         GroupName="BrowserMode"
+                         VerticalAlignment="Center"
+                         Margin="0,0,18,0"
+                         Checked="BrowserMode_Checked"/>
+            
+            <CheckBox x:Name="ChkBrowserOpenFolder"
+                  Content="用資料夾開啟" 
+                      VerticalAlignment="Center"/>
+
+            <!-- 用資料夾開啟 -->
+
+        </StackPanel>
+
+
+        <!-- 自訂檔案瀏覽器 -->
+        <Grid x:Name="CustomBrowserSettingsPanel"
+              Grid.Row="4"
+              Grid.Column="0"
+              Grid.ColumnSpan="3"
+              Margin="0,0,0,10">
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0"
+                       Text="自訂檔案瀏覽器："
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
+
+            <TextBox x:Name="TxtBrowserPath"
+                     Grid.Column="1"
+                     Height="28"
+                     VerticalContentAlignment="Center"
+                     Margin="0,0,8,0"/>
+
+            <Button x:Name="BtnBrowseBrowser"
+                    Grid.Column="2"
+                    Content="瀏覽"
+                    Height="28"
+                    Click="BtnBrowseBrowser_Click"/>
+
+        </Grid>
+
+
+        <!-- 自訂檔案瀏覽器參數 -->
+        <Grid x:Name="CustomBrowserArgumentsPanel"
+              Grid.Row="5"
+              Grid.Column="0"
+              Grid.ColumnSpan="3"
+              Margin="0,0,0,10">
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0"
+                       Text="自訂檔案瀏覽器參數："
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
+
+            <TextBox x:Name="TxtBrowserArguments"
+                     Grid.Column="1"
+                     Grid.ColumnSpan="2"
+                     Height="28"
+                     VerticalContentAlignment="Center"/>
+
+        </Grid>
+
+
+
+
+
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="4"
+        <StackPanel Grid.Row="7"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

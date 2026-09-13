@@ -11,18 +11,130 @@ namespace QuickPlayCSharp.UI
         public string PreviewPath { get; private set; } = string.Empty;
         public string Arguments { get; private set; } = string.Empty;
 
+        public bool UseCustomBrowser { get; private set; } = false;
+        public string BrowserPath { get; private set; } = string.Empty;
+        public string BrowserArguments { get; private set; } = string.Empty;
+        public bool BrowserOpenFolder { get; private set; } = false;
+
+
         public ImageEditorSettingsWindow(
             string editorPath = "",
             string previewPath = "",
-            string arguments = "")
+            string arguments = "",
+            bool useCustomBrowser = false,
+            string browserPath = "",
+            string browserArguments = "",
+            bool browserOpenFolder = false)
         {
             InitializeComponent();
 
             TxtEditorPath.Text = editorPath ?? string.Empty;
             TxtPreviewPath.Text = previewPath ?? string.Empty;
             TxtArguments.Text = arguments ?? string.Empty;
+
+            // RadioButton：檔案總管 / 自訂檔案瀏覽器
+            RdoExplorer.IsChecked = !useCustomBrowser;
+            RdoCustomBrowser.IsChecked = useCustomBrowser;
+
+            TxtBrowserPath.Text = browserPath ?? string.Empty;
+            TxtBrowserArguments.Text = browserArguments ?? string.Empty;
+
+            ChkBrowserOpenFolder.IsChecked = browserOpenFolder;
+
+            UpdateCustomBrowserVisibility();
         }
 
+
+        // ============================================================
+        // 檔案瀏覽器模式切換
+        // RadioButton 本身已經會自動維持二選一
+        // ============================================================
+        private void BrowserMode_Checked(object sender, RoutedEventArgs e)
+        {
+            UpdateCustomBrowserVisibility();
+        }
+
+
+        // ============================================================
+        // 顯示 / 隱藏自訂檔案瀏覽器設定
+        // ============================================================
+        private void UpdateCustomBrowserVisibility()
+        {
+            bool useCustom = RdoCustomBrowser?.IsChecked == true;
+
+            if (CustomBrowserSettingsPanel != null)
+            {
+                CustomBrowserSettingsPanel.Visibility =
+                    useCustom
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+            }
+
+            if (CustomBrowserArgumentsPanel != null)
+            {
+                CustomBrowserArgumentsPanel.Visibility =
+                    useCustom
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+            }
+            if (ChkBrowserOpenFolder != null)
+            {
+                ChkBrowserOpenFolder.Visibility =
+                    useCustom
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+            }
+
+        }
+
+
+        // ============================================================
+        // 瀏覽：自訂檔案瀏覽器
+        // ============================================================
+        private void BtnBrowseBrowser_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = "執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
+                Title = "請選擇自訂檔案瀏覽器"
+            };
+
+            string currentPath = TxtBrowserPath.Text?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrEmpty(currentPath))
+            {
+                try
+                {
+                    if (File.Exists(currentPath))
+                    {
+                        string? directory = Path.GetDirectoryName(currentPath);
+
+                        if (!string.IsNullOrEmpty(directory) &&
+                            Directory.Exists(directory))
+                        {
+                            dialog.InitialDirectory = directory;
+                        }
+                    }
+                    else if (Directory.Exists(currentPath))
+                    {
+                        dialog.InitialDirectory = currentPath;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            if (dialog.ShowDialog() == true)
+            {
+                TxtBrowserPath.Text = dialog.FileName;
+            }
+        }
+
+
+        // ============================================================
+        // 瀏覽：圖檔編輯程式
+        // ============================================================
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
@@ -31,10 +143,6 @@ namespace QuickPlayCSharp.UI
                 Title = "請選擇圖檔編輯程式"
             };
 
-            // =========================================================
-            // ⭐ 如果目前已經有設定程式路徑
-            //    瀏覽時直接進入該程式所在資料夾
-            // =========================================================
             string currentPath = TxtEditorPath.Text?.Trim() ?? string.Empty;
 
             if (!string.IsNullOrEmpty(currentPath))
@@ -58,7 +166,6 @@ namespace QuickPlayCSharp.UI
                 }
                 catch
                 {
-                    // 路徑無效時直接使用系統預設位置
                 }
             }
 
@@ -68,6 +175,10 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
+        // ============================================================
+        // 瀏覽：圖檔預覽程式
+        // ============================================================
         private void BtnBrowsePreview_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
@@ -85,8 +196,12 @@ namespace QuickPlayCSharp.UI
                     if (File.Exists(currentPath))
                     {
                         string? directory = Path.GetDirectoryName(currentPath);
-                        if (!string.IsNullOrEmpty(directory) && Directory.Exists(directory))
+
+                        if (!string.IsNullOrEmpty(directory) &&
+                            Directory.Exists(directory))
+                        {
                             dialog.InitialDirectory = directory;
+                        }
                     }
                     else if (Directory.Exists(currentPath))
                     {
@@ -95,20 +210,76 @@ namespace QuickPlayCSharp.UI
                 }
                 catch
                 {
-                    // 路徑無效時直接使用系統預設位置
                 }
             }
 
             if (dialog.ShowDialog() == true)
+            {
                 TxtPreviewPath.Text = dialog.FileName;
+            }
         }
 
+
+        // ============================================================
+        // 儲存設定
+        // ============================================================
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
-            string editorPath = TxtEditorPath.Text?.Trim() ?? string.Empty;
-            string previewPath = TxtPreviewPath.Text?.Trim() ?? string.Empty;
-            string arguments = TxtArguments.Text?.Trim() ?? string.Empty;
+            string editorPath =
+                TxtEditorPath.Text?.Trim() ?? string.Empty;
 
+            string previewPath =
+                TxtPreviewPath.Text?.Trim() ?? string.Empty;
+
+            string arguments =
+                TxtArguments.Text?.Trim() ?? string.Empty;
+
+            // RadioButton 判斷目前是否使用自訂瀏覽器
+            bool useCustomBrowser =
+                RdoCustomBrowser.IsChecked == true;
+
+            string browserPath =
+                TxtBrowserPath.Text?.Trim() ?? string.Empty;
+
+            string browserArguments =
+                TxtBrowserArguments.Text?.Trim() ?? string.Empty;
+
+            bool browserOpenFolder =
+                ChkBrowserOpenFolder.IsChecked == true;
+
+
+            // ========================================================
+            // 自訂檔案瀏覽器必須指定程式
+            // ========================================================
+            if (useCustomBrowser &&
+                string.IsNullOrWhiteSpace(browserPath))
+            {
+                MessageBox.Show(
+                    "已選擇「自訂檔案瀏覽器」，請指定瀏覽器程式。",
+                    "設定錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            if (useCustomBrowser &&
+                !File.Exists(browserPath))
+            {
+                MessageBox.Show(
+                    "指定的自訂檔案瀏覽器不存在，請重新選擇。",
+                    "設定錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+
+            // ========================================================
+            // 圖檔編輯程式
+            // ========================================================
             if (!string.IsNullOrEmpty(editorPath) &&
                 !File.Exists(editorPath))
             {
@@ -121,6 +292,10 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+
+            // ========================================================
+            // 圖檔預覽程式
+            // ========================================================
             if (!string.IsNullOrEmpty(previewPath) &&
                 !File.Exists(previewPath))
             {
@@ -133,13 +308,26 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+
+            // ========================================================
+            // 回傳設定
+            // ========================================================
             EditorPath = editorPath;
             PreviewPath = previewPath;
             Arguments = arguments;
 
+            UseCustomBrowser = useCustomBrowser;
+            BrowserPath = browserPath;
+            BrowserArguments = browserArguments;
+            BrowserOpenFolder = browserOpenFolder;
+
             DialogResult = true;
         }
 
+
+        // ============================================================
+        // 取消
+        // ============================================================
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
