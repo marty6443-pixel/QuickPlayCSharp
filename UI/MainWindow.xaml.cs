@@ -22533,7 +22533,7 @@ namespace QuickPlayCSharp.UI
             return _allScannedRoms;
         }
         // =========================================================
-        // ⭐ 卡片模式圖片高品質縮小
+        // ⭐ 卡片模式圖片高品質縮小 + 亮度補償
         //
         // 卡片 Image 是由 XAML DataTemplate 動態產生，不能只在建立
         // BitmapImage 時處理；真正顯示尺寸縮小時仍可能產生摩爾紋。
@@ -22671,6 +22671,7 @@ namespace QuickPlayCSharp.UI
         /// 與單純 BitmapScalingMode 不同，這裡會把來源像素依照
         /// 來源→輸出像素的覆蓋面積加權平均後，產生一張新的 BitmapSource。
         /// 對掃描線、點陣、細密規則紋理可有效降低縮小時的混疊／摩爾紋。
+        /// 同時使用 Linear-light 平均 + 輕微曝光補償，避免縮小後中間調偏暗。
         /// </summary>
         private static System.Windows.Media.Imaging.BitmapSource? CreateAreaDownsampledBitmapSource(
             System.Windows.Media.Imaging.BitmapSource source,
@@ -22696,6 +22697,9 @@ namespace QuickPlayCSharp.UI
             byte[] srcPixels = new byte[srcStride * srcHeight];
             bgraSource.CopyPixels(srcPixels, srcStride, 0);
 
+            // ⭐ 自動亮度補償只分析一次來源圖片，避免在每個輸出像素重複掃描整張圖。
+            double exposure = CalculateAutoExposure(bgraSource);
+
             int dstStride = targetWidth * 4;
             byte[] dstPixels = new byte[dstStride * targetHeight];
 
@@ -22716,9 +22720,13 @@ namespace QuickPlayCSharp.UI
                     int sxStart = Math.Max(0, (int)Math.Floor(srcX0));
                     int sxEnd = Math.Min(srcWidth - 1, (int)Math.Ceiling(srcX1) - 1);
 
-                    double blue = 0;
-                    double green = 0;
-                    double red = 0;
+                    // ⭐ 亮度改善：改用 Linear-light Area Average。
+                    // 直接平均 sRGB 8-bit 值會讓縮小後的中間調偏暗；
+                    // 先轉到線性光域再做面積平均，可以在保留細節的同時
+                    // 避免這種「縮小後變灰、變暗」的現象。
+                    double blueLinear = 0;
+                    double greenLinear = 0;
+                    double redLinear = 0;
                     double alpha = 0;
                     double totalWeight = 0;
 
@@ -22739,9 +22747,9 @@ namespace QuickPlayCSharp.UI
                             double weight = xOverlap * yOverlap;
                             int index = rowOffset + (sx * 4);
 
-                            blue += srcPixels[index] * weight;
-                            green += srcPixels[index + 1] * weight;
-                            red += srcPixels[index + 2] * weight;
+                            blueLinear += SrgbToLinear(srcPixels[index]) * weight;
+                            greenLinear += SrgbToLinear(srcPixels[index + 1]) * weight;
+                            redLinear += SrgbToLinear(srcPixels[index + 2]) * weight;
                             alpha += srcPixels[index + 3] * weight;
                             totalWeight += weight;
                         }
@@ -22750,10 +22758,15 @@ namespace QuickPlayCSharp.UI
                     if (totalWeight <= 0)
                         totalWeight = 1;
 
+                    // ⭐ 依來源圖片自動決定的曝光補償；正常圖片為 1.0，偏暗圖片才會提高。
+                    double blueAvg = Math.Min(1.0, (blueLinear / totalWeight) * exposure);
+                    double greenAvg = Math.Min(1.0, (greenLinear / totalWeight) * exposure);
+                    double redAvg = Math.Min(1.0, (redLinear / totalWeight) * exposure);
+
                     int dstIndex = dy * dstStride + (dx * 4);
-                    dstPixels[dstIndex] = ClampByte(blue / totalWeight);
-                    dstPixels[dstIndex + 1] = ClampByte(green / totalWeight);
-                    dstPixels[dstIndex + 2] = ClampByte(red / totalWeight);
+                    dstPixels[dstIndex] = LinearToSrgbByte(blueAvg);
+                    dstPixels[dstIndex + 1] = LinearToSrgbByte(greenAvg);
+                    dstPixels[dstIndex + 2] = LinearToSrgbByte(redAvg);
                     dstPixels[dstIndex + 3] = ClampByte(alpha / totalWeight);
                 }
             }
@@ -22770,6 +22783,115 @@ namespace QuickPlayCSharp.UI
 
             result.Freeze();
             return result;
+        }
+
+        // ⭐ 自動亮度補償。
+        // 以來源圖片的 Linear-light 平均亮度判斷是否真的需要提亮。
+        // 排除接近純黑的邊框／背景，避免黑色留白把整張圖片判定得過暗。
+        // 補償只在偏暗時啟用，範圍限制為 1.00～1.10。
+        private static double CalculateAutoExposure(System.Windows.Media.Imaging.BitmapSource source)
+        {
+            if (source == null || source.PixelWidth <= 0 || source.PixelHeight <= 0)
+                return 1.0;
+
+            try
+            {
+                var bgraSource = source.Format == System.Windows.Media.PixelFormats.Bgra32
+                    ? source
+                    : new System.Windows.Media.Imaging.FormatConvertedBitmap(
+                        source,
+                        System.Windows.Media.PixelFormats.Bgra32,
+                        null,
+                        0);
+
+                if (!bgraSource.IsFrozen)
+                    bgraSource.Freeze();
+
+                int width = bgraSource.PixelWidth;
+                int height = bgraSource.PixelHeight;
+                int stride = width * 4;
+                byte[] pixels = new byte[stride * height];
+                bgraSource.CopyPixels(pixels, stride, 0);
+
+                // 大圖只取樣部分像素即可；這裡約每 8 個像素取 1 個，
+                // 足以判斷整體亮度，同時避免每張圖增加太多 CPU 負擔。
+                int step = Math.Max(1, Math.Max(width, height) / 256);
+                double luminanceSum = 0.0;
+                double weightSum = 0.0;
+
+                for (int y = 0; y < height; y += step)
+                {
+                    int row = y * stride;
+                    for (int x = 0; x < width; x += step)
+                    {
+                        int index = row + x * 4;
+                        double alpha = pixels[index + 3] / 255.0;
+                        if (alpha <= 0.05)
+                            continue;
+
+                        double b = SrgbToLinear(pixels[index]);
+                        double g = SrgbToLinear(pixels[index + 1]);
+                        double r = SrgbToLinear(pixels[index + 2]);
+                        double luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+                        // 忽略接近純黑的背景／邊框，避免常見的黑邊影響判斷。
+                        if (luminance < 0.015)
+                            continue;
+
+                        luminanceSum += luminance * alpha;
+                        weightSum += alpha;
+                    }
+                }
+
+                if (weightSum <= 0.0)
+                    return 1.0;
+
+                double averageLuminance = luminanceSum / weightSum;
+
+                // 0.38 以下開始補償；越暗補得越多。
+                // 0.28 左右約為 1.05～1.06，極暗圖片最多 1.10。
+                const double threshold = 0.38;
+                const double response = 0.55;
+                double exposure = 1.0 + Math.Max(0.0, threshold - averageLuminance) * response;
+
+                return Math.Clamp(exposure, 1.0, 1.10);
+            }
+            catch
+            {
+                // 自動分析失敗時不補償，確保不影響正常圖片顯示。
+                return 1.0;
+            }
+        }
+
+        // ⭐ sRGB ↔ Linear-light 轉換。
+        // 用查表方式避免 Area Downsampling 每個像素重複呼叫 Math.Pow。
+        private static readonly double[] SrgbToLinearTable = CreateSrgbToLinearTable();
+
+        private static double[] CreateSrgbToLinearTable()
+        {
+            var table = new double[256];
+            for (int i = 0; i < table.Length; i++)
+            {
+                double s = i / 255.0;
+                table[i] = s <= 0.04045
+                    ? s / 12.92
+                    : Math.Pow((s + 0.055) / 1.055, 2.4);
+            }
+            return table;
+        }
+
+        private static double SrgbToLinear(byte value)
+        {
+            return SrgbToLinearTable[value];
+        }
+
+        private static byte LinearToSrgbByte(double linear)
+        {
+            linear = Math.Clamp(linear, 0.0, 1.0);
+            double s = linear <= 0.0031308
+                ? linear * 12.92
+                : 1.055 * Math.Pow(linear, 1.0 / 2.4) - 0.055;
+            return ClampByte(s * 255.0);
         }
 
         private static byte ClampByte(double value)
