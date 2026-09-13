@@ -82,6 +82,11 @@ namespace QuickPlayCSharp.UI
 
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
 
+        // ⭐ 編輯工作階段專用多選快照。
+        // 只有「資料編輯 → 資料鎖定 / 放棄編輯」會使用。
+        // F5、重啟、一般操作都不會維持多選。
+        private readonly List<GameRom> _editSelectionSnapshot = new List<GameRom>();
+
         // 批次修改完成後，禁止「目前 Cell 白框」的延遲回呼再次
         // ScrollIntoView 目前選取遊戲。否則 ScrollBar 會被強制拉回
         // 選取遊戲所在位置，看起來像 ScrollBar 卡住。
@@ -9929,6 +9934,8 @@ namespace QuickPlayCSharp.UI
                 _focusedRomPath =
                     (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
+                // ⭐ 只在進入資料編輯時保存目前多選。
+                CaptureEditSelectionSnapshot();
 
                 // 新的編輯工作階段開始時，上一個已正式鎖定的工作階段
                 // 不應留下任何實體檔案復原記錄。
@@ -10206,6 +10213,9 @@ namespace QuickPlayCSharp.UI
                     {
                         RestoreSelection(selectionBeforeLock);
 
+                        // ⭐ 資料鎖定完成後恢復進入編輯前的多選。
+                        RestoreEditSelectionSnapshot();
+
                         // 再確保 DataGrid 將目標列帶進可視區域。
                         if (RomDataGrid.SelectedItem is GameRom restoredRom)
                         {
@@ -10277,6 +10287,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                 }
+
+                // 編輯工作階段已正式鎖定，清除本次多選快照。
+                _editSelectionSnapshot.Clear();
 
                 // 實體檔名已在 CommitPhysicalFileRenamesForEditSession()
                 // 全部成功後刪除交易記錄。
@@ -10607,7 +10620,7 @@ namespace QuickPlayCSharp.UI
                 _editBackupRoms.Clear();
                 _romsBackupJson = string.Empty;
 
-                _ = ExecuteActualRefresh();
+                await ExecuteActualRefresh();
 
                 // ============================================================
                 // ⭐ 還原放棄修改前的焦點
@@ -10630,6 +10643,7 @@ namespace QuickPlayCSharp.UI
                     if (restoredSelection != null)
                     {
                         RomDataGrid.SelectedItem = restoredSelection;
+                        RestoreEditSelectionSnapshot();
                         RomDataGrid.ScrollIntoView(restoredSelection);
                         // 回到原本選中的遊戲，並讓 DataGrid 保持鍵盤焦點。
                         Keyboard.Focus(RomDataGrid);
@@ -10637,6 +10651,8 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
+                    RestoreEditSelectionSnapshot();
+
                     // 原本沒有選遊戲 → 恢復到目前所選的平台。
                     Keyboard.Focus(PlatformTreeView);
 
@@ -10646,6 +10662,8 @@ namespace QuickPlayCSharp.UI
                         selectedPlatformNode.BringIntoView();
                     }
                 }
+
+                _editSelectionSnapshot.Clear();
 
                 if (string.IsNullOrWhiteSpace(physicalRollbackError))
                 {
@@ -25103,6 +25121,50 @@ namespace QuickPlayCSharp.UI
         //      絕對不再把畫面拉回選取遊戲。
         //   4. 使用者之後點遊戲列或用方向鍵，才重新取得自動定位權。
         // ================================================================
+        // ================================================================
+        // ⭐ 編輯工作階段專用多選保存
+        // 只有進入編輯時捕捉，資料鎖定 / 放棄編輯後恢復。
+        // 不介入一般搜尋、排序、Refresh、F5 或重啟。
+        // ================================================================
+        private void CaptureEditSelectionSnapshot()
+        {
+            _editSelectionSnapshot.Clear();
+
+            if (RomDataGrid == null)
+                return;
+
+            foreach (var item in RomDataGrid.SelectedItems.OfType<GameRom>())
+            {
+                if (!_editSelectionSnapshot.Contains(item))
+                    _editSelectionSnapshot.Add(item);
+            }
+        }
+
+        private void RestoreEditSelectionSnapshot()
+        {
+            if (RomDataGrid == null || _editSelectionSnapshot.Count == 0)
+                return;
+
+            var validItems = _editSelectionSnapshot
+                .Where(r => r != null && RomDataGrid.Items.Contains(r))
+                .ToList();
+
+            if (validItems.Count == 0)
+                return;
+
+            try
+            {
+                RomDataGrid.SelectedItems.Clear();
+                foreach (var rom in validItems)
+                    RomDataGrid.SelectedItems.Add(rom);
+                _selectedGame = validItems[0];
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[EditSelection] Restore failed: {ex.Message}");
+            }
+        }
+
         private void RestoreSelectedGameViewAfterOperation()
         {
             if (RomDataGrid == null ||
@@ -25852,6 +25914,8 @@ namespace QuickPlayCSharp.UI
                 ++_dataGridAutoRestoreGeneration;
             }
 
+            // ⭐ 使用者「單點一個遊戲」才正式解除多選保護。
+            // Ctrl / Shift 仍屬於多選操作，不得清除快照。
             // ------------------------------------------------------------
             // 1. 只有 Alt + 左鍵才處理
             // ------------------------------------------------------------
