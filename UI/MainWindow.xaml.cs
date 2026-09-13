@@ -12624,6 +12624,14 @@ namespace QuickPlayCSharp.UI
 
             if (sender is ContextMenu menu)
             {
+                // ⭐「放棄編輯」下方的分隔線使用既有 MenuSeparatorGroup。
+                // ContextMenu 是重複使用的，同一個 Separator 可能在上一次開啟時
+                // 被設成 Collapsed；因此每次開啟右鍵選單都先強制恢復 Visible。
+                // 這樣不論一般模式、編輯模式、Child 或 Group Parent，
+                // 「放棄編輯」下方都一定保有分隔線。
+                if (MenuSeparatorGroup != null)
+                    MenuSeparatorGroup.Visibility = Visibility.Visible;
+
                 var itemCreateGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuCreateGroup") as MenuItem;
                 var itemUngroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuUngroup") as MenuItem;
                 var itemToggleGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleGroup") as MenuItem;
@@ -12756,14 +12764,22 @@ namespace QuickPlayCSharp.UI
 
                 if (itemSeparatorEdit != null)
                 {
-                    itemSeparatorEdit.Visibility = Visibility.Visible;
+                    // 編輯模式中「資料鎖定」本身就是編輯區的第一個項目，
+                    // 上方不需要再保留一條多餘分隔線。
+                    // 一般模式則保留「執行區 → 資料編輯」的分隔線。
+                    itemSeparatorEdit.Visibility =
+                        _isEditingMode
+                            ? Visibility.Collapsed
+                            : Visibility.Visible;
                 }
 
                 if (_isEditingMode)
                 {
                     if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
                     if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
-                    if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Collapsed;
+                    // ⭐ 編輯模式下，「放棄編輯」下方也必須保留分隔線。
+                    // MenuSeparatorGroup 現在同時就是「編輯區 → 下方功能區」的分隔線。
+                    if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Visible;
                 }
                 else
                 {
