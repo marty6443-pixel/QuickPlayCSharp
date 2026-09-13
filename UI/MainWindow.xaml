@@ -279,14 +279,14 @@
                                               Header="18+"
                                               Click="MenuBatchEdit18Plus_Click"/>
 
-                                        <MenuItem Name="MenuBatchEditCompleted"
-                                              Header="已通關"
-                                              Click="MenuBatchEditCompleted_Click"/>
-
                                         <MenuItem Name="MenuBatchEditEmulator"
                                               Header="執行模擬器"
                                               Click="MenuBatchEditEmulator_Click"/>
-
+                                        
+                                        <MenuItem Name="MenuBatchEditCompleted"
+                                              Header="已通關"
+                                              Click="MenuBatchEditCompleted_Click"/>
+                                        
                                     </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuSearchCrossPlatformSimilar" Header="🔍 跨平台搜尋相似遊戲" Click="MenuSearchCrossPlatformSimilar_Click"/>

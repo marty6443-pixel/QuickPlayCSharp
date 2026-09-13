@@ -12699,7 +12699,9 @@ namespace QuickPlayCSharp.UI
                     if (_isEditingMode && selectedItems.Count > 1)
                     {
                         itemBatchEdit.Visibility = Visibility.Visible;
-                        itemBatchEditSeparator.Visibility = Visibility.Visible;
+
+                        // 傳統模式多選時，「資料編輯」上方的分隔線是多餘的，隱藏它。
+                        itemBatchEditSeparator.Visibility = Visibility.Collapsed;
 
                         itemBatchEdit.Header =
                             $"🛠️ 批次修改 ({selectedItems.Count} 款)";
@@ -12803,7 +12805,7 @@ namespace QuickPlayCSharp.UI
                     // 上方不需要再保留一條多餘分隔線。
                     // 一般模式則保留「執行區 → 資料編輯」的分隔線。
                     itemSeparatorEdit.Visibility =
-                        _isEditingMode
+                        _isEditingMode || (!_isModernCardView && selectedItems.Count > 1)
                             ? Visibility.Collapsed
                             : Visibility.Visible;
                 }
