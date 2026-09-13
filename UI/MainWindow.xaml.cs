@@ -10003,9 +10003,6 @@ namespace QuickPlayCSharp.UI
                 // 可能換到很後面；如果等 Refresh 完才 Capture，
                 // SelectedItem 有機會已經被清掉或跑到別的位置。
                 // =====================================================
-                SelectionState selectionBeforeLock =
-                    CaptureCurrentSelection();
-
                 RomDataGrid.CommitEdit(
                     DataGridEditingUnit.Cell,
                     true);
@@ -10195,39 +10192,42 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
 
                 // =====================================================
-                // ⭐ 鎖定後自動追蹤原本選中的遊戲
+                // ⭐ 鎖定後恢復「編輯開始前」的實際 GameRom 物件
                 //
-                // RefreshListKeepSearchMode() 使用 80ms debounce，
-                // 而且鎖定時又可能重新排序 / 建立群組。
+                // 這裡不能再使用 SelectionState / RomPath / MameName
+                // 去重新搜尋目標。
                 //
-                // 因此不能在 RefreshListKeepSearchMode() 後立刻
-                // ScrollIntoView；要等實際 Refresh 完成後，再用
-                // 鎖定前保存的 SelectionState 找回原本的 ROM。
+                // 原因：資料鎖定前可能已修改遊戲名稱、譯名、檔名或路徑，
+                // 而且鎖定時還會重新排序。用舊的 RomPath / MameName
+                // 再 FindTargetRom()，在名稱重複或資料已變更時可能找到
+                // 另一筆遊戲，造成「鎖定後跳到別的遊戲」。
+                //
+                // 進入編輯模式時 _editSelectionSnapshot 已經保存了
+                // 使用者當時真正選中的 GameRom 物件參考。
+                // 因此鎖定後只恢復這些「同一個物件」，不重新猜測。
                 // =====================================================
-                if (!string.IsNullOrEmpty(selectionBeforeLock.RomPath) ||
-                    !string.IsNullOrEmpty(selectionBeforeLock.MameName))
+                if (_editSelectionSnapshot.Count > 0)
                 {
                     await Task.Delay(160);
 
                     if (RomDataGrid != null)
                     {
-                        RestoreSelection(selectionBeforeLock);
-
-                        // ⭐ 資料鎖定完成後恢復進入編輯前的多選。
                         RestoreEditSelectionSnapshot();
 
-                        // 再確保 DataGrid 將目標列帶進可視區域。
-                        if (RomDataGrid.SelectedItem is GameRom restoredRom)
+                        // 再確保 DataGrid 將原本的第一個選取遊戲帶進可視區域。
+                        GameRom? restoredRom = _editSelectionSnapshot
+                            .FirstOrDefault(r =>
+                                r != null && RomDataGrid.Items.Contains(r));
+
+                        if (restoredRom != null)
                         {
+                            RomDataGrid.SelectedItem = restoredRom;
+                            _selectedGame = restoredRom;
                             RomDataGrid.ScrollIntoView(restoredRom);
 
                             // ⭐ 資料鎖定後，不只恢復「選取」，也要恢復「鍵盤焦點」。
-                            // 只呼叫 RomDataGrid.Focus() 在部分 WPF 情況下仍可能讓
-                            // Button 保留實際鍵盤焦點，因此這裡直接找到目前選取的
-                            // DataGridRow，將焦點交給 Row。
-                            //
-                            // 這樣按下「資料鎖定」後，不需要再用滑鼠點遊戲，
-                            // 直接按 A~Z / 0~9 就能讓 RomDataGrid_KeyDown 收到事件。
+                            // 直接把焦點交給目前選取的 DataGridRow，避免鎖定按鈕
+                            // 繼續持有鍵盤焦點。
                             _ = Dispatcher.BeginInvoke(
                                 new Action(() =>
                                 {
@@ -10265,7 +10265,7 @@ namespace QuickPlayCSharp.UI
                         }
                         else
                         {
-                            // 沒有成功取得 GameRom 時，至少把焦點還給 DataGrid。
+                            // 沒有成功取得原本選取的 GameRom 時，至少把焦點還給 DataGrid。
                             _ = Dispatcher.BeginInvoke(
                                 new Action(() =>
                                 {
