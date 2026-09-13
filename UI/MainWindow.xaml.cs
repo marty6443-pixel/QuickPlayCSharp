@@ -12713,6 +12713,52 @@ namespace QuickPlayCSharp.UI
                 var itemLaunch = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuDirectLaunch") as MenuItem;
                 var itemLaunchWith = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuLaunchWith") as MenuItem;
 
+                // =========================================================
+                // ✏️ 傳統模式：資料編輯 / 資料鎖定 / 放棄編輯
+                //
+                // 直接沿用上方既有的 BtnToggleEdit_Click /
+                // BtnCancelEdit_Click，不建立新的編輯功能。
+                //
+                // 唯一差別是把原本工具列按鈕的功能同步提供到
+                // DataGrid 右鍵選單。
+                // =========================================================
+                var itemEditData =
+                    menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuEditData");
+
+                var itemCancelEdit =
+                    menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuCancelEdit");
+
+                var itemSeparatorEdit =
+                    menu.Items
+                        .OfType<Separator>()
+                        .FirstOrDefault(i => i.Name == "MenuSeparatorEdit");
+
+                if (itemEditData != null)
+                {
+                    itemEditData.Visibility = Visibility.Visible;
+                    itemEditData.Header =
+                        _isEditingMode
+                            ? "🔒 資料鎖定"
+                            : "✏️ 資料編輯";
+                }
+
+                if (itemCancelEdit != null)
+                {
+                    itemCancelEdit.Visibility =
+                        _isEditingMode
+                            ? Visibility.Visible
+                            : Visibility.Collapsed;
+                }
+
+                if (itemSeparatorEdit != null)
+                {
+                    itemSeparatorEdit.Visibility = Visibility.Visible;
+                }
+
                 if (_isEditingMode)
                 {
                     if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
@@ -12721,7 +12767,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    if (selectedItems.Count > 1 || selectedRom.IsGroupChild)
+                    if (selectedItems.Count > 1)
                     {
                         if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
                         if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;

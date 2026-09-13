@@ -234,6 +234,17 @@
                                 <ContextMenu Opened="RomContextMenu_Opened">
                                     <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
                                     <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行"></MenuItem>
+
+                                    <!-- ⭐ 傳統模式：資料編輯 / 資料鎖定 / 放棄編輯 -->
+                                    <Separator x:Name="MenuSeparatorEdit" Visibility="Visible"/>
+                                    <MenuItem Name="MenuEditData"
+                                              Header="✏️ 資料編輯"
+                                              Click="BtnToggleEdit_Click"/>
+                                    <MenuItem Name="MenuCancelEdit"
+                                              Header="↩️ 放棄編輯"
+                                              Click="BtnCancelEdit_Click"
+                                              Visibility="Collapsed"/>
+
                                     <Separator x:Name="MenuSeparatorGroup" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
