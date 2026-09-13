@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
+// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -504,6 +504,7 @@ namespace QuickPlayCSharp.UI
         public class ImageEditorConfig
         {
             public string EditorPath { get; set; } = string.Empty;
+            public string PreviewPath { get; set; } = string.Empty;
             public string Arguments { get; set; } = string.Empty;
         }
 
@@ -17049,6 +17050,13 @@ namespace QuickPlayCSharp.UI
                             // =========================================================
                             var imageContextMenu = new ContextMenu();
 
+                            var previewImageItem = new MenuItem
+                            {
+                                Header = "👁️ 圖檔預覽"
+                            };
+
+                            previewImageItem.Click += TraditionalImageMenuPreview_Click;
+
                             var editImageItem = new MenuItem
                             {
                                 Header = "🖼️ 圖檔編輯"
@@ -17065,6 +17073,7 @@ namespace QuickPlayCSharp.UI
                             openImageFolderItem.Click += TraditionalImageMenuOpenFolder_Click;
 
 
+                            imageContextMenu.Items.Add(previewImageItem);
                             imageContextMenu.Items.Add(editImageItem);
                             imageContextMenu.Items.Add(openImageFolderItem);
 
@@ -18100,6 +18109,117 @@ namespace QuickPlayCSharp.UI
                 _isUpdatingRightPanelPreview = false;
             }
         }
+        private void TraditionalImageMenuPreview_Click(object sender, RoutedEventArgs e)
+        {
+            // =========================================================
+            // 1. 取得目前真正選中的遊戲
+            // =========================================================
+            if (_selectedGame == null)
+            {
+                MessageBox.Show(
+                    "請先選擇一款遊戲。",
+                    "圖檔預覽",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            // =========================================================
+            // 2. 取得右鍵點擊的圖片種類
+            // =========================================================
+            if (sender is not MenuItem menuItem ||
+                menuItem.Parent is not ContextMenu contextMenu ||
+                contextMenu.PlacementTarget is not System.Windows.Controls.Image image)
+            {
+                return;
+            }
+
+            string imageType =
+                image.Tag?.ToString()?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(imageType))
+                return;
+
+            // =========================================================
+            // 3. 找實際圖片
+            // =========================================================
+            if (!TryGetTraditionalImagePath(
+                    _selectedGame,
+                    imageType,
+                    out string imagePath,
+                    out string folderPath))
+            {
+                MessageBox.Show(
+                    $"目前遊戲【{_selectedGame.RomName}】的圖片種類【{imageType}】沒有找到實體圖片檔。\n\n" +
+                    $"預期位置：\n{folderPath}",
+                    "圖檔預覽",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            LaunchConfiguredImagePreview(imagePath, _selectedGame.RomName, imageType);
+        }
+
+        private void LaunchConfiguredImagePreview(
+            string imagePath,
+            string gameName,
+            string imageType)
+        {
+            string previewPath =
+                _imageEditorConfig?.PreviewPath?.Trim()
+                ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(previewPath))
+            {
+                MessageBox.Show(
+                    "尚未設定圖檔預覽程式。\n\n" +
+                    "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
+                    "圖檔預覽",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            if (!File.Exists(previewPath))
+            {
+                MessageBox.Show(
+                    $"找不到設定的圖檔預覽程式：\n\n{previewPath}\n\n" +
+                    "請重新設定圖檔預覽程式。",
+                    "圖檔預覽",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            try
+            {
+                Process.Start(
+                    new ProcessStartInfo
+                    {
+                        FileName = previewPath,
+                        Arguments = $"\"{imagePath}\"",
+                        UseShellExecute = true
+                    });
+
+                TxtStatus.Text =
+                    $"👁️ 已使用圖檔預覽程式開啟【{gameName}】的【{imageType}】圖片。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法啟動圖檔預覽程式：\n\n{ex.Message}",
+                    "圖檔預覽失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void TraditionalImageMenuEdit_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
@@ -18172,7 +18292,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show(
                     "尚未設定圖檔編輯程式。\n\n" +
-                    "請先至「系統與管理 → 圖檔編輯程式設定」進行設定。",
+                    "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
                     "圖檔編輯",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -24007,7 +24127,7 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"儲存圖檔編輯程式設定失敗：{ex.Message}",
+                    $"儲存圖檔相關程式設定失敗：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -24017,6 +24137,7 @@ namespace QuickPlayCSharp.UI
         {
             var win = new ImageEditorSettingsWindow(
                 _imageEditorConfig.EditorPath,
+                _imageEditorConfig.PreviewPath,
                 _imageEditorConfig.Arguments);
 
             win.Owner = this;
@@ -24026,6 +24147,9 @@ namespace QuickPlayCSharp.UI
                 _imageEditorConfig.EditorPath =
                     win.EditorPath;
 
+                _imageEditorConfig.PreviewPath =
+                    win.PreviewPath;
+
                 _imageEditorConfig.Arguments =
                     win.Arguments;
 
@@ -24033,9 +24157,64 @@ namespace QuickPlayCSharp.UI
                     _imageEditorConfig);
 
                 TxtStatus.Text =
-                    "✅ 圖檔編輯程式設定已成功儲存！";
+                    "✅ 圖檔相關程式設定已成功儲存！";
             }
         }
+        private void CardMenuPreviewImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+            string selectedImageType = "Title";
+
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr =
+                    selectedComboItem.Content?.ToString()
+                    ?? string.Empty;
+
+                if (contentStr.Contains("("))
+                {
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
+
+                    if (endIdx > startIdx)
+                    {
+                        selectedImageType =
+                            contentStr.Substring(
+                                startIdx,
+                                endIdx - startIdx)
+                            .Trim();
+                    }
+                }
+                else
+                {
+                    selectedImageType = contentStr.Trim();
+                }
+            }
+
+            if (!TryGetTraditionalImagePath(
+                    selectedRom,
+                    selectedImageType,
+                    out string imagePath,
+                    out string folderPath))
+            {
+                MessageBox.Show(
+                    $"目前遊戲【{selectedRom.RomName}】的圖片種類【{selectedImageType}】沒有找到實體圖片檔。\n\n" +
+                    $"預期位置：\n{folderPath}",
+                    "圖檔預覽",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return;
+            }
+
+            LaunchConfiguredImagePreview(
+                imagePath,
+                selectedRom.RomName,
+                selectedImageType);
+        }
+
         private async void CardMenuEditImage_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
@@ -24266,7 +24445,7 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show(
                     "尚未設定圖檔編輯程式。\n\n" +
-                    "請先至「系統與管理 → 圖檔編輯程式設定」進行設定。",
+                    "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
                     "圖檔編輯",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

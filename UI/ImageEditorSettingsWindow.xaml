@@ -1,9 +1,9 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.ImageEditorSettingsWindow"
+<Window x:Class="QuickPlayCSharp.UI.ImageEditorSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="設定圖檔檔編輯程式"
+        Title="圖檔相關程式設定"
         Width="650"
-        Height="220"
+        Height="280"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -47,15 +48,38 @@
                 Click="BtnBrowse_Click"/>
 
 
-        <!-- 參數 -->
+        <!-- 圖檔預覽程式 -->
         <TextBlock Grid.Row="1"
                    Grid.Column="0"
-                   Text="參數："
+                   Text="圖檔預覽程式："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"/>
+
+        <TextBox x:Name="TxtPreviewPath"
+                 Grid.Row="1"
+                 Grid.Column="1"
+                 Height="28"
+                 VerticalContentAlignment="Center"
+                 Margin="0,0,8,10"/>
+
+        <Button x:Name="BtnBrowsePreview"
+                Grid.Row="1"
+                Grid.Column="2"
+                Content="瀏覽"
+                Height="28"
+                Margin="0,0,0,10"
+                Click="BtnBrowsePreview_Click"/>
+
+
+        <!-- 圖檔編輯程式參數 -->
+        <TextBlock Grid.Row="2"
+                   Grid.Column="0"
+                   Text="圖檔編輯程式參數："
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
         <TextBox x:Name="TxtArguments"
-                 Grid.Row="1"
+                 Grid.Row="2"
                  Grid.Column="1"
                  Grid.ColumnSpan="2"
                  Height="28"
@@ -64,7 +88,7 @@
 
 
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="3"
+        <StackPanel Grid.Row="4"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
