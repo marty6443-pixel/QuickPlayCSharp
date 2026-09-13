@@ -10008,9 +10008,16 @@ namespace QuickPlayCSharp.UI
             else
             {
                 // =====================================================
-                // 退出編輯模式
+                // 退出編輯模式：先保存「按下資料鎖定這一刻」的選取狀態
                 // =====================================================
                 //
+                // 這裡一定要放在任何 CommitEdit / Refresh / 排序之前。
+                // 使用者在編輯過程中可以重新選擇遊戲，因此不能再使用
+                // 「進入資料編輯時」的舊 Snapshot。
+                // 單選就保存 1 筆，多選就完整保存當下所有 SelectedItems。
+                //
+                CaptureEditSelectionSnapshot();
+
                 // 🔎 在任何排序 / 群組重建 / Refresh 之前，先記住目前
                 // 使用者真正選中的 ROM。
                 //
@@ -10207,102 +10214,15 @@ namespace QuickPlayCSharp.UI
                 RefreshListKeepSearchMode();
 
                 // =====================================================
-                // ⭐ 鎖定後恢復「編輯開始前」的實際 GameRom 物件
-                //
-                // 這裡不能再使用 SelectionState / RomPath / MameName
-                // 去重新搜尋目標。
-                //
-                // 原因：資料鎖定前可能已修改遊戲名稱、譯名、檔名或路徑，
-                // 而且鎖定時還會重新排序。用舊的 RomPath / MameName
-                // 再 FindTargetRom()，在名稱重複或資料已變更時可能找到
-                // 另一筆遊戲，造成「鎖定後跳到別的遊戲」。
-                //
-                // 進入編輯模式時 _editSelectionSnapshot 已經保存了
-                // 使用者當時真正選中的 GameRom 物件參考。
-                // 因此鎖定後只恢復這些「同一個物件」，不重新猜測。
                 // =====================================================
-                if (_editSelectionSnapshot.Count > 0)
-                {
-                    await Task.Delay(160);
-
-                    if (RomDataGrid != null)
-                    {
-                        RestoreEditSelectionSnapshot();
-
-                        // ⭐ 不要再設定 SelectedItem。
-                        //    SelectedItem = restoredRom 會把原本的多選縮成單選。
-                        //    RestoreEditSelectionSnapshot() 已經完整恢復單選 / 多選。
-                        GameRom? restoredRom = _editSelectionSnapshot
-                            .FirstOrDefault(r =>
-                                r != null && RomDataGrid.Items.Contains(r));
-
-                        if (restoredRom != null)
-                        {
-                            _selectedGame = restoredRom;
-                            RomDataGrid.ScrollIntoView(restoredRom);
-
-                            // ⭐ 資料鎖定後，不只恢復「選取」，也要恢復「鍵盤焦點」。
-                            // 直接把焦點交給目前選取的 DataGridRow，避免鎖定按鈕
-                            // 繼續持有鍵盤焦點。
-                            _ = Dispatcher.BeginInvoke(
-                                new Action(() =>
-                                {
-                                    try
-                                    {
-                                        RomDataGrid.UpdateLayout();
-
-                                        var row =
-                                            RomDataGrid.ItemContainerGenerator
-                                                .ContainerFromItem(restoredRom)
-                                                as DataGridRow;
-
-                                        if (row != null)
-                                        {
-                                            row.Focus();
-                                            Keyboard.Focus(row);
-                                        }
-                                        else
-                                        {
-                                            RomDataGrid.Focus();
-                                            Keyboard.Focus(RomDataGrid);
-                                        }
-
-                                        FocusManager.SetFocusedElement(
-                                            this,
-                                            row ?? (IInputElement)RomDataGrid);
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        Debug.WriteLine(
-                                            $"[DataLock] Restore keyboard focus failed: {ex.Message}");
-                                    }
-                                }),
-                                DispatcherPriority.Input);
-                        }
-                        else
-                        {
-                            // 沒有成功取得原本選取的 GameRom 時，至少把焦點還給 DataGrid。
-                            _ = Dispatcher.BeginInvoke(
-                                new Action(() =>
-                                {
-                                    try
-                                    {
-                                        RomDataGrid.Focus();
-                                        Keyboard.Focus(RomDataGrid);
-                                        FocusManager.SetFocusedElement(
-                                            this,
-                                            RomDataGrid);
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        Debug.WriteLine(
-                                            $"[DataLock] Restore DataGrid focus failed: {ex.Message}");
-                                    }
-                                }),
-                                DispatcherPriority.Input);
-                        }
-                    }
-                }
+                // ⭐ 資料鎖定後：恢復「按下資料鎖定當下」的選取狀態
+                //
+                // _editSelectionSnapshot 是在本方法一開始、任何 CommitEdit /
+                // Refresh 前重新 Capture 的，因此這裡代表的是「按下資料鎖定」
+                // 那一刻的單選 / 多選，而不是進入編輯模式時的舊選取。
+                // 第一筆當下選中的遊戲作為 ScrollIntoView 的定位錨點。
+                // =====================================================
+                await RestoreEditSelectionAndLocateAsync("資料鎖定");
 
                 // 編輯工作階段已正式鎖定，清除本次多選快照。
                 _editSelectionSnapshot.Clear();
@@ -10533,11 +10453,19 @@ namespace QuickPlayCSharp.UI
             if (boxResult != MessageBoxResult.Yes)
                 return;
 
+            // ============================================================
+            // ⭐ 放棄修改：先保存「按下放棄修改這一刻」的選取狀態
+            // ============================================================
+            // 編輯過程中使用者可能已重新選擇遊戲，因此不能使用
+            // 進入編輯模式時的舊 Snapshot。
+            // 必須在任何 Rollback / Refresh / Selection 清理之前 Capture。
+            CaptureEditSelectionSnapshot();
+
             PlatformTreeView.IsEnabled = false;
             TxtStatus.Text =
                 "🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。";
 
-            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+            if (_editSelectionSnapshot.FirstOrDefault() is GameRom selectedRom)
                 _focusedRomPath = selectedRom.RomPath;
 
             try
@@ -10639,46 +10567,15 @@ namespace QuickPlayCSharp.UI
                 await ExecuteActualRefresh();
 
                 // ============================================================
-                // ⭐ 還原放棄修改前的焦點
+                // ⭐ 放棄修改後：同樣以「進入編輯模式當時的選取」做定位
                 //
-                // 有選遊戲：
-                //   回到原本那一筆遊戲，並讓 DataGrid 聚焦。
-                //
-                // 沒有選遊戲：
-                //   不把焦點留在「編輯模式」按鈕，
-                //   改回目前所選的平台 TreeView。
+                // 單選：定位到當時那一款遊戲。
+                // 多選：完整恢復所有當時選中的遊戲，並以第一筆作為
+                // ScrollIntoView 定位錨點。
+                // 不再依賴 _focusedRomPath，因此不會因多選而只定位到
+                // 當時的 SelectedItem。
                 // ============================================================
-                if (!string.IsNullOrWhiteSpace(_focusedRomPath))
-                {
-                    var restoredSelection = _allScannedRoms.FirstOrDefault(
-                        r => string.Equals(
-                            r.RomPath,
-                            _focusedRomPath,
-                            StringComparison.OrdinalIgnoreCase));
-
-                    if (restoredSelection != null)
-                    {
-                        // ⭐ 不要先設定 SelectedItem，否則多選會先被清掉。
-                        //    直接由 Snapshot 一次恢復原本的單選 / 多選。
-                        RestoreEditSelectionSnapshot();
-                        RomDataGrid.ScrollIntoView(restoredSelection);
-                        // 回到原本選中的遊戲，並讓 DataGrid 保持鍵盤焦點。
-                        Keyboard.Focus(RomDataGrid);
-                    }
-                }
-                else
-                {
-                    RestoreEditSelectionSnapshot();
-
-                    // 原本沒有選遊戲 → 恢復到目前所選的平台。
-                    Keyboard.Focus(PlatformTreeView);
-
-                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedPlatformNode)
-                    {
-                        selectedPlatformNode.Focus();
-                        selectedPlatformNode.BringIntoView();
-                    }
-                }
+                await RestoreEditSelectionAndLocateAsync("放棄修改");
 
                 _editSelectionSnapshot.Clear();
 
@@ -25181,6 +25078,89 @@ namespace QuickPlayCSharp.UI
         // 只有進入編輯時捕捉，資料鎖定 / 放棄編輯後恢復。
         // 不介入一般搜尋、排序、Refresh、F5 或重啟。
         // ================================================================
+        private async Task RestoreEditSelectionAndLocateAsync(string operationName)
+        {
+            if (RomDataGrid == null)
+                return;
+
+            // Refresh / 排序完成後再恢復，避免 WPF 尚未建立新的 RowContainer。
+            await Task.Delay(160);
+
+            try
+            {
+                if (_editSelectionSnapshot.Count == 0)
+                {
+                    RestoreEditSelectionSnapshot();
+
+                    Keyboard.Focus(PlatformTreeView);
+                    if (PlatformTreeView.SelectedItem is TreeViewItem selectedPlatformNode)
+                    {
+                        selectedPlatformNode.Focus();
+                        selectedPlatformNode.BringIntoView();
+                    }
+                    return;
+                }
+
+                // 先完整恢復當時的單選 / 多選。
+                // 絕對不要使用 SelectedItem，否則多選會被壓成單選。
+                RestoreEditSelectionSnapshot();
+
+                // 第一筆當時選中的遊戲就是定位錨點。
+                // 這裡使用同一個 GameRom 物件，不重新用 RomPath / MameName 猜測。
+                GameRom? anchorRom = _editSelectionSnapshot
+                    .FirstOrDefault(r =>
+                        r != null && RomDataGrid.Items.Contains(r));
+
+                if (anchorRom == null)
+                    return;
+
+                _selectedGame = anchorRom;
+
+                // 確保 DataGrid 已完成 Refresh / 排序後再定位。
+                RomDataGrid.UpdateLayout();
+                RomDataGrid.ScrollIntoView(anchorRom);
+
+                // 再排一個 Background 回呼，確保虛擬化 Row 已經建立。
+                _ = Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            RomDataGrid.UpdateLayout();
+                            RomDataGrid.ScrollIntoView(anchorRom);
+
+                            var row = RomDataGrid.ItemContainerGenerator
+                                .ContainerFromItem(anchorRom) as DataGridRow;
+
+                            if (row != null)
+                            {
+                                row.BringIntoView();
+                                row.Focus();
+                                Keyboard.Focus(row);
+                                FocusManager.SetFocusedElement(this, row);
+                            }
+                            else
+                            {
+                                RomDataGrid.Focus();
+                                Keyboard.Focus(RomDataGrid);
+                                FocusManager.SetFocusedElement(this, RomDataGrid);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(
+                                $"[EditSelection][{operationName}] Locate failed: {ex.Message}");
+                        }
+                    }),
+                    DispatcherPriority.Background);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[EditSelection][{operationName}] Restore failed: {ex.Message}");
+            }
+        }
+
         private void CaptureEditSelectionSnapshot()
         {
             _editSelectionSnapshot.Clear();
@@ -25245,7 +25225,7 @@ namespace QuickPlayCSharp.UI
         // 這裡直接使用批次操作開始前保存的 GameRom 物件清單，
         // 逐筆恢復 SelectedItems。
         // ================================================================
-        private void RestoreBatchSelectionAfterOperation(IEnumerable<GameRom> selection)
+        private async Task RestoreBatchSelectionAfterOperation(IEnumerable<GameRom> selection)
         {
             if (RomDataGrid == null ||
                 _isModernCardView ||
@@ -25265,10 +25245,10 @@ namespace QuickPlayCSharp.UI
 
             long generation = ++_dataGridAutoRestoreGeneration;
 
-            Dispatcher.BeginInvoke(
-                new Action(() =>
-                {
-                    try
+            try
+            {
+                await Dispatcher.InvokeAsync(
+                    new Action(() =>
                     {
                         if (generation != _dataGridAutoRestoreGeneration ||
                             RomDataGrid == null ||
@@ -25290,29 +25270,29 @@ namespace QuickPlayCSharp.UI
                         if (validItems.Count == 0)
                             return;
 
-                        // ⭐ 關鍵：只能操作 SelectedItems，不能在後面再寫
-                        // SelectedItem = xxx，否則 WPF 又會把多選變成單選。
+                        // ⭐ 絕對不能設定 SelectedItem。
+                        // 單選 = snapshot 只有 1 筆；多選 = 逐筆加入 SelectedItems。
+                        // 這樣才能精確維持「按下批次修改當下」的單選 / 多選狀態。
                         RomDataGrid.SelectedItems.Clear();
 
                         foreach (var rom in validItems)
                             RomDataGrid.SelectedItems.Add(rom);
 
-                        // 保留「目前遊戲」概念，但不破壞多選。
                         _selectedGame = validItems[0];
 
                         RomDataGrid.UpdateLayout();
                         RomDataGrid.ScrollIntoView(validItems[0]);
 
                         _suppressDataGridAutoScrollAfterBatch = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        _suppressDataGridAutoScrollAfterBatch = true;
-                        Debug.WriteLine(
-                            $"[BatchSelection] Restore failed: {ex.Message}");
-                    }
-                }),
-                DispatcherPriority.Background);
+                    }),
+                    DispatcherPriority.Background);
+            }
+            catch (Exception ex)
+            {
+                _suppressDataGridAutoScrollAfterBatch = true;
+                Debug.WriteLine(
+                    $"[BatchSelection] Restore failed: {ex.Message}");
+            }
         }
 
         private void RestoreSelectedGameViewAfterOperation()
@@ -25494,7 +25474,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的類型修改為「{selectedValue}」。";
@@ -25577,7 +25557,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的語言修改為「{selectedValue}」。";
@@ -25794,7 +25774,7 @@ namespace QuickPlayCSharp.UI
                 // ⭐ 最後再清一次編輯 / Mouse Capture，確保批次修改完成後
                 // ScrollBar 可以立即正常拖曳，不必先選另一個遊戲。
                 ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
                 TxtStatus.Text =
                     $"✅ 已將【{targets.Count}】款遊戲的公司修改為「{company}」。";
@@ -25849,7 +25829,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的 18+ 設定修改完成。";
@@ -25891,7 +25871,7 @@ namespace QuickPlayCSharp.UI
                 await SaveRomCacheToDiskAsync();
 
                 ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
                 TxtStatus.Text =
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的「已通關」設定修改完成。";
@@ -26006,7 +25986,7 @@ namespace QuickPlayCSharp.UI
             await SaveRomCacheToDiskAsync();
 
             ReleaseDataGridAfterBatchEdit();
-                RestoreBatchSelectionAfterOperation(selectedRoms);
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
 
             TxtStatus.Text =
                 $"✅ 已將【{selectedRoms.Count}】款【{platformName}】遊戲的執行模擬器修改為「{selectedEmulator.EmulatorName}」。";
