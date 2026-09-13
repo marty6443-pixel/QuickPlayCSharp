@@ -616,6 +616,12 @@ namespace QuickPlayCSharp.UI
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
+            // ⭐ 卡片模式：Image 由 DataTemplate 動態產生，使用 Loaded 事件確保
+            //    虛擬化後新建立的圖片也套用高品質縮小。
+            RomCardListBox?.AddHandler(
+                FrameworkElement.LoadedEvent,
+                new RoutedEventHandler(CardImageLoadedForHighQualityScaling),
+                true);
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
             this.PreviewKeyUp += MainWindow_PreviewKeyUp;
@@ -698,6 +704,12 @@ namespace QuickPlayCSharp.UI
             this.Loaded += MainWindow_EditNavigationLoaded;
             RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
+            // ⭐ 卡片模式：Image 由 DataTemplate 動態產生，使用 Loaded 事件確保
+            //    虛擬化後新建立的圖片也套用高品質縮小。
+            RomCardListBox?.AddHandler(
+                FrameworkElement.LoadedEvent,
+                new RoutedEventHandler(CardImageLoadedForHighQualityScaling),
+                true);
             // ⭕ F5 建立的新 MainWindow 也必須註冊 PreviewKeyDown，
             // 否則新視窗雖然有 KeyDown，F1～F12 的總攔截器卻不會執行。
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -12700,7 +12712,8 @@ namespace QuickPlayCSharp.UI
                 {
                     // 編輯模式中「資料鎖定」本身就是編輯區的第一個項目，
                     // 上方不需要再保留一條多餘分隔線。
-                    // 一般模式則保留「執行區 → 資料編輯」的分隔線。
+                    // 傳統模式多選時，「資料編輯」上方的分隔線也是多餘的。
+                    // 一般模式單選則保留「執行區 → 資料編輯」的分隔線。
                     itemSeparatorEdit.Visibility =
                         _isEditingMode || (!_isModernCardView && selectedItems.Count > 1)
                             ? Visibility.Collapsed
@@ -16951,10 +16964,21 @@ namespace QuickPlayCSharp.UI
                                 Stretch = System.Windows.Media.Stretch.Uniform,
                                 Margin = new Thickness(5),
 
+                                // ⭐ 右側傳統模式同樣使用高品質縮放；對密集掃描線圖片，
+                                // Loaded 後再依實際顯示尺寸做一次 2x 預縮小，降低摩爾紋。
+                                // （原始檔案完全不修改。）
                                 // ⭐ 記住這張圖片所代表的圖片種類
                                 // 例如：Title / Screenshot / Marquee ...
                                 Tag = imgType
                             };
+
+                            // ⭐ 傳統模式圖片預覽：使用高品質縮小取樣。
+                            //    老遊戲圖片常帶有密集掃描線／點陣紋理，縮小時
+                            //    若使用預設取樣，容易產生摩爾紋或混疊。Fant
+                            //    專門用於圖片縮小，可改善這類細密圖案的顯示品質。
+                            System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                                imgBox,
+                                System.Windows.Media.BitmapScalingMode.Fant);
 
 
                             // =========================================================
@@ -16993,6 +17017,10 @@ namespace QuickPlayCSharp.UI
                             imageContextMenu.Items.Add(openImageFolderItem);
 
                             imgBox.ContextMenu = imageContextMenu;
+
+                            // 傳統模式圖片不是由 ListBox DataTemplate 產生，因此要
+                            // 自己掛 Loaded，讓實際尺寸確定後再做 Anti-Moiré 預縮小。
+                            imgBox.Loaded += CardImageLoadedForHighQualityScaling;
 
                             Dispatcher.Invoke(() =>
                             {
@@ -22485,6 +22513,7 @@ namespace QuickPlayCSharp.UI
             await Dispatcher.InvokeAsync(() =>
             {
                 RomCardListBox?.Items.Refresh();
+                ApplyCardHighQualityImageScaling();
             });
         }
         private List<GameRom> GetCurrentFilteredGames()
@@ -22503,6 +22532,328 @@ namespace QuickPlayCSharp.UI
 
             return _allScannedRoms;
         }
+        // =========================================================
+        // ⭐ 卡片模式圖片高品質縮小
+        //
+        // 卡片 Image 是由 XAML DataTemplate 動態產生，不能只在建立
+        // BitmapImage 時處理；真正顯示尺寸縮小時仍可能產生摩爾紋。
+        // 這裡直接對實際顯示圖片套用 Fant，讓原圖保持不變。
+        // Loaded 事件會涵蓋虛擬化後新產生的卡片。
+        // =========================================================
+        private void CardImageLoadedForHighQualityScaling(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource is System.Windows.Controls.Image image)
+            {
+                System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                    image,
+                    System.Windows.Media.BitmapScalingMode.Fant);
+
+                // ⭐ Loaded 發生時，DataTemplate 的 Image 有可能尚未完成
+                // Measure / Arrange，ActualWidth / ActualHeight 仍是 0。
+                // 因此不能只在 Loaded 當下做一次 Anti-Moiré。
+                // 先立即嘗試，再排到 Loaded / Render 後再試一次。
+                PrepareImageForAntiMoirDisplay(image);
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (image.IsLoaded)
+                        {
+                            System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                                image,
+                                System.Windows.Media.BitmapScalingMode.Fant);
+                            PrepareImageForAntiMoirDisplay(image);
+                        }
+                    }),
+                    DispatcherPriority.Loaded);
+            }
+        }
+
+        private static readonly DependencyProperty AntiMoirPreparedProperty =
+            DependencyProperty.RegisterAttached(
+                "AntiMoirPrepared",
+                typeof(bool),
+                typeof(MainWindow),
+                new PropertyMetadata(false));
+
+        private static bool GetAntiMoirPrepared(DependencyObject obj) =>
+            (bool)obj.GetValue(AntiMoirPreparedProperty);
+
+        private static void SetAntiMoirPrepared(DependencyObject obj, bool value) =>
+            obj.SetValue(AntiMoirPreparedProperty, value);
+
+        private static void PrepareImageForAntiMoirDisplay(System.Windows.Controls.Image image)
+        {
+            if (image == null || GetAntiMoirPrepared(image))
+                return;
+
+            if (image.Source is not System.Windows.Media.Imaging.BitmapSource source)
+                return;
+
+            double displayWidth = image.ActualWidth;
+            double displayHeight = image.ActualHeight;
+
+            if (displayWidth <= 1 || displayHeight <= 1)
+                return;
+
+            // ActualWidth / ActualHeight 是 DIP；換算成真正的螢幕像素，
+            // 避免 Windows 125% / 150% 縮放時預縮尺寸算錯。
+            double dpiScaleX = 1.0;
+            double dpiScaleY = 1.0;
+            try
+            {
+                var sourcePresentation = PresentationSource.FromVisual(image);
+                var matrix = sourcePresentation?.CompositionTarget?.TransformToDevice;
+                if (matrix.HasValue)
+                {
+                    dpiScaleX = matrix.Value.M11;
+                    dpiScaleY = matrix.Value.M22;
+                }
+            }
+            catch
+            {
+                // 取得 DPI 失敗時使用 96 DPI 的預設值。
+            }
+
+            int targetWidth = Math.Max(1, (int)Math.Round(displayWidth * dpiScaleX));
+            int targetHeight = Math.Max(1, (int)Math.Round(displayHeight * dpiScaleY));
+
+            int sourceWidth = source.PixelWidth;
+            int sourceHeight = source.PixelHeight;
+
+            if (sourceWidth <= 0 || sourceHeight <= 0)
+                return;
+
+            // Image 是 Uniform，實際有效圖片尺寸可能只佔容器的一部分。
+            // 依來源圖片比例重新計算真正顯示尺寸，避免因上下／左右留白
+            // 導致預縮圖尺寸過小。
+            double imageScale = Math.Min(
+                (double)targetWidth / sourceWidth,
+                (double)targetHeight / sourceHeight);
+
+            if (imageScale >= 0.90)
+                return; // 沒有明顯縮小，不需要 Anti-Moiré 重採樣。
+
+            int resizedWidth = Math.Max(1, (int)Math.Round(sourceWidth * imageScale));
+            int resizedHeight = Math.Max(1, (int)Math.Round(sourceHeight * imageScale));
+
+            // 避免輸出比實際顯示還大，這裡直接建立「最終顯示尺寸」的
+            // 真正 Area Downsampling BitmapSource，而不是再交給 WPF 從
+            // 原圖直接縮一次。這才是本次 Anti-Moiré 的核心。
+            try
+            {
+                var antiMoirBitmap = CreateAreaDownsampledBitmapSource(
+                    source,
+                    resizedWidth,
+                    resizedHeight);
+
+                if (antiMoirBitmap == null)
+                    return;
+
+                SetAntiMoirPrepared(image, true);
+                image.Source = antiMoirBitmap;
+
+                // 最後只剩很小幅度的顯示縮放，仍使用 Fant 做最後一步。
+                System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                    image,
+                    System.Windows.Media.BitmapScalingMode.Fant);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"⚠️ Anti-Moiré Area Downsampling 失敗: {ex.Message}");
+                // 畫質優化失敗時保留原圖，不影響正常顯示。
+            }
+        }
+
+        /// <summary>
+        /// 真正的 Area / Box Filter Downsampling。
+        /// 與單純 BitmapScalingMode 不同，這裡會把來源像素依照
+        /// 來源→輸出像素的覆蓋面積加權平均後，產生一張新的 BitmapSource。
+        /// 對掃描線、點陣、細密規則紋理可有效降低縮小時的混疊／摩爾紋。
+        /// </summary>
+        private static System.Windows.Media.Imaging.BitmapSource? CreateAreaDownsampledBitmapSource(
+            System.Windows.Media.Imaging.BitmapSource source,
+            int targetWidth,
+            int targetHeight)
+        {
+            if (source == null || targetWidth <= 0 || targetHeight <= 0)
+                return null;
+
+            if (targetWidth >= source.PixelWidth && targetHeight >= source.PixelHeight)
+                return source;
+
+            var bgraSource = new System.Windows.Media.Imaging.FormatConvertedBitmap(
+                source,
+                System.Windows.Media.PixelFormats.Bgra32,
+                null,
+                0);
+            bgraSource.Freeze();
+
+            int srcWidth = bgraSource.PixelWidth;
+            int srcHeight = bgraSource.PixelHeight;
+            int srcStride = srcWidth * 4;
+            byte[] srcPixels = new byte[srcStride * srcHeight];
+            bgraSource.CopyPixels(srcPixels, srcStride, 0);
+
+            int dstStride = targetWidth * 4;
+            byte[] dstPixels = new byte[dstStride * targetHeight];
+
+            double scaleX = (double)srcWidth / targetWidth;
+            double scaleY = (double)srcHeight / targetHeight;
+
+            for (int dy = 0; dy < targetHeight; dy++)
+            {
+                double srcY0 = dy * scaleY;
+                double srcY1 = (dy + 1) * scaleY;
+                int syStart = Math.Max(0, (int)Math.Floor(srcY0));
+                int syEnd = Math.Min(srcHeight - 1, (int)Math.Ceiling(srcY1) - 1);
+
+                for (int dx = 0; dx < targetWidth; dx++)
+                {
+                    double srcX0 = dx * scaleX;
+                    double srcX1 = (dx + 1) * scaleX;
+                    int sxStart = Math.Max(0, (int)Math.Floor(srcX0));
+                    int sxEnd = Math.Min(srcWidth - 1, (int)Math.Ceiling(srcX1) - 1);
+
+                    double blue = 0;
+                    double green = 0;
+                    double red = 0;
+                    double alpha = 0;
+                    double totalWeight = 0;
+
+                    for (int sy = syStart; sy <= syEnd; sy++)
+                    {
+                        double yOverlap = Math.Min(srcY1, sy + 1.0) - Math.Max(srcY0, sy);
+                        if (yOverlap <= 0)
+                            continue;
+
+                        int rowOffset = sy * srcStride;
+
+                        for (int sx = sxStart; sx <= sxEnd; sx++)
+                        {
+                            double xOverlap = Math.Min(srcX1, sx + 1.0) - Math.Max(srcX0, sx);
+                            if (xOverlap <= 0)
+                                continue;
+
+                            double weight = xOverlap * yOverlap;
+                            int index = rowOffset + (sx * 4);
+
+                            blue += srcPixels[index] * weight;
+                            green += srcPixels[index + 1] * weight;
+                            red += srcPixels[index + 2] * weight;
+                            alpha += srcPixels[index + 3] * weight;
+                            totalWeight += weight;
+                        }
+                    }
+
+                    if (totalWeight <= 0)
+                        totalWeight = 1;
+
+                    int dstIndex = dy * dstStride + (dx * 4);
+                    dstPixels[dstIndex] = ClampByte(blue / totalWeight);
+                    dstPixels[dstIndex + 1] = ClampByte(green / totalWeight);
+                    dstPixels[dstIndex + 2] = ClampByte(red / totalWeight);
+                    dstPixels[dstIndex + 3] = ClampByte(alpha / totalWeight);
+                }
+            }
+
+            var result = System.Windows.Media.Imaging.BitmapSource.Create(
+                targetWidth,
+                targetHeight,
+                source.DpiX > 0 ? source.DpiX : 96,
+                source.DpiY > 0 ? source.DpiY : 96,
+                System.Windows.Media.PixelFormats.Bgra32,
+                null,
+                dstPixels,
+                dstStride);
+
+            result.Freeze();
+            return result;
+        }
+
+        private static byte ClampByte(double value)
+        {
+            if (value <= 0)
+                return 0;
+            if (value >= 255)
+                return 255;
+            return (byte)Math.Round(value);
+        }
+
+        private void ApplyCardHighQualityImageScaling()
+        {
+            if (!_isModernCardView || RomCardListBox == null)
+                return;
+
+            RomCardListBox.UpdateLayout();
+
+            for (int i = 0; i < RomCardListBox.Items.Count; i++)
+            {
+                if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i)
+                    is not DependencyObject container)
+                    continue;
+
+                foreach (var image in FindCardImages(container))
+                {
+                    System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                        image,
+                        System.Windows.Media.BitmapScalingMode.Fant);
+
+                    // ⭐ 這裡不能只設定 Fant。卡片模式真正需要的是
+                    // Area Downsampling，而且要等卡片完成 Arrange 後才能
+                    // 得到正確的實際圖片尺寸。
+                    PrepareImageForAntiMoirDisplay(image);
+                }
+            }
+
+            // ⭐ 卡片是 DataTemplate + 虛擬化建立的；第一次 UpdateLayout
+            // 後仍可能有部分 Image 尚未完成實際尺寸。再於 Loaded 優先序
+            // 執行一次，確保「原圖 → 卡片縮圖」真的走 Area Filter。
+            Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    if (!_isModernCardView || RomCardListBox == null)
+                        return;
+
+                    RomCardListBox.UpdateLayout();
+
+                    for (int i = 0; i < RomCardListBox.Items.Count; i++)
+                    {
+                        if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i)
+                            is not DependencyObject container)
+                            continue;
+
+                        foreach (var image in FindCardImages(container))
+                        {
+                            System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                                image,
+                                System.Windows.Media.BitmapScalingMode.Fant);
+                            PrepareImageForAntiMoirDisplay(image);
+                        }
+                    }
+                }),
+                DispatcherPriority.Loaded);
+        }
+
+        private static IEnumerable<System.Windows.Controls.Image> FindCardImages(DependencyObject root)
+        {
+            if (root == null)
+                yield break;
+
+            int childCount = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < childCount; i++)
+            {
+                DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+
+                if (child is System.Windows.Controls.Image image)
+                    yield return image;
+
+                foreach (var nested in FindCardImages(child))
+                    yield return nested;
+            }
+        }
+
         private async Task LoadPagedGamesAsync(List<GameRom> sourceGames, string? imageTypeOverride = null)
         {
             // ⭐ 每次卡片載入都取得新的世代。
@@ -22722,6 +23073,32 @@ namespace QuickPlayCSharp.UI
             {
                 RomCardListBox.ItemsSource = pagedList;
                 RomCardListBox.Items.Refresh();
+                ApplyCardHighQualityImageScaling();
+
+                // ⭐ 卡片 DataTemplate 的 Image Source 綁定可能在第一次
+                // UpdateLayout 後才完成。再延到 Render 優先序重新掃描一次，
+                // 確保 Area Downsampling 一定拿得到 BitmapSource + 實際尺寸。
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!_isModernCardView || RomCardListBox == null)
+                        return;
+
+                    RomCardListBox.UpdateLayout();
+                    for (int i = 0; i < RomCardListBox.Items.Count; i++)
+                    {
+                        if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i)
+                            is not DependencyObject container)
+                            continue;
+
+                        foreach (var image in FindCardImages(container))
+                        {
+                            System.Windows.Media.RenderOptions.SetBitmapScalingMode(
+                                image,
+                                System.Windows.Media.BitmapScalingMode.Fant);
+                            PrepareImageForAntiMoirDisplay(image);
+                        }
+                    }
+                }, DispatcherPriority.Render);
 
                 if (_isCrossPlatformKeywordSearch &&
                     _crossPlatformKeywordSearchSourceSelection != null)
