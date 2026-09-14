@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
+// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -20830,8 +20830,9 @@ namespace QuickPlayCSharp.UI
             // 從名稱開頭依序讀取單字，但遇到以下任一情況就立即停止：
             //
             //   1. 名稱分隔符「 - 」
-            //   2. 數字（0~9）
-            //   3. 古羅馬數字：
+            //   2. 括號：()、[]、{}、<>
+            //   3. 數字（0~9）
+            //   4. 古羅馬數字：
             //      I, II, III, IV, V, VI, VII, VIII, IX, X,
             //      XI, XII, XIII... 等
             //
@@ -20871,6 +20872,18 @@ namespace QuickPlayCSharp.UI
                 if (string.IsNullOrWhiteSpace(rawWord))
                     continue;
 
+                // ⭐ 看到任何括號就立即停止關鍵字擷取。
+                // 支援：()、[]、{}、<>
+                // 如果括號出現在單字中間，括號前的文字仍可作為最後一個關鍵字單字。
+                int bracketIndex = rawWord.IndexOfAny(new[] { '(', ')', '[', ']', '{', '}', '<', '>' });
+                bool stopAtBracket = bracketIndex >= 0;
+                if (stopAtBracket)
+                {
+                    rawWord = rawWord.Substring(0, bracketIndex);
+                    if (string.IsNullOrWhiteSpace(rawWord))
+                        break;
+                }
+
                 // ⭐ 如果數字或羅馬數字就是名稱的第一個單字，
                 //    不要因為它是數字而中斷。
                 //    例如：
@@ -20896,6 +20909,10 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 selectedWords.Add(rawWord);
+
+                // ⭐ 括號前的內容加入後，立即停止，不再擷取括號後文字。
+                if (stopAtBracket)
+                    break;
 
                 if (selectedWords.Count >= 4)
                     break;
