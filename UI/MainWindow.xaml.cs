@@ -15652,12 +15652,13 @@ namespace QuickPlayCSharp.UI
             if (string.IsNullOrEmpty(targetRom.GroupId))
                 return;
 
-            var parentRom = RomDataGrid.Items
-                .Cast<GameRom>()
+            // 跨平台搜尋的 Child 在第一次搜尋時可能尚未出現在 DataGrid.Items，
+            // 所以 Parent 必須從完整資料庫尋找，而不能只看目前畫面。
+            var parentRom = _allScannedRoms
                 .FirstOrDefault(r =>
                     r.IsGroupParent &&
-                    r.GroupId == targetRom.GroupId &&
-                    r.Platform == targetRom.Platform);
+                    string.Equals(r.GroupId, targetRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform, targetRom.Platform, StringComparison.OrdinalIgnoreCase));
 
             if (parentRom == null)
                 return;
@@ -20960,46 +20961,64 @@ namespace QuickPlayCSharp.UI
             }
 
             // =========================================================
-            // ⭐ 跨平台搜尋會切換到「全部遊戲」。
+            // ⭐ 跨平台搜尋現在允許「群組已展開」及「目前選取 Child」。
             //
-            // 如果目前選的是 Child，或目前仍有任何群組處於展開狀態，
-            // 不直接進行跨平台搜尋。
+            // 但跨平台搜尋一定會切換到「全部遊戲」，因此在切換前：
+            //   1. 先完整記錄右鍵當下真正選中的遊戲與 Parent / Child 身分。
+            //   2. 若目前有任何群組展開，先執行「收合全部群組」。
+            //   3. 若原本選的是 Child，收合時只暫時讓畫面選取轉到 Parent，
+            //      真正的 Child 身分仍保存在 _crossPlatformKeywordSearchSourceSelection。
             //
-            // 原因：
-            //   - Child 在切換到「全部遊戲」後可能失去原本的可見位置。
-            //   - 已展開群組會讓平台切換後的清單結構不同，容易造成
-            //     選取、排序與 ScrollBar 狀態混亂。
+            // 搜尋完成後，如果原本是 Child：
+            //   1. 先找到原 Child。
+            //   2. 找到它的 Parent 並展開。
+            //   3. 再重新套用目前搜尋結果。
+            //   4. 最後選回原本那一個 Child。
             //
-            // 因此要求使用者先手動收合群組，或直接使用「收合所有群組」。
+            // 這樣既能破除「Child 不可搜尋」限制，也不會因群組展開狀態
+            // 破壞原本跨平台搜尋的流程。
             // =========================================================
             bool selectedChild = selectedRom.IsGroupChild;
+            bool hadExpandedGroupBeforeSearch = HasAnyGroupExpanded();
 
-            bool hasExpandedGroup = _allScannedRoms.Any(r =>
-                r.IsGroupParent && r.IsGroupExpanded);
-
-            if (selectedChild || hasExpandedGroup)
+            // ⭐ 必須在任何收合 / 平台切換之前保存真正的來源遊戲。
+            _crossPlatformKeywordSearchSourceSelection = new SelectionState
             {
-                string reason;
+                RomPath = selectedRom.RomPath,
+                MameName = selectedRom.MameName,
+                Platform = selectedRom.Platform,
+                GroupId = selectedRom.GroupId,
+                IsGroupParent = selectedRom.IsGroupParent,
+                IsGroupChild = selectedRom.IsGroupChild
+            };
 
-                if (selectedChild && hasExpandedGroup)
+            // ⭐ 若目前有展開群組，直接執行「收合全部群組」的核心動作。
+            // 不呼叫 BtnCollapseAllGroups_Click（async void），避免跨平台搜尋
+            // 與按鈕事件彼此競爭；這裡使用相同的收合規則與刷新流程。
+            if (hadExpandedGroupBeforeSearch)
+            {
+                foreach (var rom in _allScannedRoms)
                 {
-                    reason = "目前選取的是 Child，而且畫面上仍有已展開的群組。";
-                }
-                else if (selectedChild)
-                {
-                    reason = "目前選取的是 Child。";
-                }
-                else
-                {
-                    reason = "目前仍有已展開的群組。";
+                    if (rom.IsGroupParent)
+                        rom.IsGroupExpanded = false;
+
+                    if (rom.IsGroupChild)
+                        rom.IsVisibleOnList = false;
                 }
 
-                MessageBox.Show(
-                    $"{reason}\n\n請先收合群組，或使用「收合所有群組」後，再進行「跨平台搜尋相似遊戲」。",
-                    "跨平台搜尋提示",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                return;
+                RefreshListKeepSearchMode();
+
+                // 收合後等待 debounce + layout 完成。
+                // Child 在這裡可能暫時被選到 Parent，但不會覆蓋上面的來源快照。
+                GameRom? collapseSelection = selectedChild
+                    ? _allScannedRoms.FirstOrDefault(r =>
+                        r.IsGroupParent &&
+                        string.Equals(r.GroupId, selectedRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.Platform, selectedRom.Platform, StringComparison.OrdinalIgnoreCase))
+                    : selectedRom;
+
+                if (collapseSelection != null)
+                    await RestoreSelectionAfterGroupViewChangedAsync(collapseSelection);
             }
 
             string baseName = GetCrossPlatformSearchName(selectedRom).Trim();
@@ -21010,17 +21029,6 @@ namespace QuickPlayCSharp.UI
                 MessageBox.Show("這款遊戲沒有可用的關鍵字，無法進行跨平台搜尋。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-
-            // 記住右鍵當下真正的遊戲；切到「全部遊戲」後再用分層身份找回。
-            _crossPlatformKeywordSearchSourceSelection = new SelectionState
-            {
-                RomPath = selectedRom.RomPath,
-                MameName = selectedRom.MameName,
-                Platform = selectedRom.Platform,
-                GroupId = selectedRom.GroupId,
-                IsGroupParent = selectedRom.IsGroupParent,
-                IsGroupChild = selectedRom.IsGroupChild
-            };
 
             _isCrossPlatformKeywordSearch = true;
             _isSearching = true;
@@ -21035,25 +21043,12 @@ namespace QuickPlayCSharp.UI
                 SelectTreeViewItemByTag(PlatformTreeView.Items, "ALL_GAMES");
             }
 
-            // 切換到全部遊戲後，先把選取點定位回原遊戲。
+            // 切換到全部遊戲後，先依原本流程準備搜尋。
+            // Child 可能因為剛剛「收合全部群組」而暫時不在畫面 Items 中，
+            // 因此這裡只更新 _selectedGame，不強迫 DataGrid / Card 立即選取。
             var allTarget = FindCrossPlatformKeywordSearchTarget(_allScannedRoms);
             if (allTarget != null)
-            {
                 _selectedGame = allTarget;
-
-                if (_isModernCardView)
-                {
-                    int targetIndex = _allFilteredGames.IndexOf(allTarget);
-                    if (targetIndex >= 0)
-                        _currentPage = (targetIndex / Math.Max(1, _pageSize)) + 1;
-                }
-                else if (RomDataGrid != null && RomDataGrid.Items.Contains(allTarget))
-                {
-                    RomDataGrid.SelectedItem = allTarget;
-                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(allTarget);
-                    RomDataGrid.ScrollIntoView(allTarget);
-                }
-            }
 
             // 使用既有關鍵字搜尋機制；不自行計算相似度。
             _suppressSearchTextChanged = true;
@@ -21072,6 +21067,93 @@ namespace QuickPlayCSharp.UI
 
             // 直接呼叫既有搜尋管線，避免等待 SearchDebounceTimer。
             FilterRomList("GameNameComposite", keyword, true);
+
+            // 等待第一次搜尋完成。
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+
+            // ⭐ 如果來源是 Child，第一次搜尋時群組仍是收合狀態，Child 可能不會出現在
+            // filtered list。此時從完整資料庫找到原 Child，再找 Parent 展開；
+            // ExpandGroupIfNeeded() 會重新套用目前搜尋結果，讓 Parent + Child 一起出現。
+            if (selectedChild && _crossPlatformKeywordSearchSourceSelection != null)
+            {
+                var childTarget = FindCrossPlatformKeywordSearchTarget(_allScannedRoms);
+                if (childTarget != null)
+                {
+                    ExpandGroupIfNeeded(childTarget);
+
+                    // 展開會再次走既有 FilterRomList；Child 可能會在後續的 UI refresh
+                    // 才真正進入 DataGrid.Items，因此不能只等待一次 Loaded 就判定成功。
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+
+                    // ⭐ 這裡「目標」直接使用剛才從完整資料庫找到的原 Child，
+                    //     不再依賴 _allFilteredGames 重新找一次。
+                    //     原因是 FilterRomList / ItemsSource 重建期間，_allFilteredGames、
+                    //     DataGrid.Items 與 SelectionChanged 的更新時序可能不同。
+                    var childSelectionTarget = childTarget;
+                    _selectedGame = childSelectionTarget;
+
+                    if (_isModernCardView)
+                    {
+                        int targetIndex = _allFilteredGames.IndexOf(childSelectionTarget);
+                        if (targetIndex >= 0)
+                            _currentPage = (targetIndex / Math.Max(1, _pageSize)) + 1;
+
+                        await LoadPagedGamesAsync(_allFilteredGames);
+                        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+
+                        if (RomCardListBox != null && RomCardListBox.Items.Contains(childSelectionTarget))
+                        {
+                            RomCardListBox.SelectedItem = childSelectionTarget;
+                            RomCardListBox.ScrollIntoView(childSelectionTarget);
+                        }
+                    }
+                    else if (RomDataGrid != null)
+                    {
+                        // ⭐ DataGrid 的 ItemsSource 在 FilterRomList 後可能還會經過
+                        //     一次 layout / refresh，所以安排數個不同優先級的「最終選回」。
+                        //     每次都直接尋找同一個 Child 實體，避免被 Parent 搶回選取。
+                        Action restoreChildSelection = () =>
+                        {
+                            if (!_isCrossPlatformKeywordSearch ||
+                                _crossPlatformKeywordSearchSourceSelection == null ||
+                                RomDataGrid == null)
+                                return;
+
+                            GameRom? currentChild = RomDataGrid.Items
+                                .Cast<object>()
+                                .OfType<GameRom>()
+                                .FirstOrDefault(r =>
+                                    r.IsGroupChild &&
+                                    string.Equals(r.GroupId ?? string.Empty,
+                                        childSelectionTarget.GroupId ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(r.Platform ?? string.Empty,
+                                        childSelectionTarget.Platform ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(r.RomPath ?? string.Empty,
+                                        childSelectionTarget.RomPath ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(r.MameName ?? string.Empty,
+                                        childSelectionTarget.MameName ?? string.Empty,
+                                        StringComparison.OrdinalIgnoreCase));
+
+                            if (currentChild == null)
+                                return;
+
+                            _selectedGame = currentChild;
+                            RomDataGrid.SelectedItem = currentChild;
+                            RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(currentChild);
+                            RomDataGrid.UpdateLayout();
+                            RomDataGrid.ScrollIntoView(currentChild);
+                            UpdateRightPanelPreview();
+                        };
+
+                        await Dispatcher.BeginInvoke(restoreChildSelection, DispatcherPriority.Loaded);
+                        await Dispatcher.BeginInvoke(restoreChildSelection, DispatcherPriority.Render);
+                        await Dispatcher.BeginInvoke(restoreChildSelection, DispatcherPriority.ApplicationIdle);
+                    }
+                }
+            }
 
             // 等待目前 UI layout，讓卡片 / DataGrid 的最終選取有機會完成。
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
