@@ -10826,6 +10826,42 @@ namespace QuickPlayCSharp.UI
             }
 
             // =========================================================
+            // ⭐ 傳統模式 Ctrl+A：選取目前畫面上的全部遊戲
+            //
+            // 「目前畫面上的遊戲」是指 RomDataGrid 目前 Items 中的遊戲，
+            // 也就是目前平台 / 搜尋 / 篩選 / 排序後實際顯示的資料，
+            // 不會把畫面外、未被目前條件篩選出的遊戲一起選進來。
+            //
+            // TextBox / ComboBox 必須放行，避免 Ctrl+A 變成無法選取文字。
+            // 卡片模式則維持原本行為，不在這裡套用。
+            // =========================================================
+            if (!_isModernCardView &&
+                e.OriginalSource is not System.Windows.Controls.TextBox &&
+                e.OriginalSource is not System.Windows.Controls.ComboBox &&
+                (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
+                actualKey == System.Windows.Input.Key.A)
+            {
+                e.Handled = true;
+
+                RomDataGrid.SelectedItems.Clear();
+
+                foreach (var item in RomDataGrid.Items.OfType<GameRom>())
+                    RomDataGrid.SelectedItems.Add(item);
+
+                // 多選時仍以第一筆作為目前遊戲，供既有預覽 / 狀態邏輯使用。
+                _selectedGame = RomDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
+
+                if (RomDataGrid.SelectedItems.Count > 0)
+                {
+                    var firstSelected = RomDataGrid.SelectedItems[0] as GameRom;
+                    if (firstSelected != null)
+                        RomDataGrid.ScrollIntoView(firstSelected);
+                }
+
+                return;
+            }
+
+            // =========================================================
             // ⭐ 遊戲字首快速定位的最後一道焦點防線
             //
             // 「資料鎖定」後即使 WPF 實際鍵盤焦點仍短暫停留在
