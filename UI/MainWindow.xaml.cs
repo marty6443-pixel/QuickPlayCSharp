@@ -1,4 +1,4 @@
-// GamePowerCenter v75 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -5297,6 +5297,27 @@ namespace QuickPlayCSharp.UI
 
                 // Commit 後 WPF 可能把焦點狀態更新到 CurrentCell；同步我們自己的選取錨點。
                 SyncSelectionToCurrentCell();
+
+                // ⭐ Enter 確定 Cell 後，取消所有尚未執行的「自動捲回目前遊戲」回呼。
+                // 否則 CurrentCellChanged / SelectionChanged / Highlight 的延遲回呼
+                // 可能在使用者開始拖曳 ScrollBar 時再次 ScrollIntoView，造成 ScrollBar
+                // 看起來像「卡在目前遊戲」而無法自由拖動。
+                _suppressDataGridAutoScrollAfterBatch = true;
+                _dataGridScrollBarUserInteracted = false;
+                ++_dataGridAutoRestoreGeneration;
+
+                // 等這次 Enter / Commit 的 WPF 事件鏈完全結束後，解除自動捲動抑制。
+                // 這樣使用者下一次拖曳 ScrollBar 時就能正常控制視野。
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (!_isEditingMode)
+                            return;
+
+                        _suppressDataGridAutoScrollAfterBatch = false;
+                        _dataGridScrollBarUserInteracted = false;
+                    }),
+                    DispatcherPriority.Background);
 
                 // Enter 只做「確定」，不做任何上下左右導航，也不啟動遊戲。
                 e.Handled = true;
