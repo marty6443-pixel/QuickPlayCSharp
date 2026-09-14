@@ -347,14 +347,17 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"
-                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding GameType}"/>
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding GameType}"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
+
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
-                                            <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.GameTypes}" 
-                                                      SelectedValue="{Binding GameType, UpdateSourceTrigger=PropertyChanged}" 
-                                                      IsEditable="True" IsTextSearchEnabled="True" Loaded="EditableGameComboBox_Loaded"/>
+                                            <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.GameTypes}"
+                      Text="{Binding GameType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                      IsEditable="True"
+                      IsTextSearchEnabled="False"
+                      Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -363,14 +366,17 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Language}" VerticalAlignment="Center" Margin="5,0"
-                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}"/>
+                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
+
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
-                                            <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.Languages}" 
-                                                      SelectedValue="{Binding Language, UpdateSourceTrigger=PropertyChanged}" 
-                                                      IsEditable="True" IsTextSearchEnabled="True" Loaded="EditableGameComboBox_Loaded"/>
+                                            <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.Languages}"
+                      Text="{Binding Language, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                      IsEditable="True"
+                      IsTextSearchEnabled="False"
+                      Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
