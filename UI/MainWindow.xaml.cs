@@ -12694,7 +12694,27 @@ namespace QuickPlayCSharp.UI
 
                 if (selectedItems.Count > 1)
                 {
-                    if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Visible;
+                    // =========================================================
+                    // ⭐ 建立遊戲群組：所有選取遊戲必須是相同 Platform
+                    //
+                    // 不同平台的遊戲不可建立同一個群組。
+                    // 只要目前多選中存在不同 Platform，就直接隱藏
+                    // 「建立遊戲群組」右鍵選單。
+                    // =========================================================
+                    bool isSinglePlatformForGroup =
+                        selectedItems
+                            .Select(r => r.Platform ?? string.Empty)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .Count() == 1;
+
+                    if (itemCreateGroup != null)
+                    {
+                        itemCreateGroup.Visibility =
+                            isSinglePlatformForGroup
+                                ? Visibility.Visible
+                                : Visibility.Collapsed;
+                    }
+
                     if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
                     if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
                     if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Visible;
