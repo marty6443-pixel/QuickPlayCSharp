@@ -354,10 +354,10 @@
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
                                             <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.GameTypes}"
-                      Text="{Binding GameType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                      IsEditable="True"
-                      IsTextSearchEnabled="False"
-                      Loaded="EditableGameComboBox_Loaded"/>
+                                                  Text="{Binding GameType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEditable="True"
+                                                  IsTextSearchEnabled="True"
+                                                  Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -373,10 +373,10 @@
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
                                             <ComboBox ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.Languages}"
-                      Text="{Binding Language, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                      IsEditable="True"
-                      IsTextSearchEnabled="False"
-                      Loaded="EditableGameComboBox_Loaded"/>
+                                                  Text="{Binding Language, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEditable="True"
+                                                  IsTextSearchEnabled="True"
+                                                  Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
