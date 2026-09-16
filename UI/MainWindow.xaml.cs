@@ -2503,13 +2503,11 @@ namespace QuickPlayCSharp.UI
             }
 
             // ================================================================
-            // ⭐ V86：啟動 / F5 時全面建立一次 ROM 檔案存在性快取
+            // ⭐ 開機 / F5 不再全面執行 File.Exists。
             //
-            // 這是唯一的「全體 ROM」File.Exists 檢查點。
-            // 之後切換 ALL_GAMES、四大分類、系列、最愛、跨平台搜尋等大型
-            // 集合，都直接使用 rom.IsFileMissing，不再逐筆讀磁碟。
+            // 檔案存在性只在使用者真正進入一般具體子平台時檢查；
+            // 大型集合、Arcade、Softlist 上層則沿用既有 IsFileMissing 快取。
             // ================================================================
-            RefreshAllRomFileExistence();
 
             // ⭐ 不等待背景 Full Save，立即繼續 UI 初始化。
             progress.Report(80);
@@ -4276,11 +4274,15 @@ namespace QuickPlayCSharp.UI
             // =========================================================
             // ⭐ V86：只有進入「需要檢查」的子平台時，才重新檢查該平台 ROM
             //
-            // 大型集合（全部遊戲、四大分類、系列、最愛）不檢查。
-            // Arcade 不檢查。
-            // Softlist 只在第四層「裝置平台」檢查。
+            // 一般平台子平台：進入時檢查該平台。
+            // Arcade：不檢查。
+            // Softlist：只有第四層「裝置平台」檢查。
+            //
+            // 另外保留「我的最愛 / 經典系列」的 File.Exists 檢查，
+            // 因為這兩種檢視需要即時反映收藏遊戲的實體檔案是否存在。
             // =========================================================
             RefreshRomFileExistenceForSelectedPlatform(tagStr);
+            RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
 
             // =========================================================
             // 更新目前遊戲清單
@@ -4321,6 +4323,56 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        private void RefreshRomFileExistenceForFavoriteOrSeries(string tagStr)
+        {
+            bool isFavorite =
+                tagStr.Equals(
+                    "FAVORITE_GAMES",
+                    StringComparison.OrdinalIgnoreCase);
+
+            bool isSeries =
+                tagStr.StartsWith(
+                    "SERIES_",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (!isFavorite && !isSeries)
+                return;
+
+            List<GameRom> scope;
+
+            if (isFavorite)
+            {
+                scope = _allScannedRoms.FindAll(r =>
+                    r != null && r.IsFavorite);
+            }
+            else
+            {
+                string pureSeriesName =
+                    tagStr.Substring("SERIES_".Length);
+
+                scope = _allScannedRoms.FindAll(r =>
+                    r != null &&
+                    !string.IsNullOrEmpty(r.Series) &&
+                    r.Series.Equals(
+                        pureSeriesName,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            int checkedCount = 0;
+
+            foreach (var rom in scope)
+            {
+                rom.IsFileMissing =
+                    string.IsNullOrWhiteSpace(rom.RomPath) ||
+                    !System.IO.File.Exists(rom.RomPath);
+
+                checkedCount++;
+            }
+
+            Debug.WriteLine(
+                $"[V86][FileExists] 進入{(isFavorite ? "我的最愛" : "經典系列")}，檢查 {checkedCount} 筆 ROM。");
+        }
+
         private void RefreshCurrentListCore(bool preserveSelection)
         {
             if (PlatformTreeView == null)
@@ -16473,7 +16525,7 @@ namespace QuickPlayCSharp.UI
         // ⭐ V86：ROM 實體檔案存在性快取
         //
         // 設計原則：
-        // 1. 啟動 / F5：全面 File.Exists 一次。
+        // 1. 啟動 / F5：不做全面 File.Exists。
         // 2. 大型集合切換：不檢查。
         // 3. 一般具體子平台：進入時只檢查該平台。
         // 4. Arcade：不檢查。
@@ -26787,6 +26839,170 @@ namespace QuickPlayCSharp.UI
                 _suppressDataGridAutoScrollAfterBatch = false;
                 _dataGridScrollBarUserInteracted = false;
                 ++_dataGridAutoRestoreGeneration;
+            }
+
+            // ============================================================
+            // ⭐ 編輯模式：單擊資料列 / 儲存格就直接進入編輯
+            //
+            // WPF DataGrid 原生通常要「第一次選取、第二次才編輯」。
+            // 編輯模式下改成：一次左鍵 = 選取 + 進入目前儲存格編輯。
+            // Ctrl / Shift 保留原本多選行為；Alt 保留原本快速複製功能，均不自動進入編輯。
+            // ScrollBar 與欄位標題也不處理。
+            // ============================================================
+            bool hasCtrlOrShiftOrAlt =
+                (Keyboard.Modifiers &
+                    (ModifierKeys.Control | ModifierKeys.Shift | ModifierKeys.Alt)) != 0;
+
+            if (_isEditingMode && !hasCtrlOrShiftOrAlt)
+            {
+                DependencyObject? clickSource =
+                    e.OriginalSource as DependencyObject;
+
+                bool clickedColumnHeader =
+                    FindVisualParent<DataGridColumnHeader>(clickSource) != null;
+
+                DataGridRow? clickedRow =
+                    FindVisualParent<DataGridRow>(clickSource);
+
+                DataGridCell? clickedCell =
+                    FindVisualParent<DataGridCell>(clickSource);
+
+                if (!clickedColumnHeader && clickedRow?.Item is GameRom clickedRom)
+                {
+                    // 直接把這一筆設為目前選取，避免等 WPF 第二次點擊才更新。
+                    RomDataGrid.SelectedItem = clickedRom;
+                    _selectedGame = clickedRom;
+
+                    if (clickedCell?.Column != null)
+                    {
+                        try
+                        {
+                            RomDataGrid.CurrentCell =
+                                new DataGridCellInfo(clickedRom, clickedCell.Column);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(
+                                $"[EditSingleClick] CurrentCell failed: {ex.Message}");
+                        }
+                    }
+
+                    // 讓 DataGrid 先完成本次選取，再立即開始 Cell 編輯。
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            if (!_isEditingMode)
+                                return;
+
+                            try
+                            {
+                                RomDataGrid.CurrentCell =
+                                    new DataGridCellInfo(
+                                        clickedRom,
+                                        clickedCell?.Column ?? RomDataGrid.Columns.FirstOrDefault());
+
+                                RomDataGrid.BeginEdit();
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine(
+                                    $"[EditSingleClick] BeginEdit failed: {ex.Message}");
+                            }
+                        }),
+                        DispatcherPriority.Input);
+
+                    // 不標記 Handled，讓 WPF 完成本次正常選取；我們只提前安排 BeginEdit。
+                    return;
+                }
+
+                // ========================================================
+                // ⭐ 傳統模式 DataGrid 下方空白區：編輯中視同按下 Enter。
+                //
+                // 當資料筆數少於可視高度時，DataGrid 下方會出現空白區。
+                // 原本這裡完全不做任何動作；現在只有「編輯模式」下，
+                // 點擊空白區才等同按下 Enter：
+                //   • 正在編輯 Cell → Commit Cell / Row
+                //   • 尚未進入 Cell 編輯 → BeginEdit 目前 Cell
+                // 非編輯模式仍維持原本「完全沒有動作」。
+                // ========================================================
+                if (clickedRow == null &&
+                    !clickedColumnHeader &&
+                    !fromScrollBar)
+                {
+                    if (_isEditingMode)
+                    {
+                        e.Handled = true;
+                        RomDataGrid.Focus();
+
+                        var currentItem =
+                            RomDataGrid.CurrentCell.Item as GameRom
+                            ?? RomDataGrid.SelectedItem as GameRom
+                            ?? _selectedGame;
+
+                        if (currentItem != null)
+                        {
+                            // CurrentCellInfo 沒有 Container 屬性。
+                            // 先從目前鍵盤焦點找正在編輯的 Cell；若焦點已離開，
+                            // 再依 CurrentCell 的 Item / Column 找回實際 DataGridCell。
+                            DataGridCell? editingCell =
+                                FindVisualParent<DataGridCell>(
+                                    Keyboard.FocusedElement as DependencyObject);
+
+                            if (editingCell?.IsEditing != true &&
+                                RomDataGrid.CurrentCell.Column != null)
+                            {
+                                editingCell = FindDataGridCell(
+                                    currentItem,
+                                    RomDataGrid.CurrentCell.Column);
+                            }
+
+                            bool currentCellIsEditing =
+                                editingCell?.IsEditing == true;
+
+                            if (currentCellIsEditing)
+                            {
+                                bool cellCommitted =
+                                    RomDataGrid.CommitEdit(
+                                        DataGridEditingUnit.Cell, true);
+
+                                if (cellCommitted)
+                                {
+                                    RomDataGrid.CommitEdit(
+                                        DataGridEditingUnit.Row, true);
+                                }
+
+                                SyncSelectionToCurrentCell();
+                            }
+                            else
+                            {
+                                Dispatcher.BeginInvoke(
+                                    new Action(() =>
+                                    {
+                                        if (!_isEditingMode)
+                                            return;
+
+                                        try
+                                        {
+                                            RomDataGrid.BeginEdit();
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            Debug.WriteLine(
+                                                $"[EditBlankArea] BeginEdit failed: {ex.Message}");
+                                        }
+                                    }),
+                                    DispatcherPriority.Input);
+                            }
+                        }
+
+                        return;
+                    }
+
+                    // 非編輯模式：維持原本行為，點空白區完全不動作。
+                    RomDataGrid.Focus();
+                    e.Handled = true;
+                    return;
+                }
             }
 
             // ⭐ 使用者「單點一個遊戲」才正式解除多選保護。
