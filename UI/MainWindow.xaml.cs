@@ -82,6 +82,13 @@ namespace QuickPlayCSharp.UI
 
         private bool _isEditingMode = false; // 紀錄目前是否為編輯状態
 
+        // ⭐ 進入編輯模式時，Snapshot 在背景執行。
+        // UI 先立即切換到編輯狀態，避免 4~5 萬筆資料 Snapshot
+        // 完成前，按鈕 / F7 看起來像沒有反應。
+        // Snapshot 尚未完成前 DataGrid 保持 ReadOnly，確保不會在備份完成前修改資料。
+        private bool _isPreparingEditBackup = false;
+        private int _editEntryGeneration = 0;
+
         // ⭐ 編輯工作階段專用多選快照。
         // 只有「資料編輯 → 資料鎖定 / 放棄編輯」會使用。
         // F5、重啟、一般操作都不會維持多選。
@@ -5807,7 +5814,15 @@ namespace QuickPlayCSharp.UI
             if (column == null)
                 return;
 
-            RomDataGrid.SelectedItem = currentRom;
+            // 多選時不能用 SelectedItem = currentRom，否則 WPF DataGrid 會把
+            // SelectedItems 壓成單選。進入編輯模式時尤其要保留原本的多選狀態。
+            bool keepExistingMultiSelection =
+                RomDataGrid.SelectedItems.Count > 1 &&
+                RomDataGrid.SelectedItems.Contains(currentRom);
+
+            if (!keepExistingMultiSelection)
+                RomDataGrid.SelectedItem = currentRom;
+
             RomDataGrid.CurrentCell = new DataGridCellInfo(currentRom, column);
             RomDataGrid.ScrollIntoView(currentRom, column);
             RomDataGrid.UpdateLayout();
@@ -5823,7 +5838,9 @@ namespace QuickPlayCSharp.UI
 
         private void MainWindow_PreviewTextInput(object? sender, System.Windows.Input.TextCompositionEventArgs e)
         {
-            if ((!_isEditingMode && RomDataGrid.IsReadOnly) || RomDataGrid.Items.Count == 0)
+            if (_isPreparingEditBackup ||
+                (!_isEditingMode && RomDataGrid.IsReadOnly) ||
+                RomDataGrid.Items.Count == 0)
                 return;
 
             // 已在編輯器內：不要接管文字，讓 TextBox / ComboBox 正常輸入.
@@ -5913,6 +5930,7 @@ namespace QuickPlayCSharp.UI
         private void RomDataGrid_PreviewTextInput(object? sender, System.Windows.Input.TextCompositionEventArgs e)
         {
             if (!_isEditingMode ||
+                _isPreparingEditBackup ||
                 RomDataGrid.ItemsSource == null ||
                 RomDataGrid.Items.Count == 0)
                 return;
@@ -9961,85 +9979,147 @@ namespace QuickPlayCSharp.UI
                 LaunchGameWithDefaultEmulator(selectedRom);
             }
         }
-        private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
+        // ================================================================
+        // ⭐ 統一「資料編輯」按鈕 / F7 的進入流程。
+        //
+        // 舊流程會先 await 整份 _allScannedRoms Snapshot，完成後才把
+        // _isEditingMode 設為 true，因此資料量大時，按下「資料編輯」或 F7
+        // 會有一段「按了但沒有立即反應」的感覺。
+        //
+        // 新流程：
+        //   1. 立即保存選取狀態。
+        //   2. 立即切換 UI 到編輯模式。
+        //   3. Snapshot 在背景執行。
+        //   4. Snapshot 完成後才解除 DataGrid ReadOnly，並把焦點放回目前 Cell。
+        //
+        // 這樣不犧牲「放棄修改」所需要的完整 Snapshot，也不允許使用者
+        // 在 Snapshot 尚未完成前真的修改資料。
+        // ================================================================
+        private async Task EnterEditModeAsync()
         {
-            if (!_isEditingMode)
+            if (_isEditingMode || _isPreparingEditBackup)
+                return;
+
+            RomDataGrid.CommitEdit(
+                DataGridEditingUnit.Row,
+                true);
+
+            _focusedRomPath =
+                (RomDataGrid.SelectedItem as GameRom)?.RomPath;
+
+            // ⭐ 必須在任何 UI / Focus 變更前保存進入編輯模式當下的單選 / 多選。
+            CaptureEditSelectionSnapshot();
+
+            _editPhysicalFileRenames.Clear();
+            ClearPendingPhysicalDeletes();
+
+            int generation = ++_editEntryGeneration;
+            _isPreparingEditBackup = true;
+
+            // -----------------------------------------------------
+            // ⭐ UI 先切換：讓按鈕 / F7 看起來立即有反應。
+            // Snapshot 尚未完成時 DataGrid 仍然唯讀。
+            // -----------------------------------------------------
+            RomDataGrid.IsReadOnly = true;
+            _isEditingMode = true;
+
+            InstallCurrentCellHighlightStyle();
+
+            BtnToggleEdit.Content = " 🔓 資料鎖定 ";
+            BtnToggleEdit.Background =
+                new System.Windows.Media.SolidColorBrush(
+                    System.Windows.Media.Color.FromRgb(
+                        255,
+                        180,
+                        0));
+
+            BtnCancelEdit.Visibility = Visibility.Visible;
+
+            ToggleEditModeUI(false);
+            PlatformTreeView.IsEnabled = false;
+
+            TxtStatus.Text =
+                "⏳ 正在準備編輯模式...";
+
+            try
             {
-                // =====================================================
-                // 進入編輯模式
-                // =====================================================
-
-                RomDataGrid.CommitEdit(
-                    DataGridEditingUnit.Row,
-                    true);
-
-                _focusedRomPath =
-                    (RomDataGrid.SelectedItem as GameRom)?.RomPath;
-
-                // ⭐ 只在進入資料編輯時保存目前多選。
-                CaptureEditSelectionSnapshot();
-
-                // 新的編輯工作階段開始時，上一個已正式鎖定的工作階段
-                // 不應留下任何實體檔案復原記錄。
-                _editPhysicalFileRenames.Clear();
-                ClearPendingPhysicalDeletes();
-
-                // -----------------------------------------------------
-                // 建立編輯前 RAM Snapshot
-                //
-                // 不再把 4~5 萬筆資料 Serialize 成巨大 JSON。
-                // 這份 Snapshot 只存在本次編輯工作階段的記憶體中。
-                // -----------------------------------------------------
-                await Task.Run(() =>
-                {
-                    _editBackupRoms =
+                Dictionary<GameRom, GameRomEditSnapshot> backup =
+                    await Task.Run(() =>
                         _allScannedRoms
                             .Where(r => r != null)
                             .ToDictionary(
                                 r => r,
-                                r => CreateGameRomEditSnapshot(r));
-                });
+                                r => CreateGameRomEditSnapshot(r)));
 
+                if (generation != _editEntryGeneration ||
+                    !_isEditingMode)
+                {
+                    return;
+                }
+
+                _editBackupRoms = backup;
+                _isPreparingEditBackup = false;
                 RomDataGrid.IsReadOnly = false;
-                _isEditingMode = true;
 
-                InstallCurrentCellHighlightStyle();
-                _ = Dispatcher.BeginInvoke(
-                    new Action(FocusCurrentCellForEditNavigation),
-                    DispatcherPriority.Input);
-
-                BtnToggleEdit.Content = " 🔓 資料鎖定 ";
-
-                BtnToggleEdit.Background =
-                    new System.Windows.Media.SolidColorBrush(
-                        System.Windows.Media.Color.FromRgb(
-                            255,
-                            180,
-                            0));
-
-                BtnCancelEdit.Visibility =
-                    Visibility.Visible;
-
-
-                // -----------------------------------------------------
-                // 隱藏其他 UI
-                // -----------------------------------------------------
-
-                ToggleEditModeUI(false);
-
-                PlatformTreeView.IsEnabled = false;
-
-                // ⭐ 進入編輯模式後，部分 UI / Focus 變更可能讓 DataGrid 清掉原本的多選。
-                //    等目前 UI 事件完成後，再把「進入編輯前」的單選 / 多選完整恢復。
                 await Dispatcher.InvokeAsync(
-                    () => RestoreEditSelectionSnapshot(),
-                    DispatcherPriority.Background);
+                    () =>
+                    {
+                        if (!_isEditingMode ||
+                            _isPreparingEditBackup ||
+                            generation != _editEntryGeneration)
+                            return;
+
+                        RestoreEditSelectionSnapshot();
+                        FocusCurrentCellForEditNavigation();
+                    },
+                    DispatcherPriority.Input);
 
                 TxtStatus.Text =
                     "⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。";
             }
+            catch (Exception ex)
+            {
+                _isPreparingEditBackup = false;
+                _isEditingMode = false;
+                RomDataGrid.IsReadOnly = true;
+
+                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Background =
+                    new System.Windows.Media.SolidColorBrush(
+                        System.Windows.Media.Color.FromRgb(
+                            224,
+                            224,
+                            224));
+                BtnCancelEdit.Visibility = Visibility.Collapsed;
+
+                ToggleEditModeUI(true);
+                PlatformTreeView.IsEnabled = true;
+                _editSelectionSnapshot.Clear();
+
+                TxtStatus.Text =
+                    $"⚠️ 無法進入編輯模式：{ex.Message}";
+            }
+        }
+
+        private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_isEditingMode)
+            {
+                await EnterEditModeAsync();
+                return;
+            }
+
             else
             {
+                // Snapshot 尚未完成時，禁止把「資料鎖定」當成 Commit。
+                // 此時 DataGrid 仍是唯讀，只需忽略這次操作即可。
+                if (_isPreparingEditBackup)
+                {
+                    TxtStatus.Text =
+                        "⏳ 編輯模式正在準備中，請稍候...";
+                    return;
+                }
+
                 // =====================================================
                 // 退出編輯模式：先保存「按下資料鎖定這一刻」的選取狀態
                 // =====================================================
@@ -11094,7 +11174,7 @@ namespace QuickPlayCSharp.UI
                     if (_isModernCardView)
                         await CycleCardImageTypeByShortcutAsync();
                     else
-                        await InvokeAsyncHandler(BtnToggleEdit_Click);
+                        await EnterEditModeAsync();
                     break;
 
                 case System.Windows.Input.Key.F8:
