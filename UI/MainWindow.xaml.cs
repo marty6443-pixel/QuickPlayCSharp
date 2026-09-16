@@ -11222,11 +11222,16 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F7:
-                    // F7：卡片模式 → 循環切換卡片圖片種類；傳統模式 → 編輯模式。
+                    // F7：卡片模式 → 循環切換卡片圖片種類；
+                    //      傳統模式 → 完整切換「資料編輯 / 資料鎖定」。
+                    //
+                    // 必須直接沿用上方「資料編輯 / 資料鎖定」按鈕的 Toggle 流程，
+                    // 不能只呼叫 EnterEditModeAsync()；否則 F7 只能進入編輯，
+                    // 編輯完成後再按 F7 無法執行「資料鎖定」。
                     if (_isModernCardView)
                         await CycleCardImageTypeByShortcutAsync();
                     else
-                        await EnterEditModeAsync();
+                        await InvokeAsyncHandler(BtnToggleEdit_Click);
                     break;
 
                 case System.Windows.Input.Key.F8:
