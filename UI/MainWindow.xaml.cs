@@ -20087,9 +20087,12 @@ namespace QuickPlayCSharp.UI
                             StringComparison.OrdinalIgnoreCase)
                     );
 
-                if (shouldExchange && hasLangDiff)
+                if (shouldExchange)
                 {
-                    if (!rom.IsNameExchanged)
+                    // ChangeToLangName 模式下，是否需要交換取決於「目前 Language
+                    // 是否與 TargetLanguage 不同」。因此即使目前已經交換過，
+                    // 當使用者把 Language 改回 TargetLanguage 時，也必須立即換回。
+                    if (hasLangDiff && !rom.IsNameExchanged)
                     {
                         string temp = rom.RomName ?? string.Empty;
                         rom.RomName = rom.AlternativeName;
@@ -20097,9 +20100,19 @@ namespace QuickPlayCSharp.UI
                         rom.IsNameExchanged = true;
                         exchangedCount++;
                     }
+                    else if (!hasLangDiff && rom.IsNameExchanged)
+                    {
+                        string temp = rom.RomName ?? string.Empty;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
+                        rom.IsNameExchanged = false;
+                        exchangedCount++;
+                    }
                 }
-                else if (!shouldExchange && rom.IsNameExchanged)
+                else if (rom.IsNameExchanged)
                 {
+                    // 關閉名稱互換功能時，無論 Language 為何，只要目前仍處於
+                    // UI 交換狀態，就恢復固定的「原名 / 譯名」順序。
                     string temp = rom.RomName ?? string.Empty;
                     rom.RomName = rom.AlternativeName;
                     rom.AlternativeName = temp;
