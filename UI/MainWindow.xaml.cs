@@ -10011,6 +10011,12 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
+            // 只允許滑鼠左鍵雙擊啟動遊戲。
+            // WPF 的 MouseDoubleClick 是滑鼠按鍵通用事件，右鍵也可能觸發；
+            // 若不檢查 ChangedButton，右鍵操作有機會被誤判成啟動遊戲。
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+                return;
+
             if (_isEditingMode)
             {
                 e.Handled = true;
@@ -22247,6 +22253,10 @@ namespace QuickPlayCSharp.UI
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            // 只允許滑鼠左鍵雙擊啟動遊戲，右鍵絕對不啟動。
+            if (e.ChangedButton != MouseButton.Left)
+                return;
+
             if (_isEditingMode)
             {
                 e.Handled = true;
