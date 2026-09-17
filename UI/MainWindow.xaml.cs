@@ -5790,13 +5790,23 @@ namespace QuickPlayCSharp.UI
                 return;
 
             // 開機 / F5 / Refresh 後 Cell 尚未產生時，下一個 UI cycle 再試一次。
+            //
+            // ⭐ 重要：這個延遲回呼不能在編輯期間偷偷 ScrollIntoView。
+            // 使用者可能正在拖 ScrollBar，而這個回呼是數十 ms 前排進去的，
+            // 如果它沒有辨識「這是舊回呼」，就會把 ScrollBar 拉回目前 Cell，
+            // 造成「編輯尚未鎖定，ScrollBar 卻卡住」的現象。
+            long highlightGeneration = _dataGridAutoRestoreGeneration;
+
             Dispatcher.BeginInvoke(
                 new Action(() =>
                 {
                     try
                     {
-                        // 這個回呼可能在批次修改完成後才真正執行。
-                        // 再檢查一次，避免它把 ScrollBar 強制捲回選取列。
+                        // 使用者已經改變 ScrollBar / 視野控制權後，
+                        // 這個舊回呼立即作廢。
+                        if (highlightGeneration != _dataGridAutoRestoreGeneration)
+                            return;
+
                         if (_suppressDataGridAutoScrollAfterBatch)
                             return;
 
@@ -5806,10 +5816,9 @@ namespace QuickPlayCSharp.UI
                         var cell = FindDataGridCell(currentRom, currentColumn);
                         if (cell == null)
                         {
-                            RomDataGrid.ScrollIntoView(currentRom, currentColumn);
-                            Dispatcher.BeginInvoke(
-                                new Action(UpdateCurrentCellHighlight),
-                                DispatcherPriority.Render);
+                            // ⭐ 編輯模式下絕對不要為了畫白框而 ScrollIntoView。
+                            // Cell 暫時不存在就放棄這次白框更新，等下一次
+                            // CurrentCellChanged / SelectionChanged 再重新處理。
                             return;
                         }
 
@@ -25820,29 +25829,49 @@ namespace QuickPlayCSharp.UI
             if (_isUpdatingRightPanelPreview)
                 return;
 
+            // ⭐ 編輯模式下，圖片 Tab 改變不應該重新定位 DataGrid。
+            // 使用者此時可能正在自由拖動 ScrollBar；右側 Tab 的延遲事件
+            // 不得把畫面拉回目前選取遊戲。
+            if (_isEditingMode)
+                return;
+
             // ⭐ 群組「全部展開」/ 批次修改完成後，已經進入「使用者自行
             //    控制 ScrollBar」狀態。
-            //    這裡原本仍會排一個 Dispatcher 回呼，稍後再次呼叫
-            //    ScrollIntoView(selectedRom)，因此即使前面的防線已經擋住，
-            //    ScrollBar 拖動後仍會被瞬間拉回目前選取遊戲。
-            //    在排入回呼前直接切斷這條最後的自動定位鏈。
             if (_suppressDataGridAutoScrollAfterBatch)
                 return;
+
+            long tabScrollGeneration = _dataGridAutoRestoreGeneration;
 
             // ⭐ 點 Tab 後把鍵盤焦點還給遊戲列表
             Dispatcher.BeginInvoke(
                 new Action(() =>
                 {
-                    if (RomDataGrid != null &&
-                        RomDataGrid.Items.Count > 0 &&
-                        RomDataGrid.SelectedItem != null)
+                    try
                     {
-                        Keyboard.Focus(RomDataGrid);
+                        // 這個回呼排入後，如果使用者已經操作 ScrollBar，
+                        // 就不允許它再搶回視野。
+                        if (tabScrollGeneration != _dataGridAutoRestoreGeneration ||
+                            _dataGridScrollBarUserInteracted ||
+                            IsDataGridScrollBarBeingManipulated() ||
+                            _isEditingMode ||
+                            _suppressDataGridAutoScrollAfterBatch)
+                            return;
 
-                        if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                        if (RomDataGrid != null &&
+                            RomDataGrid.Items.Count > 0 &&
+                            RomDataGrid.SelectedItem != null)
                         {
-                            RomDataGrid.ScrollIntoView(selectedRom);
+                            Keyboard.Focus(RomDataGrid);
+
+                            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                            {
+                                RomDataGrid.ScrollIntoView(selectedRom);
+                            }
                         }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[DataGridTabScroll] Restore failed: {ex.Message}");
                     }
                 }),
                 DispatcherPriority.Input);
@@ -26937,6 +26966,16 @@ namespace QuickPlayCSharp.UI
                     if (_isEditingMode)
                     {
                         e.Handled = true;
+
+                        // ⭐ 空白區「等同 Enter」時，也必須套用 Enter 的
+                        // ScrollBar 防卡住保護。
+                        // 空白區點擊會引發 Focus / CurrentCell / Selection 的
+                        // 後續事件；如果沒有先取消舊的自動定位回呼，
+                        // Commit 後可能又把 ScrollBar 拉回目前遊戲。
+                        _suppressDataGridAutoScrollAfterBatch = true;
+                        _dataGridScrollBarUserInteracted = false;
+                        ++_dataGridAutoRestoreGeneration;
+
                         RomDataGrid.Focus();
 
                         var currentItem =
@@ -26977,6 +27016,18 @@ namespace QuickPlayCSharp.UI
                                 }
 
                                 SyncSelectionToCurrentCell();
+
+                                // ⭐ 這裡「刻意不解除」ScrollBar / AutoScroll 抑制。
+                                //
+                                // 原因：空白區點擊後，SelectionChanged 的 150ms 預覽更新、
+                                // CurrentCellChanged，以及其他 Render / Input 延遲回呼，
+                                // 可能在 Background 之後才執行。如果在這裡提早把 suppress
+                                // 設回 false，後面的 UpdateRightPanelPreview() 仍可能
+                                // ScrollIntoView(currentRom)，導致 ScrollBar 又被拉回原位。
+                                //
+                                // 因此「空白區 = Enter」完成後，持續禁止自動定位；
+                                // 使用者下一次點資料列或操作 ScrollBar 時，既有的
+                                // RomDataGrid_PreviewMouseLeftButtonDown 會重新取得控制權。
                             }
                             else
                             {
