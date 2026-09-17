@@ -1,4 +1,4 @@
-// GamePowerCenter v75 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -24,6 +24,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -533,6 +534,537 @@ namespace QuickPlayCSharp.UI
             new ImageEditorConfig();
 
         private readonly string _mameTextConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_text_config.json");
+        // ================================================================
+        // 類型 / 語言 ComboBox 滑鼠選項處理
+        // 不改 XAML、不改既有資料邏輯。
+        // 直接監聽真正產生出來的 ComboBoxItem，避開 DataGrid / Popup
+        // 外層滑鼠事件已被 Handled 的問題。
+        // ================================================================
+        private readonly HashSet<ComboBoxItem> _v20HookedComboItems = new();
+        private readonly Dictionary<ComboBoxItem, ComboBox> _v20ComboItemOwners = new();
+        private readonly HashSet<UIElement> _v21HookedPopupRoots = new();
+
+
+
+        private string GetComboHeaderV20(ComboBox comboBox)
+        {
+            DataGridCell? cell = FindVisualParent<DataGridCell>(comboBox);
+            return cell?.Column?.Header?.ToString()?.Trim() ?? "?";
+        }
+
+        private void InstallV20ComboItemHooks(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return;
+
+            string header = GetComboHeaderV20(comboBox);
+
+            int hooked = 0;
+            for (int i = 0; i < comboBox.Items.Count; i++)
+            {
+                if (comboBox.ItemContainerGenerator.ContainerFromIndex(i)
+                    is not ComboBoxItem item)
+                {
+                    continue;
+                }
+
+                if (_v20HookedComboItems.Add(item))
+                {
+                    _v20ComboItemOwners[item] = comboBox;
+
+                    item.AddHandler(
+                        UIElement.PreviewMouseLeftButtonDownEvent,
+                        new MouseButtonEventHandler(V20ComboBoxItem_PreviewMouseLeftButtonDown),
+                        true);
+
+                    item.AddHandler(
+                        UIElement.MouseLeftButtonUpEvent,
+                        new MouseButtonEventHandler(V20ComboBoxItem_MouseLeftButtonUp),
+                        true);
+
+                    hooked++;
+                }
+            }
+
+            
+        }
+
+        // V21：實際問題在於 ComboBoxItem 事件可能根本沒有掛上。
+        // 因此改成在 XAML 的 Loaded 時就直接掛到 PART_Popup 的 Child。
+        // Popup 本身是獨立視覺樹，這裡可直接看到滑鼠進入下拉項目的 PreviewMouseDown。
+        private void InstallV21PopupMouseHook(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return;
+
+            string header = GetComboHeaderV20(comboBox);
+            Popup? popup = comboBox.Template.FindName("PART_Popup", comboBox) as Popup;
+
+            if (popup == null)
+            {
+                
+                return;
+            }
+
+            if (popup.Child is not UIElement popupRoot)
+            {
+                
+                return;
+            }
+
+            if (!_v21HookedPopupRoots.Add(popupRoot))
+                return;
+
+            popupRoot.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(V21Popup_PreviewMouseLeftButtonDown),
+                true);
+
+            popupRoot.AddHandler(
+                UIElement.PreviewMouseLeftButtonUpEvent,
+                new MouseButtonEventHandler(V21Popup_PreviewMouseLeftButtonUp),
+                true);
+
+            
+        }
+
+        private ComboBoxItem? FindComboBoxItemV21(DependencyObject? source)
+        {
+            if (source == null)
+                return null;
+
+            if (source is ComboBoxItem direct)
+                return direct;
+
+            return FindVisualParent<ComboBoxItem>(source);
+        }
+
+        private ComboBox? FindOwnerComboBoxV21(ComboBoxItem item)
+        {
+            if (_v20ComboItemOwners.TryGetValue(item, out ComboBox? owner))
+                return owner;
+
+            // Popup 是獨立視覺樹，因此不能單純往上找到 ComboBox。
+            // 從目前所有正在使用的 ComboBoxItem owner map 補登記。
+            foreach (var pair in _v20ComboItemOwners)
+            {
+                if (ReferenceEquals(pair.Key, item))
+                    return pair.Value;
+            }
+
+            return null;
+        }
+
+
+        private GameRom? GetEditingGameRomForComboV23(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return null;
+
+            // 不再相信 ComboBox.DataContext。
+            // DataGridTemplateColumn 的 Popup / Template 視覺樹在 WPF 中可能讓
+            // DataContext 看起來不是 GameRom；真正的編輯資料來源是 DataGridRow.Item。
+            DataGridRow? row =
+                ItemsControl.ContainerFromElement(RomDataGrid, comboBox) as DataGridRow;
+
+            if (row?.Item is GameRom rowRom)
+                return rowRom;
+
+            // 第二道防線：由目前 Cell 找回同一筆資料。
+            if (RomDataGrid.CurrentCell.Item is GameRom currentRom)
+                return currentRom;
+
+            // 第三道防線：目前選取項目。
+            if (RomDataGrid.SelectedItem is GameRom selectedRom)
+                return selectedRom;
+
+            return null;
+        }
+
+        private bool IsEmulatorComboBoxV25(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return false;
+
+            string header = GetComboHeaderV24(comboBox);
+            if (string.Equals(header, "執行模擬器", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // DataGridComboBoxColumn 的 ComboBox 沒有 Text Binding；
+            // 若 VisualTree 取不到 Header，改用 SelectedItem Binding Path 判斷。
+            var binding = BindingOperations.GetBinding(comboBox, ComboBox.SelectedItemProperty);
+            return string.Equals(
+                binding?.Path?.Path,
+                nameof(GameRom.Emulator),
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void ApplyV25EmulatorComboSelection(ComboBox comboBox, ComboBoxItem item)
+        {
+            if (comboBox == null || item == null)
+                return;
+
+            object? selected = item.Content;
+            if (selected == null)
+                return;
+
+            int index = comboBox.Items.IndexOf(selected);
+            if (index >= 0)
+                comboBox.SelectedIndex = index;
+            else
+                comboBox.SelectedItem = selected;
+
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            if (rom != null && selected is QuickPlayCSharp.Models.Emulator emulator)
+            {
+                // V28：資料已在第一次點擊時正確修改。這裡只同步目前編輯 ComboBox，
+                // 不儲存、不重建資料庫、不觸發 F5。
+                rom.Emulator = emulator;
+                comboBox.SelectedItem = emulator;
+                comboBox.GetBindingExpression(ComboBox.SelectedItemProperty)?.UpdateSource();
+
+                
+            }
+            else
+            {
+                
+            }
+        }
+
+        private void ApplyV23EditableComboSelection(ComboBox comboBox, ComboBoxItem item)
+        {
+            if (comboBox == null || item == null)
+                return;
+
+            string value = item.Content?.ToString() ?? string.Empty;
+            int index = comboBox.Items.IndexOf(item.Content);
+
+            if (index >= 0)
+                comboBox.SelectedIndex = index;
+            else
+                comboBox.SelectedItem = item.Content;
+
+            comboBox.Text = value;
+
+            // ⭐ V23 核心：
+            // 不只依賴 ComboBox.Text Binding，直接把值寫進真正的 GameRom。
+            // 這樣即使 WPF Popup / DataTemplate 的 Binding 在滑鼠事件期間
+            // 尚未完成，也不會讓使用者選了項目卻看起來「沒有選到」。
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            string header = GetComboHeaderV24(comboBox);
+            string bindingPath = GetEditableComboBindingPathV24(comboBox);
+
+            if (rom != null)
+            {
+                // ⭐ V24：不再依賴 GetComboHeader 找欄位。
+                // XAML 已經把 Text 綁定到 GameType / Language，直接使用 Binding Path
+                // 是最可靠的欄位判斷方式。
+                if (string.Equals(bindingPath, nameof(GameRom.GameType), StringComparison.OrdinalIgnoreCase))
+                {
+                    rom.GameType = value;
+                }
+                else if (string.Equals(bindingPath, nameof(GameRom.Language), StringComparison.OrdinalIgnoreCase))
+                {
+                    rom.Language = value;
+                }
+
+                
+            }
+            else
+            {
+                
+            }
+
+            // 同步原本 XAML 的 Text Binding；這仍保留，作為 UI 層同步。
+            comboBox.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+        }
+
+        private string GetEditableComboBindingPathV24(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return string.Empty;
+
+            var binding = comboBox.GetBindingExpression(ComboBox.TextProperty)?.ParentBinding;
+            return binding?.Path?.Path ?? string.Empty;
+        }
+
+        private string GetComboHeaderV24(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return string.Empty;
+
+            string path = GetEditableComboBindingPathV24(comboBox);
+            if (string.Equals(path, nameof(GameRom.GameType), StringComparison.OrdinalIgnoreCase))
+                return "類型";
+            if (string.Equals(path, nameof(GameRom.Language), StringComparison.OrdinalIgnoreCase))
+                return "語言";
+
+            DependencyObject? current = comboBox;
+            while (current != null)
+            {
+                if (current is DataGridCell cell)
+                    return cell.Column?.Header?.ToString() ?? string.Empty;
+                current = VisualTreeHelper.GetParent(current);
+            }
+
+            return string.Empty;
+        }
+
+        private void ApplyV22EditableComboSelection(ComboBox comboBox, ComboBoxItem item)
+        {
+            if (comboBox == null || item == null)
+                return;
+
+            int index = comboBox.Items.IndexOf(item.Content);
+            string value = item.Content?.ToString() ?? string.Empty;
+
+            if (index >= 0)
+                comboBox.SelectedIndex = index;
+            else
+                comboBox.SelectedItem = item.Content;
+
+            // Editable ComboBox 的 Text 是實際綁定 GameType / Language 的屬性。
+            // SelectedItem 只負責 UI 選取，因此兩者都明確同步。
+            comboBox.Text = value;
+            comboBox.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+
+            
+        }
+
+        private void V22VerifyEditableComboSelection(ComboBox comboBox)
+        {
+            if (comboBox == null)
+                return;
+
+            string header = GetComboHeaderV20(comboBox);
+            string value = comboBox.Text ?? string.Empty;
+
+            
+
+            // Binding 若因 WPF ComboBox 原生事件重新整理而把 Text 拉回去，
+            // 在下拉選取完成後再做一次明確同步。
+            comboBox.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            if (rom != null)
+            {
+                
+            }
+        }
+
+        private void V21Popup_PreviewMouseLeftButtonDown(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            ComboBoxItem? item = FindComboBoxItemV21(source);
+
+            
+
+            if (item == null)
+                return;
+
+            ComboBox? comboBox = FindOwnerComboBoxV21(item);
+            if (comboBox == null)
+            {
+                
+                return;
+            }
+
+            string header = GetComboHeaderV20(comboBox);
+            string value = item.Content?.ToString() ?? string.Empty;
+
+            
+
+            if (!_isEditingMode)
+                return;
+
+            // ⭐ V26：
+            // 「執行模擬器」是 DataGridComboBoxColumn，Item.Content 是 Emulator 物件。
+            // 這裡不能再走 V23 的字串 ComboBox 處理，否則第一次點擊時會先把
+            // SelectedIndex / Text 寫成 Emulator 型別名稱，干擾真正的 V25 選取。
+            // 執行模擬器統一交給 V20ComboBoxItem_PreviewMouseLeftButtonDown()
+            // 的 V25 分流處理。
+            if (IsEmulatorComboBoxV25(comboBox))
+            {
+                
+                return;
+            }
+
+            try
+            {
+                ApplyV23EditableComboSelection(comboBox, item);
+
+                
+
+                // Popup 上層已經會把事件標記為 Handled。
+                // 這裡不再依賴 e.Handled 來完成選取，而是由我們明確同步 Binding。
+                e.Handled = true;
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (comboBox.IsDropDownOpen)
+                        comboBox.IsDropDownOpen = false;
+
+                    V22VerifyEditableComboSelection(comboBox);
+                }), DispatcherPriority.Input);
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    V22VerifyEditableComboSelection(comboBox);
+                }), DispatcherPriority.DataBind);
+            }
+            catch (Exception)
+            {
+                // 避免 ComboBox Popup 事件例外影響編輯流程。
+            }
+        }
+
+        private void V21Popup_PreviewMouseLeftButtonUp(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            ComboBoxItem? item = FindComboBoxItemV21(source);
+
+            
+        }
+
+        // ⭐ V25：執行模擬器下拉選單開啟後，補掛 Popup / Item Hook。
+        private void V25EmulatorComboBox_DropDownOpened(object? sender, EventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+
+            
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV21PopupMouseHook(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Render);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV21PopupMouseHook(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Render);
+        }
+
+        private void V20ComboBox_DropDownOpened(object? sender, EventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+
+            string header = GetComboHeaderV20(comboBox);
+
+            
+
+            // Popup 開啟後才會真正產生可點擊的 ComboBoxItem。
+            // 分兩個 Dispatcher 階段嘗試，避免只抓到尚未建立的容器。
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Render);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private void V20ComboBoxItem_PreviewMouseLeftButtonDown(
+            object? sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (sender is not ComboBoxItem item)
+                return;
+
+            if (!_v20ComboItemOwners.TryGetValue(item, out ComboBox? comboBox) ||
+                comboBox == null)
+            {
+                
+                return;
+            }
+
+            string header = GetComboHeaderV20(comboBox);
+
+            string value = item.Content?.ToString() ?? string.Empty;
+
+            
+
+            if (!_isEditingMode)
+                return;
+
+            // ⭐ V25：依欄位分流。
+            // 類型／語言是字串；執行模擬器的 item.Content 則是 Emulator 物件。
+            try
+            {
+                if (IsEmulatorComboBoxV25(comboBox))
+                {
+                    ApplyV25EmulatorComboSelection(comboBox, item);
+                }
+                else
+                {
+                    ApplyV23EditableComboSelection(comboBox, item);
+                }
+
+                
+
+                // 不讓這次 MouseDown 再回到 DataGrid 重新選取 Cell。
+                e.Handled = true;
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (comboBox.IsDropDownOpen)
+                            comboBox.IsDropDownOpen = false;
+
+                        // V28：只刷新 DataGrid 的目前 ItemsView，讓非編輯顯示元素
+                        // 重新讀取 GameRom.Emulator；不重新掃描、不寫磁碟。
+                        if (_isEditingMode &&
+                            RomDataGrid != null &&
+                            RomDataGrid.ItemsSource != null)
+                        {
+                            RomDataGrid.Items.Refresh();
+                            RomDataGrid.UpdateLayout();
+                        }
+
+                        
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Background);
+            }
+            catch (Exception)
+            {
+                // 避免 ComboBox Popup 事件例外影響編輯流程。
+            }
+        }
+
+        private void V20ComboBoxItem_MouseLeftButtonUp(
+            object? sender,
+            System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (sender is not ComboBoxItem item)
+                return;
+
+            if (!_v20ComboItemOwners.TryGetValue(item, out ComboBox? comboBox) ||
+                comboBox == null)
+            {
+                
+                return;
+            }
+
+            string header = GetComboHeaderV20(comboBox);
+
+            
+        }
+
         private void BuildGroupIndex()
         {
             // 🎯【平台隔離防線】：結合 Platform 與 GroupId，避免 Softlist 與 Arcade 的同名群組互相干擾崩潰
@@ -550,6 +1082,24 @@ namespace QuickPlayCSharp.UI
         {
             if (sender is not ComboBox comboBox || !comboBox.IsEditable)
                 return;
+
+            
+
+            // Loaded 是目前 XAML 已確認一定會觸發的入口。
+            // 不再依賴 PreparingCellForEdit 才安裝滑鼠處理。
+            comboBox.DropDownOpened -= V20ComboBox_DropDownOpened;
+            comboBox.DropDownOpened += V20ComboBox_DropDownOpened;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                InstallV21PopupMouseHook(comboBox);
+            }), DispatcherPriority.Loaded);
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                InstallV20ComboItemHooks(comboBox);
+                InstallV21PopupMouseHook(comboBox);
+            }), DispatcherPriority.Render);
 
             Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -2415,6 +2965,22 @@ namespace QuickPlayCSharp.UI
             }
 
             bool hadRomChanges = await MergeRomChangesIntoMemoryAsync();
+
+            // ⭐【V29】Merge rom_changes.json 後重新對齊 Emulator 物件參考。
+            // rom_cache 載入時原本已經對齊到 platform_configs.json 裡的 Emulator；
+            // 但 Delta Merge 會把 JSON 反序列化出的「新 Emulator 物件」重新指定給 GameRom。
+            // DataGridComboBoxColumn 的 ItemsSource 使用的是 platform_configs 裡的物件，
+            // 因此兩者名稱相同但「物件參考不同」時，SelectedItem 找不到項目，畫面會顯示空白。
+            //
+            // 這正好符合目前現象：
+            //   第一次 F5：實際 GameRom.Emulator 有值，但畫面空白。
+            //   下一次 F5：前一次背景 Full Save 已經把 Delta 合併結果寫進 cache，
+            //             再由 cache 載入並對齊 Emulator，畫面恢復正常。
+            //
+            // V29 在「Cache 載入 + Delta Merge」完成後再做一次物件參考對齊，
+            // 不改資料、不寫檔，只修正 ComboBox SelectedItem 所需的 reference identity。
+            SynchronizeRomEmulatorReferences();
+
             bool romFileNameChanged = SynchronizeRomFileNamesFromRomPath();
 
             // 🎯 名稱互換完成後，統一重新建立 SortWeight。
@@ -9046,6 +9612,78 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // ================================================================
+        // ⭐【V29】統一 GameRom.Emulator 與 platform_configs.json 的物件參考
+        //
+        // GameRom.Emulator 可能來自：
+        //   1. rom_cache.json 的反序列化
+        //   2. rom_changes.json Delta 的反序列化
+        //
+        // 這兩種來源都可能產生「內容相同、但不是同一個 Emulator 物件」的情況。
+        // DataGridComboBoxColumn 的 ItemsSource 則來自 _customPlatforms.Emulators，
+        // SelectedItemBinding 要求實際 SelectedItem 能在 ItemsSource 找到對應項目。
+        //
+        // 因此只要 EmulatorName 相同，就重新指向設定檔中的 canonical Emulator。
+        // 只修正 object reference，不改 EmulatorName，也不寫入任何檔案。
+        // ================================================================
+        private void SynchronizeRomEmulatorReferences()
+        {
+            if (_allScannedRoms == null ||
+                _allScannedRoms.Count == 0 ||
+                _customPlatforms == null ||
+                _customPlatforms.Count == 0)
+            {
+                return;
+            }
+
+            var emuLookup = new Dictionary<string, Emulator>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var platform in _customPlatforms)
+            {
+                if (platform?.Emulators == null)
+                    continue;
+
+                foreach (var emulator in platform.Emulators)
+                {
+                    if (emulator == null || string.IsNullOrWhiteSpace(emulator.EmulatorName))
+                        continue;
+
+                    emuLookup[$"{platform.PlatformName}|{emulator.EmulatorName}"] = emulator;
+                }
+            }
+
+            int alignedCount = 0;
+            int unresolvedCount = 0;
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom == null ||
+                    rom.Emulator == null ||
+                    string.IsNullOrWhiteSpace(rom.Platform) ||
+                    string.IsNullOrWhiteSpace(rom.Emulator.EmulatorName))
+                {
+                    continue;
+                }
+
+                string key = $"{rom.Platform}|{rom.Emulator.EmulatorName}";
+
+                if (emuLookup.TryGetValue(key, out var canonicalEmulator))
+                {
+                    if (!ReferenceEquals(rom.Emulator, canonicalEmulator))
+                    {
+                        rom.Emulator = canonicalEmulator;
+                        alignedCount++;
+                    }
+                }
+                else
+                {
+                    // 某些特殊平台可能在 configPlatformName 使用去掉 -SL 的名稱。
+                    // 保留既有 Emulator，不因找不到設定而把實際資料清成 null。
+                    unresolvedCount++;
+                }
+            }
+        }
+
         private async Task<bool> MergeRomChangesIntoMemoryAsync()
         {
             if (!File.Exists(_romChangesPath)) return false;
@@ -15242,6 +15880,25 @@ namespace QuickPlayCSharp.UI
                         comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
                         comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
 
+                        // ⭐ V25：執行模擬器也是 DataGridComboBoxColumn，
+                        //    與「類型／語言」一樣，Popup 的 MouseDown 可能被上層攔截。
+                        //    在這裡直接安裝 Popup 與 ComboBoxItem Hook，讓滑鼠點擊能
+                        //    明確寫回真正的 GameRom.Emulator。
+                        comboBox.DropDownOpened -= V25EmulatorComboBox_DropDownOpened;
+                        comboBox.DropDownOpened += V25EmulatorComboBox_DropDownOpened;
+
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            InstallV20ComboItemHooks(comboBox);
+                            InstallV21PopupMouseHook(comboBox);
+                        }), System.Windows.Threading.DispatcherPriority.Loaded);
+
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            InstallV20ComboItemHooks(comboBox);
+                            InstallV21PopupMouseHook(comboBox);
+                        }), System.Windows.Threading.DispatcherPriority.Render);
+
                         Dispatcher.BeginInvoke(new Action(() =>
                         {
                             comboBox.Focus();
@@ -15258,6 +15915,11 @@ namespace QuickPlayCSharp.UI
                 {
                     comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
                     comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
+
+                    comboBox.DropDownOpened -= V20ComboBox_DropDownOpened;
+                    comboBox.DropDownOpened += V20ComboBox_DropDownOpened;
+
+                    
 
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
