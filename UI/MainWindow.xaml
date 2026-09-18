@@ -30,7 +30,7 @@
             </Style.Triggers>
         </Style>
     </Window.Resources>
-    <Grid>
+    <Grid x:Name="MainRootGrid">
         <!-- 🎯 回歸最乾淨的 3 列結構：按鈕列、主資料列、狀態列 -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -74,7 +74,7 @@
                         <!--
                             ⭐ 搜尋歷史 ComboBox 專用 Template
                             不使用 WPF 預設右側 ToggleButton，因此右側下拉箭頭永久消失。
-                            只有程式控制 IsDropDownOpen 時才會顯示歷史 Popup。
+                            歷史清單直接顯示在搜尋框下方，不使用 Popup。
                         -->
                         <ComboBox.Template>
                             <ControlTemplate TargetType="{x:Type ComboBox}">
@@ -100,30 +100,11 @@
                                                         UpdateSourceTrigger=PropertyChanged}"/>
                                     </Border>
 
-                                    <!-- 歷史關鍵字 Popup；沒有 ToggleButton / 下拉箭頭。 -->
-                                    <Popup x:Name="PART_Popup"
-                                           Placement="Bottom"
-                                           PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
-                                           IsOpen="{TemplateBinding IsDropDownOpen}"
-                                           AllowsTransparency="True"
-                                           Focusable="False"
-                                           IsHitTestVisible="True"
-                                           StaysOpen="True"
-                                           PopupAnimation="Slide">
-                                        <Border Background="White"
-                                                BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
-                                                BorderThickness="1"
-                                                MinWidth="140">
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                          HorizontalScrollBarVisibility="Disabled">
-                                                <ItemsPresenter IsHitTestVisible="True"/>
-                                            </ScrollViewer>
-                                        </Border>
-                                    </Popup>
                                 </Grid>
                             </ControlTemplate>
                         </ComboBox.Template>
                     </ComboBox>
+
                     <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
                 </Grid>
                 <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
@@ -1040,5 +1021,35 @@
                 <ProgressBar x:Name="ScanProgressBar" Width="100" Height="12" Visibility="Collapsed"/>
             </StatusBarItem>
         </StatusBar>
-    </Grid>
+    
+
+        <!-- ⭐ 搜尋歷史清單：放在 MainWindow 最上層的同一個 Grid。
+             不使用 Popup，也不放在 ToolBar 內，避免被 ToolBar/主資料區遮住。
+             Canvas 本身不參與工具列高度計算，ListBox 會浮在搜尋框正下方。 -->
+        <Canvas x:Name="SearchHistoryOverlayCanvas"
+                Grid.Row="0" Grid.RowSpan="3"
+                Panel.ZIndex="99999"
+                IsHitTestVisible="True">
+            <ListBox x:Name="LstSearchHistory"
+                     Width="140"
+                     Height="125"
+                     Visibility="Collapsed"
+                     IsHitTestVisible="True"
+                     Background="White"
+                     Foreground="Black"
+                     BorderBrush="#FFABADB3"
+                     BorderThickness="1"
+                     SelectionChanged="LstSearchHistory_SelectionChanged"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="4,3"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                        <Setter Property="Foreground" Value="Black"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+        </Canvas>
+</Grid>
 </Window>

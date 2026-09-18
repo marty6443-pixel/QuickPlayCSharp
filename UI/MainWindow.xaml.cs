@@ -1,4 +1,4 @@
-// GamePowerCenter v75 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -229,6 +229,7 @@ namespace QuickPlayCSharp.UI
         private readonly string _searchHistoryPath = Path.Combine(
             AppDomain.CurrentDomain.BaseDirectory, "dats", "search_history.json");
         private bool _searchHistoryUpdating = false;
+        private bool _searchHistoryKeyboardMode = false;
         private bool _searchHistoryMousePending = false;
         private GameRom? _searchHistoryPendingRom = null;
 
@@ -404,9 +405,20 @@ namespace QuickPlayCSharp.UI
             //    我們自己控制「空白時點擊開啟、開始輸入立即收合」。
             // ⭐ 搜尋歷史由我們自己控制 Popup 開關；輸入時立即收合。
             CmbSearchKey.StaysOpenOnEdit = false;
+            CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
 
             CmbSearchKey.PreviewMouseLeftButtonDown -= CmbSearchKey_PreviewMouseLeftButtonDown;
             CmbSearchKey.PreviewMouseLeftButtonDown += CmbSearchKey_PreviewMouseLeftButtonDown;
+
+            // 搜尋歷史清單：使用鍵盤上下移動、Enter 確定。
+            if (LstSearchHistory != null)
+            {
+                LstSearchHistory.PreviewKeyDown -= LstSearchHistory_PreviewKeyDown;
+                LstSearchHistory.PreviewKeyDown += LstSearchHistory_PreviewKeyDown;
+                LstSearchHistory.PreviewMouseLeftButtonDown -= LstSearchHistory_PreviewMouseLeftButtonDown;
+                LstSearchHistory.PreviewMouseLeftButtonDown += LstSearchHistory_PreviewMouseLeftButtonDown;
+            }
 
             CmbSearchKey.PreviewMouseRightButtonDown -= CmbSearchKey_PreviewMouseRightButtonDown;
             CmbSearchKey.PreviewMouseRightButtonDown += CmbSearchKey_PreviewMouseRightButtonDown;
@@ -450,18 +462,91 @@ namespace QuickPlayCSharp.UI
                 textBox.PreviewKeyDown += SearchComboEditableTextBox_PreviewKeyDown;
             }
 
-            // Popup 是獨立的視覺樹；直接掛在 Popup.Child，讓歷史項目一定能以滑鼠點選。
-            InstallSearchHistoryPopupMouseHook(comboBox);
         }
 
         private void SearchComboEditableTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
             // ⭐ 開始輸入任何字元時，立即收合歷史下拉選單。
             CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
         }
 
         private void SearchComboEditableTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            // ============================================================
+            // 搜尋框的鍵盤操作規則
+            //
+            // 1. 空白 + 歷史清單已顯示：
+            //    ↑ → 收合清單，焦點留在搜尋框。
+            //    ↓ → 進入歷史清單，之後由 ListBox 接手 ↑ / ↓。
+            //
+            // 2. 進入歷史清單後：
+            //    ↑ / ↓ → 移動選取，不立即搜尋。
+            //    Enter  → 確定並搜尋。
+            //    Esc    → 跳脫清單，回到搜尋框。
+            //
+            // 3. 開始輸入文字時，其他 TextInput / Delete / Paste 流程
+            //    仍會立即收合歷史清單。
+            // ============================================================
+
+            if (e.Key == Key.Up)
+            {
+                if (LstSearchHistory != null &&
+                    LstSearchHistory.Visibility == Visibility.Visible)
+                {
+                    HideSearchHistoryList();
+                    _searchHistoryKeyboardMode = false;
+                    e.Handled = true;
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Down)
+            {
+                if (_searchHistory.Count > 0 &&
+                    string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                {
+                    // 確保清單存在；正常情況下滑鼠/F3 已經先顯示。
+                    if (LstSearchHistory.Visibility != Visibility.Visible)
+                        ShowSearchHistoryList();
+
+                    if (LstSearchHistory.Items.Count > 0)
+                    {
+                        _searchHistoryKeyboardMode = true;
+
+                        // 第一次進入清單時預設選第一筆。
+                        if (LstSearchHistory.SelectedIndex < 0)
+                            LstSearchHistory.SelectedIndex = 0;
+
+                        LstSearchHistory.Focus();
+                        LstSearchHistory.ScrollIntoView(
+                            LstSearchHistory.SelectedItem);
+                    }
+
+                    // 不讓 ComboBox 自己把 ↓ 解讀成開啟原生 Popup。
+                    e.Handled = true;
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Escape)
+            {
+                if (LstSearchHistory != null &&
+                    LstSearchHistory.Visibility == Visibility.Visible)
+                {
+                    HideSearchHistoryList();
+                    _searchHistoryKeyboardMode = false;
+
+                    CmbSearchKey.Focus();
+
+                    e.Handled = true;
+                }
+
+                return;
+            }
+
             // Delete / Backspace / Ctrl+V 等會改變文字，也應先收合。
             if (e.Key == Key.Back ||
                 e.Key == Key.Delete ||
@@ -469,100 +554,185 @@ namespace QuickPlayCSharp.UI
                  e.Key == Key.V))
             {
                 CmbSearchKey.IsDropDownOpen = false;
+                HideSearchHistoryList();
             }
+        }
+
+        // ================================================================
+        // ⭐ 搜尋歷史改為「主視窗內的普通 ListBox」
+        //
+        // 不再使用 WPF Popup。Popup 會建立獨立 HWND，容易在主視窗最小化、
+        // 最大化、切換視窗時造成滑鼠輸入卡住。
+        // 歷史清單現在直接畫在 CmbSearchKey 外層 Grid 裡，因此與 MainWindow
+        // 共用同一個 HWND。
+        // ================================================================
+        private void ShowSearchHistoryList()
+        {
+            if (LstSearchHistory == null || _searchHistory.Count == 0)
+                return;
+
+            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                return;
+
+            // ⭐ 歷史清單現在位於 MainWindow 最上層 Canvas，
+            //    顯示前先把它精確定位到搜尋框正下方。
+            if (SearchHistoryOverlayCanvas != null && MainRootGrid != null)
+            {
+                try
+                {
+                    System.Windows.Point p = CmbSearchKey.TranslatePoint(
+                        new System.Windows.Point(0, CmbSearchKey.ActualHeight),
+                        MainRootGrid);
+
+                    Canvas.SetLeft(LstSearchHistory, p.X);
+                    Canvas.SetTop(LstSearchHistory, p.Y);
+                }
+                catch
+                {
+                    // 視覺樹尚未完成時，下一次點擊會重新定位。
+                }
+            }
+
+            _searchHistoryKeyboardMode = false;
+            LstSearchHistory.ItemsSource = null;
+            LstSearchHistory.ItemsSource = _searchHistory.ToList();
+            LstSearchHistory.SelectedIndex = -1;
+            LstSearchHistory.Visibility = Visibility.Visible;
+        }
+
+        private void HideSearchHistoryList()
+        {
+            if (LstSearchHistory != null)
+                LstSearchHistory.Visibility = Visibility.Collapsed;
+        }
+
+        private bool IsSearchHistorySource(DependencyObject? source)
+        {
+            if (source == null)
+                return false;
+
+            return ReferenceEquals(source, CmbSearchKey) ||
+                   FindVisualParent<ComboBox>(source) == CmbSearchKey ||
+                   FindVisualParent<ListBox>(source) == LstSearchHistory;
         }
 
         private void SearchHistoryWindow_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (CmbSearchKey == null || _searchHistory.Count == 0)
+            if (LstSearchHistory == null || _searchHistory.Count == 0)
                 return;
 
             DependencyObject? source = e.OriginalSource as DependencyObject;
-            ComboBox? owner = FindVisualParent<ComboBox>(source);
 
-            // 只接管搜尋 ComboBox 本體或其內部 Editable TextBox。
-            if (!ReferenceEquals(owner, CmbSearchKey) && !ReferenceEquals(source, CmbSearchKey))
+            // 點歷史清單本身：交給 ListBox 正常處理。
+            if (FindVisualParent<ListBox>(source) == LstSearchHistory)
                 return;
 
-            // 有文字時絕對不開歷史，讓使用者正常編輯游標。
-            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            // 點搜尋框：空白才顯示歷史；有文字則維持正常編輯。
+            // ⭐ 這裡絕對不能 e.Handled = true，否則會吃掉 PART_EditableTextBox
+            //    的 MouseDown，造成第一次點擊後沒有游標、完全無法輸入。
+            if (ReferenceEquals(source, CmbSearchKey) ||
+                FindVisualParent<ComboBox>(source) == CmbSearchKey)
+            {
+                if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    ShowSearchHistoryList();
+                else
+                    HideSearchHistoryList();
+
                 return;
+            }
 
-            // ⭐ 第一次點擊直接由 Window Preview 接管。
-            e.Handled = true;
-            CmbSearchKey.Focus();
-
-            if (CmbSearchKey.Template.FindName("PART_EditableTextBox", CmbSearchKey) is TextBox textBox)
-                textBox.Focus();
-
-            CmbSearchKey.IsDropDownOpen = true;
+            // 點主視窗其他位置：立即收合歷史。
+            HideSearchHistoryList();
         }
 
         private void CmbSearchKey_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            // ⭐ 搜尋框已有文字時，永遠不要開歷史；讓 TextBox 正常處理游標。
-            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
-            {
-                CmbSearchKey.IsDropDownOpen = false;
+            // ⭐ 不攔截 MouseDown，讓 EditableTextBox 正常取得焦點與游標。
+            //    空白時只負責顯示歷史清單；文字非空白時則收合清單。
+            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                ShowSearchHistoryList();
+            else
+                HideSearchHistoryList();
+        }
+
+        private void LstSearchHistory_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // 滑鼠操作一律回到一般模式，讓點擊項目時可以立即確定。
+            _searchHistoryKeyboardMode = false;
+        }
+
+        private void LstSearchHistory_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (LstSearchHistory == null || LstSearchHistory.Items.Count == 0)
                 return;
-            }
 
-            // ⭐ 空白時第一次點擊就直接接管：先取得焦點，再開 Popup。
-            //    e.Handled=true 可避免 WPF ComboBox 自己的焦點/Popup 邏輯
-            //    把這次開啟吃掉，造成必須第二次點擊。
-            if (_searchHistory.Count > 0)
+            switch (e.Key)
             {
-                e.Handled = true;
-                CmbSearchKey.Focus();
+                case Key.Up:
+                case Key.Down:
+                case Key.Home:
+                case Key.End:
+                    // 交給 ListBox 原生選取機制處理，但禁止 SelectionChanged
+                    // 在上下移動時立刻搜尋；等 Enter 才真正確定。
+                    _searchHistoryKeyboardMode = true;
+                    return;
 
-                Dispatcher.BeginInvoke(
-                    new Action(() =>
+                case Key.Enter:
+                    // Enter：確定目前選中的歷史關鍵字。
+                    if (LstSearchHistory.SelectedItem is string keyword &&
+                        !string.IsNullOrWhiteSpace(keyword))
                     {
-                        if (CmbSearchKey.IsKeyboardFocusWithin &&
-                            string.IsNullOrWhiteSpace(CmbSearchKey.Text) &&
-                            _searchHistory.Count > 0)
+                        _searchHistoryKeyboardMode = false;
+                        keyword = keyword.Trim();
+
+                        _searchHistoryUpdating = true;
+                        try
                         {
-                            CmbSearchKey.IsDropDownOpen = true;
+                            CmbSearchKey.SelectedItem = null;
+                            CmbSearchKey.Text = keyword;
                         }
-                    }),
-                    DispatcherPriority.Background);
+                        finally
+                        {
+                            _searchHistoryUpdating = false;
+                        }
+
+                        HideSearchHistoryList();
+                        BtnClearSearch.Visibility = Visibility.Visible;
+                        SearchDebounceTimer.Stop();
+                        FilterRomList(_currentSearchCriteria, keyword, true);
+                        e.Handled = true;
+                    }
+                    return;
+
+                case Key.Escape:
+                    _searchHistoryKeyboardMode = false;
+                    HideSearchHistoryList();
+                    CmbSearchKey.Focus();
+                    e.Handled = true;
+                    return;
             }
         }
 
-        private void InstallSearchHistoryPopupMouseHook(ComboBox comboBox)
+        private void LstSearchHistory_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (comboBox.Template.FindName("PART_Popup", comboBox) is not Popup popup)
+            if (_searchHistoryUpdating)
                 return;
 
-            if (popup.Child is not UIElement root)
+            if (LstSearchHistory.SelectedItem is not string keyword ||
+                string.IsNullOrWhiteSpace(keyword))
                 return;
 
-            root.RemoveHandler(
-                UIElement.PreviewMouseLeftButtonDownEvent,
-                new MouseButtonEventHandler(SearchHistoryPopup_PreviewMouseLeftButtonDown));
-            root.AddHandler(
-                UIElement.PreviewMouseLeftButtonDownEvent,
-                new MouseButtonEventHandler(SearchHistoryPopup_PreviewMouseLeftButtonDown),
-                true);
-        }
-
-        private void SearchHistoryPopup_PreviewMouseLeftButtonDown(object? sender, MouseButtonEventArgs e)
-        {
-            if (FindVisualParent<ComboBoxItem>(e.OriginalSource as DependencyObject) is not ComboBoxItem item)
+            // 鍵盤上下只是「移動選取」，不能在這裡提前搜尋。
+            // 真正確定由 Enter 的 PreviewKeyDown 處理。
+            if (_searchHistoryKeyboardMode)
                 return;
 
-            string keyword = item.Content?.ToString()?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(keyword))
-                return;
-
-            // ⭐ 直接由我們完成歷史項目的選取，避免自訂 Template 下 WPF
-            //    原生 ComboBox Popup 被卡住。
-            e.Handled = true;
+            keyword = keyword.Trim();
 
             _searchHistoryUpdating = true;
             try
             {
-                CmbSearchKey.SelectedItem = item.Content;
+                CmbSearchKey.SelectedItem = null;
                 CmbSearchKey.Text = keyword;
             }
             finally
@@ -570,7 +740,7 @@ namespace QuickPlayCSharp.UI
                 _searchHistoryUpdating = false;
             }
 
-            CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
             BtnClearSearch.Visibility = Visibility.Visible;
             SearchDebounceTimer.Stop();
             FilterRomList(_currentSearchCriteria, keyword, true);
@@ -581,24 +751,15 @@ namespace QuickPlayCSharp.UI
             // 搜尋框右鍵不開啟歷史。
             if (FindVisualParent<ComboBoxItem>(e.OriginalSource as DependencyObject) == null)
                 CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
         }
 
         private void CmbSearchKey_DropDownOpened(object? sender, EventArgs e)
         {
-            // 開啟後再補掛一次 Popup 滑鼠事件。WPF 有時會在 Popup 開啟
-            // 的時機才建立 Child，這裡可確保歷史項目一定可以用滑鼠選取。
-            InstallSearchHistoryPopupMouseHook(CmbSearchKey);
-
-            Dispatcher.BeginInvoke(
-                new Action(() => InstallSearchHistoryPopupMouseHook(CmbSearchKey)),
-                DispatcherPriority.Loaded);
-
-            // 焦點維持在可編輯文字框，但不改變文字或選取範圍。
-            if (CmbSearchKey.Template.FindName("PART_EditableTextBox", CmbSearchKey) is TextBox textBox &&
-                !textBox.IsKeyboardFocusWithin)
-            {
-                textBox.Focus();
-            }
+            // 搜尋歷史已不使用 ComboBox 原生 Popup。
+            // 若任何既有流程意外要求開啟原生下拉，立即關閉，避免產生 Popup HWND。
+            CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
         }
 
         private void CmbSearchKey_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -613,6 +774,7 @@ namespace QuickPlayCSharp.UI
                 // 但真正寫入/提升歷史仍必須等到滑鼠選遊戲。
                 CmbSearchKey.Text = keyword.Trim();
                 CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
                 BtnClearSearch.Visibility = Visibility.Visible;
 
                 SearchDebounceTimer.Stop();
@@ -713,6 +875,12 @@ namespace QuickPlayCSharp.UI
 
                 CmbSearchKey.SelectedIndex = -1;
                 CmbSearchKey.Text = currentText;
+
+                if (LstSearchHistory != null)
+                {
+                    LstSearchHistory.ItemsSource = _searchHistory.ToList();
+                    LstSearchHistory.Visibility = Visibility.Collapsed;
+                }
             }
             finally
             {
@@ -11977,7 +12145,168 @@ namespace QuickPlayCSharp.UI
                     ? e.SystemKey
                     : e.Key;
 
-            // F1～F12 統一在 WPF Window 的 PreviewKeyDown 處理。
+            // =========================================================
+            // ⭐ 搜尋歷史鍵盤導覽（必須放在 F1~F12 / Enter 全域處理之前）
+            //
+            // 空白搜尋框 + 歷史已顯示：
+            //   ↑   → 收合，焦點留在搜尋框
+            //   ↓   → 進入歷史清單
+            //
+            // 已進入歷史清單：
+            //   ↑ / ↓ → 手動移動 SelectedIndex
+            //   Enter  → 確定並搜尋
+            //   Esc    → 跳出清單，回搜尋框
+            //
+            // 這裡直接在 Window PreviewKeyDown 處理，避免事件繼續往下
+            // 被其他全域 Enter / DataGrid 快捷鍵攔截。
+            // =========================================================
+            DependencyObject? keySource = e.OriginalSource as DependencyObject;
+            bool sourceIsSearchBox =
+                ReferenceEquals(keySource, CmbSearchKey) ||
+                FindVisualParent<ComboBox>(keySource) == CmbSearchKey;
+            bool sourceIsSearchHistory =
+                FindVisualParent<ListBox>(keySource) == LstSearchHistory;
+
+            // =========================================================
+            // ⭐ 兩階段「↓」操作：
+            //
+            // 1. 搜尋框空白、歷史收合：第一次 ↓ 只「顯示歷史」，不選取、不搜尋。
+            // 2. 歷史已顯示、焦點仍在搜尋框：第二次 ↓ 才「進入歷史清單」。
+            //
+            // 這裡一定要先攔截，避免 Editable ComboBox 原生 ↓ 行為把
+            // CmbSearchKey.SelectedItem 改成第一筆，進而觸發搜尋。
+            // =========================================================
+            if (sourceIsSearchBox &&
+                actualKey == System.Windows.Input.Key.Down &&
+                string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            {
+                if (LstSearchHistory != null &&
+                    LstSearchHistory.Items.Count > 0)
+                {
+                    if (LstSearchHistory.Visibility != Visibility.Visible)
+                    {
+                        // 第一次 ↓：只展開，不移動焦點。
+                        ShowSearchHistoryList();
+                        _searchHistoryKeyboardMode = false;
+                        CmbSearchKey.Focus();
+                        e.Handled = true;
+                        return;
+                    }
+
+                    // 歷史已經顯示，第二次 ↓：正式進入歷史清單。
+                    if (!_searchHistoryKeyboardMode)
+                    {
+                        _searchHistoryKeyboardMode = true;
+                        if (LstSearchHistory.SelectedIndex < 0)
+                            LstSearchHistory.SelectedIndex = 0;
+
+                        LstSearchHistory.Focus();
+                        LstSearchHistory.ScrollIntoView(
+                            LstSearchHistory.SelectedItem);
+                        e.Handled = true;
+                        return;
+                    }
+                }
+            }
+
+            if (LstSearchHistory != null &&
+                LstSearchHistory.Visibility == Visibility.Visible)
+            {
+                if (sourceIsSearchBox)
+                {
+                    if (actualKey == System.Windows.Input.Key.Up)
+                    {
+                        // 歷史顯示但尚未進入：↑ 直接收合，焦點仍留搜尋框。
+                        HideSearchHistoryList();
+                        _searchHistoryKeyboardMode = false;
+                        CmbSearchKey.Focus();
+                        e.Handled = true;
+                        return;
+                    }
+                }
+
+                if (sourceIsSearchHistory)
+                {
+                    if (actualKey == System.Windows.Input.Key.Up)
+                    {
+                        // 已進入歷史清單，而且目前在第一筆時再按 ↑：
+                        // 跳脫歷史清單、收合，焦點回搜尋框。
+                        if (LstSearchHistory.SelectedIndex <= 0)
+                        {
+                            HideSearchHistoryList();
+                            _searchHistoryKeyboardMode = false;
+                            CmbSearchKey.Focus();
+                            e.Handled = true;
+                            return;
+                        }
+
+                        LstSearchHistory.SelectedIndex--;
+                        LstSearchHistory.ScrollIntoView(
+                            LstSearchHistory.SelectedItem);
+                        _searchHistoryKeyboardMode = true;
+                        e.Handled = true;
+                        return;
+                    }
+
+                    if (actualKey == System.Windows.Input.Key.Down)
+                    {
+                        if (LstSearchHistory.SelectedIndex <
+                            LstSearchHistory.Items.Count - 1)
+                        {
+                            LstSearchHistory.SelectedIndex++;
+                        }
+                        else if (LstSearchHistory.SelectedIndex < 0)
+                        {
+                            LstSearchHistory.SelectedIndex = 0;
+                        }
+
+                        LstSearchHistory.ScrollIntoView(
+                            LstSearchHistory.SelectedItem);
+                        _searchHistoryKeyboardMode = true;
+                        e.Handled = true;
+                        return;
+                    }
+
+                    if (actualKey == System.Windows.Input.Key.Enter)
+                    {
+                        if (LstSearchHistory.SelectedItem is string keyword &&
+                            !string.IsNullOrWhiteSpace(keyword))
+                        {
+                            keyword = keyword.Trim();
+                            _searchHistoryUpdating = true;
+                            try
+                            {
+                                CmbSearchKey.SelectedItem = null;
+                                CmbSearchKey.Text = keyword;
+                            }
+                            finally
+                            {
+                                _searchHistoryUpdating = false;
+                            }
+
+                            HideSearchHistoryList();
+                            _searchHistoryKeyboardMode = false;
+                            BtnClearSearch.Visibility = Visibility.Visible;
+                            SearchDebounceTimer.Stop();
+                            FilterRomList(_currentSearchCriteria, keyword, true);
+                        }
+
+                        e.Handled = true;
+                        return;
+                    }
+
+                    if (actualKey == System.Windows.Input.Key.Escape)
+                    {
+                        HideSearchHistoryList();
+                        _searchHistoryKeyboardMode = false;
+                        CmbSearchKey.Focus();
+                        e.Handled = true;
+                        return;
+                    }
+                }
+            }
+
+            // F1～F12 統一在 WPF Window 的 PreviewKeyDown 處理.
             // PreviewKeyDown 是 Tunnel 路徑，會先於 DataGrid / TextBox / ComboBox
             // 等子控制項取得按鍵，因此不需要再透過 WndProc 走第二條快捷鍵路徑。
             // 這也避免 F5 重建 MainWindow 時，新舊視窗各自收到一次 F5。
@@ -17733,16 +18062,31 @@ namespace QuickPlayCSharp.UI
         }
         private void BtnSelectAllSearch_Click(object sender, RoutedEventArgs e)
         {
-            // 1. 強制讓搜尋框取得焦點
-            CmbSearchKey.Focus();
-
-            // 2. 執行全選，這會無視中間的空格或符號
-            if (CmbSearchKey.Template.FindName(
-                    "PART_EditableTextBox",
-                    CmbSearchKey) is TextBox textBox)
+            // F3：
+            // 空白時顯示最近 5 筆歷史，但焦點留在搜尋框。
+            // 使用者可以直接輸入；按 ↓ 才進入歷史清單。
+            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
             {
-                textBox.SelectAll();
+                if (_searchHistory.Count > 0)
+                {
+                    ShowSearchHistoryList();
+                    _searchHistoryKeyboardMode = false;
+                    CmbSearchKey.Focus();
+                }
+                else
+                {
+                    CmbSearchKey.Focus();
+                }
+                return;
             }
+
+            // 有文字時維持原本 F3「全選搜尋文字」功能。
+            // 不宣告任何 TextBox 區域變數；讓 SelectAll Command 交給目前鍵盤焦點
+            // （Editable ComboBox 內部的輸入控制項）處理。
+            CmbSearchKey.Focus();
+            ApplicationCommands.SelectAll.Execute(
+                null,
+                Keyboard.FocusedElement as IInputElement);
         }
         // =========================================================
         // ⭐ 遊戲執行期間的「Hide → Show」防護
@@ -17813,8 +18157,52 @@ namespace QuickPlayCSharp.UI
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
+            const int WM_NCLBUTTONDOWN = 0x00A1;
             const int WM_SYSCOMMAND = 0x0112;
             const int SC_RESTORE = 0xF120;
+
+            // Windows 標題列三個按鈕的滑鼠事件會先進入原生 HWND，
+            // 再由 Windows 執行最小化 / 最大化 / 關閉。
+            //
+            // 搜尋歷史 ComboBox 的 Popup 是獨立 HWND。當 Popup 正開啟時，
+            // 如果直接點右上角，WPF Popup 與主視窗的焦點切換可能卡在中間狀態。
+            //
+            // 因此這裡採用最直接的處理：
+            // 「偵測到標題列的最小化 / 最大化 / 關閉按鈕按下」
+            // → 先同步收合搜尋歷史 Popup
+            // → 不設定 handled，讓 Windows 照常執行原本的按鈕命令。
+            //
+            // 注意：這裡刻意不呼叫 Keyboard.ClearFocus() / Mouse.Capture(null)，
+            // 避免額外改變 WPF 的滑鼠與鍵盤狀態。
+            if (msg == WM_NCLBUTTONDOWN &&
+                CmbSearchKey != null &&
+                CmbSearchKey.IsDropDownOpen)
+            {
+                long hitTest = wParam.ToInt64();
+
+                const long HTMINBUTTON = 8;
+                const long HTMAXBUTTON = 9;
+                const long HTCLOSE = 20;
+
+                if (hitTest == HTMINBUTTON ||
+                    hitTest == HTMAXBUTTON ||
+                    hitTest == HTCLOSE)
+                {
+                    Debug.WriteLine(
+                        $"[SearchHistory] 標題列按鈕按下，先收合 Popup。HitTest={hitTest}");
+
+                    try
+                    {
+                        CmbSearchKey.IsDropDownOpen = false;
+            HideSearchHistoryList();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(
+                            $"[SearchHistory] 收合標題列 Popup 失敗: {ex.Message}");
+                    }
+                }
+            }
 
             // F1～F12 不在 WndProc 處理。
             // 快捷鍵統一由 Window.PreviewKeyDown 處理，避免原生訊息層與 WPF
@@ -17822,7 +18210,7 @@ namespace QuickPlayCSharp.UI
 
             if (msg == WM_SYSCOMMAND)
             {
-                int command = wParam.ToInt32() & 0xFFF0;
+                long command = wParam.ToInt64() & 0xFFF0L;
 
                 // 如果遊戲正在運行，攔截所有的「還原視窗」指令
                 if (IsGameRunning && command == SC_RESTORE)
