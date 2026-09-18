@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
+// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -13401,6 +13401,13 @@ namespace QuickPlayCSharp.UI
             {
                 HideAllAliasMenus();
             }
+
+            // 編輯模式不提供「搜尋譯名」，避免編輯資料時誤觸 AI 譯名功能。
+            if (_isEditingMode && MenuSearchAlias != null)
+            {
+                MenuSearchAlias.Visibility = Visibility.Collapsed;
+            }
+
             if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
             {
                 e.Handled = true;
