@@ -251,6 +251,10 @@
                                     <MenuItem Name="MenuUngroup" Header="🔓 取消遊戲群組" Click="MenuUngroup_Click" Visibility="Collapsed"/>
                                     <Separator x:Name="MenuExeFav" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
+                                    <MenuItem Name="MenuBatchToggleExecutable"
+                                              Header="❌ 批次標記為不可執行"
+                                              Click="MenuBatchToggleExecutable_Click"
+                                              Visibility="Collapsed"/>
                                     <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
                                     <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>

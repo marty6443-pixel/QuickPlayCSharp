@@ -13344,10 +13344,11 @@ namespace QuickPlayCSharp.UI
             // =========================================================
             if (MenuSearchCrossPlatformSimilar != null)
             {
+                // 跨平台搜尋只提供單選；多選時不顯示。
                 MenuSearchCrossPlatformSimilar.Visibility =
-                    _isEditingMode
-                        ? Visibility.Collapsed
-                        : Visibility.Visible;
+                    (!_isEditingMode && selectedItems.Count == 1)
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
             }
 
             if (_cachedGameAISettings != null)
@@ -13402,6 +13403,42 @@ namespace QuickPlayCSharp.UI
                 HideAllAliasMenus();
             }
 
+            // =========================================================
+            // ⭐ 右鍵搜尋功能最終整理
+            // 跨平台搜尋只提供單選；編輯模式不提供搜尋譯名；
+            // 批次搜尋譯名只在非編輯模式的多選情況下提供。
+            // =========================================================
+            if (MenuSearchCrossPlatformSimilar != null)
+            {
+                MenuSearchCrossPlatformSimilar.Visibility =
+                    (!_isEditingMode && selectedItems.Count == 1)
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+            }
+
+            if (MenuSearchAlias != null && _isEditingMode)
+                MenuSearchAlias.Visibility = Visibility.Collapsed;
+
+            if (MenuSearchAliasBatch != null &&
+                (_isEditingMode || selectedItems.Count <= 1))
+            {
+                MenuSearchAliasBatch.Visibility = Visibility.Collapsed;
+            }
+
+            // 搜尋區分隔線只有在真的還有搜尋功能時才顯示，避免孤立分隔線。
+            if (MenuSeparatorAlias != null)
+            {
+                bool hasAliasSearchMenu =
+                    (MenuSearchCrossPlatformSimilar?.Visibility == Visibility.Visible) ||
+                    (MenuSearchAlias?.Visibility == Visibility.Visible) ||
+                    (MenuSearchAliasBatch?.Visibility == Visibility.Visible);
+
+                MenuSeparatorAlias.Visibility =
+                    hasAliasSearchMenu
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+            }
+
             // 編輯模式不提供「搜尋譯名」，避免編輯資料時誤觸 AI 譯名功能。
             if (_isEditingMode && MenuSearchAlias != null)
             {
@@ -13428,11 +13465,23 @@ namespace QuickPlayCSharp.UI
                 // 這樣不論一般模式、編輯模式、Child 或 Group Parent，
                 // 「放棄編輯」下方都一定保有分隔線。
                 if (MenuSeparatorGroup != null)
-                    MenuSeparatorGroup.Visibility = Visibility.Visible;
+                    MenuSeparatorGroup.Visibility =
+                        _isEditingMode
+                            ? Visibility.Collapsed
+                            : Visibility.Visible;
 
                 var itemCreateGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuCreateGroup") as MenuItem;
                 var itemUngroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuUngroup") as MenuItem;
                 var itemToggleGroup = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleGroup") as MenuItem;
+
+                // =========================================================
+                // ✏️ 編輯模式：隱藏不屬於「資料編輯」範圍的右鍵功能
+                //
+                // 編輯模式只保留資料編輯 / 資料鎖定 / 放棄編輯，以及
+                // 編輯所需的批次修改與刪除功能。以下功能在編輯模式中
+                // 不提供，離開編輯模式後再由下方原有邏輯恢復。
+                // =========================================================
+                bool hideEditRestrictedMenus = _isEditingMode;
 
                 // =========================================================
                 // 🛠️ 批次修改選單
@@ -13507,27 +13556,32 @@ namespace QuickPlayCSharp.UI
                     if (itemCreateGroup != null)
                     {
                         itemCreateGroup.Visibility =
-                            isSinglePlatformForGroup
-                                ? Visibility.Visible
-                                : Visibility.Collapsed;
+                            hideEditRestrictedMenus
+                                ? Visibility.Collapsed
+                                : (isSinglePlatformForGroup
+                                    ? Visibility.Visible
+                                    : Visibility.Collapsed);
                     }
 
                     if (itemUngroup != null) itemUngroup.Visibility = Visibility.Collapsed;
                     if (itemToggleGroup != null) itemToggleGroup.Visibility = Visibility.Collapsed;
-                    if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Visible;
+                    if (MenuExeFav != null)
+                        MenuExeFav.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                 }
                 else
                 {
                     if (selectedRom.IsGroupParent)
                     {
                         if (itemCreateGroup != null) itemCreateGroup.Visibility = Visibility.Collapsed;
-                        if (itemUngroup != null) itemUngroup.Visibility = Visibility.Visible;
+                        if (itemUngroup != null)
+                            itemUngroup.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                         if (itemToggleGroup != null)
                         {
                             itemToggleGroup.Visibility = Visibility.Visible;
                             itemToggleGroup.Header = selectedRom.IsGroupExpanded ? "📁 收合群組" : "📂 展開群組";
                         }
-                        if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Visible;
+                        if (MenuExeFav != null)
+                            MenuExeFav.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                     }
                     else
                     {
@@ -13598,9 +13652,11 @@ namespace QuickPlayCSharp.UI
                 {
                     if (itemLaunch != null) itemLaunch.Visibility = Visibility.Collapsed;
                     if (itemLaunchWith != null) itemLaunchWith.Visibility = Visibility.Collapsed;
-                    // ⭐ 編輯模式下，「放棄編輯」下方也必須保留分隔線。
-                    // MenuSeparatorGroup 現在同時就是「編輯區 → 下方功能區」的分隔線。
-                    if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Visible;
+                    // ⭐ 編輯模式下，建立群組／可執行／最愛／經典系列等功能
+                    // 都已隱藏，因此其間的分隔線也一併隱藏，避免出現孤立分隔線。
+                    if (MenuSeparatorGroup != null) MenuSeparatorGroup.Visibility = Visibility.Collapsed;
+                    if (MenuExeFav != null) MenuExeFav.Visibility = Visibility.Collapsed;
+                    if (MenuFavSeries != null) MenuFavSeries.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
@@ -13640,16 +13696,46 @@ namespace QuickPlayCSharp.UI
                 var itemExec = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleExecutable") as MenuItem;
                 if (itemExec != null)
                 {
-                    itemExec.Visibility = selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
+                    itemExec.Visibility =
+                        hideEditRestrictedMenus
+                            ? Visibility.Collapsed
+                            : (selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible);
                     itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
-                    if (MenuFavSeries != null) MenuFavSeries.Visibility = Visibility.Visible;
+                    if (MenuFavSeries != null)
+                        MenuFavSeries.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
+                }
+
+                // ⭐ 非編輯模式的多選才顯示「批次標記為不可執行」。
+                // 單選仍使用原本的「標記為不可執行 / 恢復為可執行」。
+                var itemBatchToggleExecutable =
+                    menu.Items.Cast<Control>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchToggleExecutable") as MenuItem;
+
+                if (itemBatchToggleExecutable != null)
+                {
+                    itemBatchToggleExecutable.Visibility =
+                        (!_isEditingMode && selectedItems.Count > 1)
+                            ? Visibility.Visible
+                            : Visibility.Collapsed;
+
+                    // 如果目前所有選取遊戲都已經是「不可執行」，
+                    // 就改成「批次恢復為可執行」；只要有任何一款仍可執行，
+                    // 就維持「批次標記為不可執行」。
+                    bool allSelectedAreNotExecutable =
+                        selectedItems.All(r => r != null && !r.IsExecutable);
+
+                    itemBatchToggleExecutable.Header =
+                        allSelectedAreNotExecutable
+                            ? $"⭕ 批次恢復為可執行 ({selectedItems.Count} 款)"
+                            : $"❌ 批次標記為不可執行 ({selectedItems.Count} 款)";
                 }
 
                 var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
                 if (itemFav != null)
                 {
                     // 🎯 支援多選：不再用 Count > 1 隱藏，讓單選與多選都能顯示！
-                    itemFav.Visibility = Visibility.Visible;
+                    itemFav.Visibility =
+                        hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
 
                     // 💡 智慧判斷標題：
                     // 如果選中的項目中（包含群組展開後的子項目）有任何一個還不是最愛，顯示「加入」；否則顯示「移出」
@@ -13671,13 +13757,20 @@ namespace QuickPlayCSharp.UI
                         itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
                     }
 
-                    if (MenuFavSeries != null) MenuFavSeries.Visibility = Visibility.Visible;
+                    if (MenuFavSeries != null)
+                        MenuFavSeries.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                 }
 
                 var itemAddToSeries = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuAddToSeries") as MenuItem;
                 var itemRemoveFromSeries = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuRemoveFromSeries") as MenuItem;
 
-                if (itemAddToSeries != null)
+                if (hideEditRestrictedMenus)
+                {
+                    if (itemAddToSeries != null) itemAddToSeries.Visibility = Visibility.Collapsed;
+                    if (itemRemoveFromSeries != null) itemRemoveFromSeries.Visibility = Visibility.Collapsed;
+                }
+
+                if (itemAddToSeries != null && !hideEditRestrictedMenus)
                 {
                     itemAddToSeries.Items.Clear();
 
@@ -13750,7 +13843,49 @@ namespace QuickPlayCSharp.UI
                 if (itemRemoveFromSeries != null)
                 {
                     bool anyHasSeries = selectedItems.Any(r => !string.IsNullOrEmpty(r.Series));
-                    itemRemoveFromSeries.Visibility = anyHasSeries ? Visibility.Visible : Visibility.Collapsed;
+                    itemRemoveFromSeries.Visibility =
+                        hideEditRestrictedMenus
+                            ? Visibility.Collapsed
+                            : (anyHasSeries ? Visibility.Visible : Visibility.Collapsed);
+                }
+
+                // ⭐「加入經典系列 / 移出經典系列」的分隔線必須跟著實際項目狀態。
+                // 非編輯模式只要其中一個系列功能可用，就保留分隔線；
+                // 編輯模式兩者都隱藏，因此分隔線也隱藏。
+                if (MenuFavSeries != null)
+                {
+                    bool hasSeriesMenu =
+                        !hideEditRestrictedMenus &&
+                        ((itemAddToSeries != null && itemAddToSeries.Visibility == Visibility.Visible) ||
+                         (itemRemoveFromSeries != null && itemRemoveFromSeries.Visibility == Visibility.Visible));
+
+                    MenuFavSeries.Visibility =
+                        hasSeriesMenu ? Visibility.Visible : Visibility.Collapsed;
+                }
+
+                // ⭐ 群組分隔線：只有群組功能實際存在時才顯示。
+                if (MenuSeparatorGroup != null)
+                {
+                    bool hasGroupMenu =
+                        !hideEditRestrictedMenus &&
+                        ((itemCreateGroup != null && itemCreateGroup.Visibility == Visibility.Visible) ||
+                         (itemUngroup != null && itemUngroup.Visibility == Visibility.Visible) ||
+                         (itemToggleGroup != null && itemToggleGroup.Visibility == Visibility.Visible));
+
+                    MenuSeparatorGroup.Visibility =
+                        hasGroupMenu ? Visibility.Visible : Visibility.Collapsed;
+                }
+
+                // ⭐ 執行 / 最愛分隔線：兩個功能都沒有時不留孤立分隔線。
+                if (MenuExeFav != null)
+                {
+                    bool hasExeFavMenu =
+                        !hideEditRestrictedMenus &&
+                        ((itemExec != null && itemExec.Visibility == Visibility.Visible) ||
+                         (itemFav != null && itemFav.Visibility == Visibility.Visible));
+
+                    MenuExeFav.Visibility =
+                        hasExeFavMenu ? Visibility.Visible : Visibility.Collapsed;
                 }
             }
         }
@@ -14564,6 +14699,67 @@ namespace QuickPlayCSharp.UI
             await SaveRomCacheToDiskAsync();
 
             // 重新整理目前清單
+            RefreshListKeepSearchMode();
+        }
+
+        private async void MenuBatchToggleExecutable_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            // =========================================================
+            // ⭐ 只允許「非編輯模式 + 多選」使用。
+            // 右鍵選單本身已做可見性控制，這裡再加一道防線。
+            // =========================================================
+            if (_isEditingMode || RomDataGrid == null)
+                return;
+
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count <= 1)
+                return;
+
+            // 與右鍵選單文字保持一致：
+            // 全部都是不可執行 → 批次恢復；
+            // 只要有一款可執行 → 批次全部標記為不可執行。
+            bool allSelectedAreNotExecutable =
+                selectedRoms.All(r => r != null && !r.IsExecutable);
+
+            int changedCount = 0;
+
+            foreach (var rom in selectedRoms)
+            {
+                if (rom == null)
+                    continue;
+
+                bool newValue = allSelectedAreNotExecutable;
+
+                if (rom.IsExecutable != newValue)
+                {
+                    rom.IsExecutable = newValue;
+                    changedCount++;
+                }
+            }
+
+            if (allSelectedAreNotExecutable)
+            {
+                TxtStatus.Text =
+                    changedCount > 0
+                        ? $"⭕ 已將 {changedCount} 款遊戲恢復為可執行。"
+                        : $"ℹ️ 已選取的 {selectedRoms.Count} 款遊戲目前都已可執行。";
+            }
+            else
+            {
+                TxtStatus.Text =
+                    changedCount > 0
+                        ? $"⚠️ 已將 {changedCount} 款遊戲標記為不可執行。"
+                        : $"ℹ️ 已選取的 {selectedRoms.Count} 款遊戲目前都已標記為不可執行。";
+            }
+
+            await SaveRomCacheToDiskAsync();
+
             RefreshListKeepSearchMode();
         }
 
