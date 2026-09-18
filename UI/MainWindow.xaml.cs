@@ -16671,6 +16671,46 @@ namespace QuickPlayCSharp.UI
             }
             RefreshListKeepSearchMode();
         }
+        // ============================================================
+        // ⭐ F5 重啟前卸載舊的通知區域 Icon
+        //
+        // F5 會建立新的 MainWindow，而建構子又會呼叫 InitNotifyIcon()。
+        // 如果舊視窗的 NotifyIcon 沒有先 Dispose，就會暫時同時存在兩個
+        // 通知區域 Icon。
+        // ============================================================
+        private void DisposeNotifyIcon()
+        {
+            try
+            {
+                if (_notifyIcon != null)
+                {
+                    try
+                    {
+                        _notifyIcon.Visible = false;
+                    }
+                    catch { }
+
+                    try
+                    {
+                        _notifyIcon.ContextMenuStrip = null;
+                    }
+                    catch { }
+
+                    try
+                    {
+                        _notifyIcon.Dispose();
+                    }
+                    catch { }
+
+                    _notifyIcon = null;
+                }
+            }
+            catch
+            {
+                _notifyIcon = null;
+            }
+        }
+
         private void InitNotifyIcon()
         {
             try
@@ -21054,6 +21094,10 @@ namespace QuickPlayCSharp.UI
                 // =========================================================
                 if (currentState != WindowState.Maximized)
                 {
+                    // ⭐ F5 建立新 MainWindow 前，先卸載舊通知區域 Icon。
+                    // 新視窗建立後會自行 InitNotifyIcon()，因此最後只保留一個 Icon。
+                    DisposeNotifyIcon();
+
                     this.Hide();
 
                     MainWindow freshWindow = new MainWindow(
@@ -21088,6 +21132,9 @@ namespace QuickPlayCSharp.UI
                 // 所以即使 WPF / DWM 在 Show() 時產生黑色區域，
                 // 使用者也完全看不到。
                 // =========================================================
+
+                // ⭐ F5 建立全螢幕新 MainWindow 前，同樣先卸載舊通知區域 Icon。
+                DisposeNotifyIcon();
 
                 MainWindow freshFullScreenWindow = new MainWindow(
                     currentTag,
