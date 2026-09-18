@@ -218,6 +218,21 @@ namespace QuickPlayCSharp.UI
         // 在 MainWindow 類別中加入
         private string _currentSearchCriteria = "GameNameComposite"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
+        // ============================================================
+        // ⭐ 搜尋關鍵字歷史
+        // 最多 5 筆；最新在最上面、最舊在最下面。
+        // 只有「滑鼠實際選取遊戲」才會記錄。
+        // 左鍵 / 右鍵選取遊戲都算有效。
+        // ============================================================
+        private readonly List<string> _searchHistory = new List<string>();
+        // ⭐ 搜尋歷史持久化檔案：F5 / 關閉程式後重新建立 MainWindow 仍可保留最近 5 筆。
+        private readonly string _searchHistoryPath = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "dats", "search_history.json");
+        private bool _searchHistoryUpdating = false;
+        private bool _searchHistoryMousePending = false;
+        private GameRom? _searchHistoryPendingRom = null;
+
+
 
         // ⭐ 跨平台搜尋：改用既有「關鍵字」搜尋機制，不另做模糊相似度掃描。
         // 右鍵操作只負責決定「全部遊戲」範圍、定位原遊戲，以及產生最多四個單字的關鍵字。
@@ -376,6 +391,395 @@ namespace QuickPlayCSharp.UI
             uint cidl,
             IntPtr[] apidl,
             uint dwFlags);
+        private void InitializeSearchHistoryComboBox()
+        {
+            if (CmbSearchKey == null)
+                return;
+
+            // 搜尋歷史由程式管理，不使用 ComboBox 原生文字自動比對。
+            CmbSearchKey.IsEditable = true;
+            CmbSearchKey.IsTextSearchEnabled = false;
+
+            // ⭐ 不讓 ComboBox 在編輯文字時強制維持 Popup 開啟。
+            //    我們自己控制「空白時點擊開啟、開始輸入立即收合」。
+            // ⭐ 搜尋歷史由我們自己控制 Popup 開關；輸入時立即收合。
+            CmbSearchKey.StaysOpenOnEdit = false;
+
+            CmbSearchKey.PreviewMouseLeftButtonDown -= CmbSearchKey_PreviewMouseLeftButtonDown;
+            CmbSearchKey.PreviewMouseLeftButtonDown += CmbSearchKey_PreviewMouseLeftButtonDown;
+
+            CmbSearchKey.PreviewMouseRightButtonDown -= CmbSearchKey_PreviewMouseRightButtonDown;
+            CmbSearchKey.PreviewMouseRightButtonDown += CmbSearchKey_PreviewMouseRightButtonDown;
+
+            CmbSearchKey.DropDownOpened -= CmbSearchKey_DropDownOpened;
+            CmbSearchKey.DropDownOpened += CmbSearchKey_DropDownOpened;
+
+            CmbSearchKey.Loaded -= CmbSearchKey_Loaded;
+            CmbSearchKey.Loaded += CmbSearchKey_Loaded;
+
+            CmbSearchKey.SelectionChanged -= CmbSearchKey_SelectionChanged;
+            CmbSearchKey.SelectionChanged += CmbSearchKey_SelectionChanged;
+
+            // ⭐ Window 層先接管搜尋框的第一次滑鼠點擊。
+            // ComboBox 內部的 PART_EditableTextBox 在第一次點擊時可能先搶焦點，
+            // 導致只靠 ComboBox 自身事件時需要第二次點擊才會開 Popup。
+            this.PreviewMouseLeftButtonDown -= SearchHistoryWindow_PreviewMouseLeftButtonDown;
+            this.PreviewMouseLeftButtonDown += SearchHistoryWindow_PreviewMouseLeftButtonDown;
+
+            // KeyDown 已由目前 XAML 綁定，這裡不再重複掛載。
+            // ⭐ 啟動 / F5 時先從 dats/search_history.json 還原最近 5 筆。
+            LoadSearchHistory();
+            RefreshSearchHistoryComboBox();
+        }
+
+        private void CmbSearchKey_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+
+            if (comboBox.Template.FindName("PART_EditableTextBox", comboBox) is TextBox textBox)
+            {
+                // ⭐ 真正的搜尋文字輸入事件在 Editable ComboBox 內部的 TextBox。
+                textBox.TextChanged -= CmbSearchKey_TextChanged;
+                textBox.TextChanged += CmbSearchKey_TextChanged;
+
+                textBox.PreviewTextInput -= SearchComboEditableTextBox_PreviewTextInput;
+                textBox.PreviewTextInput += SearchComboEditableTextBox_PreviewTextInput;
+
+                textBox.PreviewKeyDown -= SearchComboEditableTextBox_PreviewKeyDown;
+                textBox.PreviewKeyDown += SearchComboEditableTextBox_PreviewKeyDown;
+            }
+
+            // Popup 是獨立的視覺樹；直接掛在 Popup.Child，讓歷史項目一定能以滑鼠點選。
+            InstallSearchHistoryPopupMouseHook(comboBox);
+        }
+
+        private void SearchComboEditableTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            // ⭐ 開始輸入任何字元時，立即收合歷史下拉選單。
+            CmbSearchKey.IsDropDownOpen = false;
+        }
+
+        private void SearchComboEditableTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            // Delete / Backspace / Ctrl+V 等會改變文字，也應先收合。
+            if (e.Key == Key.Back ||
+                e.Key == Key.Delete ||
+                ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
+                 e.Key == Key.V))
+            {
+                CmbSearchKey.IsDropDownOpen = false;
+            }
+        }
+
+        private void SearchHistoryWindow_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (CmbSearchKey == null || _searchHistory.Count == 0)
+                return;
+
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            ComboBox? owner = FindVisualParent<ComboBox>(source);
+
+            // 只接管搜尋 ComboBox 本體或其內部 Editable TextBox。
+            if (!ReferenceEquals(owner, CmbSearchKey) && !ReferenceEquals(source, CmbSearchKey))
+                return;
+
+            // 有文字時絕對不開歷史，讓使用者正常編輯游標。
+            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                return;
+
+            // ⭐ 第一次點擊直接由 Window Preview 接管。
+            e.Handled = true;
+            CmbSearchKey.Focus();
+
+            if (CmbSearchKey.Template.FindName("PART_EditableTextBox", CmbSearchKey) is TextBox textBox)
+                textBox.Focus();
+
+            CmbSearchKey.IsDropDownOpen = true;
+        }
+
+        private void CmbSearchKey_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // ⭐ 搜尋框已有文字時，永遠不要開歷史；讓 TextBox 正常處理游標。
+            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            {
+                CmbSearchKey.IsDropDownOpen = false;
+                return;
+            }
+
+            // ⭐ 空白時第一次點擊就直接接管：先取得焦點，再開 Popup。
+            //    e.Handled=true 可避免 WPF ComboBox 自己的焦點/Popup 邏輯
+            //    把這次開啟吃掉，造成必須第二次點擊。
+            if (_searchHistory.Count > 0)
+            {
+                e.Handled = true;
+                CmbSearchKey.Focus();
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (CmbSearchKey.IsKeyboardFocusWithin &&
+                            string.IsNullOrWhiteSpace(CmbSearchKey.Text) &&
+                            _searchHistory.Count > 0)
+                        {
+                            CmbSearchKey.IsDropDownOpen = true;
+                        }
+                    }),
+                    DispatcherPriority.Background);
+            }
+        }
+
+        private void InstallSearchHistoryPopupMouseHook(ComboBox comboBox)
+        {
+            if (comboBox.Template.FindName("PART_Popup", comboBox) is not Popup popup)
+                return;
+
+            if (popup.Child is not UIElement root)
+                return;
+
+            root.RemoveHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(SearchHistoryPopup_PreviewMouseLeftButtonDown));
+            root.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(SearchHistoryPopup_PreviewMouseLeftButtonDown),
+                true);
+        }
+
+        private void SearchHistoryPopup_PreviewMouseLeftButtonDown(object? sender, MouseButtonEventArgs e)
+        {
+            if (FindVisualParent<ComboBoxItem>(e.OriginalSource as DependencyObject) is not ComboBoxItem item)
+                return;
+
+            string keyword = item.Content?.ToString()?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(keyword))
+                return;
+
+            // ⭐ 直接由我們完成歷史項目的選取，避免自訂 Template 下 WPF
+            //    原生 ComboBox Popup 被卡住。
+            e.Handled = true;
+
+            _searchHistoryUpdating = true;
+            try
+            {
+                CmbSearchKey.SelectedItem = item.Content;
+                CmbSearchKey.Text = keyword;
+            }
+            finally
+            {
+                _searchHistoryUpdating = false;
+            }
+
+            CmbSearchKey.IsDropDownOpen = false;
+            BtnClearSearch.Visibility = Visibility.Visible;
+            SearchDebounceTimer.Stop();
+            FilterRomList(_currentSearchCriteria, keyword, true);
+        }
+
+        private void CmbSearchKey_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // 搜尋框右鍵不開啟歷史。
+            if (FindVisualParent<ComboBoxItem>(e.OriginalSource as DependencyObject) == null)
+                CmbSearchKey.IsDropDownOpen = false;
+        }
+
+        private void CmbSearchKey_DropDownOpened(object? sender, EventArgs e)
+        {
+            // 開啟後再補掛一次 Popup 滑鼠事件。WPF 有時會在 Popup 開啟
+            // 的時機才建立 Child，這裡可確保歷史項目一定可以用滑鼠選取。
+            InstallSearchHistoryPopupMouseHook(CmbSearchKey);
+
+            Dispatcher.BeginInvoke(
+                new Action(() => InstallSearchHistoryPopupMouseHook(CmbSearchKey)),
+                DispatcherPriority.Loaded);
+
+            // 焦點維持在可編輯文字框，但不改變文字或選取範圍。
+            if (CmbSearchKey.Template.FindName("PART_EditableTextBox", CmbSearchKey) is TextBox textBox &&
+                !textBox.IsKeyboardFocusWithin)
+            {
+                textBox.Focus();
+            }
+        }
+
+        private void CmbSearchKey_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_searchHistoryUpdating)
+                return;
+
+            if (CmbSearchKey.SelectedItem is string keyword &&
+                !string.IsNullOrWhiteSpace(keyword))
+            {
+                // 直接選歷史關鍵字也算「重新使用」，
+                // 但真正寫入/提升歷史仍必須等到滑鼠選遊戲。
+                CmbSearchKey.Text = keyword.Trim();
+                CmbSearchKey.IsDropDownOpen = false;
+                BtnClearSearch.Visibility = Visibility.Visible;
+
+                SearchDebounceTimer.Stop();
+                FilterRomList(_currentSearchCriteria, keyword.Trim(), true);
+            }
+        }
+
+        private void LoadSearchHistory()
+        {
+            _searchHistory.Clear();
+
+            try
+            {
+                if (!File.Exists(_searchHistoryPath))
+                    return;
+
+                string json = File.ReadAllText(_searchHistoryPath, Encoding.UTF8);
+                var items = System.Text.Json.JsonSerializer.Deserialize<List<string>>(json);
+
+                if (items == null)
+                    return;
+
+                foreach (string? item in items)
+                {
+                    string keyword = item?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(keyword))
+                        continue;
+
+                    if (_searchHistory.Any(x =>
+                        string.Equals(x, keyword, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    _searchHistory.Add(keyword);
+                    if (_searchHistory.Count >= 5)
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[SearchHistory] Load failed: {ex.Message}");
+            }
+        }
+
+        private void SaveSearchHistory()
+        {
+            try
+            {
+                string? directory = Path.GetDirectoryName(_searchHistoryPath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    Directory.CreateDirectory(directory);
+
+                string tempPath = _searchHistoryPath + ".tmp";
+                string json = System.Text.Json.JsonSerializer.Serialize(
+                    _searchHistory.Take(5).ToList(),
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+
+                File.WriteAllText(tempPath, json, Encoding.UTF8);
+
+                if (File.Exists(_searchHistoryPath))
+                    File.Replace(tempPath, _searchHistoryPath, null);
+                else
+                    File.Move(tempPath, _searchHistoryPath);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[SearchHistory] Save failed: {ex.Message}");
+
+                try
+                {
+                    string? directory = Path.GetDirectoryName(_searchHistoryPath);
+                    if (!string.IsNullOrWhiteSpace(directory))
+                        Directory.CreateDirectory(directory);
+
+                    string json = System.Text.Json.JsonSerializer.Serialize(_searchHistory.Take(5).ToList());
+                    File.WriteAllText(_searchHistoryPath, json, Encoding.UTF8);
+                }
+                catch (Exception fallbackEx)
+                {
+                    Debug.WriteLine($"[SearchHistory] Fallback save failed: {fallbackEx.Message}");
+                }
+            }
+        }
+
+        private void RefreshSearchHistoryComboBox()
+        {
+            if (CmbSearchKey == null)
+                return;
+
+            string currentText = CmbSearchKey.Text ?? string.Empty;
+
+            _searchHistoryUpdating = true;
+            try
+            {
+                CmbSearchKey.Items.Clear();
+
+                foreach (string item in _searchHistory)
+                    CmbSearchKey.Items.Add(item);
+
+                CmbSearchKey.SelectedIndex = -1;
+                CmbSearchKey.Text = currentText;
+            }
+            finally
+            {
+                _searchHistoryUpdating = false;
+            }
+        }
+
+        private void RecordSearchHistoryFromMouseSelection(GameRom? selectedRom)
+        {
+            if (selectedRom == null || !_isSearching)
+                return;
+
+            string keyword = _currentSearchKeyword?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(keyword))
+                return;
+
+            int existingIndex = _searchHistory.FindIndex(
+                x => string.Equals(x, keyword, StringComparison.OrdinalIgnoreCase));
+
+            if (existingIndex >= 0)
+                _searchHistory.RemoveAt(existingIndex);
+
+            // 最新使用的放最上面。
+            _searchHistory.Insert(0, keyword);
+
+            // 最舊的永遠在最下面。
+            while (_searchHistory.Count > 5)
+                _searchHistory.RemoveAt(_searchHistory.Count - 1);
+
+            RefreshSearchHistoryComboBox();
+            SaveSearchHistory();
+        }
+
+        private void MarkSearchMouseSelectionPending(GameRom? clickedRom = null)
+        {
+            if (!_isSearching)
+                return;
+
+            string keyword = _currentSearchKeyword?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(keyword))
+                return;
+
+            _searchHistoryMousePending = true;
+            _searchHistoryPendingRom = clickedRom;
+        }
+
+        private void CommitSearchMouseSelectionIfPending(GameRom? selectedRom)
+        {
+            if (!_searchHistoryMousePending)
+                return;
+
+            GameRom? pendingRom = _searchHistoryPendingRom;
+
+            // ⭐ 只有滑鼠點擊的那一筆遊戲在點擊完成後真的成為選取項目，
+            //    才算「實際滑鼠選取」。鍵盤 / 程式碼造成的 SelectedItem
+            //    不會單獨觸發搜尋歷史。
+            bool confirmed =
+                selectedRom != null &&
+                (pendingRom == null || ReferenceEquals(selectedRom, pendingRom));
+
+            _searchHistoryMousePending = false;
+            _searchHistoryPendingRom = null;
+
+            if (confirmed)
+                RecordSearchHistoryFromMouseSelection(selectedRom);
+        }
+
         private System.Windows.Threading.DispatcherTimer CreateSearchTimer()
         {
             var timer = new System.Windows.Threading.DispatcherTimer();
@@ -383,7 +787,7 @@ namespace QuickPlayCSharp.UI
             timer.Tick += (s, e) =>
             {
                 _searchDebounceTimer?.Stop();
-                string keyword = TxtSearchKey.Text.Trim();
+                string keyword = CmbSearchKey.Text.Trim();
                 FilterRomList(_currentSearchCriteria, keyword);
             };
             return timer;
@@ -1127,6 +1531,7 @@ namespace QuickPlayCSharp.UI
         public MainWindow()
         {
             InitializeComponent();
+            InitializeSearchHistoryComboBox();
 
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
             // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
@@ -1167,6 +1572,7 @@ namespace QuickPlayCSharp.UI
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            RomDataGrid.PreviewMouseRightButtonDown += RomDataGrid_PreviewMouseRightButtonDown;
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
@@ -1178,6 +1584,14 @@ namespace QuickPlayCSharp.UI
             RomCardListBox?.AddHandler(
                 FrameworkElement.LoadedEvent,
                 new RoutedEventHandler(CardImageLoadedForHighQualityScaling),
+                true);
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForSearchHistory),
+                true);
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonDownForSearchHistory),
                 true);
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -1216,6 +1630,7 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
+            InitializeSearchHistoryComboBox();
 
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
             // 磁碟上的檔案應仍維持原名；初始化看到未完成交易記錄時直接丟棄。
@@ -1256,6 +1671,7 @@ namespace QuickPlayCSharp.UI
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
             RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
+            RomDataGrid.PreviewMouseRightButtonDown += RomDataGrid_PreviewMouseRightButtonDown;
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
@@ -1266,6 +1682,14 @@ namespace QuickPlayCSharp.UI
             RomCardListBox?.AddHandler(
                 FrameworkElement.LoadedEvent,
                 new RoutedEventHandler(CardImageLoadedForHighQualityScaling),
+                true);
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForSearchHistory),
+                true);
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonDownForSearchHistory),
                 true);
             // ⭕ F5 建立的新 MainWindow 也必須註冊 PreviewKeyDown，
             // 否則新視窗雖然有 KeyDown，F1～F12 的總攔截器卻不會執行。
@@ -4820,10 +5244,10 @@ namespace QuickPlayCSharp.UI
             _isSearching = false;
 
 
-            if (TxtSearchKey != null &&
-                !string.IsNullOrEmpty(TxtSearchKey.Text))
+            if (CmbSearchKey != null &&
+                !string.IsNullOrEmpty(CmbSearchKey.Text))
             {
-                TxtSearchKey.Text = "";
+                CmbSearchKey.Text = "";
             }
 
 
@@ -5293,7 +5717,7 @@ namespace QuickPlayCSharp.UI
                 // ⭐ 清除搜尋後不要無條件回到第 1 頁。
                 //
                 // ExecuteActualRefresh() 會重新建立 filteredScope，
-                // 而 TxtSearchKey_TextChanged() 已經在清除搜尋前保存
+                // 而 CmbSearchKey_TextChanged() 已經在清除搜尋前保存
                 // _pendingSearchClearSelection。
                 //
                 // 這裡才是「真正決定卡片第一次顯示哪一頁」的地方。
@@ -12044,7 +12468,7 @@ namespace QuickPlayCSharp.UI
 
             // 已經有關鍵字時，切換搜尋模式後立即重新搜尋。
             // 沒有關鍵字時，只切換模式，不會跳出任何選單，也不會啟動搜尋。
-            string keyword = TxtSearchKey?.Text?.Trim() ?? string.Empty;
+            string keyword = CmbSearchKey?.Text?.Trim() ?? string.Empty;
 
             if (!string.IsNullOrWhiteSpace(keyword))
             {
@@ -15328,8 +15752,8 @@ namespace QuickPlayCSharp.UI
             {
                 _currentSearchCriteria = "GameNameComposite";
                 UpdateSearchButtonLabel("GameNameComposite");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("GameNameComposite", TxtSearchKey.Text.Trim(), true);
+                if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    FilterRomList("GameNameComposite", CmbSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mName);
 
@@ -15338,8 +15762,8 @@ namespace QuickPlayCSharp.UI
             {
                 _currentSearchCriteria = "RomName";
                 UpdateSearchButtonLabel("RomName");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("RomName", TxtSearchKey.Text.Trim(), true);
+                if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    FilterRomList("RomName", CmbSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mRomName);
 
@@ -15348,8 +15772,8 @@ namespace QuickPlayCSharp.UI
             {
                 _currentSearchCriteria = "Company";
                 UpdateSearchButtonLabel("Company");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("Company", TxtSearchKey.Text.Trim(), true);
+                if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    FilterRomList("Company", CmbSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mCompany);
 
@@ -15358,8 +15782,8 @@ namespace QuickPlayCSharp.UI
             {
                 _currentSearchCriteria = "Year";
                 UpdateSearchButtonLabel("Year");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("Year", TxtSearchKey.Text.Trim(), true);
+                if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    FilterRomList("Year", CmbSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mYear);
 
@@ -15368,8 +15792,8 @@ namespace QuickPlayCSharp.UI
             {
                 _currentSearchCriteria = "Type";
                 UpdateSearchButtonLabel("Type");
-                if (!string.IsNullOrWhiteSpace(TxtSearchKey.Text))
-                    FilterRomList("Type", TxtSearchKey.Text.Trim(), true);
+                if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                    FilterRomList("Type", CmbSearchKey.Text.Trim(), true);
             };
             searchMenu.Items.Add(mType);
 
@@ -17020,12 +17444,17 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private void TxtSearchKey_TextChanged(object sender, TextChangedEventArgs e)
+        private void CmbSearchKey_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_suppressSearchTextChanged)
                 return;
 
-            string keyword = TxtSearchKey.Text.Trim();
+            // RefreshSearchHistoryComboBox() 重新建立 Items 時會同步 Text。
+            // 此時不要觸發搜尋，避免歷史清單刷新造成額外 Filter。
+            if (_searchHistoryUpdating)
+                return;
+
+            string keyword = CmbSearchKey.Text.Trim();
 
             if (string.IsNullOrEmpty(keyword))
             {
@@ -17081,7 +17510,7 @@ namespace QuickPlayCSharp.UI
             _isCrossPlatformKeywordSearch = false;
             _crossPlatformKeywordSearchSourceSelection = null;
             
-            TxtSearchKey.Text = "";
+            CmbSearchKey.Text = "";
 
             BtnClearSearch.Visibility = Visibility.Collapsed;
             TxtStatus.Text = "🧹 已清空關鍵字並還原遊戲清單。";
@@ -17226,7 +17655,7 @@ namespace QuickPlayCSharp.UI
             }
         }
         // 1. 攔截 Enter 鍵，強制彈出選單取代原本的直接搜尋
-        private void TxtSearchKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private void CmbSearchKey_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             // 當按下 Enter 時
             if (e.Key == System.Windows.Input.Key.Enter)
@@ -17235,7 +17664,7 @@ namespace QuickPlayCSharp.UI
                 _searchDebounceTimer?.Stop();
 
                 // 2. 取得當前關鍵字
-                string keyword = TxtSearchKey.Text.Trim();
+                string keyword = CmbSearchKey.Text.Trim();
 
                 // 3. 直接呼叫 FilterRomList 並傳入 transferFocus = true
                 // 這樣既會篩選，也會把焦點轉移給 DataGrid，且不會彈出任何選單
@@ -17286,14 +17715,14 @@ namespace QuickPlayCSharp.UI
             };
             BtnSearch.Content = $" {label} ";
         }
-        private void TxtSearchKey_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private void CmbSearchKey_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key == System.Windows.Input.Key.Enter)
             {
                 // 停止計時器避免重複觸發
                 _searchDebounceTimer?.Stop();
 
-                string keyword = TxtSearchKey.Text.Trim();
+                string keyword = CmbSearchKey.Text.Trim();
 
                 // 傳入 true，告訴 FilterRomList：我打完字了，請幫我把焦點送去 DataGrid 第一行！
                 FilterRomList(_currentSearchCriteria, keyword, true);
@@ -17305,10 +17734,15 @@ namespace QuickPlayCSharp.UI
         private void BtnSelectAllSearch_Click(object sender, RoutedEventArgs e)
         {
             // 1. 強制讓搜尋框取得焦點
-            TxtSearchKey.Focus();
+            CmbSearchKey.Focus();
 
             // 2. 執行全選，這會無視中間的空格或符號
-            TxtSearchKey.SelectAll();
+            if (CmbSearchKey.Template.FindName(
+                    "PART_EditableTextBox",
+                    CmbSearchKey) is TextBox textBox)
+            {
+                textBox.SelectAll();
+            }
         }
         // =========================================================
         // ⭐ 遊戲執行期間的「Hide → Show」防護
@@ -21802,7 +22236,7 @@ namespace QuickPlayCSharp.UI
         //      不論名稱/譯名是否交換，都以目前畫面上的遊戲名稱為準
         //   3. 從名稱開頭取最多四個單字
         //   4. 遇到 '-' 立即停止，不把 '-' 後面的內容放進關鍵字
-        //   5. 將關鍵字填入既有 TxtSearchKey，使用既有 IsMatch / 搜尋流程
+        //   5. 將關鍵字填入既有 CmbSearchKey，使用既有 IsMatch / 搜尋流程
         //
         // 這樣速度與一般關鍵字搜尋一致，也不需要另外的相似度分數。
         // =========================================================
@@ -22121,7 +22555,7 @@ namespace QuickPlayCSharp.UI
             _suppressSearchTextChanged = true;
             try
             {
-                TxtSearchKey.Text = keyword;
+                CmbSearchKey.Text = keyword;
                 BtnClearSearch.Visibility = Visibility.Visible;
             }
             finally
@@ -23750,6 +24184,54 @@ namespace QuickPlayCSharp.UI
         // 這裡直接對實際顯示圖片套用 Fant，讓原圖保持不變。
         // Loaded 事件會涵蓋虛擬化後新產生的卡片。
         // =========================================================
+        private void RomCardListBox_PreviewMouseLeftButtonDownForSearchHistory(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            if (!_isSearching || RomCardListBox == null)
+                return;
+
+            ListBoxItem? item =
+                FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+
+            if (item?.Content is GameRom rom)
+            {
+                MarkSearchMouseSelectionPending(rom);
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        GameRom? selected = RomCardListBox.SelectedItem as GameRom;
+                        CommitSearchMouseSelectionIfPending(selected);
+                    }),
+                    DispatcherPriority.Input);
+            }
+        }
+
+        private void RomCardListBox_PreviewMouseRightButtonDownForSearchHistory(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            if (!_isSearching || RomCardListBox == null)
+                return;
+
+            ListBoxItem? item =
+                FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+
+            if (item?.Content is GameRom rom)
+            {
+                MarkSearchMouseSelectionPending(rom);
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        GameRom? selected = RomCardListBox.SelectedItem as GameRom;
+                        CommitSearchMouseSelectionIfPending(selected);
+                    }),
+                    DispatcherPriority.Input);
+            }
+        }
+
         private void CardImageLoadedForHighQualityScaling(object sender, RoutedEventArgs e)
         {
             if (e.OriginalSource is System.Windows.Controls.Image image)
@@ -27734,10 +28216,45 @@ namespace QuickPlayCSharp.UI
         // 不使用 Ctrl，避免與 Ctrl + 滑鼠左鍵原本功能衝突。
         // 不進入編輯模式、不修改資料。
         // ====================================================================
+        private void RomDataGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isSearching)
+                return;
+
+            // 排除 ScrollBar / Header / 空白區，只在真正 DataGridRow 上記錄候選。
+            DataGridRow? row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
+            if (row?.Item is GameRom rom)
+                MarkSearchMouseSelectionPending(rom);
+
+            // 不在這裡立即寫歷史；等 SelectionChanged 確認右鍵確實選到該遊戲。
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                CommitSearchMouseSelectionIfPending(RomDataGrid.SelectedItem as GameRom);
+            }), DispatcherPriority.Input);
+        }
+
         private void RomDataGrid_PreviewMouseLeftButtonDown(
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            if (_isSearching)
+            {
+                DataGridRow? searchRow =
+                    FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
+
+                if (searchRow?.Item is GameRom searchRom)
+                {
+                    MarkSearchMouseSelectionPending(searchRom);
+
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            CommitSearchMouseSelectionIfPending(RomDataGrid.SelectedItem as GameRom);
+                        }),
+                        DispatcherPriority.Input);
+                }
+            }
+
             // ⭐ 批次修改後，不能把 ScrollBar 的滑鼠事件當成「選擇遊戲」。
             // PreviewMouseLeftButtonDown 會沿著視覺樹路由到 DataGrid，
             // 如果一按 Thumb 就解除抑制，CurrentCell 的延遲回呼便可能

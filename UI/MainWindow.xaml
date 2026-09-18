@@ -52,7 +52,78 @@
                 <!-- 2. 搜尋與篩選 -->
                 <Button Content="🔍 關鍵字:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="點擊這裡全選搜尋框文字"/>
                 <Grid Margin="0,0,4,0">
-                    <TextBox x:Name="TxtSearchKey" Width="140" Height="26" VerticalContentAlignment="Center" Padding="4,0" TextChanged="TxtSearchKey_TextChanged" KeyDown="TxtSearchKey_KeyDown" ToolTip="請輸入想搜尋的關鍵字"/>
+                    <ComboBox x:Name="CmbSearchKey"
+                              Width="140"
+                              Height="26"
+                              IsEditable="True"
+                              IsTextSearchEnabled="False"
+                              StaysOpenOnEdit="False"
+                              Background="White"
+                              Foreground="Black"
+                              BorderBrush="#FFABADB3"
+                              BorderThickness="1"
+                              VerticalContentAlignment="Center"
+                              HorizontalContentAlignment="Left"
+                              Padding="4,0"
+                              Loaded="CmbSearchKey_Loaded"
+                              SelectionChanged="CmbSearchKey_SelectionChanged"
+                              KeyDown="CmbSearchKey_KeyDown"
+                              PreviewMouseLeftButtonDown="CmbSearchKey_PreviewMouseLeftButtonDown"
+                              ToolTip="空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋">
+
+                        <!--
+                            ⭐ 搜尋歷史 ComboBox 專用 Template
+                            不使用 WPF 預設右側 ToggleButton，因此右側下拉箭頭永久消失。
+                            只有程式控制 IsDropDownOpen 時才會顯示歷史 Popup。
+                        -->
+                        <ComboBox.Template>
+                            <ControlTemplate TargetType="{x:Type ComboBox}">
+                                <Grid>
+                                    <Border Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}">
+
+                                        <!-- Editable ComboBox 必須保留這個 PART 名稱，
+                                             讓 WPF 把真正的輸入文字框接回 ComboBox.Text。 -->
+                                        <TextBox x:Name="PART_EditableTextBox"
+                                                 Style="{x:Null}"
+                                                 Background="White"
+                                                 BorderThickness="0"
+                                                 Padding="{TemplateBinding Padding}"
+                                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                 Focusable="True"
+                                                 Foreground="Black"
+                                                 Text="{Binding Text,
+                                                        RelativeSource={RelativeSource TemplatedParent},
+                                                        Mode=TwoWay,
+                                                        UpdateSourceTrigger=PropertyChanged}"/>
+                                    </Border>
+
+                                    <!-- 歷史關鍵字 Popup；沒有 ToggleButton / 下拉箭頭。 -->
+                                    <Popup x:Name="PART_Popup"
+                                           Placement="Bottom"
+                                           PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                           IsOpen="{TemplateBinding IsDropDownOpen}"
+                                           AllowsTransparency="True"
+                                           Focusable="False"
+                                           IsHitTestVisible="True"
+                                           StaysOpen="True"
+                                           PopupAnimation="Slide">
+                                        <Border Background="White"
+                                                BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
+                                                BorderThickness="1"
+                                                MinWidth="140">
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <ItemsPresenter IsHitTestVisible="True"/>
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Popup>
+                                </Grid>
+                            </ControlTemplate>
+                        </ComboBox.Template>
+                    </ComboBox>
                     <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
                 </Grid>
                 <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
