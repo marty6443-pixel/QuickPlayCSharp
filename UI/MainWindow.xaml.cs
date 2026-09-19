@@ -231,6 +231,13 @@ namespace QuickPlayCSharp.UI
         private bool _searchHistoryUpdating = false;
         private bool _searchHistoryKeyboardMode = false;
         private bool _searchHistoryMousePending = false;
+
+        // ⭐ 搜尋歷史可再次叫出的狀態：
+        // 1. 完成一次「滑鼠實際選取遊戲」的成功搜尋後。
+        // 2. 使用歷史關鍵字完成一次歷史搜尋後。
+        // 只要使用者開始重新輸入/修改關鍵字，就會清除；
+        // 因此只有「尚未繼續輸入」時，非空白的搜尋框才能再次叫出 history。
+        private bool _searchHistoryCanReopenWithText = false;
         private GameRom? _searchHistoryPendingRom = null;
 
 
@@ -466,7 +473,9 @@ namespace QuickPlayCSharp.UI
 
         private void SearchComboEditableTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            // ⭐ 開始輸入任何字元時，立即收合歷史下拉選單。
+            // ⭐ 一旦開始繼續輸入，代表使用者正在建立新的搜尋關鍵字。
+            //    此時 history 必須立即收合，且目前「可再次叫出 history」的狀態失效。
+            _searchHistoryCanReopenWithText = false;
             CmbSearchKey.IsDropDownOpen = false;
             HideSearchHistoryList();
         }
@@ -504,11 +513,21 @@ namespace QuickPlayCSharp.UI
 
             if (e.Key == Key.Down)
             {
-                if (_searchHistory.Count > 0 &&
-                    string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                // ⭐ history 已經由滑鼠/F3 顯示時，不論搜尋框目前是否有文字，
+                //    ↓ 都可以進入 history 進行鍵盤選擇。
+                //    若尚未顯示，則維持原本「空白時 ↓ 可叫出 history」的行為。
+                bool canEnterVisibleHistory =
+                    LstSearchHistory != null &&
+                    LstSearchHistory.Visibility == Visibility.Visible &&
+                    LstSearchHistory.Items.Count > 0;
+
+                bool canShowFromBlank =
+                    _searchHistory.Count > 0 &&
+                    string.IsNullOrWhiteSpace(CmbSearchKey.Text);
+
+                if (canEnterVisibleHistory || canShowFromBlank)
                 {
-                    // 確保清單存在；正常情況下滑鼠/F3 已經先顯示。
-                    if (LstSearchHistory.Visibility != Visibility.Visible)
+                    if (!canEnterVisibleHistory)
                         ShowSearchHistoryList();
 
                     if (LstSearchHistory.Items.Count > 0)
@@ -553,6 +572,8 @@ namespace QuickPlayCSharp.UI
                 ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
                  e.Key == Key.V))
             {
+                // ⭐ Backspace / Delete / Paste 也屬於「開始修改關鍵字」。
+                _searchHistoryCanReopenWithText = false;
                 CmbSearchKey.IsDropDownOpen = false;
                 HideSearchHistoryList();
             }
@@ -571,7 +592,10 @@ namespace QuickPlayCSharp.UI
             if (LstSearchHistory == null || _searchHistory.Count == 0)
                 return;
 
-            if (!string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            // ⭐ 非空白搜尋框也可以叫出 history，但只有在「成功搜尋」或
+            //    「使用 history 搜尋」後、且使用者尚未繼續修改關鍵字時才允許。
+            bool isBlank = string.IsNullOrWhiteSpace(CmbSearchKey.Text);
+            if (!isBlank && !_searchHistoryCanReopenWithText)
                 return;
 
             // ⭐ 歷史清單現在位於 MainWindow 最上層 Canvas，
@@ -627,13 +651,17 @@ namespace QuickPlayCSharp.UI
             if (FindVisualParent<ListBox>(source) == LstSearchHistory)
                 return;
 
-            // 點搜尋框：空白才顯示歷史；有文字則維持正常編輯。
+            // 點搜尋框：
+            // ① 空白 → 顯示 history。
+            // ② 成功搜尋 / history 搜尋後、尚未繼續修改 → 即使有文字也顯示 history。
+            // ③ 其他有文字狀態 → 維持正常編輯並收合 history。
             // ⭐ 這裡絕對不能 e.Handled = true，否則會吃掉 PART_EditableTextBox
             //    的 MouseDown，造成第一次點擊後沒有游標、完全無法輸入。
             if (ReferenceEquals(source, CmbSearchKey) ||
                 FindVisualParent<ComboBox>(source) == CmbSearchKey)
             {
-                if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                if (string.IsNullOrWhiteSpace(CmbSearchKey.Text) ||
+                    _searchHistoryCanReopenWithText)
                     ShowSearchHistoryList();
                 else
                     HideSearchHistoryList();
@@ -648,8 +676,10 @@ namespace QuickPlayCSharp.UI
         private void CmbSearchKey_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             // ⭐ 不攔截 MouseDown，讓 EditableTextBox 正常取得焦點與游標。
-            //    空白時只負責顯示歷史清單；文字非空白時則收合清單。
-            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            //    空白時，或成功搜尋 / history 搜尋後尚未繼續修改時，
+            //    點擊搜尋框都可以重新叫出 history。
+            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text) ||
+                _searchHistoryCanReopenWithText)
                 ShowSearchHistoryList();
             else
                 HideSearchHistoryList();
@@ -696,6 +726,10 @@ namespace QuickPlayCSharp.UI
                             _searchHistoryUpdating = false;
                         }
 
+                        // ⭐ 使用 history 完成搜尋後，即使搜尋框仍有文字，
+                        //    下一次點擊 / F3 仍可再次叫出 history。
+                        _searchHistoryCanReopenWithText = true;
+
                         HideSearchHistoryList();
                         BtnClearSearch.Visibility = Visibility.Visible;
                         SearchDebounceTimer.Stop();
@@ -739,6 +773,10 @@ namespace QuickPlayCSharp.UI
             {
                 _searchHistoryUpdating = false;
             }
+
+            // ⭐ 使用 history 完成搜尋後，即使搜尋框仍有文字，
+            //    下一次點擊 / F3 仍可再次叫出 history。
+            _searchHistoryCanReopenWithText = true;
 
             HideSearchHistoryList();
             BtnClearSearch.Visibility = Visibility.Visible;
@@ -902,6 +940,10 @@ namespace QuickPlayCSharp.UI
 
             if (existingIndex >= 0)
                 _searchHistory.RemoveAt(existingIndex);
+
+            // ⭐ 滑鼠實際選取遊戲，代表這次搜尋成功。
+            //    成功搜尋後即使搜尋框仍有文字，也允許點擊 / F3 再次叫出 history。
+            _searchHistoryCanReopenWithText = true;
 
             // 最新使用的放最上面。
             _searchHistory.Insert(0, keyword);
@@ -12177,15 +12219,15 @@ namespace QuickPlayCSharp.UI
             // CmbSearchKey.SelectedItem 改成第一筆，進而觸發搜尋。
             // =========================================================
             if (sourceIsSearchBox &&
-                actualKey == System.Windows.Input.Key.Down &&
-                string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+                actualKey == System.Windows.Input.Key.Down)
             {
                 if (LstSearchHistory != null &&
                     LstSearchHistory.Items.Count > 0)
                 {
-                    if (LstSearchHistory.Visibility != Visibility.Visible)
+                    if (LstSearchHistory.Visibility != Visibility.Visible &&
+                        string.IsNullOrWhiteSpace(CmbSearchKey.Text))
                     {
-                        // 第一次 ↓：只展開，不移動焦點。
+                        // 第一次 ↓：空白搜尋框時只展開，不移動焦點。
                         ShowSearchHistoryList();
                         _searchHistoryKeyboardMode = false;
                         CmbSearchKey.Focus();
@@ -12193,9 +12235,11 @@ namespace QuickPlayCSharp.UI
                         return;
                     }
 
-                    // 歷史已經顯示，第二次 ↓：正式進入歷史清單。
-                    if (!_searchHistoryKeyboardMode)
+                    if (LstSearchHistory.Visibility == Visibility.Visible &&
+                        !_searchHistoryKeyboardMode)
                     {
+                        // history 已經顯示（包含非空白的成功搜尋 / history 搜尋），
+                        // 第二次 ↓：正式進入 history。
                         _searchHistoryKeyboardMode = true;
                         if (LstSearchHistory.SelectedIndex < 0)
                             LstSearchHistory.SelectedIndex = 0;
@@ -18103,9 +18147,12 @@ namespace QuickPlayCSharp.UI
         private void BtnSelectAllSearch_Click(object sender, RoutedEventArgs e)
         {
             // F3：
-            // 空白時顯示最近 5 筆歷史，但焦點留在搜尋框。
-            // 使用者可以直接輸入；按 ↓ 才進入歷史清單。
-            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text))
+            // ① 空白時顯示最近 5 筆 history。
+            // ② 成功搜尋 / 使用 history 搜尋後，雖然搜尋框有文字，
+            //    仍可再次顯示 history。
+            // ③ 一旦使用者已開始修改關鍵字，則回到原本 F3「全選搜尋文字」。
+            if (string.IsNullOrWhiteSpace(CmbSearchKey.Text) ||
+                _searchHistoryCanReopenWithText)
             {
                 if (_searchHistory.Count > 0)
                 {
@@ -18120,9 +18167,8 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            // 有文字時維持原本 F3「全選搜尋文字」功能。
-            // 不宣告任何 TextBox 區域變數；讓 SelectAll Command 交給目前鍵盤焦點
-            // （Editable ComboBox 內部的輸入控制項）處理。
+            // 一般有文字且不是可重新叫出 history 的狀態：
+            // 維持原本 F3「全選搜尋文字」功能。
             CmbSearchKey.Focus();
             ApplicationCommands.SelectAll.Execute(
                 null,
