@@ -54,6 +54,10 @@ namespace QuickPlayCSharp.UI
             {
                 // 1. 🎯 改用你指定的群組名稱與群組標記
                 RomName = TxtGroupName.Text.Trim(),
+                // ⭐ 名稱互換狀態必須原樣繼承預設遊戲。
+                // IsNameExchanged=true 時，RomName / AlternativeName 本身
+                // 就已經是目前 UI 的互換順序，這裡不能再次手動反轉。
+                IsNameExchanged = defaultRom.IsNameExchanged,
                 IsGroupParent = true,
                 GroupId = groupId,
                 IconPath = "UI\\icons\\500.ico", // 🎯 指定專屬 500.ico

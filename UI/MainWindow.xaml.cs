@@ -530,19 +530,20 @@ namespace QuickPlayCSharp.UI
                     if (!canEnterVisibleHistory)
                         ShowSearchHistoryList();
 
-                    if (LstSearchHistory.Items.Count > 0)
+                    ListBox? historyList = LstSearchHistory;
+
+                    if (historyList != null && historyList.Items.Count > 0)
                     {
                         _searchHistoryKeyboardMode = true;
 
                         // 第一次進入清單時預設選第一筆。
-                        if (LstSearchHistory.SelectedIndex < 0)
-                            LstSearchHistory.SelectedIndex = 0;
+                        if (historyList.SelectedIndex < 0)
+                            historyList.SelectedIndex = 0;
 
-                        LstSearchHistory.Focus();
-                        LstSearchHistory.ScrollIntoView(
-                            LstSearchHistory.SelectedItem);
+                        historyList.Focus();
+                        historyList.ScrollIntoView(
+                            historyList.SelectedItem);
                     }
-
                     // 不讓 ComboBox 自己把 ↓ 解讀成開啟原生 Popup。
                     e.Handled = true;
                 }
