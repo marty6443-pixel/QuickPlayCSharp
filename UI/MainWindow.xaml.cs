@@ -12669,6 +12669,17 @@ namespace QuickPlayCSharp.UI
 
                 case System.Windows.Input.Key.F6:
                     // F6：傳統 / 卡片模式
+                    // ⭐ 編輯模式中禁止切換到卡片模式。
+                    if (_isEditingMode)
+                    {
+                        MessageBox.Show(
+                            "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
+                            "無法切換卡片模式",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                        break;
+                    }
+
                     await BtnToggleViewMode_ClickAsyncWrapper();
                     break;
 
@@ -23450,6 +23461,21 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnToggleViewMode_Click(object sender, RoutedEventArgs e)
         {
+            // =========================================================
+            // ⭐ 編輯模式中禁止切換到卡片模式
+            //    按鈕層再做一次防線，確保滑鼠按鈕與 F6 都不會
+            //    在編輯模式中改變 _isModernCardView。
+            // =========================================================
+            if (_isEditingMode)
+            {
+                MessageBox.Show(
+                    "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
+                    "無法切換卡片模式",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
             // =========================================================
             // ⭐ 開機還原尚未完成時，不要讓使用者的模式切換
             //    搶在 Window_Loaded 的狀態還原之前執行。
