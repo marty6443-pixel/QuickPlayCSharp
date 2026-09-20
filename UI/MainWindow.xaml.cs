@@ -368,6 +368,11 @@ namespace QuickPlayCSharp.UI
             public string OpenRouterModelName { get; set; } = "openrouter/free";
         }
         private bool IsGameRunning { get; set; } = false;
+
+        // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
+        //    取消只會放掉 GPC 對遊戲 Process 的等待追蹤，不會關閉正在執行的遊戲。
+        private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
+        private bool _gameTrackingReleased = false;
         // 使用屬性確保它是唯讀且不為 Null
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
@@ -1749,7 +1754,11 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalRenameJournal();
             DeletePendingPhysicalDeleteJournal();
 
-            this.Closing += (s, e) => _windowClosingOrClosed = true;
+            this.Closing += (s, e) =>
+            {
+                _windowClosingOrClosed = true;
+                try { _gameTrackingCts?.Cancel(); } catch { }
+            };
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -1848,7 +1857,11 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalRenameJournal();
             DeletePendingPhysicalDeleteJournal();
 
-            this.Closing += (s, e) => _windowClosingOrClosed = true;
+            this.Closing += (s, e) =>
+            {
+                _windowClosingOrClosed = true;
+                try { _gameTrackingCts?.Cancel(); } catch { }
+            };
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -13655,6 +13668,13 @@ namespace QuickPlayCSharp.UI
                     }
                     _notifyIcon.Text = status; // 確保指派的文字在合法範圍內
                 }
+                // ⭐ 先建立可取消的遊戲追蹤器，再進入 IsGameRunning / Hide 狀態。
+                //    這樣即使使用者在 UI 剛隱藏的瞬間立刻按通知欄右鍵，
+                //    「強制顯示介面」也一定能立即取消追蹤等待。
+                var gameTrackingCts = new System.Threading.CancellationTokenSource();
+                _gameTrackingCts = gameTrackingCts;
+                _gameTrackingReleased = false;
+
                 // 遊戲啟動前：鎖定狀態
                 IsGameRunning = true;
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
@@ -13692,10 +13712,37 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 3. 監控邏輯：無論是哪種啟動方式，統一等待
+                //    ⭐ 使用可取消的追蹤，讓通知欄「強制顯示介面」
+                //       可以放掉這次遊戲的等待，而不必關閉遊戲本身。
+                bool gameTrackingCompleted = true;
+
                 if (gameProcess != null)
                 {
-                    await WaitForGameExit(gameProcess, emu, rom, fullRomPath);
+                    gameTrackingCompleted =
+                        await WaitForGameExit(
+                            gameProcess,
+                            emu,
+                            rom,
+                            fullRomPath,
+                            gameTrackingCts.Token);
                 }
+
+                if (ReferenceEquals(_gameTrackingCts, gameTrackingCts))
+                {
+                    _gameTrackingCts = null;
+                    gameTrackingCts.Dispose();
+                }
+
+                // ⭐ 使用者按了「強制顯示介面」：
+                //    此次遊戲不再由 GPC 追蹤，直接結束這個啟動流程，
+                //    不要再執行「遊戲結束」的自動還原 / 卸載流程。
+                if (!gameTrackingCompleted || _gameTrackingReleased)
+                {
+                    IsGameRunning = false;
+                    _gameTrackingReleased = false;
+                    return;
+                }
+
                 // 遊戲結束後：解鎖狀態
                 IsGameRunning = false;
 
@@ -13739,6 +13786,18 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
+                // 若啟動鏈結本身發生錯誤，也要釋放本次遊戲追蹤器。
+                try
+                {
+                    _gameTrackingCts?.Cancel();
+                    _gameTrackingCts?.Dispose();
+                    _gameTrackingCts = null;
+                }
+                catch { }
+
+                _gameTrackingReleased = false;
+                IsGameRunning = false;
+
                 // 若發生錯誤，確保恢復文字
                 if (_notifyIcon != null)
                     _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
@@ -13753,7 +13812,12 @@ namespace QuickPlayCSharp.UI
         }
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
         // 🎯 第一層模擬器穩定監控
-        private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
+        private async Task<bool> WaitForGameExit(
+            System.Diagnostics.Process? initialProcess,
+            Emulator emu,
+            GameRom rom,
+            string romPath,
+            System.Threading.CancellationToken cancellationToken)
         {
             if (!emu.UseShortcutLaunch)
             {
@@ -13773,7 +13837,7 @@ namespace QuickPlayCSharp.UI
                 if (initialProcess == null)
                 {
                     TxtStatus.Text = "⚠️ 無法取得模擬器進程。";
-                    return;
+                    return true;
                 }
 
                 int emulatorPid = initialProcess.Id;
@@ -13807,7 +13871,11 @@ namespace QuickPlayCSharp.UI
 
                 try
                 {
-                    await initialProcess.WaitForExitAsync();
+                    await initialProcess.WaitForExitAsync(cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return false;
                 }
                 catch (InvalidOperationException)
                 {
@@ -13896,7 +13964,14 @@ namespace QuickPlayCSharp.UI
                 // 保留原本 8 秒的冷靜期，避免遊戲啟動器尚未完成。
                 // ---------------------------------------------------------
 
-                await Task.Delay(8000);
+                try
+                {
+                    await Task.Delay(8000, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return false;
+                }
 
                 // ---------------------------------------------------------
                 // 3. 找出啟動後新增的 Process
@@ -14006,13 +14081,17 @@ namespace QuickPlayCSharp.UI
 
                     try
                     {
-                        await targetProcess.WaitForExitAsync();
+                        await targetProcess.WaitForExitAsync(cancellationToken);
 
                         //System.Diagnostics.Debug.WriteLine(
                         //    $"[GAME TRACKER] SHORTCUT EXIT = {targetProcessName}");
 
                         TxtStatus.Text =
                             $"🎮 遊戲已結束：{targetProcessName}";
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return false;
                     }
                     catch (InvalidOperationException)
                     {
@@ -14062,6 +14141,8 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text =
                     "🎮 遊戲結束，JoyToKey 已卸載。";
             }
+
+            return true;
         }
 
         // 🎯 輔助：將參數組裝邏輯獨立出來，讓 ExecuteRomWithEmulator 更簡潔
@@ -16796,10 +16877,24 @@ namespace QuickPlayCSharp.UI
 
                 _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
 
-                // ⭐ 通知區域右鍵選單：提供「關閉程式」。
-                //    使用 ContextMenuStrip 可直接由 NotifyIcon 顯示標準 Windows 右鍵選單。
+                // ⭐ 通知區域右鍵選單：
+                //    - 模擬器執行、GPC UI 隱藏時：顯示「強制顯示介面」
+                //    - 平常 UI 顯示時：隱藏「強制顯示介面」
+                //    - 永遠保留「關閉程式」
                 var trayMenu = new System.Windows.Forms.ContextMenuStrip();
+                var forceShowMenuItem = new System.Windows.Forms.ToolStripMenuItem("強制顯示介面");
                 var exitMenuItem = new System.Windows.Forms.ToolStripMenuItem("關閉程式");
+
+                // 右鍵打開選單的當下重新判斷，避免選單狀態殘留。
+                trayMenu.Opening += (s, e) =>
+                {
+                    forceShowMenuItem.Visible = IsGameRunning && !this.IsVisible;
+                };
+
+                forceShowMenuItem.Click += (s, e) =>
+                {
+                    ForceShowInterfaceAndReleaseGameTracking();
+                };
                 exitMenuItem.Click += (s, e) =>
                 {
                     // 先隱藏通知圖示，避免 Shutdown 過程中留下殘影。
@@ -16821,6 +16916,7 @@ namespace QuickPlayCSharp.UI
                     }
                     catch { }
                 };
+                trayMenu.Items.Add(forceShowMenuItem);
                 trayMenu.Items.Add(exitMenuItem);
                 _notifyIcon.ContextMenuStrip = trayMenu;
                 _notifyIcon.Visible = true;
@@ -16845,6 +16941,58 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
+            }
+        }
+
+        // ============================================================
+        // ⭐ 通知欄「強制顯示介面」
+        //
+        // 使用者是在模擬器執行、GPC UI 被隱藏時主動要求恢復介面。
+        // 這裡除了 Show UI 之外，也要取消原本 WaitForGameExit() 的等待，
+        // 讓 GPC 不再繼續追蹤這次遊戲。
+        //
+        // 注意：不 Kill 遊戲 Process。遊戲本身仍可繼續執行。
+        // ============================================================
+        private void ForceShowInterfaceAndReleaseGameTracking()
+        {
+            try
+            {
+                _gameTrackingReleased = true;
+
+                // 先取消 WaitForGameExit 的等待。
+                try
+                {
+                    _gameTrackingCts?.Cancel();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"[GameTracker] 強制顯示介面時取消追蹤失敗: {ex.Message}");
+                }
+
+                // 從此刻起 GPC 不再視為「正在由自己追蹤的遊戲」。
+                IsGameRunning = false;
+
+                // 恢復工作列上的 GPC 按鈕。
+                this.ShowInTaskbar = true;
+
+                // 顯示原本被 Hide() 的 UI。
+                this.Show();
+                this.Activate();
+                this.Focus();
+
+                if (_notifyIcon != null)
+                {
+                    _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
+                }
+
+                TxtStatus.Text =
+                    "⚠️ 已強制顯示介面，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。";
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTracker] 強制顯示介面失敗: {ex}");
             }
         }
 
