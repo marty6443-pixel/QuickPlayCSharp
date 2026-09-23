@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.MainWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Name="UIWindow"
@@ -309,7 +309,7 @@
                                               Visibility="Collapsed"/>
                                     <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
                                     <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列"></MenuItem>
+                                    <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列" Visibility="Visible"></MenuItem>
                                     <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 批次修改 -->
                                     <Separator x:Name="MenuBatchEditSeparator"
@@ -326,7 +326,7 @@
                                         <MenuItem Name="MenuBatchEditLanguage"
                                               Header="語言"
                                               Click="MenuBatchEditLanguage_Click"/>
-                                        
+
                                         <MenuItem Name="MenuBatchEditCompany"
                                               Header="公司"
                                               Click="MenuBatchEditCompany_Click"/>
@@ -342,6 +342,10 @@
                                         <MenuItem Name="MenuBatchEditCompleted"
                                               Header="已通關"
                                               Click="MenuBatchEditCompleted_Click"/>
+
+                                        <MenuItem Name="MenuBatchEditSeries"
+                                              Header="經典系列"
+                                              Click="MenuBatchEditSeries_Click"/>
                                         
                                     </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
@@ -545,6 +549,52 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
+
+                                <DataGridTemplateColumn Header="經典系列" SortMemberPath="Series" Width="180" CanUserResize="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock VerticalAlignment="Center" Margin="5,0"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{Binding Series}"/>
+                                                        <Setter Property="ToolTip" Value="{Binding Series}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
+                                                                <Setter Property="Text" Value=""/>
+                                                                <Setter Property="ToolTip" Value=""/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <TextBlock x:Name="ParentSeriesText"
+                                                           Text=""
+                                                           VerticalAlignment="Center"
+                                                           Margin="5,0"
+                                                           Visibility="Collapsed"/>
+                                                <ComboBox x:Name="SeriesEditorCombo"
+                                                          ItemsSource="{Binding RelativeSource={RelativeSource AncestorType={x:Type Window}}, Path=DataContext.ClassicSeriesNames}"
+                                                          SelectedItem="{Binding Series, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          IsEditable="False"
+                                                          IsTextSearchEnabled="True"
+                                                          Loaded="SeriesComboBox_Loaded"/>
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
+                                                    <Setter TargetName="SeriesEditorCombo" Property="Visibility" Value="Collapsed"/>
+                                                    <Setter TargetName="ParentSeriesText" Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
 
                                 <DataGridTextColumn Header="譯名" SortMemberPath="SortAlternativeName" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
@@ -902,6 +952,7 @@
                                 <ComboBoxItem Content="專屬參數" Tag="SortParameters"/>
                                 <ComboBoxItem Content="已通關" Tag="SortIsCompleted"/>
                                 <ComboBoxItem Content="備註說明" Tag="SortComment"/>
+                                <ComboBoxItem Content="經典系列" Tag="Series"/>
                                 <ComboBoxItem Content="譯名" Tag="SortAlternativeName"/>
                             </ComboBox>
                             <Button x:Name="BtnCardSortDirection" Width="30" Height="26" Margin="3,0,0,0"

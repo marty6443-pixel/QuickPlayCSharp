@@ -193,6 +193,16 @@ namespace QuickPlayCSharp.UI
         private static Dictionary<string, List<GameRom>> _memoryCache = new Dictionary<string, List<GameRom>>(StringComparer.OrdinalIgnoreCase);
         public List<string> GameTypes => _gameTypes;
         public List<string> Languages => _languages;
+
+        // 遊戲列表「經典系列」下拉選單：第一項固定為空白，
+        // 其後依目前已登錄的系列名稱排列。
+        public IEnumerable<string> ClassicSeriesNames =>
+            new[] { string.Empty }
+                .Concat(_customSeries
+                    .Where(s => s != null && !string.IsNullOrWhiteSpace(s.SeriesName))
+                    .Select(s => s.SeriesName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase));
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
@@ -368,11 +378,6 @@ namespace QuickPlayCSharp.UI
             public string OpenRouterModelName { get; set; } = "openrouter/free";
         }
         private bool IsGameRunning { get; set; } = false;
-
-        // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
-        //    取消只會放掉 GPC 對遊戲 Process 的等待追蹤，不會關閉正在執行的遊戲。
-        private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
-        private bool _gameTrackingReleased = false;
         // 使用屬性確保它是唯讀且不為 Null
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
@@ -1387,6 +1392,20 @@ namespace QuickPlayCSharp.UI
                 {
                     rom.Language = value;
                 }
+                else if (string.Equals(bindingPath, nameof(GameRom.Series), StringComparison.OrdinalIgnoreCase))
+                {
+                    rom.Series = value;
+                }
+                else
+                {
+                    // 經典系列使用 SelectedItem Binding，而不是 Text Binding。
+                    string selectedBindingPath =
+                        comboBox.GetBindingExpression(ComboBox.SelectedItemProperty)?.ParentBinding?.Path?.Path
+                        ?? string.Empty;
+
+                    if (string.Equals(selectedBindingPath, nameof(GameRom.Series), StringComparison.OrdinalIgnoreCase))
+                        rom.Series = value;
+                }
 
                 
             }
@@ -1418,6 +1437,8 @@ namespace QuickPlayCSharp.UI
                 return "類型";
             if (string.Equals(path, nameof(GameRom.Language), StringComparison.OrdinalIgnoreCase))
                 return "語言";
+            if (string.Equals(path, nameof(GameRom.Series), StringComparison.OrdinalIgnoreCase))
+                return "經典系列";
 
             DependencyObject? current = comboBox;
             while (current != null)
@@ -1693,11 +1714,60 @@ namespace QuickPlayCSharp.UI
                 .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key!, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
         }
+
+        // 取得 Group Parent 對應的所有 Child。
+        // _groupMap 的正式 key 是「Platform_GroupId」，部分舊流程曾只使用 GroupId，
+        // 因此這裡統一集中解析，避免 Parent 操作時找不到 Child 而得到「沒有可加入的有效遊戲」。
+        private List<GameRom> GetGroupChildren(GameRom parent)
+        {
+            if (parent == null || !parent.IsGroupParent ||
+                string.IsNullOrWhiteSpace(parent.GroupId))
+                return new List<GameRom>();
+
+            string groupId = parent.GroupId.Trim();
+            string platform = parent.Platform?.Trim() ?? string.Empty;
+            string platformKey = $"{platform}_{groupId}";
+
+            if (_groupMap.TryGetValue(platformKey, out var children) && children != null)
+                return children;
+
+            // 舊資料 / 特殊情況：再嘗試舊的 GroupId-only key。
+            if (_groupMap.TryGetValue(groupId, out children) && children != null)
+                return children;
+
+            // 最後直接從目前完整資料建立，確保即使 _groupMap 尚未重建，
+            // Parent 仍然可以操作其 Child。
+            return _allScannedRoms
+                .Where(r => r.IsGroupChild &&
+                            string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.Platform ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
         // ================================================================
         //  可編輯「類型／語言」ComboBox：進入編輯儲存格後，直接把鍵盤焦點
         //  交給 ComboBox 內部的 PART_EditableTextBox，避免第一次點擊只取得
         //  ComboBox 焦點、還要再點一次才能輸入。
         // ================================================================
+        // ================================================================
+        // 「經典系列」不可編輯 ComboBox：只允許選擇已登錄系列或空白。
+        // 仍沿用既有 ComboBox Popup / Item 防線，確保 DataGrid 第一次
+        // 點擊下拉項目即可正確寫回 GameRom.Series。
+        // ================================================================
+        private void SeriesComboBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+
+            comboBox.DropDownOpened -= V20ComboBox_DropDownOpened;
+            comboBox.DropDownOpened += V20ComboBox_DropDownOpened;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                InstallV21PopupMouseHook(comboBox);
+                InstallV20ComboItemHooks(comboBox);
+            }), DispatcherPriority.Render);
+        }
+
         private void EditableGameComboBox_Loaded(object sender, RoutedEventArgs e)
         {
             if (sender is not ComboBox comboBox || !comboBox.IsEditable)
@@ -1754,11 +1824,7 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalRenameJournal();
             DeletePendingPhysicalDeleteJournal();
 
-            this.Closing += (s, e) =>
-            {
-                _windowClosingOrClosed = true;
-                try { _gameTrackingCts?.Cancel(); } catch { }
-            };
+            this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -1857,11 +1923,7 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalRenameJournal();
             DeletePendingPhysicalDeleteJournal();
 
-            this.Closing += (s, e) =>
-            {
-                _windowClosingOrClosed = true;
-                try { _gameTrackingCts?.Cancel(); } catch { }
-            };
+            this.Closing += (s, e) => _windowClosingOrClosed = true;
             this.Closed += (s, e) => _windowClosingOrClosed = true;
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -1991,6 +2053,8 @@ namespace QuickPlayCSharp.UI
                 "IsCompleted" => "SortIsCompleted",
                 "Comment" => "SortComment",
                 "AlternativeName" => "SortAlternativeName",
+                "Series" => "Series",
+                "SortSeries" => "Series",
                 "SortWeight" => "SortWeight",
                 "SortGameType" => "SortGameType",
                 "SortLanguage" => "SortLanguage",
@@ -2514,7 +2578,8 @@ namespace QuickPlayCSharp.UI
                 Company = anchor.Company ?? string.Empty,
                 GameType = anchor.GameType ?? string.Empty,
                 Language = anchor.Language ?? string.Empty,
-                Series = anchor.Series ?? string.Empty,
+                // Group Parent 不承載經典系列；系列一律套用到 Child。
+                Series = string.Empty,
                 Comment = anchor.Comment ?? string.Empty,
                 MaxPlayers = anchor.MaxPlayers,
                 IsFavorite = anchor.IsFavorite,
@@ -6557,6 +6622,13 @@ namespace QuickPlayCSharp.UI
             // ------------------------------------------------------------
             if (isCellEditing && e.Key == System.Windows.Input.Key.Enter)
             {
+                // ⭐ 先記住正在編輯的 GameRom。
+                // 檔名修改可能立刻改變 SortWeight，Commit 後該遊戲會移到
+                // 新排序位置，因此不能只依賴原本的 RowIndex。
+                GameRom? editTargetRom =
+                    editingCell?.DataContext as GameRom ??
+                    RomDataGrid.CurrentCell.Item as GameRom;
+
                 bool cellCommitted = RomDataGrid.CommitEdit(
                     System.Windows.Controls.DataGridEditingUnit.Cell,
                     true);
@@ -6570,6 +6642,65 @@ namespace QuickPlayCSharp.UI
 
                 // Commit 後 WPF 可能把焦點狀態更新到 CurrentCell；同步我們自己的選取錨點。
                 SyncSelectionToCurrentCell();
+
+                // ⭐ 檔名變更可能造成排序，讓原本選中的遊戲直接跑出目前視野。
+                // 等 WPF 完成這次 Commit / PropertyChanged / 排序後，再把畫面
+                // 追到「剛剛按 Enter 確定」的同一筆遊戲。
+                if (editTargetRom != null)
+                {
+                    _ = Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            try
+                            {
+                                if (!_isEditingMode ||
+                                    RomDataGrid.ItemsSource == null ||
+                                    !RomDataGrid.Items.Contains(editTargetRom))
+                                {
+                                    return;
+                                }
+
+                                RomDataGrid.SelectedItem = editTargetRom;
+                                _selectedGame = editTargetRom;
+
+                                RomDataGrid.UpdateLayout();
+                                RomDataGrid.ScrollIntoView(editTargetRom);
+
+                                Dispatcher.BeginInvoke(
+                                    new Action(() =>
+                                    {
+                                        try
+                                        {
+                                            if (!_isEditingMode ||
+                                                !RomDataGrid.Items.Contains(editTargetRom))
+                                                return;
+
+                                            RomDataGrid.UpdateLayout();
+                                            RomDataGrid.ScrollIntoView(editTargetRom);
+
+                                            if (RomDataGrid.ItemContainerGenerator
+                                                    .ContainerFromItem(editTargetRom)
+                                                is DataGridRow row)
+                                            {
+                                                row.BringIntoView();
+                                            }
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            Debug.WriteLine(
+                                                $"[DataGridKeyboard] Locate edited file failed: {ex.Message}");
+                                        }
+                                    }),
+                                    DispatcherPriority.Background);
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine(
+                                    $"[DataGridKeyboard] Locate edited file failed: {ex.Message}");
+                            }
+                        }),
+                        DispatcherPriority.Background);
+                }
 
                 // ⭐ Enter 確定 Cell 後，取消所有尚未執行的「自動捲回目前遊戲」回呼。
                 // 否則 CurrentCellChanged / SelectionChanged / Highlight 的延遲回呼
@@ -13668,13 +13799,6 @@ namespace QuickPlayCSharp.UI
                     }
                     _notifyIcon.Text = status; // 確保指派的文字在合法範圍內
                 }
-                // ⭐ 先建立可取消的遊戲追蹤器，再進入 IsGameRunning / Hide 狀態。
-                //    這樣即使使用者在 UI 剛隱藏的瞬間立刻按通知欄右鍵，
-                //    「強制顯示介面」也一定能立即取消追蹤等待。
-                var gameTrackingCts = new System.Threading.CancellationTokenSource();
-                _gameTrackingCts = gameTrackingCts;
-                _gameTrackingReleased = false;
-
                 // 遊戲啟動前：鎖定狀態
                 IsGameRunning = true;
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
@@ -13712,37 +13836,10 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 3. 監控邏輯：無論是哪種啟動方式，統一等待
-                //    ⭐ 使用可取消的追蹤，讓通知欄「強制顯示介面」
-                //       可以放掉這次遊戲的等待，而不必關閉遊戲本身。
-                bool gameTrackingCompleted = true;
-
                 if (gameProcess != null)
                 {
-                    gameTrackingCompleted =
-                        await WaitForGameExit(
-                            gameProcess,
-                            emu,
-                            rom,
-                            fullRomPath,
-                            gameTrackingCts.Token);
+                    await WaitForGameExit(gameProcess, emu, rom, fullRomPath);
                 }
-
-                if (ReferenceEquals(_gameTrackingCts, gameTrackingCts))
-                {
-                    _gameTrackingCts = null;
-                    gameTrackingCts.Dispose();
-                }
-
-                // ⭐ 使用者按了「強制顯示介面」：
-                //    此次遊戲不再由 GPC 追蹤，直接結束這個啟動流程，
-                //    不要再執行「遊戲結束」的自動還原 / 卸載流程。
-                if (!gameTrackingCompleted || _gameTrackingReleased)
-                {
-                    IsGameRunning = false;
-                    _gameTrackingReleased = false;
-                    return;
-                }
-
                 // 遊戲結束後：解鎖狀態
                 IsGameRunning = false;
 
@@ -13786,18 +13883,6 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                // 若啟動鏈結本身發生錯誤，也要釋放本次遊戲追蹤器。
-                try
-                {
-                    _gameTrackingCts?.Cancel();
-                    _gameTrackingCts?.Dispose();
-                    _gameTrackingCts = null;
-                }
-                catch { }
-
-                _gameTrackingReleased = false;
-                IsGameRunning = false;
-
                 // 若發生錯誤，確保恢復文字
                 if (_notifyIcon != null)
                     _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
@@ -13812,12 +13897,7 @@ namespace QuickPlayCSharp.UI
         }
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
         // 🎯 第一層模擬器穩定監控
-        private async Task<bool> WaitForGameExit(
-            System.Diagnostics.Process? initialProcess,
-            Emulator emu,
-            GameRom rom,
-            string romPath,
-            System.Threading.CancellationToken cancellationToken)
+        private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
         {
             if (!emu.UseShortcutLaunch)
             {
@@ -13837,7 +13917,7 @@ namespace QuickPlayCSharp.UI
                 if (initialProcess == null)
                 {
                     TxtStatus.Text = "⚠️ 無法取得模擬器進程。";
-                    return true;
+                    return;
                 }
 
                 int emulatorPid = initialProcess.Id;
@@ -13871,11 +13951,7 @@ namespace QuickPlayCSharp.UI
 
                 try
                 {
-                    await initialProcess.WaitForExitAsync(cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    return false;
+                    await initialProcess.WaitForExitAsync();
                 }
                 catch (InvalidOperationException)
                 {
@@ -13964,14 +14040,7 @@ namespace QuickPlayCSharp.UI
                 // 保留原本 8 秒的冷靜期，避免遊戲啟動器尚未完成。
                 // ---------------------------------------------------------
 
-                try
-                {
-                    await Task.Delay(8000, cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    return false;
-                }
+                await Task.Delay(8000);
 
                 // ---------------------------------------------------------
                 // 3. 找出啟動後新增的 Process
@@ -14081,17 +14150,13 @@ namespace QuickPlayCSharp.UI
 
                     try
                     {
-                        await targetProcess.WaitForExitAsync(cancellationToken);
+                        await targetProcess.WaitForExitAsync();
 
                         //System.Diagnostics.Debug.WriteLine(
                         //    $"[GAME TRACKER] SHORTCUT EXIT = {targetProcessName}");
 
                         TxtStatus.Text =
                             $"🎮 遊戲已結束：{targetProcessName}";
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return false;
                     }
                     catch (InvalidOperationException)
                     {
@@ -14141,8 +14206,6 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text =
                     "🎮 遊戲結束，JoyToKey 已卸載。";
             }
-
-            return true;
         }
 
         // 🎯 輔助：將參數組裝邏輯獨立出來，讓 ExecuteRomWithEmulator 更簡潔
@@ -14631,9 +14694,9 @@ namespace QuickPlayCSharp.UI
                     // 如果選中的項目中（包含群組展開後的子項目）有任何一個還不是最愛，顯示「加入」；否則顯示「移出」
                     bool hasUnfavorite = selectedItems.Any(item =>
                     {
-                        if (item.IsGroupParent && !string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
+                        if (item.IsGroupParent)
                         {
-                            return children.Any(c => !c.IsFavorite);
+                            return GetGroupChildren(item).Any(c => !c.IsFavorite);
                         }
                         return !item.IsFavorite;
                     });
@@ -14662,6 +14725,9 @@ namespace QuickPlayCSharp.UI
 
                 if (itemAddToSeries != null && !hideEditRestrictedMenus)
                 {
+                    // ⭐ 明確恢復「加入經典系列」本體的可見性。
+                    // 避免前一次右鍵開啟時被隱藏後，下一次開啟沒有重新顯示。
+                    itemAddToSeries.Visibility = Visibility.Visible;
                     itemAddToSeries.Items.Clear();
 
                     if (_customSeries.Count == 0)
@@ -14688,9 +14754,9 @@ namespace QuickPlayCSharp.UI
                                         if (item.IsGroupParent)
                                         {
                                             // 如果選中含有 Parent，自動將其底下的所有 Child 全部加入系列！
-                                            if (!string.IsNullOrEmpty(item.GroupId) && _groupMap.TryGetValue(item.GroupId, out var children) && children != null)
+                                            if (GetGroupChildren(item).Count > 0)
                                             {
-                                                foreach (var child in children)
+                                                foreach (var child in GetGroupChildren(item))
                                                 {
                                                     if (!targetRomsToAssign.Contains(child))
                                                         targetRomsToAssign.Add(child);
@@ -14732,7 +14798,18 @@ namespace QuickPlayCSharp.UI
                 }
                 if (itemRemoveFromSeries != null)
                 {
-                    bool anyHasSeries = selectedItems.Any(r => !string.IsNullOrEmpty(r.Series));
+                    // Group Parent 本身永遠不承載 Series；判斷「移出系列」時，
+                    // Parent 必須檢查它底下的 Child 是否有任何系列。
+                    bool anyHasSeries = selectedItems.Any(r =>
+                    {
+                        if (r.IsGroupParent)
+                        {
+                            return GetGroupChildren(r).Any(c => !string.IsNullOrWhiteSpace(c.Series));
+                        }
+
+                        return !string.IsNullOrWhiteSpace(r.Series);
+                    });
+
                     itemRemoveFromSeries.Visibility =
                         hideEditRestrictedMenus
                             ? Visibility.Collapsed
@@ -15710,13 +15787,9 @@ namespace QuickPlayCSharp.UI
                     // Group Parent → 所有 Child
                     // -------------------------------------------------
 
-                    if (!string.IsNullOrEmpty(item.GroupId) &&
-                        _groupMap.TryGetValue(
-                            item.GroupId,
-                            out var children) &&
-                        children != null)
+                    if (GetGroupChildren(item).Count > 0)
                     {
-                        foreach (var child in children)
+                        foreach (var child in GetGroupChildren(item))
                         {
                             if (!targetRoms.Contains(child))
                                 targetRoms.Add(child);
@@ -16681,15 +16754,40 @@ namespace QuickPlayCSharp.UI
                 ?? new List<GameRom>();
             if (selectedItems.Count == 0) return;
 
-            TxtStatus.Text = $"❌ 正在將【{selectedItems.Count}】款項目自經典系列中移出...";
+            // Group Parent 不承載系列；選取 Parent 時，實際操作其所有 Child。
+            var targetRoms = new List<GameRom>();
 
-            foreach (var rom in selectedItems) rom.Series = string.Empty;
+            foreach (var item in selectedItems)
+            {
+                if (item.IsGroupParent)
+                {
+                    if (GetGroupChildren(item).Count > 0)
+                    {
+                        foreach (var child in GetGroupChildren(item))
+                        {
+                            if (!targetRoms.Contains(child))
+                                targetRoms.Add(child);
+                        }
+                    }
+                }
+                else if (!targetRoms.Contains(item))
+                {
+                    targetRoms.Add(item);
+                }
+            }
+
+            if (targetRoms.Count == 0)
+                return;
+
+            TxtStatus.Text = $"❌ 正在將【{targetRoms.Count}】款項目自經典系列中移出...";
+
+            foreach (var rom in targetRoms)
+                rom.Series = string.Empty;
 
             await SaveRomCacheToDiskAsync();
             RefreshListKeepSearchMode();
-            //UpdatePlatformTreeView();
 
-            TxtStatus.Text = $"❌ 已成功將【{selectedItems.Count}】款項目自經典系列中移出，並維持當前視野。";
+            TxtStatus.Text = $"❌ 已成功將【{targetRoms.Count}】款項目自經典系列中移出，並維持當前視野。";
         }
 
         private async void BtnImportIni_Click(object sender, RoutedEventArgs e)
@@ -16877,24 +16975,10 @@ namespace QuickPlayCSharp.UI
 
                 _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
 
-                // ⭐ 通知區域右鍵選單：
-                //    - 模擬器執行、GPC UI 隱藏時：顯示「強制顯示介面」
-                //    - 平常 UI 顯示時：隱藏「強制顯示介面」
-                //    - 永遠保留「關閉程式」
+                // ⭐ 通知區域右鍵選單：提供「關閉程式」。
+                //    使用 ContextMenuStrip 可直接由 NotifyIcon 顯示標準 Windows 右鍵選單。
                 var trayMenu = new System.Windows.Forms.ContextMenuStrip();
-                var forceShowMenuItem = new System.Windows.Forms.ToolStripMenuItem("強制顯示介面");
                 var exitMenuItem = new System.Windows.Forms.ToolStripMenuItem("關閉程式");
-
-                // 右鍵打開選單的當下重新判斷，避免選單狀態殘留。
-                trayMenu.Opening += (s, e) =>
-                {
-                    forceShowMenuItem.Visible = IsGameRunning && !this.IsVisible;
-                };
-
-                forceShowMenuItem.Click += (s, e) =>
-                {
-                    ForceShowInterfaceAndReleaseGameTracking();
-                };
                 exitMenuItem.Click += (s, e) =>
                 {
                     // 先隱藏通知圖示，避免 Shutdown 過程中留下殘影。
@@ -16916,7 +17000,6 @@ namespace QuickPlayCSharp.UI
                     }
                     catch { }
                 };
-                trayMenu.Items.Add(forceShowMenuItem);
                 trayMenu.Items.Add(exitMenuItem);
                 _notifyIcon.ContextMenuStrip = trayMenu;
                 _notifyIcon.Visible = true;
@@ -16941,58 +17024,6 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
-            }
-        }
-
-        // ============================================================
-        // ⭐ 通知欄「強制顯示介面」
-        //
-        // 使用者是在模擬器執行、GPC UI 被隱藏時主動要求恢復介面。
-        // 這裡除了 Show UI 之外，也要取消原本 WaitForGameExit() 的等待，
-        // 讓 GPC 不再繼續追蹤這次遊戲。
-        //
-        // 注意：不 Kill 遊戲 Process。遊戲本身仍可繼續執行。
-        // ============================================================
-        private void ForceShowInterfaceAndReleaseGameTracking()
-        {
-            try
-            {
-                _gameTrackingReleased = true;
-
-                // 先取消 WaitForGameExit 的等待。
-                try
-                {
-                    _gameTrackingCts?.Cancel();
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(
-                        $"[GameTracker] 強制顯示介面時取消追蹤失敗: {ex.Message}");
-                }
-
-                // 從此刻起 GPC 不再視為「正在由自己追蹤的遊戲」。
-                IsGameRunning = false;
-
-                // 恢復工作列上的 GPC 按鈕。
-                this.ShowInTaskbar = true;
-
-                // 顯示原本被 Hide() 的 UI。
-                this.Show();
-                this.Activate();
-                this.Focus();
-
-                if (_notifyIcon != null)
-                {
-                    _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
-                }
-
-                TxtStatus.Text =
-                    "⚠️ 已強制顯示介面，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。";
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(
-                    $"[GameTracker] 強制顯示介面失敗: {ex}");
             }
         }
 
@@ -26007,6 +26038,9 @@ namespace QuickPlayCSharp.UI
 
             if (itemAddToSeries != null)
             {
+                // ⭐ 明確恢復本體可見性，避免前次狀態殘留。
+                itemAddToSeries.Visibility = Visibility.Visible;
+
                 // 每次開啟右鍵選單都重新建立系列清單
                 itemAddToSeries.Items.Clear();
 
@@ -26142,11 +26176,20 @@ namespace QuickPlayCSharp.UI
 
             if (itemRemoveFromSeries != null)
             {
-                // 只有目前遊戲真的有 Series 才顯示
+                // Group Parent 本身不承載 Series；改檢查所有 Child。
+                bool hasSeries = false;
+
+                if (selectedRom.IsGroupParent)
+                {
+                    hasSeries = GetGroupChildren(selectedRom).Any(c => !string.IsNullOrWhiteSpace(c.Series));
+                }
+                else
+                {
+                    hasSeries = !string.IsNullOrWhiteSpace(selectedRom.Series);
+                }
+
                 itemRemoveFromSeries.Visibility =
-                    string.IsNullOrWhiteSpace(selectedRom.Series)
-                        ? Visibility.Collapsed
-                        : Visibility.Visible;
+                    hasSeries ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
@@ -28011,6 +28054,34 @@ namespace QuickPlayCSharp.UI
                                 RomDataGrid.Focus();
                                 Keyboard.Focus(RomDataGrid);
                                 FocusManager.SetFocusedElement(this, RomDataGrid);
+
+                                // ⭐ 某些檔名排序變更會讓 RowContainer 比第一個
+                                // Background 回呼更晚才建立，再補一次定位。
+                                Dispatcher.BeginInvoke(
+                                    new Action(() =>
+                                    {
+                                        try
+                                        {
+                                            if (!RomDataGrid.Items.Contains(anchorRom))
+                                                return;
+
+                                            RomDataGrid.UpdateLayout();
+                                            RomDataGrid.ScrollIntoView(anchorRom);
+
+                                            if (RomDataGrid.ItemContainerGenerator
+                                                    .ContainerFromItem(anchorRom)
+                                                is DataGridRow retryRow)
+                                            {
+                                                retryRow.BringIntoView();
+                                            }
+                                        }
+                                        catch (Exception retryEx)
+                                        {
+                                            Debug.WriteLine(
+                                                $"[EditSelection][{operationName}] Retry locate failed: {retryEx.Message}");
+                                        }
+                                    }),
+                                    DispatcherPriority.Loaded);
                             }
                         }
                         catch (Exception ex)
@@ -28444,6 +28515,103 @@ namespace QuickPlayCSharp.UI
                     "❌ 批次修改語言失敗，已停止後續操作。";
             }
         }
+        private async void MenuBatchEditSeries_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            // 與類型／語言共用同一個批次修改視窗；系列清單包含空白。
+            var dialog =
+                new BatchEditTypeLanguageWindow(
+                    BatchEditTypeLanguageMode.Series,
+                    ClassicSeriesNames,
+                    selectedRoms.Count);
+
+            dialog.Owner = this;
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            ReleaseDataGridAfterBatchEdit();
+
+            string selectedValue =
+                dialog.SelectedValue ?? string.Empty;
+
+            try
+            {
+                // Group Parent 不承載系列；若批次選到 Parent，改套用到其所有 Child。
+                var targetRoms = new List<GameRom>();
+
+                foreach (var item in selectedRoms)
+                {
+                    if (item == null)
+                        continue;
+
+                    if (item.IsGroupParent)
+                    {
+                        if (GetGroupChildren(item).Count > 0)
+                        {
+                            foreach (var child in GetGroupChildren(item))
+                            {
+                                if (!targetRoms.Contains(child))
+                                    targetRoms.Add(child);
+                            }
+                        }
+                    }
+                    else if (!targetRoms.Contains(item))
+                    {
+                        targetRoms.Add(item);
+                    }
+                }
+
+                foreach (var rom in targetRoms)
+                    rom.Series = selectedValue;
+
+                RomDataGrid.Items.Refresh();
+
+                bool saved = await SaveRomCacheToDiskAsync();
+
+                if (!saved)
+                {
+                    MessageBox.Show(
+                        "經典系列已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
+                        "儲存警告",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    TxtStatus.Text =
+                        $"⚠️ 已修改【{selectedRoms.Count}】款遊戲的經典系列，但資料寫入未完成。";
+                    return;
+                }
+
+                ReleaseDataGridAfterBatchEdit();
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
+
+                TxtStatus.Text = string.IsNullOrWhiteSpace(selectedValue)
+                    ? $"✅ 已清除【{targetRoms.Count}】款遊戲的經典系列。"
+                    : $"✅ 已將【{targetRoms.Count}】款遊戲的經典系列修改為「{selectedValue}」。";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BatchEditSeries] Exception: {ex}");
+
+                MessageBox.Show(
+                    $"批次修改經典系列時發生錯誤，已停止此次操作。\n\n{ex.Message}",
+                    "批次修改失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                TxtStatus.Text =
+                    "❌ 批次修改經典系列失敗，已停止後續操作。";
+            }
+        }
+
         private async void MenuBatchEditCompany_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms =

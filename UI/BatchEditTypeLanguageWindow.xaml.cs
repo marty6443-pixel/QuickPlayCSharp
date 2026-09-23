@@ -11,7 +11,8 @@ namespace QuickPlayCSharp.UI
     public enum BatchEditTypeLanguageMode
     {
         Type,
-        Language
+        Language,
+        Series
     }
 
     /// <summary>
@@ -45,10 +46,20 @@ namespace QuickPlayCSharp.UI
                 Title = "批次修改類型";
                 TxtTitle.Text = "批次修改類型";
             }
-            else
+            else if (mode == BatchEditTypeLanguageMode.Language)
             {
                 Title = "批次修改語言";
                 TxtTitle.Text = "批次修改語言";
+            }
+            else
+            {
+                Title = "批次修改經典系列";
+                TxtTitle.Text = "批次修改經典系列";
+
+                // 經典系列只能選擇已登錄的系列（包含空白），
+                // 不允許在這個批次視窗直接輸入未登錄的系列名稱。
+                CmbValue.IsEditable = false;
+                CmbValue.IsTextSearchEnabled = true;
             }
 
             TxtSelectedCount.Text = $"已選取 {selectedCount} 款遊戲";
