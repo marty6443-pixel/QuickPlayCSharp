@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,6 +30,7 @@ namespace QuickPlayCSharp.UI
         private void LoadLanguages()
         {
             CbLanguage.Items.Clear();
+            CbTranslationLanguage.Items.Clear();
 
             if (File.Exists(languageFilePath))
             {
@@ -42,6 +43,7 @@ namespace QuickPlayCSharp.UI
                         if (!string.IsNullOrEmpty(lang))
                         {
                             CbLanguage.Items.Add(lang);
+                            CbTranslationLanguage.Items.Add(lang);
                         }
                     }
                 }
@@ -51,13 +53,38 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 如果清單為空或沒找到檔案，至少加入預設的 English
+            // 如果清單為空或沒找到檔案，至少加入預設的 English。
             if (CbLanguage.Items.Count == 0)
             {
                 CbLanguage.Items.Add("English");
             }
 
-            CbLanguage.SelectedItem = "English"; // 預設值
+            // 翻譯語言直接複製「遊戲名稱語言」的實際清單，
+            // 確保兩個下拉選單使用完全相同的 dats/language.txt 內容。
+            CbTranslationLanguage.Items.Clear();
+            foreach (object item in CbLanguage.Items)
+            {
+                if (item != null)
+                    CbTranslationLanguage.Items.Add(item.ToString());
+            }
+
+            if (CbTranslationLanguage.Items.Count == 0)
+            {
+                CbTranslationLanguage.Items.Add("English");
+            }
+
+            // 預設選取第一個語言；若有 English 則優先使用 English。
+            CbLanguage.SelectedItem =
+                CbLanguage.Items.Cast<object>()
+                    .FirstOrDefault(x => string.Equals(
+                        x?.ToString(), "English", StringComparison.OrdinalIgnoreCase))
+                ?? CbLanguage.Items[0];
+
+            CbTranslationLanguage.SelectedItem =
+                CbTranslationLanguage.Items.Cast<object>()
+                    .FirstOrDefault(x => string.Equals(
+                        x?.ToString(), "English", StringComparison.OrdinalIgnoreCase))
+                ?? CbTranslationLanguage.Items[0];
         }
 
         // 加密
@@ -157,6 +184,25 @@ namespace QuickPlayCSharp.UI
                         if (!string.IsNullOrEmpty(settings.TargetLanguage) && CbLanguage.Items.Contains(settings.TargetLanguage))
                             CbLanguage.SelectedItem = settings.TargetLanguage;
 
+                        if (!string.IsNullOrWhiteSpace(settings.TranslationLanguage) &&
+                            CbTranslationLanguage.Items.Cast<object>().Any(x =>
+                                string.Equals(
+                                    x?.ToString(),
+                                    settings.TranslationLanguage,
+                                    StringComparison.OrdinalIgnoreCase)))
+                        {
+                            CbTranslationLanguage.SelectedItem =
+                                CbTranslationLanguage.Items.Cast<object>()
+                                    .FirstOrDefault(x => string.Equals(
+                                        x?.ToString(),
+                                        settings.TranslationLanguage,
+                                        StringComparison.OrdinalIgnoreCase));
+                        }
+                        else if (CbTranslationLanguage.Items.Count > 0)
+                        {
+                            CbTranslationLanguage.SelectedIndex = 0;
+                        }
+
                         if (settings.RenameAction == "ChangeToLangName") RbChangeToLangName.IsChecked = true;
                         else RbKeepName.IsChecked = true;
 
@@ -196,6 +242,7 @@ namespace QuickPlayCSharp.UI
             AddModelToList(CurrentSettings.OpenRouterModels, openRouterModel);
 
             CurrentSettings.TargetLanguage = CbLanguage.SelectedItem?.ToString() ?? "English";
+            CurrentSettings.TranslationLanguage = CbTranslationLanguage.SelectedItem?.ToString() ?? "English";
             CurrentSettings.RenameAction = RbChangeToLangName.IsChecked == true ? "ChangeToLangName" : "KeepName";
             CurrentSettings.SelectedService = RbGroq.IsChecked == true ? "Groq" : RbOpenRouter.IsChecked == true ? "OpenRouter" : "Gemini";
             CurrentSettings.GeminiKey = EncryptString(TxtGeminiKey.Password);
@@ -232,6 +279,11 @@ namespace QuickPlayCSharp.UI
     public class GameAISettings
     {
         public string TargetLanguage { get; set; } = "English";
+
+        // 🎯 遊戲畫面翻譯功能使用的目標語言。
+        // 與遊戲名稱管理的 TargetLanguage 分開，避免兩者互相影響。
+        public string TranslationLanguage { get; set; } = "English";
+
         public string RenameAction { get; set; } = "KeepName";
         public string SelectedService { get; set; } = "Gemini";
 
