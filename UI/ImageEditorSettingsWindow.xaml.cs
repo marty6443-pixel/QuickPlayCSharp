@@ -15,6 +15,7 @@ namespace QuickPlayCSharp.UI
         public string BrowserPath { get; private set; } = string.Empty;
         public string BrowserArguments { get; private set; } = string.Empty;
         public bool BrowserOpenFolder { get; private set; } = false;
+        public string ScreenshotFormat { get; private set; } = "png";
 
 
         public ImageEditorSettingsWindow(
@@ -24,7 +25,8 @@ namespace QuickPlayCSharp.UI
             bool useCustomBrowser = false,
             string browserPath = "",
             string browserArguments = "",
-            bool browserOpenFolder = false)
+            bool browserOpenFolder = false,
+            string screenshotFormat = "png")
         {
             InitializeComponent();
 
@@ -40,6 +42,15 @@ namespace QuickPlayCSharp.UI
             TxtBrowserArguments.Text = browserArguments ?? string.Empty;
 
             ChkBrowserOpenFolder.IsChecked = browserOpenFolder;
+
+            string format =
+                (screenshotFormat ?? "png").Trim().ToLowerInvariant();
+
+            if (format != "jpg" && format != "png")
+                format = "png";
+
+            RdoScreenshotPng.IsChecked = format == "png";
+            RdoScreenshotJpg.IsChecked = format == "jpg";
 
             UpdateCustomBrowserVisibility();
         }
@@ -247,6 +258,11 @@ namespace QuickPlayCSharp.UI
             bool browserOpenFolder =
                 ChkBrowserOpenFolder.IsChecked == true;
 
+            string screenshotFormat =
+                RdoScreenshotJpg.IsChecked == true
+                    ? "jpg"
+                    : "png";
+
 
             // ========================================================
             // 自訂檔案瀏覽器必須指定程式
@@ -320,6 +336,7 @@ namespace QuickPlayCSharp.UI
             BrowserPath = browserPath;
             BrowserArguments = browserArguments;
             BrowserOpenFolder = browserOpenFolder;
+            ScreenshotFormat = screenshotFormat;
 
             DialogResult = true;
         }

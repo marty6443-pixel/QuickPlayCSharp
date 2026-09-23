@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔相關程式設定"
         Width="650"
-        Height="350"
+        Height="410"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -188,6 +189,32 @@
 
 
 
+
+        <!-- 遊戲截圖儲存格式 -->
+        <TextBlock Grid.Row="6"
+                   Grid.Column="0"
+                   Text="遊戲截圖儲存格式："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"/>
+
+        <StackPanel Grid.Row="6"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,10">
+
+            <RadioButton x:Name="RdoScreenshotPng"
+                         Content="PNG"
+                         GroupName="ScreenshotFormat"
+                         VerticalAlignment="Center"
+                         IsChecked="True"
+                         Margin="0,0,25,0"/>
+
+            <RadioButton x:Name="RdoScreenshotJpg"
+                         Content="JPG"
+                         GroupName="ScreenshotFormat"
+                         VerticalAlignment="Center"/>
+        </StackPanel>
 
 
         <!-- 按鈕 -->

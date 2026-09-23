@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v75 - Deferred physical rename transaction journal
+// GamePowerCenter v75 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -378,6 +378,93 @@ namespace QuickPlayCSharp.UI
             public string OpenRouterModelName { get; set; } = "openrouter/free";
         }
         private bool IsGameRunning { get; set; } = false;
+
+        // =========================================================
+        // 📷 遊戲截圖快捷鍵 / 通知欄截圖
+        // Ctrl + Alt + C：遊戲執行期間擷取目前遊戲視窗
+        // =========================================================
+        private const int GameCaptureHotKeyId = 0x4750;
+        private const uint MOD_ALT = 0x0001;
+        private const uint MOD_CONTROL = 0x0002;
+        private const uint VK_C = 0x43;
+        private const uint WM_HOTKEY = 0x0312;
+        private const uint PW_CLIENTONLY = 0x00000001;
+
+        private bool _gameCaptureHotKeyRegistered = false;
+
+        // 目前真正被監控的遊戲 Process。
+        // 捷徑啟動時不是 explorer.exe，而是 WaitForGameExit 找到的實際遊戲 Process。
+        private System.Diagnostics.Process? _captureGameProcess = null;
+
+        // 目前執行遊戲的實體檔名（不含副檔名），用於截圖檔名。
+        private string _captureGameFileName = "Game";
+
+        // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
+        //    按下後會取消 GPC 對目前遊戲的 Process 等待追蹤，但不會關閉遊戲本身。
+        private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
+        private bool _gameTrackingReleased = false;
+
+        // 通知欄右鍵的「擷取遊戲畫面」項目。
+        private System.Windows.Forms.ToolStripMenuItem? _trayCaptureGameMenuItem = null;
+        private System.Windows.Forms.ToolStripSeparator? _trayCaptureGameMenuSeparator = null;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool RegisterHotKey(
+            IntPtr hWnd,
+            int id,
+            uint fsModifiers,
+            uint vk);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnregisterHotKey(
+            IntPtr hWnd,
+            int id);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PrintWindow(
+            IntPtr hWnd,
+            IntPtr hdcBlt,
+            uint nFlags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(
+            IntPtr hWnd,
+            IntPtr hWndInsertAfter,
+            int X,
+            int Y,
+            int cx,
+            int cy,
+            uint uFlags);
+
+        private const uint SWP_NOSIZE = 0x0001;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool GetClientRect(
+            IntPtr hWnd,
+            out RECT lpRect);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool ClientToScreen(
+            IntPtr hWnd,
+            ref POINT lpPoint);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int X;
+            public int Y;
+        }
         // 使用屬性確保它是唯讀且不為 Null
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
@@ -1147,6 +1234,9 @@ namespace QuickPlayCSharp.UI
 
             // 自訂瀏覽器勾選「用資料夾開啟」時，只傳資料夾路徑
             public bool BrowserOpenFolder { get; set; } = false;
+
+            // 遊戲截圖儲存格式：png / jpg
+            public string ScreenshotFormat { get; set; } = "png";
         }
 
         private readonly string _imageEditorConfigPath =
@@ -1825,7 +1915,11 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalDeleteJournal();
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
-            this.Closed += (s, e) => _windowClosingOrClosed = true;
+            this.Closed += (s, e) =>
+            {
+                _windowClosingOrClosed = true;
+                UnregisterGameCaptureHotKey();
+            };
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
             //    對「目前這個已 Hide 的 MainWindow」重新啟用 UI。
@@ -1924,7 +2018,11 @@ namespace QuickPlayCSharp.UI
             DeletePendingPhysicalDeleteJournal();
 
             this.Closing += (s, e) => _windowClosingOrClosed = true;
-            this.Closed += (s, e) => _windowClosingOrClosed = true;
+            this.Closed += (s, e) =>
+            {
+                _windowClosingOrClosed = true;
+                UnregisterGameCaptureHotKey();
+            };
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
             //    對「目前這個已 Hide 的 MainWindow」重新啟用 UI。
@@ -13799,8 +13897,31 @@ namespace QuickPlayCSharp.UI
                     }
                     _notifyIcon.Text = status; // 確保指派的文字在合法範圍內
                 }
+                // ⭐ 建立可取消的遊戲追蹤器，讓「強制顯示 UI」能切斷 GPC 的追蹤等待。
+                var gameTrackingCts = new System.Threading.CancellationTokenSource();
+                _gameTrackingCts = gameTrackingCts;
+                _gameTrackingReleased = false;
+
                 // 遊戲啟動前：鎖定狀態
                 IsGameRunning = true;
+                _captureGameProcess = null;
+
+                try
+                {
+                    string fileName =
+                        Path.GetFileNameWithoutExtension(fullRomPath ?? string.Empty);
+
+                    _captureGameFileName =
+                        string.IsNullOrWhiteSpace(fileName)
+                            ? (rom.RomName ?? "Game")
+                            : fileName;
+                }
+                catch
+                {
+                    _captureGameFileName = rom.RomName ?? "Game";
+                }
+
+                UpdateTrayCaptureMenuState();
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
                 // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
                 //    避免使用者誤點工作列 GPC icon 時，Windows 將隱藏中的主視窗重新顯示。
@@ -13838,10 +13959,42 @@ namespace QuickPlayCSharp.UI
                 // 3. 監控邏輯：無論是哪種啟動方式，統一等待
                 if (gameProcess != null)
                 {
-                    await WaitForGameExit(gameProcess, emu, rom, fullRomPath);
+                    // 原生模擬器：Process.Start() 本身就是實際遊戲視窗的 Process。
+                    // 捷徑模式則會在 WaitForGameExit() 找到真正的遊戲 Process 後再更新。
+                    if (!emu.UseShortcutLaunch)
+                        _captureGameProcess = gameProcess;
+
+                    UpdateTrayCaptureMenuState();
+                    await WaitForGameExit(
+                        gameProcess,
+                        emu,
+                        rom,
+                        fullRomPath,
+                        gameTrackingCts.Token);
                 }
-                // 遊戲結束後：解鎖狀態
+
+                if (ReferenceEquals(_gameTrackingCts, gameTrackingCts))
+                {
+                    _gameTrackingCts = null;
+                    gameTrackingCts.Dispose();
+                }
+
+                // ⭐ 強制顯示 UI 後，這次遊戲已不再由 GPC 追蹤。
+                if (_gameTrackingReleased)
+                {
+                    IsGameRunning = false;
+                    _gameTrackingReleased = false;
+                    _captureGameProcess = null;
+                    _captureGameFileName = "Game";
+                    UpdateTrayCaptureMenuState();
+                    return;
+                }
+
+                // 遊戲正常結束後：解鎖狀態
                 IsGameRunning = false;
+                _captureGameProcess = null;
+                _captureGameFileName = "Game";
+                UpdateTrayCaptureMenuState();
 
                 // 如果使用者在遊戲期間從通知區右鍵選擇「關閉程式」，
                 // 就不要再把已關閉的主視窗重新顯示出來。
@@ -13895,9 +14048,453 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        // =========================================================
+        // 📷 遊戲截圖功能
+        // =========================================================
+
+        private void RegisterGameCaptureHotKey()
+        {
+            if (_gameCaptureHotKeyRegistered)
+                return;
+
+            try
+            {
+                if (PresentationSource.FromVisual(this) is not HwndSource source)
+                    return;
+
+                IntPtr hwnd = source.Handle;
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                bool registered = RegisterHotKey(
+                    hwnd,
+                    GameCaptureHotKeyId,
+                    MOD_CONTROL | MOD_ALT,
+                    VK_C);
+
+                if (registered)
+                {
+                    _gameCaptureHotKeyRegistered = true;
+                    Debug.WriteLine("[GameCapture] Ctrl+Alt+C registered.");
+                }
+                else
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    Debug.WriteLine(
+                        $"[GameCapture] RegisterHotKey failed. Win32Error={error}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameCapture] RegisterHotKey exception: {ex.Message}");
+            }
+        }
+
+        private void UnregisterGameCaptureHotKey()
+        {
+            if (!_gameCaptureHotKeyRegistered)
+                return;
+
+            try
+            {
+                if (PresentationSource.FromVisual(this) is HwndSource source &&
+                    source.Handle != IntPtr.Zero)
+                {
+                    UnregisterHotKey(
+                        source.Handle,
+                        GameCaptureHotKeyId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameCapture] UnregisterHotKey exception: {ex.Message}");
+            }
+            finally
+            {
+                _gameCaptureHotKeyRegistered = false;
+            }
+        }
+
+        private void UpdateTrayCaptureMenuState()
+        {
+            try
+            {
+                if (_trayCaptureGameMenuItem != null)
+                {
+                    bool showMenu =
+                        IsGameRunning && _captureGameProcess != null;
+
+                    _trayCaptureGameMenuItem.Visible = showMenu;
+                    _trayCaptureGameMenuItem.Enabled = showMenu;
+
+                    if (_trayCaptureGameMenuSeparator != null)
+                        _trayCaptureGameMenuSeparator.Visible = showMenu;
+                }
+            }
+            catch
+            {
+                // 通知欄可能正在 Dispose，這裡不影響遊戲流程。
+            }
+        }
+
+        private async Task CaptureRunningGameAndOpenViewerAsync()
+        {
+            if (!IsGameRunning)
+                return;
+
+            System.Diagnostics.Process? process = _captureGameProcess;
+
+            if (process == null)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        "目前找不到正在執行的遊戲視窗。",
+                        "擷取遊戲畫面",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                });
+
+                return;
+            }
+
+            IntPtr hwnd = IntPtr.Zero;
+
+            try
+            {
+                if (!process.HasExited)
+                    hwnd = process.MainWindowHandle;
+            }
+            catch
+            {
+            }
+
+            if (hwnd == IntPtr.Zero)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        "目前找不到正在執行的遊戲視窗。\n\n" +
+                        "請確認遊戲已經完成啟動後再擷取。",
+                        "擷取遊戲畫面",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                });
+
+                return;
+            }
+
+            string? screenshotPath = null;
+
+            try
+            {
+                screenshotPath = CaptureGameWindow(hwnd);
+
+                if (string.IsNullOrWhiteSpace(screenshotPath))
+                    return;
+
+                string gameName = _captureGameFileName;
+                if (string.IsNullOrWhiteSpace(gameName))
+                    gameName = "Game";
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    LaunchConfiguredImagePreview(
+                        screenshotPath,
+                        gameName,
+                        "遊戲截圖",
+                        true,
+                        hwnd);
+                });
+            }
+            catch (Exception ex)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        $"擷取遊戲畫面失敗：\n\n{ex.Message}",
+                        "擷取遊戲畫面失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
+            }
+        }
+
+        private string CaptureGameWindow(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero)
+                throw new InvalidOperationException("遊戲視窗 Handle 無效。");
+
+            // =========================================================
+            // ⭐ DirectX / Vulkan：優先使用螢幕實際畫面擷取
+            //
+            // PrintWindow 對傳統 GDI 視窗較可靠，但很多 DirectX / Vulkan
+            // 遊戲會回傳成功卻得到黑畫面，或完全不提供可供 PrintWindow
+            // 重繪的內容。
+            //
+            // GPC 在遊戲執行時本身會隱藏，因此優先 CopyFromScreen 可以
+            // 直接取得目前螢幕上真正看到的遊戲畫面。
+            // =========================================================
+            if (!GetClientRect(hwnd, out RECT clientRect))
+                throw new InvalidOperationException("無法取得遊戲視窗大小。");
+
+            int clientWidth = clientRect.Right - clientRect.Left;
+            int clientHeight = clientRect.Bottom - clientRect.Top;
+
+            if (clientWidth <= 0 || clientHeight <= 0)
+                throw new InvalidOperationException("遊戲視窗目前沒有有效的畫面大小。");
+
+            POINT screenPoint = new POINT { X = 0, Y = 0 };
+
+            if (!ClientToScreen(hwnd, ref screenPoint))
+                throw new InvalidOperationException("無法取得遊戲視窗的螢幕座標。");
+
+            string screenshotDirectory = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "ScreenShots");
+
+            Directory.CreateDirectory(screenshotDirectory);
+
+            string format =
+                (_imageEditorConfig?.ScreenshotFormat ?? "png")
+                    .Trim()
+                    .ToLowerInvariant();
+
+            if (format != "jpg" && format != "png")
+                format = "png";
+
+            string gameFileName = SanitizeScreenshotFileName(
+                string.IsNullOrWhiteSpace(_captureGameFileName)
+                    ? "Game"
+                    : _captureGameFileName);
+
+            string extension = format == "jpg" ? ".jpg" : ".png";
+            string fileName =
+                $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}{extension}";
+
+            string screenshotPath = Path.Combine(
+                screenshotDirectory,
+                fileName);
+
+            int suffix = 1;
+            while (File.Exists(screenshotPath))
+            {
+                fileName =
+                    $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{suffix}{extension}";
+                screenshotPath = Path.Combine(screenshotDirectory, fileName);
+                suffix++;
+            }
+
+            using var bitmap = new System.Drawing.Bitmap(
+                clientWidth,
+                clientHeight,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+            bool screenCaptureSucceeded = false;
+
+            // =========================================================
+            // ⭐ 第一優先：直接抓螢幕上的遊戲畫面
+            //
+            // 這對 DirectX / Vulkan 特別重要。
+            // =========================================================
+            try
+            {
+                using (System.Drawing.Graphics graphics =
+                    System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.CopyFromScreen(
+                        screenPoint.X,
+                        screenPoint.Y,
+                        0,
+                        0,
+                        new System.Drawing.Size(clientWidth, clientHeight),
+                        System.Drawing.CopyPixelOperation.SourceCopy);
+                }
+
+                screenCaptureSucceeded = !IsBitmapEffectivelyBlack(bitmap);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameCapture] CopyFromScreen failed: {ex.Message}");
+            }
+
+            // =========================================================
+            // ⭐ 第二優先：PrintWindow
+            //
+            // 如果螢幕擷取失敗或得到黑畫面，再嘗試傳統視窗擷取。
+            // =========================================================
+            if (!screenCaptureSucceeded)
+            {
+                using (System.Drawing.Graphics graphics =
+                    System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    IntPtr hdc = graphics.GetHdc();
+
+                    try
+                    {
+                        screenCaptureSucceeded = PrintWindow(
+                            hwnd,
+                            hdc,
+                            PW_CLIENTONLY);
+                    }
+                    finally
+                    {
+                        graphics.ReleaseHdc(hdc);
+                    }
+                }
+            }
+
+            if (!screenCaptureSucceeded)
+            {
+                throw new InvalidOperationException(
+                    "無法擷取遊戲畫面。DirectX / Vulkan 遊戲請確認遊戲畫面目前可見。" );
+            }
+
+            bitmap.Save(
+                screenshotPath,
+                format == "jpg"
+                    ? System.Drawing.Imaging.ImageFormat.Jpeg
+                    : System.Drawing.Imaging.ImageFormat.Png);
+
+            return screenshotPath;
+        }
+
+        private static bool IsBitmapEffectivelyBlack(System.Drawing.Bitmap bitmap)
+        {
+            if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
+                return true;
+
+            // 不需要掃描全部像素；抽樣即可判斷 PrintWindow / GDI 擷取
+            // 是否只得到一張幾乎全黑的畫面。
+            int[] xs =
+            {
+                0,
+                bitmap.Width / 4,
+                bitmap.Width / 2,
+                Math.Max(0, bitmap.Width * 3 / 4),
+                Math.Max(0, bitmap.Width - 1)
+            };
+
+            int[] ys =
+            {
+                0,
+                bitmap.Height / 4,
+                bitmap.Height / 2,
+                Math.Max(0, bitmap.Height * 3 / 4),
+                Math.Max(0, bitmap.Height - 1)
+            };
+
+            int nonBlackSamples = 0;
+            int totalSamples = 0;
+
+            foreach (int y in ys)
+            {
+                foreach (int x in xs)
+                {
+                    System.Drawing.Color pixel = bitmap.GetPixel(x, y);
+                    totalSamples++;
+
+                    if (pixel.R > 8 || pixel.G > 8 || pixel.B > 8)
+                        nonBlackSamples++;
+                }
+            }
+
+            return totalSamples == 0 || nonBlackSamples == 0;
+        }
+
+        private static string SanitizeScreenshotFileName(string fileName)
+        {
+            string result = fileName ?? string.Empty;
+
+            foreach (char invalidChar in Path.GetInvalidFileNameChars())
+                result = result.Replace(invalidChar, '_');
+
+            result = result.Trim();
+
+            if (string.IsNullOrWhiteSpace(result))
+                result = "Game";
+
+            return result;
+        }
+
+        private async Task MovePreviewWindowToOtherScreenAsync(
+            System.Diagnostics.Process previewProcess,
+            IntPtr gameWindowHandle)
+        {
+            try
+            {
+                if (previewProcess == null || previewProcess.HasExited)
+                    return;
+
+                System.Windows.Forms.Screen gameScreen =
+                    System.Windows.Forms.Screen.FromHandle(gameWindowHandle);
+
+                System.Windows.Forms.Screen[] otherScreens =
+                    System.Windows.Forms.Screen.AllScreens
+                        .Where(s => !string.Equals(
+                            s.DeviceName,
+                            gameScreen.DeviceName,
+                            StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+
+                if (otherScreens.Length == 0)
+                    return;
+
+                IntPtr previewHandle = IntPtr.Zero;
+
+                for (int i = 0; i < 15; i++)
+                {
+                    try
+                    {
+                        if (previewProcess.HasExited)
+                            return;
+
+                        previewProcess.Refresh();
+                        previewHandle = previewProcess.MainWindowHandle;
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    if (previewHandle != IntPtr.Zero)
+                        break;
+
+                    await Task.Delay(200);
+                }
+
+                if (previewHandle == IntPtr.Zero)
+                    return;
+
+                System.Windows.Forms.Screen targetScreen = otherScreens[0];
+
+                SetWindowPos(
+                    previewHandle,
+                    IntPtr.Zero,
+                    targetScreen.WorkingArea.Left,
+                    targetScreen.WorkingArea.Top,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameCapture] Move preview window failed: {ex.Message}");
+            }
+        }
+
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
         // 🎯 第一層模擬器穩定監控
-        private async Task WaitForGameExit(System.Diagnostics.Process? initialProcess, Emulator emu, GameRom rom, string romPath)
+        private async Task WaitForGameExit(
+            System.Diagnostics.Process? initialProcess,
+            Emulator emu,
+            GameRom rom,
+            string romPath,
+            System.Threading.CancellationToken cancellationToken)
         {
             if (!emu.UseShortcutLaunch)
             {
@@ -13951,7 +14548,11 @@ namespace QuickPlayCSharp.UI
 
                 try
                 {
-                    await initialProcess.WaitForExitAsync();
+                    await initialProcess.WaitForExitAsync(cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
                 }
                 catch (InvalidOperationException)
                 {
@@ -14040,7 +14641,14 @@ namespace QuickPlayCSharp.UI
                 // 保留原本 8 秒的冷靜期，避免遊戲啟動器尚未完成。
                 // ---------------------------------------------------------
 
-                await Task.Delay(8000);
+                try
+                {
+                    await Task.Delay(8000, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
 
                 // ---------------------------------------------------------
                 // 3. 找出啟動後新增的 Process
@@ -14128,6 +14736,11 @@ namespace QuickPlayCSharp.UI
 
                     int targetPid = targetProcess.Id;
 
+                    // ⭐ 捷徑啟動的 explorer.exe 不是遊戲本體。
+                    // 這裡才是 Ctrl+Alt+C 應該截取的真正遊戲 Process。
+                    _captureGameProcess = targetProcess;
+                    UpdateTrayCaptureMenuState();
+
                     TxtStatus.Text =
                         $"👁️ 監控中：{targetProcessName} (PID {targetPid})";
 
@@ -14150,13 +14763,17 @@ namespace QuickPlayCSharp.UI
 
                     try
                     {
-                        await targetProcess.WaitForExitAsync();
+                        await targetProcess.WaitForExitAsync(cancellationToken);
 
                         //System.Diagnostics.Debug.WriteLine(
                         //    $"[GAME TRACKER] SHORTCUT EXIT = {targetProcessName}");
 
                         TxtStatus.Text =
                             $"🎮 遊戲已結束：{targetProcessName}";
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
                     }
                     catch (InvalidOperationException)
                     {
@@ -16938,11 +17555,13 @@ namespace QuickPlayCSharp.UI
                     catch { }
 
                     _notifyIcon = null;
+                    _trayCaptureGameMenuItem = null;
                 }
             }
             catch
             {
                 _notifyIcon = null;
+                _trayCaptureGameMenuItem = null;
             }
         }
 
@@ -16975,9 +17594,58 @@ namespace QuickPlayCSharp.UI
 
                 _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
 
-                // ⭐ 通知區域右鍵選單：提供「關閉程式」。
-                //    使用 ContextMenuStrip 可直接由 NotifyIcon 顯示標準 Windows 右鍵選單。
+                // ⭐ 通知區域右鍵選單：
+                //    遊戲執行期間提供「擷取遊戲畫面」，
+                //    並保留原本的「關閉程式」。
                 var trayMenu = new System.Windows.Forms.ContextMenuStrip();
+
+                // ⭐ 保留原本的「強制顯示 UI」功能。
+                // 遊戲執行期間即使主視窗被 Hide，也可以從通知欄把 GPC 叫回來。
+                var forceShowUiMenuItem =
+                    new System.Windows.Forms.ToolStripMenuItem("強制顯示 UI");
+
+                forceShowUiMenuItem.Click += (s, e) =>
+                {
+                    ForceShowInterfaceAndReleaseGameTracking();
+                };
+
+                trayMenu.Items.Add(forceShowUiMenuItem);
+
+                // ⭐ 這條分隔線也必須跟著「強制顯示 UI」一起顯示。
+                // 沒有執行遊戲時，強制顯示 UI 本身是隱藏的，
+                // 因此不能留下孤立的分隔線。
+                var forceShowUiSeparator =
+                    new System.Windows.Forms.ToolStripSeparator();
+                forceShowUiSeparator.Visible = false;
+                trayMenu.Items.Add(forceShowUiSeparator);
+
+                _trayCaptureGameMenuItem =
+                    new System.Windows.Forms.ToolStripMenuItem("📷 擷取遊戲畫面");
+
+                // 和「強制顯示 UI」的行為一致：
+                // 沒有執行遊戲時，通知欄右鍵選單完全不顯示此項目。
+                // 遊戲執行期間才顯示，而且必須已有實際遊戲 Process。
+                bool showCaptureMenu =
+                    IsGameRunning && _captureGameProcess != null;
+
+                _trayCaptureGameMenuItem.Visible = showCaptureMenu;
+                _trayCaptureGameMenuItem.Enabled = showCaptureMenu;
+
+                _trayCaptureGameMenuItem.Click += (s, e) =>
+                {
+                    if (!IsGameRunning || _captureGameProcess == null)
+                        return;
+
+                    _ = CaptureRunningGameAndOpenViewerAsync();
+                };
+
+                trayMenu.Items.Add(_trayCaptureGameMenuItem);
+
+                _trayCaptureGameMenuSeparator =
+                    new System.Windows.Forms.ToolStripSeparator();
+                _trayCaptureGameMenuSeparator.Visible = showCaptureMenu;
+                trayMenu.Items.Add(_trayCaptureGameMenuSeparator);
+
                 var exitMenuItem = new System.Windows.Forms.ToolStripMenuItem("關閉程式");
                 exitMenuItem.Click += (s, e) =>
                 {
@@ -17001,6 +17669,31 @@ namespace QuickPlayCSharp.UI
                     catch { }
                 };
                 trayMenu.Items.Add(exitMenuItem);
+
+                // 每次右鍵打開通知欄選單時重新同步狀態。
+                // 沒有執行遊戲時完全隱藏；遊戲執行中才顯示。
+                trayMenu.Opening += (s, e) =>
+                {
+                    // 「強制顯示 UI」只在遊戲執行且 GPC UI 已隱藏時顯示。
+                    bool showForceShowUiMenu =
+                        IsGameRunning && !this.IsVisible;
+
+                    forceShowUiMenuItem.Visible = showForceShowUiMenu;
+                    forceShowUiSeparator.Visible = showForceShowUiMenu;
+
+                    if (_trayCaptureGameMenuItem != null)
+                    {
+                        bool showMenu =
+                            IsGameRunning && _captureGameProcess != null;
+
+                        _trayCaptureGameMenuItem.Visible = showMenu;
+                        _trayCaptureGameMenuItem.Enabled = showMenu;
+
+                        if (_trayCaptureGameMenuSeparator != null)
+                            _trayCaptureGameMenuSeparator.Visible = showMenu;
+                    }
+                };
+
                 _notifyIcon.ContextMenuStrip = trayMenu;
                 _notifyIcon.Visible = true;
 
@@ -17024,6 +17717,55 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
+            }
+        }
+
+        // ============================================================
+        // ⭐ 通知欄「強制顯示 UI」
+        //
+        // 按下後會取消 WaitForGameExit() 的等待，讓 GPC 完全切斷
+        // 與這次遊戲的追蹤連結；不會 Kill 遊戲 Process。
+        // ============================================================
+        private void ForceShowInterfaceAndReleaseGameTracking()
+        {
+            try
+            {
+                _gameTrackingReleased = true;
+
+                try
+                {
+                    _gameTrackingCts?.Cancel();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"[GameTracker] 強制顯示 UI 時取消追蹤失敗: {ex.Message}");
+                }
+
+                // ⭐ 關鍵：立即解除 GPC 的遊戲執行狀態。
+                //    因此 Hide 防護、強制顯示 UI、擷取遊戲畫面選單
+                //    都不會再把這個遊戲當成 GPC 目前追蹤的遊戲。
+                IsGameRunning = false;
+                UpdateTrayCaptureMenuState();
+
+                this.ShowInTaskbar = true;
+
+                // ⭐ 不要在這裡強制設定 WindowState = Normal。
+                // 原本的「強制顯示 UI」會保留使用者在遊戲啟動前的視窗狀態與大小。
+                // 例如原本是最大化，就維持最大化；原本是一般視窗，就維持原本的 Width / Height。
+                this.Show();
+                this.Activate();
+                this.Focus();
+
+                if (_notifyIcon != null)
+                    _notifyIcon.Text = "GamePowerCenter - 復古遊戲管理前端";
+
+                TxtStatus.Text =
+                    "⚠️ 已強制顯示 UI，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。";
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameTracker] 強制顯示 UI 失敗: {ex}");
             }
         }
 
@@ -18430,6 +19172,14 @@ namespace QuickPlayCSharp.UI
             {
                 source.AddHook(WndProc);
             }
+
+            // ⭐ 全域註冊 Ctrl + Alt + C。
+            // F5 重建 MainWindow 時，若舊視窗尚未完成 Close，
+            // 新視窗第一次註冊可能暫時失敗；因此稍後再補註冊一次。
+            RegisterGameCaptureHotKey();
+            Dispatcher.BeginInvoke(
+                new Action(RegisterGameCaptureHotKey),
+                DispatcherPriority.ApplicationIdle);
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -18484,6 +19234,25 @@ namespace QuickPlayCSharp.UI
             // F1～F12 不在 WndProc 處理。
             // 快捷鍵統一由 Window.PreviewKeyDown 處理，避免原生訊息層與 WPF
             // 事件層同時觸發，並避免 F5 重建 MainWindow 時產生重複 Reboot。
+
+            // =========================================================
+            // 📷 Ctrl + Alt + C：全域遊戲截圖
+            //
+            // 這裡使用 Windows RegisterHotKey，因此即使 GPC 主視窗
+            // 已經 Hide、遊戲取得焦點，也仍然可以收到快捷鍵。
+            // =========================================================
+            if (msg == WM_HOTKEY &&
+                wParam.ToInt32() == GameCaptureHotKeyId)
+            {
+                handled = true;
+
+                if (IsGameRunning)
+                {
+                    _ = CaptureRunningGameAndOpenViewerAsync();
+                }
+
+                return IntPtr.Zero;
+            }
 
             if (msg == WM_SYSCOMMAND)
             {
@@ -20304,7 +21073,9 @@ namespace QuickPlayCSharp.UI
         private void LaunchConfiguredImagePreview(
             string imagePath,
             string gameName,
-            string imageType)
+            string imageType,
+            bool preferOtherScreen = false,
+            IntPtr sourceGameWindowHandle = default)
         {
             string previewPath =
                 _imageEditorConfig?.PreviewPath?.Trim()
@@ -20336,13 +21107,23 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                Process.Start(
-                    new ProcessStartInfo
-                    {
-                        FileName = previewPath,
-                        Arguments = $"\"{imagePath}\"",
-                        UseShellExecute = true
-                    });
+                Process? previewProcess =
+                    Process.Start(
+                        new ProcessStartInfo
+                        {
+                            FileName = previewPath,
+                            Arguments = $"\"{imagePath}\"",
+                            UseShellExecute = true
+                        });
+
+                if (preferOtherScreen &&
+                    previewProcess != null &&
+                    sourceGameWindowHandle != IntPtr.Zero)
+                {
+                    _ = MovePreviewWindowToOtherScreenAsync(
+                        previewProcess,
+                        sourceGameWindowHandle);
+                }
 
                 TxtStatus.Text =
                     $"👁️ 已使用圖檔預覽程式開啟【{gameName}】的【{imageType}】圖片。";
@@ -26978,6 +27759,41 @@ namespace QuickPlayCSharp.UI
                     MessageBoxImage.Error);
             }
         }
+        private void MenuOpenScreenshotFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string screenshotDirectory = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "ScreenShots");
+
+                Directory.CreateDirectory(screenshotDirectory);
+
+                if (!LaunchConfiguredImageFolder(
+                        string.Empty,
+                        screenshotDirectory,
+                        out string errorMessage))
+                {
+                    MessageBox.Show(
+                        $"無法開啟截圖資料夾：\n\n{errorMessage}",
+                        "開啟截圖資料夾失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                    return;
+                }
+
+                TxtStatus.Text = "📂 已開啟 ScreenShots 截圖資料夾。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法開啟截圖資料夾：\n\n{ex.Message}",
+                    "開啟截圖資料夾失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void MenuImageEditorSettings_Click(object sender, RoutedEventArgs e)
         {
             var win = new ImageEditorSettingsWindow(
@@ -26987,7 +27803,8 @@ namespace QuickPlayCSharp.UI
                 _imageEditorConfig.UseCustomBrowser,
                 _imageEditorConfig.BrowserPath,
                 _imageEditorConfig.BrowserArguments,
-                _imageEditorConfig.BrowserOpenFolder);
+                _imageEditorConfig.BrowserOpenFolder,
+                _imageEditorConfig.ScreenshotFormat);
 
             win.Owner = this;
 
@@ -27013,6 +27830,14 @@ namespace QuickPlayCSharp.UI
 
                 _imageEditorConfig.BrowserOpenFolder =
                     win.BrowserOpenFolder;
+
+                _imageEditorConfig.ScreenshotFormat =
+                    string.Equals(
+                        win.ScreenshotFormat,
+                        "jpg",
+                        StringComparison.OrdinalIgnoreCase)
+                        ? "jpg"
+                        : "png";
 
                 SaveImageEditorConfig(
                     _imageEditorConfig);
