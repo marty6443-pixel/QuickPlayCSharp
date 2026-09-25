@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔相關程式設定"
         Width="650"
-        Height="410"
+        Height="450"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -218,7 +219,24 @@
 
 
         <!-- 按鈕 -->
+        <!-- 截圖後詢問是否直接置換圖庫 -->
         <StackPanel Grid.Row="7"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="3"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,10">
+
+            <TextBlock Text="截圖後是否直接詢問置換原圖庫(Title/ScreenShot)?"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
+
+            <CheckBox x:Name="ChkAskReplaceImageLibraryAfterScreenshot"
+                      VerticalAlignment="Center"/>
+
+        </StackPanel>
+
+        <!-- 按鈕 -->
+        <StackPanel Grid.Row="8"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

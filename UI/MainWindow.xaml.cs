@@ -399,6 +399,9 @@ namespace QuickPlayCSharp.UI
         // 目前執行遊戲的實體檔名（不含副檔名），用於截圖檔名。
         private string _captureGameFileName = "Game";
 
+        // 截圖置換圖庫時使用的遊戲平台名稱。
+        private string _captureGamePlatformName = string.Empty;
+
         // ⭐ 截圖時使用的 WndName。
         // 不限定 UseShortcutLaunch；原生模擬器（例如 ShadPS4）
         // 也可以透過 WndName 找到真正要擷取的視窗。
@@ -1251,6 +1254,9 @@ namespace QuickPlayCSharp.UI
 
             // 遊戲截圖儲存格式：png / jpg
             public string ScreenshotFormat { get; set; } = "png";
+
+            // 截圖完成後，是否詢問使用者直接置換 Title / ScreenShot 圖庫
+            public bool AskReplaceImageLibraryAfterScreenshot { get; set; } = false;
         }
 
         private readonly string _imageEditorConfigPath =
@@ -13935,6 +13941,8 @@ namespace QuickPlayCSharp.UI
                     _captureGameFileName = rom.RomName ?? "Game";
                 }
 
+                _captureGamePlatformName = rom.Platform ?? string.Empty;
+
                 // ⭐ 有 Emulator.GameWindowName 時，優先使用模擬器層級的視窗名稱。
                 //    只有 Emulator.GameWindowName 為空時，才退回讀取遊戲 Comment 的 WndName。
                 //    這樣兩者不會同時生效而互相衝突。
@@ -14033,6 +14041,7 @@ namespace QuickPlayCSharp.UI
                     _gameTrackingReleased = false;
                     _captureGameProcess = null;
                     _captureGameFileName = "Game";
+                    _captureGamePlatformName = string.Empty;
                     _captureGameWndName = null;
                     UpdateTrayCaptureMenuState();
                     return;
@@ -14324,6 +14333,17 @@ namespace QuickPlayCSharp.UI
                 // 3DS 合成圖仍然傳第一個視窗，用於定位預覽螢幕。
                 IntPtr previewHandle = captureWindows[0];
 
+                // =========================================================
+                // ⭐ 先顯示剛剛完成的截圖，再詢問是否置換圖庫。
+                //
+                // 這樣使用者可以先看到實際截圖內容，再決定要不要
+                // 覆蓋 Title / ScreenShot 圖庫。
+                // =========================================================
+                bool previewConfigured =
+                    !string.IsNullOrWhiteSpace(
+                        _imageEditorConfig?.PreviewPath?.Trim()) &&
+                    File.Exists(_imageEditorConfig!.PreviewPath.Trim());
+
                 await Dispatcher.InvokeAsync(() =>
                 {
                     LaunchConfiguredImagePreview(
@@ -14333,6 +14353,28 @@ namespace QuickPlayCSharp.UI
                         true,
                         previewHandle);
                 });
+
+                // 圖檔預覽程式是外部 Process，需要留一點時間讓它
+                // 建立視窗並把截圖真正顯示出來，再跳出置換詢問視窗。
+                if (previewConfigured &&
+                    _imageEditorConfig?.AskReplaceImageLibraryAfterScreenshot == true)
+                {
+                    await Task.Delay(800);
+
+                    ScreenshotLibraryReplaceChoice choice =
+                        await Dispatcher.InvokeAsync(
+                            ShowScreenshotLibraryReplaceChoiceDialog);
+
+                    if (choice == ScreenshotLibraryReplaceChoice.Title ||
+                        choice == ScreenshotLibraryReplaceChoice.ScreenShot)
+                    {
+                        await ReplaceScreenshotIntoImageLibraryAsync(
+                            screenshotPath,
+                            choice == ScreenshotLibraryReplaceChoice.Title
+                                ? "Title"
+                                : "ScreenShot");
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -14345,6 +14387,351 @@ namespace QuickPlayCSharp.UI
                         MessageBoxImage.Error);
                 });
             }
+        }
+
+
+        private enum ScreenshotLibraryReplaceChoice
+        {
+            Cancel,
+            Title,
+            ScreenShot
+        }
+
+        private ScreenshotLibraryReplaceChoice ShowScreenshotLibraryReplaceChoiceDialog()
+        {
+            var dialog = new Window
+            {
+                Title = "截圖完成",
+                Width = 380,
+                Height = 165,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Owner = this
+            };
+
+            var root = new StackPanel
+            {
+                Margin = new Thickness(16)
+            };
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "截圖已完成，是否要直接置換原本圖庫？",
+                Margin = new Thickness(0, 0, 0, 16),
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            var titleButton = new Button
+            {
+                Content = "置換Title",
+                Width = 85,
+                Height = 30,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+
+            var screenShotButton = new Button
+            {
+                Content = "置換ScreenShot",
+                Width = 105,
+                Height = 30,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                Width = 70,
+                Height = 30
+            };
+
+            titleButton.Click += (_, _) =>
+            {
+                dialog.Tag = ScreenshotLibraryReplaceChoice.Title;
+                dialog.DialogResult = true;
+            };
+
+            screenShotButton.Click += (_, _) =>
+            {
+                dialog.Tag = ScreenshotLibraryReplaceChoice.ScreenShot;
+                dialog.DialogResult = true;
+            };
+
+            cancelButton.Click += (_, _) =>
+            {
+                dialog.Tag = ScreenshotLibraryReplaceChoice.Cancel;
+                dialog.DialogResult = false;
+            };
+
+            buttons.Children.Add(titleButton);
+            buttons.Children.Add(screenShotButton);
+            buttons.Children.Add(cancelButton);
+            root.Children.Add(buttons);
+
+            dialog.Content = root;
+
+            dialog.ShowDialog();
+
+            return dialog.Tag is ScreenshotLibraryReplaceChoice choice
+                ? choice
+                : ScreenshotLibraryReplaceChoice.Cancel;
+        }
+
+        private async Task ReplaceScreenshotIntoImageLibraryAsync(
+            string screenshotPath,
+            string imageType)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(screenshotPath) ||
+                    !File.Exists(screenshotPath))
+                {
+                    return;
+                }
+
+                string gameFileName = SanitizeScreenshotFileName(
+                    string.IsNullOrWhiteSpace(_captureGameFileName)
+                        ? "Game"
+                        : _captureGameFileName);
+
+                if (!TryGetConfiguredImageLibraryFolder(
+                        _captureGamePlatformName,
+                        imageType,
+                        out string targetDirectory,
+                        out string errorMessage))
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        MessageBox.Show(
+                            errorMessage,
+                            "置換圖庫失敗",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                    });
+                    return;
+                }
+
+                Directory.CreateDirectory(targetDirectory);
+
+                string extension = Path.GetExtension(screenshotPath);
+                if (string.IsNullOrWhiteSpace(extension))
+                    extension =
+                        string.Equals(
+                            _imageEditorConfig?.ScreenshotFormat,
+                            "jpg",
+                            StringComparison.OrdinalIgnoreCase)
+                            ? ".jpg"
+                            : ".png";
+
+                string targetFileName = gameFileName + extension;
+                string targetPath = Path.Combine(
+                    targetDirectory,
+                    targetFileName);
+
+                // 先移除同遊戲檔名的既有圖片，不論原本是 jpg / jpeg / png / gif / bmp。
+                string[] imageExtensions =
+                {
+                    ".jpg",
+                    ".jpeg",
+                    ".png",
+                    ".gif",
+                    ".bmp"
+                };
+
+                foreach (string existingExtension in imageExtensions)
+                {
+                    string existingPath = Path.Combine(
+                        targetDirectory,
+                        gameFileName + existingExtension);
+
+                    try
+                    {
+                        if (File.Exists(existingPath))
+                            File.Delete(existingPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            MessageBox.Show(
+                                $"無法移除原本的圖檔：\n\n{existingPath}\n\n{ex.Message}",
+                                "置換圖庫失敗",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Error);
+                        });
+                        return;
+                    }
+                }
+
+                string sourceFullPath = Path.GetFullPath(screenshotPath);
+                string targetFullPath = Path.GetFullPath(targetPath);
+
+                if (!string.Equals(
+                        sourceFullPath,
+                        targetFullPath,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Copy(
+                        sourceFullPath,
+                        targetFullPath,
+                        true);
+                }
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    TxtStatus.Text =
+                        $"✅ 已將截圖置換至 {imageType} 圖庫：{targetFileName}";
+                });
+            }
+            catch (Exception ex)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        $"置換 {imageType} 圖庫失敗：\n\n{ex.Message}",
+                        "置換圖庫失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
+            }
+        }
+
+        private bool TryGetConfiguredImageLibraryFolder(
+            string platformName,
+            string imageType,
+            out string folderPath,
+            out string errorMessage)
+        {
+            folderPath = string.Empty;
+            errorMessage = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(platformName))
+            {
+                errorMessage =
+                    "目前找不到這個遊戲所屬的平台，無法決定 Title / ScreenShot 圖庫位置。";
+                return false;
+            }
+
+            PlatformImageConfig? config =
+                LoadSinglePlatformConfig(platformName);
+
+            if (config == null &&
+                platformName.EndsWith(
+                    "-SL",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                string cleanName =
+                    platformName.Substring(
+                        0,
+                        platformName.Length - 3);
+
+                config = LoadSinglePlatformConfig(cleanName);
+            }
+
+            if (config?.TypeDetails == null)
+            {
+                errorMessage =
+                    $"找不到平台「{platformName}」的圖檔設定。";
+                return false;
+            }
+
+            foreach (var pair in config.TypeDetails)
+            {
+                if (!string.Equals(
+                        pair.Key?.Trim(),
+                        imageType.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                object? detail = pair.Value;
+                if (detail == null)
+                    break;
+
+                string targetFolder = string.Empty;
+
+                var propFolder =
+                    detail.GetType().GetProperty("FolderPath");
+
+                if (propFolder != null)
+                {
+                    targetFolder =
+                        propFolder.GetValue(detail)?.ToString()
+                        ?? string.Empty;
+                }
+
+                if (string.IsNullOrWhiteSpace(targetFolder))
+                {
+                    var propPath =
+                        detail.GetType().GetProperty("Path");
+
+                    if (propPath != null)
+                    {
+                        targetFolder =
+                            propPath.GetValue(detail)?.ToString()
+                            ?? string.Empty;
+                    }
+                }
+
+                // 如果目前圖庫設定本身是 ZIP，這個功能無法直接以
+                // 「複製檔案到資料夾」方式置換。
+                if (string.IsNullOrWhiteSpace(targetFolder))
+                {
+                    var propZip =
+                        detail.GetType().GetProperty("ZipPath");
+
+                    string zipPath =
+                        propZip?.GetValue(detail)?.ToString()
+                        ?? string.Empty;
+
+                    if (!string.IsNullOrWhiteSpace(zipPath))
+                    {
+                        errorMessage =
+                            $"{imageType} 圖庫目前設定為 ZIP 壓縮檔：\n\n{zipPath}\n\n" +
+                            "目前「直接置換圖庫」功能只支援資料夾型圖庫。";
+                    }
+                    else
+                    {
+                        errorMessage =
+                            $"找不到 {imageType} 圖庫資料夾。";
+                    }
+
+                    return false;
+                }
+
+                if (targetFolder.EndsWith(
+                        ".zip",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    errorMessage =
+                        $"{imageType} 圖庫目前是 ZIP 壓縮檔：\n\n{targetFolder}\n\n" +
+                        "目前「直接置換圖庫」功能只支援資料夾型圖庫。";
+                    return false;
+                }
+
+                folderPath = targetFolder.Trim();
+
+                if (string.IsNullOrWhiteSpace(folderPath))
+                {
+                    errorMessage =
+                        $"找不到 {imageType} 圖庫資料夾。";
+                    return false;
+                }
+
+                return true;
+            }
+
+            errorMessage =
+                $"平台「{platformName}」沒有設定 {imageType} 圖庫。";
+
+            return false;
         }
 
         private List<IntPtr> GetVisibleTopLevelWindowsForProcess(int processId)
@@ -28722,7 +29109,8 @@ namespace QuickPlayCSharp.UI
                 _imageEditorConfig.BrowserPath,
                 _imageEditorConfig.BrowserArguments,
                 _imageEditorConfig.BrowserOpenFolder,
-                _imageEditorConfig.ScreenshotFormat);
+                _imageEditorConfig.ScreenshotFormat,
+                _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot);
 
             win.Owner = this;
 
@@ -28756,6 +29144,9 @@ namespace QuickPlayCSharp.UI
                         StringComparison.OrdinalIgnoreCase)
                         ? "jpg"
                         : "png";
+
+                _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot =
+                    win.AskReplaceImageLibraryAfterScreenshot;
 
                 SaveImageEditorConfig(
                     _imageEditorConfig);

@@ -16,6 +16,7 @@ namespace QuickPlayCSharp.UI
         public string BrowserArguments { get; private set; } = string.Empty;
         public bool BrowserOpenFolder { get; private set; } = false;
         public string ScreenshotFormat { get; private set; } = "png";
+        public bool AskReplaceImageLibraryAfterScreenshot { get; private set; } = false;
 
 
         public ImageEditorSettingsWindow(
@@ -26,7 +27,8 @@ namespace QuickPlayCSharp.UI
             string browserPath = "",
             string browserArguments = "",
             bool browserOpenFolder = false,
-            string screenshotFormat = "png")
+            string screenshotFormat = "png",
+            bool askReplaceImageLibraryAfterScreenshot = false)
         {
             InitializeComponent();
 
@@ -51,6 +53,9 @@ namespace QuickPlayCSharp.UI
 
             RdoScreenshotPng.IsChecked = format == "png";
             RdoScreenshotJpg.IsChecked = format == "jpg";
+
+            ChkAskReplaceImageLibraryAfterScreenshot.IsChecked =
+                askReplaceImageLibraryAfterScreenshot;
 
             UpdateCustomBrowserVisibility();
         }
@@ -263,6 +268,9 @@ namespace QuickPlayCSharp.UI
                     ? "jpg"
                     : "png";
 
+            bool askReplaceImageLibraryAfterScreenshot =
+                ChkAskReplaceImageLibraryAfterScreenshot.IsChecked == true;
+
 
             // ========================================================
             // 自訂檔案瀏覽器必須指定程式
@@ -337,6 +345,8 @@ namespace QuickPlayCSharp.UI
             BrowserArguments = browserArguments;
             BrowserOpenFolder = browserOpenFolder;
             ScreenshotFormat = screenshotFormat;
+            AskReplaceImageLibraryAfterScreenshot =
+                askReplaceImageLibraryAfterScreenshot;
 
             DialogResult = true;
         }
