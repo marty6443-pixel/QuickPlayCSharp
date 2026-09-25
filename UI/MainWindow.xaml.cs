@@ -399,6 +399,11 @@ namespace QuickPlayCSharp.UI
         // 目前執行遊戲的實體檔名（不含副檔名），用於截圖檔名。
         private string _captureGameFileName = "Game";
 
+        // ⭐ 截圖時使用的 WndName。
+        // 不限定 UseShortcutLaunch；原生模擬器（例如 ShadPS4）
+        // 也可以透過 WndName 找到真正要擷取的視窗。
+        private string? _captureGameWndName = null;
+
         // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
         //    按下後會取消 GPC 對目前遊戲的 Process 等待追蹤，但不會關閉遊戲本身。
         private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
@@ -449,6 +454,15 @@ namespace QuickPlayCSharp.UI
         private static extern bool ClientToScreen(
             IntPtr hWnd,
             ref POINT lpPoint);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool GetWindowRect(
+            IntPtr hWnd,
+            out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsIconic(IntPtr hWnd);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT
@@ -13921,6 +13935,19 @@ namespace QuickPlayCSharp.UI
                     _captureGameFileName = rom.RomName ?? "Game";
                 }
 
+                // ⭐ 有 Emulator.GameWindowName 時，優先使用模擬器層級的視窗名稱。
+                //    只有 Emulator.GameWindowName 為空時，才退回讀取遊戲 Comment 的 WndName。
+                //    這樣兩者不會同時生效而互相衝突。
+                string? wndName =
+                    !string.IsNullOrWhiteSpace(emu.GameWindowName)
+                        ? emu.GameWindowName.Trim()
+                        : GetWndNameFromComment(rom.Comment);
+
+                // ⭐ WndName 不只提供給 Shortcut 模式的追蹤使用。
+                //    原生模擬器（例如 ShadPS4）截圖時也要能靠有效的 WndName
+                //    找到真正的視窗，而不是只依賴 Process.MainWindowHandle。
+                _captureGameWndName = wndName;
+
                 UpdateTrayCaptureMenuState();
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
                 // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
@@ -13931,19 +13958,22 @@ namespace QuickPlayCSharp.UI
                 // 2. 核心啟動邏輯重構
                 System.Diagnostics.Process? gameProcess = null;
 
-                // ⭐ 第二階段 WndName 模式：
-                //    在真正啟動 .lnk 之前先記錄 PID 基準，
-                //    讓「前導程式」可以從一開始就被視為第一層遊戲 Process。
-                string? wndName = emu.UseShortcutLaunch
-                    ? GetWndNameFromComment(rom.Comment)
-                    : null;
-
+                // =========================================================
+                // 第二階段 WndName：
+                // wndName 已在啟動前決定：
+                //   1. Emulator.GameWindowName 有值 → 只使用它
+                //   2. 沒有 → 才使用 Comment 的 WndName
+                // 必須在啟動 .lnk 之前建立 PID 基準。
+                // 這樣第一個新出現的 Process 才能從「一開始」被視為
+                // 前導程式／第一層遊戲 Process。
+                // =========================================================
                 HashSet<int>? shortcutBeforeProcessIds = null;
 
                 if (emu.UseShortcutLaunch &&
                     !string.IsNullOrWhiteSpace(wndName))
                 {
-                    shortcutBeforeProcessIds = CaptureCurrentProcessIds();
+                    shortcutBeforeProcessIds =
+                        CaptureCurrentProcessIds();
                 }
 
                 if (emu.UseShortcutLaunch)
@@ -14003,6 +14033,7 @@ namespace QuickPlayCSharp.UI
                     _gameTrackingReleased = false;
                     _captureGameProcess = null;
                     _captureGameFileName = "Game";
+                    _captureGameWndName = null;
                     UpdateTrayCaptureMenuState();
                     return;
                 }
@@ -14011,6 +14042,7 @@ namespace QuickPlayCSharp.UI
                 IsGameRunning = false;
                 _captureGameProcess = null;
                 _captureGameFileName = "Game";
+                _captureGameWndName = null;
                 UpdateTrayCaptureMenuState();
 
                 // 如果使用者在遊戲期間從通知區右鍵選擇「關閉程式」，
@@ -14177,18 +14209,89 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            IntPtr hwnd = IntPtr.Zero;
+            List<IntPtr> captureWindows = new List<IntPtr>();
 
             try
             {
-                if (!process.HasExited)
-                    hwnd = process.MainWindowHandle;
+                int processId = 0;
+
+                try
+                {
+                    if (!process.HasExited)
+                        processId = process.Id;
+                }
+                catch
+                {
+                }
+
+                // =========================================================
+                // ⭐ 第一優先：WndName
+                //
+                // 這一點特別處理 ShadPS4：
+                // Process.MainWindowHandle 可能不是目前真正要擷取的視窗，
+                // 所以只要設定了 WndName，就直接從所有頂層視窗找。
+                //
+                // 如果 WndName 找到的視窗屬於目前遊戲 Process，
+                // 則進一步把同一 Process 的所有遊戲視窗都抓出來。
+                // 這同時解決 3DS 模擬器兩個視窗的情況。
+                // =========================================================
+                if (!string.IsNullOrWhiteSpace(_captureGameWndName) &&
+                    TryFindWindowByTitle(
+                        _captureGameWndName!,
+                        out IntPtr wndHandle,
+                        out int wndPid))
+                {
+                    if (processId != 0 && wndPid == processId)
+                    {
+                        captureWindows =
+                            GetVisibleTopLevelWindowsForProcess(wndPid);
+                    }
+                    else
+                    {
+                        // ShadPS4 類型：真正視窗可能不屬於目前追蹤的
+                        // launcher Process，因此只使用 WndName 找到的 HWND。
+                        captureWindows.Add(wndHandle);
+                    }
+                }
+
+                // =========================================================
+                // ⭐ 第二優先：同一 Process 的所有可見頂層視窗
+                //
+                // 主要用於沒有 WndName 的多視窗模擬器。
+                // 例如 3DS 模擬器如果由同一 Process 建立兩個視窗，
+                // 兩個都會被納入。
+                // =========================================================
+                if (captureWindows.Count == 0 && processId != 0)
+                {
+                    captureWindows =
+                        GetVisibleTopLevelWindowsForProcess(processId);
+                }
+
+                // =========================================================
+                // ⭐ 最後 fallback：原本的 MainWindowHandle
+                // =========================================================
+                if (captureWindows.Count == 0)
+                {
+                    IntPtr hwnd = IntPtr.Zero;
+
+                    try
+                    {
+                        if (!process.HasExited)
+                            hwnd = process.MainWindowHandle;
+                    }
+                    catch
+                    {
+                    }
+
+                    if (hwnd != IntPtr.Zero)
+                        captureWindows.Add(hwnd);
+                }
             }
             catch
             {
             }
 
-            if (hwnd == IntPtr.Zero)
+            if (captureWindows.Count == 0)
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
@@ -14207,7 +14310,8 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                screenshotPath = CaptureGameWindow(hwnd);
+                screenshotPath =
+                    CaptureGameWindows(captureWindows);
 
                 if (string.IsNullOrWhiteSpace(screenshotPath))
                     return;
@@ -14216,6 +14320,10 @@ namespace QuickPlayCSharp.UI
                 if (string.IsNullOrWhiteSpace(gameName))
                     gameName = "Game";
 
+                // 預覽視窗只需要一個有效遊戲 HWND。
+                // 3DS 合成圖仍然傳第一個視窗，用於定位預覽螢幕。
+                IntPtr previewHandle = captureWindows[0];
+
                 await Dispatcher.InvokeAsync(() =>
                 {
                     LaunchConfiguredImagePreview(
@@ -14223,7 +14331,7 @@ namespace QuickPlayCSharp.UI
                         gameName,
                         "遊戲截圖",
                         true,
-                        hwnd);
+                        previewHandle);
                 });
             }
             catch (Exception ex)
@@ -14239,82 +14347,360 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private string CaptureGameWindow(IntPtr hwnd)
+        private List<IntPtr> GetVisibleTopLevelWindowsForProcess(int processId)
         {
-            if (hwnd == IntPtr.Zero)
-                throw new InvalidOperationException("遊戲視窗 Handle 無效。");
+            var windows = new List<IntPtr>();
 
-            // =========================================================
-            // ⭐ DirectX / Vulkan：優先使用螢幕實際畫面擷取
-            //
-            // PrintWindow 對傳統 GDI 視窗較可靠，但很多 DirectX / Vulkan
-            // 遊戲會回傳成功卻得到黑畫面，或完全不提供可供 PrintWindow
-            // 重繪的內容。
-            //
-            // GPC 在遊戲執行時本身會隱藏，因此優先 CopyFromScreen 可以
-            // 直接取得目前螢幕上真正看到的遊戲畫面。
-            // =========================================================
-            if (!GetClientRect(hwnd, out RECT clientRect))
-                throw new InvalidOperationException("無法取得遊戲視窗大小。");
+            if (processId <= 0)
+                return windows;
 
-            int clientWidth = clientRect.Right - clientRect.Left;
-            int clientHeight = clientRect.Bottom - clientRect.Top;
-
-            if (clientWidth <= 0 || clientHeight <= 0)
-                throw new InvalidOperationException("遊戲視窗目前沒有有效的畫面大小。");
-
-            POINT screenPoint = new POINT { X = 0, Y = 0 };
-
-            if (!ClientToScreen(hwnd, ref screenPoint))
-                throw new InvalidOperationException("無法取得遊戲視窗的螢幕座標。");
-
-            string screenshotDirectory = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "ScreenShots");
-
-            Directory.CreateDirectory(screenshotDirectory);
-
-            string format =
-                (_imageEditorConfig?.ScreenshotFormat ?? "png")
-                    .Trim()
-                    .ToLowerInvariant();
-
-            if (format != "jpg" && format != "png")
-                format = "png";
-
-            string gameFileName = SanitizeScreenshotFileName(
-                string.IsNullOrWhiteSpace(_captureGameFileName)
-                    ? "Game"
-                    : _captureGameFileName);
-
-            string extension = format == "jpg" ? ".jpg" : ".png";
-            string fileName =
-                $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}{extension}";
-
-            string screenshotPath = Path.Combine(
-                screenshotDirectory,
-                fileName);
-
-            int suffix = 1;
-            while (File.Exists(screenshotPath))
+            try
             {
-                fileName =
-                    $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{suffix}{extension}";
-                screenshotPath = Path.Combine(screenshotDirectory, fileName);
-                suffix++;
+                EnumWindows((hWnd, lParam) =>
+                {
+                    try
+                    {
+                        if (!IsWindowVisible(hWnd))
+                            return true;
+
+                        if (IsIconic(hWnd))
+                            return true;
+
+                        GetWindowThreadProcessId(
+                            hWnd,
+                            out uint pid);
+
+                        if (pid != unchecked((uint)processId))
+                            return true;
+
+                        if (!GetClientRect(
+                                hWnd,
+                                out RECT clientRect))
+                            return true;
+
+                        int width =
+                            clientRect.Right - clientRect.Left;
+                        int height =
+                            clientRect.Bottom - clientRect.Top;
+
+                        if (width <= 0 || height <= 0)
+                            return true;
+
+                        windows.Add(hWnd);
+                    }
+                    catch
+                    {
+                    }
+
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch
+            {
             }
 
-            using var bitmap = new System.Drawing.Bitmap(
-                clientWidth,
-                clientHeight,
-                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            // 讓多視窗模擬器的合成順序穩定：
+            // 由畫面上方到下方，再由左到右。
+            windows = windows
+                .OrderBy(h =>
+                {
+                    return GetWindowSortTop(h);
+                })
+                .ThenBy(h =>
+                {
+                    return GetWindowSortLeft(h);
+                })
+                .ToList();
+
+            return windows;
+        }
+
+        private static int GetWindowSortTop(IntPtr hWnd)
+        {
+            try
+            {
+                if (GetWindowRect(hWnd, out RECT rect))
+                    return rect.Top;
+            }
+            catch
+            {
+            }
+
+            return int.MaxValue;
+        }
+
+        private static int GetWindowSortLeft(IntPtr hWnd)
+        {
+            try
+            {
+                if (GetWindowRect(hWnd, out RECT rect))
+                    return rect.Left;
+            }
+            catch
+            {
+            }
+
+            return int.MaxValue;
+        }
+
+        private string CaptureGameWindows(IList<IntPtr> windowHandles)
+        {
+            if (windowHandles == null || windowHandles.Count == 0)
+                throw new InvalidOperationException(
+                    "沒有可供擷取的遊戲視窗。");
+
+            var bitmaps = new List<System.Drawing.Bitmap>();
+
+            try
+            {
+                foreach (IntPtr hwnd in windowHandles)
+                {
+                    if (hwnd == IntPtr.Zero)
+                        continue;
+
+                    try
+                    {
+                        var bitmap = CaptureSingleGameWindowBitmap(hwnd);
+
+                        if (bitmap != null &&
+                            bitmap.Width > 0 &&
+                            bitmap.Height > 0)
+                        {
+                            bitmaps.Add(bitmap);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(
+                            $"[GameCapture] Window {hwnd} capture failed: {ex.Message}");
+                    }
+                }
+
+                if (bitmaps.Count == 0)
+                    throw new InvalidOperationException(
+                        "無法擷取任何遊戲視窗。");
+
+                // 一個視窗：完全沿用原本的截圖結果。
+                System.Drawing.Bitmap finalBitmap;
+
+                if (bitmaps.Count == 1)
+                {
+                    finalBitmap = bitmaps[0];
+                }
+                else
+                {
+                    // =====================================================
+                    // ⭐ 多視窗模擬器：
+                    //    垂直合成成一張圖片。
+                    //
+                    // 例如 3DS：
+                    //    ┌─────────────┐
+                    //    │   上螢幕     │
+                    //    ├─────────────┤
+                    //    │   下螢幕     │
+                    //    └─────────────┘
+                    //
+                    // 寬度採最大值，高度採所有視窗高度總和。
+                    // 不縮放、不拉伸原始畫面。
+                    // =====================================================
+                    int totalHeight = 0;
+                    int maxWidth = 0;
+
+                    foreach (var bitmap in bitmaps)
+                    {
+                        totalHeight += bitmap.Height;
+                        maxWidth = Math.Max(maxWidth, bitmap.Width);
+                    }
+
+                    finalBitmap =
+                        new System.Drawing.Bitmap(
+                            maxWidth,
+                            totalHeight,
+                            System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+                    using (var graphics =
+                        System.Drawing.Graphics.FromImage(finalBitmap))
+                    {
+                        graphics.Clear(
+                            System.Drawing.Color.Black);
+
+                        int y = 0;
+
+                        foreach (var bitmap in bitmaps)
+                        {
+                            int x =
+                                (maxWidth - bitmap.Width) / 2;
+
+                            graphics.DrawImageUnscaled(
+                                bitmap,
+                                x,
+                                y);
+
+                            y += bitmap.Height;
+                        }
+                    }
+                }
+
+                try
+                {
+                    string screenshotDirectory =
+                        Path.Combine(
+                            AppDomain.CurrentDomain.BaseDirectory,
+                            "ScreenShots");
+
+                    Directory.CreateDirectory(
+                        screenshotDirectory);
+
+                    string format =
+                        (_imageEditorConfig?.ScreenshotFormat ?? "png")
+                            .Trim()
+                            .ToLowerInvariant();
+
+                    if (format != "jpg" && format != "png")
+                        format = "png";
+
+                    string gameFileName =
+                        SanitizeScreenshotFileName(
+                            string.IsNullOrWhiteSpace(
+                                _captureGameFileName)
+                                ? "Game"
+                                : _captureGameFileName);
+
+                    string extension =
+                        format == "jpg" ? ".jpg" : ".png";
+
+                    string fileName =
+                        $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}{extension}";
+
+                    string screenshotPath =
+                        Path.Combine(
+                            screenshotDirectory,
+                            fileName);
+
+                    int suffix = 1;
+
+                    while (File.Exists(screenshotPath))
+                    {
+                        fileName =
+                            $"{gameFileName}_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{suffix}{extension}";
+
+                        screenshotPath =
+                            Path.Combine(
+                                screenshotDirectory,
+                                fileName);
+
+                        suffix++;
+                    }
+
+                    finalBitmap.Save(
+                        screenshotPath,
+                        format == "jpg"
+                            ? System.Drawing.Imaging.ImageFormat.Jpeg
+                            : System.Drawing.Imaging.ImageFormat.Png);
+
+                    finalBitmap.Dispose();
+
+                    return screenshotPath;
+                }
+                finally
+                {
+                    // 如果 finalBitmap 就是 bitmaps[0]，
+                    // 上面的 Dispose 已經處理掉；
+                    // 多視窗模式則 finalBitmap 是新建立的合成圖。
+                    //
+                    // 這裡只負責釋放原始視窗 Bitmap。
+                    foreach (var bitmap in bitmaps)
+                    {
+                        try
+                        {
+                            bitmap.Dispose();
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                foreach (var bitmap in bitmaps)
+                {
+                    try
+                    {
+                        bitmap.Dispose();
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                throw;
+            }
+        }
+
+        private string CaptureGameWindow(IntPtr hwnd)
+        {
+            return CaptureGameWindows(
+                new List<IntPtr> { hwnd });
+        }
+
+        private System.Drawing.Bitmap CaptureSingleGameWindowBitmap(
+            IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero)
+                throw new InvalidOperationException(
+                    "遊戲視窗 Handle 無效。");
+
+            // =========================================================
+            // ⭐ DirectX / Vulkan：
+            // 優先使用螢幕實際畫面擷取。
+            // =========================================================
+            if (!GetClientRect(
+                    hwnd,
+                    out RECT clientRect))
+            {
+                throw new InvalidOperationException(
+                    "無法取得遊戲視窗大小。");
+            }
+
+            int clientWidth =
+                clientRect.Right - clientRect.Left;
+
+            int clientHeight =
+                clientRect.Bottom - clientRect.Top;
+
+            if (clientWidth <= 0 ||
+                clientHeight <= 0)
+            {
+                throw new InvalidOperationException(
+                    "遊戲視窗目前沒有有效的畫面大小。");
+            }
+
+            POINT screenPoint =
+                new POINT
+                {
+                    X = 0,
+                    Y = 0
+                };
+
+            if (!ClientToScreen(
+                    hwnd,
+                    ref screenPoint))
+            {
+                throw new InvalidOperationException(
+                    "無法取得遊戲視窗的螢幕座標。");
+            }
+
+            using var bitmap =
+                new System.Drawing.Bitmap(
+                    clientWidth,
+                    clientHeight,
+                    System.Drawing.Imaging.PixelFormat.Format32bppArgb);
 
             bool screenCaptureSucceeded = false;
 
             // =========================================================
-            // ⭐ 第一優先：直接抓螢幕上的遊戲畫面
-            //
-            // 這對 DirectX / Vulkan 特別重要。
+            // 第一優先：直接抓螢幕上的遊戲畫面。
             // =========================================================
             try
             {
@@ -14326,11 +14712,14 @@ namespace QuickPlayCSharp.UI
                         screenPoint.Y,
                         0,
                         0,
-                        new System.Drawing.Size(clientWidth, clientHeight),
+                        new System.Drawing.Size(
+                            clientWidth,
+                            clientHeight),
                         System.Drawing.CopyPixelOperation.SourceCopy);
                 }
 
-                screenCaptureSucceeded = !IsBitmapEffectivelyBlack(bitmap);
+                screenCaptureSucceeded =
+                    !IsBitmapEffectivelyBlack(bitmap);
             }
             catch (Exception ex)
             {
@@ -14339,23 +14728,23 @@ namespace QuickPlayCSharp.UI
             }
 
             // =========================================================
-            // ⭐ 第二優先：PrintWindow
-            //
-            // 如果螢幕擷取失敗或得到黑畫面，再嘗試傳統視窗擷取。
+            // 第二優先：PrintWindow。
             // =========================================================
             if (!screenCaptureSucceeded)
             {
                 using (System.Drawing.Graphics graphics =
                     System.Drawing.Graphics.FromImage(bitmap))
                 {
-                    IntPtr hdc = graphics.GetHdc();
+                    IntPtr hdc =
+                        graphics.GetHdc();
 
                     try
                     {
-                        screenCaptureSucceeded = PrintWindow(
-                            hwnd,
-                            hdc,
-                            PW_CLIENTONLY);
+                        screenCaptureSucceeded =
+                            PrintWindow(
+                                hwnd,
+                                hdc,
+                                PW_CLIENTONLY);
                     }
                     finally
                     {
@@ -14367,16 +14756,11 @@ namespace QuickPlayCSharp.UI
             if (!screenCaptureSucceeded)
             {
                 throw new InvalidOperationException(
-                    "無法擷取遊戲畫面。DirectX / Vulkan 遊戲請確認遊戲畫面目前可見。" );
+                    "無法擷取遊戲畫面。DirectX / Vulkan 遊戲請確認遊戲畫面目前可見。");
             }
 
-            bitmap.Save(
-                screenshotPath,
-                format == "jpg"
-                    ? System.Drawing.Imaging.ImageFormat.Jpeg
-                    : System.Drawing.Imaging.ImageFormat.Png);
-
-            return screenshotPath;
+            // using var 不能直接把 bitmap 回傳，因此建立獨立複本。
+            return new System.Drawing.Bitmap(bitmap);
         }
 
         private static bool IsBitmapEffectivelyBlack(System.Drawing.Bitmap bitmap)
@@ -14507,8 +14891,48 @@ namespace QuickPlayCSharp.UI
         // 🎯 這是你需要的「監控哨」，處理兩種不同的等待模式
         // 🎯 第一層模擬器穩定監控
         // =========================================================
-        // 🎯 第二階段 WndName / Process 輔助
+        // 第二階段 WndName / Process 輔助
         // =========================================================
+
+        // =========================================================
+        // ⭐ 從遊戲 Comment 解析 WndName
+        //
+        // Comment 不必只有 WndName，可以混合其他設定內容，例如：
+        //   Company=Capcom, WndName="Mega Man", Type=Action
+        //   Company=Capcom;WndName=Mega Man;Type=Action
+        //   WndName="Mega Man"
+        //
+        // 逗號、分號、換行都視為欄位分隔符。
+        // 若 WndName 使用雙引號，雙引號內的逗號／分號不會被當成分隔符。
+        // =========================================================
+        private static string? GetWndNameFromComment(string? comment)
+        {
+            if (string.IsNullOrWhiteSpace(comment))
+                return null;
+
+            try
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    comment,
+                    @"(?:^|[,;\r\n])\s*WndName\s*=\s*(?:""([^""]*)""|([^,;\r\n]*))",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                if (!match.Success)
+                    return null;
+
+                string value =
+                    match.Groups[1].Success
+                        ? match.Groups[1].Value
+                        : match.Groups[2].Value;
+
+                value = value.Trim();
+                return string.IsNullOrWhiteSpace(value) ? null : value;
+            }
+            catch
+            {
+                return null;
+            }
+        }
 
         private static HashSet<int> CaptureCurrentProcessIds()
         {
@@ -14544,38 +14968,6 @@ namespace QuickPlayCSharp.UI
             return processIds;
         }
 
-        private static string? GetWndNameFromComment(string? comment)
-        {
-            if (string.IsNullOrWhiteSpace(comment))
-                return null;
-
-            // 支援：
-            //   WndName=xxx
-            //   WndName:xxx
-            //   WndName= "xxx"
-            //
-            // 只取同一行，避免把 Comment 後面的其他設定一起吃進來。
-            var match = System.Text.RegularExpressions.Regex.Match(
-                comment,
-                @"(?im)^\s*WndName\s*[:=]\s*[""']?([^\r\n""']+?)[""']?\s*$");
-
-            if (!match.Success)
-            {
-                match = System.Text.RegularExpressions.Regex.Match(
-                    comment,
-                    @"(?i)\bWndName\s*[:=]\s*[""']?([^;\r\n""']+?)[""']?(?:\s*;|$)");
-            }
-
-            if (!match.Success)
-                return null;
-
-            string value = match.Groups[1].Value.Trim();
-
-            return string.IsNullOrWhiteSpace(value)
-                ? null
-                : value;
-        }
-
         [System.Runtime.InteropServices.DllImport(
             "user32.dll",
             CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -14587,12 +14979,14 @@ namespace QuickPlayCSharp.UI
         [System.Runtime.InteropServices.DllImport(
             "user32.dll",
             CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        private static extern int GetWindowTextLength(IntPtr hWnd);
+        private static extern int GetWindowTextLength(
+            IntPtr hWnd);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         [return: System.Runtime.InteropServices.MarshalAs(
             System.Runtime.InteropServices.UnmanagedType.Bool)]
-        private static extern bool IsWindowVisible(IntPtr hWnd);
+        private static extern bool IsWindowVisible(
+            IntPtr hWnd);
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(
@@ -14625,6 +15019,8 @@ namespace QuickPlayCSharp.UI
             IntPtr foundWindowHandle = IntPtr.Zero;
             int foundProcessId = 0;
 
+            string targetText = wndName.Trim();
+
             EnumWindows((hWnd, lParam) =>
             {
                 if (!IsWindowVisible(hWnd))
@@ -14644,21 +15040,38 @@ namespace QuickPlayCSharp.UI
                 if (length <= 0)
                     return true;
 
-                var title = new System.Text.StringBuilder(length + 1);
+                var title = new System.Text.StringBuilder(
+                    length + 1);
 
                 try
                 {
-                    GetWindowText(hWnd, title, title.Capacity);
+                    GetWindowText(
+                        hWnd,
+                        title,
+                        title.Capacity);
                 }
                 catch
                 {
                     return true;
                 }
 
-                // WndName 採「完整視窗標題」比對。
-                if (!string.Equals(
-                        title.ToString().Trim(),
-                        wndName.Trim(),
+                string titleText =
+                    title.ToString().Trim();
+
+                // =====================================================
+                // WndName 採「從標題開頭開始的包含比對」：
+                //
+                // WndName = "Street Fighter"
+                //
+                // "Street Fighter"             -> 找到
+                // "Street Fighter 6"           -> 找到
+                // "Street Fighter 6 - Steam"   -> 找到
+                // "My Street Fighter 6"        -> 不找到
+                //
+                // 不區分大小寫。
+                // =====================================================
+                if (!titleText.StartsWith(
+                        targetText,
                         StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
@@ -14674,7 +15087,9 @@ namespace QuickPlayCSharp.UI
                         return true;
 
                     foundWindowHandle = hWnd;
-                    foundProcessId = unchecked((int)pid);
+                    foundProcessId =
+                        unchecked((int)pid);
+
                     found = true;
                     return false;
                 }
@@ -14702,14 +15117,456 @@ namespace QuickPlayCSharp.UI
             string? wndName = null,
             HashSet<int>? shortcutBeforeProcessIds = null)
         {
+            // =========================================================
+            // GameWindowName 不為空：
+            //
+            // 「模擬器執行檔為前導介面」模式。
+            //
+            // 不論是原生模擬器或捷徑模式，都採同一套核心流程：
+            //   1. 前導 Process 視為第一層遊戲 Process。
+            //   2. 前導 Process 存活期間，每 500ms 搜尋實際遊戲視窗。
+            //   3. 找到視窗後，把 _captureGameProcess 轉交給該視窗所屬 Process。
+            //   4. 前導 Process 結束後，再給實際遊戲視窗最後 1 秒機會。
+            //
+            // 捷徑模式的前導 Process 必須先從「啟動後新增的 Process」
+            // 找出；原生模式則 Process.Start() 回傳值本身就是前導 Process。
+            // =========================================================
+            if (!string.IsNullOrWhiteSpace(wndName))
+            {
+                TxtStatus.Text = "🔍 正在尋找前導介面與實際遊戲視窗...";
+
+                var launcherExclusions = new HashSet<string>(
+                    StringComparer.OrdinalIgnoreCase)
+                {
+                    "explorer",
+                    "steam",
+                    "steamwebhelper",
+                    "epicgameslauncher",
+                    "epicwebhelper"
+                };
+
+                System.Diagnostics.Process? firstProcess = null;
+
+                // ---------------------------------------------------------
+                // A. 原生模擬器：
+                //    Process.Start() 回傳的就是「前導介面」。
+                //
+                //    從一開始就把它視為第一層遊戲 Process，
+                //    不需要另外等待新 Process。
+                // ---------------------------------------------------------
+                if (!emu.UseShortcutLaunch)
+                {
+                    firstProcess = initialProcess;
+
+                    if (firstProcess == null)
+                    {
+                        TxtStatus.Text = "⚠️ 無法取得前導模擬器進程。";
+                        return;
+                    }
+
+                    try
+                    {
+                        _captureGameProcess = firstProcess;
+                        UpdateTrayCaptureMenuState();
+
+                        TxtStatus.Text =
+                            $"👁️ 前導介面監控中：{firstProcess.ProcessName} " +
+                            $"(PID {firstProcess.Id})，等待視窗：{wndName}";
+                    }
+                    catch
+                    {
+                        TxtStatus.Text =
+                            $"👁️ 前導介面監控中，等待視窗：{wndName}";
+                    }
+                }
+                else
+                {
+                    // -----------------------------------------------------
+                    // B. 捷徑模式：
+                    //    PID 基準必須在啟動 .lnk 前建立。
+                    //    搜尋從第 0 秒開始，每 500ms 一次。
+                    // -----------------------------------------------------
+                    var beforeProcessIds =
+                        shortcutBeforeProcessIds ??
+                        CaptureCurrentProcessIds();
+
+                    const int shortcutStartupGraceMs = 5000;
+
+                    DateTime startupDeadline =
+                        DateTime.UtcNow.AddMilliseconds(
+                            shortcutStartupGraceMs);
+
+                    while (!cancellationToken.IsCancellationRequested &&
+                           firstProcess == null &&
+                           DateTime.UtcNow < startupDeadline)
+                    {
+                        // 先找實際遊戲視窗。
+                        if (TryFindWindowByTitle(
+                                wndName,
+                                out _,
+                                out int earlyWndPid))
+                        {
+                            try
+                            {
+                                var earlyProcess =
+                                    System.Diagnostics.Process.GetProcessById(
+                                        earlyWndPid);
+
+                                if (!earlyProcess.HasExited)
+                                {
+                                    _captureGameProcess = earlyProcess;
+                                    UpdateTrayCaptureMenuState();
+
+                                    string processName;
+
+                                    try
+                                    {
+                                        processName = earlyProcess.ProcessName;
+                                    }
+                                    catch
+                                    {
+                                        processName = "未知遊戲";
+                                    }
+
+                                    TxtStatus.Text =
+                                        $"👁️ 實際遊戲視窗已找到：{wndName} → " +
+                                        $"{processName} (PID {earlyWndPid})";
+
+                                    try
+                                    {
+                                        await earlyProcess.WaitForExitAsync(
+                                            cancellationToken);
+                                    }
+                                    catch (OperationCanceledException)
+                                    {
+                                        return;
+                                    }
+                                    catch
+                                    {
+                                    }
+
+                                    return;
+                                }
+
+                                earlyProcess.Dispose();
+                            }
+                            catch
+                            {
+                            }
+                        }
+
+                        // 尚未找到 WndName，就找第一個新的 Process。
+                        System.Diagnostics.Process? candidate = null;
+
+                        try
+                        {
+                            foreach (var p in System.Diagnostics.Process.GetProcesses())
+                            {
+                                try
+                                {
+                                    if (beforeProcessIds.Contains(p.Id))
+                                        continue;
+
+                                    string processName = p.ProcessName;
+
+                                    if (launcherExclusions.Contains(
+                                            processName))
+                                        continue;
+
+                                    candidate = p;
+                                    break;
+                                }
+                                catch
+                                {
+                                    try
+                                    {
+                                        p.Dispose();
+                                    }
+                                    catch
+                                    {
+                                    }
+                                }
+                            }
+                        }
+                        catch
+                        {
+                        }
+
+                        if (candidate != null)
+                        {
+                            firstProcess = candidate;
+
+                            try
+                            {
+                                _captureGameProcess = firstProcess;
+                                UpdateTrayCaptureMenuState();
+
+                                TxtStatus.Text =
+                                    $"👁️ 前導介面監控中：{firstProcess.ProcessName} " +
+                                    $"(PID {firstProcess.Id})，等待視窗：{wndName}";
+                            }
+                            catch
+                            {
+                                try
+                                {
+                                    firstProcess.Dispose();
+                                }
+                                catch
+                                {
+                                }
+
+                                firstProcess = null;
+                            }
+
+                            break;
+                        }
+
+                        try
+                        {
+                            await Task.Delay(
+                                500,
+                                cancellationToken);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return;
+                        }
+                    }
+
+                    // 5 秒內連第一個前導 Process 都沒出現：
+                    // 仍給 WndName 最後 1 秒機會。
+                    if (firstProcess == null)
+                    {
+                        DateTime finalWndDeadline =
+                            DateTime.UtcNow.AddSeconds(1);
+
+                        while (DateTime.UtcNow < finalWndDeadline &&
+                               !cancellationToken.IsCancellationRequested)
+                        {
+                            if (TryFindWindowByTitle(
+                                    wndName,
+                                    out _,
+                                    out int finalWndPid))
+                            {
+                                try
+                                {
+                                    var finalProcess =
+                                        System.Diagnostics.Process.GetProcessById(
+                                            finalWndPid);
+
+                                    if (!finalProcess.HasExited)
+                                    {
+                                        _captureGameProcess = finalProcess;
+                                        UpdateTrayCaptureMenuState();
+
+                                        try
+                                        {
+                                            await finalProcess.WaitForExitAsync(
+                                                cancellationToken);
+                                        }
+                                        catch (OperationCanceledException)
+                                        {
+                                            return;
+                                        }
+                                        catch
+                                        {
+                                        }
+
+                                        return;
+                                    }
+
+                                    finalProcess.Dispose();
+                                }
+                                catch
+                                {
+                                }
+                            }
+
+                            try
+                            {
+                                await Task.Delay(
+                                    100,
+                                    cancellationToken);
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                return;
+                            }
+                        }
+
+                        return;
+                    }
+                }
+
+                // ---------------------------------------------------------
+                // C. 前導 Process 已取得：
+                //    每 500ms 搜尋實際遊戲視窗。
+                //    前導 Process 活著就持續等待，不會因為沒找到
+                //    WndName 而提前恢復 UI。
+                // ---------------------------------------------------------
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    if (TryFindWindowByTitle(
+                            wndName,
+                            out _,
+                            out int wndPid))
+                    {
+                        System.Diagnostics.Process? windowProcess = null;
+
+                        try
+                        {
+                            windowProcess =
+                                System.Diagnostics.Process.GetProcessById(
+                                    wndPid);
+
+                            if (!windowProcess.HasExited)
+                            {
+                                _captureGameProcess = windowProcess;
+                                UpdateTrayCaptureMenuState();
+
+                                string actualGameName;
+
+                                try
+                                {
+                                    actualGameName =
+                                        windowProcess.ProcessName;
+                                }
+                                catch
+                                {
+                                    actualGameName = "未知遊戲";
+                                }
+
+                                TxtStatus.Text =
+                                    $"👁️ 實際遊戲視窗已找到：{wndName} → " +
+                                    $"{actualGameName} (PID {wndPid})";
+
+                                // 控制權轉交真正遊戲 Process。
+                                try
+                                {
+                                    await windowProcess.WaitForExitAsync(
+                                        cancellationToken);
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                    return;
+                                }
+                                catch
+                                {
+                                }
+
+                                return;
+                            }
+                        }
+                        catch
+                        {
+                        }
+
+                        try
+                        {
+                            windowProcess?.Dispose();
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    bool exited;
+
+                    try
+                    {
+                        exited = firstProcess.HasExited;
+                    }
+                    catch
+                    {
+                        exited = true;
+                    }
+
+                    if (exited)
+                        break;
+
+                    try
+                    {
+                        await Task.Delay(
+                            500,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+
+                // ---------------------------------------------------------
+                // D. 前導 Process 結束：
+                //    最後給 WndName 1 秒機會。
+                // ---------------------------------------------------------
+                DateTime finalDeadline =
+                    DateTime.UtcNow.AddSeconds(1);
+
+                while (DateTime.UtcNow < finalDeadline &&
+                       !cancellationToken.IsCancellationRequested)
+                {
+                    if (TryFindWindowByTitle(
+                            wndName,
+                            out _,
+                            out int finalWndPid))
+                    {
+                        try
+                        {
+                            var finalProcess =
+                                System.Diagnostics.Process.GetProcessById(
+                                    finalWndPid);
+
+                            if (!finalProcess.HasExited)
+                            {
+                                _captureGameProcess = finalProcess;
+                                UpdateTrayCaptureMenuState();
+
+                                try
+                                {
+                                    await finalProcess.WaitForExitAsync(
+                                        cancellationToken);
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                    return;
+                                }
+                                catch
+                                {
+                                }
+
+                                return;
+                            }
+
+                            finalProcess.Dispose();
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    try
+                    {
+                        await Task.Delay(
+                            100,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+
+                return;
+            }
+
+            // =========================================================
+            // 沒有 GameWindowName：
+            // 完全保留原本兩種監控方式。
+            // =========================================================
             if (!emu.UseShortcutLaunch)
             {
-                // =========================================================
-                // 🎯 原生模擬器模式
-                //
-                // ⭐ 這一段保持原本機制，不加入 WndName 邏輯。
-                // =========================================================
-
+                // 原生模擬器：Process.Start() 本身就是實際遊戲 Process。
                 TxtStatus.Text = "🔍 正在整備監控環境...";
 
                 if (initialProcess == null)
@@ -14738,7 +15595,8 @@ namespace QuickPlayCSharp.UI
 
                 try
                 {
-                    await initialProcess.WaitForExitAsync(cancellationToken);
+                    await initialProcess.WaitForExitAsync(
+                        cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -14756,31 +15614,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // =========================================================
-                // 🎯 捷徑模式
-                //
-                // 無 WndName：
-                //   ⭐ 完全保留原本 8 秒冷靜期與原本的 Process 搜尋方式。
-                //
-                // 有 WndName：
-                //   ⭐ 第二階段：
-                //   1. 啟動前已經建立 PID 基準。
-                //   2. 不再先卡住 8 秒。
-                //   3. 每 500ms 同時搜尋：
-                //        A. WndName
-                //        B. 第一個新的 Process（前導程式）
-                //   4. 第一個新的 Process 一旦出現，就立即視為第一層遊戲
-                //      Process，並開始正常監控。
-                //   5. 前導程式仍存活時，持續搜尋 WndName。
-                //   6. 找到 WndName 後，把 _captureGameProcess 轉交給
-                //      該視窗所屬的真正遊戲 Process。
-                //   7. 前導程式結束後，再給 WndName 最後 1 秒緩衝。
-                //   8. 仍找不到才返回，讓外層恢復 GPC UI。
-                //
-                // ⭐ 前導程式本身就是「目前遊戲 Process」，
-                //    不另外建立 launcher 狀態。
-                // =========================================================
-
+                // 捷徑模式：完全保留原本 8 秒等待機制。
                 TxtStatus.Text = "🔍 正在監控捷徑啟動的遊戲...";
 
                 var launcherExclusions = new HashSet<string>(
@@ -14793,452 +15627,123 @@ namespace QuickPlayCSharp.UI
                     "epicwebhelper"
                 };
 
-                // =========================================================
-                // A. 沒有 WndName：原本程式完全維持
-                // =========================================================
+                var beforeProcessIds =
+                    shortcutBeforeProcessIds ??
+                    CaptureCurrentProcessIds();
 
-                if (string.IsNullOrWhiteSpace(wndName))
+                try
                 {
-                    var beforeProcessIds =
-                        shortcutBeforeProcessIds ??
-                        CaptureCurrentProcessIds();
+                    await Task.Delay(
+                        8000,
+                        cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                System.Diagnostics.Process? targetProcess = null;
+
+                try
+                {
+                    foreach (var p in System.Diagnostics.Process.GetProcesses())
+                    {
+                        try
+                        {
+                            if (beforeProcessIds.Contains(p.Id))
+                                continue;
+
+                            string processName = p.ProcessName;
+
+                            if (launcherExclusions.Contains(processName))
+                                continue;
+
+                            targetProcess = p;
+                            break;
+                        }
+                        catch
+                        {
+                            try
+                            {
+                                p.Dispose();
+                            }
+                            catch
+                            {
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[GAME TRACKER] SHORTCUT SCAN ERROR = {ex.Message}");
+                }
+
+                if (targetProcess == null)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        "[GAME TRACKER] SHORTCUT 找不到新的 Process");
+
+                    TxtStatus.Text =
+                        "⚠️ 無法偵測捷徑啟動的遊戲進程。";
+                }
+                else
+                {
+                    string targetProcessName;
 
                     try
                     {
-                        await Task.Delay(8000, cancellationToken);
+                        targetProcessName = targetProcess.ProcessName;
+                    }
+                    catch
+                    {
+                        targetProcessName = "未知遊戲";
+                    }
+
+                    int targetPid = targetProcess.Id;
+
+                    _captureGameProcess = targetProcess;
+                    UpdateTrayCaptureMenuState();
+
+                    TxtStatus.Text =
+                        $"👁️ 監控中：{targetProcessName} (PID {targetPid})";
+
+                    try
+                    {
+                        await targetProcess.WaitForExitAsync(
+                            cancellationToken);
+
+                        TxtStatus.Text =
+                            $"🎮 遊戲已結束：{targetProcessName}";
                     }
                     catch (OperationCanceledException)
                     {
                         return;
                     }
-
-                    System.Diagnostics.Process? targetProcess = null;
-
-                    try
-                    {
-                        foreach (var p in System.Diagnostics.Process.GetProcesses())
-                        {
-                            try
-                            {
-                                if (beforeProcessIds.Contains(p.Id))
-                                    continue;
-
-                                string processName = p.ProcessName;
-
-                                if (launcherExclusions.Contains(processName))
-                                    continue;
-
-                                targetProcess = p;
-                                break;
-                            }
-                            catch
-                            {
-                                try
-                                {
-                                    p.Dispose();
-                                }
-                                catch
-                                {
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
+                    catch (InvalidOperationException)
                     {
                         System.Diagnostics.Debug.WriteLine(
-                            $"[GAME TRACKER] SHORTCUT SCAN ERROR = {ex.Message}");
+                            "[GAME TRACKER] SHORTCUT Process 已失效");
                     }
-
-                    if (targetProcess == null)
+                    catch (System.ComponentModel.Win32Exception ex)
                     {
                         System.Diagnostics.Debug.WriteLine(
-                            "[GAME TRACKER] SHORTCUT 找不到新的 Process");
-
-                        TxtStatus.Text =
-                            "⚠️ 無法偵測捷徑啟動的遊戲進程。";
+                            $"[GAME TRACKER] SHORTCUT Win32Exception = {ex.Message}");
                     }
-                    else
+                    finally
                     {
-                        string targetProcessName;
-
                         try
                         {
-                            targetProcessName = targetProcess.ProcessName;
+                            targetProcess.Dispose();
                         }
                         catch
                         {
-                            targetProcessName = "未知遊戲";
-                        }
-
-                        int targetPid = targetProcess.Id;
-
-                        _captureGameProcess = targetProcess;
-                        UpdateTrayCaptureMenuState();
-
-                        TxtStatus.Text =
-                            $"👁️ 監控中：{targetProcessName} (PID {targetPid})";
-
-                        try
-                        {
-                            await targetProcess.WaitForExitAsync(cancellationToken);
-
-                            TxtStatus.Text =
-                                $"🎮 遊戲已結束：{targetProcessName}";
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return;
-                        }
-                        catch (InvalidOperationException)
-                        {
-                            System.Diagnostics.Debug.WriteLine(
-                                "[GAME TRACKER] SHORTCUT Process 已失效");
-                        }
-                        catch (System.ComponentModel.Win32Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine(
-                                $"[GAME TRACKER] SHORTCUT Win32Exception = {ex.Message}");
-                        }
-                        finally
-                        {
-                            try
-                            {
-                                targetProcess.Dispose();
-                            }
-                            catch
-                            {
-                            }
                         }
                     }
                 }
-                else
-                {
-                    // =====================================================
-                    // B. 有 WndName：第二階段
-                    // =====================================================
-
-                    var beforeProcessIds =
-                        shortcutBeforeProcessIds ??
-                        CaptureCurrentProcessIds();
-
-                    System.Diagnostics.Process? firstProcess = null;
-                    System.Diagnostics.Process? windowProcess = null;
-
-                    // ⭐ 前導程式最多給 5 秒的「啟動寬限」。
-                    //    這不是固定等待 5 秒後才開始搜尋；
-                    //    WndName / 新 Process 都從一開始每 500ms 搜尋。
-                    //    5 秒只用來避免「捷徑剛啟動、第一層 Process 尚未
-                    //    出現」時過早判定失敗。
-                    const int shortcutStartupGraceMs = 5000;
-                    DateTime startupDeadline =
-                        DateTime.UtcNow.AddMilliseconds(shortcutStartupGraceMs);
-
-                    while (!cancellationToken.IsCancellationRequested)
-                    {
-                        // -------------------------------------------------
-                        // 1. 優先找 WndName
-                        // -------------------------------------------------
-
-                        if (TryFindWindowByTitle(
-                            wndName,
-                            out IntPtr wndHandle,
-                            out int wndPid))
-                        {
-                            try
-                            {
-                                windowProcess =
-                                    System.Diagnostics.Process.GetProcessById(wndPid);
-
-                                if (!windowProcess.HasExited)
-                                {
-                                    _captureGameProcess = windowProcess;
-                                    UpdateTrayCaptureMenuState();
-
-                                    string actualGameName;
-
-                                    try
-                                    {
-                                        actualGameName =
-                                            windowProcess.ProcessName;
-                                    }
-                                    catch
-                                    {
-                                        actualGameName = "未知遊戲";
-                                    }
-
-                                    TxtStatus.Text =
-                                        $"👁️ WndName 已找到：{wndName} → {actualGameName} (PID {wndPid})";
-
-                                    // ⭐ 控制權正式轉交給真正遊戲 Process。
-                                    try
-                                    {
-                                        await windowProcess.WaitForExitAsync(
-                                            cancellationToken);
-
-                                        TxtStatus.Text =
-                                            $"🎮 遊戲已結束：{actualGameName}";
-                                    }
-                                    catch (OperationCanceledException)
-                                    {
-                                        return;
-                                    }
-                                    catch (InvalidOperationException)
-                                    {
-                                    }
-                                    catch (System.ComponentModel.Win32Exception)
-                                    {
-                                    }
-
-                                    return;
-                                }
-                            }
-                            catch
-                            {
-                                try
-                                {
-                                    windowProcess?.Dispose();
-                                }
-                                catch
-                                {
-                                }
-
-                                windowProcess = null;
-                            }
-                        }
-
-                        // -------------------------------------------------
-                        // 2. 尚未找到 WndName：
-                        //    找第一個新的 Process，當作前導程式 / 第一層遊戲。
-                        // -------------------------------------------------
-
-                        if (firstProcess == null)
-                        {
-                            System.Diagnostics.Process? candidate = null;
-
-                            try
-                            {
-                                foreach (var p in System.Diagnostics.Process.GetProcesses())
-                                {
-                                    try
-                                    {
-                                        if (beforeProcessIds.Contains(p.Id))
-                                            continue;
-
-                                        string processName = p.ProcessName;
-
-                                        if (launcherExclusions.Contains(processName))
-                                            continue;
-
-                                        candidate = p;
-                                        break;
-                                    }
-                                    catch
-                                    {
-                                        try
-                                        {
-                                            p.Dispose();
-                                        }
-                                        catch
-                                        {
-                                        }
-                                    }
-                                }
-                            }
-                            catch
-                            {
-                            }
-
-                            if (candidate != null)
-                            {
-                                firstProcess = candidate;
-
-                                try
-                                {
-                                    string firstProcessName =
-                                        firstProcess.ProcessName;
-
-                                    int firstPid = firstProcess.Id;
-
-                                    // ⭐ 從這一刻開始，前導程式就是遊戲。
-                                    _captureGameProcess = firstProcess;
-                                    UpdateTrayCaptureMenuState();
-
-                                    TxtStatus.Text =
-                                        $"👁️ 監控中：{firstProcessName} (PID {firstPid})，等待 WndName：{wndName}";
-                                }
-                                catch
-                                {
-                                    try
-                                    {
-                                        firstProcess.Dispose();
-                                    }
-                                    catch
-                                    {
-                                    }
-
-                                    firstProcess = null;
-                                }
-                            }
-                        }
-
-                        // -------------------------------------------------
-                        // 3. 已經找到前導程式：
-                        //    它就是目前要監控的遊戲。
-                        //
-                        //    只要它還活著，就不能因為 WndName 尚未出現
-                        //    而提前返回。
-                        // -------------------------------------------------
-
-                        if (firstProcess != null)
-                        {
-                            bool exited = false;
-
-                            try
-                            {
-                                exited = firstProcess.HasExited;
-                            }
-                            catch
-                            {
-                                exited = true;
-                            }
-
-                            if (exited)
-                                break;
-                        }
-                        else if (DateTime.UtcNow >= startupDeadline)
-                        {
-                            // 5 秒內連第一層新 Process 都沒有出現，
-                            // 才進入最後的結束處理。
-                            break;
-                        }
-
-                        try
-                        {
-                            await Task.Delay(500, cancellationToken);
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return;
-                        }
-                    }
-
-                    // =====================================================
-                    // C. 前導程式已結束 / 啟動寬限期已耗盡
-                    //
-                    // 最後再給 WndName 約 1 秒機會。
-                    // =====================================================
-
-                    DateTime finalWndDeadline =
-                        DateTime.UtcNow.AddSeconds(1);
-
-                    while (DateTime.UtcNow < finalWndDeadline &&
-                           !cancellationToken.IsCancellationRequested)
-                    {
-                        if (TryFindWindowByTitle(
-                            wndName,
-                            out IntPtr finalWndHandle,
-                            out int finalWndPid))
-                        {
-                            try
-                            {
-                                var finalProcess =
-                                    System.Diagnostics.Process.GetProcessById(
-                                        finalWndPid);
-
-                                if (!finalProcess.HasExited)
-                                {
-                                    _captureGameProcess = finalProcess;
-                                    UpdateTrayCaptureMenuState();
-
-                                    string finalGameName;
-
-                                    try
-                                    {
-                                        finalGameName =
-                                            finalProcess.ProcessName;
-                                    }
-                                    catch
-                                    {
-                                        finalGameName = "未知遊戲";
-                                    }
-
-                                    TxtStatus.Text =
-                                        $"👁️ WndName 已找到：{wndName} → {finalGameName} (PID {finalWndPid})";
-
-                                    try
-                                    {
-                                        await finalProcess.WaitForExitAsync(
-                                            cancellationToken);
-                                    }
-                                    catch (OperationCanceledException)
-                                    {
-                                        return;
-                                    }
-                                    catch
-                                    {
-                                    }
-
-                                    return;
-                                }
-
-                                finalProcess.Dispose();
-                            }
-                            catch
-                            {
-                            }
-                        }
-
-                        try
-                        {
-                            await Task.Delay(100, cancellationToken);
-                        }
-                        catch (OperationCanceledException)
-                        {
-                            return;
-                        }
-                    }
-
-                    // 前導程式已結束，而且最後 1 秒仍找不到 WndName。
-                    // 正常返回，交由外層恢復 GPC UI。
-                    try
-                    {
-                        firstProcess?.Dispose();
-                    }
-                    catch
-                    {
-                    }
-                }
-            }
-
-            // =========================================================
-            // JoyToKey 清理
-            // =========================================================
-
-            if (emu.LaunchJoy2Key &&
-                !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
-            {
-                var jtkProcesses =
-                    System.Diagnostics.Process
-                        .GetProcessesByName("JoyToKey");
-
-                foreach (var p in jtkProcesses)
-                {
-                    try
-                    {
-                        p.Kill();
-                        await p.WaitForExitAsync();
-                    }
-                    catch
-                    {
-                    }
-                }
-
-                TxtStatus.Text =
-                    "🎮 遊戲結束，JoyToKey 已卸載。";
             }
         }
 
-        // 🎯 輔助：將參數組裝邏輯獨立出來，讓 ExecuteRomWithEmulator 更簡潔
         private string BuildEmulatorArguments(Emulator emu, GameRom rom, string fullRomPath, string romNoExtPath, string pureRomName, string romMame)
         {
             string args = "";

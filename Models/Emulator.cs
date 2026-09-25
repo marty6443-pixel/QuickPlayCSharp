@@ -21,6 +21,12 @@ namespace QuickPlayCSharp.Models
         public string UnmountCommand { get; set; } = string.Empty;
         public string JoyToKeyCommand { get; set; } = string.Empty;
         public bool UseShortcutLaunch { get; set; } = false; // 記錄是否使用捷徑模式
+
+        // 🎯 前導介面設定：
+        // 不為空時，表示 Emulator Executable 本身是前導介面，
+        // 實際遊戲視窗標題需從這個名稱開始比對。
+        public string GameWindowName { get; set; } = string.Empty;
+
         // 建構函式
         public Emulator(string emulatorName, string executablePath, string baseArguments, string platform)
         {

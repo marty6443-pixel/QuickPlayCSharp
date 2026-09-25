@@ -203,6 +203,15 @@ namespace QuickPlayCSharp.UI
                 TxtUnmountCommand.Text = emu.UnmountCommand ?? string.Empty;
                 TxtJoyToKeyCommand.Text = emu.JoyToKeyCommand ?? string.Empty;
                 ChkUseShortcut.IsChecked = emu.UseShortcutLaunch; // 讀取狀態
+
+                // 🎯【前導介面設定】：GameWindowName 不為空即代表使用前導介面。
+                TxtGameWindowName.Text = emu.GameWindowName ?? string.Empty;
+                ChkEmulatorIsLauncher.IsChecked =
+                    !string.IsNullOrWhiteSpace(emu.GameWindowName);
+                ChkEmulatorIsLauncher_Changed(
+                    ChkEmulatorIsLauncher,
+                    new RoutedEventArgs());
+
                 // 🚨【關鍵】：手動觸發一次狀態更新，確保 UI 狀態與資料同步
                 ChkUseShortcut_Changed(ChkUseShortcut, new RoutedEventArgs());
             }
@@ -316,6 +325,19 @@ namespace QuickPlayCSharp.UI
             _selectedEmulator.UnmountCommand = TxtUnmountCommand.Text.Trim();
             _selectedEmulator.JoyToKeyCommand = TxtJoyToKeyCommand.Text.Trim();
             _selectedEmulator.UseShortcutLaunch = ChkUseShortcut.IsChecked ?? false; // 儲存狀態
+
+            // 🎯【前導介面設定】：只有勾選時才儲存遊戲視窗名。
+            // 未勾選時一律清空，讓 GameWindowName 是否為空直接代表
+            // 是否需要走「前導介面 + 實際遊戲視窗」流程。
+            _selectedEmulator.GameWindowName =
+                (ChkEmulatorIsLauncher.IsChecked ?? false)
+                    ? TxtGameWindowName.Text.Trim()
+                    : string.Empty;
+
+            // 未勾選時 UI 也同步清空。
+            if (!(ChkEmulatorIsLauncher.IsChecked ?? false))
+                TxtGameWindowName.Text = string.Empty;
+
             // 🎯【重大修正】：移除原本的 this.DialogResult = true; 避免視窗異常退場閃退！
             _hasChanges = true; // 標記異動
 
@@ -366,7 +388,28 @@ namespace QuickPlayCSharp.UI
             TxtUnmountCommand.Text = string.Empty;
             TxtJoyToKeyCommand.Text = string.Empty;
             ChkUseShortcut.IsChecked = false; // 清空時重置
+
+            // 🎯 前導介面欄位同步清空
+            ChkEmulatorIsLauncher.IsChecked = false;
+            TxtGameWindowName.Text = string.Empty;
+            TxtGameWindowName.IsEnabled = false;
         }
+        // 🎯 前導介面設定：
+        // 勾選才允許輸入「實際模擬器視窗名」；
+        // 取消勾選時立即清空，避免殘留舊設定。
+        private void ChkEmulatorIsLauncher_Changed(
+            object sender,
+            RoutedEventArgs e)
+        {
+            bool isLauncher =
+                ChkEmulatorIsLauncher.IsChecked ?? false;
+
+            TxtGameWindowName.IsEnabled = isLauncher;
+
+            if (!isLauncher)
+                TxtGameWindowName.Text = string.Empty;
+        }
+
         private void ChkUseShortcut_Changed(object sender, RoutedEventArgs e)
         {
             // 根據勾選狀態，動態切換 UI 狀態
