@@ -14267,6 +14267,29 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private bool IsGeminiGameTranslationConfigured()
+        {
+            string modelName =
+                _cachedGameAISettings?.GeminiModelName?.Trim() ?? string.Empty;
+
+            string apiKey =
+                _cachedGameAISettings?.GeminiKey?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(modelName) &&
+                !string.IsNullOrWhiteSpace(apiKey))
+            {
+                return true;
+            }
+
+            MessageBox.Show(
+                "請填入Google Gemini API模型與金鑰後再做截圖翻譯",
+                "截圖翻譯",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+
+            return false;
+        }
+
         private bool IsGameTranslationAvailable()
         {
             string gameLanguage =
@@ -15485,6 +15508,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async Task CaptureRunningGameAndTranslateAsync()
         {
             if (!IsGameRunning || _captureGameProcess == null)
+                return;
+
+            if (!IsGeminiGameTranslationConfigured())
                 return;
 
             if (!IsGameTranslationAvailable())
@@ -20390,8 +20416,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _trayTranslateGameMenuItem.Click += (s, e) =>
                 {
                     if (!IsGameRunning ||
-                        _captureGameProcess == null ||
-                        !IsGameTranslationAvailable())
+                        _captureGameProcess == null)
                     {
                         return;
                     }
@@ -22045,8 +22070,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     $"TranslationAvailable={hotkeyAvailable}");
 
                 if (IsGameRunning &&
-                    _captureGameProcess != null &&
-                    hotkeyAvailable)
+                    _captureGameProcess != null)
                 {
                     _ = CaptureRunningGameAndTranslateAsync();
                 }
