@@ -1153,6 +1153,10 @@ namespace QuickPlayCSharp.UI
             // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
             public string PlatformIcon { get; set; } = "UI/icons/series.ico";
             public string? DeviceXmlPath { get; set; }
+
+            // 截圖翻譯用字型大小：平台專屬設定。
+            // 舊版 platform_configs.json 沒有此欄位時，預設沿用目前的 36 px。
+            public int GameTranslationFontSize { get; set; } = 36;
         }
         public class CustomSeriesConfig
         {
@@ -7788,7 +7792,8 @@ namespace QuickPlayCSharp.UI
                     PlatformName = addWin.PlatformName,
                     ScanDirectories = addWin.ParsedDirectories,
                     AllowedExtensions = addWin.ParsedExtensions,
-                    PlatformIcon = addWin.SelectedPlatformIcon
+                    PlatformIcon = addWin.SelectedPlatformIcon,
+                    GameTranslationFontSize = addWin.GameTranslationFontSize
                 };
 
                 // 🎯 判斷如果是大型電玩、第三層 Softlist 或第四層裝置平台，統一對應其專屬路徑結構
@@ -7931,6 +7936,7 @@ namespace QuickPlayCSharp.UI
                                 targetConfig.Category = editWin.SelectedCategory;
                                 targetConfig.PlatformName = editWin.PlatformName;
                                 targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+                                targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
 
                                 // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
                                 // 這樣不需要 Reboot / 重新載入 rom_cache，就能立即使用新平台名稱。
@@ -14875,7 +14881,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string translatedImagePath =
                     CreateGeminiTranslatedImage(
                         imagePath,
-                        detectedTexts);
+                        detectedTexts,
+                        GetCurrentGameTranslationFontSize());
 
                 Debug.WriteLine(
                     $"[GameTranslate][Gemini] TranslatedImage={translatedImagePath}");
@@ -14900,9 +14907,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        // 取得目前正在執行遊戲的平台專屬截圖翻譯字型大小。
+        // 若平台設定檔沒有此欄位（舊版設定），回傳目前既有的 36 px。
+        private int GetCurrentGameTranslationFontSize()
+        {
+            const int defaultFontSize = 36;
+            const int minFontSize = 12;
+            const int maxFontSize = 72;
+
+            try
+            {
+                string platformName =
+                    _captureGamePlatformName?.Trim() ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(platformName))
+                    return defaultFontSize;
+
+                CustomPlatformConfig? platform =
+                    _customPlatforms?.FirstOrDefault(p =>
+                        string.Equals(
+                            p.PlatformName?.Trim(),
+                            platformName,
+                            StringComparison.OrdinalIgnoreCase));
+
+                int configuredSize =
+                    platform?.GameTranslationFontSize ?? defaultFontSize;
+
+                return Math.Clamp(
+                    configuredSize,
+                    minFontSize,
+                    maxFontSize);
+            }
+            catch
+            {
+                return defaultFontSize;
+            }
+        }
+
         private static string CreateGeminiTranslatedImage(
             string sourceImagePath,
-            List<(string OriginalLanguage, string TargetLanguage, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)> detectedTexts)
+            List<(string OriginalLanguage, string TargetLanguage, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)> detectedTexts,
+            int userFontSize)
         {
             string directory =
                 Path.GetDirectoryName(sourceImagePath)
@@ -14976,7 +15021,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // - 不因同一 area 內有多筆文字而重新排列。
                 // - 若 Gemini 回報的 text_area_2d 小於 box_2d，程式會以 box_2d
                 //   自動補足清除範圍，避免殘留原文字。
-                // - 字體固定 36 px。
+                // - 字體使用目前平台設定的首選大小；若超出 box_2d 會自動縮小。
 
                 // v92：完全採用「text_area_2d 負責清除、box_2d 負責定位」的兩階段流程。
                 //
@@ -14990,6 +15035,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //   - 每一筆文字仍以自己的 box_2d 左上角作為定位。
                 //   - text_area_2d 只負責限制翻譯文字不能畫出去。
                 //   - 水平左對齊、垂直從 box_2d.Top 開始。
+
+                // 使用者在平台設定中指定的字型大小是「首選大小」。
+                // 若翻譯後文字太長，無法完整放入 box_2d，
+                // DrawWrappedTranslation 會從首選大小往下縮小，
+                // 直到整段文字可以完整放入 box_2d 為止。
 
                 var renderItems = detectedTexts
                     .Where(t => !string.IsNullOrWhiteSpace(t.TargetLanguage))
@@ -15063,25 +15113,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // ---------------------------------------------------------
                 // 第二階段：全部清除完成後才開始畫翻譯。
                 // ---------------------------------------------------------
-                const int fixedFontSize = 36;
-
                 foreach (var r in renderItems)
                 {
-                    // 以 box_2d 的左上角作為真正的文字定位點。
-                    // 右側與下側則使用 text_area_2d 作為安全邊界。
-                    int drawWidth = Math.Max(
-                        1,
-                        r.Area.Right - r.Box.Left);
-
-                    int drawHeight = Math.Max(
-                        1,
-                        r.Area.Bottom - r.Box.Top);
-
-                    var drawRect = new System.Drawing.Rectangle(
-                        r.Box.Left,
-                        r.Box.Top,
-                        drawWidth,
-                        drawHeight);
+                    // box_2d 是原文實際文字區域，也是使用者設定字型大小
+                    // 的「實際容納範圍」。
+                    // text_area_2d 只負責安全清除與最終 clipping，
+                    // 不再把文字可用範圍擴大到整個 text_area_2d。
+                    var drawRect = r.Box;
 
                     // 若 box_2d 因 Gemini 誤判而稍微超出 area，
                     // 仍然把實際繪製矩形限制在 text_area_2d 內。
@@ -15110,7 +15148,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             r.Item.TargetLanguage,
                             drawRect,
                             background,
-                            fixedFontSize,
+                            userFontSize,
                             bitmap.Height);
                     }
                     finally
@@ -15176,7 +15214,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string text,
             System.Drawing.Rectangle rect,
             System.Drawing.Color background,
-            int reportedFontSize,
+            int preferredFontSize,
             int imageHeight)
         {
             if (string.IsNullOrWhiteSpace(text) ||
@@ -15186,19 +15224,102 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            // v90：固定使用 36px。
-            //
-            // 不使用 Gemini 的 font_size，也不根據整張截圖高度縮放。
-            // 目前這批 NES/Famicom 遊戲的原始字體肉眼大小相近，
-            // 因此先以固定 36px 作為統一基準。
-            const int fontSize = 36;
+            const int minFitFontSize = 8;
+            const int maxFitFontSize = 72;
+            const int padding = 1;
 
-            const int padding = 3;
-            var textRect = new System.Drawing.RectangleF(
-                rect.X + padding,
-                rect.Y + padding,
-                Math.Max(1, rect.Width - padding * 2),
-                Math.Max(1, rect.Height - padding * 2));
+            int startFontSize =
+                Math.Clamp(
+                    preferredFontSize,
+                    minFitFontSize,
+                    maxFitFontSize);
+
+            // box_2d 是原文實際文字所在的範圍。
+            // 使用者設定的是「首選」字型大小；若翻譯後文字較長，
+            // 就從首選大小逐步縮小，直到完整文字能放進 box_2d。
+            int selectedFontSize = startFontSize;
+            List<string> selectedLines = new List<string>();
+            float selectedLineHeight = 0;
+            float selectedTotalHeight = float.MaxValue;
+
+            for (int candidateSize = startFontSize;
+                 candidateSize >= minFitFontSize;
+                 candidateSize--)
+            {
+                using var candidateFont = new System.Drawing.Font(
+                    "Microsoft JhengHei UI",
+                    candidateSize,
+                    System.Drawing.FontStyle.Bold,
+                    System.Drawing.GraphicsUnit.Pixel);
+
+                float availableWidth =
+                    Math.Max(1, rect.Width - padding * 2);
+
+                List<string> candidateLines =
+                    WrapTranslationText(
+                        graphics,
+                        text,
+                        candidateFont,
+                        availableWidth);
+
+                float lineHeight =
+                    candidateFont.GetHeight(graphics);
+
+                float totalHeight =
+                    lineHeight * candidateLines.Count;
+
+                bool fitsWidth = true;
+
+                foreach (string line in candidateLines)
+                {
+                    float lineWidth =
+                        graphics.MeasureString(
+                            line,
+                            candidateFont,
+                            int.MaxValue,
+                            new System.Drawing.StringFormat
+                            {
+                                FormatFlags =
+                                    System.Drawing.StringFormatFlags.NoWrap
+                            }).Width;
+
+                    if (lineWidth > availableWidth + 0.5f)
+                    {
+                        fitsWidth = false;
+                        break;
+                    }
+                }
+
+                bool fitsHeight =
+                    totalHeight <= Math.Max(
+                        1,
+                        rect.Height - padding * 2);
+
+                if (fitsWidth && fitsHeight)
+                {
+                    selectedFontSize = candidateSize;
+                    selectedLines = candidateLines;
+                    selectedLineHeight = lineHeight;
+                    selectedTotalHeight = totalHeight;
+                    break;
+                }
+
+                // 即使最後沒有完全 fit，也保留最小字體的結果，
+                // 讓極端小框仍然有機會顯示完整內容。
+                selectedFontSize = candidateSize;
+                selectedLines = candidateLines;
+                selectedLineHeight = lineHeight;
+                selectedTotalHeight = totalHeight;
+            }
+
+            if (selectedLines.Count == 0)
+                return;
+
+            using var font = new System.Drawing.Font(
+                "Microsoft JhengHei UI",
+                selectedFontSize,
+                System.Drawing.FontStyle.Bold,
+                System.Drawing.GraphicsUnit.Pixel);
 
             double luminance =
                 (background.R * 0.299) +
@@ -15213,38 +15334,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             using var brush =
                 new System.Drawing.SolidBrush(textColor);
 
-            using var font = new System.Drawing.Font(
-                "Microsoft JhengHei UI",
-                fontSize,
-                System.Drawing.FontStyle.Bold,
-                System.Drawing.GraphicsUnit.Pixel);
+            var textRect = new System.Drawing.RectangleF(
+                rect.X + padding,
+                rect.Y + padding,
+                Math.Max(1, rect.Width - padding * 2),
+                Math.Max(1, rect.Height - padding * 2));
 
-            // v88：字體大小固定為統一基準，不再依 Gemini font_size fitting。
-            // 這樣同一張圖中 font_size 相同的文字，實際字體大小一定相同。
-            List<string> lines = WrapTranslationText(
-                graphics,
-                text,
-                font,
-                textRect.Width);
-
-            float lineHeightFinal = font.GetHeight(graphics);
-            float totalHeight = lineHeightFinal * lines.Count;
-
-            // v90：翻譯文字一律從文字區域的「上緣」開始繪製。
-            //
-            // v89 的垂直置中會把翻譯放到原始文字下方，尤其當
-            // box_2d 的高度被延伸到下一行時更加明顯。
-            // 我們希望翻譯直接取代原始文字的位置，因此固定以
-            // textRect.Y 作為第一行的起始位置，不再垂直置中。
             float startY = textRect.Y;
 
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = 0; i < selectedLines.Count; i++)
             {
                 var lineRect = new System.Drawing.RectangleF(
                     textRect.X,
-                    startY + i * lineHeightFinal,
+                    startY + i * selectedLineHeight,
                     textRect.Width,
-                    lineHeightFinal + 1);
+                    selectedLineHeight + 1);
 
                 using var format = new System.Drawing.StringFormat
                 {
@@ -15255,12 +15359,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 };
 
                 graphics.DrawString(
-                    lines[i],
+                    selectedLines[i],
                     font,
                     brush,
                     lineRect,
                     format);
             }
+
+            Debug.WriteLine(
+                $"[GameTranslate][DEBUG][FontFit] " +
+                $"Preferred={preferredFontSize}, " +
+                $"Used={selectedFontSize}, " +
+                $"Box={rect.Width}x{rect.Height}, " +
+                $"Lines={selectedLines.Count}, " +
+                $"Text=\"{text}\"");
         }
 
         private static List<string> WrapTranslationText(

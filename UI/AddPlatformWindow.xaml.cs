@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -26,9 +26,44 @@ namespace QuickPlayCSharp.UI
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
 
+        // 截圖翻譯偏好字型大小：每個平台獨立保存。
+        // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
+        public int GameTranslationFontSize { get; private set; } = 36;
+
+        private const double TranslationFontSizeMin = 12;
+        private const double TranslationFontSizeMax = 72;
+
+        private static readonly Dictionary<string, string> TranslationFontPreviewSamples =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Brazilian Portuguese"] = "Teste",
+                ["Chinese"] = "測試",
+                ["Croatian"] = "Test",
+                ["Dutch"] = "Test",
+                ["English"] = "Test",
+                ["French"] = "Test",
+                ["German"] = "Test",
+                ["Greek"] = "Δοκιμή",
+                ["Hungarian"] = "Teszt",
+                ["Italian"] = "Test",
+                ["Japanese"] = "テスト",
+                ["Korean"] = "테스트",
+                ["Polish"] = "Test",
+                ["Portugese"] = "Teste",
+                ["Russian"] = "Тест",
+                ["Slovak"] = "Test",
+                ["Spanish"] = "Prueba",
+                ["Swedish"] = "Test"
+            };
+
         public AddPlatformWindow(CustomPlatformConfig? existingConfig = null, List<CustomPlatformConfig>? allPlatforms = null, string? contextTag = null)
         {
             InitializeComponent();
+
+            // 截圖翻譯字型大小預設值：沿用目前 renderer 使用的 36 px。
+            SldTranslationFontSize.Value = 36;
+            UpdateTranslationFontPreview();
+            LoadTranslationTargetLanguagePreview();
 
             bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p => p.Category == "大型電玩" && p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase));
 
@@ -95,6 +130,12 @@ namespace QuickPlayCSharp.UI
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig != null)
             {
+                // 舊版平台設定沒有此欄位時，GameTranslationFontSize 會保留 36 px。
+                SldTranslationFontSize.Value =
+                    Math.Clamp(
+                        existingConfig.GameTranslationFontSize,
+                        (int)TranslationFontSizeMin,
+                        (int)TranslationFontSizeMax);
                 // 🔒【分頁過濾隔離】：修改模式下，先將所有分頁隱藏，只保留目標分頁
                 foreach (var item in GeneralPlatform.Items)
                 {
@@ -424,8 +465,82 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private void SldTranslationFontSize_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            UpdateTranslationFontPreview();
+        }
+
+        private void UpdateTranslationFontPreview()
+        {
+            if (TxtTranslationFontSizeValue != null)
+                TxtTranslationFontSizeValue.Text =
+                    Math.Round(SldTranslationFontSize.Value).ToString();
+
+            if (TxtTranslationFontPreview != null)
+                TxtTranslationFontPreview.FontSize =
+                    Math.Max(1, SldTranslationFontSize.Value);
+        }
+
+        private void LoadTranslationTargetLanguagePreview()
+        {
+            try
+            {
+                string datsFolder =
+                    Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory,
+                        "dats");
+
+                string aiConfigPath =
+                    Path.Combine(
+                        datsFolder,
+                        "ai_config.json");
+
+                string targetLanguage = string.Empty;
+
+                if (File.Exists(aiConfigPath))
+                {
+                    string json = File.ReadAllText(aiConfigPath);
+
+                    MainWindow.GameAISettings? settings =
+                        System.Text.Json.JsonSerializer.Deserialize<MainWindow.GameAISettings>(json);
+
+                    targetLanguage =
+                        settings?.TranslationLanguage?.Trim() ?? string.Empty;
+                }
+
+                if (string.IsNullOrWhiteSpace(targetLanguage))
+                    targetLanguage = "Chinese";
+
+                if (TranslationFontPreviewSamples.TryGetValue(
+                        targetLanguage,
+                        out string? sample))
+                {
+                    TxtTranslationFontPreview.Text = sample;
+                }
+                else
+                {
+                    // language.txt 若日後新增語言但尚未加入範例字典，
+                    // 至少仍顯示目前的目標語言名稱，不讓預覽空白。
+                    TxtTranslationFontPreview.Text = targetLanguage;
+                }
+            }
+            catch
+            {
+                TxtTranslationFontPreview.Text = "測試";
+            }
+
+            UpdateTranslationFontPreview();
+        }
+
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
+            // 儲存平台專屬的截圖翻譯字型大小。
+            GameTranslationFontSize =
+                Math.Clamp(
+                    (int)Math.Round(SldTranslationFontSize.Value),
+                    (int)TranslationFontSizeMin,
+                    (int)TranslationFontSizeMax);
+
             // 判斷哪個分頁被選中
             if (GeneralPlatform.SelectedIndex == 0) // 一般平台
             {

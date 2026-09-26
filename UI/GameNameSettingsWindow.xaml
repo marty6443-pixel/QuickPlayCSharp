@@ -1,7 +1,7 @@
 <Window x:Class="QuickPlayCSharp.UI.GameNameSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="遊戲名稱管理與 AI 設定" Height="760" Width="520" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+        Title="遊戲名稱管理與 AI 設定" Height="760" Width="600" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -35,11 +35,21 @@
         <Separator Grid.Row="2" Margin="0,5,0,15"/>
 
         <!-- 3. AI 服務與金鑰設定 -->
-        <TextBlock Text="AI 服務與 API 金鑰設定（支援 Windows DPAPI 安全加密）：" FontWeight="Bold" Grid.Row="3" Margin="0,0,0,10"/>
+        <TextBlock Text="AI 服務與 API 金鑰設定（支援 Windows DPAPI 安全加密）：(遊戲標題翻譯, 三選一即可)" FontWeight="Bold" Grid.Row="3" Margin="0,0,0,10"/>
 
         <!-- Google Gemini -->
         <StackPanel Grid.Row="4" Margin="0,3">
-            <RadioButton x:Name="RbGemini" Content="Google Gemini API (推薦，免費額度大)" GroupName="AIServiceGroup" IsChecked="True"/>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="RbGemini"
+                 Content="Google Gemini API (推薦，免費額度大)"
+                 GroupName="AIServiceGroup"
+                 IsChecked="True"/>
+
+                <TextBlock Text="  要使用截圖翻譯, 不須選定但需有這個模型與金鑰"
+               Foreground="Red"
+               FontWeight="Bold"
+               VerticalAlignment="Center"/>
+            </StackPanel>
             <DockPanel Margin="20,3,0,0">
                 <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
                 <ComboBox x:Name="CbGeminiModel"

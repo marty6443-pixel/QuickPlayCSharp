@@ -26,65 +26,46 @@ namespace QuickPlayCSharp.UI
             LoadConfig();
         }
 
-        // 載入 dats/language.txt 內容到下拉選單
+        // 兩個語言下拉選單使用程式內固定的 18 種語言。
+        // 注意：遊戲列表本身仍維持使用 dats/language.txt。
+        private static readonly string[] FixedLanguages =
+        {
+            "Brazilian Portuguese",
+            "Chinese",
+            "Croatian",
+            "Dutch",
+            "English",
+            "French",
+            "German",
+            "Greek",
+            "Hungarian",
+            "Italian",
+            "Japanese",
+            "Korean",
+            "Polish",
+            "Portugese",
+            "Russian",
+            "Slovak",
+            "Spanish",
+            "Swedish"
+        };
+
         private void LoadLanguages()
         {
             CbLanguage.Items.Clear();
             CbTranslationLanguage.Items.Clear();
 
-            if (File.Exists(languageFilePath))
+            foreach (string language in FixedLanguages)
             {
-                try
-                {
-                    var lines = File.ReadAllLines(languageFilePath);
-                    foreach (var line in lines)
-                    {
-                        string lang = line.Trim();
-                        if (!string.IsNullOrEmpty(lang))
-                        {
-                            CbLanguage.Items.Add(lang);
-                            CbTranslationLanguage.Items.Add(lang);
-                        }
-                    }
-                }
-                catch
-                {
-                    // 讀取失敗時的容錯處理
-                }
+                CbLanguage.Items.Add(language);
+                CbTranslationLanguage.Items.Add(language);
             }
 
-            // 如果清單為空或沒找到檔案，至少加入預設的 English。
-            if (CbLanguage.Items.Count == 0)
-            {
-                CbLanguage.Items.Add("English");
-            }
+            CbLanguage.SelectedItem = FixedLanguages.First(x =>
+                string.Equals(x, "English", StringComparison.OrdinalIgnoreCase));
 
-            // 翻譯語言直接複製「遊戲名稱語言」的實際清單，
-            // 確保兩個下拉選單使用完全相同的 dats/language.txt 內容。
-            CbTranslationLanguage.Items.Clear();
-            foreach (object item in CbLanguage.Items)
-            {
-                if (item != null)
-                    CbTranslationLanguage.Items.Add(item.ToString());
-            }
-
-            if (CbTranslationLanguage.Items.Count == 0)
-            {
-                CbTranslationLanguage.Items.Add("English");
-            }
-
-            // 預設選取第一個語言；若有 English 則優先使用 English。
-            CbLanguage.SelectedItem =
-                CbLanguage.Items.Cast<object>()
-                    .FirstOrDefault(x => string.Equals(
-                        x?.ToString(), "English", StringComparison.OrdinalIgnoreCase))
-                ?? CbLanguage.Items[0];
-
-            CbTranslationLanguage.SelectedItem =
-                CbTranslationLanguage.Items.Cast<object>()
-                    .FirstOrDefault(x => string.Equals(
-                        x?.ToString(), "English", StringComparison.OrdinalIgnoreCase))
-                ?? CbTranslationLanguage.Items[0];
+            CbTranslationLanguage.SelectedItem = FixedLanguages.First(x =>
+                string.Equals(x, "English", StringComparison.OrdinalIgnoreCase));
         }
 
         // 加密
