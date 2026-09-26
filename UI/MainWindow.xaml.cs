@@ -14953,12 +14953,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Path.GetDirectoryName(sourceImagePath)
                 ?? AppDomain.CurrentDomain.BaseDirectory;
 
+            string screenShotsDirectory =
+                Path.GetDirectoryName(sourceImagePath)
+                ?? AppDomain.CurrentDomain.BaseDirectory;
+
+            string mainDirectory =
+                Directory.GetParent(screenShotsDirectory)?.FullName
+                ?? AppDomain.CurrentDomain.BaseDirectory;
+
+            string translationDirectory =
+                Path.Combine(mainDirectory, "Translations");
+
+            Directory.CreateDirectory(translationDirectory);
+
             string fileName =
                 Path.GetFileNameWithoutExtension(sourceImagePath);
 
             string outputPath =
                 Path.Combine(
-                    directory,
+                    translationDirectory,
                     fileName + "_GeminiTranslated.png");
 
             using var source =
@@ -30602,6 +30615,40 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 MessageBox.Show(
                     $"無法開啟截圖資料夾：\n\n{ex.Message}",
                     "開啟截圖資料夾失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+        private void MenuOpenTranslationFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string translationDirectory = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Translations");
+
+                Directory.CreateDirectory(translationDirectory);
+
+                if (!LaunchConfiguredImageFolder(
+                        string.Empty,
+                        translationDirectory,
+                        out string errorMessage))
+                {
+                    MessageBox.Show(
+                        $"無法開啟截圖翻譯資料夾：\n\n{errorMessage}",
+                        "開啟截圖翻譯資料夾失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                    return;
+                }
+
+                TxtStatus.Text = "📂 已開啟 Translations 截圖翻譯資料夾。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法開啟截圖翻譯資料夾：\n\n{ex.Message}",
+                    "開啟截圖翻譯資料夾失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
