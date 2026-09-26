@@ -1,4 +1,4 @@
-// GamePowerCenter v75 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -384,13 +384,19 @@ namespace QuickPlayCSharp.UI
         // Ctrl + Alt + C：遊戲執行期間擷取目前遊戲視窗
         // =========================================================
         private const int GameCaptureHotKeyId = 0x4750;
+        private const int GameTranslateHotKeyId = 0x4751;
         private const uint MOD_ALT = 0x0001;
         private const uint MOD_CONTROL = 0x0002;
         private const uint VK_C = 0x43;
+        private const uint VK_T = 0x54;
         private const uint WM_HOTKEY = 0x0312;
         private const uint PW_CLIENTONLY = 0x00000001;
 
         private bool _gameCaptureHotKeyRegistered = false;
+        private bool _gameTranslateHotKeyRegistered = false;
+
+        // 目前執行遊戲的原始語言，用於判斷「截圖並翻譯」是否需要啟用。
+        private string _captureGameLanguage = string.Empty;
 
         // 目前真正被監控的遊戲 Process。
         // 捷徑啟動時不是 explorer.exe，而是 WaitForGameExit 找到的實際遊戲 Process。
@@ -415,6 +421,8 @@ namespace QuickPlayCSharp.UI
         // 通知欄右鍵的「擷取遊戲畫面」項目。
         private System.Windows.Forms.ToolStripMenuItem? _trayCaptureGameMenuItem = null;
         private System.Windows.Forms.ToolStripSeparator? _trayCaptureGameMenuSeparator = null;
+        private System.Windows.Forms.ToolStripMenuItem? _trayTranslateGameMenuItem = null;
+        private System.Windows.Forms.ToolStripSeparator? _trayTranslateGameMenuSeparator = null;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterHotKey(
@@ -1939,6 +1947,7 @@ namespace QuickPlayCSharp.UI
             {
                 _windowClosingOrClosed = true;
                 UnregisterGameCaptureHotKey();
+                UnregisterGameTranslateHotKey();
             };
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -2042,6 +2051,7 @@ namespace QuickPlayCSharp.UI
             {
                 _windowClosingOrClosed = true;
                 UnregisterGameCaptureHotKey();
+                UnregisterGameTranslateHotKey();
             };
 
             // ⭐ 遊戲執行期間，阻止 Windows 工作列 / 釘選 Icon
@@ -13942,6 +13952,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 _captureGamePlatformName = rom.Platform ?? string.Empty;
+                _captureGameLanguage = rom.Language ?? string.Empty;
 
                 // ⭐ 有 Emulator.GameWindowName 時，優先使用模擬器層級的視窗名稱。
                 //    只有 Emulator.GameWindowName 為空時，才退回讀取遊戲 Comment 的 WndName。
@@ -13956,7 +13967,7 @@ namespace QuickPlayCSharp.UI
                 //    找到真正的視窗，而不是只依賴 Process.MainWindowHandle。
                 _captureGameWndName = wndName;
 
-                UpdateTrayCaptureMenuState();
+                UpdateTrayGameTranslateMenusState();
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
                 // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
                 //    避免使用者誤點工作列 GPC icon 時，Windows 將隱藏中的主視窗重新顯示。
@@ -14017,7 +14028,7 @@ namespace QuickPlayCSharp.UI
                     if (!emu.UseShortcutLaunch)
                         _captureGameProcess = gameProcess;
 
-                    UpdateTrayCaptureMenuState();
+                    UpdateTrayGameTranslateMenusState();
                     await WaitForGameExit(
                         gameProcess,
                         emu,
@@ -14042,8 +14053,9 @@ namespace QuickPlayCSharp.UI
                     _captureGameProcess = null;
                     _captureGameFileName = "Game";
                     _captureGamePlatformName = string.Empty;
+                    _captureGameLanguage = string.Empty;
                     _captureGameWndName = null;
-                    UpdateTrayCaptureMenuState();
+                    UpdateTrayGameTranslateMenusState();
                     return;
                 }
 
@@ -14051,8 +14063,9 @@ namespace QuickPlayCSharp.UI
                 IsGameRunning = false;
                 _captureGameProcess = null;
                 _captureGameFileName = "Game";
+                _captureGameLanguage = string.Empty;
                 _captureGameWndName = null;
-                UpdateTrayCaptureMenuState();
+                UpdateTrayGameTranslateMenusState();
 
                 // 如果使用者在遊戲期間從通知區右鍵選擇「關閉程式」，
                 // 就不要再把已關閉的主視窗重新顯示出來。
@@ -14175,6 +14188,1062 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private void RegisterGameTranslateHotKey()
+        {
+            if (_gameTranslateHotKeyRegistered)
+                return;
+
+            try
+            {
+                if (PresentationSource.FromVisual(this) is not HwndSource source)
+                    return;
+
+                IntPtr hwnd = source.Handle;
+                if (hwnd == IntPtr.Zero)
+                    return;
+
+                bool registered = RegisterHotKey(
+                    hwnd,
+                    GameTranslateHotKeyId,
+                    MOD_CONTROL | MOD_ALT,
+                    VK_T);
+
+                if (registered)
+                {
+                    _gameTranslateHotKeyRegistered = true;
+                    Debug.WriteLine("[GameTranslate] Ctrl+Alt+T registered.");
+                }
+                else
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    Debug.WriteLine(
+                        $"[GameTranslate] RegisterHotKey failed. Win32Error={error}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate] RegisterHotKey exception: {ex.Message}");
+            }
+        }
+
+        private void UnregisterGameTranslateHotKey()
+        {
+            if (!_gameTranslateHotKeyRegistered)
+                return;
+
+            try
+            {
+                if (PresentationSource.FromVisual(this) is HwndSource source &&
+                    source.Handle != IntPtr.Zero)
+                {
+                    UnregisterHotKey(
+                        source.Handle,
+                        GameTranslateHotKeyId);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate] UnregisterHotKey exception: {ex.Message}");
+            }
+            finally
+            {
+                _gameTranslateHotKeyRegistered = false;
+            }
+        }
+
+        private bool IsGameTranslationAvailable()
+        {
+            string gameLanguage =
+                _captureGameLanguage?.Trim() ?? string.Empty;
+
+            string targetLanguage =
+                _cachedGameAISettings?.TargetLanguage?.Trim() ?? string.Empty;
+
+            return !string.IsNullOrWhiteSpace(gameLanguage) &&
+                   !string.IsNullOrWhiteSpace(targetLanguage) &&
+                   !string.Equals(
+                       gameLanguage,
+                       targetLanguage,
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void UpdateTrayTranslateMenuState()
+        {
+            try
+            {
+                if (_trayTranslateGameMenuItem != null)
+                {
+                    bool showMenu =
+                        IsGameRunning &&
+                        _captureGameProcess != null &&
+                        IsGameTranslationAvailable();
+
+                    _trayTranslateGameMenuItem.Visible = showMenu;
+                    _trayTranslateGameMenuItem.Enabled = showMenu;
+
+                    if (_trayTranslateGameMenuSeparator != null)
+                        _trayTranslateGameMenuSeparator.Visible = showMenu;
+                }
+            }
+            catch
+            {
+                // 通知欄可能正在 Dispose，這裡不影響遊戲流程。
+            }
+        }
+
+        private void UpdateTrayGameTranslateMenusState()
+        {
+            UpdateTrayCaptureMenuState();
+            UpdateTrayTranslateMenuState();
+        }
+
+        private async Task<string?> RunGeminiGameTranslationAsync(
+            string imagePath,
+            string gameLanguage)
+        {
+            if (string.IsNullOrWhiteSpace(imagePath) ||
+                !File.Exists(imagePath))
+            {
+                return null;
+            }
+
+            if (_cachedGameAISettings == null)
+            {
+                Debug.WriteLine("[GameTranslate][Gemini] AI 設定不存在。");
+                return null;
+            }
+
+            string encryptedKey =
+                _cachedGameAISettings.GeminiKey?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(encryptedKey))
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        "尚未設定 Gemini API Key，無法進行遊戲畫面翻譯。",
+                        "截圖並翻譯",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                });
+                return null;
+            }
+
+            string apiKey = encryptedKey;
+
+            // 與既有 Gemini / Groq / OpenRouter AI 功能相同：
+            // API Key 優先以目前使用者的 DPAPI 解密，失敗時才視為明文。
+            try
+            {
+                byte[] cipherBytes = Convert.FromBase64String(encryptedKey);
+                byte[] plainBytes = ProtectedData.Unprotect(
+                    cipherBytes,
+                    null,
+                    DataProtectionScope.CurrentUser);
+
+                apiKey = Encoding.UTF8.GetString(plainBytes).Trim();
+            }
+            catch
+            {
+                apiKey = encryptedKey;
+            }
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+                return null;
+
+            string modelName =
+                string.IsNullOrWhiteSpace(_cachedGameAISettings.GeminiModelName)
+                    ? "gemini-2.5-flash"
+                    : _cachedGameAISettings.GeminiModelName.Trim();
+
+            string targetLanguage =
+                string.IsNullOrWhiteSpace(_cachedGameAISettings.TargetLanguage)
+                    ? "繁體中文"
+                    : _cachedGameAISettings.TargetLanguage.Trim();
+
+            string mimeType = GetImageMimeType(imagePath);
+            byte[] imageBytes = await File.ReadAllBytesAsync(imagePath);
+            string imageBase64 = Convert.ToBase64String(imageBytes);
+
+            string prompt = $$"""
+你現在是復古電子遊戲畫面翻譯器。
+
+這是一張「{gameLanguage}」遊戲的實際截圖。
+請直接分析整張圖片中的所有遊戲文字。不要使用任何本機 OCR，也不要假設文字一定位於固定位置。
+
+【最重要的要求】
+1. 優先追求 OCR 文字的正確性。
+2. 像素字型、低解析度、模糊字元不可只依單一字形判斷；請利用完整句子的日文語法、前後文、角色名稱、遊戲情境來修正 OCR。
+3. 如果同一句話分成多行，請把它視為「一個完整句子 / 一個完整文字區塊」。
+4. 人名、角色名、選單、系統訊息、對話、狀態訊息都可以保留，不需要刻意排除人名。
+5. 每一段辨識出的完整文字，都要翻譯成「{targetLanguage}」。
+6. 不要自行增加圖片中不存在的文字。
+7. 不要摘要，不要解釋，只回傳 JSON。
+8. box_2d 必須緊密框住原圖中實際的文字像素區域；每一個文字項目的位置都必須忠實反映原圖，絕對不要為了版面整齊而把不同項目的 x/y 座標對齊。
+9. 另外提供 text_area_2d：這是「完整覆蓋該文字原始區塊的安全清除區域」，必須完整包含 box_2d，並在四周保留少量餘裕，以確保多行文字、字體上下緣與抗鋸齒像素都能被清除。不要讓 text_area_2d 比實際文字區塊更小。不要包含邊框、角色頭像或其他重要圖像。
+10. 請估算原始遊戲字體的實際像素高度，放在 font_size。這不是對話框高度，也不是 bounding box 高度；請以原圖中單一中文字元/假名字元實際可見的字高為準。
+11. 如果同一文字區塊有多行，font_size 仍然是單行字體的實際像素高度。
+12. 不要因為中文翻譯較長而省略、摘要或截斷任何翻譯內容；翻譯應完整保留原文語意。
+13. 請直接從原始圖片的 text_area_2d 內部實際像素判斷「文字真正所在面板的純背景底色」，輸出 background_color，格式為 [R,G,B]，0～255。這是實際背景填色，不是猜測。不要取文字顏色、邊框顏色、陰影或裝飾色。特別注意：如果文字位於粉紅、米色、藍色等彩色面板上，即使附近還有黑色區域，也必須回報文字實際所在面板的顏色；小型人名欄也要以人名文字四周的實際底色為準。
+14. 如果同一個對話框/選單區域有多個彼此獨立的文字項目（例如選單每一列、列表每一項、人名欄），請務必分開輸出，每個項目各自提供自己的 box_2d；不要因為它們位於同一個面板就合併。
+15. 只有在多行文字本身屬於同一句話、同一段完整敘述，或翻譯時必須視為一個不可分割的文字區塊時，才可以把多行放在同一個 texts 項目中，並讓 box_2d 覆蓋整個原文字區塊。
+16. 程式會先清除每個唯一的 text_area_2d，再依每個項目的 box_2d 左上角個別放置翻譯；不要因為同一 text_area_2d 中有多個文字項目而把它們重新排版、置中或對齊。
+
+【輸出格式】
+只輸出符合下列結構的 JSON：
+{
+  "texts": [
+    {
+      "japanese": "原文完整文字",
+      "chinese": "翻譯後完整文字",
+      "box_2d": [ymin, xmin, ymax, xmax],
+      "text_area_2d": [ymin, xmin, ymax, xmax],
+      "font_size": 24,
+      "background_color": [255, 220, 180]
+    }
+  ]
+}
+
+box_2d 使用 0～1000 的正規化座標，順序固定為：
+[ymin, xmin, ymax, xmax]
+
+若圖片中沒有可辨識的遊戲文字，輸出：
+{{"texts":[]}}
+""";
+
+            int imageWidth = 0;
+            int imageHeight = 0;
+
+            try
+            {
+                using var image =
+                    System.Drawing.Image.FromFile(imagePath);
+
+                imageWidth = image.Width;
+                imageHeight = image.Height;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate][Gemini] 讀取圖片尺寸失敗: {ex.Message}");
+            }
+
+            try
+            {
+                using var client = new HttpClient
+                {
+                    Timeout = TimeSpan.FromSeconds(120)
+                };
+
+                string url =
+                    $"https://generativelanguage.googleapis.com/v1beta/models/{modelName}:generateContent";
+
+                var responseSchema = new
+                {
+                    type = "OBJECT",
+                    properties = new
+                    {
+                        texts = new
+                        {
+                            type = "ARRAY",
+                            items = new
+                            {
+                                type = "OBJECT",
+                                properties = new
+                                {
+                                    japanese = new
+                                    {
+                                        type = "STRING"
+                                    },
+                                    chinese = new
+                                    {
+                                        type = "STRING"
+                                    },
+                                    box_2d = new
+                                    {
+                                        type = "ARRAY",
+                                        items = new
+                                        {
+                                            type = "INTEGER"
+                                        }
+                                    },
+                                    font_size = new
+                                    {
+                                        type = "INTEGER"
+                                    },
+                                    text_area_2d = new
+                                    {
+                                        type = "ARRAY",
+                                        items = new
+                                        {
+                                            type = "INTEGER"
+                                        }
+                                    },
+                                    background_color = new
+                                    {
+                                        type = "ARRAY",
+                                        items = new
+                                        {
+                                            type = "INTEGER"
+                                        }
+                                    }
+                                },
+                                required = new[]
+                                {
+                                    "japanese",
+                                    "chinese",
+                                    "box_2d",
+                                    "text_area_2d",
+                                    "font_size",
+                                    "background_color"
+                                }
+                            }
+                        }
+                    },
+                    required = new[]
+                    {
+                        "texts"
+                    }
+                };
+
+                var requestBody = new
+                {
+                    contents = new[]
+                    {
+                        new
+                        {
+                            parts = new object[]
+                            {
+                                new
+                                {
+                                    text = prompt
+                                },
+                                new
+                                {
+                                    inlineData = new
+                                    {
+                                        mimeType,
+                                        data = imageBase64
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    generationConfig = new
+                    {
+                        responseMimeType = "application/json",
+                        responseSchema
+                    }
+                };
+
+                using var request =
+                    new HttpRequestMessage(HttpMethod.Post, url);
+
+                request.Headers.Add("x-goog-api-key", apiKey);
+                request.Content =
+                    JsonContent.Create(requestBody);
+
+                HttpResponseMessage response =
+                    await client.SendAsync(request);
+
+                string responseText =
+                    await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    Debug.WriteLine(
+                        $"[GameTranslate][Gemini] HTTP {(int)response.StatusCode}: {responseText}");
+
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        MessageBox.Show(
+                            $"Gemini Vision 翻譯失敗：\n\n" +
+                            $"{response.StatusCode}\n{responseText}",
+                            "截圖並翻譯",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+                    });
+
+                    return null;
+                }
+
+                Debug.WriteLine(
+                    $"[GameTranslate][Gemini] RawResponse={responseText}");
+
+                using var document =
+                    System.Text.Json.JsonDocument.Parse(responseText);
+
+                string modelText =
+                    document.RootElement
+                        .GetProperty("candidates")[0]
+                        .GetProperty("content")
+                        .GetProperty("parts")[0]
+                        .GetProperty("text")
+                        .GetString() ?? string.Empty;
+
+                modelText = modelText.Trim();
+
+                // 即使模型偶爾回傳 ```json ... ```，也容許安全解析。
+                if (modelText.StartsWith("```", StringComparison.Ordinal))
+                {
+                    int firstNewLine = modelText.IndexOf('\n');
+                    int lastFence = modelText.LastIndexOf("```", StringComparison.Ordinal);
+
+                    if (firstNewLine >= 0 && lastFence > firstNewLine)
+                    {
+                        modelText =
+                            modelText.Substring(
+                                firstNewLine + 1,
+                                lastFence - firstNewLine - 1).Trim();
+                    }
+                }
+
+                using var modelDocument =
+                    System.Text.Json.JsonDocument.Parse(modelText);
+
+                if (!modelDocument.RootElement.TryGetProperty(
+                        "texts",
+                        out System.Text.Json.JsonElement textsElement) ||
+                    textsElement.ValueKind !=
+                        System.Text.Json.JsonValueKind.Array)
+                {
+                    Debug.WriteLine(
+                        "[GameTranslate][Gemini] 回傳沒有 texts 陣列。");
+                    return null;
+                }
+
+                int totalTexts = 0;
+                var detectedTexts =
+                    new List<(string Japanese, string Chinese, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)>();
+
+                foreach (System.Text.Json.JsonElement item in textsElement.EnumerateArray())
+                {
+                    string japanese =
+                        item.TryGetProperty("japanese", out var jp)
+                            ? (jp.GetString() ?? string.Empty).Trim()
+                            : string.Empty;
+
+                    string chinese =
+                        item.TryGetProperty("chinese", out var zh)
+                            ? (zh.GetString() ?? string.Empty).Trim()
+                            : string.Empty;
+
+                    int reportedFontSize = 0;
+                    if (item.TryGetProperty("font_size", out var fontSizeElement) &&
+                        fontSizeElement.ValueKind == System.Text.Json.JsonValueKind.Number)
+                    {
+                        reportedFontSize = Math.Clamp(fontSizeElement.GetInt32(), 6, 128);
+                    }
+
+                    int areaYmin = 0;
+                    int areaXmin = 0;
+                    int areaYmax = 0;
+                    int areaXmax = 0;
+
+                    if (item.TryGetProperty("text_area_2d", out var textArea) &&
+                        textArea.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        int[] areaValues =
+                            textArea.EnumerateArray()
+                                    .Where(x => x.ValueKind == System.Text.Json.JsonValueKind.Number)
+                                    .Select(x => x.GetInt32())
+                                    .Take(4)
+                                    .ToArray();
+
+                        if (areaValues.Length == 4)
+                        {
+                            areaYmin = Math.Clamp(areaValues[0], 0, 1000);
+                            areaXmin = Math.Clamp(areaValues[1], 0, 1000);
+                            areaYmax = Math.Clamp(areaValues[2], 0, 1000);
+                            areaXmax = Math.Clamp(areaValues[3], 0, 1000);
+                        }
+                    }
+
+                    int bgR = 0;
+                    int bgG = 0;
+                    int bgB = 0;
+                    if (item.TryGetProperty("background_color", out var bgElement) &&
+                        bgElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        int[] bgValues =
+                            bgElement.EnumerateArray()
+                                     .Where(x => x.ValueKind == System.Text.Json.JsonValueKind.Number)
+                                     .Select(x => x.GetInt32())
+                                     .Take(3)
+                                     .ToArray();
+
+                        if (bgValues.Length == 3)
+                        {
+                            bgR = Math.Clamp(bgValues[0], 0, 255);
+                            bgG = Math.Clamp(bgValues[1], 0, 255);
+                            bgB = Math.Clamp(bgValues[2], 0, 255);
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(japanese))
+                        continue;
+
+                    int ymin = 0;
+                    int xmin = 0;
+                    int ymax = 0;
+                    int xmax = 0;
+
+                    if (item.TryGetProperty("box_2d", out var box) &&
+                        box.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        int[] values =
+                            box.EnumerateArray()
+                               .Where(x =>
+                                   x.ValueKind ==
+                                   System.Text.Json.JsonValueKind.Number)
+                               .Select(x => x.GetInt32())
+                               .Take(4)
+                               .ToArray();
+
+                        if (values.Length == 4)
+                        {
+                            ymin = Math.Clamp(values[0], 0, 1000);
+                            xmin = Math.Clamp(values[1], 0, 1000);
+                            ymax = Math.Clamp(values[2], 0, 1000);
+                            xmax = Math.Clamp(values[3], 0, 1000);
+                        }
+                    }
+
+                    double pixelX =
+                        imageWidth > 0
+                            ? xmin / 1000.0 * imageWidth
+                            : 0;
+
+                    double pixelY =
+                        imageHeight > 0
+                            ? ymin / 1000.0 * imageHeight
+                            : 0;
+
+                    double pixelWidth =
+                        imageWidth > 0
+                            ? Math.Max(0, xmax - xmin) / 1000.0 * imageWidth
+                            : 0;
+
+                    double pixelHeight =
+                        imageHeight > 0
+                            ? Math.Max(0, ymax - ymin) / 1000.0 * imageHeight
+                            : 0;
+
+                    int drawX = Math.Clamp((int)Math.Round(pixelX), 0, Math.Max(0, imageWidth - 1));
+                    int drawY = Math.Clamp((int)Math.Round(pixelY), 0, Math.Max(0, imageHeight - 1));
+                    int drawWidth = Math.Clamp((int)Math.Round(pixelWidth), 0, Math.Max(0, imageWidth - drawX));
+                    int drawHeight = Math.Clamp((int)Math.Round(pixelHeight), 0, Math.Max(0, imageHeight - drawY));
+
+                    int areaX = drawX;
+                    int areaY = drawY;
+                    int areaWidth = drawWidth;
+                    int areaHeight = drawHeight;
+
+                    if (areaXmax > areaXmin && areaYmax > areaYmin && imageWidth > 0 && imageHeight > 0)
+                    {
+                        double areaPixelX = areaXmin / 1000.0 * imageWidth;
+                        double areaPixelY = areaYmin / 1000.0 * imageHeight;
+                        double areaPixelWidth = (areaXmax - areaXmin) / 1000.0 * imageWidth;
+                        double areaPixelHeight = (areaYmax - areaYmin) / 1000.0 * imageHeight;
+
+                        areaX = Math.Clamp((int)Math.Round(areaPixelX), 0, Math.Max(0, imageWidth - 1));
+                        areaY = Math.Clamp((int)Math.Round(areaPixelY), 0, Math.Max(0, imageHeight - 1));
+                        areaWidth = Math.Clamp((int)Math.Round(areaPixelWidth), 0, Math.Max(0, imageWidth - areaX));
+                        areaHeight = Math.Clamp((int)Math.Round(areaPixelHeight), 0, Math.Max(0, imageHeight - areaY));
+                    }
+
+                    if (drawWidth <= 2 || drawHeight <= 2)
+                        continue;
+
+                    if (!string.IsNullOrWhiteSpace(chinese))
+                    {
+                        // Gemini 回傳的是原圖實際字高；若模型偶爾沒有可靠估值，
+                        // 後面的繪製函式會再用 bounding box 高度作為保底。
+                        detectedTexts.Add(
+                            (japanese, chinese, drawX, drawY, drawWidth, drawHeight, areaX, areaY, areaWidth, areaHeight, reportedFontSize, bgR, bgG, bgB));
+                    }
+
+                    totalTexts++;
+
+                    Debug.WriteLine(
+                        $"[GameTranslate][Gemini] Text=\"{japanese}\" => \"{chinese}\" " +
+                        $"X={pixelX:0.##}, Y={pixelY:0.##}, " +
+                        $"W={pixelWidth:0.##}, H={pixelHeight:0.##}, FontSize={reportedFontSize}, " +
+                        $"AreaX={areaX}, AreaY={areaY}, AreaW={areaWidth}, AreaH={areaHeight}, " +
+                        $"Bg={bgR},{bgG},{bgB}");
+                }
+
+                Debug.WriteLine(
+                    $"[GameTranslate][Gemini] TotalTexts={totalTexts}");
+
+                if (totalTexts == 0)
+                    return null;
+
+                string translatedImagePath =
+                    CreateGeminiTranslatedImage(
+                        imagePath,
+                        detectedTexts);
+
+                Debug.WriteLine(
+                    $"[GameTranslate][Gemini] TranslatedImage={translatedImagePath}");
+
+                return translatedImagePath;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate][Gemini] Exception: {ex}");
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        $"Gemini Vision 翻譯發生例外：\n\n{ex.Message}",
+                        "截圖並翻譯",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
+
+                return null;
+            }
+        }
+
+        private static string CreateGeminiTranslatedImage(
+            string sourceImagePath,
+            List<(string Japanese, string Chinese, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)> detectedTexts)
+        {
+            string directory =
+                Path.GetDirectoryName(sourceImagePath)
+                ?? AppDomain.CurrentDomain.BaseDirectory;
+
+            string fileName =
+                Path.GetFileNameWithoutExtension(sourceImagePath);
+
+            string outputPath =
+                Path.Combine(
+                    directory,
+                    fileName + "_GeminiTranslated.png");
+
+            using var source =
+                new System.Drawing.Bitmap(sourceImagePath);
+
+            if (File.Exists(outputPath))
+            {
+                try
+                {
+                    File.Delete(outputPath);
+                }
+                catch
+                {
+                    outputPath =
+                        Path.Combine(
+                            directory,
+                            fileName + "_GeminiTranslated_" +
+                            DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") +
+                            ".png");
+                }
+            }
+
+            using var bitmap =
+                new System.Drawing.Bitmap(
+                    source.Width,
+                    source.Height,
+                    System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+            using (System.Drawing.Graphics graphics =
+                System.Drawing.Graphics.FromImage(bitmap))
+            {
+                graphics.DrawImageUnscaled(source, 0, 0);
+                graphics.SmoothingMode =
+                    System.Drawing.Drawing2D.SmoothingMode.HighQuality;
+                graphics.InterpolationMode =
+                    System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                graphics.TextRenderingHint =
+                    System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                // v84 核心：
+                // 1. 每個 texts 項目都是獨立的翻譯單位。
+                // 2. 只有 Gemini 已經把多行判定為同一個完整文字區塊時，才會一起繪製。
+                // 3. text_area_2d 不再拿來整塊清除背景，也不拿來把文字置中。
+                // 4. 實際清除與定位以 box_2d 為主，盡量保留原遊戲的框線、版面與其他文字。
+                //
+                // 這樣可以特別修正：
+                // - Tenchi wo Kurau II 右上角命令選單的框線被整塊抹掉問題
+                // - 同一選單內各列文字被放到同一個大矩形中央問題
+                // - 任何同一 text_area_2d 中彼此獨立的文字互相覆蓋問題
+
+                // v89：渲染改成「先清除、再繪製」兩階段。
+                //
+                // v88 的主要問題是：
+                // 1. 每一筆文字都把 drawRect 高度一路延伸到 text_area_2d 底部，
+                //    因此同一個對話框中的多筆文字會互相覆蓋。
+                // 2. 每筆文字清除後立即繪製，後面的 box_2d 又可能蓋掉前面的翻譯。
+                // v92：保留 v91 已驗證的兩階段繪製方式。
+                // - background_color 以 Gemini 回報為準。
+                // - 所有 text_area_2d 先清除，再依 box_2d 個別定位文字。
+                // - 不因同一 area 內有多筆文字而重新排列。
+                // - 若 Gemini 回報的 text_area_2d 小於 box_2d，程式會以 box_2d
+                //   自動補足清除範圍，避免殘留原文字。
+                // - 字體固定 36 px。
+
+                // v92：完全採用「text_area_2d 負責清除、box_2d 負責定位」的兩階段流程。
+                //
+                // 第一階段：
+                //   - 同一個 text_area_2d 只清除一次。
+                //   - 直接使用 Gemini 回傳的 background_color。
+                //   - 不再逐一清除 box_2d，因此不會產生一塊一塊的小矩形。
+                //
+                // 第二階段：
+                //   - 所有清除完成後才開始畫中文。
+                //   - 每一筆文字仍以自己的 box_2d 左上角作為定位。
+                //   - text_area_2d 只負責限制文字不能畫出去。
+                //   - 水平左對齊、垂直從 box_2d.Top 開始。
+
+                var renderItems = detectedTexts
+                    .Where(t => !string.IsNullOrWhiteSpace(t.Chinese))
+                    .Select(t =>
+                    {
+                        var box = new System.Drawing.Rectangle(
+                            t.X, t.Y, t.Width, t.Height);
+
+                        box.Intersect(
+                            new System.Drawing.Rectangle(
+                                0, 0, bitmap.Width, bitmap.Height));
+
+                        var area = new System.Drawing.Rectangle(
+                            t.AreaX, t.AreaY, t.AreaWidth, t.AreaHeight);
+
+                        // v92：Gemini 的 text_area_2d 必須完整包含 box_2d。
+                        // 若模型偶爾回傳過小的 area（例如 FFII 第三段），
+                        // 以 box_2d 擴張 area，避免原文字落在清除區域之外。
+                        area = System.Drawing.Rectangle.Union(area, box);
+
+                        area.Intersect(
+                            new System.Drawing.Rectangle(
+                                0, 0, bitmap.Width, bitmap.Height));
+
+                        return new
+                        {
+                            Item = t,
+                            Box = box,
+                            Area = area
+                        };
+                    })
+                    .Where(x =>
+                        x.Box.Width > 1 &&
+                        x.Box.Height > 1 &&
+                        x.Area.Width > 1 &&
+                        x.Area.Height > 1)
+                    .OrderBy(x => x.Box.Top)
+                    .ThenBy(x => x.Box.Left)
+                    .ToList();
+
+                // ---------------------------------------------------------
+                // 第一階段：先把所有 text_area_2d 清乾淨。
+                // 同一個 area 可能包含多個文字項目，例如 Tenchi 的整個命令列，
+                // 因此同一區域只清除一次。
+                // ---------------------------------------------------------
+                var clearedAreas = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (var r in renderItems)
+                {
+                    string areaKey =
+                        $"{r.Area.Left},{r.Area.Top},{r.Area.Width},{r.Area.Height}";
+
+                    if (!clearedAreas.Add(areaKey))
+                        continue;
+
+                    System.Drawing.Color background =
+                        System.Drawing.Color.FromArgb(
+                            255,
+                            Math.Clamp(r.Item.BgR, 0, 255),
+                            Math.Clamp(r.Item.BgG, 0, 255),
+                            Math.Clamp(r.Item.BgB, 0, 255));
+
+                    using var backgroundBrush =
+                        new System.Drawing.SolidBrush(background);
+
+                    graphics.FillRectangle(
+                        backgroundBrush,
+                        r.Area);
+                }
+
+                // ---------------------------------------------------------
+                // 第二階段：全部清除完成後才開始畫翻譯。
+                // ---------------------------------------------------------
+                const int fixedFontSize = 36;
+
+                foreach (var r in renderItems)
+                {
+                    // 以 box_2d 的左上角作為真正的文字定位點。
+                    // 右側與下側則使用 text_area_2d 作為安全邊界。
+                    int drawWidth = Math.Max(
+                        1,
+                        r.Area.Right - r.Box.Left);
+
+                    int drawHeight = Math.Max(
+                        1,
+                        r.Area.Bottom - r.Box.Top);
+
+                    var drawRect = new System.Drawing.Rectangle(
+                        r.Box.Left,
+                        r.Box.Top,
+                        drawWidth,
+                        drawHeight);
+
+                    // 若 box_2d 因 Gemini 誤判而稍微超出 area，
+                    // 仍然把實際繪製矩形限制在 text_area_2d 內。
+                    drawRect.Intersect(r.Area);
+
+                    if (drawRect.Width <= 1 || drawRect.Height <= 1)
+                        continue;
+
+                    var graphicsState = graphics.Save();
+
+                    try
+                    {
+                        graphics.SetClip(
+                            r.Area,
+                            System.Drawing.Drawing2D.CombineMode.Intersect);
+
+                        System.Drawing.Color background =
+                            System.Drawing.Color.FromArgb(
+                                255,
+                                Math.Clamp(r.Item.BgR, 0, 255),
+                                Math.Clamp(r.Item.BgG, 0, 255),
+                                Math.Clamp(r.Item.BgB, 0, 255));
+
+                        DrawWrappedTranslation(
+                            graphics,
+                            r.Item.Chinese,
+                            drawRect,
+                            background,
+                            fixedFontSize,
+                            bitmap.Height);
+                    }
+                    finally
+                    {
+                        graphics.Restore(graphicsState);
+                    }
+                }
+            }
+
+            bitmap.Save(
+                outputPath,
+                System.Drawing.Imaging.ImageFormat.Png);
+
+            return outputPath;
+        }
+
+        private static System.Drawing.Color EstimateTranslationBackgroundColor(
+            System.Drawing.Bitmap bitmap,
+            System.Drawing.Rectangle rect)
+        {
+            // 復古遊戲的文字面板通常使用大面積純色背景。
+            // 直接從安全區域取樣，找出出現次數最多的主色，
+            // 比從文字框外緣取樣可靠，也能避免對話框邊框/陰影被誤當成底色。
+            var buckets = new Dictionary<(int R, int G, int B), int>();
+
+            int step = Math.Max(1, Math.Min(rect.Width, rect.Height) / 160);
+
+            for (int y = rect.Top; y < rect.Bottom; y += step)
+            {
+                for (int x = rect.Left; x < rect.Right; x += step)
+                {
+                    System.Drawing.Color c = bitmap.GetPixel(x, y);
+
+                    // 將顏色量化到 16 級，避免抗鋸齒造成大量近似色把主色拆散。
+                    int r = (c.R / 16) * 16;
+                    int g = (c.G / 16) * 16;
+                    int b = (c.B / 16) * 16;
+                    var key = (r, g, b);
+
+                    buckets.TryGetValue(key, out int count);
+                    buckets[key] = count + 1;
+                }
+            }
+
+            if (buckets.Count == 0)
+                return System.Drawing.Color.FromArgb(255, 20, 20, 20);
+
+            var dominant = buckets
+                .OrderByDescending(p => p.Value)
+                .ThenBy(p => p.Key.R + p.Key.G + p.Key.B)
+                .First()
+                .Key;
+
+            return System.Drawing.Color.FromArgb(
+                255,
+                dominant.R,
+                dominant.G,
+                dominant.B);
+        }
+
+        private static void DrawWrappedTranslation(
+            System.Drawing.Graphics graphics,
+            string text,
+            System.Drawing.Rectangle rect,
+            System.Drawing.Color background,
+            int reportedFontSize,
+            int imageHeight)
+        {
+            if (string.IsNullOrWhiteSpace(text) ||
+                rect.Width <= 2 ||
+                rect.Height <= 2)
+            {
+                return;
+            }
+
+            // v90：固定使用 36px。
+            //
+            // 不使用 Gemini 的 font_size，也不根據整張截圖高度縮放。
+            // 目前這批 NES/Famicom 遊戲的原始字體肉眼大小相近，
+            // 因此先以固定 36px 作為統一基準。
+            const int fontSize = 36;
+
+            const int padding = 3;
+            var textRect = new System.Drawing.RectangleF(
+                rect.X + padding,
+                rect.Y + padding,
+                Math.Max(1, rect.Width - padding * 2),
+                Math.Max(1, rect.Height - padding * 2));
+
+            double luminance =
+                (background.R * 0.299) +
+                (background.G * 0.587) +
+                (background.B * 0.114);
+
+            System.Drawing.Color textColor =
+                luminance >= 150
+                    ? System.Drawing.Color.Black
+                    : System.Drawing.Color.White;
+
+            using var brush =
+                new System.Drawing.SolidBrush(textColor);
+
+            using var font = new System.Drawing.Font(
+                "Microsoft JhengHei UI",
+                fontSize,
+                System.Drawing.FontStyle.Bold,
+                System.Drawing.GraphicsUnit.Pixel);
+
+            // v88：字體大小固定為統一基準，不再依 Gemini font_size fitting。
+            // 這樣同一張圖中 font_size 相同的文字，實際字體大小一定相同。
+            List<string> lines = WrapTranslationText(
+                graphics,
+                text,
+                font,
+                textRect.Width);
+
+            float lineHeightFinal = font.GetHeight(graphics);
+            float totalHeight = lineHeightFinal * lines.Count;
+
+            // v90：翻譯文字一律從文字區域的「上緣」開始繪製。
+            //
+            // v89 的垂直置中會把翻譯放到原始文字下方，尤其當
+            // box_2d 的高度被延伸到下一行時更加明顯。
+            // 我們希望翻譯直接取代原始文字的位置，因此固定以
+            // textRect.Y 作為第一行的起始位置，不再垂直置中。
+            float startY = textRect.Y;
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var lineRect = new System.Drawing.RectangleF(
+                    textRect.X,
+                    startY + i * lineHeightFinal,
+                    textRect.Width,
+                    lineHeightFinal + 1);
+
+                using var format = new System.Drawing.StringFormat
+                {
+                    Alignment = System.Drawing.StringAlignment.Near,
+                    LineAlignment = System.Drawing.StringAlignment.Center,
+                    Trimming = System.Drawing.StringTrimming.None,
+                    FormatFlags = System.Drawing.StringFormatFlags.NoWrap
+                };
+
+                graphics.DrawString(
+                    lines[i],
+                    font,
+                    brush,
+                    lineRect,
+                    format);
+            }
+        }
+
+        private static List<string> WrapTranslationText(
+            System.Drawing.Graphics graphics,
+            string text,
+            System.Drawing.Font font,
+            float maxWidth)
+        {
+            var result = new List<string>();
+
+            if (string.IsNullOrEmpty(text))
+            {
+                result.Add(string.Empty);
+                return result;
+            }
+
+            string normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] paragraphs = normalized.Split('\n');
+
+            foreach (string paragraph in paragraphs)
+            {
+                if (paragraph.Length == 0)
+                {
+                    result.Add(string.Empty);
+                    continue;
+                }
+
+                string current = string.Empty;
+
+                foreach (char ch in paragraph)
+                {
+                    string candidate = current + ch;
+                    float width = graphics.MeasureString(
+                        candidate,
+                        font,
+                        int.MaxValue,
+                        new System.Drawing.StringFormat
+                        {
+                            FormatFlags = System.Drawing.StringFormatFlags.NoWrap
+                        }).Width;
+
+                    if (string.IsNullOrEmpty(current) || width <= maxWidth)
+                    {
+                        current = candidate;
+                    }
+                    else
+                    {
+                        result.Add(current);
+                        current = ch.ToString();
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(current))
+                    result.Add(current);
+            }
+
+            return result.Count > 0 ? result : new List<string> { string.Empty };
+        }
+
+        private static string GetImageMimeType(string imagePath)
+        {
+            string extension =
+                Path.GetExtension(imagePath)?.ToLowerInvariant() ?? string.Empty;
+
+            return extension switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                ".bmp" => "image/bmp",
+                _ => "image/png"
+            };
+        }
+
         private void UpdateTrayCaptureMenuState()
         {
             try
@@ -14194,6 +15263,141 @@ namespace QuickPlayCSharp.UI
             catch
             {
                 // 通知欄可能正在 Dispose，這裡不影響遊戲流程。
+            }
+        }
+
+        private async Task CaptureRunningGameAndTranslateAsync()
+        {
+            if (!IsGameRunning || _captureGameProcess == null)
+                return;
+
+            if (!IsGameTranslationAvailable())
+            {
+                Debug.WriteLine(
+                    "[GameTranslate] Translation is not available because game language and target language are the same or missing.");
+                return;
+            }
+
+            System.Diagnostics.Process? process = _captureGameProcess;
+            List<IntPtr> captureWindows = new List<IntPtr>();
+
+            try
+            {
+                int processId = 0;
+
+                try
+                {
+                    if (!process.HasExited)
+                        processId = process.Id;
+                }
+                catch
+                {
+                }
+
+                // 與既有「擷取遊戲畫面」完全相同的視窗選擇邏輯。
+                if (!string.IsNullOrWhiteSpace(_captureGameWndName) &&
+                    TryFindWindowByTitle(
+                        _captureGameWndName!,
+                        out IntPtr wndHandle,
+                        out int wndPid))
+                {
+                    if (processId != 0 && wndPid == processId)
+                    {
+                        captureWindows =
+                            GetVisibleTopLevelWindowsForProcess(wndPid);
+                    }
+                    else
+                    {
+                        captureWindows.Add(wndHandle);
+                    }
+                }
+
+                if (captureWindows.Count == 0 && processId != 0)
+                {
+                    captureWindows =
+                        GetVisibleTopLevelWindowsForProcess(processId);
+                }
+
+                if (captureWindows.Count == 0)
+                {
+                    IntPtr hwnd = IntPtr.Zero;
+
+                    try
+                    {
+                        if (!process.HasExited)
+                            hwnd = process.MainWindowHandle;
+                    }
+                    catch
+                    {
+                    }
+
+                    if (hwnd != IntPtr.Zero)
+                        captureWindows.Add(hwnd);
+                }
+
+                if (captureWindows.Count == 0)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        MessageBox.Show(
+                            "目前找不到正在執行的遊戲視窗。",
+                            "截圖並翻譯",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    });
+                    return;
+                }
+
+                string? screenshotPath =
+                    CaptureGameWindows(captureWindows);
+
+                if (string.IsNullOrWhiteSpace(screenshotPath))
+                    return;
+
+                Debug.WriteLine(
+                    $"[GameTranslate] Screenshot={screenshotPath}");
+
+                string gameName =
+                    string.IsNullOrWhiteSpace(_captureGameFileName)
+                        ? "Game"
+                        : _captureGameFileName;
+
+                IntPtr previewHandle = captureWindows[0];
+
+                // 保留既有截圖機制；這裡不做任何本機 OCR。
+                // Gemini Vision 完成 OCR + 翻譯後，再把翻譯貼回原圖並開啟翻譯版。
+                string? translatedImagePath =
+                    await RunGeminiGameTranslationAsync(
+                        screenshotPath,
+                        _captureGameLanguage);
+
+                if (!string.IsNullOrWhiteSpace(translatedImagePath) &&
+                    File.Exists(translatedImagePath))
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        LaunchConfiguredImagePreview(
+                            translatedImagePath,
+                            gameName,
+                            "遊戲翻譯",
+                            true,
+                            previewHandle);
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate] Exception: {ex}");
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        $"截圖並翻譯失敗：\n\n{ex.Message}",
+                        "截圖並翻譯",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
             }
         }
 
@@ -15554,7 +16758,7 @@ namespace QuickPlayCSharp.UI
                     try
                     {
                         _captureGameProcess = firstProcess;
-                        UpdateTrayCaptureMenuState();
+                        UpdateTrayGameTranslateMenusState();
 
                         TxtStatus.Text =
                             $"👁️ 前導介面監控中：{firstProcess.ProcessName} " +
@@ -15602,7 +16806,7 @@ namespace QuickPlayCSharp.UI
                                 if (!earlyProcess.HasExited)
                                 {
                                     _captureGameProcess = earlyProcess;
-                                    UpdateTrayCaptureMenuState();
+                                    UpdateTrayGameTranslateMenusState();
 
                                     string processName;
 
@@ -15686,7 +16890,7 @@ namespace QuickPlayCSharp.UI
                             try
                             {
                                 _captureGameProcess = firstProcess;
-                                UpdateTrayCaptureMenuState();
+                                UpdateTrayGameTranslateMenusState();
 
                                 TxtStatus.Text =
                                     $"👁️ 前導介面監控中：{firstProcess.ProcessName} " +
@@ -15744,7 +16948,7 @@ namespace QuickPlayCSharp.UI
                                     if (!finalProcess.HasExited)
                                     {
                                         _captureGameProcess = finalProcess;
-                                        UpdateTrayCaptureMenuState();
+                                        UpdateTrayGameTranslateMenusState();
 
                                         try
                                         {
@@ -15809,7 +17013,7 @@ namespace QuickPlayCSharp.UI
                             if (!windowProcess.HasExited)
                             {
                                 _captureGameProcess = windowProcess;
-                                UpdateTrayCaptureMenuState();
+                                UpdateTrayGameTranslateMenusState();
 
                                 string actualGameName;
 
@@ -15907,7 +17111,7 @@ namespace QuickPlayCSharp.UI
                             if (!finalProcess.HasExited)
                             {
                                 _captureGameProcess = finalProcess;
-                                UpdateTrayCaptureMenuState();
+                                UpdateTrayGameTranslateMenusState();
 
                                 try
                                 {
@@ -16090,7 +17294,7 @@ namespace QuickPlayCSharp.UI
                     int targetPid = targetProcess.Id;
 
                     _captureGameProcess = targetProcess;
-                    UpdateTrayCaptureMenuState();
+                    UpdateTrayGameTranslateMenusState();
 
                     TxtStatus.Text =
                         $"👁️ 監控中：{targetProcessName} (PID {targetPid})";
@@ -18861,12 +20065,16 @@ namespace QuickPlayCSharp.UI
 
                     _notifyIcon = null;
                     _trayCaptureGameMenuItem = null;
+                    _trayTranslateGameMenuItem = null;
+                    _trayTranslateGameMenuSeparator = null;
                 }
             }
             catch
             {
                 _notifyIcon = null;
                 _trayCaptureGameMenuItem = null;
+                _trayTranslateGameMenuItem = null;
+                _trayTranslateGameMenuSeparator = null;
             }
         }
 
@@ -18951,6 +20159,37 @@ namespace QuickPlayCSharp.UI
                 _trayCaptureGameMenuSeparator.Visible = showCaptureMenu;
                 trayMenu.Items.Add(_trayCaptureGameMenuSeparator);
 
+                // ⭐ 遊戲語言與 AI 目標語言不同時，提供「截圖並翻譯」。
+                _trayTranslateGameMenuItem =
+                    new System.Windows.Forms.ToolStripMenuItem("🌐 截圖並翻譯");
+
+                bool showTranslateMenu =
+                    IsGameRunning &&
+                    _captureGameProcess != null &&
+                    IsGameTranslationAvailable();
+
+                _trayTranslateGameMenuItem.Visible = showTranslateMenu;
+                _trayTranslateGameMenuItem.Enabled = showTranslateMenu;
+
+                _trayTranslateGameMenuItem.Click += (s, e) =>
+                {
+                    if (!IsGameRunning ||
+                        _captureGameProcess == null ||
+                        !IsGameTranslationAvailable())
+                    {
+                        return;
+                    }
+
+                    _ = CaptureRunningGameAndTranslateAsync();
+                };
+
+                trayMenu.Items.Add(_trayTranslateGameMenuItem);
+
+                _trayTranslateGameMenuSeparator =
+                    new System.Windows.Forms.ToolStripSeparator();
+                _trayTranslateGameMenuSeparator.Visible = showTranslateMenu;
+                trayMenu.Items.Add(_trayTranslateGameMenuSeparator);
+
                 var exitMenuItem = new System.Windows.Forms.ToolStripMenuItem("關閉程式");
                 exitMenuItem.Click += (s, e) =>
                 {
@@ -18996,6 +20235,20 @@ namespace QuickPlayCSharp.UI
 
                         if (_trayCaptureGameMenuSeparator != null)
                             _trayCaptureGameMenuSeparator.Visible = showMenu;
+                    }
+
+                    if (_trayTranslateGameMenuItem != null)
+                    {
+                        bool showTranslate =
+                            IsGameRunning &&
+                            _captureGameProcess != null &&
+                            IsGameTranslationAvailable();
+
+                        _trayTranslateGameMenuItem.Visible = showTranslate;
+                        _trayTranslateGameMenuItem.Enabled = showTranslate;
+
+                        if (_trayTranslateGameMenuSeparator != null)
+                            _trayTranslateGameMenuSeparator.Visible = showTranslate;
                     }
                 };
 
@@ -19051,7 +20304,7 @@ namespace QuickPlayCSharp.UI
                 //    因此 Hide 防護、強制顯示 UI、擷取遊戲畫面選單
                 //    都不會再把這個遊戲當成 GPC 目前追蹤的遊戲。
                 IsGameRunning = false;
-                UpdateTrayCaptureMenuState();
+                UpdateTrayGameTranslateMenusState();
 
                 this.ShowInTaskbar = true;
 
@@ -20478,12 +21731,17 @@ namespace QuickPlayCSharp.UI
                 source.AddHook(WndProc);
             }
 
-            // ⭐ 全域註冊 Ctrl + Alt + C。
+            // ⭐ 全域註冊 Ctrl + Alt + C / Ctrl + Alt + T。
             // F5 重建 MainWindow 時，若舊視窗尚未完成 Close，
             // 新視窗第一次註冊可能暫時失敗；因此稍後再補註冊一次。
             RegisterGameCaptureHotKey();
+            RegisterGameTranslateHotKey();
             Dispatcher.BeginInvoke(
-                new Action(RegisterGameCaptureHotKey),
+                new Action(() =>
+                {
+                    RegisterGameCaptureHotKey();
+                    RegisterGameTranslateHotKey();
+                }),
                 DispatcherPriority.ApplicationIdle);
         }
 
@@ -20539,6 +21797,27 @@ namespace QuickPlayCSharp.UI
             // F1～F12 不在 WndProc 處理。
             // 快捷鍵統一由 Window.PreviewKeyDown 處理，避免原生訊息層與 WPF
             // 事件層同時觸發，並避免 F5 重建 MainWindow 時產生重複 Reboot。
+
+            // =========================================================
+            // 🌐 Ctrl + Alt + T：全域遊戲截圖並翻譯
+            //
+            // 同樣使用 Windows RegisterHotKey，因此 GPC 主視窗即使
+            // 已經 Hide、遊戲取得焦點，也仍然可以收到快捷鍵。
+            // =========================================================
+            if (msg == WM_HOTKEY &&
+                wParam.ToInt32() == GameTranslateHotKeyId)
+            {
+                handled = true;
+
+                if (IsGameRunning &&
+                    _captureGameProcess != null &&
+                    IsGameTranslationAvailable())
+                {
+                    _ = CaptureRunningGameAndTranslateAsync();
+                }
+
+                return IntPtr.Zero;
+            }
 
             // =========================================================
             // 📷 Ctrl + Alt + C：全域遊戲截圖
