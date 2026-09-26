@@ -366,6 +366,7 @@ namespace QuickPlayCSharp.UI
         public class GameAISettings
         {
             public string TargetLanguage { get; set; } = "English";
+            public string TranslationLanguage { get; set; } = "English";
             public string RenameAction { get; set; } = "KeepName"; // "KeepName" 或 "ChangeToLangName"
             public string SelectedService { get; set; } = "Gemini";
             public string GeminiKey { get; set; } = string.Empty;
@@ -13954,6 +13955,13 @@ namespace QuickPlayCSharp.UI
                 _captureGamePlatformName = rom.Platform ?? string.Empty;
                 _captureGameLanguage = rom.Language ?? string.Empty;
 
+                Debug.WriteLine(
+                    $"[GameTranslate][DEBUG][GameStart] ROM=\"{rom.RomName ?? "<null>"}\", " +
+                    $"Language=\"{_captureGameLanguage}\", " +
+                    $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
+                    $"IsGameRunning={IsGameRunning}, " +
+                    $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}");
+
                 // ⭐ 有 Emulator.GameWindowName 時，優先使用模擬器層級的視窗名稱。
                 //    只有 Emulator.GameWindowName 為空時，才退回讀取遊戲 Comment 的 WndName。
                 //    這樣兩者不會同時生效而互相衝突。
@@ -14259,14 +14267,33 @@ namespace QuickPlayCSharp.UI
                 _captureGameLanguage?.Trim() ?? string.Empty;
 
             string targetLanguage =
-                _cachedGameAISettings?.TargetLanguage?.Trim() ?? string.Empty;
+                _cachedGameAISettings?.TranslationLanguage?.Trim() ?? string.Empty;
 
-            return !string.IsNullOrWhiteSpace(gameLanguage) &&
-                   !string.IsNullOrWhiteSpace(targetLanguage) &&
-                   !string.Equals(
-                       gameLanguage,
-                       targetLanguage,
-                       StringComparison.OrdinalIgnoreCase);
+            bool hasGameLanguage = !string.IsNullOrWhiteSpace(gameLanguage);
+            bool hasTargetLanguage = !string.IsNullOrWhiteSpace(targetLanguage);
+            bool languagesDifferent =
+                hasGameLanguage &&
+                hasTargetLanguage &&
+                !string.Equals(
+                    gameLanguage,
+                    targetLanguage,
+                    StringComparison.OrdinalIgnoreCase);
+
+            bool available =
+                hasGameLanguage &&
+                hasTargetLanguage &&
+                languagesDifferent;
+
+            Debug.WriteLine(
+                $"[GameTranslate][DEBUG][Availability] " +
+                $"GameLanguage=\"{gameLanguage}\", " +
+                $"TranslationTarget=\"{targetLanguage}\", " +
+                $"HasGameLanguage={hasGameLanguage}, " +
+                $"HasTargetLanguage={hasTargetLanguage}, " +
+                $"LanguagesDifferent={languagesDifferent}, " +
+                $"Available={available}");
+
+            return available;
         }
 
         private void UpdateTrayTranslateMenuState()
@@ -14275,10 +14302,21 @@ namespace QuickPlayCSharp.UI
             {
                 if (_trayTranslateGameMenuItem != null)
                 {
+                    bool isGameRunning = IsGameRunning;
+                    bool hasCaptureProcess = _captureGameProcess != null;
+                    bool translationAvailable = IsGameTranslationAvailable();
+
                     bool showMenu =
-                        IsGameRunning &&
-                        _captureGameProcess != null &&
-                        IsGameTranslationAvailable();
+                        isGameRunning &&
+                        hasCaptureProcess &&
+                        translationAvailable;
+
+                    Debug.WriteLine(
+                        $"[GameTranslate][DEBUG][TrayMenu] " +
+                        $"IsGameRunning={isGameRunning}, " +
+                        $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
+                        $"TranslationAvailable={translationAvailable}, " +
+                        $"ShowTranslateMenu={showMenu}");
 
                     _trayTranslateGameMenuItem.Visible = showMenu;
                     _trayTranslateGameMenuItem.Enabled = showMenu;
@@ -14359,23 +14397,44 @@ namespace QuickPlayCSharp.UI
                     : _cachedGameAISettings.GeminiModelName.Trim();
 
             string targetLanguage =
-                string.IsNullOrWhiteSpace(_cachedGameAISettings.TargetLanguage)
-                    ? "繁體中文"
-                    : _cachedGameAISettings.TargetLanguage.Trim();
+                _cachedGameAISettings.TranslationLanguage?.Trim() ?? string.Empty;
+
+            Debug.WriteLine(
+                $"[GameTranslate][DEBUG][GeminiTarget] " +
+                $"GameLanguage=\"{gameLanguage}\", " +
+                $"TranslationLanguage=\"{targetLanguage}\", " +
+                $"SettingsTargetLanguage=\"{_cachedGameAISettings.TargetLanguage?.Trim() ?? "<null>"}\"");
+
+            if (string.IsNullOrWhiteSpace(targetLanguage) ||
+                string.IsNullOrWhiteSpace(gameLanguage))
+            {
+                Debug.WriteLine(
+                    "[GameTranslate][Gemini] 原始語言或翻譯目標語言為空，停止翻譯。");
+                return null;
+            }
 
             string mimeType = GetImageMimeType(imagePath);
             byte[] imageBytes = await File.ReadAllBytesAsync(imagePath);
             string imageBase64 = Convert.ToBase64String(imageBytes);
 
+            Debug.WriteLine(
+                $"[GameTranslate][DEBUG][GeminiPrompt] TargetLanguage=\"{targetLanguage}\"");
+
             string prompt = $$"""
 你現在是復古電子遊戲畫面翻譯器。
 
 這是一張「{gameLanguage}」遊戲的實際截圖。
+目前翻譯目標語言是「{targetLanguage}」。
 請直接分析整張圖片中的所有遊戲文字。不要使用任何本機 OCR，也不要假設文字一定位於固定位置。
 
 【最重要的要求】
 1. 優先追求 OCR 文字的正確性。
-2. 像素字型、低解析度、模糊字元不可只依單一字形判斷；請利用完整句子的日文語法、前後文、角色名稱、遊戲情境來修正 OCR。
+2. 【嚴格遵守目標語言】「Target Language」欄位必須使用「{targetLanguage}」輸出。這不是提示或建議，而是本次任務的硬性要求。
+3. 不得因為遊戲原文是英文、日文或其他語言，就自行把目標語言改成中文或其他語言。
+4. Target Language 必須嚴格使用「{targetLanguage}」，不得自行改成其他語言。
+5. 如果原文與目標語言相同，例如專有名稱、公司名稱、版權文字、縮寫或本來就是目標語言的內容，可以原樣保留。
+6. 「Original Language」與「Target Language」必須分別是原文與真正的目標語言翻譯，不得交換。
+2. 像素字型、低解析度、模糊字元不可只依單一字形判斷；請利用完整句子的語法、前後文、角色名稱、遊戲情境來修正 OCR。不要假設原文一定是日文。
 3. 如果同一句話分成多行，請把它視為「一個完整句子 / 一個完整文字區塊」。
 4. 人名、角色名、選單、系統訊息、對話、狀態訊息都可以保留，不需要刻意排除人名。
 5. 每一段辨識出的完整文字，都要翻譯成「{targetLanguage}」。
@@ -14390,14 +14449,38 @@ namespace QuickPlayCSharp.UI
 14. 如果同一個對話框/選單區域有多個彼此獨立的文字項目（例如選單每一列、列表每一項、人名欄），請務必分開輸出，每個項目各自提供自己的 box_2d；不要因為它們位於同一個面板就合併。
 15. 只有在多行文字本身屬於同一句話、同一段完整敘述，或翻譯時必須視為一個不可分割的文字區塊時，才可以把多行放在同一個 texts 項目中，並讓 box_2d 覆蓋整個原文字區塊。
 16. 程式會先清除每個唯一的 text_area_2d，再依每個項目的 box_2d 左上角個別放置翻譯；不要因為同一 text_area_2d 中有多個文字項目而把它們重新排版、置中或對齊。
+17. 「Original Language」欄位必須放圖片中辨識出的原文；「Target Language」欄位必須放完整翻譯後文字。這兩個欄位的語言由本次要求的「{gameLanguage}」→「{targetLanguage}」決定，不限於日文→中文。
+
+【翻譯語言最終確認｜非常重要】
+本次唯一指定的目標語言是：{targetLanguage}
+
+請把「翻譯」與「OCR」分成兩個獨立步驟：
+A. 先正確辨識圖片中的 Original Language。
+B. 再把每一個 Original Language 真正翻譯成 {targetLanguage}。
+
+除非該文字本身就是無法翻譯的公司名稱、品牌名稱、縮寫、版權符號或純數字，否則：
+- 當 Original Language 與 {targetLanguage} 不同時，Target Language 不得直接複製 Original Language。
+- 不得因為英文標題看起來像專有名詞，就直接原樣保留；應提供 {targetLanguage} 中自然的翻譯、音譯或片假名表示。
+- 不得把英文翻譯成中文，也不得把任何語言翻譯成其他未指定語言。
+
+本次 targetLanguage = {targetLanguage}。
+不要在 Prompt 中假設任何特定目標語言，也不要自行選擇日文、中文、英文或其他語言。
+例如，如果 Original Language 是英文「PRESENTS」，Target Language 是「{targetLanguage}」，就必須把「PRESENTS」真正翻譯成「{targetLanguage}」；不得因為它看起來像標題而自動翻成其他語言。
+如果 Original Language 是英文的完整句子，也必須完整翻譯成「{targetLanguage}」。
+
+【禁止原文複製】
+如果 Original Language 與 Target Language 不同，請逐項檢查 Target Language 是否仍然完全等於 Original Language。
+若相同，除非它是純公司/品牌名稱、縮寫、數字、版權符號或其他確實不應翻譯的專有內容，否則視為錯誤，必須重新翻譯成 {targetLanguage}。
+
+輸出 JSON 前最後再檢查一次：每一個 Target Language 都必須符合 {targetLanguage}，不能只是把 Original Language 原樣複製。
 
 【輸出格式】
 只輸出符合下列結構的 JSON：
 {
   "texts": [
     {
-      "japanese": "原文完整文字",
-      "chinese": "翻譯後完整文字",
+      "Original Language": "原文完整文字",
+      "Target Language": "翻譯後完整文字",
       "box_2d": [ymin, xmin, ymax, xmax],
       "text_area_2d": [ymin, xmin, ymax, xmax],
       "font_size": 24,
@@ -14443,25 +14526,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 var responseSchema = new
                 {
                     type = "OBJECT",
-                    properties = new
+                    properties = new Dictionary<string, object>
                     {
-                        texts = new
+                        ["texts"] = new
                         {
                             type = "ARRAY",
                             items = new
                             {
                                 type = "OBJECT",
-                                properties = new
+                                properties = new Dictionary<string, object>
                                 {
-                                    japanese = new
+                                    ["Original Language"] = new
                                     {
                                         type = "STRING"
                                     },
-                                    chinese = new
+                                    ["Target Language"] = new
                                     {
-                                        type = "STRING"
+                                        type = "STRING",
+                                        description = $"必須是 {targetLanguage} 的真正翻譯；除非原文是不可翻譯的品牌、公司名稱、縮寫或純數字，不得原樣複製 Original Language。"
                                     },
-                                    box_2d = new
+                                    ["box_2d"] = new
                                     {
                                         type = "ARRAY",
                                         items = new
@@ -14469,11 +14553,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                             type = "INTEGER"
                                         }
                                     },
-                                    font_size = new
+                                    ["font_size"] = new
                                     {
                                         type = "INTEGER"
                                     },
-                                    text_area_2d = new
+                                    ["text_area_2d"] = new
                                     {
                                         type = "ARRAY",
                                         items = new
@@ -14481,7 +14565,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                             type = "INTEGER"
                                         }
                                     },
-                                    background_color = new
+                                    ["background_color"] = new
                                     {
                                         type = "ARRAY",
                                         items = new
@@ -14492,8 +14576,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 },
                                 required = new[]
                                 {
-                                    "japanese",
-                                    "chinese",
+                                    "Original Language",
+                                    "Target Language",
                                     "box_2d",
                                     "text_area_2d",
                                     "font_size",
@@ -14616,18 +14700,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 int totalTexts = 0;
                 var detectedTexts =
-                    new List<(string Japanese, string Chinese, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)>();
+                    new List<(string OriginalLanguage, string TargetLanguage, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)>();
 
                 foreach (System.Text.Json.JsonElement item in textsElement.EnumerateArray())
                 {
-                    string japanese =
-                        item.TryGetProperty("japanese", out var jp)
-                            ? (jp.GetString() ?? string.Empty).Trim()
+                    string originalLanguageText =
+                        item.TryGetProperty("Original Language", out var originalElement)
+                            ? (originalElement.GetString() ?? string.Empty).Trim()
                             : string.Empty;
 
-                    string chinese =
-                        item.TryGetProperty("chinese", out var zh)
-                            ? (zh.GetString() ?? string.Empty).Trim()
+                    string targetLanguageText =
+                        item.TryGetProperty("Target Language", out var targetElement)
+                            ? (targetElement.GetString() ?? string.Empty).Trim()
                             : string.Empty;
 
                     int reportedFontSize = 0;
@@ -14682,7 +14766,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         }
                     }
 
-                    if (string.IsNullOrWhiteSpace(japanese))
+                    if (string.IsNullOrWhiteSpace(originalLanguageText) ||
+                        string.IsNullOrWhiteSpace(targetLanguageText))
                         continue;
 
                     int ymin = 0;
@@ -14757,18 +14842,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (drawWidth <= 2 || drawHeight <= 2)
                         continue;
 
-                    if (!string.IsNullOrWhiteSpace(chinese))
+                    if (!string.IsNullOrWhiteSpace(targetLanguageText))
                     {
                         // Gemini 回傳的是原圖實際字高；若模型偶爾沒有可靠估值，
                         // 後面的繪製函式會再用 bounding box 高度作為保底。
                         detectedTexts.Add(
-                            (japanese, chinese, drawX, drawY, drawWidth, drawHeight, areaX, areaY, areaWidth, areaHeight, reportedFontSize, bgR, bgG, bgB));
+                            (originalLanguageText, targetLanguageText, drawX, drawY, drawWidth, drawHeight, areaX, areaY, areaWidth, areaHeight, reportedFontSize, bgR, bgG, bgB));
                     }
 
                     totalTexts++;
 
                     Debug.WriteLine(
-                        $"[GameTranslate][Gemini] Text=\"{japanese}\" => \"{chinese}\" " +
+                        $"[GameTranslate][DEBUG][GeminiResult] " +
+                        $"ExpectedTarget=\"{targetLanguage}\", " +
+                        $"Original=\"{originalLanguageText}\", " +
+                        $"Target=\"{targetLanguageText}\"");
+
+                    Debug.WriteLine(
+                        $"[GameTranslate][Gemini] Text=\"{originalLanguageText}\" => \"{targetLanguageText}\" " +
                         $"X={pixelX:0.##}, Y={pixelY:0.##}, " +
                         $"W={pixelWidth:0.##}, H={pixelHeight:0.##}, FontSize={reportedFontSize}, " +
                         $"AreaX={areaX}, AreaY={areaY}, AreaW={areaWidth}, AreaH={areaHeight}, " +
@@ -14811,7 +14902,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private static string CreateGeminiTranslatedImage(
             string sourceImagePath,
-            List<(string Japanese, string Chinese, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)> detectedTexts)
+            List<(string OriginalLanguage, string TargetLanguage, int X, int Y, int Width, int Height, int AreaX, int AreaY, int AreaWidth, int AreaHeight, int FontSize, int BgR, int BgG, int BgB)> detectedTexts)
         {
             string directory =
                 Path.GetDirectoryName(sourceImagePath)
@@ -14895,13 +14986,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //   - 不再逐一清除 box_2d，因此不會產生一塊一塊的小矩形。
                 //
                 // 第二階段：
-                //   - 所有清除完成後才開始畫中文。
+                //   - 所有清除完成後才開始畫翻譯文字。
                 //   - 每一筆文字仍以自己的 box_2d 左上角作為定位。
-                //   - text_area_2d 只負責限制文字不能畫出去。
+                //   - text_area_2d 只負責限制翻譯文字不能畫出去。
                 //   - 水平左對齊、垂直從 box_2d.Top 開始。
 
                 var renderItems = detectedTexts
-                    .Where(t => !string.IsNullOrWhiteSpace(t.Chinese))
+                    .Where(t => !string.IsNullOrWhiteSpace(t.TargetLanguage))
                     .Select(t =>
                     {
                         var box = new System.Drawing.Rectangle(
@@ -15016,7 +15107,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         DrawWrappedTranslation(
                             graphics,
-                            r.Item.Chinese,
+                            r.Item.TargetLanguage,
                             drawRect,
                             background,
                             fixedFontSize,
@@ -20239,10 +20330,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (_trayTranslateGameMenuItem != null)
                     {
+                        bool isGameRunning = IsGameRunning;
+                        bool hasCaptureProcess = _captureGameProcess != null;
+                        bool translationAvailable = IsGameTranslationAvailable();
+
                         bool showTranslate =
-                            IsGameRunning &&
-                            _captureGameProcess != null &&
-                            IsGameTranslationAvailable();
+                            isGameRunning &&
+                            hasCaptureProcess &&
+                            translationAvailable;
+
+                        Debug.WriteLine(
+                            $"[GameTranslate][DEBUG][TrayOpening] " +
+                            $"IsGameRunning={isGameRunning}, " +
+                            $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
+                            $"TranslationAvailable={translationAvailable}, " +
+                            $"ShowTranslateMenu={showTranslate}");
 
                         _trayTranslateGameMenuItem.Visible = showTranslate;
                         _trayTranslateGameMenuItem.Enabled = showTranslate;
@@ -21809,9 +21911,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 handled = true;
 
+                bool hotkeyAvailable = IsGameTranslationAvailable();
+
+                Debug.WriteLine(
+                    $"[GameTranslate][DEBUG][HotKey] Ctrl+Alt+T received. " +
+                    $"IsGameRunning={IsGameRunning}, " +
+                    $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}, " +
+                    $"TranslationAvailable={hotkeyAvailable}");
+
                 if (IsGameRunning &&
                     _captureGameProcess != null &&
-                    IsGameTranslationAvailable())
+                    hotkeyAvailable)
                 {
                     _ = CaptureRunningGameAndTranslateAsync();
                 }
@@ -25842,6 +25952,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     string json = File.ReadAllText(_aiConfigPath);
                     _cachedGameAISettings = System.Text.Json.JsonSerializer.Deserialize<GameAISettings>(json);
+
+                    Debug.WriteLine(
+                        $"[GameTranslate][DEBUG][AISettings] LoadCachedGameAISettings: " +
+                        $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
+                        $"TranslationLanguage=\"{_cachedGameAISettings?.TranslationLanguage ?? "<null>"}\", " +
+                        $"SelectedService=\"{_cachedGameAISettings?.SelectedService ?? "<null>"}\", " +
+                        $"GeminiModel=\"{_cachedGameAISettings?.GeminiModelName ?? "<null>"}\"");
                 }
                 catch
                 {
