@@ -20242,6 +20242,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // ====================================================================
         protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            // ⭐ 關閉程式前最後一次抓取目前畫面狀態。
+            // 卡片模式的圖片種類是 ComboBox 即時狀態，不能只依賴
+            // 選取遊戲時建立的 _pendingLastSelectedContent；否則使用者
+            // 切換圖片種類後直接關閉程式，可能仍寫入舊的 Flyer / Title 等值。
+            try
+            {
+                CaptureCurrentLastSelectedState();
+                Debug.WriteLine(
+                    $"[GPC-CARD-IMAGE-TYPE][DEBUG][CLOSE] mode={(_isModernCardView ? "Modern" : "Traditional")}, imageType={_lastSelectedImageType}");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GPC-CARD-IMAGE-TYPE][DEBUG][CLOSE] capture failed: {ex.Message}");
+            }
+
             // ================================================================
             // 🔒 編輯模式的變更尚未 Commit
             //
@@ -28591,6 +28606,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!_isModernCardView)
                 return;
+
+            // ⭐ 卡片模式圖片種類必須即時同步到全域狀態與關閉程式用的
+            // _pendingLastSelectedContent。原本這裡只重新載入圖片，
+            // 沒有更新 _lastSelectedImageType，因此直接關閉程式時可能
+            // 把舊的圖片種類（例如 Flyer）寫回 last_selected_rom.txt。
+            string currentImageType = GetCurrentCardImageTypeNameInternal();
+            if (!string.IsNullOrWhiteSpace(currentImageType))
+            {
+                _lastSelectedImageType = currentImageType;
+                CaptureCurrentLastSelectedState();
+                Debug.WriteLine(
+                    $"[GPC-CARD-IMAGE-TYPE][DEBUG][CHANGE] imageType={currentImageType}");
+            }
+
             // 1. 當切換圖片種類時，把目前畫面上所有遊戲的封面路徑清空（或還原為預設圖）
             if (RomCardListBox?.ItemsSource is System.Collections.IEnumerable items)
             {
