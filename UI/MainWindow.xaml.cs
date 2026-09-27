@@ -2642,8 +2642,8 @@ namespace QuickPlayCSharp.UI
             foreach (var group in parentGroups)
             {
                 GameRom parent = group.First();
-                Debug.WriteLine(
-                    $"[GeneralPlatformGroup] Capture GroupId={group.Key}, ParentRomName={parent.RomName}, ParentRomFileName={parent.RomFileName}, ParentPath={parent.RomPath}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GeneralPlatformGroup] Capture GroupId={group.Key}, ParentRomName={parent.RomName}, ParentRomFileName={parent.RomFileName}, ParentPath={parent.RomPath}");
                 var children = oldPlatformRoms
                     .Where(r => r.IsGroupChild &&
                                 string.Equals(r.GroupId, group.Key, StringComparison.OrdinalIgnoreCase))
@@ -2829,8 +2829,8 @@ namespace QuickPlayCSharp.UI
                     .Select(g => g.First())
                     .ToList();
 
-                Debug.WriteLine(
-                    $"[GeneralPlatformGroup] Evaluate GroupId={definition.GroupId}, Anchor={definition.AnchorRomFileName}, AnchorFound={anchorFound}, Members={definition.MemberRomFileNames.Count}, FoundMembers={foundMembers.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GeneralPlatformGroup] Evaluate GroupId={definition.GroupId}, Anchor={definition.AnchorRomFileName}, AnchorFound={anchorFound}, Members={definition.MemberRomFileNames.Count}, FoundMembers={foundMembers.Count}");
 
                 // 規則 1：A 不存在 → 群組解散，所有現存 Child 變普通遊戲。
                 if (!anchorFound)
@@ -3076,8 +3076,8 @@ namespace QuickPlayCSharp.UI
 
                     if (target == null)
                     {
-                        Debug.WriteLine(
-                            $"[GeneralPlatformRescan][Delta] 找不到目標 Platform={currentPlatform}, File={fileName}, Kind={kind}");
+                        // DEBUG MARKED: Debug.WriteLine(
+                            // DEBUG MARKED: $"[GeneralPlatformRescan][Delta] 找不到目標 Platform={currentPlatform}, File={fileName}, Kind={kind}");
                         continue;
                     }
 
@@ -3182,8 +3182,8 @@ namespace QuickPlayCSharp.UI
                 // rom_changes.json。否則必須留下，下一次 Scan / F5 還能繼續救回。
                 _preserveRomChangesAfterFullSave = unmigratedRelevantKeys.Count > 0;
 
-                Debug.WriteLine(
-                    $"[GeneralPlatformRescan][Delta] Platform={currentPlatform}, Migrated={migrated}, PreserveDelta={_preserveRomChangesAfterFullSave}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GeneralPlatformRescan][Delta] Platform={currentPlatform}, Migrated={migrated}, PreserveDelta={_preserveRomChangesAfterFullSave}");
             }
             catch (Exception ex)
             {
@@ -3386,10 +3386,10 @@ namespace QuickPlayCSharp.UI
                             if (!string.IsNullOrWhiteSpace(orphan.RomPath))
                                 migratedOrphanPaths.Add(orphan.RomPath);
 
-                            Debug.WriteLine(
-                                $"[GeneralPlatformRescan] Migrated orphan cache: " +
-                                $"File={key}, HasPlatformDatabase={databaseLookup.ContainsKey(key)}, " +
-                                $"OldPlatform='{orphan.Platform}', NewPlatform='{currentPlatform}'");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[GeneralPlatformRescan] Migrated orphan cache: " +
+                                // DEBUG MARKED: $"File={key}, HasPlatformDatabase={databaseLookup.ContainsKey(key)}, " +
+                                // DEBUG MARKED: $"OldPlatform='{orphan.Platform}', NewPlatform='{currentPlatform}'");
                         }
                     }
 
@@ -3483,12 +3483,12 @@ namespace QuickPlayCSharp.UI
                         !string.IsNullOrWhiteSpace(r.RomPath) &&
                         migratedOrphanPaths.Contains(r.RomPath));
 
-                    Debug.WriteLine(
-                        $"[GeneralPlatformRescan] Removed migrated orphan cache records: {migratedOrphanPaths.Count}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GeneralPlatformRescan] Removed migrated orphan cache records: {migratedOrphanPaths.Count}");
                 }
 
-                Debug.WriteLine(
-                    $"[GeneralPlatformRescan] Platform={currentPlatform}, Scan={platformRoms.Count}, Old={oldPlatformRoms.Count}, OldGroups={oldGroups.Count}, Recovery={recovery.Groups.Count}, MigratedOrphans={migratedOrphanPaths.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GeneralPlatformRescan] Platform={currentPlatform}, Scan={platformRoms.Count}, Old={oldPlatformRoms.Count}, OldGroups={oldGroups.Count}, Recovery={recovery.Groups.Count}, MigratedOrphans={migratedOrphanPaths.Count}");
 
                 return true;
             }
@@ -3614,9 +3614,9 @@ namespace QuickPlayCSharp.UI
                         Games = sourceGames.Select(ToPlatformBasicGameRecord).ToList()
                     };
 
-                    Debug.WriteLine(
-                        $"[PlatformBasicDB][Build] Platform={platform.PlatformName}, SourceGames={sourceGames.Count}, " +
-                        $"FirstKeys={string.Join(" | ", sourceGames.Take(10).Select(r => $"{r.RomName} => {r.RomFileName}"))}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[PlatformBasicDB][Build] Platform={platform.PlatformName}, SourceGames={sourceGames.Count}, " +
+                        // DEBUG MARKED: $"FirstKeys={string.Join(" | ", sourceGames.Take(10).Select(r => $"{r.RomName} => {r.RomFileName}"))}");
 
                     string path = GetPlatformBasicDatabasePath(platform.PlatformName);
                     string tempPath = path + ".tmp";
@@ -3667,9 +3667,9 @@ namespace QuickPlayCSharp.UI
 
                     SavePlatformGroupRecoveryDatabase(groupRecovery);
 
-                    Debug.WriteLine(
-                        $"[PlatformBasicDB] Platform={platform.PlatformName}, Games={database.Games.Count}, Groups={groupRecovery.Groups.Count}, " +
-                        $"GroupIds={string.Join(" | ", groupRecovery.Groups.Select(g => $"{g.GroupId}:{g.AnchorRomFileName}[{string.Join(",", g.MemberRomFileNames)}]"))}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[PlatformBasicDB] Platform={platform.PlatformName}, Games={database.Games.Count}, Groups={groupRecovery.Groups.Count}, " +
+                        // DEBUG MARKED: $"GroupIds={string.Join(" | ", groupRecovery.Groups.Select(g => $"{g.GroupId}:{g.AnchorRomFileName}[{string.Join(",", g.MemberRomFileNames)}]"))}");
 
                     platformCount++;
                     gameCount += database.Games.Count;
@@ -3892,8 +3892,8 @@ namespace QuickPlayCSharp.UI
             // ================================================================
             if (hadRomChanges || romFileNameChanged)
             {
-                Debug.WriteLine(
-                    "[rom_cache] Startup merge complete; schedule background full save.");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: "[rom_cache] Startup merge complete; schedule background full save.");
 
                 _ = SaveRomCacheToDiskAsync(fullSave: true)
                     .ContinueWith(
@@ -3901,13 +3901,13 @@ namespace QuickPlayCSharp.UI
                         {
                             if (t.IsFaulted)
                             {
-                                Debug.WriteLine(
-                                    $"[rom_cache] Background startup save failed: {t.Exception}");
+                                // DEBUG MARKED: Debug.WriteLine(
+                                    // DEBUG MARKED: $"[rom_cache] Background startup save failed: {t.Exception}");
                             }
                             else
                             {
-                                Debug.WriteLine(
-                                    $"[rom_cache] Background startup save completed: {t.Result}");
+                                // DEBUG MARKED: Debug.WriteLine(
+                                    // DEBUG MARKED: $"[rom_cache] Background startup save completed: {t.Result}");
                             }
                         },
                         TaskScheduler.Default);
@@ -5196,8 +5196,8 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 _isRebuildingPlatformTreeView = false;
 
-                //Debug.WriteLine(
-                //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
+                // DEBUG MARKED: //Debug.WriteLine(
+                // DEBUG MARKED: //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
             }
         }
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
@@ -5784,8 +5784,8 @@ namespace QuickPlayCSharp.UI
                 checkedCount++;
             }
 
-            Debug.WriteLine(
-                $"[V86][FileExists] 進入{(isFavorite ? "我的最愛" : "經典系列")}，檢查 {checkedCount} 筆 ROM。");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[V86][FileExists] 進入{(isFavorite ? "我的最愛" : "經典系列")}，檢查 {checkedCount} 筆 ROM。");
         }
 
         private void RefreshCurrentListCore(bool preserveSelection)
@@ -8100,7 +8100,7 @@ namespace QuickPlayCSharp.UI
             int removedCount = _allScannedRoms.RemoveAll(r => !validPlatforms.Contains(r.Platform));
             if (removedCount > 0)
             {
-                System.Diagnostics.Debug.WriteLine($"發現並移除了 {removedCount} 個殘留的孤兒 ROM。");
+                // DEBUG MARKED: System.Diagnostics.Debug.WriteLine($"發現並移除了 {removedCount} 個殘留的孤兒 ROM。");
             }
             // ---------------------------------------------------
 
@@ -10735,8 +10735,8 @@ namespace QuickPlayCSharp.UI
             // ================================================================
             if (_isEditingMode && !fullSave)
             {
-                Debug.WriteLine(
-                    "[rom_changes] EditSession: deferred until 資料鎖定.");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: "[rom_changes] EditSession: deferred until 資料鎖定.");
                 return true;
             }
 
@@ -10888,10 +10888,10 @@ namespace QuickPlayCSharp.UI
 
                         if (physicalRomStillExists)
                         {
-                            Debug.WriteLine(
-                                $"[rom_changes] Group identity transition detected; " +
-                                $"NOT Delete. OldKey={key}, NewKey={newKeyForSameRom}, " +
-                                $"OldKind={oldKind}, Identity={oldPhysicalIdentity}");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[rom_changes] Group identity transition detected; " +
+                                // DEBUG MARKED: $"NOT Delete. OldKey={key}, NewKey={newKeyForSameRom}, " +
+                                // DEBUG MARKED: $"OldKind={oldKind}, Identity={oldPhysicalIdentity}");
 
                             // ------------------------------------------------
                             // ⭐ 關鍵：
@@ -11064,8 +11064,8 @@ namespace QuickPlayCSharp.UI
                 if (saveGeneration !=
                     Volatile.Read(ref _cacheSaveGeneration))
                 {
-                    Debug.WriteLine(
-                        $"[rom_cache] Save generation {saveGeneration} superseded; commit skipped.");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[rom_cache] Save generation {saveGeneration} superseded; commit skipped.");
                     return false;
                 }
 
@@ -11099,8 +11099,8 @@ namespace QuickPlayCSharp.UI
                 // 就把原有使用者資料永久清空」。
                 if (_preserveRomChangesAfterFullSave)
                 {
-                    Debug.WriteLine(
-                        "[rom_cache] Preserve rom_changes.json because some Scan Delta was not migrated.");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: "[rom_cache] Preserve rom_changes.json because some Scan Delta was not migrated.");
                 }
                 else
                 {
@@ -11109,8 +11109,8 @@ namespace QuickPlayCSharp.UI
 
                 RebuildRomChangeBaseline();
 
-                Debug.WriteLine(
-                    $"[rom_cache] Full save committed safely. Generation={saveGeneration}, Roms={romSnapshot.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[rom_cache] Full save committed safely. Generation={saveGeneration}, Roms={romSnapshot.Count}");
 
                 return true;
             }
@@ -11924,9 +11924,9 @@ namespace QuickPlayCSharp.UI
                 // 注意：這行位於 _isEditingMode = false 之後；「放棄修改」流程不會執行。
                 bool editSessionHasPathChange = HasEditSessionPathChanges();
 
-                Debug.WriteLine(
-                    $"[EditSession][Commit] PathChange={editSessionHasPathChange}, " +
-                    $"PhysicalRenameCount={_editPhysicalFileRenames.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[EditSession][Commit] PathChange={editSessionHasPathChange}, " +
+                    // DEBUG MARKED: $"PhysicalRenameCount={_editPhysicalFileRenames.Count}");
 
                 if (editSessionHasPathChange)
                 {
@@ -13964,12 +13964,12 @@ namespace QuickPlayCSharp.UI
                 _captureGamePlatformName = rom.Platform ?? string.Empty;
                 _captureGameLanguage = rom.Language ?? string.Empty;
 
-                Debug.WriteLine(
-                    $"[GameTranslate][DEBUG][GameStart] ROM=\"{rom.RomName ?? "<null>"}\", " +
-                    $"Language=\"{_captureGameLanguage}\", " +
-                    $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
-                    $"IsGameRunning={IsGameRunning}, " +
-                    $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate][DEBUG][GameStart] ROM=\"{rom.RomName ?? "<null>"}\", " +
+                    // DEBUG MARKED: $"Language=\"{_captureGameLanguage}\", " +
+                    // DEBUG MARKED: $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
+                    // DEBUG MARKED: $"IsGameRunning={IsGameRunning}, " +
+                    // DEBUG MARKED: $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}");
 
                 // ⭐ 有 Emulator.GameWindowName 時，優先使用模擬器層級的視窗名稱。
                 //    只有 Emulator.GameWindowName 為空時，才退回讀取遊戲 Comment 的 WndName。
@@ -14163,13 +14163,13 @@ namespace QuickPlayCSharp.UI
                 if (registered)
                 {
                     _gameCaptureHotKeyRegistered = true;
-                    Debug.WriteLine("[GameCapture] Ctrl+Alt+C registered.");
+                    // DEBUG MARKED: Debug.WriteLine("[GameCapture] Ctrl+Alt+C registered.");
                 }
                 else
                 {
                     int error = Marshal.GetLastWin32Error();
-                    Debug.WriteLine(
-                        $"[GameCapture] RegisterHotKey failed. Win32Error={error}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameCapture] RegisterHotKey failed. Win32Error={error}");
                 }
             }
             catch (Exception ex)
@@ -14228,13 +14228,13 @@ namespace QuickPlayCSharp.UI
                 if (registered)
                 {
                     _gameTranslateHotKeyRegistered = true;
-                    Debug.WriteLine("[GameTranslate] Ctrl+Alt+T registered.");
+                    // DEBUG MARKED: Debug.WriteLine("[GameTranslate] Ctrl+Alt+T registered.");
                 }
                 else
                 {
                     int error = Marshal.GetLastWin32Error();
-                    Debug.WriteLine(
-                        $"[GameTranslate] RegisterHotKey failed. Win32Error={error}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate] RegisterHotKey failed. Win32Error={error}");
                 }
             }
             catch (Exception ex)
@@ -14316,14 +14316,14 @@ namespace QuickPlayCSharp.UI
                 hasTargetLanguage &&
                 languagesDifferent;
 
-            Debug.WriteLine(
-                $"[GameTranslate][DEBUG][Availability] " +
-                $"GameLanguage=\"{gameLanguage}\", " +
-                $"TranslationTarget=\"{targetLanguage}\", " +
-                $"HasGameLanguage={hasGameLanguage}, " +
-                $"HasTargetLanguage={hasTargetLanguage}, " +
-                $"LanguagesDifferent={languagesDifferent}, " +
-                $"Available={available}");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[GameTranslate][DEBUG][Availability] " +
+                // DEBUG MARKED: $"GameLanguage=\"{gameLanguage}\", " +
+                // DEBUG MARKED: $"TranslationTarget=\"{targetLanguage}\", " +
+                // DEBUG MARKED: $"HasGameLanguage={hasGameLanguage}, " +
+                // DEBUG MARKED: $"HasTargetLanguage={hasTargetLanguage}, " +
+                // DEBUG MARKED: $"LanguagesDifferent={languagesDifferent}, " +
+                // DEBUG MARKED: $"Available={available}");
 
             return available;
         }
@@ -14343,12 +14343,12 @@ namespace QuickPlayCSharp.UI
                         hasCaptureProcess &&
                         translationAvailable;
 
-                    Debug.WriteLine(
-                        $"[GameTranslate][DEBUG][TrayMenu] " +
-                        $"IsGameRunning={isGameRunning}, " +
-                        $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
-                        $"TranslationAvailable={translationAvailable}, " +
-                        $"ShowTranslateMenu={showMenu}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate][DEBUG][TrayMenu] " +
+                        // DEBUG MARKED: $"IsGameRunning={isGameRunning}, " +
+                        // DEBUG MARKED: $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
+                        // DEBUG MARKED: $"TranslationAvailable={translationAvailable}, " +
+                        // DEBUG MARKED: $"ShowTranslateMenu={showMenu}");
 
                     _trayTranslateGameMenuItem.Visible = showMenu;
                     _trayTranslateGameMenuItem.Enabled = showMenu;
@@ -14381,7 +14381,7 @@ namespace QuickPlayCSharp.UI
 
             if (_cachedGameAISettings == null)
             {
-                Debug.WriteLine("[GameTranslate][Gemini] AI 設定不存在。");
+                // DEBUG MARKED: Debug.WriteLine("[GameTranslate][Gemini] AI 設定不存在。");
                 return null;
             }
 
@@ -14431,17 +14431,17 @@ namespace QuickPlayCSharp.UI
             string targetLanguage =
                 _cachedGameAISettings.TranslationLanguage?.Trim() ?? string.Empty;
 
-            Debug.WriteLine(
-                $"[GameTranslate][DEBUG][GeminiTarget] " +
-                $"GameLanguage=\"{gameLanguage}\", " +
-                $"TranslationLanguage=\"{targetLanguage}\", " +
-                $"SettingsTargetLanguage=\"{_cachedGameAISettings.TargetLanguage?.Trim() ?? "<null>"}\"");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[GameTranslate][DEBUG][GeminiTarget] " +
+                // DEBUG MARKED: $"GameLanguage=\"{gameLanguage}\", " +
+                // DEBUG MARKED: $"TranslationLanguage=\"{targetLanguage}\", " +
+                // DEBUG MARKED: $"SettingsTargetLanguage=\"{_cachedGameAISettings.TargetLanguage?.Trim() ?? "<null>"}\"");
 
             if (string.IsNullOrWhiteSpace(targetLanguage) ||
                 string.IsNullOrWhiteSpace(gameLanguage))
             {
-                Debug.WriteLine(
-                    "[GameTranslate][Gemini] 原始語言或翻譯目標語言為空，停止翻譯。");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: "[GameTranslate][Gemini] 原始語言或翻譯目標語言為空，停止翻譯。");
                 return null;
             }
 
@@ -14449,8 +14449,8 @@ namespace QuickPlayCSharp.UI
             byte[] imageBytes = await File.ReadAllBytesAsync(imagePath);
             string imageBase64 = Convert.ToBase64String(imageBytes);
 
-            Debug.WriteLine(
-                $"[GameTranslate][DEBUG][GeminiPrompt] TargetLanguage=\"{targetLanguage}\"");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[GameTranslate][DEBUG][GeminiPrompt] TargetLanguage=\"{targetLanguage}\"");
 
             string prompt = $$"""
 你現在是復古電子遊戲畫面翻譯器。
@@ -14669,8 +14669,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    Debug.WriteLine(
-                        $"[GameTranslate][Gemini] HTTP {(int)response.StatusCode}: {responseText}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate][Gemini] HTTP {(int)response.StatusCode}: {responseText}");
 
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -14685,8 +14685,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return null;
                 }
 
-                Debug.WriteLine(
-                    $"[GameTranslate][Gemini] RawResponse={responseText}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate][Gemini] RawResponse={responseText}");
 
                 using var document =
                     System.Text.Json.JsonDocument.Parse(responseText);
@@ -14725,8 +14725,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     textsElement.ValueKind !=
                         System.Text.Json.JsonValueKind.Array)
                 {
-                    Debug.WriteLine(
-                        "[GameTranslate][Gemini] 回傳沒有 texts 陣列。");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: "[GameTranslate][Gemini] 回傳沒有 texts 陣列。");
                     return null;
                 }
 
@@ -14884,22 +14884,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     totalTexts++;
 
-                    Debug.WriteLine(
-                        $"[GameTranslate][DEBUG][GeminiResult] " +
-                        $"ExpectedTarget=\"{targetLanguage}\", " +
-                        $"Original=\"{originalLanguageText}\", " +
-                        $"Target=\"{targetLanguageText}\"");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate][DEBUG][GeminiResult] " +
+                        // DEBUG MARKED: $"ExpectedTarget=\"{targetLanguage}\", " +
+                        // DEBUG MARKED: $"Original=\"{originalLanguageText}\", " +
+                        // DEBUG MARKED: $"Target=\"{targetLanguageText}\"");
 
-                    Debug.WriteLine(
-                        $"[GameTranslate][Gemini] Text=\"{originalLanguageText}\" => \"{targetLanguageText}\" " +
-                        $"X={pixelX:0.##}, Y={pixelY:0.##}, " +
-                        $"W={pixelWidth:0.##}, H={pixelHeight:0.##}, FontSize={reportedFontSize}, " +
-                        $"AreaX={areaX}, AreaY={areaY}, AreaW={areaWidth}, AreaH={areaHeight}, " +
-                        $"Bg={bgR},{bgG},{bgB}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate][Gemini] Text=\"{originalLanguageText}\" => \"{targetLanguageText}\" " +
+                        // DEBUG MARKED: $"X={pixelX:0.##}, Y={pixelY:0.##}, " +
+                        // DEBUG MARKED: $"W={pixelWidth:0.##}, H={pixelHeight:0.##}, FontSize={reportedFontSize}, " +
+                        // DEBUG MARKED: $"AreaX={areaX}, AreaY={areaY}, AreaW={areaWidth}, AreaH={areaHeight}, " +
+                        // DEBUG MARKED: $"Bg={bgR},{bgG},{bgB}");
                 }
 
-                Debug.WriteLine(
-                    $"[GameTranslate][Gemini] TotalTexts={totalTexts}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate][Gemini] TotalTexts={totalTexts}");
 
                 if (totalTexts == 0)
                     return null;
@@ -14910,8 +14910,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         detectedTexts,
                         GetCurrentGameTranslationFontSize());
 
-                Debug.WriteLine(
-                    $"[GameTranslate][Gemini] TranslatedImage={translatedImagePath}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate][Gemini] TranslatedImage={translatedImagePath}");
 
                 return translatedImagePath;
             }
@@ -15405,13 +15405,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     format);
             }
 
-            Debug.WriteLine(
-                $"[GameTranslate][DEBUG][FontFit] " +
-                $"Preferred={preferredFontSize}, " +
-                $"Used={selectedFontSize}, " +
-                $"Box={rect.Width}x{rect.Height}, " +
-                $"Lines={selectedLines.Count}, " +
-                $"Text=\"{text}\"");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[GameTranslate][DEBUG][FontFit] " +
+                // DEBUG MARKED: $"Preferred={preferredFontSize}, " +
+                // DEBUG MARKED: $"Used={selectedFontSize}, " +
+                // DEBUG MARKED: $"Box={rect.Width}x{rect.Height}, " +
+                // DEBUG MARKED: $"Lines={selectedLines.Count}, " +
+                // DEBUG MARKED: $"Text=\"{text}\"");
         }
 
         private static List<string> WrapTranslationText(
@@ -15666,8 +15666,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!IsGameTranslationAvailable())
             {
-                Debug.WriteLine(
-                    "[GameTranslate] Translation is not available because game language and target language are the same or missing.");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: "[GameTranslate] Translation is not available because game language and target language are the same or missing.");
                 return;
             }
 
@@ -15756,8 +15756,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 截圖完成後才顯示狀態視窗，避免狀態視窗被遊戲截圖一起擷取。
                 ShowGameTranslationStatusWindow();
 
-                Debug.WriteLine(
-                    $"[GameTranslate] Screenshot={screenshotPath}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate] Screenshot={screenshotPath}");
 
                 string gameName =
                     string.IsNullOrWhiteSpace(_captureGameFileName)
@@ -17695,8 +17695,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (targetProcess == null)
                 {
-                    System.Diagnostics.Debug.WriteLine(
-                        "[GAME TRACKER] SHORTCUT 找不到新的 Process");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine(
+                        // DEBUG MARKED: "[GAME TRACKER] SHORTCUT 找不到新的 Process");
 
                     TxtStatus.Text =
                         "⚠️ 無法偵測捷徑啟動的遊戲進程。";
@@ -18810,10 +18810,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // Group Parent 本身就是 Anchor A 的容器，不重複加入 Member。
                 if (memberKeys.Count == 0 || string.IsNullOrWhiteSpace(anchorKey))
                 {
-                    Debug.WriteLine(
-                        $"[PlatformGroupRecovery] 手動建立群組失敗：" +
-                        $"Platform={groupParent.Platform}, GroupId={groupParent.GroupId}, " +
-                        $"Anchor={anchorKey}, Members={memberKeys.Count}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[PlatformGroupRecovery] 手動建立群組失敗：" +
+                        // DEBUG MARKED: $"Platform={groupParent.Platform}, GroupId={groupParent.GroupId}, " +
+                        // DEBUG MARKED: $"Anchor={anchorKey}, Members={memberKeys.Count}");
                     return;
                 }
 
@@ -18843,10 +18843,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 SavePlatformGroupRecoveryDatabase(database);
 
-                Debug.WriteLine(
-                    $"[PlatformGroupRecovery] 手動建立群組已保存：" +
-                    $"Platform={database.PlatformName}, GroupId={groupParent.GroupId}, " +
-                    $"Anchor={anchorKey}, Members={memberKeys.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[PlatformGroupRecovery] 手動建立群組已保存：" +
+                    // DEBUG MARKED: $"Platform={database.PlatformName}, GroupId={groupParent.GroupId}, " +
+                    // DEBUG MARKED: $"Anchor={anchorKey}, Members={memberKeys.Count}");
             }
             catch (Exception ex)
             {
@@ -19573,8 +19573,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         rom => rom.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
                 }
 
-                Debug.WriteLine(
-                    $"[ClearList] RAM clear complete. Tag={currentTag}, RemainingRoms={_allScannedRoms.Count}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[ClearList] RAM clear complete. Tag={currentTag}, RemainingRoms={_allScannedRoms.Count}");
 
                 // ============================================================
                 // 2. 立即更新畫面，不等待 rom_cache.json
@@ -19623,8 +19623,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 TxtStatus.Text =
                     $"🗑️ {platformDisplayName} 已從記憶體清空，正在背景寫入 rom_cache.json…";
 
-                Debug.WriteLine(
-                    $"[ClearList] UI clear complete. Start full cache save. Tag={currentTag}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[ClearList] UI clear complete. Start full cache save. Tag={currentTag}");
 
                 // ============================================================
                 // 3. UI 已先完成，再完整寫入 rom_cache.json
@@ -19787,8 +19787,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ================================================================
             if (_isEditingMode)
             {
-                Debug.WriteLine(
-                    "[EditSession] Application closing before 資料鎖定; discard uncommitted edits.");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: "[EditSession] Application closing before 資料鎖定; discard uncommitted edits.");
             }
             else if (_isDataDirty)
             {
@@ -20670,12 +20670,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             hasCaptureProcess &&
                             translationAvailable;
 
-                        Debug.WriteLine(
-                            $"[GameTranslate][DEBUG][TrayOpening] " +
-                            $"IsGameRunning={isGameRunning}, " +
-                            $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
-                            $"TranslationAvailable={translationAvailable}, " +
-                            $"ShowTranslateMenu={showTranslate}");
+                        // DEBUG MARKED: Debug.WriteLine(
+                            // DEBUG MARKED: $"[GameTranslate][DEBUG][TrayOpening] " +
+                            // DEBUG MARKED: $"IsGameRunning={isGameRunning}, " +
+                            // DEBUG MARKED: $"CaptureProcess={(hasCaptureProcess ? "SET" : "NULL")}, " +
+                            // DEBUG MARKED: $"TranslationAvailable={translationAvailable}, " +
+                            // DEBUG MARKED: $"ShowTranslateMenu={showTranslate}");
 
                         _trayTranslateGameMenuItem.Visible = showTranslate;
                         _trayTranslateGameMenuItem.Enabled = showTranslate;
@@ -22211,8 +22211,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     hitTest == HTMAXBUTTON ||
                     hitTest == HTCLOSE)
                 {
-                    Debug.WriteLine(
-                        $"[SearchHistory] 標題列按鈕按下，先收合 Popup。HitTest={hitTest}");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[SearchHistory] 標題列按鈕按下，先收合 Popup。HitTest={hitTest}");
 
                     try
                     {
@@ -22244,11 +22244,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 bool hotkeyAvailable = IsGameTranslationAvailable();
 
-                Debug.WriteLine(
-                    $"[GameTranslate][DEBUG][HotKey] Ctrl+Alt+T received. " +
-                    $"IsGameRunning={IsGameRunning}, " +
-                    $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}, " +
-                    $"TranslationAvailable={hotkeyAvailable}");
+                // DEBUG MARKED: Debug.WriteLine(
+                    // DEBUG MARKED: $"[GameTranslate][DEBUG][HotKey] Ctrl+Alt+T received. " +
+                    // DEBUG MARKED: $"IsGameRunning={IsGameRunning}, " +
+                    // DEBUG MARKED: $"CaptureProcess={(_captureGameProcess != null ? "SET" : "NULL")}, " +
+                    // DEBUG MARKED: $"TranslationAvailable={hotkeyAvailable}");
 
                 if (IsGameRunning &&
                     _captureGameProcess != null)
@@ -22328,8 +22328,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 checkedCount++;
             }
 
-            Debug.WriteLine(
-                $"[V86][FileExists] 啟動/F5 全面檢查完成，共 {checkedCount} 筆 ROM。" );
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[V86][FileExists] 啟動/F5 全面檢查完成，共 {checkedCount} 筆 ROM。" );
         }
 
         private void RefreshRomFileExistenceForSelectedPlatform(string tagStr)
@@ -22417,8 +22417,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 checkedCount++;
             }
 
-            Debug.WriteLine(
-                $"[V86][FileExists] 進入平台 {currentPlatform}，檢查 {checkedCount} 筆 ROM。" );
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[V86][FileExists] 進入平台 {currentPlatform}，檢查 {checkedCount} 筆 ROM。" );
         }
 
         private int GetFileCountForScope(List<GameRom> scopeRoms)
@@ -23508,8 +23508,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         try
                         {
-                            Debug.WriteLine(
-                                $"[History XML] 開始建立快取：{xmlPath}");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[History XML] 開始建立快取：{xmlPath}");
 
                             var settings =
                                 new System.Xml.XmlReaderSettings
@@ -23641,14 +23641,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                             }
 
-                            Debug.WriteLine(
-                                $"[History XML] Entry = {entryCount}");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[History XML] Entry = {entryCount}");
 
-                            Debug.WriteLine(
-                                $"[History XML] Systems = {systemCount}");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[History XML] Systems = {systemCount}");
 
-                            Debug.WriteLine(
-                                $"[History XML] Software = {softwareCount}");
+                            // DEBUG MARKED: Debug.WriteLine(
+                                // DEBUG MARKED: $"[History XML] Software = {softwareCount}");
                         }
                         catch (Exception ex)
                         {
@@ -25903,8 +25903,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            Debug.WriteLine(
-                $"[NameExchange][Commit] Applied={exchangedCount}, ShouldExchange={shouldExchange}, TargetLanguage={targetNameLang}");
+            // DEBUG MARKED: Debug.WriteLine(
+                // DEBUG MARKED: $"[NameExchange][Commit] Applied={exchangedCount}, ShouldExchange={shouldExchange}, TargetLanguage={targetNameLang}");
         }
         // =========================================================
         // ⭐ AI 名稱同步：一定要以「同一物件 / 群組角色」辨識 ROM。
@@ -26283,12 +26283,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     string json = File.ReadAllText(_aiConfigPath);
                     _cachedGameAISettings = System.Text.Json.JsonSerializer.Deserialize<GameAISettings>(json);
 
-                    Debug.WriteLine(
-                        $"[GameTranslate][DEBUG][AISettings] LoadCachedGameAISettings: " +
-                        $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
-                        $"TranslationLanguage=\"{_cachedGameAISettings?.TranslationLanguage ?? "<null>"}\", " +
-                        $"SelectedService=\"{_cachedGameAISettings?.SelectedService ?? "<null>"}\", " +
-                        $"GeminiModel=\"{_cachedGameAISettings?.GeminiModelName ?? "<null>"}\"");
+                    // DEBUG MARKED: Debug.WriteLine(
+                        // DEBUG MARKED: $"[GameTranslate][DEBUG][AISettings] LoadCachedGameAISettings: " +
+                        // DEBUG MARKED: $"TargetLanguage=\"{_cachedGameAISettings?.TargetLanguage ?? "<null>"}\", " +
+                        // DEBUG MARKED: $"TranslationLanguage=\"{_cachedGameAISettings?.TranslationLanguage ?? "<null>"}\", " +
+                        // DEBUG MARKED: $"SelectedService=\"{_cachedGameAISettings?.SelectedService ?? "<null>"}\", " +
+                        // DEBUG MARKED: $"GeminiModel=\"{_cachedGameAISettings?.GeminiModelName ?? "<null>"}\"");
                 }
                 catch
                 {
@@ -26429,7 +26429,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
-                    System.Diagnostics.Debug.WriteLine($"❌ Groq 拒絕連線 [{response.StatusCode}]: {errorContent}");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine($"❌ Groq 拒絕連線 [{response.StatusCode}]: {errorContent}");
                     MessageBox.Show($"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}", "Groq 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                     return string.Empty;
                 }
@@ -26494,7 +26494,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
-                    System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 拒絕連線 [{response.StatusCode}]: {errorContent}");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 拒絕連線 [{response.StatusCode}]: {errorContent}");
                     MessageBox.Show($"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}", "OpenRouter 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                     return string.Empty;
                 }
@@ -26597,7 +26597,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (args.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
                 {
                     _batchSearchCancellationTokenSource?.Cancel();
-                    System.Diagnostics.Debug.WriteLine("[批次搜尋] 使用者按下 Ctrl+C，發出中訊號...");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine("[批次搜尋] 使用者按下 Ctrl+C，發出中訊號...");
                 }
             };
             this.KeyDown += cancelHandler;
@@ -27238,7 +27238,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (args.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
                 {
                     _platformBatchSearchCancellationTokenSource?.Cancel();
-                    System.Diagnostics.Debug.WriteLine("[平台批次搜尋] 使用者按下 Ctrl+C，中斷訊號已發出...");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine("[平台批次搜尋] 使用者按下 Ctrl+C，中斷訊號已發出...");
                 }
             };
             this.KeyDown += cancelHandler;
@@ -30084,7 +30084,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 只要真正執行啟動流程時仍處於編輯模式，就絕對不允許啟動遊戲。
             if (_isEditingMode)
             {
-                Debug.WriteLine("[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
+                // DEBUG MARKED: Debug.WriteLine("[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
                 return;
             }
 
@@ -30107,7 +30107,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 通過，但在 Dispatcher 排隊期間使用者剛好進入編輯模式。
                     if (_isEditingMode)
                     {
-                        Debug.WriteLine("[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
+                        // DEBUG MARKED: Debug.WriteLine("[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
                         return;
                     }
 
@@ -32555,8 +32555,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     autoCommittedCompany = textBox.Text ?? string.Empty;
 
-                    System.Diagnostics.Debug.WriteLine(
-                        $"[BatchEditCompany][AutoCommit] Closing TextBox.Text = '{autoCommittedCompany}'");
+                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine(
+                        // DEBUG MARKED: $"[BatchEditCompany][AutoCommit] Closing TextBox.Text = '{autoCommittedCompany}'");
                 }
             };
 
