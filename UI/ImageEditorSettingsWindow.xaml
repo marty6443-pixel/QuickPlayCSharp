@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔相關程式設定"
         Width="650"
-        Height="450"
+        Height="570"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,8 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -191,14 +193,53 @@
 
 
 
-        <!-- 遊戲截圖儲存格式 -->
+        <!-- AI 網路圖片搜尋模式 -->
         <TextBlock Grid.Row="6"
+                   Grid.Column="0"
+                   Text="AI 圖片搜尋模式："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"
+                   Visibility="Collapsed"
+                   />
+
+        <ComboBox x:Name="CbAIImageSearchMode"
+                  Grid.Row="6"
+                  Grid.Column="1"
+                  Grid.ColumnSpan="2"
+                  Height="28"
+                  VerticalContentAlignment="Center"
+                  Margin="0,0,0,10"
+                  ToolTip="付費模式使用 Gemini 3.1 Flash Image + Google Image Search；免費模式使用 Gemini 3.1 Flash-Lite 產生搜尋詞，再由 DuckDuckGo Images 搜尋實際圖片。"
+                  Visibility="Collapsed"/>
+
+        <!-- AI 網路圖片搜尋模型 -->
+        <TextBlock Grid.Row="7"
+                   Grid.Column="0"
+                   Text="AI 圖片搜尋模型："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"
+                   Visibility="Collapsed"
+                   />
+
+        <ComboBox x:Name="CbAIImageSearchModel"
+                  Grid.Row="7"
+                  Grid.Column="1"
+                  Grid.ColumnSpan="2"
+                  Height="28"
+                  IsEditable="True"
+                  VerticalContentAlignment="Center"
+                  Margin="0,0,0,10"
+                  ToolTip="可直接輸入新的 Gemini 模型名稱，儲存後會自動加入下拉清單。"
+                  Visibility="Collapsed"/>
+
+        <!-- 遊戲截圖儲存格式 -->
+        <TextBlock Grid.Row="8"
                    Grid.Column="0"
                    Text="遊戲截圖儲存格式："
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
-        <StackPanel Grid.Row="6"
+        <StackPanel Grid.Row="8"
                     Grid.Column="1"
                     Grid.ColumnSpan="2"
                     Orientation="Horizontal"
@@ -220,7 +261,7 @@
 
         <!-- 按鈕 -->
         <!-- 截圖後詢問是否直接置換圖庫 -->
-        <StackPanel Grid.Row="7"
+        <StackPanel Grid.Row="9"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
@@ -236,7 +277,7 @@
         </StackPanel>
 
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="8"
+        <StackPanel Grid.Row="10"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

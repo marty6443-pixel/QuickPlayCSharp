@@ -1,7 +1,10 @@
 using Microsoft.Win32;
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace QuickPlayCSharp.UI
 {
@@ -17,6 +20,9 @@ namespace QuickPlayCSharp.UI
         public bool BrowserOpenFolder { get; private set; } = false;
         public string ScreenshotFormat { get; private set; } = "png";
         public bool AskReplaceImageLibraryAfterScreenshot { get; private set; } = false;
+        public string AIImageSearchMode { get; private set; } = "GeminiImageSearch";
+        public string AIImageSearchModel { get; private set; } = "gemini-3.1-flash-image";
+        public List<string> AIImageSearchModels { get; private set; } = new List<string>();
 
 
         public ImageEditorSettingsWindow(
@@ -28,7 +34,10 @@ namespace QuickPlayCSharp.UI
             string browserArguments = "",
             bool browserOpenFolder = false,
             string screenshotFormat = "png",
-            bool askReplaceImageLibraryAfterScreenshot = false)
+            bool askReplaceImageLibraryAfterScreenshot = false,
+            string aiImageSearchMode = "GeminiImageSearch",
+            string aiImageSearchModel = "gemini-3.1-flash-image",
+            List<string>? aiImageSearchModels = null)
         {
             InitializeComponent();
 
@@ -57,9 +66,69 @@ namespace QuickPlayCSharp.UI
             ChkAskReplaceImageLibraryAfterScreenshot.IsChecked =
                 askReplaceImageLibraryAfterScreenshot;
 
+            CbAIImageSearchMode.Items.Clear();
+            CbAIImageSearchMode.Items.Add("Gemini Image Search（付費 API）");
+            CbAIImageSearchMode.Items.Add("免費測試（Gemini 3.1 Flash-Lite + DuckDuckGo Images）");
+            CbAIImageSearchMode.SelectedIndex =
+                string.Equals(aiImageSearchMode, "FreeLiteDuckDuckGo", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+
+            AIImageSearchModels = aiImageSearchModels ?? new List<string>();
+            LoadAIImageSearchModelCombo(aiImageSearchModel);
+
             UpdateCustomBrowserVisibility();
         }
 
+
+        // ============================================================
+        // AI 圖片搜尋模型：可編輯下拉選單
+        // 與「遊戲名稱與 AI 設定」中的模型設定方式一致。
+        // ============================================================
+        private void LoadAIImageSearchModelCombo(string? currentModel)
+        {
+            CbAIImageSearchModel.Items.Clear();
+
+            foreach (string model in AIImageSearchModels)
+            {
+                string value = model?.Trim() ?? string.Empty;
+                if (!string.IsNullOrEmpty(value) &&
+                    !CbAIImageSearchModel.Items.Cast<object>().Any(x =>
+                        string.Equals(x?.ToString(), value, StringComparison.OrdinalIgnoreCase)))
+                {
+                    CbAIImageSearchModel.Items.Add(value);
+                }
+            }
+
+            string selectedModel = string.IsNullOrWhiteSpace(currentModel)
+                ? "gemini-3.1-flash-image"
+                : currentModel.Trim();
+
+            if (!CbAIImageSearchModel.Items.Cast<object>().Any(x =>
+                    string.Equals(x?.ToString(), selectedModel, StringComparison.OrdinalIgnoreCase)))
+            {
+                CbAIImageSearchModel.Items.Add(selectedModel);
+            }
+
+            CbAIImageSearchModel.SelectedItem = CbAIImageSearchModel.Items.Cast<object>()
+                .FirstOrDefault(x => string.Equals(
+                    x?.ToString(),
+                    selectedModel,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (CbAIImageSearchModel.SelectedItem == null)
+                CbAIImageSearchModel.Text = selectedModel;
+        }
+
+        private static void AddAIImageSearchModelToList(List<string> models, string? modelName)
+        {
+            string model = modelName?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(model)) return;
+
+            if (!models.Any(x => string.Equals(
+                    x, model, StringComparison.OrdinalIgnoreCase)))
+            {
+                models.Add(model);
+            }
+        }
 
         // ============================================================
         // 檔案瀏覽器模式切換
@@ -271,6 +340,22 @@ namespace QuickPlayCSharp.UI
             bool askReplaceImageLibraryAfterScreenshot =
                 ChkAskReplaceImageLibraryAfterScreenshot.IsChecked == true;
 
+            string aiImageSearchMode =
+                CbAIImageSearchMode.SelectedIndex == 1
+                    ? "FreeLiteDuckDuckGo"
+                    : "GeminiImageSearch";
+
+            string aiImageSearchModel =
+                CbAIImageSearchModel.Text?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(aiImageSearchModel))
+            {
+                aiImageSearchModel = "gemini-3.1-flash-image";
+            }
+
+            AIImageSearchModels ??= new List<string>();
+            AddAIImageSearchModelToList(AIImageSearchModels, aiImageSearchModel);
+
 
             // ========================================================
             // 自訂檔案瀏覽器必須指定程式
@@ -347,6 +432,8 @@ namespace QuickPlayCSharp.UI
             ScreenshotFormat = screenshotFormat;
             AskReplaceImageLibraryAfterScreenshot =
                 askReplaceImageLibraryAfterScreenshot;
+            AIImageSearchMode = aiImageSearchMode;
+            AIImageSearchModel = aiImageSearchModel;
 
             DialogResult = true;
         }

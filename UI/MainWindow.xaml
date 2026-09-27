@@ -717,6 +717,10 @@
                       Header="📁 開啟圖片資料夾"
                                       Click="CardMenuOpenImageFolder_Click"/>
 
+                            <MenuItem Name="CardMenuAISearchImage"
+                      Header="🌐 線上搜尋圖片"
+                                      Click="CardMenuAISearchImage_Click"/>
+
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     

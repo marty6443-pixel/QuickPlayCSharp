@@ -11,6 +11,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression; // 記得在檔案上方引入此命名空間
 using System.Linq; // 補上 LINQ 支援MainWindow
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices; // 必須在檔案最上方引用
@@ -19,6 +20,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.Xml;
 using System.Security.Policy;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading; // 💥 必須引用 Threading 以發動 SemaphoreSlim
 using System.Threading.Tasks;
 using System.Windows;
@@ -1280,6 +1283,18 @@ namespace QuickPlayCSharp.UI
 
             // 截圖完成後，是否詢問使用者直接置換 Title / ScreenShot 圖庫
             public bool AskReplaceImageLibraryAfterScreenshot { get; set; } = false;
+
+            // AI 網路圖片搜尋模式：GeminiImageSearch / FreeLiteDuckDuckGo
+            public string AIImageSearchMode { get; set; } = "GeminiImageSearch";
+
+            // AI 網路圖片搜尋使用的 Gemini 模型；可由「圖檔相關程式設定」修改
+            public string AIImageSearchModel { get; set; } = "gemini-3.1-flash-image";
+
+            // AI 網路圖片搜尋模型下拉清單；可編輯，儲存後自動累積
+            public List<string> AIImageSearchModels { get; set; } = new List<string>
+            {
+                "gemini-3.1-flash-image"
+            };
         }
 
         private readonly string _imageEditorConfigPath =
@@ -23456,10 +23471,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             openImageFolderItem.Click += TraditionalImageMenuOpenFolder_Click;
 
+                            // ⭐ 線上圖片搜尋：所有獨立資料夾圖庫的圖片都提供；
+                            //    若該圖片種類設定在 ZIP 中，則依需求隱藏。
+                            var aiSearchImageItem = new MenuItem
+                            {
+                                Header = "🌐 線上搜尋圖片",
+                                Visibility = IsImageTypeStoredInZip(selectedGame!, imgType)
+                                    ? Visibility.Collapsed
+                                    : Visibility.Visible
+                            };
+
+                            aiSearchImageItem.Click += TraditionalImageMenuAISearch_Click;
 
                             imageContextMenu.Items.Add(previewImageItem);
                             imageContextMenu.Items.Add(editImageItem);
                             imageContextMenu.Items.Add(openImageFolderItem);
+                            imageContextMenu.Items.Add(aiSearchImageItem);
 
                             imgBox.ContextMenu = imageContextMenu;
 
@@ -30461,6 +30488,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 itemRemoveFromSeries.Visibility =
                     hasSeries ? Visibility.Visible : Visibility.Collapsed;
             }
+
+            // =========================================================
+            // 🌐 線上圖片搜尋
+            // 卡片模式的圖片種類由 CmbCardImageType 決定。
+            // 若該圖片種類的圖庫設定在 ZIP 中，依需求隱藏此功能。
+            // =========================================================
+            var itemAISearchImage = menu.Items
+                .OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuAISearchImage");
+
+            if (itemAISearchImage != null)
+            {
+                string selectedImageType = GetCurrentCardImageTypeNameInternal();
+                itemAISearchImage.Visibility =
+                    string.IsNullOrWhiteSpace(selectedImageType) ||
+                    IsImageTypeStoredInZip(selectedRom, selectedImageType)
+                        ? Visibility.Collapsed
+                        : Visibility.Visible;
+            }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
         {
@@ -30542,7 +30588,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 只要真正執行啟動流程時仍處於編輯模式，就絕對不允許啟動遊戲。
             if (_isEditingMode)
             {
-                // DEBUG MARKED: Debug.WriteLine("[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
+                // DEBUG MARKED: Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + "[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
                 return;
             }
 
@@ -30565,7 +30611,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 通過，但在 Dispatcher 排隊期間使用者剛好進入編輯模式。
                     if (_isEditingMode)
                     {
-                        // DEBUG MARKED: Debug.WriteLine("[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
+                        // DEBUG MARKED: Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + "[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
                         return;
                     }
 
@@ -31205,6 +31251,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _imageEditorConfig =
                         System.Text.Json.JsonSerializer.Deserialize<ImageEditorConfig>(json)
                         ?? new ImageEditorConfig();
+
+                    if (string.IsNullOrWhiteSpace(_imageEditorConfig.AIImageSearchMode))
+                        _imageEditorConfig.AIImageSearchMode = "GeminiImageSearch";
+                    _imageEditorConfig.AIImageSearchModels ??= new List<string>();
+                    if (string.IsNullOrWhiteSpace(_imageEditorConfig.AIImageSearchModel))
+                        _imageEditorConfig.AIImageSearchModel = "gemini-3.1-flash-image";
+                    if (!_imageEditorConfig.AIImageSearchModels.Any(x =>
+                            string.Equals(x, _imageEditorConfig.AIImageSearchModel,
+                                StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _imageEditorConfig.AIImageSearchModels.Add(
+                            _imageEditorConfig.AIImageSearchModel);
+                    }
                 }
                 else
                 {
@@ -31214,6 +31273,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch
             {
                 _imageEditorConfig = new ImageEditorConfig();
+            }
+
+            if (string.IsNullOrWhiteSpace(_imageEditorConfig.AIImageSearchMode))
+                _imageEditorConfig.AIImageSearchMode = "GeminiImageSearch";
+            _imageEditorConfig.AIImageSearchModels ??= new List<string>();
+            if (string.IsNullOrWhiteSpace(_imageEditorConfig.AIImageSearchModel))
+                _imageEditorConfig.AIImageSearchModel = "gemini-3.1-flash-image";
+            if (!_imageEditorConfig.AIImageSearchModels.Any(x =>
+                    string.Equals(x, _imageEditorConfig.AIImageSearchModel,
+                        StringComparison.OrdinalIgnoreCase)))
+            {
+                _imageEditorConfig.AIImageSearchModels.Add(
+                    _imageEditorConfig.AIImageSearchModel);
             }
         }
 
@@ -31328,7 +31400,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.BrowserArguments,
                 _imageEditorConfig.BrowserOpenFolder,
                 _imageEditorConfig.ScreenshotFormat,
-                _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot);
+                _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot,
+                _imageEditorConfig.AIImageSearchMode,
+                _imageEditorConfig.AIImageSearchModel,
+                _imageEditorConfig.AIImageSearchModels);
 
             win.Owner = this;
 
@@ -31366,6 +31441,27 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot =
                     win.AskReplaceImageLibraryAfterScreenshot;
 
+                _imageEditorConfig.AIImageSearchMode =
+                    string.Equals(win.AIImageSearchMode, "FreeLiteDuckDuckGo", StringComparison.OrdinalIgnoreCase)
+                        ? "FreeLiteDuckDuckGo"
+                        : "GeminiImageSearch";
+
+                _imageEditorConfig.AIImageSearchModel =
+                    string.IsNullOrWhiteSpace(win.AIImageSearchModel)
+                        ? "gemini-3.1-flash-image"
+                        : win.AIImageSearchModel.Trim();
+
+                _imageEditorConfig.AIImageSearchModels =
+                    win.AIImageSearchModels ?? new List<string>();
+
+                if (!_imageEditorConfig.AIImageSearchModels.Any(x =>
+                        string.Equals(x, _imageEditorConfig.AIImageSearchModel,
+                            StringComparison.OrdinalIgnoreCase)))
+                {
+                    _imageEditorConfig.AIImageSearchModels.Add(
+                        _imageEditorConfig.AIImageSearchModel);
+                }
+
                 SaveImageEditorConfig(
                     _imageEditorConfig);
 
@@ -31373,6 +31469,1825 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     "✅ 圖檔相關程式設定已成功儲存！";
             }
         }
+        // ====================================================================
+        // 🌐 線上圖片搜尋
+        //
+        // 流程：
+        // 1. 以遊戲名稱 / 檔案名稱 / 譯名 / 公司 / 年份 / 語言 / 圖片種類
+        //    組成 Gemini Google Image Search Prompt。
+        // 2. Gemini 使用 Google Image Search 找到圖片，回傳 imageUri。
+        // 3. 下載至系統 Temp\GamePowerCenter_AIImageSearch。
+        // 4. 使用既有圖檔預覽程式開啟。
+        // 5. 詢問是否使用。
+        //    Yes：原圖（若有）備份到 Temp，AI 圖片改成遊戲檔名後放入圖庫。
+        //    No：AI 圖片只改成「遊戲檔名 + 圖片種類名」留在 Temp。
+        //
+        // 注意：圖片種類若設定在 ZIP，選單在建立 / 開啟時即隱藏。
+        // ====================================================================
+
+        private static readonly string[] AISearchImageExtensions =
+        {
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"
+        };
+
+        private sealed class AISearchedImageResult
+        {
+            public string ImagePath { get; set; } = string.Empty;
+            public string SourceUri { get; set; } = string.Empty;
+            public string ImageUri { get; set; } = string.Empty;
+            public string Title { get; set; } = string.Empty;
+            public string Domain { get; set; } = string.Empty;
+        }
+
+        private async Task<AISearchedImageResult?> TryDownloadAIImageCandidateAsync(
+            HttpClient client,
+            string imageUrl,
+            string pageUrl,
+            string title,
+            string sourceName,
+            string gameFileName,
+            string imageType,
+            string tempDir)
+        {
+            if (client == null || string.IsNullOrWhiteSpace(imageUrl) ||
+                string.IsNullOrWhiteSpace(tempDir))
+                return null;
+
+            try
+            {
+                if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out Uri? imageUri) ||
+                    (imageUri.Scheme != Uri.UriSchemeHttp && imageUri.Scheme != Uri.UriSchemeHttps))
+                {
+                    return null;
+                }
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, imageUri);
+                request.Headers.TryAddWithoutValidation(
+                    "Accept",
+                    "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+                request.Headers.TryAddWithoutValidation(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+
+                if (Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? referrer))
+                    request.Headers.Referrer = referrer;
+
+                using HttpResponseMessage response = await client.SendAsync(
+                    request,
+                    HttpCompletionOption.ResponseHeadersRead);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+                    //    $"[OnlineImageSearch][Download] HTTP {(int)response.StatusCode}: {imageUrl}");
+                    return null;
+                }
+
+                byte[] bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes.Length == 0 || bytes.Length > 30 * 1024 * 1024)
+                    return null;
+
+                string extension = Path.GetExtension(imageUri.AbsolutePath);
+                if (string.IsNullOrWhiteSpace(extension) ||
+                    !AISearchImageExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+                {
+                    string? contentType = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant();
+                    extension = contentType switch
+                    {
+                        "image/png" => ".png",
+                        "image/jpeg" => ".jpg",
+                        "image/webp" => ".webp",
+                        "image/bmp" => ".bmp",
+                        "image/gif" => ".gif",
+                        _ => ".jpg"
+                    };
+                }
+
+                // 防止下載到 HTML 錯誤頁卻被當成圖片保存。
+                string? mediaType = response.Content.Headers.ContentType?.MediaType;
+                if (!string.IsNullOrWhiteSpace(mediaType) &&
+                    !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    // LaunchBox 有時沒有正確回傳 Content-Type；只有在明確不是 image/* 時才拒絕。
+                    return null;
+                }
+
+                Directory.CreateDirectory(tempDir);
+
+                string safeBase = SanitizeScreenshotFileName(
+                    string.IsNullOrWhiteSpace(gameFileName) ? "OnlineImage" : gameFileName);
+                string safeType = SanitizeScreenshotFileName(
+                    string.IsNullOrWhiteSpace(imageType) ? "Image" : imageType);
+                string fileName =
+                    $"{safeBase}_{safeType}_Online_{Guid.NewGuid():N}{extension}";
+                string outputPath = Path.Combine(tempDir, fileName);
+
+                await File.WriteAllBytesAsync(outputPath, bytes);
+
+                return new AISearchedImageResult
+                {
+                    ImagePath = outputPath,
+                    SourceUri = pageUrl ?? string.Empty,
+                    ImageUri = imageUrl,
+                    Title = title ?? string.Empty,
+                    Domain = imageUri.Host
+                };
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+                    $"[OnlineImageSearch][Download] {imageUrl}: {ex.Message}");
+                return null;
+            }
+        }
+
+        // 舊版測試程式曾使用這個名稱；保留相容 wrapper，避免不同測試版
+        // MainWindow.xaml.cs 合併後出現 CS0103。
+        private Task<AISearchedImageResult?> TryDownloadAllImageCandidateAsync(
+            HttpClient client,
+            string imageUrl,
+            string pageUrl,
+            string title,
+            string sourceName,
+            string gameFileName,
+            string imageType,
+            string tempDir)
+        {
+            return TryDownloadAIImageCandidateAsync(
+                client, imageUrl, pageUrl, title, sourceName,
+                gameFileName, imageType, tempDir);
+        }
+
+        private string GetCurrentCardImageTypeNameInternal()
+        {
+            if (CmbCardImageType?.SelectedItem is ComboBoxItem selectedComboItem)
+            {
+                string contentStr = selectedComboItem.Content?.ToString() ?? string.Empty;
+
+                if (contentStr.Contains("("))
+                {
+                    int startIdx = contentStr.IndexOf('(') + 1;
+                    int endIdx = contentStr.IndexOf(')');
+                    if (endIdx > startIdx)
+                        return contentStr.Substring(startIdx, endIdx - startIdx).Trim();
+                }
+
+                return contentStr.Trim();
+            }
+
+            return _lastSelectedImageType?.Trim() ?? "Title";
+        }
+
+        private bool IsImageTypeStoredInZip(GameRom rom, string imageType)
+        {
+            if (rom == null || string.IsNullOrWhiteSpace(imageType))
+                return false;
+
+            try
+            {
+                string platformName = rom.Platform ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(platformName))
+                    return false;
+
+                PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+                if (config == null && platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                {
+                    config = LoadSinglePlatformConfig(
+                        platformName.Substring(0, platformName.Length - 3));
+                }
+
+                if (config?.TypeDetails == null)
+                    return false;
+
+                var pair = config.TypeDetails.FirstOrDefault(t =>
+                    string.Equals(t.Key?.Trim(), imageType.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(
+                        t.Value?.GetType().GetProperty("TypeName")?.GetValue(t.Value)?.ToString()?.Trim(),
+                        imageType.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+
+                object? detail = pair.Value;
+                if (detail == null)
+                    return false;
+
+                string zipPath = detail.GetType().GetProperty("ZipPath")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(zipPath) &&
+                    (zipPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || File.Exists(zipPath)))
+                {
+                    return true;
+                }
+
+                // 舊設定有時只把 ZIP 寫在 FolderPath / Path。
+                string folderPath = detail.GetType().GetProperty("FolderPath")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+                string path = detail.GetType().GetProperty("Path")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+
+                return folderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                       path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private bool TryGetAIImageDestinationFolder(
+            GameRom rom,
+            string imageType,
+            out string folderPath,
+            out string errorMessage)
+        {
+            folderPath = string.Empty;
+            errorMessage = string.Empty;
+
+            if (rom == null || string.IsNullOrWhiteSpace(imageType))
+            {
+                errorMessage = "找不到目前遊戲或圖片種類。";
+                return false;
+            }
+
+            if (IsImageTypeStoredInZip(rom, imageType))
+            {
+                errorMessage =
+                    $"圖片種類【{imageType}】目前設定在 ZIP 壓縮檔中。\n\n" +
+                    "此功能不支援直接寫入 ZIP，因此已禁止 AI 圖片搜尋。";
+                return false;
+            }
+
+            string platformName = rom.Platform ?? string.Empty;
+            PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+            if (config == null && platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                config = LoadSinglePlatformConfig(platformName.Substring(0, platformName.Length - 3));
+            }
+
+            if (config?.TypeDetails == null)
+            {
+                errorMessage = $"找不到平台【{platformName}】的圖片設定。";
+                return false;
+            }
+
+            var pair = config.TypeDetails.FirstOrDefault(t =>
+                string.Equals(t.Key?.Trim(), imageType.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(
+                    t.Value?.GetType().GetProperty("TypeName")?.GetValue(t.Value)?.ToString()?.Trim(),
+                    imageType.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
+
+            object? detail = pair.Value;
+            if (detail == null)
+            {
+                errorMessage = $"平台【{platformName}】沒有設定圖片種類【{imageType}】。";
+                return false;
+            }
+
+            folderPath = detail.GetType().GetProperty("FolderPath")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(folderPath))
+                folderPath = detail.GetType().GetProperty("Path")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                errorMessage = $"圖片種類【{imageType}】沒有設定圖片資料夾。";
+                return false;
+            }
+
+            if (folderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                errorMessage = $"圖片種類【{imageType}】目前是 ZIP 圖庫，無法直接寫入。";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string GetAISearchImageTypeDescription(string imageType)
+        {
+            if (string.IsNullOrWhiteSpace(imageType))
+                return "遊戲圖片";
+
+            if (imageType.Equals("Title", StringComparison.OrdinalIgnoreCase))
+                return "遊戲標題";
+            if (imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase))
+                return "遊戲進行";
+            if (imageType.Equals("Front", StringComparison.OrdinalIgnoreCase))
+                return "遊戲包裝封面";
+            if (imageType.Equals("Back", StringComparison.OrdinalIgnoreCase))
+                return "遊戲包裝封底";
+            if (imageType.Equals("Box", StringComparison.OrdinalIgnoreCase))
+                return "遊戲包裝盒立體";
+            if (imageType.Equals("Media", StringComparison.OrdinalIgnoreCase))
+                return "遊戲卡帶或光碟";
+            if (imageType.Equals("Flyer", StringComparison.OrdinalIgnoreCase))
+                return "遊戲宣傳";
+
+            return imageType.Trim();
+        }
+
+        private static string GetAIFileBaseName(GameRom rom)
+        {
+            // 圖庫目前以 RomFileName 作為實際圖片檔名，因此 AI 搜尋置換也沿用
+            // 同一命名規則；Arcade 沿用 MameName。
+            string platform = rom.Platform ?? string.Empty;
+            if ((platform.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                 platform.Contains("Arcade", StringComparison.OrdinalIgnoreCase)) &&
+                !string.IsNullOrWhiteSpace(rom.MameName))
+            {
+                return SanitizeScreenshotFileName(rom.MameName.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(rom.RomFileName))
+                return SanitizeScreenshotFileName(rom.RomFileName.Trim());
+
+            if (!string.IsNullOrWhiteSpace(rom.RomPath))
+                return SanitizeScreenshotFileName(Path.GetFileNameWithoutExtension(rom.RomPath));
+
+            return SanitizeScreenshotFileName(rom.RomName);
+        }
+
+        private static string GetOnlineImageSearchTempDirectory(GameRom rom)
+        {
+            // 線上搜尋圖片的暫存資料夾固定放在 GamePowerCenter (GPC)
+            // 程式目錄下，而不是遊戲目錄，也不是 Windows %TEMP%。
+            // 例如：C:\GamePowerCenter\Temp\
+            if (rom == null)
+                throw new ArgumentNullException(nameof(rom));
+
+            string gpcDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            if (string.IsNullOrWhiteSpace(gpcDirectory))
+                throw new DirectoryNotFoundException(
+                    "找不到 GamePowerCenter (GPC) 程式目錄，無法建立線上圖片暫存資料夾。");
+
+            string dir = Path.Combine(gpcDirectory, "Temp");
+            Directory.CreateDirectory(dir);
+
+            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+            //    $"[GPC-ONLINE-IMAGE-SEARCH][DEBUG][TEMP] TempDirectory={dir}");
+
+            return dir;
+        }
+
+        private static string GetImageExtensionFromContentType(string? contentType)
+        {
+            string type = contentType?.Split(';')[0].Trim().ToLowerInvariant() ?? string.Empty;
+            return type switch
+            {
+                "image/png" => ".png",
+                "image/jpeg" => ".jpg",
+                "image/jpg" => ".jpg",
+                "image/webp" => ".webp",
+                "image/bmp" => ".bmp",
+                "image/gif" => ".gif",
+                _ => string.Empty
+            };
+        }
+
+        private static string GetImageExtensionFromUri(string uri)
+        {
+            try
+            {
+                string ext = Path.GetExtension(new Uri(uri).AbsolutePath);
+                if (AISearchImageExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                    return ext.ToLowerInvariant();
+            }
+            catch { }
+
+            return string.Empty;
+        }
+
+        private static bool IsValidDownloadedImage(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 16)
+                return false;
+
+            try
+            {
+                using var ms = new MemoryStream(bytes);
+                using var img = System.Drawing.Image.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: true);
+                return img.Width > 0 && img.Height > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static List<string> BuildStrictAIImageSearchQueries(
+            string gameFileName,
+            string gameName,
+            string alternativeName,
+            string company,
+            string year,
+            string language,
+            string platform,
+            string mameName,
+            string imageType)
+        {
+            string typeTerms = imageType.Equals("Front", StringComparison.OrdinalIgnoreCase)
+                ? "front cover box art"
+                : imageType.Equals("Back", StringComparison.OrdinalIgnoreCase)
+                    ? "back cover"
+                    : imageType.Equals("Box", StringComparison.OrdinalIgnoreCase)
+                        ? "box art 3D box"
+                        : imageType.Equals("Media", StringComparison.OrdinalIgnoreCase)
+                            ? "cartridge disc media"
+                            : imageType.Equals("Flyer", StringComparison.OrdinalIgnoreCase)
+                                ? "flyer advertisement"
+                                : imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                                  imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase)
+                                    ? "gameplay screenshot"
+                                    : "title screen logo";
+
+            var result = new List<string>();
+            string primary = !string.IsNullOrWhiteSpace(gameName) ? gameName : gameFileName;
+            string secondary = !string.IsNullOrWhiteSpace(alternativeName) ? alternativeName : string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(primary))
+            {
+                string q = $"\"{primary}\"";
+                if (!string.IsNullOrWhiteSpace(company)) q += $" \"{company}\"";
+                if (!string.IsNullOrWhiteSpace(platform)) q += $" \"{platform}\"";
+                if (!string.IsNullOrWhiteSpace(year)) q += $" {year}";
+                q += $" {typeTerms}";
+                if (!string.IsNullOrWhiteSpace(language)) q += $" {language}";
+                result.Add(q.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(secondary))
+            {
+                string q = $"\"{secondary}\"";
+                if (!string.IsNullOrWhiteSpace(primary)) q += $" \"{primary}\"";
+                if (!string.IsNullOrWhiteSpace(platform)) q += $" \"{platform}\"";
+                if (!string.IsNullOrWhiteSpace(year)) q += $" {year}";
+                q += $" {typeTerms}";
+                result.Add(q.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(mameName) &&
+                !mameName.Equals(primary, StringComparison.OrdinalIgnoreCase))
+            {
+                string q = $"\"{mameName}\"";
+                if (!string.IsNullOrWhiteSpace(company)) q += $" \"{company}\"";
+                if (!string.IsNullOrWhiteSpace(platform)) q += $" \"{platform}\"";
+                if (!string.IsNullOrWhiteSpace(year)) q += $" {year}";
+                q += $" {typeTerms}";
+                result.Add(q.Trim());
+            }
+
+            return result;
+        }
+
+        private static int ScoreAIImageCandidate(
+            AISearchedImageResult result,
+            string gameFileName,
+            string gameName,
+            string alternativeName,
+            string company,
+            string year,
+            string platform,
+            string imageType)
+        {
+            string metadata = string.Join(" ", new[]
+            {
+                result.Title,
+                result.SourceUri,
+                result.ImageUri,
+                result.Domain
+            }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+
+            int score = 0;
+
+            string[] gameTokens = new[] { gameName, alternativeName, gameFileName }
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .SelectMany(x => System.Text.RegularExpressions.Regex.Split(x.ToLowerInvariant(), @"[^a-z0-9\u0080-\uffff]+"))
+                .Where(x => x.Length >= 3)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            // 遊戲名稱是最重要的條件。至少命中一個長 token 才有機會通過。
+            int matchedGameTokens = gameTokens.Count(token => metadata.Contains(token, StringComparison.OrdinalIgnoreCase));
+            if (matchedGameTokens > 0)
+                score += Math.Min(50, matchedGameTokens * 20);
+
+            if (!string.IsNullOrWhiteSpace(company))
+            {
+                string[] companyTokens = System.Text.RegularExpressions.Regex.Split(
+                    company.ToLowerInvariant(), @"[^a-z0-9\u0080-\uffff]+")
+                    .Where(x => x.Length >= 3)
+                    .ToArray();
+                if (companyTokens.Any(t => metadata.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                    score += 15;
+            }
+
+            if (!string.IsNullOrWhiteSpace(year) && metadata.Contains(year.ToLowerInvariant(), StringComparison.OrdinalIgnoreCase))
+                score += 10;
+
+            if (!string.IsNullOrWhiteSpace(platform))
+            {
+                string platformKey = platform.ToLowerInvariant();
+                if (metadata.Contains(platformKey, StringComparison.OrdinalIgnoreCase))
+                    score += 10;
+                else
+                {
+                    string[] aliases = platformKey switch
+                    {
+                        var x when x.Contains("saturn") => new[] { "saturn", "sega saturn" },
+                        var x when x.Contains("playstation") || x == "ps" => new[] { "playstation", "ps1", "psx" },
+                        var x when x.Contains("super famicom") || x.Contains("sfc") => new[] { "super famicom", "snes", "sfc" },
+                        var x when x.Contains("famicom") || x.Contains("nes") => new[] { "famicom", "nes" },
+                        var x when x.Contains("mega drive") || x.Contains("genesis") => new[] { "mega drive", "genesis" },
+                        var x when x.Contains("dreamcast") => new[] { "dreamcast" },
+                        var x when x.Contains("arcade") => new[] { "arcade", "mame" },
+                        _ => Array.Empty<string>()
+                    };
+                    if (aliases.Any(a => metadata.Contains(a, StringComparison.OrdinalIgnoreCase)))
+                        score += 10;
+                }
+            }
+
+            string[] typeTokens = imageType.Equals("Front", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "front", "cover", "box art", "boxart" }
+                : imageType.Equals("Back", StringComparison.OrdinalIgnoreCase)
+                    ? new[] { "back", "back cover" }
+                    : imageType.Equals("Box", StringComparison.OrdinalIgnoreCase)
+                        ? new[] { "box", "box art", "boxart" }
+                        : imageType.Equals("Media", StringComparison.OrdinalIgnoreCase)
+                            ? new[] { "cartridge", "disc", "media" }
+                            : imageType.Equals("Flyer", StringComparison.OrdinalIgnoreCase)
+                                ? new[] { "flyer", "advertisement", "promo" }
+                                : imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                                  imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase)
+                                    ? new[] { "screenshot", "gameplay", "screen shot" }
+                                    : new[] { "title", "logo", "title screen" };
+
+            if (typeTokens.Any(t => metadata.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                score += 15;
+
+            return Math.Min(score, 100);
+        }
+
+        private async Task<bool> VerifyAIImageCandidateWithGeminiAsync(
+            HttpClient client,
+            string apiKey,
+            string model,
+            AISearchedImageResult result,
+            string gameFileName,
+            string gameName,
+            string alternativeName,
+            string company,
+            string year,
+            string platform,
+            string imageTypeDescription)
+        {
+            try
+            {
+                if (result == null || string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
+                    return false;
+
+                byte[] imageBytes = await File.ReadAllBytesAsync(result.ImagePath);
+                if (imageBytes.Length == 0 || imageBytes.Length > 8 * 1024 * 1024)
+                    return false;
+
+                string mimeType = GetImageMimeTypeFromPath(result.ImagePath);
+                if (string.IsNullOrWhiteSpace(mimeType))
+                    mimeType = "image/jpeg";
+
+                string prompt =
+                    "你是復古遊戲圖片資料庫的嚴格驗證員。" +
+                    "請檢查下面這張網路圖片，判斷它是否真的屬於指定的遊戲，而且圖片種類也符合要求。" +
+                    "不要因為圖片網址或搜尋關鍵字看起來相似就判定通過，必須以圖片實際內容為準。" +
+                    "如果圖片是其他遊戲、其他作品、其他版本而無法合理確認，請判定 false。\n\n" +
+                    $"遊戲檔名：{gameFileName}\n" +
+                    $"遊戲名稱：{gameName}\n" +
+                    (string.IsNullOrWhiteSpace(alternativeName) ? string.Empty : $"譯名/別名：{alternativeName}\n") +
+                    (string.IsNullOrWhiteSpace(company) ? string.Empty : $"公司：{company}\n") +
+                    (string.IsNullOrWhiteSpace(year) ? string.Empty : $"發行年份：{year}\n") +
+                    (string.IsNullOrWhiteSpace(platform) ? string.Empty : $"平台：{platform}\n") +
+                    $"要求圖片種類：{imageTypeDescription}\n\n" +
+                    "只回傳 JSON：{\"match\":true或false,\"confidence\":0到100的整數,\"reason\":\"簡短原因\"}。";
+
+                string url =
+                    $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
+
+                string base64 = Convert.ToBase64String(imageBytes);
+                var requestBody = new
+                {
+                    contents = new[]
+                    {
+                        new
+                        {
+                            role = "user",
+                            parts = new object[]
+                            {
+                                new { text = prompt },
+                                new
+                                {
+                                    inline_data = new
+                                    {
+                                        mime_type = mimeType,
+                                        data = base64
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    generationConfig = new
+                    {
+                        responseMimeType = "application/json",
+                        temperature = 0.0
+                    }
+                };
+
+                using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                request.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+                request.Content = new StringContent(
+                    JsonSerializer.Serialize(requestBody),
+                    Encoding.UTF8,
+                    "application/json");
+
+                using HttpResponseMessage response = await client.SendAsync(request);
+                string responseText = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] HTTP {(int)response.StatusCode}: {responseText}");
+                    return false;
+                }
+
+                using var doc = JsonDocument.Parse(responseText);
+                if (!doc.RootElement.TryGetProperty("candidates", out var candidates) ||
+                    candidates.ValueKind != JsonValueKind.Array || candidates.GetArrayLength() == 0)
+                    return false;
+
+                string text = string.Empty;
+                var parts = candidates[0].GetProperty("content").GetProperty("parts");
+                foreach (var part in parts.EnumerateArray())
+                {
+                    if (part.TryGetProperty("text", out var textElement))
+                    {
+                        text = textElement.GetString() ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(text)) break;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(text))
+                    return false;
+
+                int firstBrace = text.IndexOf('{');
+                int lastBrace = text.LastIndexOf('}');
+                if (firstBrace >= 0 && lastBrace > firstBrace)
+                    text = text.Substring(firstBrace, lastBrace - firstBrace + 1);
+
+                using var resultDoc = JsonDocument.Parse(text);
+                bool match = resultDoc.RootElement.TryGetProperty("match", out var matchElement) &&
+                             matchElement.ValueKind == JsonValueKind.True;
+                int confidence = resultDoc.RootElement.TryGetProperty("confidence", out var confidenceElement) &&
+                                 confidenceElement.TryGetInt32(out int c) ? c : 0;
+                string reason = resultDoc.RootElement.TryGetProperty("reason", out var reasonElement)
+                    ? reasonElement.GetString() ?? string.Empty
+                    : string.Empty;
+
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] match={match}, confidence={confidence}, reason={reason}");
+                return match && confidence >= 60;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] {ex}");
+                return false;
+            }
+        }
+
+        private static string GetImageMimeTypeFromPath(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            return ext switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                ".bmp" => "image/bmp",
+                _ => string.Empty
+            };
+        }
+
+        private static bool IsPlayStationDatabasePlatform(string platform)
+        {
+            string p = (platform ?? string.Empty).Trim().ToLowerInvariant();
+            // 僅允許：PlayStation / PS1、PlayStation 2 / PS2、PlayStation Portable / PSP。
+            // 不包含 PS3、PS4、PS5 等其他 PlayStation 平台。
+            return p is "playstation" or "sony playstation" or "ps1" or "psx" ||
+                   p is "playstation 2" or "sony playstation 2" or "ps2" ||
+                   p is "playstation portable" or "sony playstation portable" or "psp";
+        }
+
+        private static bool IsGameTDBPlatform(string platform)
+        {
+            string p = (platform ?? string.Empty).Trim().ToLowerInvariant();
+            return p.Contains("3ds") || p.Contains("nintendo 3ds") ||
+                   p.Contains("nintendo ds") || p == "ds" ||
+                   p.Contains("switch") || p.Contains("nintendo switch") ||
+                   p.Contains("wii u") || p == "wii" || p.Contains("nintendo wii") ||
+                   p.Contains("gamecube") || p.Contains("nintendo gamecube");
+        }
+
+        private static bool IsGameTDBAllowedImageType(string imageType)
+        {
+            return imageType.Equals("Front", StringComparison.OrdinalIgnoreCase) ||
+                   imageType.Equals("Back", StringComparison.OrdinalIgnoreCase) ||
+                   imageType.Equals("Media", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static int GetLaunchBoxLanguageRegionScore(string label, string language)
+        {
+            // LaunchBox image records expose Region rather than a literal language field.
+            // For cover art this is still a useful first-pass language proxy.
+            // Score the label instead of filtering everything out, so unknown/custom
+            // languages still have a usable fallback.
+            string text = WebUtility.HtmlDecode(label ?? string.Empty).ToLowerInvariant();
+            string requested = (language ?? string.Empty).Trim().ToLowerInvariant();
+
+            bool Japanese = requested.Contains("japanese") || requested.Contains("日本") || requested.Contains("日文") ||
+                            requested.Contains("日本語") || requested.Contains("jp") || requested.Equals("ja");
+            bool ChineseTraditional = requested.Contains("traditional chinese") || requested.Contains("繁體") ||
+                                      requested.Contains("正體") || requested.Contains("中文繁體") ||
+                                      requested.Contains("taiwan") || requested.Contains("taiwanese") || requested.Contains("zh-tw") ||
+                                      requested.Equals("zh-hant");
+            bool ChineseSimplified = requested.Contains("simplified chinese") || requested.Contains("简体") ||
+                                     requested.Contains("簡體") || requested.Contains("china") || requested.Contains("zh-cn") ||
+                                     requested.Equals("zh-hans");
+            bool Korean = requested.Contains("korean") || requested.Contains("韓文") || requested.Contains("한국") ||
+                          requested.Contains("korea") || requested.Contains("ko-kr");
+            bool English = requested.Contains("english") || requested.Contains("英文") || requested.Contains("north america") ||
+                           requested.Contains("united states") || requested.Contains("usa") || requested.Contains("en-us") ||
+                           requested.Equals("en") || requested.Equals("en-us") || requested.Equals("en-gb");
+
+            // If the caller's language is represented in gameName/alternativeName, prefer
+            // the matching region. If no explicit language is visible, all regions remain
+            // score 0 and resolution decides the winner.
+            if (Japanese)
+            {
+                if (text.Contains("(japan)") || text.Contains(" japan") || text.Contains("japanese")) return 100;
+                if (text.Contains("(asia)")) return 60;
+                if (text.Contains("(europe)")) return 20;
+                return 0;
+            }
+            if (ChineseTraditional)
+            {
+                if (text.Contains("(taiwan)") || text.Contains("(hong kong)")) return 100;
+                if (text.Contains("(asia)")) return 70;
+                if (text.Contains("(china)")) return 20;
+                return 0;
+            }
+            if (ChineseSimplified)
+            {
+                if (text.Contains("(china)")) return 100;
+                if (text.Contains("(asia)")) return 70;
+                if (text.Contains("(taiwan)") || text.Contains("(hong kong)")) return 20;
+                return 0;
+            }
+            if (Korean)
+            {
+                if (text.Contains("(korea)")) return 100;
+                if (text.Contains("(asia)")) return 70;
+                return 0;
+            }
+            if (English)
+            {
+                if (text.Contains("(north america)")) return 100;
+                if (text.Contains("(usa)")) return 100;
+                if (text.Contains("(united states)")) return 100;
+                if (text.Contains("(europe)")) return 70;
+                return 0;
+            }
+
+            return 0;
+        }
+
+        private static bool IsLaunchBoxImageTypeMatch(string htmlContext, string imageType)
+        {
+            string c = WebUtility.HtmlDecode(htmlContext ?? string.Empty).ToLowerInvariant();
+
+            // LaunchBox's Images page contains several related artwork types under the
+            // same title, e.g. "Box - Front", "Fanart - Box - Front" and
+            // "Box - Front - Reconstructed".  For this feature we want the actual
+            // database artwork requested by the user, not Fanart or Reconstructed art.
+            bool isFanart = c.Contains("fanart");
+            bool isReconstructed = c.Contains("reconstructed");
+
+            return imageType switch
+            {
+                "Front" => c.Contains("box - front") && !isFanart && !isReconstructed,
+                "Back" => c.Contains("box - back") && !isFanart && !isReconstructed,
+                "Box" => c.Contains("box - 3d") && !isFanart,
+                "Media" => (c.Contains("disc") || c.Contains("cart -") || c.Contains("cartridge")) && !isFanart,
+                "Flyer" => c.Contains("advertisement flyer") && !isFanart,
+                "ScreenShot" or "Screenshot" => c.Contains("screenshot - gameplay") && !isFanart,
+                "Title" => c.Contains("screenshot - game title") && !isFanart,
+                _ => false
+            };
+        }
+
+        private static bool IsMobyGamesImageTypeMatch(string htmlContext, string imageType)
+        {
+            string c = System.Net.WebUtility.HtmlDecode(htmlContext ?? string.Empty).ToLowerInvariant();
+            return imageType switch
+            {
+                "Front" => c.Contains("front cover"),
+                "Back" => c.Contains("back cover"),
+                "Media" => c.Contains("media") || c.Contains("disc") || c.Contains("cartridge"),
+                "Flyer" => c.Contains("promo") || c.Contains("advertisement") || c.Contains("flyer"),
+                "ScreenShot" or "Screenshot" => c.Contains("screenshot") || c.Contains("gameplay"),
+                "Title" => c.Contains("title screen") || c.Contains("screenshot"),
+                "Box" => c.Contains("3d") || c.Contains("box"),
+                _ => false
+            };
+        }
+
+        private static bool IsGameTDBImageTypeMatch(string htmlContext, string imageType)
+        {
+            string c = System.Net.WebUtility.HtmlDecode(htmlContext ?? string.Empty).ToLowerInvariant();
+            return imageType switch
+            {
+                "Front" => c.Contains("cover") && !c.Contains("back"),
+                "Back" => c.Contains("back") || c.Contains("full cover back"),
+                "Media" => c.Contains("disc") || c.Contains("label") || c.Contains("cart"),
+                _ => false
+            };
+        }
+
+        private static bool IsPSXDataCenterImageTypeMatch(string htmlContext, string imageType)
+        {
+            string c = System.Net.WebUtility.HtmlDecode(htmlContext ?? string.Empty).ToLowerInvariant();
+            return imageType switch
+            {
+                "Front" => c.Contains("front cover") || c.Contains("cover"),
+                "Back" => c.Contains("back cover") || c.Contains("back"),
+                "Media" => c.Contains("disc") || c.Contains("cd") || c.Contains("dvd"),
+                "ScreenShot" or "Screenshot" => c.Contains("screenshot") || c.Contains("screen shots"),
+                _ => false
+            };
+        }
+
+        private static string NormalizeLaunchBoxPlatformName(string platform)
+        {
+            string p = (platform ?? string.Empty).Trim().ToLowerInvariant();
+            p = Regex.Replace(p, @"[^a-z0-9]+", " ").Trim();
+
+            if (p.Contains("playstation 2") || p == "ps2" || p == "sony ps2")
+                return "playstation 2";
+            if (p.Contains("playstation portable") || p == "psp" || p.Contains("sony psp"))
+                return "psp";
+            if (p == "playstation" || p == "ps1" || p == "psx" || p == "sony playstation" ||
+                p == "sony playstation 1")
+                return "playstation";
+            if (p.Contains("game boy advance") || p == "gba") return "game boy advance";
+            if (p.Contains("game boy color") || p == "gbc") return "game boy color";
+            if (p == "game boy" || p == "gb") return "game boy";
+            if (p.Contains("nintendo ds") || p == "ds") return "nintendo ds";
+            if (p.Contains("nintendo 3ds") || p == "3ds") return "nintendo 3ds";
+            if (p.Contains("gamecube")) return "gamecube";
+            if (p == "wii") return "wii";
+            if (p.Contains("wii u")) return "wii u";
+            if (p.Contains("switch")) return "switch";
+            return p;
+        }
+
+        private static bool IsLaunchBoxPlatformMatch(string html, string requestedPlatform)
+        {
+            string wanted = NormalizeLaunchBoxPlatformName(requestedPlatform);
+            if (string.IsNullOrWhiteSpace(wanted)) return true;
+
+            string decodedHtml = WebUtility.HtmlDecode(html ?? string.Empty);
+            string text = Regex.Replace(
+                decodedHtml,
+                @"<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>",
+                " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            text = Regex.Replace(text, @"<[^>]+>", " ", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"\s+", " ").Trim();
+
+            // Read only the first actual Platform field.  Do NOT scan a large window
+            // after "Platform": the Overview can mention PlayStation on a Saturn page.
+            // Current LaunchBox HTML renders this as "Platform Sega Saturn Share" or
+            // "Platform Sony Playstation Share".
+            Match platformMatch = Regex.Match(
+                text,
+                @"\bPlatform\b\s+(?<value>.+?)(?=\s+(?:Share|Overview|Genre|Alternate Names|Wikipedia|Video|Media|Developers|Publishers)\b)",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+            if (!platformMatch.Success)
+            {
+                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform field not found, requested={requestedPlatform}");
+                return false;
+            }
+
+            string actualPlatform = Regex.Replace(platformMatch.Groups["value"].Value, @"\s+", " ").Trim();
+            string normalizedActual = NormalizeLaunchBoxPlatformName(actualPlatform);
+            bool match = string.Equals(normalizedActual, wanted, StringComparison.OrdinalIgnoreCase);
+
+            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform field actual={actualPlatform}, normalized={normalizedActual}, requested={requestedPlatform}, match={match}");
+            return match;
+        }
+
+        private static List<string> BuildLaunchBoxQueryVariants(string name)
+        {
+            var queries = new List<string>();
+            string primary = (name ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(primary)) return queries;
+
+            void Add(string value)
+            {
+                value = value.Trim();
+                if (!string.IsNullOrWhiteSpace(value) &&
+                    !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
+                    queries.Add(value);
+            }
+
+            Add(primary);
+            Add(primary.Replace(" - ", ": ", StringComparison.Ordinal));
+            Add(primary.Replace("–", "-").Replace("—", "-").Replace(" - ", ": ", StringComparison.Ordinal));
+
+            string plain = Regex.Replace(primary, @"[^\p{L}\p{N}]+", " ").Trim();
+            Add(plain);
+
+            string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length >= 4)
+            {
+                // LaunchBox often stores the official title differently from ROM names.
+                // Searching the distinctive tail gives us a chance to reach the correct
+                // platform record without using Bing/Google/DDG.
+                Add(string.Join(' ', words.Skip(Math.Max(0, words.Length - 4))));
+                Add(string.Join(' ', words.Skip(Math.Max(0, words.Length - 3))));
+            }
+
+            return queries.Take(6).ToList();
+        }
+
+        private async Task<List<string>> SearchDatabaseWebPagesAsync(
+             HttpClient client, string domain, string query, string platform = "", int maxResults = 5)
+        {
+            // IMPORTANT:
+            // Do not use Bing/Google/DDG as an intermediate search engine here.
+            // Each database has its own search endpoint.  The previous version
+            // depended on Bing site-search, which is the main reason valid
+            // LaunchBox entries were often never reached.
+            var urls = new List<string>();
+            try
+            {
+                string searchUrl;
+                if (domain.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    // IMPORTANT: the current LaunchBox Games Database uses `id=` for
+                    // its website search.  The older `title=` + `platform=` URL returns
+                    // an empty result page on the current site.
+                    // Example: /games/results?id=Air+Management+96
+                    searchUrl = "https://gamesdb.launchbox-app.com/games/results?id=" +
+                                Uri.EscapeDataString(query);
+                }
+                else if (domain.Equals("mobygames.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    // The legacy /search/?q= endpoint is frequently rejected with HTTP 403.
+                    // MobyGames has historically exposed /search/quick for title lookup, so
+                    // try that first and fall back to the current search URL if necessary.
+                    searchUrl = "https://www.mobygames.com/search/quick?q=" +
+                                Uri.EscapeDataString(query);
+                }
+                else
+                {
+                    // PSXDataCenter/GameTDB are handled by their own source-specific
+                    // URL discovery below; keep this method empty for those domains.
+                    return urls;
+                }
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+                request.Headers.TryAddWithoutValidation(
+                    "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                request.Headers.TryAddWithoutValidation(
+                    "Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+
+                HttpResponseMessage response = await client.SendAsync(request);
+                try
+                {
+                    if (!response.IsSuccessStatusCode && domain.Equals("mobygames.com", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string fallbackUrl = "https://www.mobygames.com/search/?q=" +
+                                             Uri.EscapeDataString(query) + "&type=game";
+                        using var fallbackRequest = new HttpRequestMessage(HttpMethod.Get, fallbackUrl);
+                        fallbackRequest.Headers.TryAddWithoutValidation(
+                            "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                        fallbackRequest.Headers.TryAddWithoutValidation(
+                            "Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+                        fallbackRequest.Headers.TryAddWithoutValidation(
+                            "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+
+                        // 先釋放第一次失敗的 response，再取得 fallback response。
+                        // 這裡不能再把「已經被 using 管理的 response」重新指派，
+                        // 否則會產生 CS0728。
+                        response.Dispose();
+                        response = await client.SendAsync(fallbackRequest);
+                        searchUrl = fallbackUrl;
+                    }
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        //Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] HTTP {(int)response.StatusCode}: {searchUrl}");
+                        return urls;
+                    }
+
+                    string html = await response.Content.ReadAsStringAsync();
+                    if (string.IsNullOrWhiteSpace(html)) return urls;
+
+                    if (domain.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (Match m in Regex.Matches(
+                            html,
+                            @"href=[""']([^""']*/games/details/\d+(?:-[^""']*)?)[""']",
+                            RegexOptions.IgnoreCase))
+                        {
+                            string url = WebUtility.HtmlDecode(m.Groups[1].Value);
+                            if (url.StartsWith("/", StringComparison.Ordinal))
+                                url = "https://gamesdb.launchbox-app.com" + url;
+                            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? u) &&
+                                u.Host.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase) &&
+                                !urls.Contains(url, StringComparer.OrdinalIgnoreCase))
+                            {
+                                urls.Add(url);
+                                if (urls.Count >= maxResults) break;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        foreach (Match m in Regex.Matches(
+                            html,
+                            @"href=[""']([^""']*/game/\d+(?:-[^""']*)?/?)[""']",
+                            RegexOptions.IgnoreCase))
+                        {
+                            string url = WebUtility.HtmlDecode(m.Groups[1].Value);
+                            if (url.StartsWith("/", StringComparison.Ordinal))
+                                url = "https://www.mobygames.com" + url;
+                            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? u) &&
+                                u.Host.Equals("www.mobygames.com", StringComparison.OrdinalIgnoreCase) &&
+                                !urls.Contains(url, StringComparer.OrdinalIgnoreCase))
+                            {
+                                urls.Add(url.TrimEnd('/'));
+                                if (urls.Count >= maxResults) break;
+                            }
+                        }
+                    }
+
+                    //Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] url={searchUrl}, query={query}, results={urls.Count}");
+                }
+                finally
+                {
+                    response.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] {ex.Message}");
+            }
+            return urls;
+        }
+        private static string BuildMobyGamesMediaUrl(string gamePageUrl, string platform, string imageType)
+        {
+            if (string.IsNullOrWhiteSpace(gamePageUrl)) return string.Empty;
+            if (!Uri.TryCreate(gamePageUrl, UriKind.Absolute, out Uri? uri)) return string.Empty;
+
+            string path = uri.AbsolutePath.TrimEnd('/');
+            int gameMarker = path.IndexOf("/game/", StringComparison.OrdinalIgnoreCase);
+            if (gameMarker < 0) return string.Empty;
+
+            string platformSlug = (platform ?? string.Empty).Trim().ToLowerInvariant()
+                .Replace("&", "and")
+                .Replace("/", "-")
+                .Replace(" ", "-");
+
+            // Common MobyGames platform naming differences.
+            platformSlug = platformSlug switch
+            {
+                "psx" => "playstation",
+                "ps1" => "playstation",
+                "sony-playstation" => "playstation",
+                "playstation-2" => "playstation-2",
+                "sony-playstation-2" => "playstation-2",
+                "psp" => "psp",
+                "playstation-portable" => "psp",
+                "sega-saturn" => "sega-saturn",
+                "game-boy" => "game-boy",
+                "game-boy-color" => "game-boy-color",
+                "game-boy-advance" => "game-boy-advance",
+                "nintendo-ds" => "nintendo-ds",
+                "nintendo-3ds" => "nintendo-3ds",
+                "nintendo-switch" => "nintendo-switch",
+                _ => platformSlug
+            };
+
+            string suffix = imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                            imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase) ||
+                            imageType.Equals("Title", StringComparison.OrdinalIgnoreCase)
+                ? "screenshots"
+                : "covers";
+
+            return $"{uri.Scheme}://{uri.Host}{path}/{suffix}/{platformSlug}/";
+        }
+
+        private static List<string> ExtractMobyGamesMediaLinks(string html, string gamePageUrl, string platform, string imageType)
+        {
+            var urls = new List<string>();
+            string suffix = imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                            imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase) ||
+                            imageType.Equals("Title", StringComparison.OrdinalIgnoreCase)
+                ? "/screenshots/"
+                : "/covers/";
+
+            foreach (Match m in Regex.Matches(
+                html,
+                @"href=[""']([^""']*/game/\d+/[^""']*/(?:covers|screenshots)/[^""']*)[""']",
+                RegexOptions.IgnoreCase))
+            {
+                string url = WebUtility.HtmlDecode(m.Groups[1].Value);
+                if (url.StartsWith("/", StringComparison.Ordinal))
+                    url = "https://www.mobygames.com" + url;
+                if (!url.Contains(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!urls.Contains(url, StringComparer.OrdinalIgnoreCase)) urls.Add(url);
+            }
+
+            string direct = BuildMobyGamesMediaUrl(gamePageUrl, platform, imageType);
+            if (!string.IsNullOrWhiteSpace(direct) && !urls.Contains(direct, StringComparer.OrdinalIgnoreCase))
+                urls.Insert(0, direct);
+
+            return urls.Take(8).ToList();
+        }
+
+        private async Task<List<string>> SearchPSXDataCenterPagesAsync(
+            HttpClient client, string query, string platform, int maxResults = 8)
+        {
+            // PSXDataCenter has no dependency on an external image-search engine.
+            // Search the site's game index/pages by title through a lightweight web query,
+            // then only accept psxdatacenter.com/game pages.
+            var urls = new List<string>();
+            try
+            {
+                string searchUrl = "https://www.google.com/search?q=" +
+                                   Uri.EscapeDataString($"site:psxdatacenter.com/games \"{query}\" \"{platform}\"") +
+                                   "&num=10";
+                using var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+                request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+                using HttpResponseMessage response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode) return urls;
+                string html = await response.Content.ReadAsStringAsync();
+                foreach (Match m in Regex.Matches(
+                    html,
+                    @"https?://(?:www\.)?psxdatacenter\.com/games/[^""'<>&\s]+\.html",
+                    RegexOptions.IgnoreCase))
+                {
+                    string url = WebUtility.HtmlDecode(m.Value);
+                    if (!urls.Contains(url, StringComparer.OrdinalIgnoreCase))
+                    {
+                        urls.Add(url);
+                        if (urls.Count >= maxResults) break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][PSXDataCenter][Search] {ex.Message}");
+            }
+            return urls;
+        }
+
+        private async Task<AISearchedImageResult?> ScrapeDatabasePageForImageAsync(
+            HttpClient client, string pageUrl, string sourceName, string gameFileName,
+            string gameName, string alternativeName, string company, string year, string language,
+            string platform, string imageType, string tempDir)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, pageUrl);
+                request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                request.Headers.TryAddWithoutValidation("Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+                request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+                request.Headers.Referrer = new Uri(pageUrl);
+
+                using HttpResponseMessage response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode) return null;
+
+                string html = await response.Content.ReadAsStringAsync();
+                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] page={pageUrl}, http={(int)response.StatusCode}, htmlLength={html.Length}");
+                if (string.IsNullOrWhiteSpace(html)) return null;
+
+                if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase) &&
+                    !IsLaunchBoxPlatformMatch(html, platform))
+                {
+                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform mismatch, requested={platform}, page={pageUrl}");
+                    return null;
+                }
+
+                // LaunchBox detail pages do not reliably contain the full image list in
+                // their initial HTML. The dedicated /games/images/{id-slug} page does.
+                // Therefore: use the detail page only for platform validation, then fetch
+                // the dedicated Images page and parse its original-image anchors. This is
+                // important because the Images page exposes the image label (type/region/
+                // dimensions) together with the href that opens the full-resolution image.
+                if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase))
+                {
+                    string launchBoxImagePageUrl = pageUrl;
+                    if (Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? detailUri))
+                    {
+                        string path = detailUri.AbsolutePath;
+                        int detailsIndex = path.IndexOf("/games/details/", StringComparison.OrdinalIgnoreCase);
+                        if (detailsIndex >= 0)
+                        {
+                            string slug = path.Substring(detailsIndex + "/games/details/".Length).Trim('/');
+                            if (!string.IsNullOrWhiteSpace(slug))
+                                launchBoxImagePageUrl = $"{detailUri.Scheme}://{detailUri.Host}/games/images/{slug}";
+                        }
+                    }
+
+                    if (!string.Equals(launchBoxImagePageUrl, pageUrl, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            using var imagePageRequest = new HttpRequestMessage(HttpMethod.Get, launchBoxImagePageUrl);
+                            imagePageRequest.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                            imagePageRequest.Headers.TryAddWithoutValidation("Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+                            imagePageRequest.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+                            imagePageRequest.Headers.Referrer = new Uri(pageUrl);
+
+                            using HttpResponseMessage imagePageResponse = await client.SendAsync(imagePageRequest);
+                            if (imagePageResponse.IsSuccessStatusCode)
+                            {
+                                string imagePageHtml = await imagePageResponse.Content.ReadAsStringAsync();
+                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] page={launchBoxImagePageUrl}, http={(int)imagePageResponse.StatusCode}, htmlLength={imagePageHtml.Length}");
+                                if (!string.IsNullOrWhiteSpace(imagePageHtml))
+                                {
+                                    html = imagePageHtml;
+                                    pageUrl = launchBoxImagePageUrl;
+                                }
+                            }
+                            else
+                            {
+                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] HTTP {(int)imagePageResponse.StatusCode}: {launchBoxImagePageUrl}");
+                            }
+                        }
+                        catch (Exception imagePageEx)
+                        {
+                            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] {launchBoxImagePageUrl}: {imagePageEx.Message}");
+                        }
+                    }
+
+                    // The dedicated Images page contains one anchor per image and its
+                    // visible/accessible label contains e.g.
+                    // "Box - Front (Japan) - 800 x 808". Parse that label from href/title/
+                    // aria-label/data-caption as well as visible text, then apply Region
+                    // preference before resolution.
+                    // IMPORTANT: on current LaunchBox pages the human-readable image
+                    // description is often stored in the <img alt="..."> inside the
+                    // <a href="ORIGINAL_IMAGE_URL">...</a>.  If we strip the <img> tag
+                    // first, the label disappears and the code falls through to the
+                    // generic URL scanner, which returns the small thumbnail (for example
+                    // a 600x600 JPG) instead of the original image link (for example r2_*.png).
+                    // Keep the anchor href and extract alt/title/aria-label metadata too.
+                    string anchorPattern = "<a\\b(?<attrs>[^>]*\\bhref\\s*=\\s*[\"'](?<url>[^\"']+)[\"'][^>]*)>(?<inner>.*?)</a>";
+                    var candidates = new List<(string Url, string Label, int Width, int Height, int LanguageScore)>();
+                    MatchCollection anchorMatches = Regex.Matches(
+                        html, anchorPattern,
+                        RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] anchorMatches={anchorMatches.Count}, page={pageUrl}");
+
+                    foreach (Match match in anchorMatches)
+                    {
+                        string rawImageUrl = WebUtility.HtmlDecode(match.Groups["url"].Value).Replace("&amp;", "&").Trim();
+                        if (!Uri.TryCreate(new Uri(pageUrl), rawImageUrl, out Uri? imageUri) ||
+                            (imageUri.Scheme != Uri.UriSchemeHttp && imageUri.Scheme != Uri.UriSchemeHttps))
+                            continue;
+                        string imageUrl = imageUri.AbsoluteUri;
+                        if (!imageUri.Host.Equals("images.launchbox-app.com", StringComparison.OrdinalIgnoreCase) &&
+                            !imageUri.Host.Equals("gamesdb-images.launchbox.gg", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        string attrs = WebUtility.HtmlDecode(match.Groups["attrs"].Value);
+                        string inner = WebUtility.HtmlDecode(match.Groups["inner"].Value);
+
+                        var labelParts = new List<string>();
+                        foreach (Match attrMatch in Regex.Matches(
+                            attrs + " " + inner,
+                            @"(?:alt|title|aria-label|data-title|data-caption|data-label)\s*=\s*[""']([^""']+)[""']",
+                            RegexOptions.IgnoreCase | RegexOptions.Singleline))
+                        {
+                            labelParts.Add(attrMatch.Groups[1].Value);
+                        }
+
+                        // Also keep visible text, although most current LaunchBox image
+                        // links use the image alt text rather than ordinary text.
+                        string visibleText = Regex.Replace(inner, "<[^>]+>", " ");
+                        if (!string.IsNullOrWhiteSpace(visibleText)) labelParts.Add(visibleText);
+
+                        string label = Regex.Replace(
+                            WebUtility.HtmlDecode(string.Join(" ", labelParts)),
+                            @"\s+", " ").Trim();
+
+                        if (!IsLaunchBoxImageTypeMatch(label, imageType)) continue;
+
+                        int width = 0, height = 0;
+                        Match sizeMatch = Regex.Match(label, @"(?<w>\d+)\s*x\s*(?<h>\d+)", RegexOptions.IgnoreCase);
+                        if (!sizeMatch.Success)
+                        {
+                            int contextStart = match.Index + match.Length;
+                            int nextAnchor = html.IndexOf("<a", contextStart, StringComparison.OrdinalIgnoreCase);
+                            int contextLength = nextAnchor >= 0 ? Math.Min(2500, nextAnchor - contextStart) : Math.Min(2500, html.Length - contextStart);
+                            if (contextLength > 0)
+                            {
+                                string afterAnchor = html.Substring(contextStart, contextLength);
+                                afterAnchor = Regex.Replace(afterAnchor, @"<[^>]+>", " ", RegexOptions.IgnoreCase);
+                                afterAnchor = WebUtility.HtmlDecode(afterAnchor);
+                                sizeMatch = Regex.Match(afterAnchor, @"(?<w>\d+)\s*[x×]\s*(?<h>\d+)", RegexOptions.IgnoreCase);
+                            }
+                        }
+                        if (sizeMatch.Success)
+                        {
+                            int.TryParse(sizeMatch.Groups["w"].Value, out width);
+                            int.TryParse(sizeMatch.Groups["h"].Value, out height);
+                        }
+
+                        int languageScore = GetLaunchBoxLanguageRegionScore(label, language);
+                        candidates.Add((imageUrl, label, width, height, languageScore));
+                    }
+                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] imageCandidates={candidates.Count}, page={pageUrl}, requestedType={imageType}");
+                    if (candidates.Count > 0)
+                    {
+                        // Language/region is the primary criterion. Resolution is the
+                        // secondary criterion. This prevents a huge USA cover from beating
+                        // a Japanese cover when the requested language is Japanese.
+                        int bestLanguageScore = candidates.Max(x => x.LanguageScore);
+                        // Only an exact preferred Region (score 100) activates the Region
+                        // filter. Scores such as 60/70/20 are fallback preferences and MUST
+                        // NOT exclude other Regions when the exact preferred Region is absent.
+                        // This implements: "Region 優先過濾；找不到再把有的全部放上來".
+                        bool hasExactPreferredRegion = candidates.Any(x => x.LanguageScore >= 100);
+
+                        // Region is a preference/filter, not a hard requirement.
+                        // 1) If the requested Region exists, use ONLY that Region.
+                        // 2) If it does not exist, fall back to ALL available Regions.
+                        // 3) Inside the selected Region set, choose the largest reported
+                        //    original/full-size image.
+                        var preferred = (hasExactPreferredRegion
+                                ? candidates.Where(x => x.LanguageScore >= 100)
+                                : candidates)
+                            .OrderByDescending(x => (long)Math.Max(0, x.Width) * Math.Max(0, x.Height))
+                            .ThenByDescending(x => x.Width)
+                            .ThenByDescending(x => x.Height)
+                            .ToList();
+
+                        //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] candidates={candidates.Count}, preferred={preferred.Count}, exactPreferredRegion={(hasExactPreferredRegion ? "YES" : "NO")}, bestLanguageScore={bestLanguageScore}");
+                        foreach (var c in preferred.Take(12))
+                        {
+                            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox][Candidate] regionScore={c.LanguageScore}, size={c.Width}x{c.Height}, label={c.Label}, url={c.Url}");
+                        }
+
+                        foreach (var candidate in preferred)
+                        {
+                            AISearchedImageResult? result = await TryDownloadAIImageCandidateAsync(
+                                client, candidate.Url, pageUrl,
+                                string.IsNullOrWhiteSpace(candidate.Label) ? $"LaunchBox - {imageType}" : candidate.Label,
+                                sourceName, gameFileName, imageType, tempDir);
+
+                            if (result != null)
+                            {
+                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] selected type={imageType}, label={candidate.Label}, size={candidate.Width}x{candidate.Height}, languageScore={candidate.LanguageScore}, image={candidate.Url}");
+                                return result;
+                            }
+                        }
+                    }
+                }
+                // Do not fall through to the generic URL scanner for LaunchBox. Its HTML
+                // also contains thumbnail <img src=...> URLs, and returning one of those is
+                // exactly what caused the previous implementation to save a low-resolution
+                // image even though the page had a higher-resolution image link.
+                if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                // Generic database-page fallback. This is deliberately conservative:
+                // only explicit image URLs are considered, and the existing source-specific
+                // type matchers decide whether a candidate belongs to the requested image type.
+                string imagePattern = "https?://[^\"'<>\\\\\\s]+";
+                foreach (Match match in Regex.Matches(html, imagePattern, RegexOptions.IgnoreCase))
+                {
+                    string imageUrl = WebUtility.HtmlDecode(match.Value).Replace("&amp;", "&");
+                    if (!AISearchImageExtensions.Any(ext => imageUrl.Contains(ext, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+
+                    int pos = match.Index;
+                    int contextStart = Math.Max(0, pos - 900);
+                    int contextLength = Math.Min(html.Length - contextStart, 1800);
+                    string context = html.Substring(contextStart, contextLength);
+
+                    bool typeMatch = sourceName switch
+                    {
+                        "MobyGames" => IsMobyGamesImageTypeMatch(context, imageType),
+                        "GameTDB" => IsGameTDBImageTypeMatch(context, imageType),
+                        "PSXDataCenter" => IsPSXDataCenterImageTypeMatch(context, imageType),
+                        "LaunchBox Games Database" => IsLaunchBoxImageTypeMatch(context, imageType),
+                        _ => false
+                    };
+
+                    if (!typeMatch) continue;
+
+                    AISearchedImageResult? result = await TryDownloadAIImageCandidateAsync(
+                        client, imageUrl, pageUrl,
+                        $"{sourceName} - {imageType}", sourceName,
+                        gameFileName, imageType, tempDir);
+
+                    if (result != null)
+                    {
+                        //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] type={imageType}, image={imageUrl}");
+                        return result;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] {pageUrl}: {ex.Message}");
+            }
+
+            return null;
+        }
+
+        private async Task<AISearchedImageResult?> SearchGameDatabaseImageAsync(
+            HttpClient client, string gameFileName, string gameName, string alternativeName,
+            string company, string year, string language, string platform, string mameName,
+            string imageType, string imageTypeDescription, string tempDir)
+        {
+            // 線上圖片搜尋目前只使用 LaunchBox Games Database。
+            // MobyGames、PSXDataCenter、GameTDB、GameFAQs 以及一般圖片搜尋
+            // 均不再參與本功能的搜尋流程。
+            const string sourceName = "LaunchBox Games Database";
+
+            string primary =
+                !string.IsNullOrWhiteSpace(gameName)
+                    ? gameName
+                    : gameFileName;
+
+            var queryNames = new[]
+            {
+                primary,
+                alternativeName,
+                mameName
+            }
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(3)
+            .ToList();
+
+            foreach (string name in queryNames)
+            {
+                TxtStatus.Text =
+                    $"🌐 LaunchBox：尋找 {name} / {platform}";
+
+               //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+                 //   $"[OnlineImageSearch][DB] source={sourceName}, " +
+                 //   $"name={name}, platform={platform}, type={imageType}");
+
+                // LaunchBox-native title variants:
+                // dash/colon、移除特殊符號、以及較短的名稱片段。
+                foreach (string lbQuery in BuildLaunchBoxQueryVariants(name))
+                {
+                    List<string> pages =
+                        await SearchDatabaseWebPagesAsync(
+                            client,
+                            "gamesdb.launchbox-app.com",
+                            lbQuery,
+                            platform,
+                            12);
+
+                    foreach (string page in pages)
+                    {
+                        AISearchedImageResult? result =
+                            await ScrapeDatabasePageForImageAsync(
+                                client,
+                                page,
+                                sourceName,
+                                gameFileName,
+                                gameName,
+                                alternativeName,
+                                company,
+                                year,
+                                language,
+                                platform,
+                                imageType,
+                                tempDir);
+
+                        if (result != null)
+                        {
+                            TxtStatus.Text =
+                                $"✅ LaunchBox 找到 {imageTypeDescription}";
+                            return result;
+                        }
+                    }
+                }
+            }
+
+            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+             //   "[OnlineImageSearch][DB] LaunchBox 找不到符合條件的圖片。");
+
+            return null;
+        }
+
+        private async Task<AISearchedImageResult?> SearchAndDownloadAIImageAsync(
+            GameRom rom,
+            string imageType)
+        {
+            if (rom == null || string.IsNullOrWhiteSpace(imageType))
+                return null;
+
+            string gameFileName = GetAIFileBaseName(rom);
+            string alternativeName = rom.AlternativeName?.Trim() ?? string.Empty;
+            string gameName = rom.RomName?.Trim() ?? string.Empty;
+            string company = rom.Company?.Trim() ?? string.Empty;
+            string year = rom.PublishYear?.Trim() ?? string.Empty;
+            string language = rom.Language?.Trim() ?? string.Empty;
+            string platform = rom.Platform?.Trim() ?? string.Empty;
+            string mameName = rom.MameName?.Trim() ?? string.Empty;
+            string imageTypeDescription = GetAISearchImageTypeDescription(imageType);
+            string tempDir = GetOnlineImageSearchTempDirectory(rom);
+
+            Directory.CreateDirectory(tempDir);
+
+            using var client = new HttpClient
+            {
+                Timeout = TimeSpan.FromSeconds(20)
+            };
+
+            client.DefaultRequestHeaders.TryAddWithoutValidation(
+                "User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+
+            try
+            {
+                TxtStatus.Text =
+                    $"🌐 LaunchBox 正在搜尋【{gameName}】的【{imageTypeDescription}】圖片...";
+
+                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+                //    $"[OnlineImageSearch] source=LaunchBox Games Database, " +
+                //    $"name={gameName}, platform={platform}, type={imageType}");
+
+                AISearchedImageResult? result =
+                    await SearchGameDatabaseImageAsync(
+                        client,
+                        gameFileName,
+                        gameName,
+                        alternativeName,
+                        company,
+                        year,
+                        language,
+                        platform,
+                        mameName,
+                        imageType,
+                        imageTypeDescription,
+                        tempDir);
+
+                if (result != null)
+                {
+                    TxtStatus.Text =
+                        $"✅ LaunchBox 找到【{imageTypeDescription}】圖片。";
+                    return result;
+                }
+
+                MessageBox.Show(
+                    $"LaunchBox 找不到符合以下條件的圖片：\n\n" +
+                    $"遊戲：{gameName}\n" +
+                    $"平台：{platform}\n" +
+                    $"圖片種類：{imageTypeDescription}\n" +
+                    (string.IsNullOrWhiteSpace(language)
+                        ? string.Empty
+                        : $"優先語言：{language}\n") +
+                    "\n目前線上圖片搜尋只使用 LaunchBox Games Database。",
+                    "線上圖片搜尋",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                return null;
+            }
+            catch (Exception ex)
+            {
+                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
+                //    $"[OnlineImageSearch][LaunchBox] Exception: {ex}");
+
+                MessageBox.Show(
+                    $"LaunchBox 線上圖片搜尋發生錯誤：\n\n{ex.Message}",
+                    "線上圖片搜尋",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return null;
+            }
+        }
+
+        private async Task RunAIImageSearchAsync(GameRom rom, string imageType)
+        {
+            if (rom == null || string.IsNullOrWhiteSpace(imageType))
+                return;
+
+            if (!TryGetAIImageDestinationFolder(
+                    rom,
+                    imageType,
+                    out string destinationFolder,
+                    out string destinationError))
+            {
+                MessageBox.Show(
+                    destinationError,
+                    "線上圖片搜尋",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            AISearchedImageResult? result =
+                await SearchAndDownloadAIImageAsync(rom, imageType);
+
+            if (result == null || string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
+                return;
+
+            // 先跳既有圖片瀏覽程式，再詢問是否採用。
+            LaunchConfiguredImagePreview(
+                result.ImagePath,
+                rom.RomName,
+                imageType);
+
+            await Task.Delay(350);
+
+            string sourceInfo = string.Empty;
+            if (!string.IsNullOrWhiteSpace(result.SourceUri))
+            {
+                sourceInfo =
+                    $"\n\n來源：{result.SourceUri}";
+            }
+
+            MessageBoxResult useResult = MessageBox.Show(
+                $"線上搜尋已找到【{rom.RomName}】的【{imageType}】圖片。\n\n" +
+                $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
+                $"暫存位置：{result.ImagePath}" +
+                sourceInfo +
+                "\n\n是否使用這張圖片？\n\n" +
+                "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
+                "否：保留線上搜尋找到的圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。",
+                "線上圖片搜尋結果",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            string gameBaseName = GetAIFileBaseName(rom);
+            string safeImageType = SanitizeScreenshotFileName(imageType);
+
+            if (useResult == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    Directory.CreateDirectory(destinationFolder);
+
+                    // 找目前原圖；若有就先移到 Temp，檔名加上圖片種類名。
+                    string originalImagePath = string.Empty;
+                    if (TryGetTraditionalImagePath(
+                            rom,
+                            imageType,
+                            out string foundOriginalPath,
+                            out _)
+                        && !string.IsNullOrWhiteSpace(foundOriginalPath)
+                        && !IsArchiveFilePath(foundOriginalPath)
+                        && File.Exists(foundOriginalPath))
+                    {
+                        originalImagePath = foundOriginalPath;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(originalImagePath))
+                    {
+                        string backupDir = GetOnlineImageSearchTempDirectory(rom);
+                        string backupExtension = Path.GetExtension(originalImagePath);
+                        string backupPath = Path.Combine(
+                            backupDir,
+                            $"{gameBaseName}_{safeImageType}{backupExtension}");
+
+                        if (File.Exists(backupPath))
+                            File.Delete(backupPath);
+
+                        File.Move(originalImagePath, backupPath);
+                    }
+
+                    string destinationExtension = Path.GetExtension(result.ImagePath);
+                    string destinationPath = Path.Combine(
+                        destinationFolder,
+                        gameBaseName + destinationExtension);
+
+                    // 既有圖檔已備份到 Temp；若仍有同名不同副檔名，避免留下重複圖庫項目。
+                    foreach (string ext in AISearchImageExtensions)
+                    {
+                        string oldVariant = Path.Combine(destinationFolder, gameBaseName + ext);
+                        if (File.Exists(oldVariant) &&
+                            !string.Equals(oldVariant, destinationPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string variantBackup = Path.Combine(
+                                GetOnlineImageSearchTempDirectory(rom),
+                                $"{gameBaseName}_{safeImageType}{ext}");
+                            if (!File.Exists(variantBackup))
+                                File.Move(oldVariant, variantBackup);
+                            else
+                                File.Delete(oldVariant);
+                        }
+                    }
+
+                    if (File.Exists(destinationPath))
+                        File.Delete(destinationPath);
+
+                    File.Move(result.ImagePath, destinationPath);
+
+                    TxtStatus.Text =
+                        $"✅ 已使用 線上搜尋找到的【{imageType}】圖片，並置換【{rom.RomName}】圖庫。";
+
+                    // 讓傳統 / 卡片模式立即看到新圖片。
+                    if (_isModernCardView)
+                    {
+                        await LoadPagedGamesAsync(_allFilteredGames, imageType);
+                    }
+                    else
+                    {
+                        UpdateRightPanelPreview(imageType);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"使用線上圖片置換失敗：\n\n{ex.Message}\n\n" +
+                        $"AI 圖片仍保留在：\n{result.ImagePath}",
+                        "線上圖片置換失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            }
+            else
+            {
+                try
+                {
+                    string extension = Path.GetExtension(result.ImagePath);
+                    string keepPath = Path.Combine(
+                        GetOnlineImageSearchTempDirectory(rom),
+                        gameBaseName + safeImageType + extension);
+
+                    if (File.Exists(keepPath) &&
+                        !string.Equals(keepPath, result.ImagePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Delete(keepPath);
+                    }
+
+                    if (!string.Equals(keepPath, result.ImagePath, StringComparison.OrdinalIgnoreCase))
+                        File.Move(result.ImagePath, keepPath);
+
+                    TxtStatus.Text =
+                        $"ℹ️ 未置換圖庫；線上搜尋找到的【{imageType}】圖片已保留於 Temp。";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        $"AI 圖片重新命名失敗：\n\n{ex.Message}\n\n" +
+                        $"圖片目前位置：\n{result.ImagePath}",
+                        "線上圖片處理",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        private async void TraditionalImageMenuAISearch_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedGame == null)
+                return;
+
+            if (sender is not MenuItem menuItem ||
+                menuItem.Parent is not ContextMenu contextMenu ||
+                contextMenu.PlacementTarget is not System.Windows.Controls.Image image)
+                return;
+
+            string imageType = image.Tag?.ToString()?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(imageType))
+                return;
+
+            if (IsImageTypeStoredInZip(_selectedGame, imageType))
+                return;
+
+            await RunAIImageSearchAsync(_selectedGame, imageType);
+        }
+
+        private async void CardMenuAISearchImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
+                return;
+
+            string selectedImageType = GetCurrentCardImageTypeNameInternal();
+            if (string.IsNullOrWhiteSpace(selectedImageType))
+                return;
+
+            if (IsImageTypeStoredInZip(selectedRom, selectedImageType))
+                return;
+
+            await RunAIImageSearchAsync(selectedRom, selectedImageType);
+        }
+
         private void CardMenuPreviewImage_Click(object sender, RoutedEventArgs e)
         {
             if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
