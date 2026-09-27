@@ -292,6 +292,9 @@ namespace QuickPlayCSharp.UI
         private string _pendingLastSelectedContent = string.Empty;
         private GameAISettings? _cachedGameAISettings = null;
 
+        // 截圖翻譯執行期間顯示的無按鍵狀態視窗。
+        private Window? _gameTranslationStatusWindow;
+
         // ⭐ AI 搜尋畫面追蹤世代。
         // 每次新的單筆 AI 搜尋都會取得新世代；舊的非同步結果不能再把
         // DataGrid 選取/捲動覆蓋成較早的遊戲。
@@ -15505,6 +15508,154 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void ShowGameTranslationStatusWindow()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(ShowGameTranslationStatusWindow));
+                return;
+            }
+
+            try
+            {
+                if (_gameTranslationStatusWindow != null)
+                {
+                    try
+                    {
+                        if (_gameTranslationStatusWindow.IsVisible)
+                            return;
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                var panel = new StackPanel
+                {
+                    Margin = new Thickness(22, 18, 22, 18)
+                };
+
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "截圖並連線Gemini翻譯中, 請稍候",
+                    FontSize = 18,
+                    FontWeight = FontWeights.Bold,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center
+                });
+
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "建議讓遊戲視窗全螢幕或最大化再截圖翻譯以得到最佳效果",
+                    FontSize = 13,
+                    Margin = new Thickness(0, 12, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap
+                });
+
+                var statusWindow = new Window
+                {
+                    Title = "截圖並翻譯",
+                    Content = panel,
+                    SizeToContent = SizeToContent.WidthAndHeight,
+                    ResizeMode = ResizeMode.NoResize,
+                    WindowStyle = WindowStyle.ToolWindow,
+                    ShowInTaskbar = false,
+                    Topmost = true,
+                    ShowActivated = false,
+                    WindowStartupLocation = WindowStartupLocation.CenterScreen
+                };
+
+                statusWindow.Closed += (s, e) =>
+                {
+                    if (ReferenceEquals(_gameTranslationStatusWindow, statusWindow))
+                        _gameTranslationStatusWindow = null;
+                };
+
+                _gameTranslationStatusWindow = statusWindow;
+                statusWindow.Show();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate][StatusWindow] Show failed: {ex.Message}");
+            }
+        }
+
+        private async Task CloseGameTranslationStatusWindowAsync()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                await Dispatcher.InvokeAsync(CloseGameTranslationStatusWindow);
+                return;
+            }
+
+            CloseGameTranslationStatusWindow();
+        }
+
+        private void CloseGameTranslationStatusWindow()
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(CloseGameTranslationStatusWindow));
+                return;
+            }
+
+            try
+            {
+                Window? window = _gameTranslationStatusWindow;
+                _gameTranslationStatusWindow = null;
+
+                if (window != null)
+                {
+                    try
+                    {
+                        if (window.IsVisible)
+                            window.Close();
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[GameTranslate][StatusWindow] Close failed: {ex.Message}");
+            }
+        }
+
+        private bool IsImagePreviewProgramConfigured()
+        {
+            string previewPath =
+                _imageEditorConfig?.PreviewPath?.Trim()
+                ?? string.Empty;
+
+            return !string.IsNullOrWhiteSpace(previewPath);
+        }
+
+        private bool ConfirmScreenshotWithoutPreviewProgram()
+        {
+            MessageBoxResult result = MessageBox.Show(
+                "請設定完圖檔預覽程式再使用截圖\n\n" +
+                "若按下確定, 仍會進行截圖, 請自行到ScreenShots資料夾找截下來的圖.",
+                "擷取遊戲畫面",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Warning);
+
+            return result == MessageBoxResult.OK;
+        }
+
+        private void ShowTranslationPreviewProgramWarning()
+        {
+            MessageBox.Show(
+                "請設定完圖檔預覽程式再使用截圖翻譯",
+                "截圖並翻譯",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
         private async Task CaptureRunningGameAndTranslateAsync()
         {
             if (!IsGameRunning || _captureGameProcess == null)
@@ -15517,6 +15668,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 Debug.WriteLine(
                     "[GameTranslate] Translation is not available because game language and target language are the same or missing.");
+                return;
+            }
+
+            if (!IsImagePreviewProgramConfigured())
+            {
+                ShowTranslationPreviewProgramWarning();
                 return;
             }
 
@@ -15596,6 +15753,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(screenshotPath))
                     return;
 
+                // 截圖完成後才顯示狀態視窗，避免狀態視窗被遊戲截圖一起擷取。
+                ShowGameTranslationStatusWindow();
+
                 Debug.WriteLine(
                     $"[GameTranslate] Screenshot={screenshotPath}");
 
@@ -15632,6 +15792,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Debug.WriteLine(
                     $"[GameTranslate] Exception: {ex}");
 
+                await CloseGameTranslationStatusWindowAsync();
+
                 await Dispatcher.InvokeAsync(() =>
                 {
                     MessageBox.Show(
@@ -15640,6 +15802,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                 });
+            }
+            finally
+            {
+                await CloseGameTranslationStatusWindowAsync();
             }
         }
 
@@ -15662,6 +15828,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 });
 
                 return;
+            }
+
+            bool previewProgramConfigured =
+                IsImagePreviewProgramConfigured();
+
+            if (!previewProgramConfigured)
+            {
+                bool continueCapture =
+                    await Dispatcher.InvokeAsync(
+                        ConfirmScreenshotWithoutPreviewProgram);
+
+                if (!continueCapture)
+                    return;
             }
 
             List<IntPtr> captureWindows = new List<IntPtr>();
@@ -15786,19 +15965,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 覆蓋 Title / ScreenShot 圖庫。
                 // =========================================================
                 bool previewConfigured =
-                    !string.IsNullOrWhiteSpace(
-                        _imageEditorConfig?.PreviewPath?.Trim()) &&
+                    previewProgramConfigured &&
                     File.Exists(_imageEditorConfig!.PreviewPath.Trim());
 
-                await Dispatcher.InvokeAsync(() =>
+                if (previewConfigured)
                 {
-                    LaunchConfiguredImagePreview(
-                        screenshotPath,
-                        gameName,
-                        "遊戲截圖",
-                        true,
-                        previewHandle);
-                });
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        LaunchConfiguredImagePreview(
+                            screenshotPath,
+                            gameName,
+                            "遊戲截圖",
+                            true,
+                            previewHandle);
+                    });
+                }
 
                 // 圖檔預覽程式是外部 Process，需要留一點時間讓它
                 // 建立視窗並把截圖真正顯示出來，再跳出置換詢問視窗。
