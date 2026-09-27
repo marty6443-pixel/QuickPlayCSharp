@@ -13848,6 +13848,9 @@ namespace QuickPlayCSharp.UI
 
             _gamePlayTimeRom = rom;
             _gamePlayTimeBaseSeconds = Math.Max(0, rom.TotalPlayTimeSeconds);
+
+            //Debug.WriteLine(
+            //    $"[PlayTimeDebug] Start | Rom={rom.RomName} | Path={rom.RomPath} | BaseSeconds={_gamePlayTimeBaseSeconds}");
             _gamePlayTimeStopwatch = System.Diagnostics.Stopwatch.StartNew();
             _gamePlayTimeRunning = true;
 
@@ -13890,6 +13893,9 @@ namespace QuickPlayCSharp.UI
             if (!_gamePlayTimeRunning)
                 return;
 
+            //Debug.WriteLine(
+            //    $"[PlayTimeDebug] Stop START | Rom={_gamePlayTimeRom?.RomName} | Path={_gamePlayTimeRom?.RomPath} | Running={_gamePlayTimeRunning}");
+
             // 先把遊戲結束前最後一段秒數寫回目前 ROM。
             UpdateGamePlayTimeDisplay();
 
@@ -13907,6 +13913,9 @@ namespace QuickPlayCSharp.UI
                 long finalPlayTime = _gamePlayTimeRom.TotalPlayTimeSeconds;
                 string romPath = _gamePlayTimeRom.RomPath ?? string.Empty;
 
+                //Debug.WriteLine(
+                //    $"[PlayTimeDebug] FinalTime | Rom={_gamePlayTimeRom.RomName} | Seconds={finalPlayTime} | Display={_gamePlayTimeRom.TotalPlayTimeDisplay}");
+
                 if (RomDataGrid != null)
                 {
                     foreach (var visibleRom in RomDataGrid.Items.OfType<GameRom>())
@@ -13915,6 +13924,8 @@ namespace QuickPlayCSharp.UI
                             !ReferenceEquals(visibleRom, _gamePlayTimeRom))
                         {
                             visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            //Debug.WriteLine(
+                            //    $"[PlayTimeDebug] DataGrid MATCH | SameInstance={ReferenceEquals(visibleRom, _gamePlayTimeRom)} | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
                         }
                     }
                 }
@@ -13927,6 +13938,8 @@ namespace QuickPlayCSharp.UI
                             !ReferenceEquals(visibleRom, _gamePlayTimeRom))
                         {
                             visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            //Debug.WriteLine(
+                            //    $"[PlayTimeDebug] Card MATCH | SameInstance={ReferenceEquals(visibleRom, _gamePlayTimeRom)} | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
                         }
                     }
                 }
@@ -14234,6 +14247,253 @@ namespace QuickPlayCSharp.UI
                 this.Show();
                 this.Focus();
                 TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
+
+                // ⏱ PLAYTIME TEST VERSION：
+                // Show() 後不要立即假設 DataGrid / Card UI 已完成重新呈現。
+                // 等 WPF 完成目前這一輪 Render，再把最後遊玩時間同步到畫面。
+                long finalPlayTimeForUi = rom.TotalPlayTimeSeconds;
+                await this.Dispatcher.InvokeAsync(
+                    async () =>
+                    {
+                        try
+                        {
+                            string romPathForUi = rom.RomPath ?? string.Empty;
+
+                            //Debug.WriteLine(
+                            //    $"[PlayTimeDebug] UI RENDER CALLBACK | Rom={rom.RomName} | Path={romPathForUi} | FinalSeconds={finalPlayTimeForUi} | Display={rom.TotalPlayTimeDisplay}");
+
+                            if (RomDataGrid != null)
+                            {
+                                // 先完成一次 Layout，接著直接檢查「累計遊玩時間」欄位
+                                // 真正產生出的 DataGridCell / TextBlock。
+                                RomDataGrid.UpdateLayout();
+
+                                foreach (var visibleRom in RomDataGrid.Items.OfType<GameRom>())
+                                {
+                                    if (string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        //Debug.WriteLine(
+                                        //    $"[PlayTimeDebug] UI RENDER DataGrid MATCH | SameInstance={ReferenceEquals(visibleRom, rom)} | Before={visibleRom.TotalPlayTimeSeconds} | BeforeDisplay={visibleRom.TotalPlayTimeDisplay}");
+                                        visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        //Debug.WriteLine(
+                                        //    $"[PlayTimeDebug] UI RENDER DataGrid AFTER | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
+
+                                        System.Windows.Controls.DataGridColumn? playTimeColumn =
+                                            RomDataGrid.Columns.FirstOrDefault(c =>
+                                                string.Equals(
+                                                    c.Header?.ToString(),
+                                                    "累計遊玩時間",
+                                                    StringComparison.Ordinal));
+
+                                        if (playTimeColumn == null)
+                                        {
+                                            //Debug.WriteLine(
+                                            //    "[PlayTimeDebug] CELL CHECK | 找不到 Header=累計遊玩時間 的 DataGridColumn");
+                                        }
+                                        else
+                                        {
+                                            //Debug.WriteLine(
+                                            //    $"[PlayTimeDebug] CELL CHECK | ColumnIndex={RomDataGrid.Columns.IndexOf(playTimeColumn)} | Header={playTimeColumn.Header}");
+
+                                            var cell = FindDataGridCell(visibleRom, playTimeColumn);
+
+                                            if (cell == null)
+                                            {
+                                                //  Debug.WriteLine(
+                                                //    "[PlayTimeDebug] CELL CHECK | DataGridCell=NULL（可能尚未產生 Row/Cell，或目前被虛擬化）");
+                                            }
+                                            else
+                                            {
+                                                //Debug.WriteLine(
+                                                //    $"[PlayTimeDebug] CELL CHECK | Cell FOUND | IsVisible={cell.IsVisible} | IsLoaded={cell.IsLoaded} | ContentType={cell.Content?.GetType().FullName ?? "NULL"}");
+
+                                                var textBlock =
+                                                    cell.Content as System.Windows.Controls.TextBlock
+                                                    ?? FindVisualChild<System.Windows.Controls.TextBlock>(cell);
+
+                                                if (textBlock == null)
+                                                {
+                                                    //Debug.WriteLine(
+                                                    //    "[PlayTimeDebug] CELL CHECK | TextBlock=NULL");
+                                                }
+                                                else
+                                                {
+                                                    var bindingExpression =
+                                                        System.Windows.Data.BindingOperations.GetBindingExpression(
+                                                            textBlock,
+                                                            System.Windows.Controls.TextBlock.TextProperty);
+
+                                                    //Debug.WriteLine(
+                                                    //    $"[PlayTimeDebug] CELL CHECK | TextBlockText={textBlock.Text} | BindingExpression={(bindingExpression == null ? "NULL" : "EXISTS")} | DataContextType={textBlock.DataContext?.GetType().FullName ?? "NULL"}");
+
+                                                    if (bindingExpression != null)
+                                                    {
+                                                        var textBinding =
+                                                            System.Windows.Data.BindingOperations.GetBinding(
+                                                                textBlock,
+                                                                System.Windows.Controls.TextBlock.TextProperty);
+
+                                                        //Debug.WriteLine(
+                                                        //    $"[PlayTimeDebug] CELL CHECK | BindingPath={textBinding?.Path?.Path ?? "<no path>"} | Status={bindingExpression.Status}");
+
+                                                        // 測試重點：GameRom 已經是正確數值，但 TextBlock 仍顯示舊值。
+                                                        // 直接要求這個 Binding 從 Source 重新取值。
+                                                        //Debug.WriteLine(
+                                                        //    $"[PlayTimeDebug] BINDING UPDATE BEFORE | Text={textBlock.Text} | SourceDisplay={visibleRom.TotalPlayTimeDisplay}");
+
+                                                        bindingExpression.UpdateTarget();
+
+                                                        //Debug.WriteLine(
+                                                        //    $"[PlayTimeDebug] BINDING UPDATE AFTER | Text={textBlock.Text} | SourceDisplay={visibleRom.TotalPlayTimeDisplay}");
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ============================================================
+                            // ⏱ 若目前排序就是「累計遊玩時間」，遊戲結束後要重新建立
+                            //    SortTotalPlayTimeSeconds，並立即重新套用排序。
+                            // ============================================================
+                            if (string.Equals(
+                                    NormalizeSortPropertyName(_activeSortPropertyName),
+                                    "SortTotalPlayTimeSeconds",
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                //Debug.WriteLine(
+                                //    $"[PlayTimeDebug] SORT REFRESH REQUEST | Mode={(_isModernCardView ? "Card" : "DataGrid")} | ActiveSort={_activeSortPropertyName} | FinalSeconds={finalPlayTimeForUi}");
+
+                                // TotalPlayTimeSeconds 已經更新完成，現在把排序鍵同步到最新數值。
+                                RebuildAllSortWeights();
+
+                                if (!_isModernCardView)
+                                {
+                                    // DataGrid 在套用排序前先記住「剛剛結束遊戲的這一筆」。
+                                    // 套用「累計遊玩時間」排序後，該遊戲很可能會跑到目前視野之外，
+                                    // 因此排序完成後必須主動把畫面追到它。
+                                    GameRom? selectedGameForSort =
+                                        RomDataGrid?.SelectedItem as GameRom ?? _selectedGame ?? rom;
+                                    string selectedRomPathForSort =
+                                        selectedGameForSort?.RomPath ?? romPathForUi;
+
+                                    // DataGrid 使用目前 ItemsSource 的 CollectionView，直接 Refresh。
+                                    ApplyDefaultSort();
+
+                                    // ⭐ 排序後重新選回原本遊戲，並把 DataGrid ScrollIntoView 到該遊戲。
+                                    // 不能只設定 SelectedItem：排序後它可能已經不在原本可視範圍。
+                                    if (RomDataGrid != null && !string.IsNullOrWhiteSpace(selectedRomPathForSort))
+                                    {
+                                        GameRom? sortedTarget = RomDataGrid.Items
+                                            .OfType<GameRom>()
+                                            .FirstOrDefault(r =>
+                                                string.Equals(
+                                                    r.RomPath ?? string.Empty,
+                                                    selectedRomPathForSort,
+                                                    StringComparison.OrdinalIgnoreCase));
+
+                                        if (sortedTarget != null)
+                                        {
+                                            RomDataGrid.SelectedItem = sortedTarget;
+                                            _selectedGame = sortedTarget;
+                                            RomDataGrid.UpdateLayout();
+                                            RomDataGrid.ScrollIntoView(sortedTarget);
+                                            UpdateRightPanelPreview();
+
+                                            //Debug.WriteLine(
+                                            //    $"[PlayTimeDebug] AUTO FOLLOW | Mode=DataGrid | Rom={sortedTarget.RomName} | Path={sortedTarget.RomPath} | Index={RomDataGrid.Items.IndexOf(sortedTarget)}");
+
+                                            // CollectionView Refresh 後 WPF 可能還會在下一個 Dispatcher
+                                            // 週期重新安排一次 Layout，因此再做一次最終定位，
+                                            // 確保遊戲真的出現在畫面中。
+                                            await Dispatcher.InvokeAsync(() =>
+                                            {
+                                                try
+                                                {
+                                                    if (RomDataGrid == null ||
+                                                        !RomDataGrid.Items.Contains(sortedTarget))
+                                                        return;
+
+                                                    RomDataGrid.SelectedItem = sortedTarget;
+                                                    _selectedGame = sortedTarget;
+                                                    RomDataGrid.UpdateLayout();
+                                                    RomDataGrid.ScrollIntoView(sortedTarget);
+                                                }
+                                                catch (Exception followEx)
+                                                {
+                                                    Debug.WriteLine(
+                                                        $"[PlayTimeDebug] AUTO FOLLOW Render failed: {followEx.Message}");
+                                                }
+                                            }, DispatcherPriority.Loaded);
+                                        }
+                                        else
+                                        {
+                                            //Debug.WriteLine(
+                                            //    $"[PlayTimeDebug] AUTO FOLLOW | DataGrid 找不到目標遊戲 | Path={selectedRomPathForSort}");
+                                        }
+                                    }
+
+                                    //Debug.WriteLine(
+                                    //    $"[PlayTimeDebug] SORT REFRESH DONE | Mode=DataGrid | Sort={_activeSortPropertyName} | Direction={_activeSortDirection}");
+                                }
+                                else
+                                {
+                                    // Card 模式重新排序目前篩選後的清單，再重新載入目前頁面。
+                                    GameRom? selectedGameForSort =
+                                        RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
+                                    _allFilteredGames = ApplyActiveSort(_allFilteredGames);
+
+                                    if (selectedGameForSort != null)
+                                    {
+                                        int selectedIndex = _allFilteredGames.IndexOf(selectedGameForSort);
+                                        _currentPage = selectedIndex >= 0
+                                            ? (selectedIndex / _pageSize) + 1
+                                            : 1;
+                                    }
+                                    else
+                                    {
+                                        _currentPage = 1;
+                                    }
+
+                                    await LoadPagedGamesAsync(_allFilteredGames);
+
+                                    if (selectedGameForSort != null &&
+                                        RomCardListBox != null &&
+                                        RomCardListBox.Items.Contains(selectedGameForSort))
+                                    {
+                                        RomCardListBox.SelectedItem = selectedGameForSort;
+                                        _selectedGame = selectedGameForSort;
+                                        RomCardListBox.ScrollIntoView(selectedGameForSort);
+                                    }
+
+                                    //Debug.WriteLine(
+                                    //    $"[PlayTimeDebug] SORT REFRESH DONE | Mode=Card | Sort={_activeSortPropertyName} | Direction={_activeSortDirection}");
+                                }
+                            }
+
+                            if (RomCardListBox != null)
+                            {
+                                foreach (var visibleRom in RomCardListBox.Items.OfType<GameRom>())
+                                {
+                                    if (string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        //Debug.WriteLine(
+                                        //    $"[PlayTimeDebug] UI RENDER Card MATCH | SameInstance={ReferenceEquals(visibleRom, rom)} | Before={visibleRom.TotalPlayTimeSeconds} | BeforeDisplay={visibleRom.TotalPlayTimeDisplay}");
+                                        visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        //Debug.WriteLine(
+                                        //    $"[PlayTimeDebug] UI RENDER Card AFTER | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
+                                    }
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[PlayTimeTest] UI 最終更新失敗: {ex}");
+                        }
+                    },
+                    System.Windows.Threading.DispatcherPriority.Render).Task.Unwrap();
 
                 if (emu.UnmountDiscAfterExit && !string.IsNullOrWhiteSpace(emu.UnmountCommand))
                 {
