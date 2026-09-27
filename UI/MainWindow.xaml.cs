@@ -422,6 +422,13 @@ namespace QuickPlayCSharp.UI
         private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
         private bool _gameTrackingReleased = false;
 
+        // 🎮 累計遊玩時間：只追蹤目前由 GPC 啟動的這一款遊戲。
+        private System.Windows.Threading.DispatcherTimer? _gamePlayTimeTimer = null;
+        private System.Diagnostics.Stopwatch? _gamePlayTimeStopwatch = null;
+        private GameRom? _gamePlayTimeRom = null;
+        private long _gamePlayTimeBaseSeconds = 0;
+        private bool _gamePlayTimeRunning = false;
+
         // 通知欄右鍵的「擷取遊戲畫面」項目。
         private System.Windows.Forms.ToolStripMenuItem? _trayCaptureGameMenuItem = null;
         private System.Windows.Forms.ToolStripSeparator? _trayCaptureGameMenuSeparator = null;
@@ -2202,6 +2209,9 @@ namespace QuickPlayCSharp.UI
                 "SortIs18Plus" => "SortIs18Plus",
                 "SortEmulator" => "SortEmulator",
                 "SortParameters" => "SortParameters",
+                "TotalPlayTimeSeconds" => "SortTotalPlayTimeSeconds",
+                "TotalPlayTimeDisplay" => "SortTotalPlayTimeSeconds",
+                "SortTotalPlayTimeSeconds" => "SortTotalPlayTimeSeconds",
                 "SortIsCompleted" => "SortIsCompleted",
                 "SortComment" => "SortComment",
                 "SortAlternativeName" => "SortAlternativeName",
@@ -2281,6 +2291,7 @@ namespace QuickPlayCSharp.UI
                 rom.SortIs18Plus = sortSource.Is18Plus;
                 rom.SortEmulator = sortSource.Emulator?.EmulatorName ?? string.Empty;
                 rom.SortParameters = sortSource.Parameters ?? string.Empty;
+                rom.SortTotalPlayTimeSeconds = sortSource.TotalPlayTimeSeconds;
                 rom.SortIsCompleted = sortSource.IsCompleted;
                 rom.SortComment = sortSource.Comment ?? string.Empty;
                 rom.SortAlternativeName = sortSource.AlternativeName ?? string.Empty;
@@ -10205,6 +10216,7 @@ namespace QuickPlayCSharp.UI
                 rom.IsExecutable,
                 rom.Is18Plus,
                 rom.IsCompleted,
+                rom.TotalPlayTimeSeconds,
                 rom.Parameters ?? string.Empty,
                 rom.Platform ?? string.Empty,
                 rom.Emulator?.EmulatorName ?? string.Empty,
@@ -10240,6 +10252,7 @@ namespace QuickPlayCSharp.UI
             nameof(GameRom.IsExecutable),
             nameof(GameRom.Is18Plus),
             nameof(GameRom.IsCompleted),
+            nameof(GameRom.TotalPlayTimeSeconds),
             nameof(GameRom.Parameters),
             nameof(GameRom.Platform),
             nameof(GameRom.Emulator),
@@ -11188,6 +11201,7 @@ namespace QuickPlayCSharp.UI
                 IsExecutable = rom.IsExecutable,
                 Is18Plus = rom.Is18Plus,
                 IsCompleted = rom.IsCompleted,
+                TotalPlayTimeSeconds = rom.TotalPlayTimeSeconds,
                 Parameters = rom.Parameters,
                 Platform = rom.Platform,
                 Emulator = rom.Emulator,
@@ -11214,6 +11228,7 @@ namespace QuickPlayCSharp.UI
                 SortIs18Plus = rom.SortIs18Plus,
                 SortEmulator = rom.SortEmulator,
                 SortParameters = rom.SortParameters,
+                SortTotalPlayTimeSeconds = rom.SortTotalPlayTimeSeconds,
                 SortIsCompleted = rom.SortIsCompleted,
                 SortComment = rom.SortComment,
                 SortAlternativeName = rom.SortAlternativeName
@@ -13815,6 +13830,119 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // ============================================================
+        // 🎮 累計遊玩時間
+        //
+        // 開始：實際啟動 Process 成功後開始計時。
+        // 結束：
+        //   1. 遊戲正常結束、GPC 顯示 UI 前
+        //   2. 使用者從通知欄選擇「強制顯示 UI」時
+        //
+        // 累計秒數寫入 GameRom.TotalPlayTimeSeconds，並沿用既有
+        // rom_changes.json Delta 機制；下一次 F5 / 重啟時再由既有
+        // Full Save 寫入 rom_cache.json。
+        // ============================================================
+        private void StartGamePlayTimeTimer(GameRom rom)
+        {
+            StopGamePlayTimeTimer(saveChanges: false);
+
+            _gamePlayTimeRom = rom;
+            _gamePlayTimeBaseSeconds = Math.Max(0, rom.TotalPlayTimeSeconds);
+            _gamePlayTimeStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            _gamePlayTimeRunning = true;
+
+            if (_gamePlayTimeTimer == null)
+            {
+                _gamePlayTimeTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(1)
+                };
+
+                _gamePlayTimeTimer.Tick += (s, e) =>
+                {
+                    UpdateGamePlayTimeDisplay();
+                };
+            }
+
+            _gamePlayTimeTimer.Stop();
+            _gamePlayTimeTimer.Start();
+            UpdateGamePlayTimeDisplay();
+        }
+
+        private void UpdateGamePlayTimeDisplay()
+        {
+            if (!_gamePlayTimeRunning ||
+                _gamePlayTimeRom == null ||
+                _gamePlayTimeStopwatch == null)
+            {
+                return;
+            }
+
+            long elapsedSeconds =
+                Math.Max(0, (long)_gamePlayTimeStopwatch.Elapsed.TotalSeconds);
+
+            _gamePlayTimeRom.TotalPlayTimeSeconds =
+                _gamePlayTimeBaseSeconds + elapsedSeconds;
+        }
+
+        private void StopGamePlayTimeTimer(bool saveChanges)
+        {
+            if (!_gamePlayTimeRunning)
+                return;
+
+            // 先把遊戲結束前最後一段秒數寫回目前 ROM。
+            UpdateGamePlayTimeDisplay();
+
+            if (_gamePlayTimeTimer != null)
+                _gamePlayTimeTimer.Stop();
+
+            _gamePlayTimeStopwatch?.Stop();
+            _gamePlayTimeRunning = false;
+
+            // 遊戲結束時，畫面上顯示的 GameRom 物件有可能不是計時器持有的
+            // 同一個 instance（例如列表曾經重新整理/重建過）。
+            // 因此把最後數值同步到目前 DataGrid / 卡片列表，確保 UI 立即更新。
+            if (_gamePlayTimeRom != null)
+            {
+                long finalPlayTime = _gamePlayTimeRom.TotalPlayTimeSeconds;
+                string romPath = _gamePlayTimeRom.RomPath ?? string.Empty;
+
+                if (RomDataGrid != null)
+                {
+                    foreach (var visibleRom in RomDataGrid.Items.OfType<GameRom>())
+                    {
+                        if (string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase) &&
+                            !ReferenceEquals(visibleRom, _gamePlayTimeRom))
+                        {
+                            visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                        }
+                    }
+                }
+
+                if (RomCardListBox != null)
+                {
+                    foreach (var visibleRom in RomCardListBox.Items.OfType<GameRom>())
+                    {
+                        if (string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase) &&
+                            !ReferenceEquals(visibleRom, _gamePlayTimeRom))
+                        {
+                            visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                        }
+                    }
+                }
+
+                if (saveChanges)
+                {
+                    // 沿用既有 Delta 儲存機制。
+                    _ = SaveRomCacheToDiskAsync();
+                }
+            }
+
+            _gamePlayTimeStopwatch = null;
+            _gamePlayTimeRom = null;
+            _gamePlayTimeBaseSeconds = 0;
+        }
+
         private void BtnLaunchGame_RightClick(object sender, RoutedEventArgs e)
         {
             GameRom? selectedRom = null;
@@ -14040,6 +14168,9 @@ namespace QuickPlayCSharp.UI
                 // 3. 監控邏輯：無論是哪種啟動方式，統一等待
                 if (gameProcess != null)
                 {
+                    // Process.Start() 成功後才正式開始累計遊玩時間。
+                    StartGamePlayTimeTimer(rom);
+
                     // 原生模擬器：Process.Start() 本身就是實際遊戲視窗的 Process。
                     // 捷徑模式則會在 WaitForGameExit() 找到真正的遊戲 Process 後再更新。
                     if (!emu.UseShortcutLaunch)
@@ -14075,6 +14206,9 @@ namespace QuickPlayCSharp.UI
                     UpdateTrayGameTranslateMenusState();
                     return;
                 }
+
+                // 遊戲正常結束後：先停止累計時間，再解鎖狀態。
+                StopGamePlayTimeTimer(saveChanges: true);
 
                 // 遊戲正常結束後：解鎖狀態
                 IsGameRunning = false;
@@ -14124,6 +14258,9 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
+                // 啟動鏈發生例外時也要結束本次計時，避免下一款遊戲沿用上一款的計時器。
+                StopGamePlayTimeTimer(saveChanges: true);
+
                 // 若發生錯誤，確保恢復文字
                 if (_notifyIcon != null)
                     _notifyIcon.Text = "Game Power Center - 復古遊戲管理前端";
@@ -17832,6 +17969,42 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private async void MenuResetPlayTime_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedItems =
+                RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
+                ?? new List<GameRom>();
+
+            if (selectedItems.Count == 0)
+                return;
+
+            // 正在執行中的遊戲也允許重置；若重置的是目前正在計時的 ROM，
+            // 直接同步重設計時基準，避免下一個 Tick 又把舊時間加回來。
+            foreach (var rom in selectedItems)
+            {
+                rom.TotalPlayTimeSeconds = 0;
+
+                if (_gamePlayTimeRunning &&
+                    ReferenceEquals(_gamePlayTimeRom, rom) &&
+                    _gamePlayTimeStopwatch != null)
+                {
+                    _gamePlayTimeBaseSeconds = 0;
+                    _gamePlayTimeStopwatch.Restart();
+                }
+            }
+
+            if (!_isModernCardView && _isEditingMode)
+                _suppressDataGridAutoScrollAfterBatch = true;
+
+            await SaveRomCacheToDiskAsync();
+            RefreshListKeepSearchMode();
+
+            TxtStatus.Text =
+                selectedItems.Count == 1
+                    ? $"⏱ 已重置【{selectedItems[0].RomName}】的累積遊玩時間。"
+                    : $"⏱ 已重置 {selectedItems.Count} 款遊戲的累積遊玩時間。";
+        }
+
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
             var selectedItems = RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
@@ -17839,6 +18012,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedItems.Count == 0) return;
 
             var selectedRom = selectedItems.First();
+
+            // =========================================================
+            // ⏱ 累計遊玩時間：單選 / 多選都可以重置。
+            // 編輯模式中仍保留此特殊操作，但 DataGrid 欄位本身維持唯讀。
+            // =========================================================
+            if (MenuResetPlayTime != null)
+            {
+                // 「重置累積時間」只在編輯模式提供，並支援單選 / 多選。
+                MenuResetPlayTime.Visibility =
+                    _isEditingMode ? Visibility.Visible : Visibility.Collapsed;
+
+                MenuResetPlayTime.Header =
+                    selectedItems.Count == 1
+                        ? "⏱ 重置累積時間"
+                        : $"⏱ 重置累積時間 ({selectedItems.Count} 款)";
+            }
+
+            if (MenuPlayTimeSeparator != null)
+            {
+                MenuPlayTimeSeparator.Visibility =
+                    _isEditingMode ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             // =========================================================
             // 🔍 跨平台搜尋相似遊戲
@@ -20722,6 +20917,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             try
             {
                 _gameTrackingReleased = true;
+
+                // 強制顯示 UI 即視為本次 GPC 遊戲追蹤結束，遊玩時間在此刻停止。
+                StopGamePlayTimeTimer(saveChanges: true);
 
                 try
                 {

@@ -23,6 +23,47 @@ namespace QuickPlayCSharp.Models
         public string Comment { get; set; } = string.Empty;         // 備註 / 心得 / 攻略提示
         public string Parameters { get; set; } = string.Empty;      // 該 ROM 專屬的獨立啟動參數
         public bool IsCompleted { get; set; } = false;
+        // 🎮 累計遊玩時間（單位：秒）。遊戲執行時由 MainWindow 自動累計。
+        // 這個欄位不提供 DataGrid 直接編輯，只能透過遊戲計時或右鍵「重置累積時間」變更。
+        private long _totalPlayTimeSeconds = 0;
+        public long TotalPlayTimeSeconds
+        {
+            get => _totalPlayTimeSeconds;
+            set
+            {
+                long normalizedValue = Math.Max(0, value);
+                if (_totalPlayTimeSeconds != normalizedValue)
+                {
+                    _totalPlayTimeSeconds = normalizedValue;
+                    OnPropertyChanged(nameof(TotalPlayTimeSeconds));
+                    OnPropertyChanged(nameof(TotalPlayTimeDisplay));
+                }
+            }
+        }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string TotalPlayTimeDisplay
+        {
+            get
+            {
+                long totalSeconds = Math.Max(0, TotalPlayTimeSeconds);
+
+                // 0~59 秒：X秒
+                // 1~59 分：X分XX秒
+                // 1 小時以上：X小時XX分XX秒
+                if (totalSeconds < 60)
+                    return $"{totalSeconds}秒";
+
+                long hours = totalSeconds / 3600;
+                long minutes = (totalSeconds % 3600) / 60;
+                long seconds = totalSeconds % 60;
+
+                if (hours == 0)
+                    return $"{minutes}分{seconds:00}秒";
+
+                return $"{hours}小時{minutes:00}分{seconds:00}秒";
+            }
+        }
         // ⭕ 新增：原始唯讀檔名（例如: Super Mario Bros (U).nes）
         // 雖然有 set 讓 Json 讀取，但在 UI 表格上我們不提供任何修改管道，達到不可被修改的效果
         public string RomFileName { get; set; } = string.Empty;
@@ -98,6 +139,8 @@ namespace QuickPlayCSharp.Models
         public string SortEmulator { get; set; } = string.Empty;
         [System.Text.Json.Serialization.JsonIgnore]
         public string SortParameters { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public long SortTotalPlayTimeSeconds { get; set; } = 0;
         [System.Text.Json.Serialization.JsonIgnore]
         public bool SortIsCompleted { get; set; } = false;
         [System.Text.Json.Serialization.JsonIgnore]

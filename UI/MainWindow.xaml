@@ -315,6 +315,12 @@
                                     <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列" Visibility="Visible"></MenuItem>
                                     <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 批次修改 -->
+                                    <Separator x:Name="MenuPlayTimeSeparator" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuResetPlayTime"
+                                              Header="⏱ 重置累積時間"
+                                              Click="MenuResetPlayTime_Click"
+                                              Visibility="Collapsed"/>
+
                                     <Separator x:Name="MenuBatchEditSeparator"
                                            Visibility="Collapsed"/>
 
@@ -517,6 +523,13 @@
                                 </DataGridComboBoxColumn>
 
                                 <DataGridTextColumn Header="專屬參數" SortMemberPath="SortParameters" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
+
+                                <DataGridTextColumn Header="累計遊玩時間"
+                                                    SortMemberPath="SortTotalPlayTimeSeconds"
+                                                    Binding="{Binding TotalPlayTimeDisplay}"
+                                                    Width="150"
+                                                    IsReadOnly="True"
+                                                    CanUserResize="True"/>
 
                                 <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="SortIsCompleted" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -953,6 +966,7 @@
                                 <ComboBoxItem Content="18+" Tag="SortIs18Plus"/>
                                 <ComboBoxItem Content="執行模擬器" Tag="SortEmulator"/>
                                 <ComboBoxItem Content="專屬參數" Tag="SortParameters"/>
+                                <ComboBoxItem Content="累計遊玩時間" Tag="SortTotalPlayTimeSeconds"/>
                                 <ComboBoxItem Content="已通關" Tag="SortIsCompleted"/>
                                 <ComboBoxItem Content="備註說明" Tag="SortComment"/>
                                 <ComboBoxItem Content="經典系列" Tag="Series"/>

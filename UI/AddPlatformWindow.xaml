@@ -305,7 +305,7 @@
                 </Border>
             </Grid>
             <Grid Grid.Row="2" Margin="0,8,0,0">
-                <TextBlock Text="此字型大小會因為最後AI翻譯結果的文字長度與空間而自動調整，請以此預覽為準。"
+                <TextBlock Text="此字型大小會因為最後AI翻譯結果的文字長度與空間而自動調整，請以實際結果為準。"
                            VerticalAlignment="Center"
                            Foreground="Red"
                            />
