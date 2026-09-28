@@ -426,6 +426,21 @@ namespace QuickPlayCSharp.UI
         // 才會把同一 Process 的多個遊戲視窗垂直合併成一張截圖。
         private bool _captureGameMergeWindows = false;
 
+        // ⭐ 截圖相關的待處理對話框。
+        //    - 置換 Title / ScreenShot 對話框：若使用者又按新的截圖/翻譯，
+        //      視為前一次取消，立即關閉並執行新的動作。
+        //    - 多視窗翻譯選擇對話框：在使用者選完圖片並完成翻譯以前，
+        //      所有新的截圖/翻譯動作都視為無效，只提示使用者先完成目前翻譯。
+        private Window? _pendingScreenshotDialog = null;
+        private bool _pendingScreenshotDialogIsTranslationSelection = false;
+
+        private enum PendingScreenshotAction
+        {
+            None,
+            Capture,
+            Translate
+        }
+
         // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
         //    按下後會取消 GPC 對目前遊戲的 Process 等待追蹤，但不會關閉遊戲本身。
         private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
@@ -16126,6 +16141,60 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 MessageBoxImage.Warning);
         }
 
+        private async Task RequestScreenshotActionAsync(
+            PendingScreenshotAction action)
+        {
+            // ------------------------------------------------------------
+            // 情況 A：目前正在等待「Title / ScreenShot」選擇。
+            // 新的截圖 / 翻譯 = 視為前一次取消，關閉舊對話框後直接執行新動作。
+            // ------------------------------------------------------------
+            if (_pendingScreenshotDialog != null &&
+                _pendingScreenshotDialog.IsVisible &&
+                !_pendingScreenshotDialogIsTranslationSelection)
+            {
+                Window oldDialog = _pendingScreenshotDialog;
+
+                try
+                {
+                    if (oldDialog.Tag is null)
+                        oldDialog.Tag = ScreenshotLibraryReplaceChoice.Cancel;
+
+                    oldDialog.DialogResult = false;
+                }
+                catch
+                {
+                    try { oldDialog.Close(); } catch { }
+                }
+            }
+
+            // ------------------------------------------------------------
+            // 情況 B：目前正在等待多視窗翻譯選擇。
+            // 在使用者選擇圖片並完成目前翻譯以前，所有新的截圖/翻譯
+            // 動作一律視為無效；不排隊、不在翻譯完成後自動執行。
+            // ------------------------------------------------------------
+            if (_pendingScreenshotDialog != null &&
+                _pendingScreenshotDialog.IsVisible &&
+                _pendingScreenshotDialogIsTranslationSelection)
+            {
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    MessageBox.Show(
+                        _pendingScreenshotDialog,
+                        "目前正在等待選擇要翻譯的截圖。\n\n請先選擇第一張或第二張完成翻譯，完成翻譯後再進行下一個動作。",
+                        "截圖並翻譯",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                });
+
+                return;
+            }
+
+            if (action == PendingScreenshotAction.Capture)
+                await CaptureRunningGameAndOpenViewerAsync();
+            else if (action == PendingScreenshotAction.Translate)
+                await CaptureRunningGameAndTranslateAsync();
+        }
+
         private async Task CaptureRunningGameAndTranslateAsync()
         {
             if (!IsGameRunning || _captureGameProcess == null)
@@ -16759,7 +16828,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             root.Children.Add(cancelButton);
 
             dialog.Content = root;
-            dialog.ShowDialog();
+
+            _pendingScreenshotDialog = dialog;
+            _pendingScreenshotDialogIsTranslationSelection = false;
+
+            try
+            {
+                dialog.ShowDialog();
+            }
+            finally
+            {
+                if (ReferenceEquals(_pendingScreenshotDialog, dialog))
+                {
+                    _pendingScreenshotDialog = null;
+                    _pendingScreenshotDialogIsTranslationSelection = false;
+                }
+            }
 
             if (dialog.Tag is ValueTuple<int, ScreenshotLibraryReplaceChoice> result)
                 return result;
@@ -16847,7 +16931,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             root.Children.Add(buttons);
 
             dialog.Content = root;
-            dialog.ShowDialog();
+
+            _pendingScreenshotDialog = dialog;
+            _pendingScreenshotDialogIsTranslationSelection = false;
+
+            try
+            {
+                dialog.ShowDialog();
+            }
+            finally
+            {
+                if (ReferenceEquals(_pendingScreenshotDialog, dialog))
+                {
+                    _pendingScreenshotDialog = null;
+                    _pendingScreenshotDialogIsTranslationSelection = false;
+                }
+            }
 
             return dialog.Tag is ScreenshotLibraryReplaceChoice choice
                 ? choice
@@ -21397,7 +21496,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (!IsGameRunning || _captureGameProcess == null)
                         return;
 
-                    _ = CaptureRunningGameAndOpenViewerAsync();
+                    _ = RequestScreenshotActionAsync(PendingScreenshotAction.Capture);
                 };
 
                 trayMenu.Items.Add(_trayCaptureGameMenuItem);
@@ -21427,7 +21526,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         return;
                     }
 
-                    _ = CaptureRunningGameAndTranslateAsync();
+                    _ = RequestScreenshotActionAsync(PendingScreenshotAction.Translate);
                 };
 
                 trayMenu.Items.Add(_trayTranslateGameMenuItem);
@@ -23090,7 +23189,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (IsGameRunning &&
                     _captureGameProcess != null)
                 {
-                    _ = CaptureRunningGameAndTranslateAsync();
+                    _ = RequestScreenshotActionAsync(PendingScreenshotAction.Translate);
                 }
 
                 return IntPtr.Zero;
@@ -23109,7 +23208,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (IsGameRunning)
                 {
-                    _ = CaptureRunningGameAndOpenViewerAsync();
+                    _ = RequestScreenshotActionAsync(PendingScreenshotAction.Capture);
                 }
 
                 return IntPtr.Zero;
@@ -36224,7 +36323,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             dialog.Content = root;
 
-            dialog.ShowDialog();
+            _pendingScreenshotDialog = dialog;
+            _pendingScreenshotDialogIsTranslationSelection = true;
+
+            try
+            {
+                dialog.ShowDialog();
+            }
+            finally
+            {
+                if (ReferenceEquals(_pendingScreenshotDialog, dialog))
+                {
+                    _pendingScreenshotDialog = null;
+                    _pendingScreenshotDialogIsTranslationSelection = false;
+                }
+            }
 
             return selectedIndex;
         }
