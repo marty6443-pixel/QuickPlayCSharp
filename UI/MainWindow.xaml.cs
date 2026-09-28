@@ -231,6 +231,8 @@ namespace QuickPlayCSharp.UI
         // 在 MainWindow 類別中加入
         private string _currentSearchCriteria = "GameNameComposite"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
+        // 中文 / 日文 / 其他 IME 輸入期間，不要讓搜尋刷新搶走輸入法候選字與游標。
+        private bool _searchImeComposing = false;
         // ============================================================
         // ⭐ 搜尋關鍵字歷史
         // 最多 5 筆；最新在最上面、最舊在最下面。
@@ -602,6 +604,22 @@ namespace QuickPlayCSharp.UI
                 textBox.TextChanged -= CmbSearchKey_TextChanged;
                 textBox.TextChanged += CmbSearchKey_TextChanged;
 
+                // ⭐ IME 防護：中文輸入法組字期間，TextChanged 會反覆觸發。
+                // 不讓搜尋刷新在候選字尚未確定前介入，避免「卡頓 / 候選框跳掉 / 游標失焦」。
+                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputStartEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputStart));
+                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputUpdateEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputUpdate));
+                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputComplete));
+
+                textBox.AddHandler(TextCompositionManager.PreviewTextInputStartEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputStart));
+                textBox.AddHandler(TextCompositionManager.PreviewTextInputUpdateEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputUpdate));
+                textBox.AddHandler(TextCompositionManager.PreviewTextInputEvent,
+                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputComplete));
+
                 textBox.PreviewTextInput -= SearchComboEditableTextBox_PreviewTextInput;
                 textBox.PreviewTextInput += SearchComboEditableTextBox_PreviewTextInput;
 
@@ -610,6 +628,28 @@ namespace QuickPlayCSharp.UI
             }
 
         }
+        private void SearchTextBox_PreviewTextInputStart(object sender, TextCompositionEventArgs e)
+        {
+            _searchImeComposing = true;
+            _searchDebounceTimer?.Stop();
+        }
+
+        private void SearchTextBox_PreviewTextInputUpdate(object sender, TextCompositionEventArgs e)
+        {
+            // IME 組字中的每次更新都可能造成 TextChanged；保持搜尋暫停。
+            _searchImeComposing = true;
+            _searchDebounceTimer?.Stop();
+        }
+
+        private void SearchTextBox_PreviewTextInputComplete(object sender, TextCompositionEventArgs e)
+        {
+            // 這裡代表一次 IME 組字已經確定；不要立即 Filter，
+            // 讓 TextChanged 先完成，然後再用既有 debounce 搜尋。
+            _searchImeComposing = false;
+            SearchDebounceTimer.Stop();
+            SearchDebounceTimer.Start();
+        }
+
 
         private void SearchComboEditableTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
@@ -1134,7 +1174,7 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Threading.DispatcherTimer CreateSearchTimer()
         {
             var timer = new System.Windows.Threading.DispatcherTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(200);
+            timer.Interval = TimeSpan.FromMilliseconds(300);
             timer.Tick += (s, e) =>
             {
                 _searchDebounceTimer?.Stop();
@@ -20542,6 +20582,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // ====================================================================
         protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            // ⭐ 關閉程式前最後一次抓取目前畫面狀態。
+            // 卡片模式的圖片種類是 ComboBox 即時狀態，不能只依賴
+            // 選取遊戲時建立的 _pendingLastSelectedContent；否則使用者
+            // 切換圖片種類後直接關閉程式，可能仍寫入舊的 Flyer / Title 等值。
+            try
+            {
+                CaptureCurrentLastSelectedState();
+                //Debug.WriteLine(
+                  //  $"[GPC-CARD-IMAGE-TYPE][DEBUG][CLOSE] mode={(_isModernCardView ? "Modern" : "Traditional")}, imageType={_lastSelectedImageType}");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GPC-CARD-IMAGE-TYPE][DEBUG][CLOSE] capture failed: {ex.Message}");
+            }
+
             // ================================================================
             // 🔒 編輯模式的變更尚未 Commit
             //
@@ -22563,6 +22618,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 此時不要觸發搜尋，避免歷史清單刷新造成額外 Filter。
             if (_searchHistoryUpdating)
                 return;
+
+            // ⭐ 中文輸入法組字期間不要搜尋。
+            // TextChanged 可能因候選字更新而連續觸發，若此時 FilterRomList()
+            // 重建清單，會讓輸入法感覺「卡住」，甚至影響候選字視窗。
+            if (_searchImeComposing)
+            {
+                _searchDebounceTimer?.Stop();
+                return;
+            }
 
             string keyword = CmbSearchKey.Text.Trim();
 
@@ -28891,6 +28955,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!_isModernCardView)
                 return;
+
+            // ⭐ 卡片模式圖片種類必須即時同步到全域狀態與關閉程式用的
+            // _pendingLastSelectedContent。原本這裡只重新載入圖片，
+            // 沒有更新 _lastSelectedImageType，因此直接關閉程式時可能
+            // 把舊的圖片種類（例如 Flyer）寫回 last_selected_rom.txt。
+            string currentImageType = GetCurrentCardImageTypeNameInternal();
+            if (!string.IsNullOrWhiteSpace(currentImageType))
+            {
+                _lastSelectedImageType = currentImageType;
+                CaptureCurrentLastSelectedState();
+                //Debug.WriteLine(
+                //    $"[GPC-CARD-IMAGE-TYPE][DEBUG][CHANGE] imageType={currentImageType}");
+            }
+
             // 1. 當切換圖片種類時，把目前畫面上所有遊戲的封面路徑清空（或還原為預設圖）
             if (RomCardListBox?.ItemsSource is System.Collections.IEnumerable items)
             {
