@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -31,6 +31,7 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
             LoadIconList();
+            UpdateIconPreview();
 
             if (existingConfig != null)
             {
@@ -57,16 +58,79 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons");
+                string? previousSelection = CboSeriesIcon?.SelectedItem?.ToString();
+                string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "series");
+                var files = new List<string>();
+
                 if (Directory.Exists(iconsDir))
                 {
-                    var files = Directory.GetFiles(iconsDir, "*.ico")
-                                         .Select(Path.GetFileName)
-                                         .ToList();
-                    CboSeriesIcon.ItemsSource = files;
+                    files = Directory.GetFiles(iconsDir, "*.ico")
+                                     .Select(Path.GetFileName)
+                                     .Where(f => !string.IsNullOrWhiteSpace(f))
+                                     .Cast<string>()
+                                     .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                                     .ToList();
                 }
+
+                if (files.Count == 0)
+                    files.Add("series.ico");
+
+                CboSeriesIcon!.ItemsSource = files;
+
+                var match = !string.IsNullOrWhiteSpace(previousSelection)
+                    ? files.FirstOrDefault(f => string.Equals(f, previousSelection, StringComparison.OrdinalIgnoreCase))
+                    : null;
+
+                CboSeriesIcon.SelectedItem = match
+                    ?? files.FirstOrDefault(f => string.Equals(f, "series.ico", StringComparison.OrdinalIgnoreCase))
+                    ?? files[0];
+
+                UpdateIconPreview();
             }
-            catch { /* 放行 */ }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("重新掃描系列 icons 失敗: " + ex.Message);
+            }
+        }
+
+        private void BtnRefreshIcons_Click(object sender, RoutedEventArgs e)
+        {
+            LoadIconList();
+        }
+
+        private void CboSeriesIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateIconPreview();
+        }
+
+        private void UpdateIconPreview()
+        {
+            if (ImgSeriesIconPreview == null || CboSeriesIcon == null)
+                return;
+
+            string selectedIcon = CboSeriesIcon.SelectedItem?.ToString() ?? "series.ico";
+            string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "series", selectedIcon);
+
+            try
+            {
+                if (!File.Exists(localPath))
+                {
+                    ImgSeriesIconPreview.Source = null;
+                    return;
+                }
+
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.UriSource = new Uri(localPath);
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                ImgSeriesIconPreview.Source = bitmap;
+            }
+            catch (Exception ex)
+            {
+                ImgSeriesIconPreview.Source = null;
+                System.Diagnostics.Debug.WriteLine("無法載入系列圖示: " + ex.Message);
+            }
         }
 
         // 🌟【新增】瀏覽代表圖片的按鈕事件

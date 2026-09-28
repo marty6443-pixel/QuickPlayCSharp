@@ -1164,7 +1164,7 @@ namespace QuickPlayCSharp.UI
             public List<QuickPlayCSharp.Models.Emulator> Emulators { get; set; } = new List<QuickPlayCSharp.Models.Emulator>();
             public string DefaultEmulatorId { get; set; } = string.Empty;
             // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
-            public string PlatformIcon { get; set; } = "UI/icons/series.ico";
+            public string PlatformIcon { get; set; } = "icons/platforms/series.ico";
             public string? DeviceXmlPath { get; set; }
 
             // 截圖翻譯用字型大小：平台專屬設定。
@@ -1174,7 +1174,7 @@ namespace QuickPlayCSharp.UI
         public class CustomSeriesConfig
         {
             public string SeriesName { get; set; } = string.Empty; // 系列名稱
-            public string SeriesIcon { get; set; } = "UI/icons/series.ico"; // 系列圖示，預設為 series.ico
+            public string SeriesIcon { get; set; } = "icons/series/series.ico"; // 系列圖示，預設為 series.ico
             // 🌟【新增】系列代表圖片與詳細說明
             public string SeriesImagePath { get; set; } = string.Empty;
             public string SeriesDescription { get; set; } = string.Empty;
@@ -4588,6 +4588,63 @@ namespace QuickPlayCSharp.UI
             RefreshListKeepSearchMode();
         }
 
+        // ================================================================
+        // 🎯 自訂平台 / 經典系列圖示路徑解析
+        //
+        // 新版：
+        //   平台圖示 → icons/platforms/
+        //   系列圖示 → icons/series/
+        //
+        // 同時保留舊版設定檔相容性：若 JSON 裡仍是 UI/icons/xxx.ico、
+        // icons/xxx.ico 或只有 xxx.ico，會依序嘗試舊路徑。
+        // ================================================================
+        private static string ResolveCustomIconPath(string? iconRef, string folderName, string defaultIcon)
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string fileName = Path.GetFileName(iconRef ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(fileName))
+                fileName = defaultIcon;
+
+            var candidates = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(iconRef))
+            {
+                if (Path.IsPathRooted(iconRef))
+                {
+                    candidates.Add(iconRef);
+                }
+                else
+                {
+                    candidates.Add(Path.Combine(baseDir, iconRef.Replace('/', Path.DirectorySeparatorChar)));
+                }
+            }
+
+            candidates.Add(Path.Combine(baseDir, "icons", folderName, fileName));
+            candidates.Add(Path.Combine(baseDir, "icons", fileName));
+            candidates.Add(Path.Combine(baseDir, "UI", "icons", fileName));
+            candidates.Add(Path.Combine(baseDir, "icons", folderName, defaultIcon));
+            candidates.Add(Path.Combine(baseDir, "icons", defaultIcon));
+            candidates.Add(Path.Combine(baseDir, "UI", "icons", defaultIcon));
+
+            foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+
+            return string.Empty;
+        }
+
+        private static string ResolvePlatformIconPath(string? iconRef, string defaultIcon = "series.ico")
+        {
+            return ResolveCustomIconPath(iconRef, "platforms", defaultIcon);
+        }
+
+        private static string ResolveSeriesIconPath(string? iconRef, string defaultIcon = "series.ico")
+        {
+            return ResolveCustomIconPath(iconRef, "series", defaultIcon);
+        }
+
         private void UpdatePlatformTreeView()
         {
             // ====================================================================
@@ -4804,21 +4861,13 @@ namespace QuickPlayCSharp.UI
                                         "Softlist",
                                         StringComparison.OrdinalIgnoreCase));
 
-                        string slIconName =
-                            string.IsNullOrWhiteSpace(
-                                softlistContainerConfig?.PlatformIcon)
-                                ? "mess.ico"
-                                : Path.GetFileName(
-                                    softlistContainerConfig.PlatformIcon);
-
                         string localSlIconPath =
-                            Path.Combine(
-                                AppDomain.CurrentDomain.BaseDirectory,
-                                "icons",
-                                slIconName);
+                            ResolvePlatformIconPath(
+                                softlistContainerConfig?.PlatformIcon,
+                                "mess.ico");
 
                         string slIconUri =
-                            File.Exists(localSlIconPath)
+                            !string.IsNullOrEmpty(localSlIconPath)
                                 ? new Uri(localSlIconPath).AbsoluteUri
                                 : "UI/icons/mess.ico";
 
@@ -4836,19 +4885,11 @@ namespace QuickPlayCSharp.UI
                                     !r.IsGroupChild)
                                 .Count;
 
-                            string iconName =
-                                string.IsNullOrWhiteSpace(plat.PlatformIcon)
-                                    ? "series.ico"
-                                    : Path.GetFileName(plat.PlatformIcon);
-
                             string localDiskPath =
-                                Path.Combine(
-                                    AppDomain.CurrentDomain.BaseDirectory,
-                                    "icons",
-                                    iconName);
+                                ResolvePlatformIconPath(plat.PlatformIcon);
 
                             string platIconPath =
-                                File.Exists(localDiskPath)
+                                !string.IsNullOrEmpty(localDiskPath)
                                     ? new Uri(localDiskPath).AbsoluteUri
                                     : "UI/icons/series.ico";
 
@@ -4934,21 +4975,11 @@ namespace QuickPlayCSharp.UI
                                         .Count;
                                 }
 
-                                string iconName =
-                                    string.IsNullOrWhiteSpace(
-                                        softPlat.PlatformIcon)
-                                        ? "series.ico"
-                                        : Path.GetFileName(
-                                            softPlat.PlatformIcon);
-
                                 string localDiskPath =
-                                    Path.Combine(
-                                        AppDomain.CurrentDomain.BaseDirectory,
-                                        "icons",
-                                        iconName);
+                                    ResolvePlatformIconPath(softPlat.PlatformIcon);
 
                                 string subIconPath =
-                                    File.Exists(localDiskPath)
+                                    !string.IsNullOrEmpty(localDiskPath)
                                         ? new Uri(localDiskPath).AbsoluteUri
                                         : "UI/icons/series.ico";
 
@@ -4974,21 +5005,11 @@ namespace QuickPlayCSharp.UI
                                             !r.IsGroupChild)
                                         .Count;
 
-                                    string devIconName =
-                                        string.IsNullOrWhiteSpace(
-                                            devicePlat.PlatformIcon)
-                                            ? "series.ico"
-                                            : Path.GetFileName(
-                                                devicePlat.PlatformIcon);
-
                                     string devLocalPath =
-                                        Path.Combine(
-                                            AppDomain.CurrentDomain.BaseDirectory,
-                                            "icons",
-                                            devIconName);
+                                        ResolvePlatformIconPath(devicePlat.PlatformIcon);
 
                                     string devIconPath =
-                                        File.Exists(devLocalPath)
+                                        !string.IsNullOrEmpty(devLocalPath)
                                             ? new Uri(devLocalPath).AbsoluteUri
                                             : "UI/icons/series.ico";
 
@@ -5077,19 +5098,11 @@ namespace QuickPlayCSharp.UI
                                     !r.IsGroupChild)
                                 .Count;
 
-                            string iconName =
-                                string.IsNullOrWhiteSpace(plat.PlatformIcon)
-                                    ? "series.ico"
-                                    : Path.GetFileName(plat.PlatformIcon);
-
                             string localDiskPath =
-                                Path.Combine(
-                                    AppDomain.CurrentDomain.BaseDirectory,
-                                    "icons",
-                                    iconName);
+                                ResolvePlatformIconPath(plat.PlatformIcon);
 
                             string platIconPath =
-                                File.Exists(localDiskPath)
+                                !string.IsNullOrEmpty(localDiskPath)
                                     ? new Uri(localDiskPath).AbsoluteUri
                                     : "UI/icons/series.ico";
 
@@ -5148,12 +5161,10 @@ namespace QuickPlayCSharp.UI
                                 StringComparison.OrdinalIgnoreCase));
 
                     string localDiskPath =
-                        Path.Combine(
-                            AppDomain.CurrentDomain.BaseDirectory,
-                            series.SeriesIcon);
+                        ResolveSeriesIconPath(series.SeriesIcon);
 
                     string seriesIconPath =
-                        File.Exists(localDiskPath)
+                        !string.IsNullOrEmpty(localDiskPath)
                             ? new Uri(localDiskPath).AbsoluteUri
                             : "UI/icons/series.ico";
 
@@ -7821,7 +7832,7 @@ namespace QuickPlayCSharp.UI
                     PlatformName = addWin.PlatformName,
                     ScanDirectories = addWin.ParsedDirectories,
                     AllowedExtensions = addWin.ParsedExtensions,
-                    PlatformIcon = addWin.SelectedPlatformIcon,
+                    PlatformIcon = $"icons/platforms/{addWin.SelectedPlatformIcon}",
                     GameTranslationFontSize = addWin.GameTranslationFontSize
                 };
 
@@ -7964,7 +7975,7 @@ namespace QuickPlayCSharp.UI
                                 // 🌟【更新一般與共用欄位】
                                 targetConfig.Category = editWin.SelectedCategory;
                                 targetConfig.PlatformName = editWin.PlatformName;
-                                targetConfig.PlatformIcon = editWin.SelectedPlatformIcon;
+                                targetConfig.PlatformIcon = $"icons/platforms/{editWin.SelectedPlatformIcon}";
                                 targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
 
                                 // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
@@ -16558,99 +16569,48 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 Directory.CreateDirectory(targetDirectory);
 
-                // ================================================================
-                // 📷 截圖置換圖庫的新流程
-                //
-                // 1. 先找 Title / ScreenShot 圖庫中「同遊戲檔名」的既有圖片。
-                // 2. 如果存在，不刪除，而是移到 GPC\\Temp，並改名：
-                //       遊戲檔名_Title.ext
-                //       遊戲檔名_ScreenShot.ext
-                // 3. 再把這次截圖直接移到目標圖庫，並改名為：
-                //       遊戲檔名.ext
-                //
-                // 這樣原本的圖檔仍然保留在 Temp，方便之後人工取回。
-                // ================================================================
-                string safeImageType =
-                    string.Equals(imageType, "ScreenShot", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(imageType, "Screenshot", StringComparison.OrdinalIgnoreCase)
-                        ? "ScreenShot"
-                        : "Title";
+                string extension = Path.GetExtension(screenshotPath);
+                if (string.IsNullOrWhiteSpace(extension))
+                    extension =
+                        string.Equals(
+                            _imageEditorConfig?.ScreenshotFormat,
+                            "jpg",
+                            StringComparison.OrdinalIgnoreCase)
+                            ? ".jpg"
+                            : ".png";
 
-                // 截圖置換只需要 GPC\Temp，不需要 GameRom。
-                // GetOnlineImageSearchTempDirectory(GameRom) 是線上圖片搜尋專用，
-                // 這裡直接建立程式目錄下的 Temp，避免傳入 null。
-                string tempDirectory = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "Temp");
-                Directory.CreateDirectory(tempDirectory);
+                string targetFileName = gameFileName + extension;
+                string targetPath = Path.Combine(
+                    targetDirectory,
+                    targetFileName);
 
+                // 先移除同遊戲檔名的既有圖片，不論原本是 jpg / jpeg / png / gif / bmp。
                 string[] imageExtensions =
                 {
                     ".jpg",
                     ".jpeg",
                     ".png",
-                    ".webp",
                     ".gif",
                     ".bmp"
                 };
 
-                // 找出目標圖庫中所有「遊戲檔名 + 圖片副檔名」的既有圖檔。
-                // 使用 EnumerateFiles + Path.GetFileNameWithoutExtension，
-                // 可避免副檔名大小寫不同造成漏抓。
-                string[] existingImages = Array.Empty<string>();
-                try
+                foreach (string existingExtension in imageExtensions)
                 {
-                    existingImages = Directory
-                        .EnumerateFiles(targetDirectory, "*", SearchOption.TopDirectoryOnly)
-                        .Where(path =>
-                            imageExtensions.Contains(
-                                Path.GetExtension(path),
-                                StringComparer.OrdinalIgnoreCase) &&
-                            string.Equals(
-                                Path.GetFileNameWithoutExtension(path),
-                                gameFileName,
-                                StringComparison.OrdinalIgnoreCase))
-                        .ToArray();
-                }
-                catch (Exception ex)
-                {
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        MessageBox.Show(
-                            $"無法搜尋原本的 {imageType} 圖檔：\n\n{ex.Message}",
-                            "置換圖庫失敗",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error);
-                    });
-                    return;
-                }
-
-                // ================================================================
-                // 先把原圖移到 Temp，並改成「遊戲檔名 + 圖片種類」。
-                // 若同名備份已存在，先刪除舊備份，避免 File.Move 衝突。
-                // ================================================================
-                foreach (string existingPath in existingImages)
-                {
-                    string backupExtension = Path.GetExtension(existingPath);
-                    string backupPath = Path.Combine(
-                        tempDirectory,
-                        $"{gameFileName}_{safeImageType}{backupExtension}");
+                    string existingPath = Path.Combine(
+                        targetDirectory,
+                        gameFileName + existingExtension);
 
                     try
                     {
-                        if (File.Exists(backupPath))
-                            File.Delete(backupPath);
-
-                        File.Move(existingPath, backupPath);
+                        if (File.Exists(existingPath))
+                            File.Delete(existingPath);
                     }
                     catch (Exception ex)
                     {
                         await Dispatcher.InvokeAsync(() =>
                         {
                             MessageBox.Show(
-                                $"無法將原本的圖檔移到 Temp：\n\n" +
-                                $"原圖：{existingPath}\n" +
-                                $"備份：{backupPath}\n\n{ex.Message}",
+                                $"無法移除原本的圖檔：\n\n{existingPath}\n\n{ex.Message}",
                                 "置換圖庫失敗",
                                 MessageBoxButton.OK,
                                 MessageBoxImage.Error);
@@ -16659,80 +16619,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
 
-                string extension = Path.GetExtension(screenshotPath);
-                if (string.IsNullOrWhiteSpace(extension))
-                {
-                    extension =
-                        string.Equals(
-                            _imageEditorConfig?.ScreenshotFormat,
-                            "jpg",
-                            StringComparison.OrdinalIgnoreCase)
-                            ? ".jpg"
-                            : ".png";
-                }
-
-                string targetPath = Path.Combine(
-                    targetDirectory,
-                    gameFileName + extension);
-
-                // 截圖本身直接移入圖庫，不再 Copy；符合「移動」的置換流程。
-                // 如果截圖副檔名不同於原圖，原圖已經移到 Temp，所以不會再被覆蓋掉。
                 string sourceFullPath = Path.GetFullPath(screenshotPath);
                 string targetFullPath = Path.GetFullPath(targetPath);
-
-                // 若目標檔名剛好仍存在（例如來源與目標同一路徑或其他異常情況），
-                // 先刪除後再 Move，確保最後圖庫只留下遊戲檔名這一張。
-                if (!string.Equals(
-                        sourceFullPath,
-                        targetFullPath,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    File.Exists(targetFullPath))
-                {
-                    File.Delete(targetFullPath);
-                }
 
                 if (!string.Equals(
                         sourceFullPath,
                         targetFullPath,
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Move(sourceFullPath, targetFullPath);
-                }
-
-                // 如果圖庫中原本還有同遊戲檔名的其他副檔名，理論上前面的
-                // existingImages 已全部移到 Temp；這裡再做一次保護性清理。
-                foreach (string oldVariant in imageExtensions)
-                {
-                    string oldPath = Path.Combine(
-                        targetDirectory,
-                        gameFileName + oldVariant);
-
-                    if (!string.Equals(
-                            oldPath,
-                            targetFullPath,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        File.Exists(oldPath))
-                    {
-                        string backupPath = Path.Combine(
-                            tempDirectory,
-                            $"{gameFileName}_{safeImageType}{oldVariant}");
-
-                        if (File.Exists(backupPath))
-                            File.Delete(backupPath);
-
-                        File.Move(oldPath, backupPath);
-                    }
+                    File.Copy(
+                        sourceFullPath,
+                        targetFullPath,
+                        true);
                 }
 
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    string backupInfo = existingImages.Length > 0
-                        ? $"\n原圖已移至：{tempDirectory}"
-                        : string.Empty;
-
                     TxtStatus.Text =
-                        $"✅ 已將截圖置換至 {imageType} 圖庫：{gameFileName}{extension}" +
-                        backupInfo;
+                        $"✅ 已將截圖置換至 {imageType} 圖庫：{targetFileName}";
                 });
             }
             catch (Exception ex)
@@ -20786,7 +20690,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _customSeries.Add(new CustomSeriesConfig
                 {
                     SeriesName = win.SeriesNameResult,
-                    SeriesIcon = $"icons/{win.SeriesIconResult}",
+                    SeriesIcon = $"icons/series/{win.SeriesIconResult}",
                     // 🌟【新增】寫入系列代表圖片路徑與說明
                     SeriesImagePath = win.SeriesImagePathResult,
                     SeriesDescription = win.SeriesDescriptionResult
@@ -20843,7 +20747,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         }
 
                         targetConfig.SeriesName = newName;
-                        targetConfig.SeriesIcon = $"icons/{editWin.SeriesIconResult}";
+                        targetConfig.SeriesIcon = $"icons/series/{editWin.SeriesIconResult}";
 
                         // 🌟【新增】更新修改後的代表圖片路徑與說明
                         targetConfig.SeriesImagePath = editWin.SeriesImagePathResult;
