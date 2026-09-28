@@ -16991,8 +16991,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 // ⭐ 優先使用截圖完成當下保存的遊戲資訊。
-                //    這樣即使使用者在置換對話框等待期間關閉遊戲，
-                //    仍然可以正確找到原本遊戲的圖庫與檔名。
                 string gameFileName = SanitizeScreenshotFileName(
                     string.IsNullOrWhiteSpace(replacementGameFileName)
                         ? (string.IsNullOrWhiteSpace(_captureGameFileName)
@@ -17039,7 +17037,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     targetDirectory,
                     targetFileName);
 
-                // 先移除同遊戲檔名的既有圖片，不論原本是 jpg / jpeg / png / gif / bmp。
+                // ⭐ 截圖置換前先備份原圖。
+                //    備份位置固定為 GPC\Temp\，並在原檔名後加上圖檔種類，
+                //    例如：GameName_Title.png / GameName_ScreenShot.jpg。
+                //    不直接刪除原圖，讓使用者之後仍可找回。
+                string gpcDirectory =
+                    AppDomain.CurrentDomain.BaseDirectory;
+
+                if (string.IsNullOrWhiteSpace(gpcDirectory))
+                    throw new DirectoryNotFoundException(
+                        "找不到 GamePowerCenter (GPC) 程式目錄，無法建立 Temp 備份資料夾。");
+
+                string tempDirectory =
+                    Path.Combine(gpcDirectory, "Temp");
+
+                Directory.CreateDirectory(tempDirectory);
+
                 string[] imageExtensions =
                 {
                     ".jpg",
@@ -17055,23 +17068,31 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         targetDirectory,
                         gameFileName + existingExtension);
 
-                    try
+                    if (!File.Exists(existingPath))
+                        continue;
+
+                    string backupBaseName =
+                        SanitizeScreenshotFileName(
+                            gameFileName + "_" + imageType);
+
+                    string backupPath = Path.Combine(
+                        tempDirectory,
+                        backupBaseName + existingExtension);
+
+                    int backupIndex = 1;
+                    while (File.Exists(backupPath))
                     {
-                        if (File.Exists(existingPath))
-                            File.Delete(existingPath);
+                        backupPath = Path.Combine(
+                            tempDirectory,
+                            $"{backupBaseName}_{backupIndex}{existingExtension}");
+                        backupIndex++;
                     }
-                    catch (Exception ex)
-                    {
-                        await Dispatcher.InvokeAsync(() =>
-                        {
-                            MessageBox.Show(
-                                $"無法移除原本的圖檔：\n\n{existingPath}\n\n{ex.Message}",
-                                "置換圖庫失敗",
-                                MessageBoxButton.OK,
-                                MessageBoxImage.Error);
-                        });
-                        return;
-                    }
+
+                    // 原圖移到 GPC\Temp，而不是刪除。
+                    File.Move(existingPath, backupPath);
+
+                    Debug.WriteLine(
+                        $"[GameCapture][ReplaceBackup] {existingPath} -> {backupPath}");
                 }
 
                 string sourceFullPath = Path.GetFullPath(screenshotPath);
