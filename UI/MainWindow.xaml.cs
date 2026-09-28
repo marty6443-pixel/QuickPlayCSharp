@@ -16217,6 +16217,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             System.Diagnostics.Process? process = _captureGameProcess;
+
+            // ⭐ 本次翻譯工作一開始就固定必要的遊戲資訊。
+            //    使用者可能在「第一/第二視窗」選擇對話框等待期間關閉遊戲，
+            //    遊戲結束流程會清除 _captureGameFileName / _captureGameLanguage 等狀態。
+            //    因此後續翻譯不能再依賴那些「目前遊戲」欄位。
+            string translationGameName =
+                string.IsNullOrWhiteSpace(_captureGameFileName)
+                    ? "Game"
+                    : _captureGameFileName;
+
+            string translationGameLanguage =
+                _captureGameLanguage ?? string.Empty;
+
             List<IntPtr> captureWindows = new List<IntPtr>();
 
             try
@@ -16327,10 +16340,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // DEBUG MARKED: Debug.WriteLine(
                     // DEBUG MARKED: $"[GameTranslate] Screenshot={screenshotPath}");
 
-                string gameName =
-                    string.IsNullOrWhiteSpace(_captureGameFileName)
-                        ? "Game"
-                        : _captureGameFileName;
+                // 使用本次翻譯開始時保存的資訊，不再讀取可能已因關閉遊戲而清空的欄位。
+                string gameName = translationGameName;
 
                 IntPtr previewHandle = captureWindows[0];
 
@@ -16339,7 +16350,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string? translatedImagePath =
                     await RunGeminiGameTranslationAsync(
                         screenshotPath,
-                        _captureGameLanguage);
+                        translationGameLanguage);
 
                 if (!string.IsNullOrWhiteSpace(translatedImagePath) &&
                     File.Exists(translatedImagePath))
@@ -16523,6 +16534,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(gameName))
                     gameName = "Game";
 
+                // ⭐ 在顯示「是否置換 Title / ScreenShot」對話框前，
+                //    先把這次截圖所屬的遊戲資訊固定下來。
+                //    使用者可能在對話框尚未選擇時把遊戲關掉；
+                //    遊戲結束流程會清空 _captureGameFileName /
+                //    _captureGamePlatformName，若此時再按置換，
+                //    原本的截圖就會找不到正確圖庫。
+                string replacementGameFileName = gameName;
+                string replacementPlatformName = _captureGamePlatformName;
+
                 // 預覽視窗只需要一個有效遊戲 HWND。
                 // 多視窗模式仍使用第一個視窗作為預覽定位。
                 IntPtr previewHandle = captureWindows[0];
@@ -16594,7 +16614,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             screenshotPathForReplacement,
                             choice == ScreenshotLibraryReplaceChoice.Title
                                 ? "Title"
-                                : "ScreenShot");
+                                : "ScreenShot",
+                            replacementGameFileName,
+                            replacementPlatformName);
                     }
                 }
             }
@@ -16956,7 +16978,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private async Task ReplaceScreenshotIntoImageLibraryAsync(
             string screenshotPath,
-            string imageType)
+            string imageType,
+            string? replacementGameFileName = null,
+            string? replacementPlatformName = null)
         {
             try
             {
@@ -16966,13 +16990,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
+                // ⭐ 優先使用截圖完成當下保存的遊戲資訊。
+                //    這樣即使使用者在置換對話框等待期間關閉遊戲，
+                //    仍然可以正確找到原本遊戲的圖庫與檔名。
                 string gameFileName = SanitizeScreenshotFileName(
-                    string.IsNullOrWhiteSpace(_captureGameFileName)
-                        ? "Game"
-                        : _captureGameFileName);
+                    string.IsNullOrWhiteSpace(replacementGameFileName)
+                        ? (string.IsNullOrWhiteSpace(_captureGameFileName)
+                            ? "Game"
+                            : _captureGameFileName)
+                        : replacementGameFileName);
+
+                string platformName =
+                    string.IsNullOrWhiteSpace(replacementPlatformName)
+                        ? _captureGamePlatformName
+                        : replacementPlatformName;
 
                 if (!TryGetConfiguredImageLibraryFolder(
-                        _captureGamePlatformName,
+                        platformName,
                         imageType,
                         out string targetDirectory,
                         out string errorMessage))
