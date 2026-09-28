@@ -420,6 +420,10 @@ namespace QuickPlayCSharp.UI
         // 也可以透過 WndName 找到真正要擷取的視窗。
         private string? _captureGameWndName = null;
 
+        // ⭐ 多視窗模擬器截圖設定：只有勾選「若有雙視窗, 截圖就合併」時，
+        // 才會把同一 Process 的多個遊戲視窗垂直合併成一張截圖。
+        private bool _captureGameMergeWindows = false;
+
         // ⭐ 模擬器隱藏 UI 時的「強制顯示介面」追蹤控制。
         //    按下後會取消 GPC 對目前遊戲的 Process 等待追蹤，但不會關閉遊戲本身。
         private System.Threading.CancellationTokenSource? _gameTrackingCts = null;
@@ -14150,6 +14154,7 @@ namespace QuickPlayCSharp.UI
                 //    原生模擬器（例如 ShadPS4）截圖時也要能靠有效的 WndName
                 //    找到真正的視窗，而不是只依賴 Process.MainWindowHandle。
                 _captureGameWndName = wndName;
+                _captureGameMergeWindows = emu.MergeMultipleWindowsForScreenshot;
 
                 UpdateTrayGameTranslateMenusState();
                 TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
@@ -14242,6 +14247,7 @@ namespace QuickPlayCSharp.UI
                     _captureGamePlatformName = string.Empty;
                     _captureGameLanguage = string.Empty;
                     _captureGameWndName = null;
+                    _captureGameMergeWindows = false;
                     UpdateTrayGameTranslateMenusState();
                     return;
                 }
@@ -14255,6 +14261,7 @@ namespace QuickPlayCSharp.UI
                 _captureGameFileName = "Game";
                 _captureGameLanguage = string.Empty;
                 _captureGameWndName = null;
+                _captureGameMergeWindows = false;
                 UpdateTrayGameTranslateMenusState();
 
                 // 如果使用者在遊戲期間從通知區右鍵選擇「關閉程式」，
@@ -16170,13 +16177,42 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
-                string? screenshotPath =
-                    CaptureGameWindows(captureWindows);
+                // ⭐ 勾選「若有雙視窗, 截圖就合併」：
+                //    直接產生合併圖送翻譯。
+                //
+                // ⭐ 未勾選：
+                //    如果偵測到多個視窗，先各自截圖並詢問使用者要翻譯哪一張。
+                List<string> screenshotPaths =
+                    CaptureGameWindowsForSeparateSelection(captureWindows);
 
-                if (string.IsNullOrWhiteSpace(screenshotPath))
+                if (screenshotPaths.Count == 0)
                     return;
 
-                // 截圖完成後才顯示狀態視窗，避免狀態視窗被遊戲截圖一起擷取。
+                string screenshotPath;
+
+                if (_captureGameMergeWindows || screenshotPaths.Count == 1)
+                {
+                    screenshotPath = screenshotPaths[0];
+                }
+                else
+                {
+                    int selectedIndex =
+                        await Dispatcher.InvokeAsync(
+                            () => ShowScreenshotWindowSelectionDialog(
+                                screenshotPaths,
+                                "截圖並翻譯"));
+
+                    if (selectedIndex < 0 ||
+                        selectedIndex >= screenshotPaths.Count)
+                    {
+                        return;
+                    }
+
+                    screenshotPath = screenshotPaths[selectedIndex];
+                }
+
+                // 截圖完成、且已決定送哪一張後才顯示狀態視窗，
+                // 避免狀態視窗被遊戲截圖一起擷取。
                 ShowGameTranslationStatusWindow();
 
                 // DEBUG MARKED: Debug.WriteLine(
@@ -16363,14 +16399,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            string? screenshotPath = null;
-
             try
             {
-                screenshotPath =
-                    CaptureGameWindows(captureWindows);
+                // ⭐ 未勾選合併時，會把所有偵測到的視窗各自截圖。
+                //    若有兩個視窗，檔名會自動變成 (1)、(2)。
+                // ⭐ 勾選合併時，仍只產生原本的一張垂直合併圖。
+                List<string> screenshotPaths =
+                    CaptureGameWindowsForSeparateSelection(captureWindows);
 
-                if (string.IsNullOrWhiteSpace(screenshotPath))
+                if (screenshotPaths.Count == 0)
                     return;
 
                 string gameName = _captureGameFileName;
@@ -16378,25 +16415,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     gameName = "Game";
 
                 // 預覽視窗只需要一個有效遊戲 HWND。
-                // 3DS 合成圖仍然傳第一個視窗，用於定位預覽螢幕。
+                // 多視窗模式仍使用第一個視窗作為預覽定位。
                 IntPtr previewHandle = captureWindows[0];
 
-                // =========================================================
-                // ⭐ 先顯示剛剛完成的截圖，再詢問是否置換圖庫。
-                //
-                // 這樣使用者可以先看到實際截圖內容，再決定要不要
-                // 覆蓋 Title / ScreenShot 圖庫。
-                // =========================================================
                 bool previewConfigured =
                     previewProgramConfigured &&
                     File.Exists(_imageEditorConfig!.PreviewPath.Trim());
 
+                // =========================================================
+                // ⭐ 先顯示截圖。
+                //
+                // 單張 / 合併圖：沿用原本流程。
+                // 未合併多視窗：先預覽第一張，之後讓使用者選擇
+                // 第一視窗 / 第二視窗作為圖庫置換來源。
+                // =========================================================
                 if (previewConfigured)
                 {
                     await Dispatcher.InvokeAsync(() =>
                     {
                         LaunchConfiguredImagePreview(
-                            screenshotPath,
+                            screenshotPaths[0],
                             gameName,
                             "遊戲截圖",
                             true,
@@ -16404,22 +16442,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     });
                 }
 
-                // 圖檔預覽程式是外部 Process，需要留一點時間讓它
-                // 建立視窗並把截圖真正顯示出來，再跳出置換詢問視窗。
                 if (previewConfigured &&
                     _imageEditorConfig?.AskReplaceImageLibraryAfterScreenshot == true)
                 {
                     await Task.Delay(800);
 
-                    ScreenshotLibraryReplaceChoice choice =
-                        await Dispatcher.InvokeAsync(
-                            ShowScreenshotLibraryReplaceChoiceDialog);
+                    string screenshotPathForReplacement =
+                        screenshotPaths[0];
+
+                    ScreenshotLibraryReplaceChoice choice;
+
+                    if (!_captureGameMergeWindows &&
+                        screenshotPaths.Count > 1)
+                    {
+                        (int selectedIndex, ScreenshotLibraryReplaceChoice selectedChoice) =
+                            await Dispatcher.InvokeAsync(
+                                () => ShowScreenshotLibraryReplaceChoiceDialog(
+                                    screenshotPaths));
+
+                        if (selectedIndex < 0 ||
+                            selectedIndex >= screenshotPaths.Count)
+                        {
+                            return;
+                        }
+
+                        screenshotPathForReplacement =
+                            screenshotPaths[selectedIndex];
+
+                        choice = selectedChoice;
+                    }
+                    else
+                    {
+                        choice =
+                            await Dispatcher.InvokeAsync(
+                                () => ShowScreenshotLibraryReplaceChoiceDialog());
+                    }
 
                     if (choice == ScreenshotLibraryReplaceChoice.Title ||
                         choice == ScreenshotLibraryReplaceChoice.ScreenShot)
                     {
                         await ReplaceScreenshotIntoImageLibraryAsync(
-                            screenshotPath,
+                            screenshotPathForReplacement,
                             choice == ScreenshotLibraryReplaceChoice.Title
                                 ? "Title"
                                 : "ScreenShot");
@@ -16439,6 +16502,99 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        // ⭐ 依照目前的「雙視窗合併」設定產生截圖檔案。
+        //
+        // 勾選：
+        //   多視窗 → 一張垂直合併圖。
+        //
+        // 未勾選：
+        //   多視窗 → 每個視窗各自截圖，並在檔名最後加上 (1)、(2)...
+        //
+        // 單視窗：
+        //   完全沿用原本的一張截圖。
+        private List<string> CaptureGameWindowsForSeparateSelection(
+            IList<IntPtr> windowHandles)
+        {
+            var screenshotPaths = new List<string>();
+
+            if (windowHandles == null || windowHandles.Count == 0)
+                return screenshotPaths;
+
+            if (_captureGameMergeWindows ||
+                windowHandles.Count == 1)
+            {
+                string? mergedOrSingle =
+                    CaptureGameWindows(windowHandles);
+
+                if (!string.IsNullOrWhiteSpace(mergedOrSingle))
+                    screenshotPaths.Add(mergedOrSingle);
+
+                return screenshotPaths;
+            }
+
+            for (int i = 0; i < windowHandles.Count; i++)
+            {
+                IntPtr hwnd = windowHandles[i];
+
+                if (hwnd == IntPtr.Zero)
+                    continue;
+
+                try
+                {
+                    // 此時 _captureGameMergeWindows == false，
+                    // 因此傳入單一 HWND 會只截該視窗。
+                    string? path =
+                        CaptureGameWindows(
+                            new List<IntPtr> { hwnd });
+
+                    if (string.IsNullOrWhiteSpace(path) ||
+                        !File.Exists(path))
+                    {
+                        continue;
+                    }
+
+                    // 只有真正的多視窗情況才加 (1)/(2)。
+                    string extension =
+                        Path.GetExtension(path);
+
+                    string basePath =
+                        Path.Combine(
+                            Path.GetDirectoryName(path) ?? string.Empty,
+                            Path.GetFileNameWithoutExtension(path));
+
+                    string indexedPath =
+                        basePath +
+                        $"({i + 1})" +
+                        extension;
+
+                    int suffix = 1;
+
+                    while (File.Exists(indexedPath))
+                    {
+                        indexedPath =
+                            basePath +
+                            $"({i + 1})_{suffix}" +
+                            extension;
+
+                        suffix++;
+                    }
+
+                    File.Move(
+                        path,
+                        indexedPath);
+
+                    screenshotPaths.Add(indexedPath);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"[GameCapture] Separate window {i + 1} failed: {ex.Message}");
+                }
+            }
+
+            return screenshotPaths;
+        }
+
 
         private enum ScreenshotLibraryReplaceChoice
         {
@@ -16447,7 +16603,133 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             ScreenShot
         }
 
-        private ScreenshotLibraryReplaceChoice ShowScreenshotLibraryReplaceChoiceDialog()
+        // ⭐ 多視窗截圖時，在同一個「置換圖庫」對話框中同時選擇：
+        //    1. 第一視窗 / 第二視窗
+        //    2. Title / ScreenShot
+        //
+        // 回傳 (0-based 視窗索引, 置換類型)。
+        // 取消時回傳 (-1, Cancel)。
+        private (int selectedIndex, ScreenshotLibraryReplaceChoice choice)
+            ShowScreenshotLibraryReplaceChoiceDialog(
+                IList<string> screenshotPaths)
+        {
+            if (screenshotPaths == null ||
+                screenshotPaths.Count == 0)
+            {
+                return (-1, ScreenshotLibraryReplaceChoice.Cancel);
+            }
+
+            var dialog = new Window
+            {
+                Title = "選擇截圖置換圖庫",
+                Width = 430,
+                Height = 260,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Owner = this
+            };
+
+            var root = new StackPanel
+            {
+                Margin = new Thickness(16)
+            };
+
+            root.Children.Add(new TextBlock
+            {
+                Text = $"已擷取 {screenshotPaths.Count} 個視窗，請選擇要使用哪一張截圖，以及要置換的圖庫。",
+                Margin = new Thickness(0, 0, 0, 14),
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            for (int i = 0; i < screenshotPaths.Count; i++)
+            {
+                int index = i;
+
+                string windowLabel =
+                    i == 0
+                        ? "第一視窗"
+                        : i == 1
+                            ? "第二視窗"
+                            : $"第 {i + 1} 視窗";
+
+                var row = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+
+                row.Children.Add(new TextBlock
+                {
+                    Text = windowLabel,
+                    Width = 80,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontWeight = FontWeights.Bold
+                });
+
+                var titleButton = new Button
+                {
+                    Content = "置換Title",
+                    Width = 95,
+                    Height = 30,
+                    Margin = new Thickness(0, 0, 8, 0)
+                };
+
+                var screenShotButton = new Button
+                {
+                    Content = "置換ScreenShot",
+                    Width = 115,
+                    Height = 30
+                };
+
+                titleButton.Click += (_, _) =>
+                {
+                    dialog.Tag =
+                        (index, ScreenshotLibraryReplaceChoice.Title);
+                    dialog.DialogResult = true;
+                };
+
+                screenShotButton.Click += (_, _) =>
+                {
+                    dialog.Tag =
+                        (index, ScreenshotLibraryReplaceChoice.ScreenShot);
+                    dialog.DialogResult = true;
+                };
+
+                row.Children.Add(titleButton);
+                row.Children.Add(screenShotButton);
+                root.Children.Add(row);
+            }
+
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                Width = 70,
+                Height = 30,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            cancelButton.Click += (_, _) =>
+            {
+                dialog.Tag =
+                    (-1, ScreenshotLibraryReplaceChoice.Cancel);
+                dialog.DialogResult = false;
+            };
+
+            root.Children.Add(cancelButton);
+
+            dialog.Content = root;
+            dialog.ShowDialog();
+
+            if (dialog.Tag is ValueTuple<int, ScreenshotLibraryReplaceChoice> result)
+                return result;
+
+            return (-1, ScreenshotLibraryReplaceChoice.Cancel);
+        }
+
+        // ⭐ 單一截圖或已合併截圖時，沿用原本的 Title / ScreenShot 選擇。
+        private ScreenshotLibraryReplaceChoice
+            ShowScreenshotLibraryReplaceChoiceDialog()
         {
             var dialog = new Window
             {
@@ -16525,13 +16807,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             root.Children.Add(buttons);
 
             dialog.Content = root;
-
             dialog.ShowDialog();
 
             return dialog.Tag is ScreenshotLibraryReplaceChoice choice
                 ? choice
                 : ScreenshotLibraryReplaceChoice.Cancel;
         }
+
 
         private async Task ReplaceScreenshotIntoImageLibraryAsync(
             string screenshotPath,
@@ -16888,9 +17170,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var bitmaps = new List<System.Drawing.Bitmap>();
 
+            // 多視窗合併是「每一個模擬器」的設定，不再看到兩個視窗就自動合併。
+            // 未勾選時，只擷取第一個有效視窗，避免 Ryujinx 等多視窗情況被誤合成。
+            IEnumerable<IntPtr> windowsToCapture =
+                _captureGameMergeWindows
+                    ? windowHandles
+                    : windowHandles.Take(1);
+
             try
             {
-                foreach (IntPtr hwnd in windowHandles)
+                foreach (IntPtr hwnd in windowsToCapture)
                 {
                     if (hwnd == IntPtr.Zero)
                         continue;
@@ -35763,6 +36052,103 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Debug.WriteLine(
                     $"[CopyGameText] 複製 {fieldName} 失敗：{ex.Message}");
             }
+        }
+        private int ShowScreenshotWindowSelectionDialog(
+    IList<string> screenshotPaths,
+    string title)
+        {
+            if (screenshotPaths == null || screenshotPaths.Count == 0)
+                return -1;
+
+            if (screenshotPaths.Count == 1)
+                return 0;
+
+            int selectedIndex = -1;
+
+            var dialog = new Window
+            {
+                Title = title,
+                Width = 520,
+                Height = 300,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Owner = this
+            };
+
+            var root = new StackPanel
+            {
+                Margin = new Thickness(20)
+            };
+
+            root.Children.Add(
+                new TextBlock
+                {
+                    Text = "偵測到多個遊戲視窗，請選擇要翻譯哪一個截圖：",
+                    FontSize = 16,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 0, 0, 15)
+                });
+
+            for (int i = 0; i < screenshotPaths.Count; i++)
+            {
+                int index = i;
+
+                string fileName;
+
+                try
+                {
+                    fileName = System.IO.Path.GetFileName(
+                        screenshotPaths[i]);
+                }
+                catch
+                {
+                    fileName = screenshotPaths[i];
+                }
+
+                var button = new Button
+                {
+                    Content =
+                        $"第 {i + 1} 視窗    {fileName}",
+                    Height = 42,
+                    Margin = new Thickness(0, 4, 0, 4),
+                    HorizontalContentAlignment =
+                        HorizontalAlignment.Left,
+                    Padding = new Thickness(12, 0, 12, 0),
+                    FontSize = 14
+                };
+
+                button.Click += (sender, e) =>
+                {
+                    selectedIndex = index;
+                    dialog.DialogResult = true;
+                };
+
+                root.Children.Add(button);
+            }
+
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                Width = 100,
+                Height = 35,
+                Margin = new Thickness(0, 15, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            cancelButton.Click += (sender, e) =>
+            {
+                selectedIndex = -1;
+                dialog.DialogResult = false;
+            };
+
+            root.Children.Add(cancelButton);
+
+            dialog.Content = root;
+
+            dialog.ShowDialog();
+
+            return selectedIndex;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace QuickPlayCSharp.Models
@@ -26,6 +26,10 @@ namespace QuickPlayCSharp.Models
         // 不為空時，表示 Emulator Executable 本身是前導介面，
         // 實際遊戲視窗標題需從這個名稱開始比對。
         public string GameWindowName { get; set; } = string.Empty;
+
+        // 🎯 多視窗截圖設定：只有勾選時，才將同一 Process 的多個遊戲視窗合併。
+        // 預設 false，避免沒有明確設定的模擬器被誤判為 3DS 雙視窗。
+        public bool MergeMultipleWindowsForScreenshot { get; set; } = false;
 
         // 建構函式
         public Emulator(string emulatorName, string executablePath, string baseArguments, string platform)

@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -212,6 +212,10 @@ namespace QuickPlayCSharp.UI
                     ChkEmulatorIsLauncher,
                     new RoutedEventArgs());
 
+                // 🎯 多視窗截圖合併設定
+                ChkMergeMultipleWindowsForScreenshot.IsChecked =
+                    emu.MergeMultipleWindowsForScreenshot;
+
                 // 🚨【關鍵】：手動觸發一次狀態更新，確保 UI 狀態與資料同步
                 ChkUseShortcut_Changed(ChkUseShortcut, new RoutedEventArgs());
             }
@@ -334,6 +338,10 @@ namespace QuickPlayCSharp.UI
                     ? TxtGameWindowName.Text.Trim()
                     : string.Empty;
 
+            // 🎯 只有個別模擬器勾選時，截圖才會合併雙視窗。
+            _selectedEmulator.MergeMultipleWindowsForScreenshot =
+                ChkMergeMultipleWindowsForScreenshot.IsChecked ?? false;
+
             // 未勾選時 UI 也同步清空。
             if (!(ChkEmulatorIsLauncher.IsChecked ?? false))
                 TxtGameWindowName.Text = string.Empty;
@@ -393,6 +401,7 @@ namespace QuickPlayCSharp.UI
             ChkEmulatorIsLauncher.IsChecked = false;
             TxtGameWindowName.Text = string.Empty;
             TxtGameWindowName.IsEnabled = false;
+            ChkMergeMultipleWindowsForScreenshot.IsChecked = false;
         }
         // 🎯 前導介面設定：
         // 勾選才允許輸入「實際模擬器視窗名」；
