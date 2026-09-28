@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -231,8 +231,6 @@ namespace QuickPlayCSharp.UI
         // 在 MainWindow 類別中加入
         private string _currentSearchCriteria = "GameNameComposite"; // 預設模式
         private System.Windows.Threading.DispatcherTimer? _searchDebounceTimer;
-        // 中文 / 日文 / 其他 IME 輸入期間，不要讓搜尋刷新搶走輸入法候選字與游標。
-        private bool _searchImeComposing = false;
         // ============================================================
         // ⭐ 搜尋關鍵字歷史
         // 最多 5 筆；最新在最上面、最舊在最下面。
@@ -600,22 +598,6 @@ namespace QuickPlayCSharp.UI
                 textBox.TextChanged -= CmbSearchKey_TextChanged;
                 textBox.TextChanged += CmbSearchKey_TextChanged;
 
-                // ⭐ IME 防護：中文輸入法組字期間，TextChanged 會反覆觸發。
-                // 不讓搜尋刷新在候選字尚未確定前介入，避免「卡頓 / 候選框跳掉 / 游標失焦」。
-                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputStartEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputStart));
-                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputUpdateEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputUpdate));
-                textBox.RemoveHandler(TextCompositionManager.PreviewTextInputEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputComplete));
-
-                textBox.AddHandler(TextCompositionManager.PreviewTextInputStartEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputStart));
-                textBox.AddHandler(TextCompositionManager.PreviewTextInputUpdateEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputUpdate));
-                textBox.AddHandler(TextCompositionManager.PreviewTextInputEvent,
-                    new TextCompositionEventHandler(SearchTextBox_PreviewTextInputComplete));
-
                 textBox.PreviewTextInput -= SearchComboEditableTextBox_PreviewTextInput;
                 textBox.PreviewTextInput += SearchComboEditableTextBox_PreviewTextInput;
 
@@ -623,28 +605,6 @@ namespace QuickPlayCSharp.UI
                 textBox.PreviewKeyDown += SearchComboEditableTextBox_PreviewKeyDown;
             }
 
-        }
-
-        private void SearchTextBox_PreviewTextInputStart(object sender, TextCompositionEventArgs e)
-        {
-            _searchImeComposing = true;
-            _searchDebounceTimer?.Stop();
-        }
-
-        private void SearchTextBox_PreviewTextInputUpdate(object sender, TextCompositionEventArgs e)
-        {
-            // IME 組字中的每次更新都可能造成 TextChanged；保持搜尋暫停。
-            _searchImeComposing = true;
-            _searchDebounceTimer?.Stop();
-        }
-
-        private void SearchTextBox_PreviewTextInputComplete(object sender, TextCompositionEventArgs e)
-        {
-            // 這裡代表一次 IME 組字已經確定；不要立即 Filter，
-            // 讓 TextChanged 先完成，然後再用既有 debounce 搜尋。
-            _searchImeComposing = false;
-            SearchDebounceTimer.Stop();
-            SearchDebounceTimer.Start();
         }
 
         private void SearchComboEditableTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -1170,7 +1130,7 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Threading.DispatcherTimer CreateSearchTimer()
         {
             var timer = new System.Windows.Threading.DispatcherTimer();
-            timer.Interval = TimeSpan.FromMilliseconds(300);
+            timer.Interval = TimeSpan.FromMilliseconds(200);
             timer.Tick += (s, e) =>
             {
                 _searchDebounceTimer?.Stop();
@@ -16598,48 +16558,99 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 Directory.CreateDirectory(targetDirectory);
 
-                string extension = Path.GetExtension(screenshotPath);
-                if (string.IsNullOrWhiteSpace(extension))
-                    extension =
-                        string.Equals(
-                            _imageEditorConfig?.ScreenshotFormat,
-                            "jpg",
-                            StringComparison.OrdinalIgnoreCase)
-                            ? ".jpg"
-                            : ".png";
+                // ================================================================
+                // 📷 截圖置換圖庫的新流程
+                //
+                // 1. 先找 Title / ScreenShot 圖庫中「同遊戲檔名」的既有圖片。
+                // 2. 如果存在，不刪除，而是移到 GPC\\Temp，並改名：
+                //       遊戲檔名_Title.ext
+                //       遊戲檔名_ScreenShot.ext
+                // 3. 再把這次截圖直接移到目標圖庫，並改名為：
+                //       遊戲檔名.ext
+                //
+                // 這樣原本的圖檔仍然保留在 Temp，方便之後人工取回。
+                // ================================================================
+                string safeImageType =
+                    string.Equals(imageType, "ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(imageType, "Screenshot", StringComparison.OrdinalIgnoreCase)
+                        ? "ScreenShot"
+                        : "Title";
 
-                string targetFileName = gameFileName + extension;
-                string targetPath = Path.Combine(
-                    targetDirectory,
-                    targetFileName);
+                // 截圖置換只需要 GPC\Temp，不需要 GameRom。
+                // GetOnlineImageSearchTempDirectory(GameRom) 是線上圖片搜尋專用，
+                // 這裡直接建立程式目錄下的 Temp，避免傳入 null。
+                string tempDirectory = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Temp");
+                Directory.CreateDirectory(tempDirectory);
 
-                // 先移除同遊戲檔名的既有圖片，不論原本是 jpg / jpeg / png / gif / bmp。
                 string[] imageExtensions =
                 {
                     ".jpg",
                     ".jpeg",
                     ".png",
+                    ".webp",
                     ".gif",
                     ".bmp"
                 };
 
-                foreach (string existingExtension in imageExtensions)
+                // 找出目標圖庫中所有「遊戲檔名 + 圖片副檔名」的既有圖檔。
+                // 使用 EnumerateFiles + Path.GetFileNameWithoutExtension，
+                // 可避免副檔名大小寫不同造成漏抓。
+                string[] existingImages = Array.Empty<string>();
+                try
                 {
-                    string existingPath = Path.Combine(
-                        targetDirectory,
-                        gameFileName + existingExtension);
+                    existingImages = Directory
+                        .EnumerateFiles(targetDirectory, "*", SearchOption.TopDirectoryOnly)
+                        .Where(path =>
+                            imageExtensions.Contains(
+                                Path.GetExtension(path),
+                                StringComparer.OrdinalIgnoreCase) &&
+                            string.Equals(
+                                Path.GetFileNameWithoutExtension(path),
+                                gameFileName,
+                                StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                }
+                catch (Exception ex)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        MessageBox.Show(
+                            $"無法搜尋原本的 {imageType} 圖檔：\n\n{ex.Message}",
+                            "置換圖庫失敗",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+                    });
+                    return;
+                }
+
+                // ================================================================
+                // 先把原圖移到 Temp，並改成「遊戲檔名 + 圖片種類」。
+                // 若同名備份已存在，先刪除舊備份，避免 File.Move 衝突。
+                // ================================================================
+                foreach (string existingPath in existingImages)
+                {
+                    string backupExtension = Path.GetExtension(existingPath);
+                    string backupPath = Path.Combine(
+                        tempDirectory,
+                        $"{gameFileName}_{safeImageType}{backupExtension}");
 
                     try
                     {
-                        if (File.Exists(existingPath))
-                            File.Delete(existingPath);
+                        if (File.Exists(backupPath))
+                            File.Delete(backupPath);
+
+                        File.Move(existingPath, backupPath);
                     }
                     catch (Exception ex)
                     {
                         await Dispatcher.InvokeAsync(() =>
                         {
                             MessageBox.Show(
-                                $"無法移除原本的圖檔：\n\n{existingPath}\n\n{ex.Message}",
+                                $"無法將原本的圖檔移到 Temp：\n\n" +
+                                $"原圖：{existingPath}\n" +
+                                $"備份：{backupPath}\n\n{ex.Message}",
                                 "置換圖庫失敗",
                                 MessageBoxButton.OK,
                                 MessageBoxImage.Error);
@@ -16648,24 +16659,80 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
 
+                string extension = Path.GetExtension(screenshotPath);
+                if (string.IsNullOrWhiteSpace(extension))
+                {
+                    extension =
+                        string.Equals(
+                            _imageEditorConfig?.ScreenshotFormat,
+                            "jpg",
+                            StringComparison.OrdinalIgnoreCase)
+                            ? ".jpg"
+                            : ".png";
+                }
+
+                string targetPath = Path.Combine(
+                    targetDirectory,
+                    gameFileName + extension);
+
+                // 截圖本身直接移入圖庫，不再 Copy；符合「移動」的置換流程。
+                // 如果截圖副檔名不同於原圖，原圖已經移到 Temp，所以不會再被覆蓋掉。
                 string sourceFullPath = Path.GetFullPath(screenshotPath);
                 string targetFullPath = Path.GetFullPath(targetPath);
+
+                // 若目標檔名剛好仍存在（例如來源與目標同一路徑或其他異常情況），
+                // 先刪除後再 Move，確保最後圖庫只留下遊戲檔名這一張。
+                if (!string.Equals(
+                        sourceFullPath,
+                        targetFullPath,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(targetFullPath))
+                {
+                    File.Delete(targetFullPath);
+                }
 
                 if (!string.Equals(
                         sourceFullPath,
                         targetFullPath,
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    File.Copy(
-                        sourceFullPath,
-                        targetFullPath,
-                        true);
+                    File.Move(sourceFullPath, targetFullPath);
+                }
+
+                // 如果圖庫中原本還有同遊戲檔名的其他副檔名，理論上前面的
+                // existingImages 已全部移到 Temp；這裡再做一次保護性清理。
+                foreach (string oldVariant in imageExtensions)
+                {
+                    string oldPath = Path.Combine(
+                        targetDirectory,
+                        gameFileName + oldVariant);
+
+                    if (!string.Equals(
+                            oldPath,
+                            targetFullPath,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(oldPath))
+                    {
+                        string backupPath = Path.Combine(
+                            tempDirectory,
+                            $"{gameFileName}_{safeImageType}{oldVariant}");
+
+                        if (File.Exists(backupPath))
+                            File.Delete(backupPath);
+
+                        File.Move(oldPath, backupPath);
+                    }
                 }
 
                 await Dispatcher.InvokeAsync(() =>
                 {
+                    string backupInfo = existingImages.Length > 0
+                        ? $"\n原圖已移至：{tempDirectory}"
+                        : string.Empty;
+
                     TxtStatus.Text =
-                        $"✅ 已將截圖置換至 {imageType} 圖庫：{targetFileName}";
+                        $"✅ 已將截圖置換至 {imageType} 圖庫：{gameFileName}{extension}" +
+                        backupInfo;
                 });
             }
             catch (Exception ex)
@@ -22303,15 +22370,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 此時不要觸發搜尋，避免歷史清單刷新造成額外 Filter。
             if (_searchHistoryUpdating)
                 return;
-
-            // ⭐ 中文輸入法組字期間不要搜尋。
-            // TextChanged 可能因候選字更新而連續觸發，若此時 FilterRomList()
-            // 重建清單，會讓輸入法感覺「卡住」，甚至影響候選字視窗。
-            if (_searchImeComposing)
-            {
-                _searchDebounceTimer?.Stop();
-                return;
-            }
 
             string keyword = CmbSearchKey.Text.Trim();
 
