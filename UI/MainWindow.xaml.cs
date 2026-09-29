@@ -25311,13 +25311,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
 
             // ⭐ 背景監控圖片是否被修改
+            //    這裡不能使用無限 while(true)：如果使用者開啟編輯器後
+            //    沒有修改圖片，舊版監控 Task 會永久存在。
+            //    長時間開啟多次圖檔編輯器後，可能累積大量背景 Task。
             _ = Task.Run(async () =>
             {
+                using var monitorCts = new CancellationTokenSource(
+                    TimeSpan.FromMinutes(30));
+
                 try
                 {
                     while (true)
                     {
-                        await Task.Delay(1000);
+                        await Task.Delay(1000, monitorCts.Token);
 
                         if (!File.Exists(imagePath))
                             continue;
@@ -25336,7 +25342,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
 
                     // 等待編輯器完成最後寫入
-                    await Task.Delay(500);
+                    await Task.Delay(500, monitorCts.Token);
 
                     await Dispatcher.InvokeAsync(() =>
                     {
@@ -25371,6 +25377,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         TxtStatus.Text =
                             $"🖼️【{_selectedGame.RomName}】的【{imageType}】圖片已更新。";
                     });
+                }
+                catch (OperationCanceledException) when (monitorCts.IsCancellationRequested)
+                {
+                    Debug.WriteLine(
+                        $"[Traditional Image Refresh] 圖片監控已結束（30 分鐘內未偵測到修改）：{imagePath}");
                 }
                 catch (Exception ex)
                 {
