@@ -11745,6 +11745,9 @@ namespace QuickPlayCSharp.UI
             RomDataGrid.IsReadOnly = true;
             _isEditingMode = true;
 
+            // ⭐ 進入編輯模式後，搜尋關鍵字完全鎖定；直到資料鎖定 / 放棄修改才恢復。
+            SetSearchKeywordEditLock(true);
+
             InstallCurrentCellHighlightStyle();
 
             BtnToggleEdit.Content = " 🔓 資料鎖定 ";
@@ -11803,6 +11806,7 @@ namespace QuickPlayCSharp.UI
             {
                 _isPreparingEditBackup = false;
                 _isEditingMode = false;
+                SetSearchKeywordEditLock(false);
                 RomDataGrid.IsReadOnly = true;
 
                 BtnToggleEdit.Content = " 🔒 資料編輯 ";
@@ -11919,6 +11923,7 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid.IsReadOnly = true;
 
                 _isEditingMode = false;
+                SetSearchKeywordEditLock(false);
                 _suppressDataGridAutoScrollAfterBatch = false;
 
                 // ⭐【v21】離開編輯模式立即移除「目前 Cell」白框。
@@ -12068,7 +12073,44 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text =
                     "🔒 資料已重新鎖定，儲存完畢！";
             }
-        }        // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
+        }        // ⭐ 編輯模式期間鎖定搜尋關鍵字。
+        // 不只禁止直接輸入 / Backspace / Delete，也禁止透過搜尋歷史下拉選擇
+        // 或清除搜尋按鈕間接改變關鍵字。離開編輯模式後完整恢復。
+        private void SetSearchKeywordEditLock(bool locked)
+        {
+            try
+            {
+                if (locked)
+                {
+                    _searchDebounceTimer?.Stop();
+
+                    if (CmbSearchKey != null)
+                    {
+                        CmbSearchKey.IsDropDownOpen = false;
+                        HideSearchHistoryList();
+                        CmbSearchKey.IsEnabled = false;
+                    }
+
+                    if (BtnClearSearch != null)
+                        BtnClearSearch.IsEnabled = false;
+                }
+                else
+                {
+                    if (CmbSearchKey != null)
+                        CmbSearchKey.IsEnabled = true;
+
+                    if (BtnClearSearch != null)
+                        BtnClearSearch.IsEnabled = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[SearchKeywordEditLock] 更新搜尋關鍵字鎖定狀態失敗: {ex.Message}");
+            }
+        }
+
+        // 輔助方法：統一管理 UI 顯示狀態，讓代碼更乾淨
         private void ToggleEditModeUI(bool isVisible)
         {
             var visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
@@ -12369,6 +12411,7 @@ namespace QuickPlayCSharp.UI
                 RebuildAllSortWeights();
 
                 _isEditingMode = false;
+                SetSearchKeywordEditLock(false);
                 _suppressDataGridAutoScrollAfterBatch = false;
                 RomDataGrid.IsReadOnly = true;
 
@@ -12437,6 +12480,7 @@ namespace QuickPlayCSharp.UI
             {
                 PlatformTreeView.IsEnabled = true;
                 _isEditingMode = false;
+                SetSearchKeywordEditLock(false);
                 RomDataGrid.IsReadOnly = true;
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
                 ToggleEditModeUI(true);
@@ -13013,8 +13057,9 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F4:
-                    // F4：清除搜尋
-                    BtnClearSearch_Click(this, new RoutedEventArgs());
+                    // F4：清除搜尋。編輯模式期間搜尋關鍵字完全鎖定。
+                    if (!_isEditingMode)
+                        BtnClearSearch_Click(this, new RoutedEventArgs());
                     break;
 
                 case System.Windows.Input.Key.F5:
@@ -22829,6 +22874,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
         {
+            // ⭐ 編輯模式期間搜尋關鍵字固定，不允許任何 UI / 快捷鍵清除。
+            if (_isEditingMode)
+                return;
+
             // ⭐ 只讓 TextChanged 統一處理清除搜尋與刷新。
             // 舊版這裡又手動呼叫 PlatformTreeView_SelectedItemChanged，
             // 會造成「一次按鈕 → 兩次刷新」：卡片先到第 1 頁，再跳回目標頁。
