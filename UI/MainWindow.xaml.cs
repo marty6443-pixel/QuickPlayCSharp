@@ -18823,7 +18823,45 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             var selectedItems = RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
                 ?? new List<GameRom>();
-            if (selectedItems.Count == 0) return;
+
+            // =========================================================
+            // ⭐ 沒有選取任何遊戲時：右鍵選單只保留「資料編輯」
+            //
+            // ContextMenu 會重複使用。若上一個右鍵操作有選取遊戲，
+            // 原本各功能的 Visibility 可能仍然保留到下一次開啟。
+            // 因此「零選取」時必須先把所有頂層項目清乾淨，
+            // 再只恢復資料編輯 / 資料鎖定項目。
+            //
+            // 這裡不清除 _selectedGame，也不改變 DataGrid 的實際選取狀態；
+            // 只控制這一次右鍵選單的顯示內容。
+            // =========================================================
+            if (selectedItems.Count == 0)
+            {
+                if (sender is ContextMenu emptySelectionMenu)
+                {
+                    foreach (object item in emptySelectionMenu.Items)
+                    {
+                        if (item is UIElement element)
+                            element.Visibility = Visibility.Collapsed;
+                    }
+
+                    var itemEditDataOnly =
+                        emptySelectionMenu.Items
+                            .OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuEditData");
+
+                    if (itemEditDataOnly != null)
+                    {
+                        itemEditDataOnly.Visibility = Visibility.Visible;
+                        itemEditDataOnly.Header =
+                            _isEditingMode
+                                ? "🔒 資料鎖定"
+                                : "✏️ 資料編輯";
+                    }
+                }
+
+                return;
+            }
 
             var selectedRom = selectedItems.First();
 
