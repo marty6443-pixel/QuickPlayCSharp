@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -35939,11 +35939,30 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // ====================================================================
         private void RomDataGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
+            DependencyObject? mouseSource = e.OriginalSource as DependencyObject;
+            DataGridRow? row = FindVisualParent<DataGridRow>(mouseSource);
+
+            // ⭐ 點擊 DataGrid 的空白區（不是遊戲列、欄位標題或 ScrollBar）
+            //    就視為「取消目前遊戲選取」。
+            //    這樣右鍵點空白處時，後續 ContextMenu.Opened 也會正確看到 0 筆選取。
+            bool fromColumnHeader =
+                FindVisualParent<DataGridColumnHeader>(mouseSource) != null;
+            bool fromScrollBar =
+                FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(mouseSource) != null;
+
+            if (row == null && !fromColumnHeader && !fromScrollBar)
+            {
+                RomDataGrid.SelectedItems.Clear();
+                RomDataGrid.SelectedItem = null;
+                _selectedGame = null;
+                _searchHistoryMousePending = false;
+                _searchHistoryPendingRom = null;
+            }
+
             if (!_isSearching)
                 return;
 
             // 排除 ScrollBar / Header / 空白區，只在真正 DataGridRow 上記錄候選。
-            DataGridRow? row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
             if (row?.Item is GameRom rom)
                 MarkSearchMouseSelectionPending(rom);
 
@@ -35958,6 +35977,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            DependencyObject? blankMouseSource = e.OriginalSource as DependencyObject;
+            DataGridRow? blankRow = FindVisualParent<DataGridRow>(blankMouseSource);
+
+            // ⭐ 左鍵點 DataGrid 空白區 = 取消目前遊戲選取。
+            //    不把欄位標題與 ScrollBar 視為「空白區」，避免影響排序/捲動。
+            bool blankFromColumnHeader =
+                FindVisualParent<DataGridColumnHeader>(blankMouseSource) != null;
+            bool blankFromScrollBar =
+                FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(blankMouseSource) != null;
+
+            if (blankRow == null && !blankFromColumnHeader && !blankFromScrollBar)
+            {
+                RomDataGrid.SelectedItems.Clear();
+                RomDataGrid.SelectedItem = null;
+                _selectedGame = null;
+                _searchHistoryMousePending = false;
+                _searchHistoryPendingRom = null;
+            }
+
             if (_isSearching)
             {
                 DataGridRow? searchRow =
@@ -36214,13 +36252,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ------------------------------------------------------------
             // 3. 找出這個 Cell 所屬的 DataGridRow
             // ------------------------------------------------------------
-            DataGridRow? row =
+            DataGridRow? altRow =
                 FindVisualParent<DataGridRow>(cell);
 
-            if (row == null)
+            if (altRow == null)
                 return;
 
-            if (row.Item is not GameRom rom)
+            if (altRow.Item is not GameRom rom)
                 return;
 
             // ------------------------------------------------------------
