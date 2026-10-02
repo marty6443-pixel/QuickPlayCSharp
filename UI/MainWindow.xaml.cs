@@ -1203,9 +1203,32 @@ namespace QuickPlayCSharp.UI
         /// </summary>
         private T? FindVisualParent<T>(DependencyObject? obj) where T : DependencyObject
         {
-            while (obj != null && !(obj is T))
-                obj = System.Windows.Media.VisualTreeHelper.GetParent(obj);
-            return obj as T;
+            // WPF 的滑鼠 OriginalSource 不一定是 Visual。
+            // 例如 TextBlock 內的文字可能回傳 Run (FrameworkContentElement)，
+            // 直接呼叫 VisualTreeHelper.GetParent(Run) 會拋出
+            // InvalidOperationException: "Run 不是 Visual 或 Visual3D"。
+            // 因此 Visual / Visual3D 與 FrameworkContentElement 要分開往上找。
+            while (obj != null)
+            {
+                if (obj is T matched)
+                    return matched;
+
+                if (obj is System.Windows.Media.Visual ||
+                    obj is System.Windows.Media.Media3D.Visual3D)
+                {
+                    obj = System.Windows.Media.VisualTreeHelper.GetParent(obj);
+                }
+                else if (obj is FrameworkContentElement contentElement)
+                {
+                    obj = contentElement.Parent;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return null;
         }
         public class CustomPlatformConfig
         {
@@ -2087,6 +2110,12 @@ namespace QuickPlayCSharp.UI
                 UIElement.PreviewMouseLeftButtonDownEvent,
                 new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForSearchHistory),
                 true);
+            // ⭐ 卡片模式：點擊卡片區空白處時，清除目前遊戲選取，
+            //    讓卡片模式與傳統模式都能存在「沒有選遊戲」的狀態。
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForClearSelection),
+                true);
             RomCardListBox?.AddHandler(
                 UIElement.PreviewMouseRightButtonDownEvent,
                 new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonDownForSearchHistory),
@@ -2189,6 +2218,12 @@ namespace QuickPlayCSharp.UI
             RomCardListBox?.AddHandler(
                 UIElement.PreviewMouseLeftButtonDownEvent,
                 new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForSearchHistory),
+                true);
+            // ⭐ 卡片模式：點擊卡片區空白處時，清除目前遊戲選取，
+            //    讓卡片模式與傳統模式都能存在「沒有選遊戲」的狀態。
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseLeftButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseLeftButtonDownForClearSelection),
                 true);
             RomCardListBox?.AddHandler(
                 UIElement.PreviewMouseRightButtonDownEvent,
@@ -23642,12 +23677,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 輔助函式：向上尋找點擊到的 TreeViewItem
         private TreeViewItem? VisualUpwardSearch(DependencyObject? source)
         {
-            while (source != null && !object.ReferenceEquals(source, typeof(TreeViewItem)))
+            while (source != null)
             {
                 if (source is TreeViewItem treeViewItem)
                     return treeViewItem;
-                source = VisualTreeHelper.GetParent(source);
+
+                if (source is Visual || source is System.Windows.Media.Media3D.Visual3D)
+                {
+                    source = VisualTreeHelper.GetParent(source);
+                }
+                else if (source is FrameworkContentElement contentElement)
+                {
+                    source = contentElement.Parent;
+                }
+                else
+                {
+                    break;
+                }
             }
+
             return null;
         }
         private void BtnImageSettings_Click(object sender, RoutedEventArgs e)
@@ -28432,6 +28480,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             // =========================================================
+            // ⭐ 卡片模式：再次點擊「目前已選中的相同平台」
+            //    = 取消目前遊戲選取，回到平台層級預覽。
+            //
+            //    這與傳統模式完全對應：
+            //    Platform → 選遊戲 → 再點相同 Platform → 無選遊戲。
+            // =========================================================
+            if (_isModernCardView)
+            {
+                ClearModernCardGameSelectionFromSamePlatform(e);
+
+                // 若已處理「相同平台取消遊戲」，直接結束；
+                // 點其他平台則繼續交給原本 SelectedItemChanged 流程。
+                if (e.Handled)
+                    return;
+            }
+
+            // =========================================================
             // ⭐ 傳統模式：再次點擊「目前已選中的相同平台」
             //    = 取消目前遊戲選取，回到平台層級預覽。
             //
@@ -28594,12 +28659,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     _selectedGame = g;
                 }
+                else
+                {
+                    // ⭐ 卡片模式允許「沒有選遊戲」。
+                    //    若目前沒有卡片選取，不能把上一個殘留的 _selectedGame
+                    //    帶進 Traditional → Modern / Modern → Traditional。
+                    _selectedGame = null;
+                }
             }
             else
             {
                 if (RomDataGrid.SelectedItem is GameRom g)
                 {
                     _selectedGame = g;
+                }
+                else
+                {
+                    // ⭐ 傳統模式本來就允許停在平台層級、沒有選遊戲。
+                    //    切換到卡片模式時必須保持相同狀態。
+                    _selectedGame = null;
                 }
             }
 
@@ -29166,6 +29244,94 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 e.Handled = true;
                 LaunchGameWithDefaultEmulator(selectedRom);
+            }
+        }
+
+        // ============================================================
+        // ⭐ 卡片模式「無選遊戲」狀態
+        //
+        // 1. 點卡片區空白處：清除目前卡片選取。
+        // 2. 點左側「目前相同平台」：若目前有選遊戲，也清除卡片選取。
+        //
+        // 兩者都不切換平台，只回到「平台層級預覽」，
+        // 與傳統模式目前的行為完全對應。
+        // ============================================================
+        private void RomCardListBox_PreviewMouseLeftButtonDownForClearSelection(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            if (!_isModernCardView ||
+                RomCardListBox == null ||
+                _isRestoringState ||
+                _isSwitchingViewMode)
+            {
+                return;
+            }
+
+            // 點到真正的卡片項目時，交給 ListBox 正常選取。
+            if (FindVisualParent<ListBoxItem>(
+                    e.OriginalSource as DependencyObject) != null)
+            {
+                return;
+            }
+
+            if (RomCardListBox.SelectedItem is not GameRom &&
+                _selectedGame == null)
+            {
+                return;
+            }
+
+            ClearModernCardGameSelection();
+        }
+
+        private void ClearModernCardGameSelection()
+        {
+            if (RomCardListBox != null)
+            {
+                RomCardListBox.SelectedItem = null;
+                RomCardListBox.SelectedIndex = -1;
+            }
+
+            // ⭐ _selectedGame 是跨模式共用的選取狀態，必須同步清除。
+            _selectedGame = null;
+
+            // 回到平台層級預覽。
+            UpdateRightPanelPreview();
+        }
+
+        private void ClearModernCardGameSelectionFromSamePlatform(
+            MouseButtonEventArgs e)
+        {
+            if (!_isModernCardView ||
+                RomCardListBox == null ||
+                _isRestoringState ||
+                _isSwitchingViewMode)
+            {
+                return;
+            }
+
+            if (e.OriginalSource is not DependencyObject source ||
+                VisualUpwardSearch(source) is not TreeViewItem clickedItem ||
+                PlatformTreeView.SelectedItem is not TreeViewItem currentTreeItem)
+            {
+                return;
+            }
+
+            string clickedTag = clickedItem.Tag?.ToString() ?? string.Empty;
+            string currentTag = currentTreeItem.Tag?.ToString() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(clickedTag) ||
+                !string.Equals(clickedTag, currentTag, StringComparison.OrdinalIgnoreCase) ||
+                !clickedTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // 與傳統模式相同：再次點擊目前平台時，只取消遊戲，不切換平台。
+            if (RomCardListBox.SelectedItem is GameRom || _selectedGame != null)
+            {
+                ClearModernCardGameSelection();
+                e.Handled = true;
             }
         }
 
