@@ -32199,13 +32199,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
 
             // =========================================================
-            // 7. 與傳統模式相同：依 SortWeight 排序
+            // 7. ⭐ 保留使用者目前的卡片排序
+            //
+            // 不能在群組展開 / 收合時強制使用 SortWeight（遊戲名稱）。
+            // 例如目前排序是「公司 ↑」，展開後也必須仍然是「公司 ↑」。
+            // ApplyActiveSort() 會依目前的 _activeSortPropertyName /
+            // _activeSortDirection 排序；非遊戲名稱排序時，再以 SortWeight
+            // 作第二順位，與卡片排序控制的實際規則完全一致。
             // =========================================================
-            refreshedList.Sort((x, y) =>
-                string.Compare(
-                    x.SortWeight,
-                    y.SortWeight,
-                    StringComparison.Ordinal));
+            refreshedList = ApplyActiveSort(refreshedList);
+
+            // 左下方排序控制同步目前真正套用的排序狀態，避免群組展開 /
+            // 收合後出現「實際已排序，但指示空白或仍顯示舊狀態」的情況。
+            SyncCardSortControls();
+            SaveCurrentSortToPendingLastSelectedState();
 
 
             // =========================================================
