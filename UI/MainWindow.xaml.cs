@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -13836,8 +13836,31 @@ namespace QuickPlayCSharp.UI
 
         private async Task HandleRomPrefixSearchKeyAsync(System.Windows.Input.Key key)
         {
-            if (_isEditingMode || RomDataGrid.ItemsSource == null)
+            if (_isEditingMode)
                 return;
+
+            // ⭐ 卡片模式開機時，DataGrid 尚未建立 ItemsSource 是正常情況。
+            // 字母搜尋不能因此直接 return；否則必須先切到傳統模式再切回
+            // 卡片模式才會生效。若卡片完整清單尚未建立，這裡先依目前平台
+            // 範圍建立 _allFilteredGames，讓開機直接使用卡片模式也能搜尋。
+            if (_isModernCardView)
+            {
+                if (_allFilteredGames == null || _allFilteredGames.Count == 0)
+                {
+                    var startupCardScope = GetBaseScopeRoms()
+                        .Where(r => !r.IsGroupChild || r.IsVisibleOnList)
+                        .ToList();
+
+                    if (startupCardScope.Count > 0)
+                    {
+                        _allFilteredGames = ApplyActiveSort(startupCardScope);
+                    }
+                }
+            }
+            else if (RomDataGrid.ItemsSource == null)
+            {
+                return;
+            }
 
             char targetChar = '\0';
             string pressedKey = key.ToString();
@@ -13871,7 +13894,170 @@ namespace QuickPlayCSharp.UI
                 $"🔍 正在尋找開頭為 \"{searchPattern}\" 的遊戲...";
 
             // =========================================================
-            // ⭐ 循環式字母搜尋：從「目前選取遊戲的下一筆」開始找。
+            // ⭐ 卡片模式字首搜尋
+            //
+            // 卡片模式的 RomCardListBox.Items 只有「目前頁面」的遊戲，
+            // 因此不能像傳統模式一樣只搜尋 ItemsSource。
+            // 卡片模式改用 _allFilteredGames（目前平台 / 搜尋 / 篩選 /
+            // 排序後的完整遊戲清單）搜尋，找到目標後計算它所在頁碼，
+            // 再載入該頁並選取目標卡片。
+            //
+            // 搜尋順序與傳統模式一致：
+            // 1. 有選取遊戲 → 從目前遊戲的下一筆開始找。
+            // 2. 找不到 → 從第一筆繞回來找。
+            // 3. 沒有選取遊戲 → 從第一筆開始找。
+            // 4. 完整多字母前綴沒有結果 → 立即退回最後一個字母搜尋。
+            // =========================================================
+            if (_isModernCardView)
+            {
+                var cardGames = (_allFilteredGames ?? new List<GameRom>())
+                    .Where(g => g != null)
+                    .ToList();
+
+                if (cardGames.Count == 0)
+                    return;
+
+                GameRom? currentCardGame =
+                    RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+
+                int cardSelectedIndex = -1;
+
+                if (currentCardGame != null)
+                {
+                    cardSelectedIndex = cardGames.FindIndex(game =>
+                        ReferenceEquals(game, currentCardGame));
+
+                    // Refresh / 排序後如果物件 reference 不一致，
+                    // 再用主要識別欄位做保險比對。
+                    if (cardSelectedIndex < 0)
+                    {
+                        cardSelectedIndex = cardGames.FindIndex(game =>
+                            string.Equals(
+                                game.RomPath ?? string.Empty,
+                                currentCardGame.RomPath ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(
+                                game.MameName ?? string.Empty,
+                                currentCardGame.MameName ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(
+                                game.Platform ?? string.Empty,
+                                currentCardGame.Platform ?? string.Empty,
+                                StringComparison.OrdinalIgnoreCase) &&
+                            game.IsGroupParent == currentCardGame.IsGroupParent &&
+                            game.IsGroupChild == currentCardGame.IsGroupChild);
+                    }
+                }
+
+                GameRom? cardTargetRom = null;
+
+                void FindNextCardMatchingRom(string pattern)
+                {
+                    cardTargetRom = null;
+
+                    // 有選取遊戲：先從下一筆往後找。
+                    if (cardSelectedIndex >= 0)
+                    {
+                        for (int i = cardSelectedIndex + 1;
+                             i < cardGames.Count;
+                             i++)
+                        {
+                            GameRom game = cardGames[i];
+
+                            if (!string.IsNullOrEmpty(game.RomName))
+                            {
+                                string cleanName = game.RomName.TrimStart();
+
+                                if (cleanName.StartsWith(
+                                        pattern,
+                                        StringComparison.OrdinalIgnoreCase))
+                                {
+                                    cardTargetRom = game;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // 沒找到或沒有選取：從第一筆往下找。
+                    if (cardTargetRom == null)
+                    {
+                        int endIndex =
+                            cardSelectedIndex >= 0
+                                ? cardSelectedIndex
+                                : cardGames.Count;
+
+                        for (int i = 0; i < endIndex; i++)
+                        {
+                            GameRom game = cardGames[i];
+
+                            if (!string.IsNullOrEmpty(game.RomName))
+                            {
+                                string cleanName = game.RomName.TrimStart();
+
+                                if (cleanName.StartsWith(
+                                        pattern,
+                                        StringComparison.OrdinalIgnoreCase))
+                                {
+                                    cardTargetRom = game;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 先搜尋完整輸入前綴。
+                FindNextCardMatchingRom(searchPattern);
+
+                // 例如 DD 完全不存在時，立即退回搜尋最後輸入的 D。
+                if (cardTargetRom == null && _searchPrefixBuffer.Length > 1)
+                {
+                    string fallbackPattern = targetChar.ToString();
+
+                    _searchPrefixBuffer = fallbackPattern;
+                    searchPattern = fallbackPattern;
+
+                    TxtStatus.Text =
+                        $"🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 \"{searchPattern}\" 的遊戲...";
+
+                    FindNextCardMatchingRom(searchPattern);
+                }
+
+                if (cardTargetRom != null)
+                {
+                    int targetIndex = cardGames.IndexOf(cardTargetRom);
+                    int targetPage =
+                        targetIndex >= 0
+                            ? (targetIndex / Math.Max(1, _pageSize)) + 1
+                            : 1;
+
+                    _currentPage = Math.Max(
+                        1,
+                        Math.Min(targetPage, _totalPages));
+
+                    _selectedGame = cardTargetRom;
+
+                    // 目標不在目前頁面時，先載入目標所在頁。
+                    await LoadPagedGamesAsync(cardGames);
+
+                    if (RomCardListBox != null)
+                    {
+                        RomCardListBox.SelectedItem = cardTargetRom;
+                        RomCardListBox.SelectedIndex =
+                            RomCardListBox.Items.IndexOf(cardTargetRom);
+                        RomCardListBox.ScrollIntoView(cardTargetRom);
+                    }
+
+                    // 保險同步右側預覽與目前選取狀態。
+                    UpdateRightPanelPreview();
+                }
+
+                return;
+            }
+
+            // =========================================================
+            // ⭐ 傳統模式：循環式字母搜尋，從「目前選取遊戲的下一筆」開始找。
             //
             // 例如目前選中：Mortal Kombat
             // 按下 M：
