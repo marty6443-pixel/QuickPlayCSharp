@@ -18865,8 +18865,117 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     : $"⏱ 已重置 {selectedItems.Count} 款遊戲的累積遊玩時間。";
         }
 
+
+        // =========================================================
+        // ⭐ 右鍵選單：滑鼠右鍵只允許「開啟 / 保持選單」，不能執行任何 MenuItem。
+        //
+        // WPF 的 MenuItem 對右鍵可能仍會產生自己的滑鼠處理流程，
+        // 尤其是動態建立的子選單。因此不只在 ContextMenu 上攔截，
+        // 也直接把攔截器掛到每一個 MenuItem（包含所有子選單）。
+        //
+        // 左鍵完全不處理，所以原本左鍵功能維持不變。
+        // =========================================================
+        private void BlockContextMenuRightClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Right)
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void BlockContextMenuRightClickOnMenuItem(MenuItem item)
+        {
+            if (item == null)
+                return;
+
+            // 避免同一個 ContextMenu 重複開啟時累積多份 handler。
+            item.RemoveHandler(
+                UIElement.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            item.RemoveHandler(
+                UIElement.PreviewMouseUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            item.RemoveHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            item.RemoveHandler(
+                UIElement.PreviewMouseRightButtonUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+
+            item.AddHandler(
+                UIElement.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            item.AddHandler(
+                UIElement.PreviewMouseUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            item.AddHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            item.AddHandler(
+                UIElement.PreviewMouseRightButtonUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+
+            // 動態建立的「使用指定模擬器執行」等子選單也全部套用。
+            foreach (object child in item.Items)
+            {
+                if (child is MenuItem childMenuItem)
+                    BlockContextMenuRightClickOnMenuItem(childMenuItem);
+            }
+        }
+
+        private void BlockContextMenuRightClickOnMenu(ContextMenu menu)
+        {
+            if (menu == null)
+                return;
+
+            // ContextMenu 本身也攔截右鍵，避免右鍵在選單空白處觸發
+            // WPF 其他預設滑鼠流程。
+            menu.RemoveHandler(
+                UIElement.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            menu.RemoveHandler(
+                UIElement.PreviewMouseUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            menu.RemoveHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+            menu.RemoveHandler(
+                UIElement.PreviewMouseRightButtonUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick));
+
+            menu.AddHandler(
+                UIElement.PreviewMouseDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            menu.AddHandler(
+                UIElement.PreviewMouseUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            menu.AddHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+            menu.AddHandler(
+                UIElement.PreviewMouseRightButtonUpEvent,
+                new MouseButtonEventHandler(BlockContextMenuRightClick),
+                true);
+
+            foreach (object child in menu.Items)
+            {
+                if (child is MenuItem menuItem)
+                    BlockContextMenuRightClickOnMenuItem(menuItem);
+            }
+        }
+
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
         {
+            if (sender is ContextMenu openedMenu)
+                BlockContextMenuRightClickOnMenu(openedMenu);
+
             var selectedItems = RomDataGrid?.SelectedItems.Cast<GameRom>().ToList()
                 ?? new List<GameRom>();
 
@@ -31051,6 +31160,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (sender is not ContextMenu menu)
                 return;
 
+            // 卡片模式的 ContextMenu 是獨立 Popup；這裡直接對
+            // 選單及所有動態子 MenuItem 安裝右鍵無動作防線。
+            BlockContextMenuRightClickOnMenu(menu);
 
             // =========================================================
             // 1. 取得目前卡片模式選中的遊戲
