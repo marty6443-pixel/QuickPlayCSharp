@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -2119,6 +2119,17 @@ namespace QuickPlayCSharp.UI
             RomCardListBox?.AddHandler(
                 UIElement.PreviewMouseRightButtonDownEvent,
                 new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonDownForSearchHistory),
+                true);
+            // ⭐ 卡片模式：右鍵點擊「空白處」時，立即清除遊戲選取，
+            //    並在 Preview 階段直接攔截事件，禁止 ListBox / ContextMenu
+            //    顯示右鍵選單。這樣右鍵空白處不會先閃出選單再消失。
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseRightButtonDownEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonDownForClearSelection),
+                true);
+            RomCardListBox?.AddHandler(
+                UIElement.PreviewMouseRightButtonUpEvent,
+                new MouseButtonEventHandler(RomCardListBox_PreviewMouseRightButtonUpForClearSelection),
                 true);
             // ⭕ 全域註冊：只要在這個視窗內，不管是選中樹狀圖還是表格，按鍵事件都會先給我們攔截
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -30009,6 +30020,57 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         CommitSearchMouseSelectionIfPending(selected);
                     }),
                     DispatcherPriority.Input);
+            }
+        }
+
+        private void RomCardListBox_PreviewMouseRightButtonDownForClearSelection(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            if (!_isModernCardView ||
+                RomCardListBox == null ||
+                _isRestoringState ||
+                _isSwitchingViewMode)
+            {
+                return;
+            }
+
+            // 只攔截「不是卡片項目」的右鍵。
+            // 真正點到卡片時，仍交給原本的卡片 ContextMenu 流程。
+            ListBoxItem? item =
+                FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject);
+
+            if (item != null)
+                return;
+
+            // 右鍵空白處：不論目前是否有選遊戲，都進入「沒有選遊戲」狀態。
+            ClearModernCardGameSelection();
+
+            // ⭐ 必須在 PreviewMouseRightButtonDown 階段攔截，
+            //    讓 ContextMenuService 根本沒有機會開啟選單，
+            //    因此不會出現「閃一下」的右鍵選單。
+            e.Handled = true;
+        }
+
+        private void RomCardListBox_PreviewMouseRightButtonUpForClearSelection(
+            object? sender,
+            MouseButtonEventArgs e)
+        {
+            if (!_isModernCardView ||
+                RomCardListBox == null ||
+                _isRestoringState ||
+                _isSwitchingViewMode)
+            {
+                return;
+            }
+
+            // 再在 PreviewMouseRightButtonUp 攔截一次。
+            // WPF 的 ContextMenu 可能在右鍵放開階段才準備開啟，
+            // 因此 Down + Up 都攔截才能確保完全不會閃出右鍵選單。
+            if (FindVisualParent<ListBoxItem>(
+                    e.OriginalSource as DependencyObject) == null)
+            {
+                e.Handled = true;
             }
         }
 
