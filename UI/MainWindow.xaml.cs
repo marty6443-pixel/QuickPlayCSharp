@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -19021,6 +19021,57 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             var selectedRom = selectedItems.First();
 
             // =========================================================
+            // ⭐ 傳統模式：找不到遊戲檔案時，右鍵選單只保留兩項
+            //
+            // 1. 資料編輯 / 資料鎖定
+            // 2. 跨平台搜尋相似遊戲
+            //
+            // 注意：這是「傳統模式」專用規則，不影響卡片模式。
+            // ContextMenu 會重複使用，因此先把所有項目（含 Separator）
+            // 隱藏，再只恢復這兩個指定項目，避免上一個遊戲的選單狀態殘留。
+            // =========================================================
+            bool traditionalFileMissing =
+                selectedRom.IsFileMissing ||
+                string.IsNullOrWhiteSpace(selectedRom.RomPath) ||
+                !System.IO.File.Exists(selectedRom.RomPath);
+
+            if (traditionalFileMissing)
+            {
+                if (sender is ContextMenu missingFileMenu)
+                {
+                    foreach (object item in missingFileMenu.Items)
+                    {
+                        if (item is UIElement element)
+                            element.Visibility = Visibility.Collapsed;
+                    }
+
+                    var missingEditData =
+                        missingFileMenu.Items
+                            .OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuEditData");
+
+                    var missingCrossPlatform =
+                        missingFileMenu.Items
+                            .OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuSearchCrossPlatformSimilar");
+
+                    if (missingEditData != null)
+                    {
+                        missingEditData.Visibility = Visibility.Visible;
+                        missingEditData.Header =
+                            _isEditingMode
+                                ? "🔒 資料鎖定"
+                                : "✏️ 資料編輯";
+                    }
+
+                    if (missingCrossPlatform != null)
+                        missingCrossPlatform.Visibility = Visibility.Visible;
+                }
+
+                return;
+            }
+
+            // =========================================================
             // ⏱ 累計遊玩時間：單選 / 多選都可以重置。
             // 編輯模式中仍保留此特殊操作，但 DataGrid 欄位本身維持唯讀。
             // =========================================================
@@ -19147,18 +19198,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isEditingMode && MenuSearchAlias != null)
             {
                 MenuSearchAlias.Visibility = Visibility.Collapsed;
-            }
-
-            if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
-            {
-                e.Handled = true;
-                if (sender is ContextMenu errorMenu)
-                {
-                    errorMenu.IsOpen = false;
-                }
-                TxtStatus.Text = $"⚠️ 檔案已不存在：{selectedRom.RomPath}，右鍵選單已安全封鎖。";
-                System.Media.SystemSounds.Hand.Play();
-                return;
             }
 
             if (sender is ContextMenu menu)
@@ -31160,6 +31199,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (sender is not ContextMenu menu)
                 return;
 
+            // =========================================================
+            // ⭐ 每次重新開啟卡片模式右鍵選單，先還原所有頂層項目的可見性。
+            //
+            // ContextMenu 會重複使用；「找不到遊戲檔案」時會暫時把整個選單
+            // 隱藏，只留下指定項目。如果下一次右鍵點到正常遊戲而沒有先還原，
+            // 就會把上一個遊戲的隱藏狀態帶過來，造成「資料編輯、圖檔編輯」
+            // 等項目消失。
+            //
+            // 先全部恢復 Visible，再由下面各項既有條件重新決定真正要隱藏的
+            // 項目；如此不改變原本正常遊戲的選單內容。
+            // =========================================================
+            foreach (object item in menu.Items)
+            {
+                if (item is UIElement element)
+                    element.Visibility = Visibility.Visible;
+            }
+
             // 卡片模式的 ContextMenu 是獨立 Popup；這裡直接對
             // 選單及所有動態子 MenuItem 安裝右鍵無動作防線。
             BlockContextMenuRightClickOnMenu(menu);
@@ -31476,6 +31532,103 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     IsImageTypeStoredInZip(selectedRom, selectedImageType)
                         ? Visibility.Collapsed
                         : Visibility.Visible;
+            }
+
+            // =========================================================
+            // ⭐ 找不到遊戲檔案：卡片模式專用右鍵選單
+            //
+            // 只保留：
+            //   1. 跨平台搜尋相似遊戲
+            //   2. 圖檔預覽
+            //   3. 圖檔編輯
+            //   4. 開啟圖片資料夾
+            //   5. 線上搜尋圖片
+            //
+            // 這裡放在所有一般卡片選單邏輯的最後，確保這次開啟
+            // 不會受到 ContextMenu 重複使用時的 Visibility 殘留影響。
+            // =========================================================
+            bool cardFileMissing =
+                selectedRom.IsFileMissing ||
+                string.IsNullOrWhiteSpace(selectedRom.RomPath) ||
+                !System.IO.File.Exists(selectedRom.RomPath);
+
+            if (cardFileMissing)
+            {
+                // 先全部隱藏：包含 Separator，避免留下孤立分隔線。
+                foreach (object item in menu.Items)
+                {
+                    if (item is UIElement element)
+                        element.Visibility = Visibility.Collapsed;
+                }
+
+                // 依 Name 找選單項目；跨平台搜尋若未帶 Name，
+                // 再以 Header 作為第二層保險，避免 XAML 名稱變動。
+                MenuItem? FindCardMenuItem(string name, string headerKeyword)
+                {
+                    return menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i =>
+                            string.Equals(i.Name, name, StringComparison.Ordinal) ||
+                            (!string.IsNullOrWhiteSpace(i.Header?.ToString()) &&
+                             i.Header.ToString()!.Contains(headerKeyword, StringComparison.OrdinalIgnoreCase)));
+                }
+
+                MenuItem? missingCrossPlatform =
+                    FindCardMenuItem("MenuSearchCrossPlatformSimilar", "跨平台搜尋相似遊戲");
+
+                MenuItem? missingPreview =
+                    FindCardMenuItem("CardMenuPreviewImage", "圖檔預覽");
+
+                MenuItem? missingEdit =
+                    FindCardMenuItem("CardMenuEditImage", "圖檔編輯");
+
+                // 若 XAML 中的「圖檔編輯」沒有出現在 ContextMenu.Items 頂層，
+                // 只在「找不到遊戲檔案」的特殊選單中補回這一項。
+                if (missingEdit == null)
+                {
+                    missingEdit = new MenuItem
+                    {
+                        Header = "🖼️ 圖檔編輯"
+                    };
+                    missingEdit.Click += CardMenuEditImage_Click;
+
+                    int previewIndex =
+                        missingPreview != null ? menu.Items.IndexOf(missingPreview) : -1;
+
+                    if (previewIndex >= 0)
+                        menu.Items.Insert(previewIndex + 1, missingEdit);
+                    else
+                        menu.Items.Add(missingEdit);
+                }
+
+                MenuItem? missingOpenFolder =
+                    FindCardMenuItem("CardMenuOpenImageFolder", "開啟圖片資料夾");
+
+                MenuItem? missingAISearch =
+                    FindCardMenuItem("CardMenuAISearchImage", "線上搜尋圖片");
+
+                if (missingCrossPlatform != null)
+                    missingCrossPlatform.Visibility = Visibility.Visible;
+
+                if (missingPreview != null)
+                    missingPreview.Visibility = Visibility.Visible;
+
+                if (missingEdit != null)
+                    missingEdit.Visibility = Visibility.Visible;
+
+                if (missingOpenFolder != null)
+                    missingOpenFolder.Visibility = Visibility.Visible;
+
+                if (missingAISearch != null)
+                    missingAISearch.Visibility = Visibility.Visible;
+
+                // 上面若補建立了「圖檔編輯」，重新套用右鍵攔截，
+                // 確保右鍵點擊補回的項目也不會執行。
+                BlockContextMenuRightClickOnMenu(menu);
+
+                // 找不到實體 ROM 時，不再執行一般卡片選單後續功能。
+                // 這五項就是本次右鍵的完整選單內容。
+                return;
             }
         }
         private void BuildEmulatorLaunchMenu(MenuItem menuLaunchWith, GameRom selectedRom)
