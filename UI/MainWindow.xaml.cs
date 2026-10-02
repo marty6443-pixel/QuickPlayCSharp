@@ -11875,6 +11875,18 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
+            // ⭐ 尋找譯名尚未完成前，不允許進入資料編輯模式。
+            // 已經在編輯模式時仍可正常按「資料鎖定」，不在這裡攔截。
+            if (!_isEditingMode && _isSearchingGameAlias)
+            {
+                MessageBox.Show(
+                    "目前正在尋找遊戲譯名，請等待尋找譯名完成後才能進入編輯模式。",
+                    "請等待尋找譯名完成",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
             if (!_isEditingMode)
             {
                 await EnterEditModeAsync();
@@ -13858,26 +13870,142 @@ namespace QuickPlayCSharp.UI
             TxtStatus.Text =
                 $"🔍 正在尋找開頭為 \"{searchPattern}\" 的遊戲...";
 
+            // =========================================================
+            // ⭐ 循環式字母搜尋：從「目前選取遊戲的下一筆」開始找。
+            //
+            // 例如目前選中：Mortal Kombat
+            // 按下 M：
+            //   1. 先從 Mortal Kombat 的下一筆往後找第一個 M 開頭的遊戲
+            //   2. 如果後面已經沒有 M 開頭的遊戲，再從列表第一筆往下找
+            //   3. 如果目前沒有選取遊戲，則直接從第一筆開始找
+            //
+            // 注意：不把目前選中的遊戲本身當成這次搜尋的命中，
+            // 這樣連續按同一個字母時可以真正跳到下一個符合項目。
+            // =========================================================
+            var romItems = RomDataGrid.ItemsSource
+                .Cast<object>()
+                .OfType<GameRom>()
+                .ToList();
+
+            if (romItems.Count == 0)
+                return;
+
+            int selectedIndex = -1;
+            if (RomDataGrid.SelectedItem is GameRom currentSelectedRom)
+            {
+                selectedIndex = romItems.FindIndex(rom =>
+                    ReferenceEquals(rom, currentSelectedRom));
+
+                // 某些 Refresh / 排序情況下 SelectedItem 與 ItemsSource
+                // 可能不是同一個 object reference，因此再用物件識別欄位
+                // 做一次保險比對。
+                if (selectedIndex < 0)
+                {
+                    selectedIndex = romItems.FindIndex(rom =>
+                        string.Equals(rom.RomPath ?? string.Empty,
+                                      currentSelectedRom.RomPath ?? string.Empty,
+                                      StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(rom.MameName ?? string.Empty,
+                                      currentSelectedRom.MameName ?? string.Empty,
+                                      StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(rom.Platform ?? string.Empty,
+                                      currentSelectedRom.Platform ?? string.Empty,
+                                      StringComparison.OrdinalIgnoreCase) &&
+                        rom.IsGroupParent == currentSelectedRom.IsGroupParent &&
+                        rom.IsGroupChild == currentSelectedRom.IsGroupChild);
+                }
+            }
+
             GameRom? targetRom = null;
 
-            foreach (var item in RomDataGrid.ItemsSource)
+            // ---------------------------------------------------------
+            // ⭐ 執行一次循環搜尋：
+            //    先從目前選取遊戲的下一筆往後找，找不到再從列表
+            //    第一筆繞回來找。
+            // ---------------------------------------------------------
+            void FindNextMatchingRom(string pattern)
             {
-                if (item is GameRom rom &&
-                    !string.IsNullOrEmpty(rom.RomName))
-                {
-                    string cleanName = rom.RomName.TrimStart();
+                targetRom = null;
 
-                    if (cleanName.StartsWith(
-                            searchPattern,
-                            StringComparison.OrdinalIgnoreCase))
+                // 有選取遊戲：先從「下一筆」往後搜尋到列表尾端。
+                if (selectedIndex >= 0)
+                {
+                    for (int i = selectedIndex + 1; i < romItems.Count; i++)
                     {
-                        // Group Parent 不一定有自己的 RomPath。
-                        // 搜尋應以「第一個符合名稱的畫面項目」為準，
-                        // 不能因為 Parent 沒有 RomPath 就放棄選取。
-                        targetRom = rom;
-                        break;
+                        GameRom rom = romItems[i];
+
+                        if (!string.IsNullOrEmpty(rom.RomName))
+                        {
+                            string cleanName = rom.RomName.TrimStart();
+
+                            if (cleanName.StartsWith(
+                                    pattern,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = rom;
+                                break;
+                            }
+                        }
                     }
                 }
+
+                // 沒有選取遊戲，或目前遊戲後面沒有符合者：
+                // 從列表第一筆重新往下找第一個符合者。
+                if (targetRom == null)
+                {
+                    int endIndex = selectedIndex >= 0 ? selectedIndex : romItems.Count;
+
+                    for (int i = 0; i < endIndex; i++)
+                    {
+                        GameRom rom = romItems[i];
+
+                        if (!string.IsNullOrEmpty(rom.RomName))
+                        {
+                            string cleanName = rom.RomName.TrimStart();
+
+                            if (cleanName.StartsWith(
+                                    pattern,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                targetRom = rom;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 先依照目前的完整輸入字串搜尋。
+            FindNextMatchingRom(searchPattern);
+
+            // ---------------------------------------------------------
+            // ⭐ 重要：處理「連續輸入被誤判成多字母前綴」的情況。
+            //
+            // 例如：
+            //   第一次按 D -> 搜尋 D，跳到下一個 D 開頭遊戲
+            //   第二次很快再按 D -> _searchPrefixBuffer 變成 DD
+            //   但列表根本沒有 DD 開頭的遊戲
+            //
+            // 此時不要讓使用者卡在 DD 搜尋結果。
+            // 立即退回「最後按下的那個字母」重新搜尋，
+            // 也就是搜尋下一個 D 開頭的遊戲。
+            //
+            // 同理，若 AB 沒有任何結果，也會退回搜尋最後輸入的 B。
+            // 這不改變原本正常的多字母搜尋：只有完整前綴找不到時才觸發。
+            // ---------------------------------------------------------
+            if (targetRom == null && _searchPrefixBuffer.Length > 1)
+            {
+                string fallbackPattern = targetChar.ToString();
+
+                _searchPrefixBuffer = fallbackPattern;
+                searchPattern = fallbackPattern;
+
+                TxtStatus.Text =
+                    $"🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 \"{searchPattern}\" 的遊戲...";
+
+                // 重新依照「目前選取遊戲的下一筆」規則搜尋，
+                // 因此連續按 DD 時會直接跳到下一個 D，而不是停在原處。
+                FindNextMatchingRom(searchPattern);
             }
 
             if (targetRom != null)
@@ -27245,6 +27373,29 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 點擊「搜尋譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
+            if (_isSearchingGameAlias)
+            {
+                MessageBox.Show(
+                    "目前正在尋找遊戲譯名，請等待尋找譯名完成後再執行其他譯名搜尋。",
+                    "尋找譯名進行中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            _isSearchingGameAlias = true;
+            try
+            {
+                await MenuSearchAliasCoreAsync(sender, e);
+            }
+            finally
+            {
+                _isSearchingGameAlias = false;
+            }
+        }
+
+        private async Task MenuSearchAliasCoreAsync(object sender, RoutedEventArgs e)
+        {
             // =========================================================
             // ⭐ 編輯模式 AI 搜尋防線
             //
@@ -27824,8 +27975,35 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 宣告用來控制批次搜尋中斷的 Token Source
         private CancellationTokenSource? _batchSearchCancellationTokenSource;
 
+        // ⭐ 尋找譯名期間禁止進入資料編輯模式。
+        // 單筆搜尋與批次搜尋共用此旗標，直到整個搜尋流程真正結束才解除。
+        private bool _isSearchingGameAlias = false;
+
         // 2. 點擊「批次搜尋遊戲譯名」後的執行邏輯
         private async void MenuSearchAliasBatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isSearchingGameAlias)
+            {
+                MessageBox.Show(
+                    "目前正在尋找遊戲譯名，請等待尋找譯名完成後再執行其他譯名搜尋。",
+                    "尋找譯名進行中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            _isSearchingGameAlias = true;
+            try
+            {
+                await MenuSearchAliasBatchCoreAsync(sender, e);
+            }
+            finally
+            {
+                _isSearchingGameAlias = false;
+            }
+        }
+
+        private async Task MenuSearchAliasBatchCoreAsync(object sender, RoutedEventArgs e)
         {
             // 編輯模式下先提交目前 Cell / Row，避免批次 AI 非同步刷新
             // 與 WPF 尚未結束的編輯交易同時進行。
