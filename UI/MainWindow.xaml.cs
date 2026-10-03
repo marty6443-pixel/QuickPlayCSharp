@@ -27739,15 +27739,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             _isSearchingGameAlias = true;
 
-            // 🔒 AI 搜尋譯名期間禁止切換平台。
-            // 記住搜尋開始前的狀態，完成後恢復，避免影響其他情境
-            // （例如原本就在編輯模式而已經鎖定平台樹狀圖）。
-            bool platformTreeWasEnabled = true;
+            // 🔒 AI 搜尋譯名期間禁止所有滑鼠與鍵盤操作。
+            // 直接暫時停用整個 MainWindow，比只鎖定左側平台樹狀圖更完整；
+            // AI 非同步工作仍可正常 await，完成後在 finally 恢復原本狀態。
+            bool mainWindowWasEnabled = IsEnabled;
+            bool platformTreeWasEnabled = PlatformTreeView?.IsEnabled ?? true;
+
             if (PlatformTreeView != null)
-            {
-                platformTreeWasEnabled = PlatformTreeView.IsEnabled;
                 PlatformTreeView.IsEnabled = false;
-            }
+
+            IsEnabled = false;
 
             try
             {
@@ -27756,6 +27757,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 _isSearchingGameAlias = false;
+                IsEnabled = mainWindowWasEnabled;
                 if (PlatformTreeView != null)
                     PlatformTreeView.IsEnabled = platformTreeWasEnabled;
             }
@@ -28361,14 +28363,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             _isSearchingGameAlias = true;
 
-            // 🔒 批次 AI 搜尋譯名期間同樣禁止切換平台。
-            // 完成 / 中斷 / 發生例外後恢復搜尋開始前的狀態。
-            bool platformTreeWasEnabled = true;
+            // 🔒 批次 AI 搜尋譯名期間同樣禁止所有滑鼠與鍵盤操作。
+            // 直接暫時停用整個 MainWindow，避免搜尋期間任何 UI 動作
+            // 造成平台切換、選取、編輯、排序或快捷鍵操作。
+            bool mainWindowWasEnabled = IsEnabled;
+            bool platformTreeWasEnabled = PlatformTreeView?.IsEnabled ?? true;
+
             if (PlatformTreeView != null)
-            {
-                platformTreeWasEnabled = PlatformTreeView.IsEnabled;
                 PlatformTreeView.IsEnabled = false;
-            }
+
+            IsEnabled = false;
 
             try
             {
@@ -28377,6 +28381,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 _isSearchingGameAlias = false;
+                IsEnabled = mainWindowWasEnabled;
                 if (PlatformTreeView != null)
                     PlatformTreeView.IsEnabled = platformTreeWasEnabled;
             }
