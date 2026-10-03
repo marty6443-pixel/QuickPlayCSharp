@@ -221,6 +221,7 @@
                                   CanUserAddRows="False" IsReadOnly="True" Margin="0"
                                   Background="White"
                                   FontSize="12"
+                                  RowHeight="22"
                                   PreviewKeyDown="RomDataGrid_PreviewKeyDown"
                                   MouseDoubleClick="RomDataGrid_MouseDoubleClick"
                                   HorizontalScrollBarVisibility="Auto" 
@@ -245,6 +246,8 @@
                                     <Setter Property="CanContentScroll" Value="True"/>
                                 </Style>
                                 <Style TargetType="DataGridCell">
+                                    <!-- 統一所有遊戲列表儲存格的垂直內容對齊 -->
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
                                     <Setter Property="BorderThickness" Value="0"/>
                                     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                                     <Setter Property="Padding" Value="3,2,3,2"/>
@@ -256,7 +259,7 @@
                                                         BorderBrush="{TemplateBinding BorderBrush}" 
                                                         BorderThickness="{TemplateBinding BorderThickness}" 
                                                         SnapsToDevicePixels="True">
-                                                    <ContentPresenter VerticalAlignment="Center" />
+                                                    <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                                                 </Border>
                                             </ControlTemplate>
                                         </Setter.Value>
@@ -450,7 +453,14 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="發行年份" SortMemberPath="SortPublishYear" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True"/>
+                                <DataGridTextColumn Header="發行年份" SortMemberPath="SortPublishYear" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Margin" Value="5,0"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="公司" SortMemberPath="SortCompany" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
@@ -471,7 +481,14 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="玩家" SortMemberPath="SortMaxPlayers" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True"/>
+                                <DataGridTextColumn Header="玩家" SortMemberPath="SortMaxPlayers" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="檔案路徑" SortMemberPath="SortRomPath" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
@@ -522,14 +539,29 @@
                                     </DataGridComboBoxColumn.EditingElementStyle>
                                 </DataGridComboBoxColumn>
 
-                                <DataGridTextColumn Header="專屬參數" SortMemberPath="SortParameters" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True"/>
+                                <DataGridTextColumn Header="專屬參數" SortMemberPath="SortParameters" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Margin" Value="5,0"/>
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
 
                                 <DataGridTextColumn Header="累計遊玩時間"
                                                     SortMemberPath="SortTotalPlayTimeSeconds"
                                                     Binding="{Binding TotalPlayTimeDisplay}"
                                                     Width="150"
                                                     IsReadOnly="True"
-                                                    CanUserResize="True"/>
+                                                    CanUserResize="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                            <Setter Property="Margin" Value="5,0"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
 
                                 <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="SortIsCompleted" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>

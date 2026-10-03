@@ -14198,13 +14198,61 @@ namespace QuickPlayCSharp.UI
             {
                 // Group Parent 可以沒有 RomPath，因此直接指定 SelectedItem。
                 // 一般遊戲若有 RomPath，則保留原本的捲動定位。
+                //
+                // ⭐ 重要修正：字母搜尋不只要改 SelectedItem，還必須同步
+                // DataGrid.CurrentCell 與鍵盤焦點。否則畫面看起來已經選到
+                // 新遊戲，但按 ↑ / ↓ 時，MainWindow_PreviewKeyDown 仍會
+                // 優先讀取舊的 CurrentCell.Item，結果又跳回原本的遊戲。
+                //
+                // 這裡保留目前欄位，只把 CurrentCell 的 Row 改成搜尋目標。
                 RomDataGrid.SelectedItem = targetRom;
+                RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
+                _selectedGame = targetRom;
+
+                if (RomDataGrid.CurrentColumn != null)
+                {
+                    RomDataGrid.CurrentCell =
+                        new System.Windows.Controls.DataGridCellInfo(
+                            targetRom,
+                            RomDataGrid.CurrentColumn);
+                }
 
                 if (!_suppressDataGridAutoScrollAfterBatch &&
                     !string.IsNullOrEmpty(targetRom.RomPath))
                 {
                     RomDataGrid.ScrollIntoView(targetRom);
                 }
+
+                // 將鍵盤焦點重新放回搜尋到的 Row，讓下一次 ↑ / ↓
+                // 從真正搜尋到的遊戲繼續移動。
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            if (RomDataGrid.ItemContainerGenerator
+                                    .ContainerFromItem(targetRom)
+                                is System.Windows.Controls.DataGridRow row)
+                            {
+                                row.Focus();
+                                Keyboard.Focus(row);
+                            }
+
+                            if (RomDataGrid.CurrentColumn != null)
+                            {
+                                RomDataGrid.CurrentCell =
+                                    new System.Windows.Controls.DataGridCellInfo(
+                                        targetRom,
+                                        RomDataGrid.CurrentColumn);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(
+                                $"[PrefixSearch] Focus/CurrentCell sync failed: {ex.Message}");
+                        }
+                    }),
+                    DispatcherPriority.Input);
 
                 RestoreSelectedGameViewAfterOperation();
             }
