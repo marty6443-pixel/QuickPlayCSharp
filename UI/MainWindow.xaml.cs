@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -1891,7 +1891,7 @@ namespace QuickPlayCSharp.UI
                 // 不讓這次 MouseDown 再回到 DataGrid 重新選取 Cell。
                 e.Handled = true;
 
-                Dispatcher.BeginInvoke(
+                _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         if (comboBox.IsDropDownOpen)
@@ -14225,7 +14225,7 @@ namespace QuickPlayCSharp.UI
 
                 // 將鍵盤焦點重新放回搜尋到的 Row，讓下一次 ↑ / ↓
                 // 從真正搜尋到的遊戲繼續移動。
-                Dispatcher.BeginInvoke(
+                _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         try
