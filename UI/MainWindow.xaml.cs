@@ -28680,14 +28680,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(rawWord))
                     continue;
 
-                // ⭐ 看到任何括號就立即停止關鍵字擷取。
-                // 支援：()、[]、{}、<>
-                // 如果括號出現在單字中間，括號前的文字仍可作為最後一個關鍵字單字。
-                int bracketIndex = rawWord.IndexOfAny(new[] { '(', ')', '[', ']', '{', '}', '<', '>' });
-                bool stopAtBracket = bracketIndex >= 0;
-                if (stopAtBracket)
+                // ⭐ 看到括號或逗號就立即停止關鍵字擷取。
+                // 支援：()、[]、{}、<>、,
+                // 例如：
+                //   "Game Name, The Sequel" → 只取 "Game Name"
+                //   "Game Name (Arcade)"     → 只取 "Game Name"
+                // 如果標點出現在單字中間，只保留標點前的文字作為最後一個關鍵字單字。
+                int stopPunctuationIndex = rawWord.IndexOfAny(
+                    new[] { '(', ')', '[', ']', '{', '}', '<', '>', ',' });
+                bool stopAtPunctuation = stopPunctuationIndex >= 0;
+                if (stopAtPunctuation)
                 {
-                    rawWord = rawWord.Substring(0, bracketIndex);
+                    rawWord = rawWord.Substring(0, stopPunctuationIndex);
                     if (string.IsNullOrWhiteSpace(rawWord))
                         break;
                 }
@@ -28718,8 +28722,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 selectedWords.Add(rawWord);
 
-                // ⭐ 括號前的內容加入後，立即停止，不再擷取括號後文字。
-                if (stopAtBracket)
+                // ⭐ 括號／逗號前的內容加入後，立即停止，不再擷取後續文字。
+                if (stopAtPunctuation)
                     break;
 
                 if (selectedWords.Count >= 4)
