@@ -21697,7 +21697,54 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             return _allScannedRoms;
         }
-        // 輔助方法：搜尋比對邏輯 (建議抽離)
+        // 輔助方法：搜尋比對邏輯
+        //
+        // ⭐【關鍵字搜尋適度放寬】
+        // 一般搜尋仍然以「包含」為主，但額外提供一層格式正規化：
+        //   Fairy Land  → fairyland
+        //   Fairyland   → fairyland
+        //   Fairy-Land  → fairyland
+        //   Fairy_Land  → fairyland
+        //   Fairy  Land → fairyland
+        //
+        // 因此搜尋「Fairy Land」時，也可以找到「Fairyland」，
+        // 但不做拼字猜測、模糊距離或相似度搜尋，避免篩出大量無關遊戲。
+        private static string NormalizeKeywordForSearch(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+
+            var sb = new StringBuilder(value.Length);
+
+            foreach (char ch in value)
+            {
+                // 忽略空白、連字號與底線，讓不同命名格式可以互相找到。
+                if (char.IsWhiteSpace(ch) || ch == '-' || ch == '_' || ch == '‐' || ch == '‑' || ch == '–' || ch == '—')
+                    continue;
+
+                sb.Append(char.ToLowerInvariant(ch));
+            }
+
+            return sb.ToString();
+        }
+
+        private static bool SearchContains(string? source, string keyword)
+        {
+            if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(keyword))
+                return false;
+
+            // 第一層：保留原本的 Contains 行為。
+            if (source.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // 第二層：適度放寬格式差異。
+            string normalizedSource = NormalizeKeywordForSearch(source);
+            string normalizedKeyword = NormalizeKeywordForSearch(keyword);
+
+            return normalizedKeyword.Length > 0 &&
+                   normalizedSource.Contains(normalizedKeyword, StringComparison.OrdinalIgnoreCase);
+        }
+
         private bool IsMatch(GameRom rom, string criteria, string keyword)
         {
             // ⭐ 跨平台搜尋是特殊的 GameNameComposite：
@@ -21722,18 +21769,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 return
-                    (rom.RomName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (rom.AlternativeName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    filenameWithoutExtension.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+                    SearchContains(rom.RomName, keyword) ||
+                    SearchContains(rom.AlternativeName, keyword) ||
+                    SearchContains(filenameWithoutExtension, keyword);
             }
 
             return criteria switch
             {
-                "RomName" => rom.RomName?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
-                "GameNameComposite" => (rom.RomName + rom.RomPath + rom.AlternativeName).Contains(keyword, StringComparison.OrdinalIgnoreCase),
-                "Company" => rom.Company?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
-                "Year" => rom.PublishYear?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
-                "Type" => rom.GameType?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false,
+                "RomName" => SearchContains(rom.RomName, keyword),
+                "GameNameComposite" =>
+                    SearchContains(rom.RomName, keyword) ||
+                    SearchContains(rom.RomPath, keyword) ||
+                    SearchContains(rom.AlternativeName, keyword),
+                "Company" => SearchContains(rom.Company, keyword),
+                "Year" => SearchContains(rom.PublishYear, keyword),
+                "Type" => SearchContains(rom.GameType, keyword),
                 _ => false
             };
         }
