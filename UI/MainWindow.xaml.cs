@@ -14225,11 +14225,81 @@ namespace QuickPlayCSharp.UI
 
                 // 將鍵盤焦點重新放回搜尋到的 Row，讓下一次 ↑ / ↓
                 // 從真正搜尋到的遊戲繼續移動。
+                //
+                // ⭐ 特殊情況：使用「跨平台搜尋相似遊戲」後切回原平台時，
+                //    使用者最後一次滑鼠操作可能仍讓焦點留在 PlatformTreeView。
+                //    這時字母搜尋雖然能被 MainWindow_PreviewKeyDown 捕捉，
+                //    但如果只呼叫 row.Focus()，WPF 有時不會把 Keyboard.FocusedElement
+                //    真正移回 DataGrid，因此下一個 ↑ / ↓ 會被 TreeView 吃掉，
+                //    必須再用滑鼠點一下遊戲才恢復。
+                //
+                //    因此這裡要完整同步三層狀態：
+                //      1. DataGrid 本身取得 Keyboard Focus
+                //      2. 目標 Row 取得 Focus
+                //      3. CurrentCell 與 SelectedItem 指向同一筆遊戲
                 _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         try
                         {
+                            RomDataGrid.UpdateLayout();
+
+                            // 先讓 DataGrid 本身取得鍵盤焦點。
+                            RomDataGrid.Focus();
+
+                            if (RomDataGrid.ItemContainerGenerator
+                                    .ContainerFromItem(targetRom)
+                                is System.Windows.Controls.DataGridRow row)
+                            {
+                                row.Focus();
+                                Keyboard.Focus(row);
+                            }
+                            else
+                            {
+                                // Row 尚未建立時，至少保證 Keyboard Focus 不會留在
+                                // PlatformTreeView；後面的 Background 回呼會再補一次。
+                                Keyboard.Focus(RomDataGrid);
+                            }
+
+                            if (RomDataGrid.CurrentColumn != null)
+                            {
+                                RomDataGrid.CurrentCell =
+                                    new System.Windows.Controls.DataGridCellInfo(
+                                        targetRom,
+                                        RomDataGrid.CurrentColumn);
+                            }
+
+                            // 再次明確同步 SelectedItem / SelectedIndex，避免平台切換
+                            // 後 WPF 暫時的 CurrentItem 狀態覆蓋字母搜尋結果。
+                            RomDataGrid.SelectedItem = targetRom;
+                            RomDataGrid.SelectedIndex =
+                                RomDataGrid.Items.IndexOf(targetRom);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(
+                                $"[PrefixSearch] Focus/CurrentCell sync failed: {ex.Message}");
+                        }
+                    }),
+                    DispatcherPriority.Input);
+
+                // ⭐ 再安排一個 Background 階段的補強同步。
+                // 某些「先切平台 → 跨平台搜尋 → 切回平台」的 WPF 時序中，
+                // DataGridRow 會在 Input 階段之後才真正建立。若只在 Input
+                // 階段設定 Focus，Row 可能尚未存在，因此這裡再補一次，
+                // 確保使用者不用再用滑鼠點擊才能啟動 ↑ / ↓ 導航。
+                _ = Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            if (RomDataGrid == null ||
+                                !RomDataGrid.Items.Contains(targetRom))
+                                return;
+
+                            RomDataGrid.UpdateLayout();
+                            RomDataGrid.Focus();
+
                             if (RomDataGrid.ItemContainerGenerator
                                     .ContainerFromItem(targetRom)
                                 is System.Windows.Controls.DataGridRow row)
@@ -14249,10 +14319,10 @@ namespace QuickPlayCSharp.UI
                         catch (Exception ex)
                         {
                             Debug.WriteLine(
-                                $"[PrefixSearch] Focus/CurrentCell sync failed: {ex.Message}");
+                                $"[PrefixSearch] Background focus sync failed: {ex.Message}");
                         }
                     }),
-                    DispatcherPriority.Input);
+                    DispatcherPriority.Background);
 
                 RestoreSelectedGameViewAfterOperation();
             }
