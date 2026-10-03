@@ -27738,6 +27738,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             _isSearchingGameAlias = true;
+
+            // 🔒 AI 搜尋譯名期間禁止切換平台。
+            // 記住搜尋開始前的狀態，完成後恢復，避免影響其他情境
+            // （例如原本就在編輯模式而已經鎖定平台樹狀圖）。
+            bool platformTreeWasEnabled = true;
+            if (PlatformTreeView != null)
+            {
+                platformTreeWasEnabled = PlatformTreeView.IsEnabled;
+                PlatformTreeView.IsEnabled = false;
+            }
+
             try
             {
                 await MenuSearchAliasCoreAsync(sender, e);
@@ -27745,6 +27756,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 _isSearchingGameAlias = false;
+                if (PlatformTreeView != null)
+                    PlatformTreeView.IsEnabled = platformTreeWasEnabled;
             }
         }
 
@@ -28347,6 +28360,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             _isSearchingGameAlias = true;
+
+            // 🔒 批次 AI 搜尋譯名期間同樣禁止切換平台。
+            // 完成 / 中斷 / 發生例外後恢復搜尋開始前的狀態。
+            bool platformTreeWasEnabled = true;
+            if (PlatformTreeView != null)
+            {
+                platformTreeWasEnabled = PlatformTreeView.IsEnabled;
+                PlatformTreeView.IsEnabled = false;
+            }
+
             try
             {
                 await MenuSearchAliasBatchCoreAsync(sender, e);
@@ -28354,6 +28377,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 _isSearchingGameAlias = false;
+                if (PlatformTreeView != null)
+                    PlatformTreeView.IsEnabled = platformTreeWasEnabled;
             }
         }
 
