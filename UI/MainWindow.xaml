@@ -429,7 +429,13 @@
                                                   Text="{Binding GameType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                   IsEditable="True"
                                                   IsTextSearchEnabled="True"
-                                                  Loaded="EditableGameComboBox_Loaded"/>
+                                                   Height="22"
+                                                   MinHeight="22"
+                                                   VerticalAlignment="Center"
+                                                   VerticalContentAlignment="Center"
+                                                   Padding="4,0"
+                                                   Margin="0,-2,0,-2"
+                                                   Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -448,7 +454,13 @@
                                                   Text="{Binding Language, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                   IsEditable="True"
                                                   IsTextSearchEnabled="True"
-                                                  Loaded="EditableGameComboBox_Loaded"/>
+                                                   Height="22"
+                                                   MinHeight="22"
+                                                   VerticalAlignment="Center"
+                                                   VerticalContentAlignment="Center"
+                                                   Padding="4,0"
+                                                   Margin="0,-2,0,-2"
+                                                   Loaded="EditableGameComboBox_Loaded"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -535,6 +547,12 @@
                                             <Setter Property="IsEditable" Value="False"/>
                                             <Setter Property="IsDropDownOpen" Value="True"/>
                                             <Setter Property="FontSize" Value="12"/>
+                                             <Setter Property="Height" Value="22"/>
+                                             <Setter Property="MinHeight" Value="22"/>
+                                             <Setter Property="VerticalAlignment" Value="Center"/>
+                                             <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                             <Setter Property="Padding" Value="4,0"/>
+                                             <Setter Property="Margin" Value="0,-2,0,-2"/>
                                         </Style>
                                     </DataGridComboBoxColumn.EditingElementStyle>
                                 </DataGridComboBoxColumn>
@@ -632,7 +650,13 @@
                                                           SelectedItem="{Binding Series, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                           IsEditable="False"
                                                           IsTextSearchEnabled="True"
-                                                          Loaded="SeriesComboBox_Loaded"/>
+                                                           Height="22"
+                                                           MinHeight="22"
+                                                           VerticalAlignment="Center"
+                                                           VerticalContentAlignment="Center"
+                                                           Padding="4,0"
+                                                           Margin="0,-2,0,-2"
+                                                           Loaded="SeriesComboBox_Loaded"/>
                                             </Grid>
                                             <DataTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
