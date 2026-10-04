@@ -7952,37 +7952,6 @@ namespace QuickPlayCSharp.UI
                 _disposed = true;
 
                 _owner.IsEnabled = _wasEnabled;
-
-                // 🔑 必須等 WPF 完成 IsEnabled 狀態更新後再還原焦點。
-                // 使用 Input 優先級，避免和正在結束的滑鼠 / 鍵盤事件互相搶焦點。
-                _owner.Dispatcher.BeginInvoke(
-                    new Action(() =>
-                    {
-                        try
-                        {
-                            if (!_owner.IsEnabled)
-                                return;
-
-                            if (_previousKeyboardFocus is System.Windows.UIElement uiElement &&
-                                uiElement.IsEnabled &&
-                                uiElement.IsVisible)
-                            {
-                                uiElement.Focus();
-                                System.Windows.Input.Keyboard.Focus(uiElement);
-                            }
-                            else if (_owner.IsEnabled)
-                            {
-                                _owner.Focus();
-                                System.Windows.Input.Keyboard.Focus(_owner);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine(
-                                $"[WriteUiLock] Restore keyboard focus failed: {ex.Message}");
-                        }
-                    }),
-                    System.Windows.Threading.DispatcherPriority.Input);
             }
         }
 
@@ -10545,6 +10514,20 @@ namespace QuickPlayCSharp.UI
                     StringComparison.OrdinalIgnoreCase))
                 {
                     // 名稱互換只由 GameNameSettings 決定，不保存到 Delta。
+                    continue;
+                }
+
+                // ParentGroupName 是群組重建 / 清理流程依父群組名稱推導的顯示欄位，
+                // 不是 Child 群組關係的唯一來源。切換「遊戲名稱 / 譯名互換」時，
+                // 父項目前顯示的 RomName 可能改變，SanitizeAndFixGroups() 等流程
+                // 便會連帶更新大量 Child.ParentGroupName。這些程式內部的衍生更新
+                // 不應被當成使用者逐筆修改，否則 rom_changes.json 會膨脹並在 F5
+                // 啟動時重播大量無關更新。真正的群組關係仍由 IsGroupParent、
+                // IsGroupChild、GroupId 等欄位追蹤；父項名稱本身仍會透過父項 RomName
+                // 的 Delta 保存。故此處不單獨保存 ParentGroupName。
+                if (string.Equals(propertyName, nameof(GameRom.ParentGroupName),
+                    StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
                 }
 
@@ -27857,6 +27840,27 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 IsEnabled = mainWindowWasEnabled;
                 if (PlatformTreeView != null)
                     PlatformTreeView.IsEnabled = platformTreeWasEnabled;
+
+                // ⭐ AI 搜尋期間曾停用整個 MainWindow，WPF 可能因此遺失原本的
+                // Keyboard Focus。即使視窗重新啟用，F7 的 Window.PreviewKeyDown
+                // 也可能收不到按鍵。搜尋結束後將焦點明確放回目前使用中的遊戲清單。
+                await Dispatcher.InvokeAsync(
+                    new Action(() =>
+                    {
+                        if (!IsVisible || !IsEnabled)
+                            return;
+
+                        Activate();
+                        System.Windows.IInputElement? target = _isModernCardView
+                            ? (System.Windows.IInputElement?)RomCardListBox
+                            : RomDataGrid;
+
+                        if (target is System.Windows.UIElement element && element.IsVisible && element.IsEnabled)
+                            element.Focus();
+                        else
+                            System.Windows.Input.Keyboard.Focus(this);
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Input);
             }
         }
 
@@ -28481,6 +28485,27 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 IsEnabled = mainWindowWasEnabled;
                 if (PlatformTreeView != null)
                     PlatformTreeView.IsEnabled = platformTreeWasEnabled;
+
+                // ⭐ AI 搜尋期間曾停用整個 MainWindow，WPF 可能因此遺失原本的
+                // Keyboard Focus。即使視窗重新啟用，F7 的 Window.PreviewKeyDown
+                // 也可能收不到按鍵。搜尋結束後將焦點明確放回目前使用中的遊戲清單。
+                await Dispatcher.InvokeAsync(
+                    new Action(() =>
+                    {
+                        if (!IsVisible || !IsEnabled)
+                            return;
+
+                        Activate();
+                        System.Windows.IInputElement? target = _isModernCardView
+                            ? (System.Windows.IInputElement?)RomCardListBox
+                            : RomDataGrid;
+
+                        if (target is System.Windows.UIElement element && element.IsVisible && element.IsEnabled)
+                            element.Focus();
+                        else
+                            System.Windows.Input.Keyboard.Focus(this);
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Input);
             }
         }
 
