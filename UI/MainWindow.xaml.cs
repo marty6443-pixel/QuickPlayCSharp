@@ -28839,7 +28839,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //   "Game Name (Arcade)"     → 只取 "Game Name"
                 // 如果標點出現在單字中間，只保留標點前的文字作為最後一個關鍵字單字。
                 int stopPunctuationIndex = rawWord.IndexOfAny(
-                    new[] { '(', ')', '[', ']', '{', '}', '<', '>', ',' });
+                    new[] { '(', ')', '[', ']', '{', '}', '<', '>', ',', '!', '?', '！', '？' });
                 bool stopAtPunctuation = stopPunctuationIndex >= 0;
                 if (stopAtPunctuation)
                 {
