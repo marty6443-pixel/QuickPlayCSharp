@@ -5846,7 +5846,93 @@ namespace QuickPlayCSharp.UI
             // =========================================================
 
             RefreshCurrentListCore(false);
+
+            // ⭐ 切換平台後若清單已自動選取遊戲，鍵盤焦點也必須移到遊戲清單。
+            // 只設定 SelectedItem 不代表 WPF Keyboard Focus 也會跟著移動；
+            // 尤其經過「跨平台搜尋相似遊戲 → AI 搜尋譯名 → 切回原平台」後，
+            // 焦點常留在 PlatformTreeView，因此 ↑ / ↓ 會被 TreeView 接收。
+            // 在清單刷新後的 Loaded / Background 階段補做同步，避免容器尚未生成。
+            RestoreGameListKeyboardFocusAfterPlatformSwitch();
         }
+
+        private void RestoreGameListKeyboardFocusAfterPlatformSwitch()
+        {
+            void RestoreFocus()
+            {
+                try
+                {
+                    if (!IsVisible || !IsEnabled)
+                        return;
+
+                    if (_isModernCardView)
+                    {
+                        if (RomCardListBox == null || !RomCardListBox.IsVisible || !RomCardListBox.IsEnabled)
+                            return;
+
+                        GameRom? selectedCard = RomCardListBox.SelectedItem as GameRom ?? _selectedGame;
+                        if (selectedCard == null || !RomCardListBox.Items.Contains(selectedCard))
+                            return;
+
+                        RomCardListBox.SelectedItem = selectedCard;
+                        RomCardListBox.ScrollIntoView(selectedCard);
+                        RomCardListBox.Focus();
+
+                        if (RomCardListBox.ItemContainerGenerator.ContainerFromItem(selectedCard) is System.Windows.Controls.ListBoxItem cardItem)
+                        {
+                            cardItem.Focus();
+                            Keyboard.Focus(cardItem);
+                        }
+                        else
+                        {
+                            Keyboard.Focus(RomCardListBox);
+                        }
+
+                        _selectedGame = selectedCard;
+                        UpdateRightPanelPreview();
+                        return;
+                    }
+
+                    if (RomDataGrid == null || !RomDataGrid.IsVisible || !RomDataGrid.IsEnabled)
+                        return;
+
+                    GameRom? selectedRom = RomDataGrid.SelectedItem as GameRom ?? _selectedGame;
+                    if (selectedRom == null || !RomDataGrid.Items.Contains(selectedRom))
+                        return;
+
+                    RomDataGrid.SelectedItem = selectedRom;
+                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(selectedRom);
+                    _selectedGame = selectedRom;
+                    RomDataGrid.ScrollIntoView(selectedRom);
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.Focus();
+
+                    if (RomDataGrid.CurrentColumn != null)
+                    {
+                        RomDataGrid.CurrentCell = new System.Windows.Controls.DataGridCellInfo(selectedRom, RomDataGrid.CurrentColumn);
+                    }
+
+                    if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(selectedRom) is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.Focus();
+                        Keyboard.Focus(row);
+                    }
+                    else
+                    {
+                        Keyboard.Focus(RomDataGrid);
+                    }
+
+                    UpdateRightPanelPreview();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[PlatformSwitchFocus] Restore focus failed: {ex.Message}");
+                }
+            }
+
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RestoreFocus));
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(RestoreFocus));
+        }
+
         private void CollapseSoftlistTreeNodes(ItemCollection items)
         {
             foreach (TreeViewItem item in items)
@@ -13052,6 +13138,77 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
+            // ⭐ 跨平台搜尋後切回平台，接著執行 AI 搜尋譯名時，WPF 有時會把
+            // 焦點留在 PlatformTreeView、Window 或其他非遊戲清單控制項。
+            // 只檢查 PlatformTreeView.IsKeyboardFocusWithin 不夠：焦點若落在
+            // Window/其他控制項，上下鍵仍不會移動遊戲，直到使用者用滑鼠點清單。
+            // 因此在跨平台搜尋流程中，只要焦點不在文字輸入控制項，就由這裡
+            // 統一處理 ↑ / ↓，並把焦點重新交給遊戲清單。一般非跨平台流程不變。
+            DependencyObject? navigationFocus = Keyboard.FocusedElement as DependencyObject;
+            bool focusIsTextInput =
+                navigationFocus is System.Windows.Controls.Primitives.TextBoxBase ||
+                FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(navigationFocus) != null ||
+                (navigationFocus is ComboBox combo && combo.IsEditable) ||
+                FindVisualParent<ComboBox>(navigationFocus) is ComboBox parentCombo && parentCombo.IsEditable;
+
+            if (_isCrossPlatformKeywordSearch &&
+                !focusIsTextInput &&
+                !_isEditingMode &&
+                (actualKey == System.Windows.Input.Key.Up ||
+                 actualKey == System.Windows.Input.Key.Down))
+            {
+                if (_isModernCardView)
+                {
+                    var visibleGames = _allFilteredGames?.ToList() ?? new List<GameRom>();
+                    if (visibleGames.Count > 0)
+                    {
+                        GameRom? current = RomCardListBox?.SelectedItem as GameRom ?? _selectedGame;
+                        int index = current == null ? -1 : visibleGames.FindIndex(r => ReferenceEquals(r, current));
+                        int nextIndex = actualKey == System.Windows.Input.Key.Down
+                            ? Math.Min(visibleGames.Count - 1, index + 1)
+                            : Math.Max(0, index < 0 ? 0 : index - 1);
+                        GameRom next = visibleGames[nextIndex];
+                        int page = (nextIndex / Math.Max(1, _pageSize)) + 1;
+                        if (page != _currentPage)
+                        {
+                            _currentPage = page;
+                            await LoadPagedGamesAsync(visibleGames);
+                        }
+                        if (RomCardListBox != null && RomCardListBox.Items.Contains(next))
+                        {
+                            RomCardListBox.SelectedItem = next;
+                            RomCardListBox.ScrollIntoView(next);
+                            RomCardListBox.Focus();
+                        }
+                        _selectedGame = next;
+                        UpdateRightPanelPreview();
+                        e.Handled = true;
+                        return;
+                    }
+                }
+                else if (RomDataGrid != null && RomDataGrid.Items.Count > 0)
+                {
+                    var visibleGames = RomDataGrid.Items.Cast<object>().OfType<GameRom>().ToList();
+                    GameRom? current = GetCurrentSelectedGame() ?? _selectedGame;
+                    int index = current == null ? -1 : visibleGames.FindIndex(r => ReferenceEquals(r, current));
+                    int nextIndex = actualKey == System.Windows.Input.Key.Down
+                        ? Math.Min(visibleGames.Count - 1, index + 1)
+                        : Math.Max(0, index < 0 ? 0 : index - 1);
+                    GameRom next = visibleGames[nextIndex];
+                    RomDataGrid.SelectedItem = next;
+                    RomDataGrid.SelectedIndex = nextIndex;
+                    _selectedGame = next;
+                    if (RomDataGrid.CurrentColumn != null)
+                        RomDataGrid.CurrentCell = new DataGridCellInfo(next, RomDataGrid.CurrentColumn);
+                    RomDataGrid.ScrollIntoView(next);
+                    RomDataGrid.Focus();
+                    Keyboard.Focus(RomDataGrid.ItemContainerGenerator.ContainerFromItem(next) as IInputElement ?? RomDataGrid);
+                    UpdateRightPanelPreview();
+                    e.Handled = true;
+                    return;
+                }
+            }
+
             if (actualKey != System.Windows.Input.Key.Enter)
                 return;
 
@@ -13074,7 +13231,7 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            if (!_isModernCardView &&
+            if (!_isModernCardView && RomDataGrid != null &&
                 !ReferenceEquals(RomDataGrid.SelectedItem, selectedRom))
             {
                 RomDataGrid.SelectedItem = selectedRom;
