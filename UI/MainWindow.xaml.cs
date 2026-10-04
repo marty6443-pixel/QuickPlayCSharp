@@ -29771,8 +29771,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_isModernCardView)
             {
+                // 將切換前從傳統 DataGrid 取得的最新選取明確傳入，
+                // 避免 SwitchToModernCardView 因 _isModernCardView 已設為 true，
+                // 反而讀取卡片清單上一次殘留的 SelectedItem（例如 A），覆蓋本次選取的 B。
                 SwitchToModernCardView(
-                    currentTraditionalTabHeader);
+                    currentTraditionalTabHeader,
+                    targetGame);
 
                 _lastSelectedImageType =
                     currentTraditionalTabHeader;
@@ -30075,7 +30079,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }        /// <summary>
                  /// 🌟 獨立的切換至現代卡片模式核心函式，供按鈕點擊與開機狀態還原共用
                  /// </summary>
-        private async void SwitchToModernCardView(string targetImageType = "")
+        private async void SwitchToModernCardView(
+            string targetImageType = "",
+            GameRom? selectionToRestore = null)
         {
             //=========================================================
             // 1. 設定全域狀態
@@ -30134,22 +30140,71 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //=========================================================
             if (!_isRestoringState)
             {
+                // Traditional → Modern 時，先保存 DataGrid 真正選取的物件。
+                // _selectedGame 有可能是舊清單中的物件實例；重新建立卡片清單後，
+                // 不能只用 Contains/ReferenceEquals 判斷，否則 ListBox 可能選到別筆。
+                GameRom? requestedSelection = selectionToRestore;
+
+                // 按鈕切換時使用呼叫端明確傳入的切換前選取；
+                // 開機還原等其他呼叫沒有傳入時，才依目前模式推導。
+                if (requestedSelection == null)
+                {
+                    requestedSelection = !_isModernCardView
+                        ? (RomDataGrid?.SelectedItem as GameRom ?? _selectedGame)
+                        : (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame);
+                }
+
                 var currentFilteredList = GetCurrentFilteredGames();
 
                 _allFilteredGames =
                     ApplyActiveSort(currentFilteredList ?? new List<GameRom>());
 
+                GameRom? resolvedSelection = null;
+                if (requestedSelection != null)
+                {
+                    // 優先用 MameName + 群組識別比對，避免 Parent / Child 或同名遊戲錯配。
+                    if (!string.IsNullOrWhiteSpace(requestedSelection.MameName))
+                    {
+                        resolvedSelection = _allFilteredGames.FirstOrDefault(r =>
+                            string.Equals(r.MameName, requestedSelection.MameName, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.GroupId ?? string.Empty, requestedSelection.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                            r.IsGroupParent == requestedSelection.IsGroupParent &&
+                            r.IsGroupChild == requestedSelection.IsGroupChild);
+                    }
+
+                    // MameName 不可用時，以 RomPath 與群組身份作為次要識別。
+                    if (resolvedSelection == null && !string.IsNullOrWhiteSpace(requestedSelection.RomPath))
+                    {
+                        resolvedSelection = _allFilteredGames.FirstOrDefault(r =>
+                            string.Equals(r.RomPath, requestedSelection.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(r.GroupId ?? string.Empty, requestedSelection.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                            r.IsGroupParent == requestedSelection.IsGroupParent &&
+                            r.IsGroupChild == requestedSelection.IsGroupChild);
+                    }
+
+                    // 舊資料的最後 fallback：只比 MameName，再比 RomPath。
+                    if (resolvedSelection == null && !string.IsNullOrWhiteSpace(requestedSelection.MameName))
+                    {
+                        resolvedSelection = _allFilteredGames.FirstOrDefault(r =>
+                            string.Equals(r.MameName, requestedSelection.MameName, StringComparison.OrdinalIgnoreCase));
+                    }
+                    if (resolvedSelection == null && !string.IsNullOrWhiteSpace(requestedSelection.RomPath))
+                    {
+                        resolvedSelection = _allFilteredGames.FirstOrDefault(r =>
+                            string.Equals(r.RomPath, requestedSelection.RomPath, StringComparison.OrdinalIgnoreCase));
+                    }
+                }
+
+                // 後續頁碼、SelectedItem、預覽都使用卡片清單內的實際物件。
+                _selectedGame = resolvedSelection;
+
                 //=====================================================
                 // 4. 計算目前頁碼
                 //=====================================================
-                if (_selectedGame != null &&
-                    _allFilteredGames.Contains(_selectedGame))
+                if (resolvedSelection != null)
                 {
-                    int index =
-                        _allFilteredGames.IndexOf(_selectedGame);
-
-                    _currentPage =
-                        (index / _pageSize) + 1;
+                    int index = _allFilteredGames.IndexOf(resolvedSelection);
+                    _currentPage = (index / Math.Max(1, _pageSize)) + 1;
                 }
                 else
                 {
@@ -30184,10 +30239,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //=====================================================
                 // 7. 恢復遊戲選取
                 //=====================================================
-                if (_selectedGame != null)
+                if (RomCardListBox != null)
                 {
-                    RomCardListBox.SelectedItem = _selectedGame;
-                    RomCardListBox.ScrollIntoView(_selectedGame);
+                    if (_selectedGame != null && RomCardListBox.Items.Contains(_selectedGame))
+                    {
+                        RomCardListBox.SelectedItem = _selectedGame;
+                        RomCardListBox.ScrollIntoView(_selectedGame);
+                    }
+                    else
+                    {
+                        // 找不到對應項目時維持「未選取遊戲」，不可讓 ListBox 自行選到其他遊戲。
+                        RomCardListBox.SelectedItem = null;
+                        RomCardListBox.SelectedIndex = -1;
+                    }
                 }
             }
 
@@ -30195,7 +30259,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //=========================================================
             // 8. ⭐ 所有圖片都準備完成後，才顯示卡片
             //=========================================================
-            RomCardListBox.Visibility = Visibility.Visible;
+            if (RomCardListBox != null)
+                RomCardListBox.Visibility = Visibility.Visible;
             // =========================================================
             // ⭐ 卡片第一次顯示後，等待 WPF 完成 Layout
             // =========================================================
