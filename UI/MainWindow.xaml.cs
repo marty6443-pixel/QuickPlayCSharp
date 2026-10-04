@@ -7919,6 +7919,87 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 💾【模組加固點 2】：新增平台與路徑存檔
         // ====================================================================
+        // ============================================================
+        // 🔒【非編輯模式寫入保護】
+        // 在會等待硬碟寫入 / 大型資料提交的操作期間，暫時鎖定整個主視窗。
+        // 編輯模式本身不使用這個鎖，避免阻礙正常資料編輯。
+        // ============================================================
+        private sealed class MainWindowInteractionLock : IDisposable
+        {
+            private readonly MainWindow _owner;
+            private readonly bool _wasEnabled;
+            private readonly System.Windows.IInputElement? _previousKeyboardFocus;
+            private bool _disposed;
+
+            public MainWindowInteractionLock(MainWindow owner)
+            {
+                _owner = owner;
+                _wasEnabled = owner.IsEnabled;
+
+                // 🔑 整個 Window 暫時 IsEnabled=false 時，WPF 可能會讓原本的
+                // 鍵盤焦點失效。若只恢復 IsEnabled，焦點有時不會自動回到原本
+                // 的 DataGrid / 搜尋框，因此下一次 F1~F12、字母搜尋或 ↑↓
+                // 可能看起來像「快捷鍵失效」。
+                // 先記住鎖定前真正擁有鍵盤焦點的控制項，解除鎖定後再恢復。
+                _previousKeyboardFocus = System.Windows.Input.Keyboard.FocusedElement;
+
+                owner.IsEnabled = false;
+            }
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+
+                _owner.IsEnabled = _wasEnabled;
+
+                // 🔑 必須等 WPF 完成 IsEnabled 狀態更新後再還原焦點。
+                // 使用 Input 優先級，避免和正在結束的滑鼠 / 鍵盤事件互相搶焦點。
+                _owner.Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            if (!_owner.IsEnabled)
+                                return;
+
+                            if (_previousKeyboardFocus is System.Windows.UIElement uiElement &&
+                                uiElement.IsEnabled &&
+                                uiElement.IsVisible)
+                            {
+                                uiElement.Focus();
+                                System.Windows.Input.Keyboard.Focus(uiElement);
+                            }
+                            else if (_owner.IsEnabled)
+                            {
+                                _owner.Focus();
+                                System.Windows.Input.Keyboard.Focus(_owner);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine(
+                                $"[WriteUiLock] Restore keyboard focus failed: {ex.Message}");
+                        }
+                    }),
+                    System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
+
+        private IDisposable LockMainWindowForWrite()
+        {
+            // 編輯模式已有自己的資料鎖定 / 編輯流程，不在這裡重複鎖整個視窗。
+            if (_isEditingMode)
+                return new NoopDisposable();
+
+            return new MainWindowInteractionLock(this);
+        }
+
+        private sealed class NoopDisposable : IDisposable
+        {
+            public void Dispose() { }
+        }
+
         private async void BtnAddPlatform_Click(object sender, RoutedEventArgs e)
         {
             // 🎯 取得目前左側樹狀圖選中的節點 Tag
@@ -7931,6 +8012,7 @@ namespace QuickPlayCSharp.UI
 
             if (addWin.ShowDialog() == true)
             {
+                using var writeUiLock = LockMainWindowForWrite();
                 var newPlat = new CustomPlatformConfig
                 {
                     Category = addWin.SelectedCategory,
@@ -8028,6 +8110,7 @@ namespace QuickPlayCSharp.UI
 
                     if (editWin.ShowDialog() == true)
                     {
+                        using var writeUiLock = LockMainWindowForWrite();
                         await _writeLock.WaitAsync();
                         try
                         {
@@ -20548,6 +20631,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (diag.ShowDialog() == true && diag.GroupResult != null)
             {
+                using var writeUiLock = LockMainWindowForWrite();
                 GameRom groupParent = diag.GroupResult;
 
                 // ============================================================
@@ -20787,6 +20871,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
+            using var writeUiLock = LockMainWindowForWrite();
+
             if (RomDataGrid.SelectedItem is not GameRom parentRom ||
                 !parentRom.IsGroupParent)
             {
@@ -20868,6 +20954,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedRom == null)
                 return;
 
+            using var writeUiLock = LockMainWindowForWrite();
+
             // =========================================================
             // 切換可執行狀態
             // =========================================================
@@ -20909,6 +20997,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (selectedRoms.Count <= 1)
                 return;
+
+            using var writeUiLock = LockMainWindowForWrite();
 
             // 與右鍵選單文字保持一致：
             // 全部都是不可執行 → 批次恢復；
@@ -21188,6 +21278,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (result != MessageBoxResult.Yes)
                 return;
+
+            using var writeUiLock = LockMainWindowForWrite();
 
             // ================================================================
             // 🚀【清空優化】：先處理 RAM / UI，再寫大型 rom_cache.json
@@ -21938,6 +22030,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             win.Owner = this;
             if (win.ShowDialog() == true)
             {
+                using var writeUiLock = LockMainWindowForWrite();
                 if (_customSeries.Any(s => s.SeriesName.Equals(win.SeriesNameResult, StringComparison.OrdinalIgnoreCase)))
                 {
                     MessageBox.Show("此系列名稱已經存在了！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -21981,6 +22074,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (editWin.ShowDialog() == true)
                 {
+                    using var writeUiLock = LockMainWindowForWrite();
                     if (editWin.IsDeleted)
                     {
                         _customSeries.Remove(targetConfig);
@@ -22066,6 +22160,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (targetRoms.Count == 0)
                 return;
 
+            using var writeUiLock = LockMainWindowForWrite();
+
             TxtStatus.Text = $"❌ 正在將【{targetRoms.Count}】款項目自經典系列中移出...";
 
             foreach (var rom in targetRoms)
@@ -22088,6 +22184,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (openFileDialog.ShowDialog() != true) return;
 
             string iniPath = openFileDialog.FileName;
+            using var writeUiLock = LockMainWindowForWrite();
             TxtStatus.Text = "正在解析 INI 檔案結構中...";
 
             try
