@@ -19676,6 +19676,73 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             var selectedRom = selectedItems.First();
 
             // =========================================================
+            // ⭐ 傳統模式多選：批次展開 / 收合群組
+            // 不論是否在編輯模式，只針對目前多選中的 Group Parent 統計。
+            // 兩個選單各自依符合數量顯示，因此可以同時出現。
+            // =========================================================
+            MenuItem? batchExpandGroupsItem = null;
+            MenuItem? batchCollapseGroupsItem = null;
+            if (!_isModernCardView && sender is ContextMenu groupBatchMenu)
+            {
+                batchExpandGroupsItem = groupBatchMenu.Items
+                    .OfType<MenuItem>()
+                    .FirstOrDefault(i => i.Name == "MenuBatchExpandGroups");
+                batchCollapseGroupsItem = groupBatchMenu.Items
+                    .OfType<MenuItem>()
+                    .FirstOrDefault(i => i.Name == "MenuBatchCollapseGroups");
+
+                if (batchExpandGroupsItem == null)
+                {
+                    batchExpandGroupsItem = new MenuItem
+                    {
+                        Name = "MenuBatchExpandGroups",
+                        Header = "📂 批次展開群組",
+                        Visibility = Visibility.Collapsed
+                    };
+                    batchExpandGroupsItem.Click += MenuBatchGroupExpandCollapse_Click;
+                    int insertAt = groupBatchMenu.Items
+                        .IndexOf(groupBatchMenu.Items.OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuCreateGroup"));
+                    if (insertAt < 0) insertAt = groupBatchMenu.Items.Count;
+                    groupBatchMenu.Items.Insert(insertAt, batchExpandGroupsItem);
+                }
+
+                if (batchCollapseGroupsItem == null)
+                {
+                    batchCollapseGroupsItem = new MenuItem
+                    {
+                        Name = "MenuBatchCollapseGroups",
+                        Header = "📁 批次收合群組",
+                        Visibility = Visibility.Collapsed
+                    };
+                    batchCollapseGroupsItem.Click += MenuBatchGroupExpandCollapse_Click;
+                    int insertAt = groupBatchMenu.Items
+                        .IndexOf(groupBatchMenu.Items.OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuCreateGroup"));
+                    if (insertAt < 0) insertAt = groupBatchMenu.Items.Count;
+                    groupBatchMenu.Items.Insert(insertAt, batchCollapseGroupsItem);
+                }
+
+                var selectedGroupParents = selectedItems
+                    .Where(r => r != null && r.IsGroupParent)
+                    .GroupBy(r => $"{r.Platform ?? string.Empty}|{r.GroupId ?? string.Empty}", StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First())
+                    .ToList();
+                int collapsedGroupCount = selectedGroupParents.Count(r => !r.IsGroupExpanded);
+                int expandedGroupCount = selectedGroupParents.Count(r => r.IsGroupExpanded);
+
+                batchExpandGroupsItem.Header = $"📂 批次展開群組 ({collapsedGroupCount} 個)";
+                batchExpandGroupsItem.Tag = true;
+                batchExpandGroupsItem.Visibility = selectedItems.Count > 1 && collapsedGroupCount > 0
+                    ? Visibility.Visible : Visibility.Collapsed;
+
+                batchCollapseGroupsItem.Header = $"📁 批次收合群組 ({expandedGroupCount} 個)";
+                batchCollapseGroupsItem.Tag = false;
+                batchCollapseGroupsItem.Visibility = selectedItems.Count > 1 && expandedGroupCount > 0
+                    ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            // =========================================================
             // ⭐ 傳統模式：找不到遊戲檔案時，右鍵選單只保留兩項
             //
             // 1. 資料編輯 / 資料鎖定
@@ -21008,6 +21075,52 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
         }        // 建立一個字典，鍵為 GroupId，值為該群組下所有子項目的清單
+
+        private async void MenuBatchGroupExpandCollapse_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isModernCardView || sender is not MenuItem menuItem || RomDataGrid == null)
+                return;
+
+            bool expand = menuItem.Tag is bool shouldExpand && shouldExpand;
+            var selectedParents = RomDataGrid.SelectedItems
+                .OfType<GameRom>()
+                .Where(r => r != null && r.IsGroupParent)
+                .GroupBy(r => $"{r.Platform ?? string.Empty}|{r.GroupId ?? string.Empty}", StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .Where(r => r.IsGroupExpanded != expand)
+                .ToList();
+
+            if (selectedParents.Count == 0)
+                return;
+
+            using var writeUiLock = LockMainWindowForWrite();
+
+            if (_isEditingMode)
+                ReleaseDataGridAfterBatchEdit();
+
+            foreach (var parentRom in selectedParents)
+            {
+                parentRom.IsGroupExpanded = expand;
+                string mapKey = $"{parentRom.Platform}_{parentRom.GroupId}";
+                if (_groupMap.TryGetValue(mapKey, out var children))
+                {
+                    foreach (var child in children)
+                    {
+                        child.IsVisibleOnList = expand;
+                        if (child.IsGroupChild)
+                        {
+                            child.ForceShowChildIcon = true;
+                            child.DisplayMargin = "24,0,0,0";
+                        }
+                    }
+                }
+            }
+
+            await ExecuteActualRefresh();
+            TxtStatus.Text = expand
+                ? $"📂 已批次展開 {selectedParents.Count} 個群組。"
+                : $"📁 已批次收合 {selectedParents.Count} 個群組。";
+        }
 
         private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
         {
