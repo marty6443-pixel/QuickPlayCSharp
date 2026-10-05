@@ -28524,6 +28524,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // ==========================================
         // 🧩 模組 1：Gemini 呼叫核心
         // ==========================================
+        // 當 API 明確回報 PROHIBITED_CONTENT 時，顯示一致的安全拒絕提示。
+        private static bool ShowSafetyRefusalIfPresent(string apiName, string responseText)
+        {
+            if (string.IsNullOrEmpty(responseText) ||
+                responseText.IndexOf("PROHIBITED_CONTENT", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
+
+            MessageBox.Show(
+                $"{apiName} 安全機制拒絕，請改用另一個 API 翻譯。",
+                "AI 搜尋譯名",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            System.Diagnostics.Debug.WriteLine($"[AI Search Diagnostic][{apiName}] 安全機制拒絕請求。\nResponse: {responseText}");
+            return true;
+        }
+
         private async Task<string> CallGeminiAsync(string prompt, string encryptedKey)
         {
             if (string.IsNullOrWhiteSpace(encryptedKey)) return "錯誤：未設定 Gemini 金鑰";
@@ -28563,14 +28581,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 var response = await client.PostAsJsonAsync(url, requestBody);
 
+                string responseContent = await response.Content.ReadAsStringAsync();
+                if (ShowSafetyRefusalIfPresent("Google Gemini", responseContent))
+                    return string.Empty;
+
                 if (!response.IsSuccessStatusCode)
                 {
-                    string errorContent = await response.Content.ReadAsStringAsync();
-                    MessageBox.Show($"Gemini 拒絕請求 ({response.StatusCode}):\n{errorContent}", "API 錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"Gemini 拒絕請求 ({response.StatusCode}):\n{responseContent}", "API 錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                     return string.Empty;
                 }
 
-                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                using var responseDocument = System.Text.Json.JsonDocument.Parse(responseContent);
+                var result = responseDocument.RootElement;
                 string text = result.GetProperty("candidates")[0]
                                     .GetProperty("content")
                                     .GetProperty("parts")[0]
@@ -28628,12 +28650,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
-                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine($"❌ Groq 拒絕連線 [{response.StatusCode}]: {errorContent}");
-                    MessageBox.Show($"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}", "Groq 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    if (!ShowSafetyRefusalIfPresent("Groq", errorContent))
+                        MessageBox.Show($"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}", "Groq 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                     return string.Empty;
                 }
 
-                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                string responseContent = await response.Content.ReadAsStringAsync();
+                if (ShowSafetyRefusalIfPresent("Groq", responseContent))
+                    return string.Empty;
+                using var responseDocument = System.Text.Json.JsonDocument.Parse(responseContent);
+                var result = responseDocument.RootElement;
                 string text = result.GetProperty("choices")[0]
                                     .GetProperty("message")
                                     .GetProperty("content").GetString() ?? string.Empty;
@@ -28693,12 +28719,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
-                    // DEBUG MARKED: System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 拒絕連線 [{response.StatusCode}]: {errorContent}");
-                    MessageBox.Show($"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}", "OpenRouter 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    if (!ShowSafetyRefusalIfPresent("OpenRouter", errorContent))
+                        MessageBox.Show($"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}", "OpenRouter 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                     return string.Empty;
                 }
 
-                var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                string responseContent = await response.Content.ReadAsStringAsync();
+                if (ShowSafetyRefusalIfPresent("OpenRouter", responseContent))
+                    return string.Empty;
+                using var responseDocument = System.Text.Json.JsonDocument.Parse(responseContent);
+                var result = responseDocument.RootElement;
                 string text = result.GetProperty("choices")[0]
                                     .GetProperty("message")
                                     .GetProperty("content").GetString() ?? string.Empty;
