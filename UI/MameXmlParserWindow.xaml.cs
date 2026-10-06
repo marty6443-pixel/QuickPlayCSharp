@@ -42,7 +42,7 @@ namespace QuickPlayCSharp.UI
             bool useMameExe = ChkUseMameExe.IsChecked == true;
             LblXmlPath.Text = useMameExe ? "MAME.exe 檔案：" : "MAME.xml 檔案：";
             TxtXmlPath.ToolTip = useMameExe
-                ? "請選擇 mame.exe；產生的 XML 會存放在 dats\\mame.xml"
+                ? "請選擇 mame.exe；產生的 XML 會暫存於 temp\\mame.xml"
                 : "請選擇既有的 MAME XML 檔案";
         }
 
@@ -56,6 +56,7 @@ namespace QuickPlayCSharp.UI
             bool useMameExe = ChkUseMameExe.IsChecked == true;
             string inputPath = TxtXmlPath.Text.Trim();
             string xmlPath = inputPath;
+            string? generatedXmlPath = null;
 
             if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath))
             {
@@ -82,8 +83,11 @@ namespace QuickPlayCSharp.UI
             {
                 if (useMameExe)
                 {
-                    xmlPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame.xml");
-                    Directory.CreateDirectory(Path.GetDirectoryName(xmlPath)!);
+                    // MAME XML 僅供本次解析使用，放在 GPC 的 temp 資料夾，不寫入 dats。
+                    string tempDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
+                    Directory.CreateDirectory(tempDirectory);
+                    xmlPath = Path.Combine(tempDirectory, "mame.xml");
+                    generatedXmlPath = xmlPath;
                     await GenerateMameXmlAsync(inputPath, xmlPath, token);
                     token.ThrowIfCancellationRequested();
 
@@ -170,6 +174,12 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                // 只刪除本次由 mame.exe 產生的 XML；使用者指定的既有 XML 不會刪除。
+                if (!string.IsNullOrWhiteSpace(generatedXmlPath))
+                {
+                    try { if (File.Exists(generatedXmlPath)) File.Delete(generatedXmlPath); }
+                    catch { /* 暫存檔若仍被外部程序占用，保留檔案但不影響 UI 收尾。 */ }
+                }
                 PbParse.Visibility = Visibility.Collapsed;
                 BtnGenerate.Visibility = Visibility.Visible;
             }
