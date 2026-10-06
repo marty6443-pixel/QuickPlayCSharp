@@ -24721,7 +24721,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 FindTreeViewItemByTag(PlatformTreeView?.Items, targetPlatformTag) != null;
             bool differentPlatform = !string.Equals(currentPlatform, runPlatformName, StringComparison.OrdinalIgnoreCase);
 
-            returnItem.Visibility = differentPlatform && targetPlatformExists
+            // 編輯模式期間隱藏「回到 XXX 平台」，避免編輯資料時誤觸平台切換。
+            returnItem.Visibility = !_isEditingMode && differentPlatform && targetPlatformExists
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
