@@ -19675,6 +19675,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var selectedRom = selectedItems.First();
 
+            if (!_isModernCardView && sender is ContextMenu returnPlatformMenu && selectedItems.Count == 1)
+                UpdateReturnToRunPlatformMenu(returnPlatformMenu, selectedRom);
+
             // =========================================================
             // ⭐ 傳統模式多選：批次展開 / 收合群組
             // 不論是否在編輯模式，只針對目前多選中的 Group Parent 統計。
@@ -24627,6 +24630,182 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             return list;
         }
+        // 判斷目前選取的平台是否為某個主平台底下的子平台。
+        private bool IsCurrentPlatformChildNode()
+        {
+            string tag = (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
+            if (!tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string platformName = tag.Substring("PLAT_".Length);
+            return (_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
+                !string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase) &&
+                platformName.StartsWith((p.PlatformName ?? string.Empty) + " - ", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // 在傳統 / 卡片模式的遊戲右鍵選單中，插入「回到 XXX 平台」。
+        private void UpdateReturnToRunPlatformMenu(ContextMenu menu, GameRom selectedRom)
+        {
+            if (menu == null || selectedRom == null) return;
+
+            var returnItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "MenuReturnToRunPlatform");
+            if (returnItem == null)
+            {
+                returnItem = new MenuItem { Name = "MenuReturnToRunPlatform" };
+                returnItem.Click += ReturnToRunPlatform_Click;
+                var crossPlatformItem = menu.Items.OfType<MenuItem>()
+                    .FirstOrDefault(i => i.Name == "MenuSearchCrossPlatformSimilar");
+                int insertIndex = crossPlatformItem != null ? menu.Items.IndexOf(crossPlatformItem) : menu.Items.Count;
+                menu.Items.Insert(insertIndex, returnItem);
+            }
+
+            string runPlatform = string.IsNullOrWhiteSpace(selectedRom.DisplayPlatform)
+                ? (selectedRom.Platform ?? string.Empty)
+                : selectedRom.DisplayPlatform.Trim();
+            returnItem.Header = $"↩ 回到{runPlatform}平台";
+            returnItem.Tag = selectedRom;
+
+            // 以目前平台與遊戲的「運行平台」直接比對：不同才顯示。
+            // 例如「全部遊戲」不是運行平台，因此會顯示；目前已在相同子平台則隱藏。
+            string currentTag = (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
+            string currentPlatform = currentTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase)
+                ? currentTag.Substring("PLAT_".Length).Trim()
+                : currentTag.Trim();
+            string runPlatformName = (selectedRom.Platform ?? string.Empty).Trim();
+            string targetPlatformTag = "PLAT_" + runPlatformName;
+            bool targetPlatformExists = !string.IsNullOrWhiteSpace(runPlatformName) &&
+                FindTreeViewItemByTag(PlatformTreeView?.Items, targetPlatformTag) != null;
+            bool differentPlatform = !string.Equals(currentPlatform, runPlatformName, StringComparison.OrdinalIgnoreCase);
+
+            returnItem.Visibility = differentPlatform && targetPlatformExists
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // 傳統模式：放在「跨平台搜尋相似遊戲」上方。
+            // 卡片模式：放在第一個圖片處理項目上方。
+            MenuItem? anchor = null;
+            if (_isModernCardView)
+            {
+                anchor = menu.Items.OfType<MenuItem>().FirstOrDefault(i =>
+                    i.Name == "CardMenuPreviewImage" || i.Name == "CardMenuEditImage" ||
+                    i.Name == "CardMenuOpenImageFolder" || i.Name == "CardMenuAISearchImage" ||
+                    (i.Header?.ToString().Contains("圖片處理", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (i.Header?.ToString().Contains("圖檔預覽", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (i.Header?.ToString().Contains("圖檔編輯", StringComparison.OrdinalIgnoreCase) ?? false));
+            }
+            else
+            {
+                anchor = menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Name == "MenuSearchCrossPlatformSimilar");
+            }
+
+            if (anchor != null && menu.Items.IndexOf(returnItem) != menu.Items.IndexOf(anchor) - 1)
+            {
+                menu.Items.Remove(returnItem);
+                menu.Items.Insert(menu.Items.IndexOf(anchor), returnItem);
+            }
+        }
+
+        private async void ReturnToRunPlatform_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem item || item.Tag is not GameRom sourceRom ||
+                string.IsNullOrWhiteSpace(sourceRom.Platform)) return;
+
+            // 先保存原始遊戲的完整身分，再切換平台。切換平台會重建清單，
+            // 不應在刷新前從舊的 _allFilteredGames 取得目標，否則傳統模式容易落在第一筆。
+            string sourcePlatform = (sourceRom.Platform ?? string.Empty).Trim();
+            string sourceRomPath = (sourceRom.RomPath ?? string.Empty).Trim();
+            string sourceMameName = (sourceRom.MameName ?? string.Empty).Trim();
+            string sourceGroupId = (sourceRom.GroupId ?? string.Empty).Trim();
+            bool sourceIsGroupParent = sourceRom.IsGroupParent;
+            bool sourceIsGroupChild = sourceRom.IsGroupChild;
+
+            string targetTag = "PLAT_" + sourcePlatform;
+            if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
+            {
+                MessageBox.Show($"找不到運行平台「{sourceRom.DisplayPlatform ?? sourceRom.Platform}」對應的平台。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 比照使用者手動切換到運行平台的流程，等平台切換事件與清單刷新完成。
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await Task.Delay(120);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            // 先從完整 ROM 資料庫尋找原本那筆資料，絕不以空字串比對，
+            // 並保留群組 Parent / Child 身分，避免同名或同路徑資料誤選。
+            GameRom? target = null;
+            if (ReferenceEquals(sourceRom, _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, sourceRom))))
+                target = _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, sourceRom));
+
+            if (target == null && !string.IsNullOrWhiteSpace(sourceRomPath) && !string.IsNullOrWhiteSpace(sourceMameName))
+            {
+                target = _allScannedRoms.FirstOrDefault(r =>
+                    string.Equals((r.Platform ?? string.Empty).Trim(), sourcePlatform, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((r.RomPath ?? string.Empty).Trim(), sourceRomPath, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((r.MameName ?? string.Empty).Trim(), sourceMameName, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((r.GroupId ?? string.Empty).Trim(), sourceGroupId, StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == sourceIsGroupParent && r.IsGroupChild == sourceIsGroupChild);
+            }
+
+            if (target == null && !string.IsNullOrWhiteSpace(sourceMameName))
+            {
+                target = _allScannedRoms.FirstOrDefault(r =>
+                    string.Equals((r.Platform ?? string.Empty).Trim(), sourcePlatform, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((r.MameName ?? string.Empty).Trim(), sourceMameName, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((r.GroupId ?? string.Empty).Trim(), sourceGroupId, StringComparison.OrdinalIgnoreCase) &&
+                    r.IsGroupParent == sourceIsGroupParent && r.IsGroupChild == sourceIsGroupChild);
+            }
+
+            if (target == null)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ReturnToRunPlatform] 找不到來源遊戲：Platform={sourcePlatform}, RomPath={sourceRomPath}, MameName={sourceMameName}, GroupId={sourceGroupId}");
+                return;
+            }
+
+            // 使用既有的選取恢復流程，讓傳統模式同步 SelectedItem / CurrentCell / 焦點，
+            // 並在平台刷新後再次確認選取，避免自動選取第一筆的延遲事件覆蓋目標。
+            await RestoreSelectionAfterGroupViewChangedAsync(target);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            if (!_isModernCardView && RomDataGrid != null && RomDataGrid.Items.Contains(target))
+            {
+                RomDataGrid.SelectedItem = target;
+                RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(target);
+                _selectedGame = target;
+                if (RomDataGrid.CurrentColumn != null)
+                    RomDataGrid.CurrentCell = new System.Windows.Controls.DataGridCellInfo(target, RomDataGrid.CurrentColumn);
+                RomDataGrid.ScrollIntoView(target);
+                RomDataGrid.Focus();
+                if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(target) is System.Windows.Controls.DataGridRow row)
+                    Keyboard.Focus(row);
+                else
+                    Keyboard.Focus(RomDataGrid);
+                UpdateRightPanelPreview();
+            }
+        }
+
+        // 只查找平台樹節點，不改變目前選取狀態，供右鍵選單判斷目標平台是否存在。
+        private TreeViewItem? FindTreeViewItemByTag(ItemCollection? items, string targetTag)
+        {
+            if (items == null) return null;
+
+            foreach (object obj in items)
+            {
+                if (obj is not TreeViewItem item) continue;
+
+                if (string.Equals(item.Tag?.ToString(), targetTag, StringComparison.OrdinalIgnoreCase))
+                    return item;
+
+                var found = FindTreeViewItemByTag(item.Items, targetTag);
+                if (found != null) return found;
+            }
+
+            return null;
+        }
+
         private bool SelectTreeViewItemByTag(ItemCollection items, string targetTag)
         {
             foreach (object obj in items)
@@ -32279,6 +32458,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
                 return;
 
+            UpdateReturnToRunPlatformMenu(menu, selectedRom);
 
             // =========================================================
             // 2. 找到「使用指定模擬器執行」
@@ -32629,6 +32809,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 MenuItem? missingCrossPlatform =
                     FindCardMenuItem("MenuSearchCrossPlatformSimilar", "跨平台搜尋相似遊戲");
 
+                MenuItem? missingReturnPlatform =
+                    FindCardMenuItem("MenuReturnToRunPlatform", "回到");
+
                 MenuItem? missingPreview =
                     FindCardMenuItem("CardMenuPreviewImage", "圖檔預覽");
 
@@ -32659,6 +32842,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 MenuItem? missingAISearch =
                     FindCardMenuItem("CardMenuAISearchImage", "線上搜尋圖片");
+
+                if (missingReturnPlatform != null)
+                    missingReturnPlatform.Visibility = Visibility.Visible;
 
                 if (missingCrossPlatform != null)
                     missingCrossPlatform.Visibility = Visibility.Visible;
