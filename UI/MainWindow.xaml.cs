@@ -24733,9 +24733,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 anchor = menu.Items.OfType<MenuItem>().FirstOrDefault(i =>
                     i.Name == "CardMenuPreviewImage" || i.Name == "CardMenuEditImage" ||
                     i.Name == "CardMenuOpenImageFolder" || i.Name == "CardMenuAISearchImage" ||
-                    (i.Header?.ToString().Contains("圖片處理", StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (i.Header?.ToString().Contains("圖檔預覽", StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (i.Header?.ToString().Contains("圖檔編輯", StringComparison.OrdinalIgnoreCase) ?? false));
+                    (i.Header?.ToString()?.Contains("圖片處理", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (i.Header?.ToString()?.Contains("圖檔預覽", StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (i.Header?.ToString()?.Contains("圖檔編輯", StringComparison.OrdinalIgnoreCase) ?? false));
             }
             else
             {
