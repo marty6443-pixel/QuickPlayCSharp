@@ -35,87 +35,113 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        private void BtnBrowse_Click(object sender, RoutedEventArgs e)
+        private void ChkUseMameExe_Changed(object sender, RoutedEventArgs e)
         {
-            string? selectedPath = PathBrowserHelper.BrowseFile(
-                TxtXmlPath.Text,
-                "XML files (*.xml)|*.xml",
-                "選擇 XML 檔案");
+            if (LblXmlPath == null || TxtXmlPath == null) return;
 
-            if (selectedPath != null)
-                TxtXmlPath.Text = selectedPath;
+            bool useMameExe = ChkUseMameExe.IsChecked == true;
+            LblXmlPath.Text = useMameExe ? "MAME.exe 檔案：" : "MAME.xml 檔案：";
+            TxtXmlPath.ToolTip = useMameExe
+                ? "請選擇 mame.exe；產生的 XML 會存放在 dats\\mame.xml"
+                : "請選擇既有的 MAME XML 檔案";
         }
 
-        // 在 BtnGenerate_Click 中修改流程
-        private async void BtnGenerate_Click(object sender, RoutedEventArgs e)
+        private void BtnGenerate_Click(object sender, RoutedEventArgs e)
         {
-            if (!File.Exists(TxtXmlPath.Text)) { MessageBox.Show("請選擇有效的 XML 檔案！"); return; }
+            _ = GenerateDatabaseAsync();
+        }
+
+        private async Task GenerateDatabaseAsync()
+        {
+            bool useMameExe = ChkUseMameExe.IsChecked == true;
+            string inputPath = TxtXmlPath.Text.Trim();
+            string xmlPath = inputPath;
+
+            if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath))
+            {
+                MessageBox.Show(useMameExe ? "請選擇有效的 MAME.exe 檔案！" : "請選擇有效的 XML 檔案！");
+                return;
+            }
+
+            if (useMameExe && !string.Equals(Path.GetExtension(inputPath), ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("請選擇 MAME 執行檔（.exe）。");
+                return;
+            }
 
             BtnGenerate.Visibility = Visibility.Collapsed;
             PbParse.Visibility = Visibility.Visible;
-            TxtParserStatus.Text = "解析中...";
+            PbParse.Value = 0;
+            TxtParserStatus.Text = useMameExe ? "正在使用 MAME 產生 XML..." : "解析中...";
 
-            string xmlPath = TxtXmlPath.Text;
-            string catPath = TxtCatIniPath.Text;
-            string langPath = TxtLangIniPath.Text;
-
-            var token = _cts.Token; // 取得 Token
+            string catPath = TxtCatIniPath.Text.Trim();
+            string langPath = TxtLangIniPath.Text.Trim();
+            var token = _cts.Token;
 
             try
             {
-                // 1. 取得 XML 版本
+                if (useMameExe)
+                {
+                    xmlPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame.xml");
+                    Directory.CreateDirectory(Path.GetDirectoryName(xmlPath)!);
+                    await GenerateMameXmlAsync(inputPath, xmlPath, token);
+                    token.ThrowIfCancellationRequested();
+
+                    if (!File.Exists(xmlPath) || new FileInfo(xmlPath).Length == 0)
+                        throw new InvalidOperationException("MAME 未產生有效的 XML 檔案。請確認 mame.exe 是否可正常執行。");
+
+                    // 先讀取根節點，確認產生的檔案是有效的 MAME XML。
+                    _ = GetMameXmlVersion(xmlPath);
+                }
+
+                TxtParserStatus.Text = "解析 MAME XML...";
+                token.ThrowIfCancellationRequested();
+
                 string mameVer = GetMameXmlVersion(xmlPath);
-                // 2. 取得 INI 版本 (這裡共用一個解析方法，參數傳入路徑)
                 string langVer = GetIniVersion(langPath);
                 string catVer = GetIniVersion(catPath);
 
-                // 1. 先計算總數以精確計算百分比
-                int totalGames = await Task.Run(() => GetTotalGames(xmlPath));
+                int totalGames = await Task.Run(() => GetTotalGames(xmlPath), token);
+                if (totalGames <= 0)
+                    throw new InvalidDataException("MAME XML 中沒有找到任何 machine 項目，無法產生資料庫。");
 
-                // 2. 建立進度回報機制
-                var progress = new Progress<int>(value => {
-                    PbParse.Value = Math.Min(value, 100);
-                });
-
+                IProgress<int> progress = new Progress<int>(value => PbParse.Value = Math.Min(value, 100));
                 var games = await Task.Run(() =>
                 {
-                    //token.ThrowIfCancellationRequested();
-                    // 階段一：解析 XML (0% - 40%)
-                    var list = ParseMameXml(xmlPath, new Progress<int>(p => {
+                    var list = ParseMameXml(xmlPath, new Progress<int>(p =>
+                    {
                         int percent = (int)((p / (double)totalGames) * 40);
-                        ((IProgress<int>)progress).Report(percent);
+                        progress.Report(percent);
                     }));
 
-                    //token.ThrowIfCancellationRequested();
-                    // 階段二：解析 Category INI (40% - 70%)
                     if (File.Exists(catPath))
                     {
-                        // 這裡直接呼叫 ApplyTypeData，但你在該方法內部也需要修改以支援 IProgress
-                        ApplyTypeData(list, catPath, new Progress<int>(p => {
+                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = "解析 Category INI...");
+                        ApplyTypeData(list, catPath, new Progress<int>(p =>
+                        {
                             int percent = 40 + (int)((p / (double)totalGames) * 30);
-                            ((IProgress<int>)progress).Report(percent);
-                        }), token);
-                    }
-                    //token.ThrowIfCancellationRequested();
-                    // 階段三：解析 Language INI (70% - 100%)
-                    if (File.Exists(langPath))
-                    {
-                        // 這裡直接呼叫 ApplyLanguageeData，但你在該方法內部也需要修改以支援 IProgress
-                        ApplyLanguageData(list, langPath, new Progress<int>(p => {
-                            int percent = 70 + (int)((p / (double)totalGames) * 30);
-                            ((IProgress<int>)progress).Report(percent);
+                            progress.Report(percent);
                         }), token);
                     }
 
+                    if (File.Exists(langPath))
+                    {
+                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = "解析 Language INI...");
+                        ApplyLanguageData(list, langPath, new Progress<int>(p =>
+                        {
+                            int percent = 70 + (int)((p / (double)totalGames) * 30);
+                            progress.Report(percent);
+                        }), token);
+                    }
+
+                    token.ThrowIfCancellationRequested();
                     return list;
                 }, token);
 
-                if (token.IsCancellationRequested) return;
-
+                token.ThrowIfCancellationRequested();
                 PbParse.Value = 100;
                 TxtParserStatus.Text = "解析完成！開始產生資料庫";
 
-                // 3. 封裝資料並儲存
                 var db = new MameDbRoot
                 {
                     MameVersion = mameVer,
@@ -124,17 +150,95 @@ namespace QuickPlayCSharp.UI
                     Games = games
                 };
 
+                Directory.CreateDirectory(Path.GetDirectoryName(_jsonPath)!);
                 await SaveDbToJson(db, _jsonPath);
-                // 4. 更新 UI 顯示
                 TxtDbVersionMame.Text = mameVer;
                 TxtDbVersionLang.Text = langVer;
                 TxtDbVersionCat.Text = catVer;
 
                 MessageBox.Show("資料庫產生完成！");
-                this.Close();
+                Close();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message); }
-            finally { PbParse.Visibility = Visibility.Collapsed; BtnGenerate.Visibility = Visibility.Visible; }
+            catch (OperationCanceledException)
+            {
+                TxtParserStatus.Text = "已取消作業。";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"產生資料庫失敗：{ex.Message}", "MAME 資料庫產生器", MessageBoxButton.OK, MessageBoxImage.Error);
+                TxtParserStatus.Text = "作業失敗。";
+            }
+            finally
+            {
+                PbParse.Visibility = Visibility.Collapsed;
+                BtnGenerate.Visibility = Visibility.Visible;
+            }
+        }
+
+        private async Task GenerateMameXmlAsync(string mameExePath, string xmlOutputPath, CancellationToken token)
+        {
+            TxtParserStatus.Text = "正在執行 mame.exe -listxml，請稍候...";
+            PbParse.IsIndeterminate = true;
+
+            string? outputDirectory = Path.GetDirectoryName(xmlOutputPath);
+            if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = mameExePath,
+                Arguments = "-listxml",
+                WorkingDirectory = Path.GetDirectoryName(mameExePath) ?? AppDomain.CurrentDomain.BaseDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            // 使用唯一暫存檔，並確保輸出串流關閉後才讀取／搬移檔案。
+            string tempXmlPath = Path.Combine(
+                outputDirectory ?? AppDomain.CurrentDomain.BaseDirectory,
+                $"mame_{Guid.NewGuid():N}.xml.tmp");
+            try
+            {
+                using var process = new Process { StartInfo = startInfo };
+                if (!process.Start()) throw new InvalidOperationException("無法啟動 MAME 執行檔。");
+
+                Task<string> readErrorTask = process.StandardError.ReadToEndAsync();
+                using (var outputStream = new FileStream(tempXmlPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, useAsync: true))
+                {
+                    Task copyOutputTask = process.StandardOutput.BaseStream.CopyToAsync(outputStream);
+                    using (token.Register(() =>
+                    {
+                        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                    }))
+                    {
+                        // 必須等待 MAME 結束，且 stdout 全部寫完，才關閉檔案。
+                        await Task.WhenAll(copyOutputTask, process.WaitForExitAsync());
+                    }
+                    token.ThrowIfCancellationRequested();
+                    await outputStream.FlushAsync(token);
+                } // 關閉 tempXmlPath，避免後續驗證或 File.Move 遇到本程式自己的檔案鎖。
+
+                string errorText = await readErrorTask;
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException($"MAME 執行失敗（結束碼 {process.ExitCode}）。\n{errorText.Trim()}");
+
+                var tempInfo = new FileInfo(tempXmlPath);
+                if (!tempInfo.Exists || tempInfo.Length == 0)
+                    throw new InvalidDataException("MAME 的 -listxml 沒有輸出內容。" + (string.IsNullOrWhiteSpace(errorText) ? "" : "\n" + errorText.Trim()));
+
+                // 驗證完整 XML 與版本資訊，成功後才替換正式檔案。
+                string generatedVersion = GetMameXmlVersion(tempXmlPath);
+                if (string.IsNullOrWhiteSpace(generatedVersion) || generatedVersion == "未知")
+                    throw new InvalidDataException("MAME 已結束，但產生的 XML 不含有效的 MAME 版本資訊。");
+
+                File.Move(tempXmlPath, xmlOutputPath, overwrite: true);
+            }
+            finally
+            {
+                PbParse.IsIndeterminate = false;
+                try { if (File.Exists(tempXmlPath)) File.Delete(tempXmlPath); } catch { }
+            }
         }
 
         // 輔助方法：計算總量[cite: 1]
@@ -185,10 +289,11 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowseFile_Click(object sender, RoutedEventArgs e)
         {
+            bool useMameExe = ChkUseMameExe.IsChecked == true;
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtXmlPath.Text,
-                "XML files (*.xml)|*.xml",
-                "選擇 XML 檔案");
+                useMameExe ? "MAME executable (*.exe)|*.exe|All files (*.*)|*.*" : "XML files (*.xml)|*.xml|All files (*.*)|*.*",
+                useMameExe ? "選擇 MAME 執行檔" : "選擇 XML 檔案");
 
             if (selectedPath != null)
                 TxtXmlPath.Text = selectedPath;
