@@ -328,6 +328,8 @@ namespace QuickPlayCSharp.UI
 
         private bool _isRecalculatingCardLayout = false;
         private GameRom? _selectedGame = null;
+        // 平台切換前指定的目標遊戲；用於「回到運行平台」時在首次綁定清單前直接選取，避免先閃到第一筆。
+        private GameRom? _pendingPlatformSwitchSelection = null;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
@@ -6364,6 +6366,30 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             // 10. 根據目前模式更新清單
             // ====================================================================
+            // 平台切換時，若原本選取的遊戲也存在於新平台的可見清單，
+            // 就在綁定新 ItemsSource 前先確定目標；只有目標不屬於新平台
+            // （或在該檢視中不可見）時才清除選取。這可避免傳統模式先落到第一筆。
+            GameRom? platformSwitchTarget = _pendingPlatformSwitchSelection ?? _selectedGame;
+            if (platformSwitchTarget != null)
+            {
+                GameRom? matchingTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, platformSwitchTarget));
+                if (matchingTarget == null)
+                {
+                    string targetPath = (platformSwitchTarget.RomPath ?? string.Empty).Trim();
+                    string targetMame = (platformSwitchTarget.MameName ?? string.Empty).Trim();
+                    string targetPlatform = (platformSwitchTarget.Platform ?? string.Empty).Trim();
+                    string targetGroup = (platformSwitchTarget.GroupId ?? string.Empty).Trim();
+                    matchingTarget = filteredScope.FirstOrDefault(r =>
+                        string.Equals((r.Platform ?? string.Empty).Trim(), targetPlatform, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.RomPath ?? string.Empty).Trim(), targetPath, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.MameName ?? string.Empty).Trim(), targetMame, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.GroupId ?? string.Empty).Trim(), targetGroup, StringComparison.OrdinalIgnoreCase) &&
+                        r.IsGroupParent == platformSwitchTarget.IsGroupParent &&
+                        r.IsGroupChild == platformSwitchTarget.IsGroupChild);
+                }
+                platformSwitchTarget = matchingTarget;
+            }
+
             if (_isModernCardView)
             {
                 // =========================================================
@@ -6403,6 +6429,12 @@ namespace QuickPlayCSharp.UI
                             StringComparison.OrdinalIgnoreCase) &&
                         r.IsGroupParent == state.IsGroupParent &&
                         r.IsGroupChild == state.IsGroupChild);
+                }
+
+                if (pendingCardTarget == null && platformSwitchTarget != null)
+                {
+                    pendingCardTarget = filteredScope.FirstOrDefault(r =>
+                        ReferenceEquals(r, platformSwitchTarget));
                 }
 
                 if (pendingCardTarget == null && _selectedGame != null)
@@ -6458,7 +6490,10 @@ namespace QuickPlayCSharp.UI
                             System.ComponentModel.ListSortDirection.Ascending));
                 }
 
-                RomDataGrid.ItemsSource = null;
+                // 直接切換到新 CollectionView，不先把 ItemsSource 設為 null。
+                // 先清空再重新綁定會讓 DataGrid 在兩次繪製之間短暫變空白，
+                // 手動切換平台及「回到運行平台」時都可能看起來閃一下。
+                // ListCollectionView 已經是新的資料來源，直接替換即可。
                 RomDataGrid.ItemsSource = view;
 
                 // =========================================================
@@ -6498,11 +6533,19 @@ namespace QuickPlayCSharp.UI
                         RomDataGrid.SelectedIndex = -1;
                     }
                 }
+                else if (!preserveSelection && platformSwitchTarget != null && view.Contains(platformSwitchTarget))
+                {
+                    // 在首次呈現新平台清單前直接選取相同遊戲，避免先顯示第一筆再跳回目標。
+                    _selectedGame = platformSwitchTarget;
+                    RomDataGrid.SelectedItem = platformSwitchTarget;
+                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(platformSwitchTarget);
+                }
                 else if (!preserveSelection)
                 {
-                    // 一般切換平台 / 一般刷新：預設完全不選遊戲。
+                    // 只有原選取遊戲不屬於新平台 / 不在目前可見清單時，才清除選取。
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.SelectedIndex = -1;
+                    _selectedGame = null;
                 }
 
                 UpdateCardImageTypesDropdown(filteredScope);
@@ -24721,10 +24764,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool sourceIsGroupChild = sourceRom.IsGroupChild;
 
             string targetTag = "PLAT_" + sourcePlatform;
+            _pendingPlatformSwitchSelection = sourceRom;
             if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
             {
+                _pendingPlatformSwitchSelection = null;
                 MessageBox.Show($"找不到運行平台「{sourceRom.DisplayPlatform ?? sourceRom.Platform}」對應的平台。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
+            }
+            // SelectedItemChanged 通常同步完成清單刷新；若已完成就立即解除暫存。
+            // 若目標平台本來已選取，事件不會觸發，後續仍由下方還原流程處理。
+            _pendingPlatformSwitchSelection = null;
+
+            // 傳統模式現在會在 RefreshCurrentListCore 綁定清單的同一輪直接選中目標；
+            // 已經選對時立即結束，不再等待延遲還原，避免先呈現第一筆再跳回目標。
+            if (!_isModernCardView && RomDataGrid != null && RomDataGrid.Items.Contains(sourceRom))
+            {
+                if (ReferenceEquals(RomDataGrid.SelectedItem, sourceRom))
+                {
+                    _selectedGame = sourceRom;
+                    return;
+                }
             }
 
             // 比照使用者手動切換到運行平台的流程，等平台切換事件與清單刷新完成。
