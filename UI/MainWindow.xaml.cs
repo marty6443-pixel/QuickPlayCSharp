@@ -4076,11 +4076,16 @@ namespace QuickPlayCSharp.UI
                 string savedSelectionType = string.Empty;
                 string savedGroupId = string.Empty;
                 string savedPlatform = string.Empty;
+                bool hasSavedSelectionState = false;
                 try
                 {
                     if (File.Exists(_lastSelectedRomPathFile))
                     {
                         var lines = File.ReadAllLines(_lastSelectedRomPathFile);
+                        // 第 2 行是平台 Tag。即使沒有選取遊戲，只要有保存平台，
+                        // 也必須進入還原流程，才能恢復「只選平台、不選遊戲」的狀態。
+                        hasSavedSelectionState = lines.Length >= 2 &&
+                            !string.IsNullOrWhiteSpace(lines[1]);
                         if (lines.Length >= 1) savedPath = lines[0].Trim();
                         if (lines.Length >= 2) targetTag = lines[1].Trim();
                         if (lines.Length >= 3) savedMameName = lines[2].Trim();
@@ -4139,7 +4144,8 @@ namespace QuickPlayCSharp.UI
                     _lastSelectedImageType = savedImageType;
                 }
 
-                if (!string.IsNullOrEmpty(savedPath) ||
+                if (hasSavedSelectionState ||
+                    !string.IsNullOrEmpty(savedPath) ||
                     !string.IsNullOrEmpty(savedMameName) ||
                     !string.IsNullOrEmpty(savedGroupId) ||
                     !string.IsNullOrEmpty(savedPlatform))
@@ -4513,11 +4519,22 @@ namespace QuickPlayCSharp.UI
                         // 載入正確頁面資料
                         await LoadPagedGamesAsync(_allFilteredGames, savedImageType);
 
-                        // 點亮並滾動到該遊戲
+                        // 點亮並滾動到該遊戲。
+                        // 如果上次關閉 / F5 前沒有選遊戲，targetRom 會是 null；
+                        // 此時必須明確維持「只選平台、不選遊戲」，不能因卡片重新載入
+                        // 或 CollectionView 建立而殘留 / 自動選到第一筆。
                         if (targetRom != null && RomCardListBox != null)
                         {
                             RomCardListBox.SelectedItem = targetRom;
                             RomCardListBox.ScrollIntoView(targetRom);
+                        }
+                        else if (targetRom == null)
+                        {
+                            _selectedGame = null;
+                            if (RomCardListBox != null)
+                                RomCardListBox.SelectedItem = null;
+                            if (RomDataGrid != null)
+                                RomDataGrid.SelectedItem = null;
                         }
                     }
                 }
@@ -4601,6 +4618,16 @@ namespace QuickPlayCSharp.UI
                             UpdateRightPanelPreview(savedImageType);
                         }
                         catch { }
+                    }
+                    else
+                    {
+                        // 上次關閉 / F5 前沒有選取遊戲：保留左側平台，
+                        // 但明確清除 DataGrid / Card 的遊戲選取。
+                        _selectedGame = null;
+                        if (RomDataGrid != null)
+                            RomDataGrid.SelectedItem = null;
+                        if (RomCardListBox != null)
+                            RomCardListBox.SelectedItem = null;
                     }
                 }
 
@@ -27778,13 +27805,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             // 一般平台手動建立的 Group Parent 可能沒有 RomPath / MameName。
             // 只要有 GroupId，就仍然可以完整記錄 F5 / Reboot 的選取狀態。
-            if (selectedRom == null ||
-                (string.IsNullOrWhiteSpace(selectedRom.RomPath) &&
-                 string.IsNullOrWhiteSpace(selectedRom.MameName) &&
-                 string.IsNullOrWhiteSpace(selectedRom.GroupId)))
-            {
-                return;
-            }
+            //
+            // ⭐ 如果目前沒有選取遊戲，不再直接 return。
+            // 必須把「平台已選、遊戲未選」也寫進 last_selected_rom.txt，
+            // 否則關閉 / F5 後下一次啟動時無法區分「沒有保存狀態」與「刻意沒有選遊戲」。
 
 
             // =========================================================
@@ -27805,7 +27829,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
 
             string mameNameLine =
-                !string.IsNullOrEmpty(selectedRom.MameName)
+                selectedRom != null && !string.IsNullOrEmpty(selectedRom.MameName)
                     ? selectedRom.MameName
                     : string.Empty;
 
@@ -27881,16 +27905,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 7. ⭐ 建立最新的 last_selected_rom 狀態
             // =========================================================
 
+            string savedRomPath = selectedRom?.RomPath ?? string.Empty;
+            string savedSelectionType = selectedRom == null
+                ? string.Empty
+                : (selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal");
+            string savedGroupId = selectedRom?.GroupId ?? string.Empty;
+            string savedPlatform = selectedRom?.Platform ?? string.Empty;
+
+            // ⭐ selectedRom == null 時仍保存完整的「平台 + UI 狀態 + 排序」，
+            // 但遊戲識別欄位保持空白，代表下次啟動只選平台、不選遊戲。
             _pendingLastSelectedContent =
-                $"{selectedRom.RomPath}\n" +
+                $"{savedRomPath}\n" +
                 $"{currentTag}\n" +
                 $"{mameNameLine}\n" +
                 $"{currentMode}\n" +
                 $"{currentImageType}\n" +
-                $"{(selectedRom.IsGroupChild ? "Child" : selectedRom.IsGroupParent ? "Parent" : "Normal")}\n" +
+                $"{savedSelectionType}\n" +
                 $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
-                $"{selectedRom.GroupId ?? string.Empty}\n" +
-                $"{selectedRom.Platform ?? string.Empty}";
+                $"{savedGroupId}\n" +
+                $"{savedPlatform}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
