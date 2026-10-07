@@ -6700,6 +6700,36 @@ namespace QuickPlayCSharp.UI
                 UpdateRightPanelPreview();
                 ApplyDefaultSort();
 
+                // 傳統模式：若原選取遊戲不在新平台的清單中，必須維持無選取。
+                // DataGrid 在 ItemsSource / 排序更新後，可能由 WPF 自動把第一筆
+                // 設成 SelectedItem；因此在本次平台刷新完成後再次清除，並同步清除
+                // _selectedGame，避免下一次切換誤用舊目標。
+                // 只在同一個平台仍被選取、且沒有新的待還原目標時執行。
+                if (!_isModernCardView && platformSwitchTarget == null)
+                {
+                    string refreshedPlatformTag = tagStr;
+                    void EnforceNoTraditionalSelection()
+                    {
+                        if (_isModernCardView ||
+                            PlatformTreeView?.SelectedItem is not TreeViewItem currentNode ||
+                            !string.Equals(currentNode.Tag?.ToString(), refreshedPlatformTag, StringComparison.Ordinal) ||
+                            _pendingPlatformSwitchSelection != null)
+                        {
+                            return;
+                        }
+
+                        RomDataGrid.SelectedItem = null;
+                        RomDataGrid.SelectedIndex = -1;
+                        RomDataGrid.UnselectAll();
+                        _selectedGame = null;
+                        _pendingPreviewRom = null;
+                    }
+
+                    EnforceNoTraditionalSelection();
+                    Dispatcher.BeginInvoke(new Action(EnforceNoTraditionalSelection), DispatcherPriority.Loaded);
+                    Dispatcher.BeginInvoke(new Action(EnforceNoTraditionalSelection), DispatcherPriority.Background);
+                }
+
                 // =========================================================
                 // ⭐ 傳統模式真正切換平台後，清除遊戲選取的同時，
                 //    也要把 DataGrid 的垂直 ScrollBar 拉回最上方。
