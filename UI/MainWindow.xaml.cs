@@ -14159,6 +14159,87 @@ namespace QuickPlayCSharp.UI
 
             UpdateRightPanelPreview();
         }
+        // ============================================================
+        // ⭐ 字母搜尋專用：強制把搜尋到的遊戲定位到畫面
+        //
+        // 字母搜尋是使用者明確要求的「跳到下一個符合項目」，
+        // 不應受到一般批次操作的自動捲動保護影響。
+        //
+        // WPF DataGrid 在虛擬化 / Grouping 情況下，第一次
+        // ScrollIntoView 時 Row 可能尚未建立，因此除了 ScrollIntoView
+        // 外，再對實際 DataGridRow 呼叫 BringIntoView，並在多個
+        // Dispatcher 階段補做一次。
+        // ============================================================
+        private void ForceRevealPrefixSearchTarget(GameRom targetRom)
+        {
+            if (targetRom == null || RomDataGrid == null)
+                return;
+
+            void Reveal()
+            {
+                try
+                {
+                    if (RomDataGrid.Items.Count == 0 ||
+                        !RomDataGrid.Items.Contains(targetRom))
+                        return;
+
+                    // 字母搜尋屬於使用者主動要求的定位；暫時解除一般
+                    // 批次操作的自動捲動鎖，避免 ScrollIntoView 被跳過。
+                    bool oldSuppress = _suppressDataGridAutoScrollAfterBatch;
+                    _suppressDataGridAutoScrollAfterBatch = false;
+
+                    RomDataGrid.SelectedItem = targetRom;
+                    RomDataGrid.SelectedIndex =
+                        RomDataGrid.Items.IndexOf(targetRom);
+                    _selectedGame = targetRom;
+
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.ScrollIntoView(targetRom);
+
+                    if (RomDataGrid.ItemContainerGenerator
+                            .ContainerFromItem(targetRom)
+                        is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.BringIntoView();
+                        row.Focus();
+                    }
+
+                    if (RomDataGrid.CurrentColumn != null)
+                    {
+                        RomDataGrid.CurrentCell =
+                            new System.Windows.Controls.DataGridCellInfo(
+                                targetRom,
+                                RomDataGrid.CurrentColumn);
+                    }
+
+                    // 還原原本的批次保護狀態，避免這個搜尋修正破壞
+                    // 其他既有的 ScrollBar 防護機制。
+                    _suppressDataGridAutoScrollAfterBatch = oldSuppress;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(
+                        $"[PrefixSearch] Force reveal failed: {ex.Message}");
+                }
+            }
+
+            // 立即嘗試一次。
+            Reveal();
+
+            // Row 尚未建立 / Layout 尚未完成時，後續階段再補一次。
+            Dispatcher.BeginInvoke(
+                new Action(Reveal),
+                DispatcherPriority.Loaded);
+
+            Dispatcher.BeginInvoke(
+                new Action(Reveal),
+                DispatcherPriority.Render);
+
+            Dispatcher.BeginInvoke(
+                new Action(Reveal),
+                DispatcherPriority.Background);
+        }
+
         private async Task FocusAndScrollToRom(string targetRomPath)
         {
             if (string.IsNullOrEmpty(targetRomPath) || RomDataGrid.ItemsSource == null) return;
@@ -14594,11 +14675,10 @@ namespace QuickPlayCSharp.UI
                             RomDataGrid.CurrentColumn);
                 }
 
-                if (!_suppressDataGridAutoScrollAfterBatch &&
-                    !string.IsNullOrEmpty(targetRom.RomPath))
-                {
-                    RomDataGrid.ScrollIntoView(targetRom);
-                }
+                // ⭐ 字母搜尋一定要把目標遊戲真正定位到畫面。
+                // 不再以 RomPath 是否存在作為條件，Group Parent 也必須能定位。
+                // 同時不受一般批次操作的 ScrollIntoView suppression 影響。
+                ForceRevealPrefixSearchTarget(targetRom);
 
                 // 將鍵盤焦點重新放回搜尋到的 Row，讓下一次 ↑ / ↓
                 // 從真正搜尋到的遊戲繼續移動。
