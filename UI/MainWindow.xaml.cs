@@ -332,6 +332,8 @@ namespace QuickPlayCSharp.UI
         private int _selectionRestoreGeneration = 0;
         // 平台切換前指定的目標遊戲；用於「回到運行平台」時在首次綁定清單前直接選取，避免先閃到第一筆。
         private GameRom? _pendingPlatformSwitchSelection = null;
+        // 平台切換重新綁定 ItemsSource 時，WPF 可能自動選第一筆；這不是使用者操作。
+        private bool _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
@@ -6395,28 +6397,67 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             // 10. 根據目前模式更新清單
             // ====================================================================
-            // 平台切換時，若原本選取的遊戲也存在於新平台的可見清單，
-            // 就在綁定新 ItemsSource 前先確定目標；只有目標不屬於新平台
-            // （或在該檢視中不可見）時才清除選取。這可避免傳統模式先落到第一筆。
-            GameRom? platformSwitchTarget = _pendingPlatformSwitchSelection ?? _selectedGame;
-            if (platformSwitchTarget != null)
+            // 平台切換時，不以「全部遊戲 / 我的最愛 / 經典系列 / 家用主機」
+            // 等檢視名稱判斷是否保留選取。真正的規則是：
+            //「原本選取的 GameRom 是否存在於切換後的 filteredScope」。
+            //
+            // 這樣同一款遊戲若同時出現在多個檢視，就應該保留；
+            // 若不在新的檢視中，才清除選取。
+            GameRom? previousSelection =
+                _selectedGame ?? RomDataGrid.SelectedItem as GameRom;
+
+            GameRom? platformSwitchTarget = null;
+
+            if (_pendingPlatformSwitchSelection != null)
             {
-                GameRom? matchingTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, platformSwitchTarget));
-                if (matchingTarget == null)
+                platformSwitchTarget = filteredScope.FirstOrDefault(r =>
+                    ReferenceEquals(r, _pendingPlatformSwitchSelection));
+
+                if (platformSwitchTarget == null)
                 {
-                    string targetPath = (platformSwitchTarget.RomPath ?? string.Empty).Trim();
-                    string targetMame = (platformSwitchTarget.MameName ?? string.Empty).Trim();
-                    string targetPlatform = (platformSwitchTarget.Platform ?? string.Empty).Trim();
-                    string targetGroup = (platformSwitchTarget.GroupId ?? string.Empty).Trim();
-                    matchingTarget = filteredScope.FirstOrDefault(r =>
+                    string targetPath = (_pendingPlatformSwitchSelection.RomPath ?? string.Empty).Trim();
+                    string targetMame = (_pendingPlatformSwitchSelection.MameName ?? string.Empty).Trim();
+                    string targetPlatform = (_pendingPlatformSwitchSelection.Platform ?? string.Empty).Trim();
+                    string targetGroup = (_pendingPlatformSwitchSelection.GroupId ?? string.Empty).Trim();
+                    platformSwitchTarget = filteredScope.FirstOrDefault(r =>
                         string.Equals((r.Platform ?? string.Empty).Trim(), targetPlatform, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals((r.RomPath ?? string.Empty).Trim(), targetPath, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals((r.MameName ?? string.Empty).Trim(), targetMame, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals((r.GroupId ?? string.Empty).Trim(), targetGroup, StringComparison.OrdinalIgnoreCase) &&
-                        r.IsGroupParent == platformSwitchTarget.IsGroupParent &&
-                        r.IsGroupChild == platformSwitchTarget.IsGroupChild);
+                        r.IsGroupParent == _pendingPlatformSwitchSelection.IsGroupParent &&
+                        r.IsGroupChild == _pendingPlatformSwitchSelection.IsGroupChild);
                 }
-                platformSwitchTarget = matchingTarget;
+            }
+            else if (preserveSelection && previousSelection != null)
+            {
+                platformSwitchTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, previousSelection));
+            }
+            else if (!preserveSelection && previousSelection != null)
+            {
+                // 手動切換檢視：只要原遊戲仍屬於新的 filteredScope，就保留。
+                // 不屬於新的 scope 才真正進入「無選遊戲」。
+                platformSwitchTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, previousSelection));
+
+                if (platformSwitchTarget == null)
+                {
+                    string targetPath = (previousSelection.RomPath ?? string.Empty).Trim();
+                    string targetMame = (previousSelection.MameName ?? string.Empty).Trim();
+                    string targetPlatform = (previousSelection.Platform ?? string.Empty).Trim();
+                    string targetGroup = (previousSelection.GroupId ?? string.Empty).Trim();
+                    platformSwitchTarget = filteredScope.FirstOrDefault(r =>
+                        string.Equals((r.Platform ?? string.Empty).Trim(), targetPlatform, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.RomPath ?? string.Empty).Trim(), targetPath, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.MameName ?? string.Empty).Trim(), targetMame, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((r.GroupId ?? string.Empty).Trim(), targetGroup, StringComparison.OrdinalIgnoreCase) &&
+                        r.IsGroupParent == previousSelection.IsGroupParent &&
+                        r.IsGroupChild == previousSelection.IsGroupChild);
+                }
+            }
+
+            if (platformSwitchTarget == null)
+            {
+                _selectedGame = null;
+                _pendingPreviewRom = null;
             }
 
             if (_isModernCardView)
@@ -6523,7 +6564,19 @@ namespace QuickPlayCSharp.UI
                 // 先清空再重新綁定會讓 DataGrid 在兩次繪製之間短暫變空白，
                 // 手動切換平台及「回到運行平台」時都可能看起來閃一下。
                 // ListCollectionView 已經是新的資料來源，直接替換即可。
-                RomDataGrid.ItemsSource = view;
+                // WPF 在 ItemsSource 改變時可能同步/延遲自動選取第一筆。
+                // 這個 SelectionChanged 不是使用者選擇，必須隔離，否則會把第一筆
+                // 寫進 _selectedGame，破壞「新 scope 不包含原遊戲時保持無選取」的規則。
+                _suppressDataGridSelectionChangedDuringPlatformRefresh = true;
+                try
+                {
+                    RomDataGrid.ItemsSource = view;
+                }
+                finally
+                {
+                    // 同步事件已完成；後面的清除/目標指定仍需先完成，
+                    // 再讓正常的使用者 SelectionChanged 恢復。
+                }
 
                 // =========================================================
                 // ⭐ F5 / 啟動時避免「第一筆 → 上次遊戲」的閃爍
@@ -6562,20 +6615,25 @@ namespace QuickPlayCSharp.UI
                         RomDataGrid.SelectedIndex = -1;
                     }
                 }
-                else if (!preserveSelection && platformSwitchTarget != null && view.Contains(platformSwitchTarget))
+                else if (platformSwitchTarget != null && view.Contains(platformSwitchTarget))
                 {
-                    // 在首次呈現新平台清單前直接選取相同遊戲，避免先顯示第一筆再跳回目標。
+                    // 新 scope 仍包含原本的遊戲：直接恢復該遊戲。
                     _selectedGame = platformSwitchTarget;
                     RomDataGrid.SelectedItem = platformSwitchTarget;
                     RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(platformSwitchTarget);
                 }
-                else if (!preserveSelection)
+                else
                 {
-                    // 只有原選取遊戲不屬於新平台 / 不在目前可見清單時，才清除選取。
+                    // 新 scope 不包含原本的遊戲：真正的無選取狀態。
                     RomDataGrid.SelectedItem = null;
                     RomDataGrid.SelectedIndex = -1;
+                    RomDataGrid.UnselectAll();
                     _selectedGame = null;
+                    _pendingPreviewRom = null;
                 }
+
+                // 目標/清除動作完成後才解除平台刷新期間的 SelectionChanged 隔離。
+                _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
 
                 UpdateCardImageTypesDropdown(filteredScope);
             }
@@ -6760,26 +6818,45 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // =========================================================
-                // ⭐ 傳統模式真正切換平台後，清除遊戲選取的同時，
-                //    也要把 DataGrid 的垂直 ScrollBar 拉回最上方。
+                // ⭐ 傳統模式真正切換平台後：
                 //
-                //    注意：這裡不能使用 ScrollIntoView(firstItem)，
-                //    因為那會讓第一筆遊戲重新成為選取目標。
-                //    我們只操作 ScrollViewer 的垂直 Offset，
-                //    不碰 SelectedItem / SelectedIndex。
+                // 只有「新平台沒有指定要還原的遊戲」時，才把垂直 ScrollBar
+                // 拉回最上方。
+                //
+                // 「回到 XXX 平台」在 RefreshCurrentListCore() 進來時，
+                // platformSwitchTarget 已經是要直接顯示的遊戲。此時若仍排一個
+                // Loaded 階段的 ScrollToVerticalOffset(0)，就會發生：
+                //
+                //   目標遊戲已正確顯示
+                //       → Loaded 回呼把畫面拉到第一筆
+                //       → RestoreGameListKeyboardFocusAfterPlatformSwitch()
+                //          又 ScrollIntoView(目標遊戲)
+                //
+                // 視覺上就變成「先選對 → 閃到第一筆 → 再跳回來」。
+                //
+                // 因此有 platformSwitchTarget 時完全不要排這個回頂動作；
+                // 讓目標遊戲從第一次呈現開始就維持在正確位置。
                 // =========================================================
-                Dispatcher.BeginInvoke(
-                    new Action(() =>
-                    {
-                        if (RomDataGrid == null)
-                            return;
+                if (!_isModernCardView && platformSwitchTarget == null)
+                {
+                    Dispatcher.BeginInvoke(
+                        new Action(() =>
+                        {
+                            if (RomDataGrid == null)
+                                return;
 
-                        var scrollViewer =
-                            GetDescendantByType<ScrollViewer>(RomDataGrid);
+                            // 若在 Loaded 回呼執行前又出現新的指定目標，
+                            // 也不得再把畫面拉回第一筆。
+                            if (_pendingPlatformSwitchSelection != null)
+                                return;
 
-                        scrollViewer?.ScrollToVerticalOffset(0);
-                    }),
-                    System.Windows.Threading.DispatcherPriority.Loaded);
+                            var scrollViewer =
+                                GetDescendantByType<ScrollViewer>(RomDataGrid);
+
+                            scrollViewer?.ScrollToVerticalOffset(0);
+                        }),
+                        System.Windows.Threading.DispatcherPriority.Loaded);
+                }
             }
         }
         private string GetActiveSortPath()
@@ -13738,6 +13815,12 @@ namespace QuickPlayCSharp.UI
                                            // 此時絕對不能覆寫真正要恢復的 _selectedGame。
             if (_isSwitchingViewMode) return;
             if (_isModernCardView) return; // 現代模式下隔離傳統 DataGrid
+            if (_suppressDataGridSelectionChangedDuringPlatformRefresh)
+            {
+                // 平台切換重新綁定 ItemsSource 時，WPF 自動產生的選取不是使用者操作。
+                // 不允許它覆寫 _selectedGame。
+                return;
+            }
 
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
