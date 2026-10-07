@@ -328,6 +328,8 @@ namespace QuickPlayCSharp.UI
 
         private bool _isRecalculatingCardLayout = false;
         private GameRom? _selectedGame = null;
+        // 排序/群組更新的定位世代：較新的更新會使舊的延後定位失效。
+        private int _selectionRestoreGeneration = 0;
         // 平台切換前指定的目標遊戲；用於「回到運行平台」時在首次綁定清單前直接選取，避免先閃到第一筆。
         private GameRom? _pendingPlatformSwitchSelection = null;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
@@ -6952,15 +6954,21 @@ namespace QuickPlayCSharp.UI
 
         private void ApplyDefaultSort()
         {
+            // 排序前保存穩定的遊戲物件；CollectionView.Refresh 可能暫時清除控制項選取。
+            GameRom? selectionBeforeSort = _isModernCardView
+                ? (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame)
+                : (RomDataGrid?.SelectedItem as GameRom ?? _selectedGame);
+
             // 群組展開時也必須套用目前排序。
             // SortWeight 已能穩定區分不同平台與群組項目。
             string sortPath = GetActiveSortPath();
 
-            if (RomDataGrid.ItemsSource != null)
+            var dataGridForSort = RomDataGrid;
+            if (dataGridForSort?.ItemsSource != null)
             {
                 var view =
                     System.Windows.Data.CollectionViewSource.GetDefaultView(
-                        RomDataGrid.ItemsSource);
+                        dataGridForSort.ItemsSource);
 
                 if (view != null)
                 {
@@ -6983,7 +6991,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 DataGridColumn? targetColumn = null;
-                foreach (var col in RomDataGrid.Columns)
+                foreach (var col in dataGridForSort.Columns)
                 {
                     if (NormalizeSortPropertyName(col.SortMemberPath) == sortPath)
                     {
@@ -6992,13 +7000,59 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                foreach (var col in RomDataGrid.Columns)
+                foreach (var col in dataGridForSort.Columns)
                 {
                     col.SortDirection = col == targetColumn ? _activeSortDirection : null;
                 }
             }
 
             SyncCardSortControls();
+
+            // 排序套用後，透過 Dispatcher 的版面更新時機補做選取與畫面定位。
+            // 不會替沒有選取目標的清單自動挑選第一筆。
+            if (selectionBeforeSort != null)
+                ScheduleSelectionRestoreAfterViewUpdate(selectionBeforeSort);
+        }
+
+        // 統一的延後定位入口：讓 CollectionView/版面配置先完成，並用世代號避免舊工作覆蓋新操作。
+        private async void ScheduleSelectionRestoreAfterViewUpdate(GameRom targetRom)
+        {
+            int generation = ++_selectionRestoreGeneration;
+            try
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                if (generation != _selectionRestoreGeneration || !IsLoaded)
+                    return;
+
+                if (_isModernCardView)
+                {
+                    if (RomCardListBox == null || !RomCardListBox.Items.Cast<object>().OfType<GameRom>().Any(r => ReferenceEquals(r, targetRom)))
+                        return;
+                    RomCardListBox.SelectedItem = targetRom;
+                    _selectedGame = targetRom;
+                    RomCardListBox.UpdateLayout();
+                    RomCardListBox.ScrollIntoView(targetRom);
+                    return;
+                }
+
+                if (RomDataGrid == null || !RomDataGrid.Items.Cast<object>().OfType<GameRom>().Any(r => ReferenceEquals(r, targetRom)))
+                    return;
+                RomDataGrid.SelectedItem = targetRom;
+                _selectedGame = targetRom;
+                RomDataGrid.UpdateLayout();
+                if (!_suppressDataGridAutoScrollAfterBatch)
+                    RomDataGrid.ScrollIntoView(targetRom);
+                UpdateRightPanelPreview();
+            }
+            catch (TaskCanceledException)
+            {
+                // 視窗關閉或 Dispatcher 工作取消時，不再執行定位。
+            }
+            catch (InvalidOperationException)
+            {
+                // 控制項正在重建/卸載時，等待下一次明確操作重新排程。
+            }
         }
         // ================================================================
         // ⭐ 傳統模式：編輯中的方向鍵 / Enter 行為
@@ -23373,8 +23427,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (targetRom == null)
                 return;
 
-            // 等待 debounce + WPF DataGrid Layout 完成。
-            await Task.Delay(160);
+            // 先讓目前 UI 佇列中的資料/CollectionView 更新完成，再進行定位。
+            // 不以固定毫秒數推測排序或版面配置是否完成。
+            int restoreGeneration = ++_selectionRestoreGeneration;
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            if (restoreGeneration != _selectionRestoreGeneration)
+                return;
 
             if (_isModernCardView)
             {
