@@ -4553,67 +4553,65 @@ namespace QuickPlayCSharp.UI
                             await FocusAndScrollToRomSmart(savedMameName, savedPath, savedSelectionType, savedGroupId, savedPlatform);
 
                             // =========================================================
-                            // ⭐ Parent 最終選取保護
+                            // ⭐ 開機 / F5 最終選取保護
                             //
-                            // FocusAndScrollToRomSmart 主要負責定位 / 滾動。
-                            // 開機還原時若 Group Parent 沒有自己的 RomPath，
-                            // 或其 RomPath 與 Child 共用，不能再讓一般 Selection
-                            // 邏輯用 RomPath 猜測目標。
-                            // 這裡在最後一個 UI cycle 明確依「選取類型 + GroupId」
-                            // 再選一次真正的 Parent。
+                            // FocusAndScrollToRomSmart 負責主要定位；這裡再依
+                            // last_selected_rom.txt 的「選取角色」做最後一次校正。
+                            // Parent / Child 可能共用 RomPath，因此 Child 絕對不能
+                            // 在後續 UI cycle 被 RomPath fallback 成 Parent。
                             // =========================================================
-                            if (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase))
+                            if (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) ||
+                                savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase))
                             {
                                 await Dispatcher.InvokeAsync(() =>
                                 {
-                                    GameRom? parentToSelect = null;
+                                    GameRom? roleToSelect = null;
 
-                                    // 第一優先：GroupId + Parent
                                     if (!string.IsNullOrWhiteSpace(savedGroupId))
                                     {
-                                        parentToSelect = RomDataGrid.Items
+                                        roleToSelect = RomDataGrid.Items
                                             .OfType<GameRom>()
                                             .FirstOrDefault(r =>
-                                                r.IsGroupParent &&
                                                 string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase) &&
+                                                (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase)
+                                                    ? r.IsGroupParent
+                                                    : r.IsGroupChild) &&
                                                 (string.IsNullOrWhiteSpace(savedPlatform) ||
-                                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
+                                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
+                                                (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) ||
+                                                 (string.IsNullOrWhiteSpace(savedMameName) ||
+                                                  string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase))) &&
+                                                (savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase) ||
+                                                 string.IsNullOrWhiteSpace(savedPath) ||
+                                                 string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase)));
                                     }
 
-                                    // 舊版記錄沒有 GroupId：先由 RomPath 找 Child，再取得同 Group 的 Parent。
-                                    if (parentToSelect == null && !string.IsNullOrWhiteSpace(savedPath))
+                                    // GroupId 找不到時，Child 仍必須以「Child 角色 + MameName + RomPath」
+                                    // 定位；絕對不使用只有 RomPath 的 fallback。
+                                    if (roleToSelect == null &&
+                                        savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        var childForParent = _allScannedRoms.FirstOrDefault(r =>
-                                            r.IsGroupChild &&
-                                            string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase) &&
-                                            (string.IsNullOrWhiteSpace(savedPlatform) ||
-                                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
-
-                                        if (childForParent != null && !string.IsNullOrWhiteSpace(childForParent.GroupId))
-                                        {
-                                            parentToSelect = RomDataGrid.Items
-                                                .OfType<GameRom>()
-                                                .FirstOrDefault(r =>
-                                                    r.IsGroupParent &&
-                                                    string.Equals(r.GroupId, childForParent.GroupId, StringComparison.OrdinalIgnoreCase) &&
-                                                    string.Equals(r.Platform, childForParent.Platform, StringComparison.OrdinalIgnoreCase));
-                                        }
+                                        roleToSelect = RomDataGrid.Items
+                                            .OfType<GameRom>()
+                                            .FirstOrDefault(r =>
+                                                r.IsGroupChild &&
+                                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
+                                                (string.IsNullOrWhiteSpace(savedMameName) ||
+                                                 string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)) &&
+                                                (string.IsNullOrWhiteSpace(savedPath) ||
+                                                 string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase)));
                                     }
 
-                                    if (parentToSelect != null)
+                                    if (roleToSelect != null)
                                     {
-                                        // ⭐ Startup 還原期間 SelectionChanged 被鎖住，
-                                        // 所以這裡必須同步 _selectedGame。
-                                        // 否則 DataGrid 看起來已經選中 Parent，
-                                        // 但圖檔編輯仍會判定沒有選取遊戲。
-                                        _selectedGame = parentToSelect;
-
-                                        // Parent 本身必須保持收合；這裡只負責選取，不展開。
-                                        RomDataGrid.SelectedItem = parentToSelect;
-                                        RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(parentToSelect);
-                                        RomDataGrid.ScrollIntoView(parentToSelect);
+                                        _selectedGame = roleToSelect;
+                                        RomDataGrid.SelectedItem = roleToSelect;
+                                        RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(roleToSelect);
+                                        RomDataGrid.UpdateLayout();
+                                        RomDataGrid.ScrollIntoView(roleToSelect);
                                     }
-                                }, DispatcherPriority.Loaded);
+                                }, DispatcherPriority.Background);
                             }
 
                             // 🌟【關鍵修正】：在傳統模式對焦完成後，強制手動觸發一次右側預覽面板更新！
@@ -4637,7 +4635,7 @@ namespace QuickPlayCSharp.UI
                 _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
                     _isRestoringState = false;
-                }), System.Windows.Threading.DispatcherPriority.Loaded);
+                }), System.Windows.Threading.DispatcherPriority.ContextIdle);
 
             }, System.Windows.Threading.DispatcherPriority.Background);
             // 🎯 開機 / F5 還原時，前面已從 last_selected_rom.txt 載入
@@ -21244,23 +21242,37 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //   ① 先確定目前完整 RAM 狀態已安全寫入
                 //   ② 再保存 Scan 時用來重建群組的 Recovery 定義
                 // ============================================================
-                SaveManualPlatformGroupRecovery(
-                    groupParent,
-                    selectedRoms);
+                // 建立群組完成後一律展開 Parent；這個狀態也要跟著本次 Full Save 保存。
+                groupParent.IsGroupExpanded = true;
+                foreach (var child in selectedRoms)
+                {
+                    if (child.IsGroupChild &&
+                        string.Equals(
+                            child.GroupId,
+                            groupParent.GroupId,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        child.IsVisibleOnList = true;
+                    }
+                }
 
-                if (!_isModernCardView && _isEditingMode)
-                    _suppressDataGridAutoScrollAfterBatch = true;
+                // 展開狀態是在 Full Save 前設定，確保 F5 / 重啟也會保留群組展開。
+                // 這裡必須重新 Full Save，因為前面的 Save 發生在展開之前。
+                saved = await SaveRomCacheToDiskAsync(fullSave: true);
+                if (!saved)
+                {
+                    TxtStatus.Text =
+                        "⚠️ 群組已建立，但群組展開狀態尚未安全寫入快取。";
+                    return;
+                }
 
-                RefreshListKeepSearchMode();
+                // 群組建立完成後，真正 Refresh 完成、排序完成，再定位到新的 Parent。
+                // 不使用 RefreshListKeepSearchMode()，避免 80ms debounce 在定位後
+                // 又執行一次一般 ExecuteActualRefresh() 把選取改回 Child。
+                await ExecuteActualRefreshForGroupTargetAsync(groupParent);
 
                 TxtStatus.Text =
                     $"🎉 成功建立群組【{groupParent.RomName}】，群組與目前編輯資料均已完整保存。";
-
-                if (!string.IsNullOrWhiteSpace(groupParent.RomPath))
-                {
-                    await FocusAndScrollToRom(groupParent.RomPath);
-                    RestoreSelectedGameViewAfterOperation();
-                }
             }
         }
 
@@ -24067,7 +24079,153 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
 
         // 實際執行的核心重新整理邏輯
-                private async Task ExecuteActualRefresh()
+                // ⭐ 群組建立 / 取消專用 Refresh
+        //
+        // 一般 ExecuteActualRefresh() 必須維持原本的 SelectionState 行為，
+        // 因為 F5 / 一般 Refresh 必須保留使用者原本選到的是 Parent、Child
+        // 或一般遊戲。
+        //
+        // 群組建立 / 取消則不同：操作完成後有一個「指定目標」，
+        // 必須等 RefreshCurrentList() + 排序 + ItemsSource 重建完成後，
+        // 再依「角色 + GroupId + Platform + RomPath/MameName」重新找到
+        // Refresh 後的實際物件，最後才做選取與 ScrollIntoView。
+        //
+        // 另外，RefreshListKeepSearchMode() 是 80ms debounce，群組操作不能
+        // 在它尚未執行前就先定位，否則後面的 ExecuteActualRefresh() 會再把
+        // 選取恢復成操作前的遊戲。
+        // ============================================================
+        private async Task ExecuteActualRefreshForGroupTargetAsync(GameRom targetRom)
+        {
+            if (RomDataGrid == null || targetRom == null)
+                return;
+
+            // 群組操作自己立即 Refresh，因此取消尚未執行的 debounce。
+            _refreshDebounceTimer?.Stop();
+
+            if (!_isModernCardView && _isEditingMode)
+                _suppressDataGridAutoScrollAfterBatch = true;
+
+            // 任何先前排入的「操作完成後定位」都不能再覆蓋這次群組目標。
+            ++_dataGridAutoRestoreGeneration;
+
+            RefreshCurrentList();
+
+            RomDataGrid.IsReadOnly = !_isEditingMode;
+
+            string targetRomPath = targetRom.RomPath ?? string.Empty;
+            string targetMameName = targetRom.MameName ?? string.Empty;
+            string targetPlatform = targetRom.Platform ?? string.Empty;
+            string targetGroupId = targetRom.GroupId ?? string.Empty;
+            bool targetIsParent = targetRom.IsGroupParent;
+            bool targetIsChild = targetRom.IsGroupChild;
+
+            GameRom? refreshedTarget = null;
+
+            bool IsSameTarget(GameRom r)
+            {
+                if (r.IsGroupParent != targetIsParent ||
+                    r.IsGroupChild != targetIsChild)
+                    return false;
+
+                if (!string.Equals(
+                        r.Platform ?? string.Empty,
+                        targetPlatform,
+                        StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                if (!string.Equals(
+                        r.GroupId ?? string.Empty,
+                        targetGroupId,
+                        StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                // Parent 與 Anchor Child 可能共用 RomPath / MameName，
+                // 因此上面的角色 + GroupId 比對不可省略。
+                bool pathMatch =
+                    !string.IsNullOrWhiteSpace(targetRomPath) &&
+                    string.Equals(
+                        r.RomPath ?? string.Empty,
+                        targetRomPath,
+                        StringComparison.OrdinalIgnoreCase);
+
+                bool mameMatch =
+                    !string.IsNullOrWhiteSpace(targetMameName) &&
+                    string.Equals(
+                        r.MameName ?? string.Empty,
+                        targetMameName,
+                        StringComparison.OrdinalIgnoreCase);
+
+                return pathMatch || mameMatch;
+            }
+
+            if (_isModernCardView)
+            {
+                refreshedTarget = (_allFilteredGames ?? new List<GameRom>())
+                    .FirstOrDefault(IsSameTarget);
+
+                if (refreshedTarget != null &&
+                    RomCardListBox != null)
+                {
+                    _selectedGame = refreshedTarget;
+                    RomCardListBox.SelectedItem = refreshedTarget;
+                    RomCardListBox.ScrollIntoView(refreshedTarget);
+                }
+            }
+            else
+            {
+                refreshedTarget = RomDataGrid.Items
+                    .OfType<GameRom>()
+                    .FirstOrDefault(IsSameTarget);
+
+                if (refreshedTarget != null)
+                {
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.SelectedItem = refreshedTarget;
+                    RomDataGrid.SelectedIndex =
+                        RomDataGrid.Items.IndexOf(refreshedTarget);
+                    _selectedGame = refreshedTarget;
+                    UpdateRightPanelPreview();
+
+                    // RefreshCurrentList() 已完成資料與排序重建，
+                    // 這裡才是這次群組操作真正安全的 ScrollIntoView 時機。
+                    RomDataGrid.ScrollIntoView(refreshedTarget);
+                }
+            }
+
+            _pendingSearchClearSelection = null;
+            UpdatePlatformTreeView();
+
+            // TreeView 重建 / SelectionChanged 可能在本次操作期間產生延遲
+            // 定位；再次提升 generation，確保它們不能把目標改回去。
+            ++_dataGridAutoRestoreGeneration;
+
+            if (refreshedTarget != null && !_isModernCardView)
+            {
+                // Render 階段再做一次最後定位，確保排序後 Row 已經真正建立。
+                await Dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        if (RomDataGrid == null ||
+                            !RomDataGrid.Items.Contains(refreshedTarget))
+                            return;
+
+                        if (_dataGridScrollBarUserInteracted ||
+                            IsDataGridScrollBarBeingManipulated())
+                            return;
+
+                        RomDataGrid.SelectedItem = refreshedTarget;
+                        _selectedGame = refreshedTarget;
+                        RomDataGrid.UpdateLayout();
+                        RomDataGrid.ScrollIntoView(refreshedTarget);
+                        UpdateRightPanelPreview();
+                    },
+                    DispatcherPriority.Render);
+
+                _suppressDataGridAutoScrollAfterBatch = true;
+            }
+        }
+
+        private async Task ExecuteActualRefresh()
         {
             if (RomDataGrid == null)
                 return;
