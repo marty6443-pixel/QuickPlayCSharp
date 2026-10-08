@@ -336,6 +336,11 @@ namespace QuickPlayCSharp.UI
         private bool _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
+        // F5 / 開機還原完成後，短暫鎖定真正的 Parent / Child 角色。
+        // WPF DataGrid 在最後 Layout / CurrentItem cycle 可能再次自動選第一筆，
+        // Group Parent 與 Child 共用 RomPath 時尤其容易把 Child 蓋回 Parent。
+        private GameRom? _f5StartupSelectionTarget = null;
+        private bool _f5StartupSelectionLock = false;
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
         private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
 
@@ -4284,6 +4289,14 @@ namespace QuickPlayCSharp.UI
                              string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
                     }
 
+                    // ⭐ 先把真正的還原目標放進 _selectedGame。
+                    // RefreshCurrentListCore(true) 之後必須沿用這個「角色 + GroupId」目標，
+                    // 絕對不能再只用 RomPath 找第一筆；否則 Child / Parent 共用路徑時會先選 Parent。
+                    if (savedTargetRom != null)
+                    {
+                        _selectedGame = savedTargetRom;
+                    }
+
                     // 只有「上次明確選的是 Child」才允許為還原 Child 而展開 Parent。
                     if (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) &&
                         savedTargetRom != null &&
@@ -4564,6 +4577,80 @@ namespace QuickPlayCSharp.UI
                                 savedGroupId,
                                 savedPlatform,
                                 savedImageType);
+
+                            // =========================================================
+                            // ⭐ F5 傳統模式最後一道角色定位防線
+                            //
+                            // RestoreTraditionalStartupSelectionAsync() 已經依照
+                            // GroupId + Parent/Child 找到目標，但 WPF 在大型
+                            // DataGrid 完成 ItemsSource / Sort / Row 建立時，
+                            // 仍可能在後續 Layout cycle 自動把 SelectedItem
+                            // 設成第一個可見列（通常就是 Group Parent）。
+                            //
+                            // F5 新視窗目前尚未顯示，因此這裡刻意等到 Render
+                            // cycle 完成後，再用「角色」重新指定一次。
+                            // _isRestoringState 仍然是 true，所以這次指定不會
+                            // 被一般 SelectionChanged 邏輯再次改寫。
+                            // =========================================================
+                            if (!_isModernCardView &&
+                                (savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase) ||
+                                 savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                await Dispatcher.InvokeAsync(() =>
+                                {
+                                    if (RomDataGrid == null ||
+                                        RomDataGrid.Items.Count == 0)
+                                        return;
+
+                                    bool wantChild =
+                                        savedSelectionType.Equals("Child", StringComparison.OrdinalIgnoreCase);
+                                    bool wantParent =
+                                        savedSelectionType.Equals("Parent", StringComparison.OrdinalIgnoreCase);
+
+                                    GameRom? finalTarget = RomDataGrid.Items
+                                        .OfType<GameRom>()
+                                        .FirstOrDefault(r =>
+                                            (wantChild ? r.IsGroupChild : r.IsGroupParent) &&
+                                            (string.IsNullOrWhiteSpace(savedGroupId) ||
+                                             string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase)) &&
+                                            (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                             string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)) &&
+                                            (string.IsNullOrWhiteSpace(savedMameName) ||
+                                             string.Equals(r.MameName, savedMameName, StringComparison.OrdinalIgnoreCase)) &&
+                                            (string.IsNullOrWhiteSpace(savedPath) ||
+                                             string.Equals(r.RomPath, savedPath, StringComparison.OrdinalIgnoreCase)));
+
+                                    // Child / Parent 的 RomPath / MameName 可能存在
+                                    // 空值，因此再做一次「角色 + GroupId + Platform」
+                                    // 的安全 fallback，但絕不允許 Child fallback 到 Parent。
+                                    if (finalTarget == null)
+                                    {
+                                        finalTarget = RomDataGrid.Items
+                                            .OfType<GameRom>()
+                                            .FirstOrDefault(r =>
+                                                (wantChild ? r.IsGroupChild : wantParent && r.IsGroupParent) &&
+                                                (string.IsNullOrWhiteSpace(savedGroupId) ||
+                                                 string.Equals(r.GroupId, savedGroupId, StringComparison.OrdinalIgnoreCase)) &&
+                                                (string.IsNullOrWhiteSpace(savedPlatform) ||
+                                                 string.Equals(r.Platform, savedPlatform, StringComparison.OrdinalIgnoreCase)));
+                                    }
+
+                                    if (finalTarget == null)
+                                        return;
+
+                                    _selectedGame = finalTarget;
+                                    RomDataGrid.SelectedItem = finalTarget;
+                                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(finalTarget);
+                                    RomDataGrid.UpdateLayout();
+                                    RomDataGrid.ScrollIntoView(finalTarget);
+                                    UpdateRightPanelPreview(savedImageType);
+
+                                    // ⭐ F5 最後角色鎖：防止 Render 後的 DataGrid CurrentItem
+                                    // 再次把 Child 自動改成 Parent。
+                                    _f5StartupSelectionTarget = finalTarget;
+                                    _f5StartupSelectionLock = true;
+                                }, DispatcherPriority.Render);
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -4585,6 +4672,14 @@ namespace QuickPlayCSharp.UI
                 _ = Dispatcher.BeginInvoke(new Action(() =>
                 {
                     _isRestoringState = false;
+
+                    // 再讓 DataGrid 完成最後一輪 Input / CurrentItem 更新後才解除角色鎖。
+                    // 這段時間不接受 WPF 自動產生的 Parent 選取，但使用者後續正常點擊完全不受影響。
+                    _ = Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        _f5StartupSelectionLock = false;
+                        _f5StartupSelectionTarget = null;
+                    }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 }), System.Windows.Threading.DispatcherPriority.ContextIdle);
 
             }, System.Windows.Threading.DispatcherPriority.Background);
@@ -6541,13 +6636,37 @@ namespace QuickPlayCSharp.UI
                 if (_isRestoringState &&
                     !string.IsNullOrWhiteSpace(_focusedRomPath))
                 {
-                    var startupTarget =
-                        filteredScope.FirstOrDefault(r =>
+                    // ⭐ F5 / 開機還原不能只用 RomPath 找第一筆。
+                    // Group Parent 與 Anchor Child 可能共用完全相同的 RomPath / MameName，
+                    // 而排序後 Parent 通常排在 Child 前面；只用 RomPath 就會把 Child 蓋成 Parent。
+                    // 此時 _selectedGame 已由開機還原核心指定為真正的 Parent / Child，
+                    // 優先使用 ReferenceEquals 找回同一個物件。
+                    GameRom? startupTarget = null;
+
+                    if (_selectedGame != null)
+                    {
+                        startupTarget = filteredScope.FirstOrDefault(r =>
+                            ReferenceEquals(r, _selectedGame) &&
+                            r.IsGroupParent == _selectedGame.IsGroupParent &&
+                            r.IsGroupChild == _selectedGame.IsGroupChild &&
+                            string.Equals(r.GroupId ?? string.Empty,
+                                          _selectedGame.GroupId ?? string.Empty,
+                                          StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    // 只有非群組遊戲才允許用 RomPath fallback。
+                    // 群組 Parent / Child 絕對不能再走這條 fallback。
+                    if (startupTarget == null &&
+                        (_selectedGame == null ||
+                         (!_selectedGame.IsGroupParent && !_selectedGame.IsGroupChild)))
+                    {
+                        startupTarget = filteredScope.FirstOrDefault(r =>
+                            !r.IsGroupParent && !r.IsGroupChild &&
                             !string.IsNullOrWhiteSpace(r.RomPath) &&
-                            string.Equals(
-                                r.RomPath,
-                                _focusedRomPath,
-                                StringComparison.OrdinalIgnoreCase));
+                            string.Equals(r.RomPath,
+                                          _focusedRomPath,
+                                          StringComparison.OrdinalIgnoreCase));
+                    }
 
                     if (startupTarget != null)
                     {
@@ -13765,6 +13884,24 @@ namespace QuickPlayCSharp.UI
         {
             UpdateCurrentCellHighlight();
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
+
+            // ⭐ F5 / 開機還原最後一道角色防線。
+            // WPF 在最後 Layout / CurrentItem cycle 可能把 DataGrid 自動選成 Parent；
+            // 如果目前仍在 F5 角色鎖定期間，立即把它拉回真正的 Child / Parent。
+            if (_f5StartupSelectionLock &&
+                _f5StartupSelectionTarget != null)
+            {
+                GameRom? selectedNow = RomDataGrid.SelectedItem as GameRom;
+                if (!ReferenceEquals(selectedNow, _f5StartupSelectionTarget))
+                {
+                    e.Handled = true;
+                    RomDataGrid.SelectedItem = _f5StartupSelectionTarget;
+                    RomDataGrid.SelectedIndex =
+                        RomDataGrid.Items.IndexOf(_f5StartupSelectionTarget);
+                    _selectedGame = _f5StartupSelectionTarget;
+                }
+                return;
+            }
                                            // 🎯 Modern → Traditional 切換期間，
                                            // RefreshListKeepSearchMode() 可能讓 DataGrid 暫時選到第一筆。
                                            // 此時絕對不能覆寫真正要恢復的 _selectedGame。
@@ -27922,6 +28059,58 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
 
         // 🎯 2. 在視窗載入 (Window_Loaded) 時呼叫此方法以還原寬度
+        private void PersistLastSelectedStateImmediatelyForF5()
+        {
+            try
+            {
+                // 傳統模式如果目前是群組 Parent / Child，_selectedGame
+                // 是程式內最後確認的真正角色；優先用它修正即將交給新視窗
+                // 的狀態，而不是等待 OnClosing 才寫入。
+                if (!_isModernCardView &&
+                    _selectedGame != null &&
+                    (_selectedGame.IsGroupChild || _selectedGame.IsGroupParent))
+                {
+                    string[] lines = string.IsNullOrEmpty(_pendingLastSelectedContent)
+                        ? Array.Empty<string>()
+                        : _pendingLastSelectedContent.Replace("\r", "").Split('\n');
+
+                    var output = lines.ToList();
+                    while (output.Count < 9)
+                        output.Add(string.Empty);
+
+                    output[0] = _selectedGame.RomPath ?? string.Empty;
+                    output[2] = _selectedGame.MameName ?? string.Empty;
+                    output[5] = _selectedGame.IsGroupChild ? "Child" : "Parent";
+                    output[7] = _selectedGame.GroupId ?? string.Empty;
+                    output[8] = _selectedGame.Platform ?? string.Empty;
+
+                    _pendingLastSelectedContent = string.Join("\n", output);
+                }
+
+                if (string.IsNullOrWhiteSpace(_pendingLastSelectedContent))
+                    return;
+
+                string cacheDir = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "dats");
+
+                Directory.CreateDirectory(cacheDir);
+
+                string lastRomFile = Path.Combine(
+                    cacheDir,
+                    "last_selected_rom.txt");
+
+                File.WriteAllText(
+                    lastRomFile,
+                    _pendingLastSelectedContent);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"[F5] Immediate last-selected-state save failed: {ex.Message}");
+            }
+        }
+
         public async Task RebootMainWindow()
         {
             if (_isSavingToDisk) return;
@@ -27929,9 +28118,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             try
             {
                 // =========================================================
-                // ⭐ F5 / Reboot 前，先抓取目前 UI 真正狀態
+                // ⭐ F5 / Reboot 前，先把目前 UI 狀態「立即」寫入
+                //    last_selected_rom.txt。
+                //
+                // ⚠️ 這裡不能只呼叫 CaptureCurrentLastSelectedState()。
+                //    F5 的流程是「建立新 MainWindow -> 新視窗讀取
+                //    last_selected_rom.txt -> 舊視窗才 OnClosing」。
+                //    如果等 OnClosing 才寫檔，新視窗讀到的會是上一筆狀態，
+                //    因此 Child 很容易被還原成上一個 Parent。
+                //
+                //    傳統模式另外優先採用 _selectedGame 的群組角色，
+                //    避免 DataGrid SelectedItem 在 F5 前一個 UI cycle
+                //    暫時落到 Parent。
                 // =========================================================
                 CaptureCurrentLastSelectedState();
+                PersistLastSelectedStateImmediatelyForF5();
 
                 // =========================================================
                 // 1. 精準抓取目前視窗的真實坐標與大小
