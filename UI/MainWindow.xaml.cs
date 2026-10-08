@@ -21642,6 +21642,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         parentRom.RomName ?? string.Empty);
             }
 
+            // 加入遊戲後必須把「整個群組」的所有 Child 一起設為可見。
+            // 不能只設定這次新加入的 Child，否則原本已存在的 Child 仍會維持
+            // IsVisibleOnList=false，畫面最後只會看到 Parent + 新加入的 Child。
+            foreach (var existingChild in GetGroupChildren(parentRom))
+            {
+                existingChild.IsVisibleOnList = true;
+                existingChild.DisplayMargin = "24,0,0,0";
+                existingChild.ForceShowChildIcon = true;
+            }
+
             BuildGroupIndex();
             RebuildAllSortWeights();
 
@@ -21744,7 +21754,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (children.Count == 0)
                 return;
 
-            GroupWindow anchorWindow = new GroupWindow(parentRom, children, children.FirstOrDefault());
+            GroupWindow anchorWindow = new GroupWindow(parentRom, children, null);
             anchorWindow.Owner = this;
 
             if (anchorWindow.ShowDialog() != true || anchorWindow.SelectedAnchorRom == null)
@@ -21828,7 +21838,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 移除後仍有 2 款以上 Child 且原 Anchor 被移除 → 重新指定 Anchor。
             if (remainingChildren.Count > 1 && removesAnchor)
             {
-                GroupWindow anchorWindow = new GroupWindow(parentRom, remainingChildren, remainingChildren[0]);
+                GroupWindow anchorWindow = new GroupWindow(parentRom, remainingChildren, null);
                 anchorWindow.Owner = this;
 
                 if (anchorWindow.ShowDialog() != true || anchorWindow.SelectedAnchorRom == null)

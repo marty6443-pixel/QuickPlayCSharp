@@ -34,9 +34,107 @@ namespace QuickPlayCSharp.UI
         // 群組建立以外的「重新指定 Anchor」模式。
         // 仍沿用同一個 GroupWindow，只把 UI 切換成選擇預設遊戲。
         public GroupWindow(GameRom parentRom, List<GameRom> children, GameRom? currentAnchor)
-            : this(children, true, currentAnchor)
+            : this(
+                BuildAnchorFirstList(parentRom, children, currentAnchor),
+                true,
+                null)
         {
             TxtGroupName.Text = parentRom?.RomName ?? "未命名群組";
+        }
+
+        // 變更群組預設遊戲時，Parent 自己就是「目前 Anchor」的唯一依據。
+        // 這裡不要依賴 children 原本的排序，也不要用 children.FirstOrDefault()
+        // 當成 Anchor；否則群組一旦經過排序 / 重新整理，第一筆可能不是目前 Anchor。
+        // 找到後直接建立一份「Anchor 在第 1 筆」的新清單，並將這份清單交給 ComboBox。
+        private static List<GameRom> BuildAnchorFirstList(
+            GameRom? parentRom,
+            IEnumerable<GameRom> children,
+            GameRom? currentAnchor)
+        {
+            var ordered = (children ?? Enumerable.Empty<GameRom>()).ToList();
+
+            GameRom? resolvedAnchor = currentAnchor != null && ordered.Any(r => ReferenceEquals(r, currentAnchor))
+                ? currentAnchor
+                : FindCurrentAnchor(parentRom, ordered);
+
+            if (resolvedAnchor == null)
+                return ordered;
+
+            // 先用物件參考定位；若呼叫端傳入的是不同 instance，
+            // 再用 RomPath / RomFileName 找到同一個 Child，確保一定能移到第 1 筆。
+            int index = ordered.FindIndex(r => ReferenceEquals(r, resolvedAnchor));
+            if (index < 0)
+            {
+                index = ordered.FindIndex(r => IsSameRomIdentity(r, resolvedAnchor));
+                if (index >= 0)
+                    resolvedAnchor = ordered[index];
+            }
+
+            if (index > 0)
+            {
+                var anchor = ordered[index];
+                ordered.RemoveAt(index);
+                ordered.Insert(0, anchor);
+            }
+
+            return ordered;
+        }
+
+        private static GameRom? FindCurrentAnchor(GameRom? parentRom, IEnumerable<GameRom> children)
+        {
+            var list = (children ?? Enumerable.Empty<GameRom>()).ToList();
+            if (parentRom == null || list.Count == 0)
+                return null;
+
+            string anchorPath = parentRom.RomPath ?? string.Empty;
+            string anchorFileName = parentRom.RomFileName ?? string.Empty;
+
+            // 正常群組：Parent 的 RomPath / RomFileName 就是目前 Anchor Child。
+            // 優先使用「Path + FileName」完整比對，避免同名或舊資料誤認。
+            if (!string.IsNullOrWhiteSpace(anchorPath) && !string.IsNullOrWhiteSpace(anchorFileName))
+            {
+                var byPathAndFile = list.FirstOrDefault(r =>
+                    string.Equals(r.RomPath ?? string.Empty, anchorPath, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.RomFileName ?? string.Empty, anchorFileName, StringComparison.OrdinalIgnoreCase));
+                if (byPathAndFile != null)
+                    return byPathAndFile;
+            }
+
+            if (!string.IsNullOrWhiteSpace(anchorPath))
+            {
+                var byPath = list.FirstOrDefault(r =>
+                    string.Equals(r.RomPath ?? string.Empty, anchorPath, StringComparison.OrdinalIgnoreCase));
+                if (byPath != null)
+                    return byPath;
+            }
+
+            if (!string.IsNullOrWhiteSpace(anchorFileName))
+            {
+                var byFileName = list.FirstOrDefault(r =>
+                    string.Equals(r.RomFileName ?? string.Empty, anchorFileName, StringComparison.OrdinalIgnoreCase));
+                if (byFileName != null)
+                    return byFileName;
+            }
+
+            // 找不到 Parent 指向的 Child 時，不要假裝第一筆就是 Anchor。
+            // 這種情況屬於舊資料 / 資料不一致，只能保留原順序讓使用者自行選擇。
+            return null;
+        }
+
+        private static bool IsSameRomIdentity(GameRom left, GameRom right)
+        {
+            if (left == null || right == null)
+                return false;
+
+            bool samePath = !string.IsNullOrWhiteSpace(left.RomPath) &&
+                            !string.IsNullOrWhiteSpace(right.RomPath) &&
+                            string.Equals(left.RomPath, right.RomPath, StringComparison.OrdinalIgnoreCase);
+
+            bool sameFileName = !string.IsNullOrWhiteSpace(left.RomFileName) &&
+                                !string.IsNullOrWhiteSpace(right.RomFileName) &&
+                                string.Equals(left.RomFileName, right.RomFileName, StringComparison.OrdinalIgnoreCase);
+
+            return samePath && sameFileName || samePath || sameFileName;
         }
 
         private GroupWindow(List<GameRom> selectedRoms, bool anchorSelectionMode, GameRom? currentAnchor)
@@ -57,11 +155,9 @@ namespace QuickPlayCSharp.UI
                 TxtGroupName.Margin = new Thickness(0, 0, 0, 15);
                 BtnConfirm.Content = "確定變更預設遊戲";
 
-                int anchorIndex = currentAnchor == null
-                    ? 0
-                    : _selectedRoms.FindIndex(r => ReferenceEquals(r, currentAnchor));
-
-                CboDefaultRom.SelectedIndex = anchorIndex >= 0 ? anchorIndex : 0;
+                // BuildAnchorFirstList 已經把目前 Anchor 放在第 1 筆。
+                // 因此這裡直接選第一筆，完全不再依賴原始 children 排序。
+                CboDefaultRom.SelectedIndex = _selectedRoms.Count > 0 ? 0 : -1;
             }
             else
             {
