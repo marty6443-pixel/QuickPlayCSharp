@@ -20081,13 +20081,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             Ensure(
                 "MenuRemoveFromGroup",
-                "從群組中移除",
+                "➖ 從群組中移除",
                 MenuRemoveFromGroup_Click);
 
             Ensure(
+                "MenuBatchRemoveFromGroup",
+                "➖ 批次從群組中移除",
+                MenuBatchRemoveFromGroup_Click);
+
+            Ensure(
                 "MenuJoinGroup",
-                "加入群組",
+                "➕ 加入群組",
                 MenuJoinGroup_Click);
+
+            Ensure(
+                "MenuChangeGroupDefault",
+                "🎯 變更此群組預設遊戲",
+                MenuChangeGroupDefault_Click);
         }
 
         private void RomContextMenu_Opened(object sender, RoutedEventArgs e)
@@ -20494,12 +20504,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     menu.Items.OfType<MenuItem>()
                         .FirstOrDefault(i => i.Name == "MenuJoinGroup");
 
+                var itemBatchRemoveFromGroup =
+                    menu.Items.OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchRemoveFromGroup");
+
+                var itemChangeGroupDefault =
+                    menu.Items.OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuChangeGroupDefault");
+
                 if (itemBatchUngroup != null)
                     itemBatchUngroup.Visibility = Visibility.Collapsed;
                 if (itemRemoveFromGroup != null)
                     itemRemoveFromGroup.Visibility = Visibility.Collapsed;
+                if (itemBatchRemoveFromGroup != null)
+                    itemBatchRemoveFromGroup.Visibility = Visibility.Collapsed;
                 if (itemJoinGroup != null)
                     itemJoinGroup.Visibility = Visibility.Collapsed;
+                if (itemChangeGroupDefault != null)
+                    itemChangeGroupDefault.Visibility = Visibility.Collapsed;
 
                 if (selectedItems.Count > 1)
                 {
@@ -20555,6 +20577,37 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
 
                     // ---------------------------------------------------------
+                    // 3. 同一群組選取 2 個以上 Child → 批次移除。
+                    //    必須全部屬於同一個 Parent，才能顯示唯一的 XXX 群組名稱。
+                    // ---------------------------------------------------------
+                    if (itemBatchRemoveFromGroup != null && !hideEditRestrictedMenus)
+                    {
+                        var selectedChildren = selectedItems
+                            .Where(r => r.IsGroupChild)
+                            .ToList();
+
+                        var childGroups = selectedChildren
+                            .GroupBy(r => $"{r.Platform ?? string.Empty}|{r.GroupId ?? string.Empty}",
+                                StringComparer.OrdinalIgnoreCase)
+                            .ToList();
+
+                        if (selectedChildren.Count >= 2 && childGroups.Count == 1)
+                        {
+                            var batchParent = _allScannedRoms.FirstOrDefault(r =>
+                                r.IsGroupParent &&
+                                string.Equals(r.GroupId, selectedChildren[0].GroupId, StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(r.Platform ?? string.Empty, selectedChildren[0].Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+                            if (batchParent != null)
+                            {
+                                itemBatchRemoveFromGroup.Header =
+                                    $"➖ 批次從{batchParent.RomName}群組中移除({selectedChildren.Count}款)";
+                                itemBatchRemoveFromGroup.Visibility = Visibility.Visible;
+                            }
+                        }
+                    }
+
+                    // ---------------------------------------------------------
                     // 4. 一個 Parent + 一個以上一般遊戲：
                     // 不允許混入 Child，也不允許第二個 Parent。
                     // ---------------------------------------------------------
@@ -20591,8 +20644,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             itemJoinGroup.Header =
                                 generalGames.Count == 1
-                                    ? $"加入{joinParent.RomName}群組"
-                                    : $"批次加入{joinParent.RomName}群組({generalGames.Count}款)";
+                                    ? $"➕ 加入{joinParent.RomName}群組"
+                                    : $"➕ 批次加入{joinParent.RomName}群組({generalGames.Count}款)";
 
                             itemJoinGroup.Visibility = Visibility.Visible;
                         }
@@ -20624,6 +20677,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     ? "📁 收合群組"
                                     : "📂 展開群組";
                         }
+
+                        if (itemChangeGroupDefault != null && !hideEditRestrictedMenus)
+                        {
+                            itemChangeGroupDefault.Visibility = Visibility.Visible;
+                            itemChangeGroupDefault.Header = "🎯 變更此群組預設遊戲";
+                        }
+
                         if (MenuExeFav != null)
                             MenuExeFav.Visibility =
                                 hideEditRestrictedMenus
@@ -20653,7 +20713,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             if (childParent != null)
                             {
                                 itemRemoveFromGroup.Header =
-                                    $"從{childParent.RomName}群組中移除";
+                                    $"➖ 從{childParent.RomName}群組中移除";
                                 itemRemoveFromGroup.Visibility = Visibility.Visible;
                             }
                         }
@@ -21553,6 +21613,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             GameRom parentRom = parents[0];
 
+            // 加入遊戲後，一律展開目標群組，讓剛加入的 Child 可見並可定位。
+            parentRom.IsGroupExpanded = true;
+
             if (!selectedItems.All(r =>
                     string.Equals(
                         r.Platform ?? string.Empty,
@@ -21569,7 +21632,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 rom.IsGroupChild = true;
                 rom.GroupId = parentRom.GroupId;
                 rom.ParentGroupName = parentRom.RomName ?? string.Empty;
-                rom.IsVisibleOnList = parentRom.IsGroupExpanded;
+                rom.IsVisibleOnList = true;
                 rom.DisplayMargin = "24,0,0,0";
                 rom.ForceShowChildIcon = true;
                 rom.SortWeight =
@@ -21599,11 +21662,256 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             await ExecuteActualRefreshForGroupTargetAsync(parentRom);
+            await RestoreMultipleGroupSelectionAfterRefreshAsync(generalGames);
 
             TxtStatus.Text =
                 generalGames.Count == 1
                     ? $"🎉 已將「{generalGames[0].RomName}」加入群組「{parentRom.RomName}」。"
                     : $"🎉 已將 {generalGames.Count} 款遊戲加入群組「{parentRom.RomName}」。";
+        }
+
+        private async Task RestoreMultipleGroupSelectionAfterRefreshAsync(IEnumerable<GameRom> targets)
+        {
+            if (_isModernCardView || RomDataGrid == null)
+                return;
+
+            var snapshots = (targets ?? Enumerable.Empty<GameRom>())
+                .Where(r => r != null)
+                .Select(r => new SelectionState
+                {
+                    RomPath = r.RomPath,
+                    MameName = r.MameName,
+                    Platform = r.Platform,
+                    GroupId = r.GroupId,
+                    IsGroupParent = r.IsGroupParent,
+                    IsGroupChild = r.IsGroupChild
+                })
+                .ToList();
+
+            if (snapshots.Count == 0)
+                return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (RomDataGrid == null)
+                    return;
+
+                var matches = snapshots
+                    .Select(FindTargetRom)
+                    .Where(r => r != null && RomDataGrid.Items.Contains(r))
+                    .Cast<GameRom>()
+                    .Distinct()
+                    .ToList();
+
+                if (matches.Count == 0)
+                    return;
+
+                RomDataGrid.SelectedItems.Clear();
+                foreach (var rom in matches)
+                    RomDataGrid.SelectedItems.Add(rom);
+
+                _selectedGame = matches[0];
+                RomDataGrid.UpdateLayout();
+                RomDataGrid.ScrollIntoView(matches[0]);
+                UpdateRightPanelPreview();
+            }, DispatcherPriority.Loaded);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (RomDataGrid == null)
+                    return;
+
+                var current = RomDataGrid.SelectedItems.OfType<GameRom>().ToList();
+                if (current.Count == 0)
+                    return;
+
+                RomDataGrid.SelectedItems.Clear();
+                foreach (var rom in current)
+                    RomDataGrid.SelectedItems.Add(rom);
+
+                _selectedGame = current[0];
+                RomDataGrid.ScrollIntoView(current[0]);
+                UpdateRightPanelPreview();
+            }, DispatcherPriority.Input);
+        }
+
+        private async void MenuChangeGroupDefault_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isModernCardView || RomDataGrid?.SelectedItem is not GameRom parentRom || !parentRom.IsGroupParent)
+                return;
+
+            var children = GetGroupChildren(parentRom).ToList();
+            if (children.Count == 0)
+                return;
+
+            GroupWindow anchorWindow = new GroupWindow(parentRom, children, children.FirstOrDefault());
+            anchorWindow.Owner = this;
+
+            if (anchorWindow.ShowDialog() != true || anchorWindow.SelectedAnchorRom == null)
+                return;
+
+            GameRom newAnchor = anchorWindow.SelectedAnchorRom;
+
+            using var writeUiLock = LockMainWindowForGroupOperation();
+            TxtStatus.Text = "寫入遊戲資料檔中...";
+
+            parentRom.RomPath = newAnchor.RomPath;
+            parentRom.RomFileName = newAnchor.RomFileName;
+            parentRom.Emulator = newAnchor.Emulator;
+
+            BuildGroupIndex();
+            RebuildAllSortWeights();
+            SaveManualPlatformGroupRecovery(parentRom, GetGroupChildren(parentRom));
+
+            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            if (!saved)
+            {
+                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                MessageBox.Show(
+                    "群組預設遊戲已在目前記憶體中變更，但資料檔尚未安全寫入。",
+                    "儲存失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            await ExecuteActualRefreshForGroupTargetAsync(parentRom);
+            TxtStatus.Text = $"🎯 群組「{parentRom.RomName}」的預設遊戲已變更為「{newAnchor.RomName}」。";
+        }
+
+        private async void MenuBatchRemoveFromGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isModernCardView || RomDataGrid == null)
+                return;
+
+            var selectedChildren = RomDataGrid.SelectedItems
+                .OfType<GameRom>()
+                .Where(r => r.IsGroupChild)
+                .ToList();
+
+            if (selectedChildren.Count < 2)
+                return;
+
+            var groupKeys = selectedChildren
+                .Select(r => $"{r.Platform ?? string.Empty}|{r.GroupId ?? string.Empty}")
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (groupKeys.Count != 1)
+                return;
+
+            GameRom? parentRom = _allScannedRoms.FirstOrDefault(r =>
+                r.IsGroupParent &&
+                string.Equals(r.GroupId, selectedChildren[0].GroupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform ?? string.Empty, selectedChildren[0].Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+            if (parentRom == null)
+                return;
+
+            var children = GetGroupChildren(parentRom).ToList();
+            var remainingChildren = children
+                .Where(c => !selectedChildren.Contains(c))
+                .ToList();
+
+            string anchorPath = parentRom.RomPath ?? string.Empty;
+            string anchorFileName = parentRom.RomFileName ?? string.Empty;
+
+            bool removesAnchor = selectedChildren.Any(c =>
+                (!string.IsNullOrWhiteSpace(anchorPath) &&
+                 string.Equals(c.RomPath ?? string.Empty, anchorPath, StringComparison.OrdinalIgnoreCase)) ||
+                (string.IsNullOrWhiteSpace(anchorPath) &&
+                 !string.IsNullOrWhiteSpace(anchorFileName) &&
+                 string.Equals(c.RomFileName ?? string.Empty, anchorFileName, StringComparison.OrdinalIgnoreCase)));
+
+            GameRom? newAnchor = null;
+
+            // 移除後仍有 2 款以上 Child 且原 Anchor 被移除 → 重新指定 Anchor。
+            if (remainingChildren.Count > 1 && removesAnchor)
+            {
+                GroupWindow anchorWindow = new GroupWindow(parentRom, remainingChildren, remainingChildren[0]);
+                anchorWindow.Owner = this;
+
+                if (anchorWindow.ShowDialog() != true || anchorWindow.SelectedAnchorRom == null)
+                    return;
+
+                newAnchor = anchorWindow.SelectedAnchorRom;
+            }
+
+            using var writeUiLock = LockMainWindowForGroupOperation();
+            TxtStatus.Text = "寫入遊戲資料檔中...";
+
+            foreach (var child in selectedChildren)
+            {
+                child.IsGroupChild = false;
+                child.GroupId = null;
+                child.ParentGroupName = null;
+                child.IsVisibleOnList = true;
+                child.IsGroupExpanded = false;
+                child.DisplayMargin = "0,0,0,0";
+                child.ForceShowChildIcon = false;
+                child.SortWeight = BuildSortWeight(child.RomName, child.Platform);
+            }
+
+            // 移除後只剩 0/1 款 Child，都視為群組失去存在意義，直接解散。
+            if (remainingChildren.Count <= 1)
+            {
+                if (remainingChildren.Count == 1)
+                {
+                    var lastChild = remainingChildren[0];
+                    lastChild.IsGroupChild = false;
+                    lastChild.GroupId = null;
+                    lastChild.ParentGroupName = null;
+                    lastChild.IsVisibleOnList = true;
+                    lastChild.IsGroupExpanded = false;
+                    lastChild.DisplayMargin = "0,0,0,0";
+                    lastChild.ForceShowChildIcon = false;
+                    lastChild.SortWeight = BuildSortWeight(lastChild.RomName, lastChild.Platform);
+                }
+
+                _allScannedRoms.Remove(parentRom);
+                RemovePlatformGroupRecovery(parentRom.Platform, parentRom.GroupId);
+            }
+            else if (removesAnchor && newAnchor != null)
+            {
+                parentRom.RomPath = newAnchor.RomPath;
+                parentRom.RomFileName = newAnchor.RomFileName;
+                parentRom.Emulator = newAnchor.Emulator;
+
+                SaveManualPlatformGroupRecovery(parentRom, remainingChildren);
+            }
+            else
+            {
+                SaveManualPlatformGroupRecovery(parentRom, remainingChildren);
+            }
+
+            BuildGroupIndex();
+            RebuildAllSortWeights();
+
+            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            if (!saved)
+            {
+                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                MessageBox.Show(
+                    "批次移除已完成於目前記憶體，但資料檔尚未安全寫入。",
+                    "儲存失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            if (remainingChildren.Count <= 1)
+            {
+                await ExecuteActualRefreshForGroupTargetAsync(selectedChildren[0]);
+                TxtStatus.Text = $"🔓 已從群組「{parentRom.RomName}」批次移除 {selectedChildren.Count} 款遊戲，群組已解散。";
+            }
+            else
+            {
+                await ExecuteActualRefreshForGroupTargetAsync(remainingChildren[0]);
+                await RestoreMultipleGroupSelectionAfterRefreshAsync(selectedChildren);
+                TxtStatus.Text = removesAnchor && newAnchor != null
+                    ? $"🔓 已從群組「{parentRom.RomName}」批次移除 {selectedChildren.Count} 款遊戲，並改由「{newAnchor.RomName}」擔任 Anchor。"
+                    : $"🔓 已從群組「{parentRom.RomName}」批次移除 {selectedChildren.Count} 款遊戲。";
+            }
         }
 
         private async void MenuRemoveFromGroup_Click(object sender, RoutedEventArgs e)

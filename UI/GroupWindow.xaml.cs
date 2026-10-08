@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Models;
+﻿using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,82 +22,68 @@ namespace QuickPlayCSharp.UI
         private List<GameRom> _selectedRoms;
         public GameRom? GroupResult { get; private set; }
         public List<GameRom>? UpdatedChildren { get; private set; }
-
-        // 重新指定既有群組的 Anchor Child 時使用。
         public GameRom? SelectedAnchorRom { get; private set; }
 
-        private bool _anchorSelectionMode = false;
+        private readonly bool _anchorSelectionMode;
 
         public GroupWindow(List<GameRom> selectedRoms)
+            : this(selectedRoms, false, null)
         {
-            InitializeComponent();
-            _selectedRoms = selectedRoms;
-
-            // 預設第一個遊戲名稱
-            TxtGroupName.Text = _selectedRoms.FirstOrDefault()?.RomName ?? "未命名群組";
-
-            // 綁定下拉選單
-            CboDefaultRom.ItemsSource = _selectedRoms;
-            CboDefaultRom.SelectedIndex = 0;
         }
 
+        // 群組建立以外的「重新指定 Anchor」模式。
+        // 仍沿用同一個 GroupWindow，只把 UI 切換成選擇預設遊戲。
+        public GroupWindow(GameRom parentRom, List<GameRom> children, GameRom? currentAnchor)
+            : this(children, true, currentAnchor)
+        {
+            TxtGroupName.Text = parentRom?.RomName ?? "未命名群組";
+        }
 
-        // ==========================================================
-        // ⭐ 重新指定 Anchor Child 模式
-        // 沿用既有 GroupWindow.xaml，不另開新視窗。
-        // ==========================================================
-        public GroupWindow(
-            GameRom parentRom,
-            List<GameRom> candidateChildren,
-            GameRom? currentAnchor = null)
+        private GroupWindow(List<GameRom> selectedRoms, bool anchorSelectionMode, GameRom? currentAnchor)
         {
             InitializeComponent();
+            _selectedRoms = selectedRoms ?? new List<GameRom>();
+            _anchorSelectionMode = anchorSelectionMode;
 
-            _anchorSelectionMode = true;
-            _selectedRoms = candidateChildren ?? new List<GameRom>();
+            TxtGroupName.Text = _selectedRoms.FirstOrDefault()?.RomName ?? "未命名群組";
 
-            Title = "指定新的 Anchor Child";
-            LblGroupName.Text = "目前群組：";
-            TxtGroupName.Text = parentRom?.RomName ?? string.Empty;
-            TxtGroupName.IsReadOnly = true;
-
-            LblDefaultRom.Text = "新的 Anchor Child:";
             CboDefaultRom.ItemsSource = _selectedRoms;
-            CboDefaultRom.SelectedItem =
-                currentAnchor != null && _selectedRoms.Contains(currentAnchor)
-                    ? currentAnchor
-                    : _selectedRoms.FirstOrDefault();
 
-            BtnConfirm.Content = "確定指定";
-            BtnCancel.Content = "取消";
+            if (_anchorSelectionMode)
+            {
+                Title = "變更群組預設遊戲";
+                TxtGroupNameLabel.Text = "目前群組:";
+                TxtGroupName.IsReadOnly = true;
+                TxtGroupName.Margin = new Thickness(0, 0, 0, 15);
+                BtnConfirm.Content = "確定變更預設遊戲";
+
+                int anchorIndex = currentAnchor == null
+                    ? 0
+                    : _selectedRoms.FindIndex(r => ReferenceEquals(r, currentAnchor));
+
+                CboDefaultRom.SelectedIndex = anchorIndex >= 0 ? anchorIndex : 0;
+            }
+            else
+            {
+                CboDefaultRom.SelectedIndex = 0;
+            }
         }
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
-            if (_anchorSelectionMode)
-            {
-                SelectedAnchorRom = CboDefaultRom.SelectedItem as GameRom;
-
-                if (SelectedAnchorRom == null)
-                {
-                    MessageBox.Show(
-                        "請選擇新的 Anchor Child！",
-                        "提示",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    return;
-                }
-
-                DialogResult = true;
-                return;
-            }
-
             string groupId = Guid.NewGuid().ToString();
             var defaultRom = CboDefaultRom.SelectedItem as GameRom;
 
             if (defaultRom == null)
             {
                 MessageBox.Show("請選擇一個預設啟動的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (_anchorSelectionMode)
+            {
+                SelectedAnchorRom = defaultRom;
+                DialogResult = true;
                 return;
             }
 
