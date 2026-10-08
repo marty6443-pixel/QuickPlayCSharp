@@ -20216,9 +20216,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 不列出群組名稱，避免一次選取大量群組時警告視窗內容過長。
                 string warningMessage =
                     $"你選擇了 {selectedParents.Count} 個群組的累計遊玩時間。\n\n" +
-                    "若按下【確定】，這些群組的所有子遊戲累計遊玩時間都會歸零，" +
-                    "各群組也會重新計算為 0 秒。\n\n" +
-                    "若不想重置，請按【取消】。";
+                      "若按下【確定】，這些群組的所有子遊戲累計遊玩時間都會歸零，" +
+                      "各群組也會重新計算為 0 秒。\n\n" +
+                      "若不想重置，請按【取消】。";
 
                 MessageBoxResult result = MessageBox.Show(
                     warningMessage,
@@ -26535,7 +26535,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return rom.MameName.Trim();
 
             if (!string.IsNullOrWhiteSpace(rom.RomFileName))
-                return Path.GetFileNameWithoutExtension(rom.RomFileName.Trim());
+                // RomFileName 本身就是「不含副檔名的實際檔名」。
+            // 絕對不能再呼叫 Path.GetFileNameWithoutExtension()，
+            // 否則像「Advanced V.G. (JP)」這種檔名會被錯誤截成「Advanced V」。
+            return rom.RomFileName.Trim();
 
             if (!string.IsNullOrWhiteSpace(rom.RomPath))
                 return Path.GetFileNameWithoutExtension(rom.RomPath.Trim());

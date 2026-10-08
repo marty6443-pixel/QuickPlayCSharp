@@ -13,6 +13,11 @@
         <Style x:Key="DataGridTextBlockCenterStyle" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
+
+        <Style x:Key="DataGridTextBlockRightStyle" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="12">
@@ -76,13 +81,13 @@
 
                     <DataGridTextColumn Header="數量"
                                         Binding="{Binding Count}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="160"
                                         MinWidth="120"/>
 
                     <DataGridTextColumn Header="百分比"
                                         Binding="{Binding Percentage}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="160"
                                         MinWidth="120"/>
 
@@ -194,19 +199,19 @@
 
                     <DataGridTextColumn Header="有圖遊戲數"
                                         Binding="{Binding ExistsCount}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="130"
                                         MinWidth="110"/>
 
                     <DataGridTextColumn Header="已掃描遊戲數"
                                         Binding="{Binding ScannedCount}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="140"
                                         MinWidth="120"/>
 
                     <DataGridTextColumn Header="完成率"
                                         Binding="{Binding Percentage}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="110"
                                         MinWidth="90"/>
 
@@ -304,7 +309,7 @@
 
                     <DataGridTextColumn Header="累計遊玩時間"
                                         Binding="{Binding PlayTime}"
-                                        ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="180"
                                         MinWidth="150"/>
 
