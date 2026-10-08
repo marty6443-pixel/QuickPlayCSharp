@@ -355,6 +355,9 @@ namespace QuickPlayCSharp.UI
         // 此期間禁止產生 rom_changes Delta，避免誤判大量 Delete。
         private bool _isRomScanningForDeltaProtection = false;
 
+        // 🖼️ 圖檔存在性掃描共用閘門：避免切換平台與「全部掃描」同時修改 ImageExists / rom_changes。
+        private readonly SemaphoreSlim _imageScanGate = new SemaphoreSlim(1, 1);
+
         private bool _isRestoringScanLockedPlatformSelection = false;
         private string _scanLockedPlatformTag = string.Empty;
         private bool _isUpdatingRightPanelPreview = false;
@@ -5756,7 +5759,7 @@ namespace QuickPlayCSharp.UI
             return found;
         }
 
-        private void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+        private async void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
             // =========================================================
             // 🔒 PlatformTreeView 正在重建時，
@@ -5916,6 +5919,13 @@ namespace QuickPlayCSharp.UI
             // =========================================================
             RefreshRomFileExistenceForSelectedPlatform(tagStr);
             RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
+
+            // =========================================================
+            // 🖼️ 圖檔存在性：只有一般具體子平台 / Softlist 第四層才掃描。
+            // 掃描結果只寫入 ImageExists；若與啟動/F5 載入的基準不同，
+            // 透過既有 rom_changes.json Delta 機制保存，下一次 F5 / 重啟再併入 cache。
+            // =========================================================
+            await ScanImageExistenceForSelectedPlatformAsync(tagStr);
 
             // =========================================================
             // 更新目前遊戲清單
@@ -10787,6 +10797,10 @@ namespace QuickPlayCSharp.UI
                 rom.Comment ?? string.Empty,
                 rom.MaxPlayers.ToString(),
                 rom.IsFavorite,
+                string.Join("\u001E",
+                    (rom.ImageExists ?? new Dictionary<string, bool>())
+                        .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                        .Select(p => string.Concat(p.Key, "=", p.Value ? "1" : "0"))),
                 rom.IsExecutable,
                 rom.Is18Plus,
                 rom.IsCompleted,
@@ -10823,6 +10837,7 @@ namespace QuickPlayCSharp.UI
             nameof(GameRom.Comment),
             nameof(GameRom.MaxPlayers),
             nameof(GameRom.IsFavorite),
+            nameof(GameRom.ImageExists),
             nameof(GameRom.IsExecutable),
             nameof(GameRom.Is18Plus),
             nameof(GameRom.IsCompleted),
@@ -10842,6 +10857,18 @@ namespace QuickPlayCSharp.UI
 
         private static string SerializeTrackedPropertyValue(object? value)
         {
+            // ImageExists 是 Dictionary；固定依 key 排序後再序列化，
+            // 避免 JSON key 順序不同造成假的 Delta。
+            if (value is IDictionary<string, bool> imageExists)
+            {
+                value = imageExists
+                    .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(
+                        p => p.Key,
+                        p => p.Value,
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
             return System.Text.Json.JsonSerializer.Serialize(
                 value,
                 new System.Text.Json.JsonSerializerOptions
@@ -11789,6 +11816,9 @@ namespace QuickPlayCSharp.UI
                 IsExecutable = rom.IsExecutable,
                 Is18Plus = rom.Is18Plus,
                 IsCompleted = rom.IsCompleted,
+                ImageExists = rom.ImageExists != null
+                    ? new Dictionary<string, bool>(rom.ImageExists, StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase),
                 TotalPlayTimeSeconds = rom.TotalPlayTimeSeconds,
                 Parameters = rom.Parameters,
                 Platform = rom.Platform,
@@ -25970,6 +26000,499 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 5. Softlist：只有第四層「平台 - 裝置」才檢查。
         // 6. RefreshCurrentListCore() 本身不再做 File.Exists。
         // ============================================================================
+        // ============================================================================
+        // 🖼️【遊戲圖檔存在性掃描】
+        //
+        // 規則：
+        //   1. 一般具體子平台：進入該平台時掃描。
+        //   2. Softlist：只有第四層「平台 - 裝置」掃描。
+        //   3. Arcade / Softlist 總節點 / Softlist 第三層父平台不掃描。
+        //   4. 掃描只記錄「是否存在」，不把實際圖片路徑寫入 GameRom。
+        //   5. 與原本 rom_cache 載入基準不同時，只寫 rom_changes.json；
+        //      不在一般平台進入時直接覆蓋 rom_cache.json。
+        // ============================================================================
+        private sealed class ImageScanDefinition
+        {
+            public string ImageType { get; set; } = string.Empty;
+            public string FolderPath { get; set; } = string.Empty;
+            public string ZipPath { get; set; } = string.Empty;
+        }
+
+        private bool ShouldScanImagesForPlatformTag(string tagStr, out string platformName)
+        {
+            platformName = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(tagStr) ||
+                !tagStr.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            platformName = tagStr.Substring("PLAT_".Length).Trim();
+            if (string.IsNullOrWhiteSpace(platformName))
+                return false;
+
+            if (platformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platformName.Contains("Arcade", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            bool isSoftlist =
+                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+            if (isSoftlist &&
+                !platformName.Contains(" - ", StringComparison.Ordinal))
+            {
+                // Softlist 第三層父平台不掃；只有第四層「平台 - 裝置」掃描。
+                return false;
+            }
+
+            return true;
+        }
+
+        private List<GameRom> GetImageScanScopeForPlatform(string platformName)
+        {
+            return _allScannedRoms
+                .Where(rom => rom != null &&
+                    string.Equals(
+                        rom.Platform,
+                        platformName,
+                        StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        private List<ImageScanDefinition> BuildImageScanDefinitions(string platformName)
+        {
+            var result = new List<ImageScanDefinition>();
+
+            PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+            if (config == null &&
+                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            {
+                config = LoadSinglePlatformConfig(
+                    platformName.Substring(0, platformName.Length - 3));
+            }
+
+            if (config?.TypeDetails == null)
+                return result;
+
+            var seenTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // 每一個 TypeDetails 都必須成為 ImageExists 的一個 Key。
+            // 即使實際圖檔不存在，也要保留 false，讓之後的平台統計可以區分：
+            //   Key 不存在 = 沒有這個圖片種類的定義／未納入掃描
+            //   Key 存在且 false = 有這個圖片種類，而且已確認圖檔不存在
+            // 特別保留既有程式會使用的 marquee，只要平台設定中確實有這個種類。
+            foreach (var pair in config.TypeDetails)
+            {
+                string imageType =
+                    pair.Value?.GetType()
+                        .GetProperty("TypeName")?.GetValue(pair.Value)?.ToString()?.Trim()
+                    ?? pair.Key?.Trim()
+                    ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(imageType) ||
+                    !seenTypes.Add(imageType))
+                {
+                    continue;
+                }
+
+                string folderPath =
+                    pair.Value?.GetType()
+                        .GetProperty("FolderPath")?.GetValue(pair.Value)?.ToString()?.Trim()
+                    ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(folderPath))
+                {
+                    folderPath =
+                        pair.Value?.GetType()
+                            .GetProperty("Path")?.GetValue(pair.Value)?.ToString()?.Trim()
+                        ?? string.Empty;
+                }
+
+                string zipPath =
+                    pair.Value?.GetType()
+                        .GetProperty("ZipPath")?.GetValue(pair.Value)?.ToString()?.Trim()
+                    ?? string.Empty;
+
+                // 舊設定有時直接把 ZIP 寫在 FolderPath / Path。
+                if (string.IsNullOrWhiteSpace(zipPath) &&
+                    !string.IsNullOrWhiteSpace(folderPath) &&
+                    folderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    zipPath = folderPath;
+                    folderPath = string.Empty;
+                }
+
+                result.Add(new ImageScanDefinition
+                {
+                    ImageType = imageType,
+                    FolderPath = folderPath,
+                    ZipPath = zipPath
+                });
+            }
+
+            return result;
+        }
+
+        private static string GetImageScanFileStem(GameRom rom, string platformName)
+        {
+            bool isArcade =
+                platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platformName.Contains("Arcade", StringComparison.OrdinalIgnoreCase);
+
+            if (isArcade && !string.IsNullOrWhiteSpace(rom.MameName))
+                return rom.MameName.Trim();
+
+            if (!string.IsNullOrWhiteSpace(rom.RomFileName))
+                return Path.GetFileNameWithoutExtension(rom.RomFileName.Trim());
+
+            if (!string.IsNullOrWhiteSpace(rom.RomPath))
+                return Path.GetFileNameWithoutExtension(rom.RomPath.Trim());
+
+            return string.Empty;
+        }
+
+        private static bool IsSupportedGameImageExtension(string extension)
+        {
+            return extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".gif", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".webp", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsImageFilePresentInFolder(
+            string folderPath,
+            string fileStem)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath) ||
+                string.IsNullOrWhiteSpace(fileStem) ||
+                !Directory.Exists(folderPath))
+            {
+                return false;
+            }
+
+            foreach (string extension in new[]
+            {
+                ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"
+            })
+            {
+                try
+                {
+                    if (File.Exists(Path.Combine(folderPath, fileStem + extension)))
+                        return true;
+                }
+                catch
+                {
+                }
+            }
+
+            return false;
+        }
+
+        private static HashSet<string> LoadZipImageNames(
+            string zipPath,
+            Dictionary<string, HashSet<string>> zipCache)
+        {
+            if (string.IsNullOrWhiteSpace(zipPath) ||
+                !File.Exists(zipPath))
+            {
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            if (zipCache.TryGetValue(zipPath, out HashSet<string>? cached))
+                return cached;
+
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                using ZipArchive archive = ZipFile.OpenRead(zipPath);
+
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (string.IsNullOrWhiteSpace(entry.Name))
+                        continue;
+
+                    if (!IsSupportedGameImageExtension(Path.GetExtension(entry.Name)))
+                        continue;
+
+                    names.Add(Path.GetFileNameWithoutExtension(entry.Name));
+                }
+            }
+            catch
+            {
+            }
+
+            zipCache[zipPath] = names;
+            return names;
+        }
+
+        private static bool IsImageFilePresent(
+            ImageScanDefinition definition,
+            string fileStem,
+            Dictionary<string, HashSet<string>> zipCache)
+        {
+            if (string.IsNullOrWhiteSpace(fileStem))
+                return false;
+
+            if (IsImageFilePresentInFolder(definition.FolderPath, fileStem))
+                return true;
+
+            if (!string.IsNullOrWhiteSpace(definition.ZipPath))
+            {
+                HashSet<string> zipNames =
+                    LoadZipImageNames(definition.ZipPath, zipCache);
+
+                if (zipNames.Contains(fileStem))
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool ImageExistsDictionaryEquals(
+            Dictionary<string, bool>? left,
+            Dictionary<string, bool>? right)
+        {
+            left ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            right ??= new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+            if (left.Count != right.Count)
+                return false;
+
+            foreach (var pair in left)
+            {
+                if (!right.TryGetValue(pair.Key, out bool value) ||
+                    value != pair.Value)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private async Task<int> ScanImageExistenceForRomsAsync(
+            IReadOnlyList<GameRom> roms)
+        {
+            if (roms == null || roms.Count == 0)
+                return 0;
+
+            var romSnapshot = roms.Where(r => r != null).ToList();
+
+            var planByPlatform = new Dictionary<string, List<ImageScanDefinition>>(
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (string platformName in romSnapshot
+                .Select(r => r.Platform ?? string.Empty)
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                planByPlatform[platformName] =
+                    BuildImageScanDefinitions(platformName);
+            }
+
+            var scanResults = await Task.Run(() =>
+            {
+                var results = new Dictionary<GameRom, Dictionary<string, bool>>();
+                var zipCache = new Dictionary<string, HashSet<string>>(
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (GameRom rom in romSnapshot)
+                {
+                    string platformName = rom.Platform ?? string.Empty;
+                    planByPlatform.TryGetValue(
+                        platformName,
+                        out List<ImageScanDefinition>? definitions);
+
+                    var values = new Dictionary<string, bool>(
+                        StringComparer.OrdinalIgnoreCase);
+
+                    string fileStem =
+                        GetImageScanFileStem(rom, platformName);
+
+                    if (definitions != null)
+                    {
+                        foreach (ImageScanDefinition definition in definitions)
+                        {
+                            values[definition.ImageType] =
+                                IsImageFilePresent(
+                                    definition,
+                                    fileStem,
+                                    zipCache);
+                        }
+                    }
+
+                    results[rom] = values;
+                }
+
+                return results;
+            });
+
+            int changedCount = 0;
+
+            foreach (var result in scanResults)
+            {
+                GameRom rom = result.Key;
+                Dictionary<string, bool> oldValues =
+                    rom.ImageExists ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+                if (!ImageExistsDictionaryEquals(oldValues, result.Value))
+                    changedCount++;
+
+                rom.ImageExists = result.Value;
+            }
+
+            return changedCount;
+        }
+
+        private static Dictionary<string, System.Text.Json.JsonElement> MergeImageExistsIntoDelta(
+            Dictionary<string, System.Text.Json.JsonElement>? existing,
+            Dictionary<string, bool> imageExists)
+        {
+            var result = existing != null
+                ? new Dictionary<string, System.Text.Json.JsonElement>(
+                    existing,
+                    StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, System.Text.Json.JsonElement>(
+                    StringComparer.OrdinalIgnoreCase);
+
+            string json = System.Text.Json.JsonSerializer.Serialize(
+                imageExists
+                    .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(
+                        p => p.Key,
+                        p => p.Value,
+                        StringComparer.OrdinalIgnoreCase));
+
+            using JsonDocument document = JsonDocument.Parse(json);
+            result[nameof(GameRom.ImageExists)] = document.RootElement.Clone();
+            return result;
+        }
+
+        private async Task<bool> RecordImageScanChangesAsync(
+            IReadOnlyList<GameRom> scannedRoms)
+        {
+            if (scannedRoms == null || scannedRoms.Count == 0 ||
+                !_romChangeBaselineReady || _isMergingRomChanges)
+            {
+                return true;
+            }
+
+            bool changed = false;
+
+            foreach (GameRom rom in scannedRoms)
+            {
+                string key = GetRomChangeKey(rom);
+
+                if (!_romBaselineSnapshots.TryGetValue(
+                        key,
+                        out Dictionary<string, string>? baseline))
+                {
+                    continue;
+                }
+
+                string currentImageJson =
+                    SerializeTrackedPropertyValue(rom.ImageExists);
+
+                string baselineImageJson =
+                    baseline.TryGetValue(
+                        nameof(GameRom.ImageExists),
+                        out string? storedImageJson)
+                        ? storedImageJson
+                        : "{}";
+
+                if (string.Equals(
+                        currentImageJson,
+                        baselineImageJson,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (_pendingRomChanges.TryGetValue(
+                        key,
+                        out RomChangeRecord? existing) &&
+                    existing.Changes != null)
+                {
+                    existing.Changes = MergeImageExistsIntoDelta(
+                        existing.Changes,
+                        rom.ImageExists ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase));
+                }
+                else
+                {
+                    _pendingRomChanges[key] = new RomChangeRecord
+                    {
+                        Action = "Update",
+                        Key = key,
+                        Changes = MergeImageExistsIntoDelta(
+                            null,
+                            rom.ImageExists ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase))
+                    };
+                }
+
+                changed = true;
+            }
+
+            if (!changed)
+                return true;
+
+            try
+            {
+                await _writeLock.WaitAsync();
+                try
+                {
+                    _isSavingToDisk = true;
+                    return await WriteRomChangesAsync();
+                }
+                finally
+                {
+                    _isSavingToDisk = false;
+                    _writeLock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ImageScan][rom_changes] 寫入失敗：{ex}");
+                return false;
+            }
+        }
+
+        private async Task ScanImageExistenceForSelectedPlatformAsync(string tagStr)
+        {
+            if (!ShouldScanImagesForPlatformTag(tagStr, out string platformName))
+                return;
+
+            if (!await _imageScanGate.WaitAsync(0))
+                return;
+
+            try
+            {
+                List<GameRom> scope = GetImageScanScopeForPlatform(platformName);
+
+                if (scope.Count == 0)
+                    return;
+
+                await ScanImageExistenceForRomsAsync(scope);
+                await RecordImageScanChangesAsync(scope);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ImageScan][Platform] 掃描平台【{platformName}】失敗：{ex}");
+            }
+            finally
+            {
+                _imageScanGate.Release();
+            }
+        }
+
         private void RefreshAllRomFileExistence()
         {
             if (_allScannedRoms == null || _allScannedRoms.Count == 0)
@@ -35428,6 +35951,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AIImageSearchModels);
 
             win.Owner = this;
+            win.GameImageScanRequested += ImageEditorSettingsWindow_GameImageScanRequested;
 
             if (win.ShowDialog() == true)
             {
@@ -35490,7 +36014,156 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 TxtStatus.Text =
                     "✅ 圖檔相關程式設定已成功儲存！";
             }
+
+            win.GameImageScanRequested -= ImageEditorSettingsWindow_GameImageScanRequested;
         }
+        // ====================================================================
+        // 🖼️「圖檔相關程式設定」→ 遊戲圖檔掃描
+        //
+        // 這個按鈕是「完整掃描」：
+        //   1. 先由設定視窗詢問使用者。
+        //   2. 掃描所有 _allScannedRoms 的所有圖片種類。
+        //   3. 狀態視窗顯示「掃描中...」→「存檔中...」→「完成掃描」。
+        //   4. 完成後直接 Full Save 到 rom_cache.json，不等待 F5 / 重啟。
+        // ====================================================================
+        private async void ImageEditorSettingsWindow_GameImageScanRequested(
+            object? sender,
+            EventArgs e)
+        {
+            if (sender is not ImageEditorSettingsWindow settingsWin)
+                return;
+
+            if (_isEditingMode || _isPreparingEditBackup)
+            {
+                MessageBox.Show(
+                    "目前正在資料編輯模式，請先完成或放棄編輯，再執行遊戲圖檔掃描。",
+                    "遊戲圖檔掃描",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            MessageBoxResult confirm = MessageBox.Show(
+                "此圖檔掃描用於記錄圖檔是否存在, 需要一段時間, 啟動掃描請按確定, 不然請按取消",
+                "遊戲圖檔掃描",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Information);
+
+            if (confirm != MessageBoxResult.OK)
+                return;
+
+            await _imageScanGate.WaitAsync();
+
+            Window? statusWindow = null;
+            TextBlock? statusText = null;
+
+            try
+            {
+                settingsWin.SetGameImageScanRunning(true);
+
+                statusWindow = CreateImageScanStatusWindow(
+                    settingsWin,
+                    out statusText);
+
+                statusText.Text = "掃描中...";
+
+                List<GameRom> allRoms =
+                    _allScannedRoms
+                        .Where(r => r != null)
+                        .ToList();
+
+                await ScanImageExistenceForRomsAsync(allRoms);
+
+                statusText.Text = "存檔中...";
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+                bool saved =
+                    await SaveRomCacheToDiskAsync(fullSave: true);
+
+                if (!saved)
+                {
+                    statusText.Text = "掃描完成，但存檔失敗";
+
+                    MessageBox.Show(
+                        "圖檔掃描已完成，但 rom_cache.json 存檔失敗。\n\n" +
+                        "原有正式快取不會被無效檔案覆蓋，請稍後再試。",
+                        "遊戲圖檔掃描",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+                else
+                {
+                    statusText.Text = "完成掃描";
+                    TxtStatus.Text = "🖼️ 遊戲圖檔掃描完成，圖檔存在性已寫入 rom_cache.json。";
+                    await Task.Delay(600);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (statusText != null)
+                    statusText.Text = "掃描失敗";
+
+                MessageBox.Show(
+                    $"遊戲圖檔掃描失敗：\n\n{ex.Message}",
+                    "遊戲圖檔掃描失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (statusWindow != null)
+                {
+                    try
+                    {
+                        statusWindow.Close();
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                settingsWin.SetGameImageScanRunning(false);
+                _imageScanGate.Release();
+            }
+        }
+
+        private Window CreateImageScanStatusWindow(
+            Window owner,
+            out TextBlock statusText)
+        {
+            statusText = new TextBlock
+            {
+                Text = "掃描中...",
+                FontSize = 20,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var panel = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            panel.Children.Add(statusText);
+
+            var window = new Window
+            {
+                Title = "遊戲圖檔掃描",
+                Width = 300,
+                Height = 130,
+                ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ShowInTaskbar = false,
+                ShowActivated = true,
+                Owner = owner,
+                Content = panel
+            };
+
+            window.Show();
+            return window;
+        }
+
         // ====================================================================
         // 🌐 線上圖片搜尋
         //
@@ -39924,5 +40597,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             return selectedIndex;
         }
+        private void MenuGameStatics_Click(
+object sender,
+RoutedEventArgs e)
+        {
+            var statWin = new GameStatics(
+                _allScannedRoms,
+                ClassicSeriesNames);
+
+            statWin.Owner = this;
+            statWin.ShowDialog();
+        }
+
     }
 }

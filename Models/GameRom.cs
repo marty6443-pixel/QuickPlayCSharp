@@ -73,6 +73,11 @@ namespace QuickPlayCSharp.Models
         public string Series { get; set; } = string.Empty;   // 遊戲隸屬的系列（例如：軒轅劍、太空戰士）
         public bool IsFavorite { get; set; } = false;        // 是否為我的最愛
 
+        // 🖼️ 圖檔存在性快取：Key=圖片種類名稱（Title / ScreenShot / Front...），Value=該圖檔目前是否存在。
+        // 只記錄「是否存在」，不保存實際圖片路徑。
+        public Dictionary<string, bool> ImageExists { get; set; } =
+            new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
         public bool IsSoftlist { get; set; } = false;      // 是否為 Softlist 遊戲
 
         // 🎯 【狀態參數】：預設為 true。若為 false，則 DataGrid 整行變紅

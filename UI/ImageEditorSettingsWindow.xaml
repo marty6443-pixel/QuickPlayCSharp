@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔相關程式設定"
         Width="650"
-        Height="450"
+        Height="500"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -259,6 +260,22 @@
         </StackPanel>
 
 
+        <!-- 遊戲圖檔掃描 -->
+        <StackPanel Grid.Row="10"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Left"
+                    Margin="0,0,0,10">
+
+            <Button x:Name="BtnGameImageScan"
+                    Content="遊戲圖檔掃描"
+                    Width="120"
+                    Height="30"
+                    Click="BtnGameImageScan_Click"/>
+
+        </StackPanel>
+
         <!-- 按鈕 -->
         <!-- 截圖後詢問是否直接置換圖庫 -->
         <StackPanel Grid.Row="9"
@@ -277,7 +294,7 @@
         </StackPanel>
 
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="10"
+        <StackPanel Grid.Row="11"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

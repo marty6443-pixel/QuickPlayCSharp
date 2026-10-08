@@ -175,6 +175,8 @@
                         <Separator/>
                         <MenuItem x:Name="MenuAbout" Header="ℹ️ 關於 GPC" Click="MenuAbout_Click"/>
                         <MenuItem x:Name="MenuGitHub" Header="🌐 GitHub 專案網頁" Click="MenuGitHub_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="MenuGameStatics" Header="📊 GPC遊戲統計" Click="MenuGameStatics_Click"/>
                     </MenuItem>
                 </Menu>
 

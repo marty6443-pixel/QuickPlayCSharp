@@ -24,6 +24,9 @@ namespace QuickPlayCSharp.UI
         public string AIImageSearchModel { get; private set; } = "gemini-3.1-flash-image";
         public List<string> AIImageSearchModels { get; private set; } = new List<string>();
 
+        // 🖼️ 遊戲圖檔掃描由 MainWindow 實際執行；此視窗只負責觸發事件。
+        public event EventHandler? GameImageScanRequested;
+
 
         public ImageEditorSettingsWindow(
             string editorPath = "",
@@ -304,6 +307,28 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
+
+        // ============================================================
+        // 🖼️ 遊戲圖檔掃描
+        // ============================================================
+        private void BtnGameImageScan_Click(object sender, RoutedEventArgs e)
+        {
+            GameImageScanRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        // 掃描期間鎖定設定視窗，避免重複啟動掃描或中途關閉設定視窗。
+        public void SetGameImageScanRunning(bool running)
+        {
+            if (BtnGameImageScan != null)
+                BtnGameImageScan.IsEnabled = !running;
+
+            if (BtnSave != null)
+                BtnSave.IsEnabled = !running;
+
+            if (BtnCancel != null)
+                BtnCancel.IsEnabled = !running;
+        }
 
         // ============================================================
         // 儲存設定
