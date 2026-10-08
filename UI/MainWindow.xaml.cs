@@ -20202,19 +20202,133 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedItems.Count == 0)
                 return;
 
-            // 正在執行中的遊戲也允許重置；若重置的是目前正在計時的 ROM，
-            // 直接同步重設計時基準，避免下一個 Tick 又把舊時間加回來。
-            foreach (var rom in selectedItems)
+            // =========================================================
+            // 群組 Parent 的「重置累計遊玩時間」不是只把 Parent 歸零。
+            // Parent 的累計時間是所有 Child 的總和，因此重置 Parent 時，
+            // 必須先把該群組的所有 Child 一起歸零，再重新計算 Parent。
+            // =========================================================
+            var selectedParents = selectedItems
+                .Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                .ToList();
+
+            if (selectedParents.Count > 0)
             {
+                // 不列出群組名稱，避免一次選取大量群組時警告視窗內容過長。
+                string warningMessage =
+                    $"你選擇了 {selectedParents.Count} 個群組的累計遊玩時間。\n\n" +
+                    "若按下【確定】，這些群組的所有子遊戲累計遊玩時間都會歸零，" +
+                    "各群組也會重新計算為 0 秒。\n\n" +
+                    "若不想重置，請按【取消】。";
+
+                MessageBoxResult result = MessageBox.Show(
+                    warningMessage,
+                    "⚠️ 重置群組累計遊玩時間",
+                    MessageBoxButton.OKCancel,
+                    MessageBoxImage.Warning);
+
+                if (result != MessageBoxResult.OK)
+                    return;
+            }
+
+            // 要歸零的 Child 集合。HashSet 可避免「Parent + Child 同時選取」時重複處理。
+            var childrenToReset = new HashSet<GameRom>();
+
+            foreach (GameRom parent in selectedParents)
+            {
+                string groupId = parent.GroupId!.Trim();
+                string platform = parent.Platform?.Trim() ?? string.Empty;
+                int beforeCount = childrenToReset.Count;
+
+                foreach (GameRom child in _allScannedRoms.Where(r =>
+                             r.IsGroupChild &&
+                             string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(r.Platform?.Trim() ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase)))
+                {
+                    childrenToReset.Add(child);
+                }
+
+                // 舊資料若 Platform 字串不一致，沿用目前群組遊玩時間同步的 fallback：
+                // 只有這個 Parent 完全找不到同平台 Child 時，才退回只比對 GroupId。
+                bool foundChildrenForThisParent = childrenToReset.Count > beforeCount;
+                if (!foundChildrenForThisParent)
+                {
+                    foreach (GameRom child in _allScannedRoms.Where(r =>
+                                 r.IsGroupChild &&
+                                 string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        childrenToReset.Add(child);
+                    }
+                }
+            }
+
+            // 非 Parent 的選取項目仍維持原本行為：只重置自己。
+            foreach (GameRom rom in selectedItems.Where(r => !r.IsGroupParent))
+                childrenToReset.Add(rom);
+
+            // 正在執行中的遊戲也允許重置。若目前計時的 Child 在這次重置集合內，
+            // 立即把計時基準歸零，避免下一個 Tick 又把舊時間加回來。
+            foreach (GameRom rom in childrenToReset)
                 rom.TotalPlayTimeSeconds = 0;
 
-                if (_gamePlayTimeRunning &&
-                    ReferenceEquals(_gamePlayTimeRom, rom) &&
-                    _gamePlayTimeStopwatch != null)
+            if (_gamePlayTimeRunning &&
+                _gamePlayTimeRom != null &&
+                childrenToReset.Contains(_gamePlayTimeRom) &&
+                _gamePlayTimeStopwatch != null)
+            {
+                _gamePlayTimeBaseSeconds = 0;
+                _gamePlayTimeStopwatch.Restart();
+            }
+
+            // Child 重置後，Parent 必須立即重新計算為所有 Child 的總和。
+            // 這裡只針對受影響的群組同步，不把全量同步塞進 RefreshListKeepSearchMode，
+            // 避免再次造成展開群組時的效能問題。
+            var affectedParents = new HashSet<GameRom>();
+
+            foreach (GameRom parent in selectedParents)
+            {
+                GameRom? actualParent = _allScannedRoms.FirstOrDefault(r =>
+                    r.IsGroupParent &&
+                    string.Equals(r.GroupId, parent.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform?.Trim() ?? string.Empty, parent.Platform?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+                if (actualParent == null)
+                    actualParent = parent;
+
+                GameRom? firstChild = childrenToReset.FirstOrDefault(c =>
+                    c.IsGroupChild &&
+                    string.Equals(c.GroupId, actualParent.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(c.Platform?.Trim() ?? string.Empty, actualParent.Platform?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+                if (firstChild != null)
                 {
-                    _gamePlayTimeBaseSeconds = 0;
-                    _gamePlayTimeStopwatch.Restart();
+                    SyncGroupParentPlayTime(firstChild);
                 }
+                else
+                {
+                    // 沒有 Child 時，Parent 的群組總和就是 0。
+                    actualParent.TotalPlayTimeSeconds = 0;
+                    actualParent.SortTotalPlayTimeSeconds = 0;
+                }
+
+                affectedParents.Add(actualParent);
+            }
+
+            // 被單獨重置的 Child 也要更新其 Parent。
+            foreach (GameRom child in selectedItems.Where(r => r.IsGroupChild))
+            {
+                GameRom? parent = FindGroupParentForChild(child);
+                if (parent != null)
+                {
+                    SyncGroupParentPlayTime(child);
+                    affectedParents.Add(parent);
+                }
+            }
+
+            // Parent 本身不是遊玩時間來源，因此即使目前沒有 Child，仍明確維持 0。
+            foreach (GameRom parent in affectedParents)
+            {
+                parent.TotalPlayTimeSeconds = Math.Max(0, parent.TotalPlayTimeSeconds);
+                parent.SortTotalPlayTimeSeconds = parent.TotalPlayTimeSeconds;
             }
 
             if (!_isModernCardView && _isEditingMode)
@@ -20224,9 +20338,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RefreshListKeepSearchMode();
 
             TxtStatus.Text =
-                selectedItems.Count == 1
-                    ? $"⏱ 已重置【{selectedItems[0].RomName}】的累積遊玩時間。"
-                    : $"⏱ 已重置 {selectedItems.Count} 款遊戲的累積遊玩時間。";
+                selectedParents.Count > 0
+                    ? $"⏱ 已重置 {selectedParents.Count} 個群組的累計遊玩時間（所有子遊戲已歸零）。"
+                    : selectedItems.Count == 1
+                        ? $"⏱ 已重置【{selectedItems[0].RomName}】的累計遊玩時間。"
+                        : $"⏱ 已重置 {selectedItems.Count} 款遊戲的累計遊玩時間。";
         }
 
 
