@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Models;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +23,11 @@ namespace QuickPlayCSharp.UI
         public GameRom? GroupResult { get; private set; }
         public List<GameRom>? UpdatedChildren { get; private set; }
 
+        // 重新指定既有群組的 Anchor Child 時使用。
+        public GameRom? SelectedAnchorRom { get; private set; }
+
+        private bool _anchorSelectionMode = false;
+
         public GroupWindow(List<GameRom> selectedRoms)
         {
             InitializeComponent();
@@ -36,8 +41,57 @@ namespace QuickPlayCSharp.UI
             CboDefaultRom.SelectedIndex = 0;
         }
 
+
+        // ==========================================================
+        // ⭐ 重新指定 Anchor Child 模式
+        // 沿用既有 GroupWindow.xaml，不另開新視窗。
+        // ==========================================================
+        public GroupWindow(
+            GameRom parentRom,
+            List<GameRom> candidateChildren,
+            GameRom? currentAnchor = null)
+        {
+            InitializeComponent();
+
+            _anchorSelectionMode = true;
+            _selectedRoms = candidateChildren ?? new List<GameRom>();
+
+            Title = "指定新的 Anchor Child";
+            LblGroupName.Text = "目前群組：";
+            TxtGroupName.Text = parentRom?.RomName ?? string.Empty;
+            TxtGroupName.IsReadOnly = true;
+
+            LblDefaultRom.Text = "新的 Anchor Child:";
+            CboDefaultRom.ItemsSource = _selectedRoms;
+            CboDefaultRom.SelectedItem =
+                currentAnchor != null && _selectedRoms.Contains(currentAnchor)
+                    ? currentAnchor
+                    : _selectedRoms.FirstOrDefault();
+
+            BtnConfirm.Content = "確定指定";
+            BtnCancel.Content = "取消";
+        }
+
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
+            if (_anchorSelectionMode)
+            {
+                SelectedAnchorRom = CboDefaultRom.SelectedItem as GameRom;
+
+                if (SelectedAnchorRom == null)
+                {
+                    MessageBox.Show(
+                        "請選擇新的 Anchor Child！",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
+                DialogResult = true;
+                return;
+            }
+
             string groupId = Guid.NewGuid().ToString();
             var defaultRom = CboDefaultRom.SelectedItem as GameRom;
 
