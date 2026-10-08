@@ -4015,8 +4015,12 @@ namespace QuickPlayCSharp.UI
             SanitizeAndFixGroups();
             BuildGroupIndex();
 
+            // 啟動完成後只同步一次所有 Group Parent 的累計時間。
+            // 之後遊戲執行期間由 SyncGroupParentPlayTime 即時維護。
+            SyncAllGroupParentPlayTimes();
+
             // ================================================================
-            // 🚀 開機 Merge 完成後，不再等待大型 rom_cache.json 回寫。
+            // 🚀 開機 Merge 完成後，不再等待大型 rom_cache.json 回寫.
             //
             // 以前這裡：
             //
@@ -15112,12 +15116,46 @@ namespace QuickPlayCSharp.UI
         // rom_changes.json Delta 機制；下一次 F5 / 重啟時再由既有
         // Full Save 寫入 rom_cache.json。
         // ============================================================
+        private GameRom ResolvePlayTimeRom(GameRom rom)
+        {
+            // GameRom 參數本身是非 nullable；不要再以 rom == null 判斷，
+            // 否則 Nullable Analysis 會產生 CS8603。
+            if (!rom.IsGroupParent || string.IsNullOrWhiteSpace(rom.GroupId))
+                return rom;
+
+            var children = GetGroupChildren(rom);
+            if (children.Count == 0)
+                return rom;
+
+            // Parent 的 RomPath / RomFileName 就是目前 Anchor Child 的識別資訊。
+            GameRom? anchor = null;
+
+            if (!string.IsNullOrWhiteSpace(rom.RomPath))
+            {
+                anchor = children.FirstOrDefault(c =>
+                    string.Equals(c.RomPath ?? string.Empty, rom.RomPath, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (anchor == null && !string.IsNullOrWhiteSpace(rom.RomFileName))
+            {
+                anchor = children.FirstOrDefault(c =>
+                    string.Equals(c.RomFileName ?? string.Empty, rom.RomFileName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 舊資料若找不到 Anchor，保留原本 Parent 作為最後 fallback，避免啟動流程被中斷。
+            return anchor ?? rom;
+        }
+
         private void StartGamePlayTimeTimer(GameRom rom)
         {
             StopGamePlayTimeTimer(saveChanges: false);
 
-            _gamePlayTimeRom = rom;
-            _gamePlayTimeBaseSeconds = Math.Max(0, rom.TotalPlayTimeSeconds);
+            // 選擇 Group Parent 執行時，實際計時資料仍記在 Parent 所指向的 Anchor Child。
+            // Parent 只是群組容器；遊玩時間的唯一實際來源仍是 Child。
+            GameRom playTimeRom = ResolvePlayTimeRom(rom);
+
+            _gamePlayTimeRom = playTimeRom;
+            _gamePlayTimeBaseSeconds = Math.Max(0, playTimeRom.TotalPlayTimeSeconds);
 
             //Debug.WriteLine(
             //    $"[PlayTimeDebug] Start | Rom={rom.RomName} | Path={rom.RomPath} | BaseSeconds={_gamePlayTimeBaseSeconds}");
@@ -15156,6 +15194,133 @@ namespace QuickPlayCSharp.UI
 
             _gamePlayTimeRom.TotalPlayTimeSeconds =
                 _gamePlayTimeBaseSeconds + elapsedSeconds;
+
+            // Group Child 才是實際計時來源。
+            // Parent 的累計時間則統一由遊戲列表同步為所有 Child 的總和，
+            // 讓其他功能（例如 GameStatics）可以直接使用 Parent.TotalPlayTimeSeconds。
+            SyncGroupParentPlayTime(_gamePlayTimeRom);
+        }
+
+        /// <summary>
+        /// 將指定群組的 Parent 累計遊玩時間同步為所有 Child 累計時間的總和。
+        /// Parent 本身不參與加總，實際遊玩時間仍只記錄在 Child（包含 Anchor Child）上。
+        /// </summary>
+        private GameRom? FindGroupParentForChild(GameRom? child)
+        {
+            if (child == null ||
+                !child.IsGroupChild ||
+                string.IsNullOrWhiteSpace(child.GroupId))
+            {
+                return null;
+            }
+
+            string groupId = child.GroupId.Trim();
+            string platform = child.Platform?.Trim() ?? string.Empty;
+
+            // 正常情況：GroupId + Platform 唯一定位 Parent。
+            GameRom? parent = _allScannedRoms.FirstOrDefault(r =>
+                r.IsGroupParent &&
+                string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform?.Trim() ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase));
+
+            // 舊資料 / 平台資料被重新整理後若 Platform 有細微差異，
+            // GroupId 本身仍是這個群組的唯一識別，允許 fallback。
+            return parent ?? _allScannedRoms.FirstOrDefault(r =>
+                r.IsGroupParent &&
+                string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void SyncGroupParentPlayTime(GameRom? changedRom)
+        {
+            GameRom? parent = FindGroupParentForChild(changedRom);
+            if (parent == null || changedRom == null || string.IsNullOrWhiteSpace(changedRom.GroupId))
+                return;
+
+            string groupId = changedRom.GroupId.Trim();
+            string platform = changedRom.Platform?.Trim() ?? string.Empty;
+
+            // 優先依 GroupId + Platform 加總，保持既有「平台隔離」規則。
+            var children = _allScannedRoms
+                .Where(r =>
+                    r.IsGroupChild &&
+                    string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform?.Trim() ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            long total = children.Sum(r => Math.Max(0, r.TotalPlayTimeSeconds));
+
+            // 若舊資料的平台字串不一致，且正常條件沒有找到任何 Child，
+            // 才退回 GroupId-only，避免 Parent 只剩 Anchor Child 的時間。
+            if (children.Count == 0)
+            {
+                total = _allScannedRoms
+                    .Where(r =>
+                        r.IsGroupChild &&
+                        string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase))
+                    .Sum(r => Math.Max(0, r.TotalPlayTimeSeconds));
+            }
+
+            parent.TotalPlayTimeSeconds = total;
+            parent.SortTotalPlayTimeSeconds = total;
+        }
+
+        /// <summary>
+        /// Refresh 前同步所有 Group Parent 的累計遊玩時間，避免舊快取中的 Parent 時間停留在舊值。
+        /// </summary>
+        private sealed class StringTupleComparer : IEqualityComparer<(string GroupId, string Platform)>
+        {
+            public static readonly StringTupleComparer Instance = new();
+
+            public bool Equals(
+                (string GroupId, string Platform) x,
+                (string GroupId, string Platform) y)
+            {
+                return string.Equals(x.GroupId, y.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                       string.Equals(x.Platform, y.Platform, StringComparison.OrdinalIgnoreCase);
+            }
+
+            public int GetHashCode((string GroupId, string Platform) obj)
+            {
+                return HashCode.Combine(
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(obj.GroupId),
+                    StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Platform));
+            }
+        }
+
+        private void SyncAllGroupParentPlayTimes()
+        {
+            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+                return;
+
+            // 只遍歷一次所有 ROM，先把各群組 Child 的遊玩時間加總。
+            // 不要在每個 Parent 再掃一次 _allScannedRoms，否則群組很多時
+            // 會變成 O(Parent × ROM)；重新整理列表時會造成 UI 長時間卡住。
+            var totals = _allScannedRoms
+                .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(
+                    r => (
+                        GroupId: r.GroupId!.Trim(),
+                        Platform: r.Platform?.Trim() ?? string.Empty),
+                    StringTupleComparer.Instance)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Sum(r => Math.Max(0, r.TotalPlayTimeSeconds)),
+                    StringTupleComparer.Instance);
+
+            foreach (GameRom parent in _allScannedRoms.Where(
+                         r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId)))
+            {
+                var key = (
+                    GroupId: parent.GroupId!.Trim(),
+                    Platform: parent.Platform?.Trim() ?? string.Empty);
+
+                long total = totals.TryGetValue(key, out long value)
+                    ? value
+                    : 0;
+
+                parent.TotalPlayTimeSeconds = total;
+                parent.SortTotalPlayTimeSeconds = total;
+            }
         }
 
         private void StopGamePlayTimeTimer(bool saveChanges)
@@ -15166,8 +15331,12 @@ namespace QuickPlayCSharp.UI
             //Debug.WriteLine(
             //    $"[PlayTimeDebug] Stop START | Rom={_gamePlayTimeRom?.RomName} | Path={_gamePlayTimeRom?.RomPath} | Running={_gamePlayTimeRunning}");
 
-            // 先把遊戲結束前最後一段秒數寫回目前 ROM。
+            // 先把遊戲結束前最後一段秒數寫回目前 Anchor Child。
             UpdateGamePlayTimeDisplay();
+
+            // Parent 的資料由所有 Child 加總，遊戲結束時再同步一次，
+            // 確保 GameStatics / 列表讀到的是完整群組時間。
+            SyncGroupParentPlayTime(_gamePlayTimeRom);
 
             if (_gamePlayTimeTimer != null)
                 _gamePlayTimeTimer.Stop();
@@ -15181,6 +15350,12 @@ namespace QuickPlayCSharp.UI
             if (_gamePlayTimeRom != null)
             {
                 long finalPlayTime = _gamePlayTimeRom.TotalPlayTimeSeconds;
+                GameRom? finalGroupParent = FindGroupParentForChild(_gamePlayTimeRom);
+                long finalParentPlayTime =
+                    finalGroupParent?.TotalPlayTimeSeconds ?? finalPlayTime;
+                string finalGroupId = finalGroupParent?.GroupId ?? string.Empty;
+                string finalParentPlatform =
+                    finalGroupParent?.Platform ?? _gamePlayTimeRom.Platform ?? string.Empty;
                 string romPath = _gamePlayTimeRom.RomPath ?? string.Empty;
 
                 //Debug.WriteLine(
@@ -15190,10 +15365,29 @@ namespace QuickPlayCSharp.UI
                 {
                     foreach (var visibleRom in RomDataGrid.Items.OfType<GameRom>())
                     {
-                        if (string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase) &&
+                        // Parent 的 RomPath 是 Anchor Child 的路徑，
+                        // 因此「遊玩非 Anchor Child」時，不能用 RomPath 尋找 Parent。
+                        bool isMatchingParent =
+                            visibleRom.IsGroupParent &&
+                            !string.IsNullOrWhiteSpace(finalGroupId) &&
+                            string.Equals(visibleRom.GroupId, finalGroupId, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(visibleRom.Platform ?? string.Empty, finalParentPlatform, StringComparison.OrdinalIgnoreCase);
+
+                        bool isMatchingChild =
+                            !visibleRom.IsGroupParent &&
+                            string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase);
+
+                        if ((isMatchingParent || isMatchingChild) &&
                             !ReferenceEquals(visibleRom, _gamePlayTimeRom))
                         {
-                            visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            if (isMatchingParent)
+                            {
+                                visibleRom.TotalPlayTimeSeconds = finalParentPlayTime;
+                            }
+                            else
+                            {
+                                visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            }
                             //Debug.WriteLine(
                             //    $"[PlayTimeDebug] DataGrid MATCH | SameInstance={ReferenceEquals(visibleRom, _gamePlayTimeRom)} | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
                         }
@@ -15204,10 +15398,29 @@ namespace QuickPlayCSharp.UI
                 {
                     foreach (var visibleRom in RomCardListBox.Items.OfType<GameRom>())
                     {
-                        if (string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase) &&
+                        // 卡片模式同樣不能用 Parent 的 RomPath 判斷群組 Parent，
+                        // 因為 Parent RomPath 永遠指向 Anchor Child。
+                        bool isMatchingParent =
+                            visibleRom.IsGroupParent &&
+                            !string.IsNullOrWhiteSpace(finalGroupId) &&
+                            string.Equals(visibleRom.GroupId, finalGroupId, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(visibleRom.Platform ?? string.Empty, finalParentPlatform, StringComparison.OrdinalIgnoreCase);
+
+                        bool isMatchingChild =
+                            !visibleRom.IsGroupParent &&
+                            string.Equals(visibleRom.RomPath, romPath, StringComparison.OrdinalIgnoreCase);
+
+                        if ((isMatchingParent || isMatchingChild) &&
                             !ReferenceEquals(visibleRom, _gamePlayTimeRom))
                         {
-                            visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            if (isMatchingParent)
+                            {
+                                visibleRom.TotalPlayTimeSeconds = finalParentPlayTime;
+                            }
+                            else
+                            {
+                                visibleRom.TotalPlayTimeSeconds = finalPlayTime;
+                            }
                             //Debug.WriteLine(
                             //    $"[PlayTimeDebug] Card MATCH | SameInstance={ReferenceEquals(visibleRom, _gamePlayTimeRom)} | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
                         }
@@ -15524,13 +15737,26 @@ namespace QuickPlayCSharp.UI
                 // ⏱ PLAYTIME TEST VERSION：
                 // Show() 後不要立即假設 DataGrid / Card UI 已完成重新呈現。
                 // 等 WPF 完成目前這一輪 Render，再把最後遊玩時間同步到畫面。
-                long finalPlayTimeForUi = rom.TotalPlayTimeSeconds;
+                // 這裡不能再直接使用「當初選擇的 rom.TotalPlayTimeSeconds」。
+                // 若選的是 Parent，實際計時是在 Anchor Child；Parent 的正確值
+                // 已在 StopGamePlayTimeTimer() 內重新加總所有 Child。
+                // 因此 UI 最終刷新必須同時記住 Anchor Child 與 Group Parent 的值。
+                GameRom uiPlayTimeRom = ResolvePlayTimeRom(rom);
+                GameRom? uiGroupParent = FindGroupParentForChild(uiPlayTimeRom);
+                long finalPlayTimeForUi = uiPlayTimeRom.TotalPlayTimeSeconds;
+                long finalParentPlayTimeForUi =
+                    uiGroupParent?.TotalPlayTimeSeconds ??
+                    (rom.IsGroupParent ? rom.TotalPlayTimeSeconds : finalPlayTimeForUi);
+                string playTimeRomPathForUi = uiPlayTimeRom.RomPath ?? string.Empty;
+                string parentGroupIdForUi = uiGroupParent?.GroupId ?? string.Empty;
+                string parentPlatformForUi = uiGroupParent?.Platform ?? uiPlayTimeRom.Platform ?? string.Empty;
+
                 await this.Dispatcher.InvokeAsync(
                     async () =>
                     {
                         try
                         {
-                            string romPathForUi = rom.RomPath ?? string.Empty;
+                            string romPathForUi = playTimeRomPathForUi;
 
                             //Debug.WriteLine(
                             //    $"[PlayTimeDebug] UI RENDER CALLBACK | Rom={rom.RomName} | Path={romPathForUi} | FinalSeconds={finalPlayTimeForUi} | Display={rom.TotalPlayTimeDisplay}");
@@ -15543,11 +15769,33 @@ namespace QuickPlayCSharp.UI
 
                                 foreach (var visibleRom in RomDataGrid.Items.OfType<GameRom>())
                                 {
-                                    if (string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase))
+                                    bool isMatchingParent =
+                                        visibleRom.IsGroupParent &&
+                                        !string.IsNullOrWhiteSpace(parentGroupIdForUi) &&
+                                        string.Equals(visibleRom.GroupId, parentGroupIdForUi, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(visibleRom.Platform ?? string.Empty, parentPlatformForUi, StringComparison.OrdinalIgnoreCase);
+
+                                    bool isMatchingChild =
+                                        !visibleRom.IsGroupParent &&
+                                        string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase);
+
+                                    if (isMatchingParent || isMatchingChild)
                                     {
                                         //Debug.WriteLine(
                                         //    $"[PlayTimeDebug] UI RENDER DataGrid MATCH | SameInstance={ReferenceEquals(visibleRom, rom)} | Before={visibleRom.TotalPlayTimeSeconds} | BeforeDisplay={visibleRom.TotalPlayTimeDisplay}");
-                                        visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        if (visibleRom.IsGroupParent &&
+                                            !string.IsNullOrWhiteSpace(parentGroupIdForUi) &&
+                                            string.Equals(visibleRom.GroupId, parentGroupIdForUi, StringComparison.OrdinalIgnoreCase) &&
+                                            string.Equals(visibleRom.Platform ?? string.Empty, parentPlatformForUi, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            // Parent：一定顯示所有 Child 的總和。
+                                            visibleRom.TotalPlayTimeSeconds = finalParentPlayTimeForUi;
+                                        }
+                                        else if (!visibleRom.IsGroupParent)
+                                        {
+                                            // Anchor Child：顯示實際計時值。
+                                            visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        }
                                         //Debug.WriteLine(
                                         //    $"[PlayTimeDebug] UI RENDER DataGrid AFTER | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
 
@@ -15750,11 +15998,33 @@ namespace QuickPlayCSharp.UI
                             {
                                 foreach (var visibleRom in RomCardListBox.Items.OfType<GameRom>())
                                 {
-                                    if (string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase))
+                                    bool isMatchingParent =
+                                        visibleRom.IsGroupParent &&
+                                        !string.IsNullOrWhiteSpace(parentGroupIdForUi) &&
+                                        string.Equals(visibleRom.GroupId, parentGroupIdForUi, StringComparison.OrdinalIgnoreCase) &&
+                                        string.Equals(visibleRom.Platform ?? string.Empty, parentPlatformForUi, StringComparison.OrdinalIgnoreCase);
+
+                                    bool isMatchingChild =
+                                        !visibleRom.IsGroupParent &&
+                                        string.Equals(visibleRom.RomPath, romPathForUi, StringComparison.OrdinalIgnoreCase);
+
+                                    if (isMatchingParent || isMatchingChild)
                                     {
                                         //Debug.WriteLine(
                                         //    $"[PlayTimeDebug] UI RENDER Card MATCH | SameInstance={ReferenceEquals(visibleRom, rom)} | Before={visibleRom.TotalPlayTimeSeconds} | BeforeDisplay={visibleRom.TotalPlayTimeDisplay}");
-                                        visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        if (visibleRom.IsGroupParent &&
+                                            !string.IsNullOrWhiteSpace(parentGroupIdForUi) &&
+                                            string.Equals(visibleRom.GroupId, parentGroupIdForUi, StringComparison.OrdinalIgnoreCase) &&
+                                            string.Equals(visibleRom.Platform ?? string.Empty, parentPlatformForUi, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            // Parent：顯示「所有 Child 總和」。
+                                            visibleRom.TotalPlayTimeSeconds = finalParentPlayTimeForUi;
+                                        }
+                                        else if (!visibleRom.IsGroupParent)
+                                        {
+                                            // Anchor Child：顯示實際計時值。
+                                            visibleRom.TotalPlayTimeSeconds = finalPlayTimeForUi;
+                                        }
                                         //Debug.WriteLine(
                                         //    $"[PlayTimeDebug] UI RENDER Card AFTER | Seconds={visibleRom.TotalPlayTimeSeconds} | Display={visibleRom.TotalPlayTimeDisplay}");
                                     }

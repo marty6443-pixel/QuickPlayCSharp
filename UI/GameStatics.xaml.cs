@@ -492,10 +492,18 @@ namespace QuickPlayCSharp.UI
 
         private void BuildTop10()
         {
+            // Top 10 的比較單位：
+            // 1. 一般遊戲可以參加比較。
+            // 2. Group Parent 可以參加比較。
+            // 3. Group Child 不參加比較。
+            //
+            // Parent 的 TotalPlayTimeSeconds 已由 MainWindow 遊戲列表層
+            // 同步為該群組所有 Child 的累計遊玩時間總和，因此這裡直接套用
+            // GameRom.TotalPlayTimeSeconds，不再重算群組時間。
             var top10 =
                 _allRoms
                     .Where(r =>
-                        !r.IsGroupParent &&
+                        !r.IsGroupChild &&
                         r.TotalPlayTimeSeconds > 0)
                     .OrderByDescending(
                         r => r.TotalPlayTimeSeconds)
