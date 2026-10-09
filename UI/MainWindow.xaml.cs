@@ -18569,6 +18569,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     TxtStatus.Text =
                         $"✅ 已將截圖置換至 {imageType} 圖庫：{targetFileName}";
                 });
+
+                // ⭐ 傳統模式：置換完成後立即重新掃描該遊戲的圖檔，
+                // 並重建右側預覽 Tab。只更新磁碟檔案不會讓已建立的 UI 自動換圖。
+                await RefreshGameImagesAfterLibraryReplaceAsync(
+                    gameFileName,
+                    platformName);
             }
             catch (Exception ex)
             {
@@ -18580,6 +18586,51 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                 });
+            }
+        }
+
+        private async Task RefreshGameImagesAfterLibraryReplaceAsync(
+            string gameFileName,
+            string platformName)
+        {
+            try
+            {
+                GameRom? targetRom = _allScannedRoms.FirstOrDefault(rom =>
+                    rom != null &&
+                    string.Equals(rom.Platform, platformName, StringComparison.OrdinalIgnoreCase) &&
+                    (string.Equals(rom.RomFileName, gameFileName, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(Path.GetFileNameWithoutExtension(rom.RomPath ?? string.Empty), gameFileName, StringComparison.OrdinalIgnoreCase)));
+
+                if (targetRom != null && await _imageScanGate.WaitAsync(0))
+                {
+                    try
+                    {
+                        await ScanImageExistenceForRomsAsync(new List<GameRom> { targetRom });
+                        await RecordImageScanChangesAsync(new List<GameRom> { targetRom });
+                    }
+                    finally
+                    {
+                        _imageScanGate.Release();
+                    }
+                }
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!_isModernCardView &&
+                        RomDataGrid.SelectedItem is GameRom selectedRom &&
+                        string.Equals(selectedRom.Platform, platformName, StringComparison.OrdinalIgnoreCase) &&
+                        (string.Equals(selectedRom.RomFileName, gameFileName, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(Path.GetFileNameWithoutExtension(selectedRom.RomPath ?? string.Empty), gameFileName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        // UpdateRightPanelPreview 會重新讀取圖片位元組並重建分頁，
+                        // 避免畫面繼續顯示置換前已載入記憶體的舊圖。
+                        UpdateRightPanelPreview();
+                    }
+                }, DispatcherPriority.Background);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameCapture][RefreshPreview] {ex}");
             }
         }
 
@@ -40448,6 +40499,51 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             DependencyObject? blankMouseSource = e.OriginalSource as DependencyObject;
             DataGridRow? blankRow = FindVisualParent<DataGridRow>(blankMouseSource);
+
+            // ⭐ 傳統模式再次點擊目前已選取的同一款遊戲時，WPF 不會觸發
+            // SelectionChanged；因此在滑鼠事件中主動重新掃描該遊戲圖檔，
+            // 掃描完成後刷新右側預覽。只針對已選取的同一列，不干擾正常切換遊戲。
+            if (!_isModernCardView && !_isEditingMode &&
+                blankRow?.Item is GameRom sameGameRom &&
+                ReferenceEquals(RomDataGrid.SelectedItem, sameGameRom))
+            {
+                Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    try
+                    {
+                        // ⭐ 同一款遊戲若先前被標記為「遊戲檔不存在」，再次點擊時
+                        //    重新檢查實體檔案。若檔案已回復，立即更新狀態並刷新列表，
+                        //    讓缺檔提示／列樣式同步恢復正常，不必切換平台或重啟 GPC。
+                        if (sameGameRom.IsFileMissing &&
+                            !string.IsNullOrWhiteSpace(sameGameRom.RomPath) &&
+                            System.IO.File.Exists(sameGameRom.RomPath))
+                        {
+                            sameGameRom.IsFileMissing = false;
+                            RomDataGrid.Items.Refresh();
+                        }
+
+                        if (!await _imageScanGate.WaitAsync(0))
+                            return;
+
+                        try
+                        {
+                            await ScanImageExistenceForRomsAsync(new List<GameRom> { sameGameRom });
+                            await RecordImageScanChangesAsync(new List<GameRom> { sameGameRom });
+                        }
+                        finally
+                        {
+                            _imageScanGate.Release();
+                        }
+
+                        if (!_isModernCardView && ReferenceEquals(RomDataGrid.SelectedItem, sameGameRom))
+                            UpdateRightPanelPreview();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[ImageScan][SameGameClick] {ex}");
+                    }
+                }), DispatcherPriority.Background);
+            }
 
             // ⭐ 左鍵點 DataGrid 空白區 = 取消目前遊戲選取。
             //    不把欄位標題與 ScrollBar 視為「空白區」，避免影響排序/捲動。
