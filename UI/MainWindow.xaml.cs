@@ -8950,6 +8950,22 @@ namespace QuickPlayCSharp.UI
                         System.Diagnostics.Debug.WriteLine($"[Softlist Lost 檔寫入失敗]: {ex.Message}");
                     }
 
+                    // Softlist 第四層 Device：先檢查本次配對到的 ROM 圖檔狀態，再建立 Parent/Child 群組。
+                    // 先掃描原始配對清單，可避免分組流程影響圖檔狀態統計。
+                    if (platformRoms.Count > 0)
+                    {
+                        await _imageScanGate.WaitAsync();
+                        try
+                        {
+                            TxtStatus.Text = "🔍 Softlist ROM 配對完成，正在檢查遊戲圖片狀態...";
+                            await ScanImageExistenceForRomsAsync(platformRoms);
+                        }
+                        finally
+                        {
+                            _imageScanGate.Release();
+                        }
+                    }
+
                     // 5. 第二階段：如果開啟自動分組，在記憶體中建立 Parent/Child 結構與容器
                     if (advancedScanWin.IsAutoGroupEnabled)
                     {
@@ -9178,6 +9194,21 @@ namespace QuickPlayCSharp.UI
                         }
                     }
                     File.WriteAllLines(lostFilePath, lostlist);
+
+                    // Arcade：在自動建立群組前，先檢查本次成功配對的 ROM 圖檔狀態。
+                    if (platformRoms.Count > 0)
+                    {
+                        await _imageScanGate.WaitAsync();
+                        try
+                        {
+                            TxtStatus.Text = "🔍 Arcade ROM 配對完成，正在檢查遊戲圖片狀態...";
+                            await ScanImageExistenceForRomsAsync(platformRoms);
+                        }
+                        finally
+                        {
+                            _imageScanGate.Release();
+                        }
+                    }
 
                     // 4. 第二階段：如果開啟自動分組，利用 O(1) 字典在記憶體中瞬間完成血緣建構
                     if (advancedScanWin.IsAutoGroupEnabled)
