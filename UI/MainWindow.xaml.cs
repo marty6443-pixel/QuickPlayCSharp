@@ -8714,15 +8714,13 @@ namespace QuickPlayCSharp.UI
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
-            // 🔒 掃描期間直接停用左側平台樹狀圖。
-            // 不再讓使用者實際點選其他平台，因此不會發生
-            // SelectedItemChanged → 切換平台 → 還原平台的來回流程。
-            // 原本的 _isScanningRoms / 警告防護仍保留，作為程式內部的第二層保護。
-            PlatformTreeView.IsEnabled = false;
+            // 🔒 ROM Scan 期間鎖定整個主視窗，避免使用者在掃描尚未完成時
+            // 操作其他控制項或誤以為畫面沒有反應。掃描結束後於 finally 還原。
+            // _isScanningRoms / 原有警告防護仍保留，作為程式內部的第二層保護。
 
-            // 📢 掃描期間在下方狀態列持續告知使用者：左側平台樹狀圖暫時鎖定。
+            // 📢 狀態列仍記錄掃描狀態；Window 停用期間不一定能即時重繪此文字。
             TxtStatus.Text =
-                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成後，再切換平台。";
+                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。";
 
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
@@ -8737,8 +8735,14 @@ namespace QuickPlayCSharp.UI
             ScanProgressBar.Visibility = Visibility.Visible;
             ScanProgressBar.Value = 0;
 
+            // 記錄原本狀態，避免 finally 無條件把原本已停用的視窗啟用。
+            bool wasMainWindowEnabled = IsEnabled;
+
             try
             {
+                // 🔒 從真正開始掃描時起，停用整個 Window，而不只是左側樹狀圖。
+                IsEnabled = false;
+
                 // 🎯 效能優化第一步：只在全域清單中有任何項目的 SortWeight 為空時才執行補權重
                 if (_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
                 {
@@ -9086,6 +9090,15 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform ?? string.Empty);*/
 
                     int missingCount = totalDbCount - foundCount;
+                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+
+                    MessageBox.Show($"[掃描診斷報告]\n" +
+                                    $"平台類型：Softlist 裝置平台 ({cleanPlatformName})\n" +
+                                    $"- XML 總共解析出：{totalDbCount} 筆\n" +
+                                    $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
+                                    $"- 未能找到檔案的遺漏清單已存至：dats/Softlist 目錄",
+                                    "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
+
                     TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
                 }
                 else if (isArcade)
@@ -9326,6 +9339,14 @@ namespace QuickPlayCSharp.UI
 
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = $"🔒 資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。（掃描中，請等待掃描完成後再切換平台）";
+                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+
+                    MessageBox.Show($"[掃描診斷報告]\n" +
+                                    $"平台類型：大型電玩 Arcade ({cleanPlatformName})\n" +
+                                    $"- 資料庫總遊戲數：{totalDbCount} 筆\n" +
+                                    $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
+                                    $"- 未能找到檔案的遺漏清單已存至：dats/mame_lost.txt",
+                                    "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 }
                 else
@@ -9600,8 +9621,8 @@ namespace QuickPlayCSharp.UI
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
 
-                // 🔓 掃描結束後重新啟用左側平台樹狀圖。
-                PlatformTreeView.IsEnabled = true;
+                // 🔓 掃描完成、失敗或發生例外後，恢復主視窗原本的啟用狀態。
+                IsEnabled = wasMainWindowEnabled;
             }
         }
         private void EnsureSortWeights()
@@ -12273,6 +12294,13 @@ namespace QuickPlayCSharp.UI
             if (_isEditingMode || _isPreparingEditBackup)
                 return;
 
+            // 進入編輯模式準備期間停用整個主視窗，避免使用者因尚未完成而
+            // 重複點擊「資料編輯」或再次按 F7。完成或失敗時會在 finally 恢復。
+            bool wasWindowEnabled = IsEnabled;
+            var previousOverrideCursor = Mouse.OverrideCursor;
+            IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+
             // 先保存進入編輯模式當下的完整選取，再提交目前儲存格/資料列。
             // WPF DataGrid 的 CommitEdit 可能觸發 SelectionChanged，不能讓它先改變多選快照。
             CaptureEditSelectionSnapshot();
@@ -12384,6 +12412,12 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text =
                     $"⚠️ 無法進入編輯模式：{ex.Message}";
+            }
+            finally
+            {
+                // 無論 Snapshot 成功、失敗或流程提前結束，都恢復主視窗狀態。
+                Mouse.OverrideCursor = previousOverrideCursor;
+                IsEnabled = wasWindowEnabled;
             }
         }
 
