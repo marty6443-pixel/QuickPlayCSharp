@@ -9086,15 +9086,6 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform ?? string.Empty);*/
 
                     int missingCount = totalDbCount - foundCount;
-                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
-
-                    MessageBox.Show($"[掃描診斷報告]\n" +
-                                    $"平台類型：Softlist 裝置平台 ({cleanPlatformName})\n" +
-                                    $"- XML 總共解析出：{totalDbCount} 筆\n" +
-                                    $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
-                                    $"- 未能找到檔案的遺漏清單已存至：dats/Softlist 目錄",
-                                    "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
-
                     TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
                 }
                 else if (isArcade)
@@ -9336,14 +9327,6 @@ namespace QuickPlayCSharp.UI
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = $"🔒 資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。（掃描中，請等待掃描完成後再切換平台）";
 
-                    string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
-
-                    MessageBox.Show($"[掃描診斷報告]\n" +
-                                    $"平台類型：大型電玩 Arcade ({cleanPlatformName})\n" +
-                                    $"- 資料庫總遊戲數：{totalDbCount} 筆\n" +
-                                    $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
-                                    $"- 未能找到檔案的遺漏清單已存至：dats/mame_lost.txt",
-                                    "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else
                 {
@@ -12277,10 +12260,10 @@ namespace QuickPlayCSharp.UI
         // 會有一段「按了但沒有立即反應」的感覺。
         //
         // 新流程：
-        //   1. 立即保存選取狀態。
-        //   2. 立即切換 UI 到編輯模式。
-        //   3. Snapshot 在背景執行。
-        //   4. Snapshot 完成後才解除 DataGrid ReadOnly，並把焦點放回目前 Cell。
+        //   1. 先保存完整選取狀態，再提交目前儲存格/資料列。
+        //   2. 切換 UI 到準備中的編輯模式，DataGrid 仍保持唯讀。
+        //   3. 固定 ROM 清單後，在背景建立 Snapshot。
+        //   4. Snapshot 完成後才解除 DataGrid ReadOnly，並恢復選取/焦點。
         //
         // 這樣不犧牲「放棄修改」所需要的完整 Snapshot，也不允許使用者
         // 在 Snapshot 尚未完成前真的修改資料。
@@ -12290,15 +12273,19 @@ namespace QuickPlayCSharp.UI
             if (_isEditingMode || _isPreparingEditBackup)
                 return;
 
-            RomDataGrid.CommitEdit(
-                DataGridEditingUnit.Row,
-                true);
+            // 先保存進入編輯模式當下的完整選取，再提交目前儲存格/資料列。
+            // WPF DataGrid 的 CommitEdit 可能觸發 SelectionChanged，不能讓它先改變多選快照。
+            CaptureEditSelectionSnapshot();
 
             _focusedRomPath =
                 (RomDataGrid.SelectedItem as GameRom)?.RomPath;
 
-            // ⭐ 必須在任何 UI / Focus 變更前保存進入編輯模式當下的單選 / 多選。
-            CaptureEditSelectionSnapshot();
+            RomDataGrid.CommitEdit(
+                DataGridEditingUnit.Cell,
+                true);
+            RomDataGrid.CommitEdit(
+                DataGridEditingUnit.Row,
+                true);
 
             _editPhysicalFileRenames.Clear();
             ClearPendingPhysicalDeletes();
@@ -12336,13 +12323,18 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                // 在 UI 執行緒取得穩定的清單快照；背景工作只處理固定清單，
+                // 避免掃描/刷新同時改動 _allScannedRoms 時發生列舉競爭。
+                List<GameRom> romsToBackup = _allScannedRoms
+                    .Where(r => r != null)
+                    .Distinct()
+                    .ToList();
+
                 Dictionary<GameRom, GameRomEditSnapshot> backup =
                     await Task.Run(() =>
-                        _allScannedRoms
-                            .Where(r => r != null)
-                            .ToDictionary(
-                                r => r,
-                                r => CreateGameRomEditSnapshot(r)));
+                        romsToBackup.ToDictionary(
+                            r => r,
+                            r => CreateGameRomEditSnapshot(r)));
 
                 if (generation != _editEntryGeneration ||
                     !_isEditingMode)
