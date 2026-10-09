@@ -67,6 +67,7 @@
                       GridLinesVisibility="All"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       FontSize="14"
                       SelectionMode="Single"
                       SelectionUnit="Cell">
@@ -193,6 +194,7 @@
                       GridLinesVisibility="All"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       FontSize="14"
                       SelectionMode="Single"
                       SelectionUnit="Cell">
@@ -303,6 +305,7 @@
                       GridLinesVisibility="All"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       FontSize="14"
                       SelectionMode="Single"
                       SelectionUnit="Cell">
