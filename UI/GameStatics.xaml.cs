@@ -286,8 +286,8 @@ namespace QuickPlayCSharp.UI
 
             // 平台圖檔統計使用同一份 ImageExists 快取，
             // 因此不會再次掃描硬碟，也能直接計算各平台的圖檔完成率。
-            PlatformImageStatisticsDataGrid.ItemsSource =
-                BuildPlatformImageStatistics();
+            InitializePlatformImageStatisticsFilter();
+            RefreshPlatformImageStatistics();
 
             StatisticsDataGrid.ItemsSource =
                 statistics;
@@ -405,6 +405,86 @@ namespace QuickPlayCSharp.UI
             }
 
             return result;
+        }
+
+        // ============================================================
+        // 平台圖檔統計：平台篩選
+        //
+        // 下拉選單第一項為空白，代表全部平台。
+        // 選擇特定平台後，只顯示該平台的圖檔統計。
+        // ============================================================
+
+        private void InitializePlatformImageStatisticsFilter()
+        {
+            if (CmbPlatformImageStatistics == null)
+                return;
+
+            string currentPlatform =
+                CmbPlatformImageStatistics.SelectedItem?.ToString()
+                ?? string.Empty;
+
+            var platforms =
+                _allRoms
+                    .Where(r =>
+                        !r.IsGroupParent &&
+                        !string.IsNullOrWhiteSpace(r.Platform))
+                    .Select(r => r.Platform!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(
+                        p => p,
+                        StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+
+            var items = new List<string> { string.Empty };
+            items.AddRange(platforms);
+
+            CmbPlatformImageStatistics.ItemsSource = items;
+
+            // 保留目前選擇；若平台已不存在則回到「全部」。
+            int selectedIndex = items.FindIndex(p =>
+                string.Equals(
+                    p,
+                    currentPlatform,
+                    StringComparison.OrdinalIgnoreCase));
+
+            CmbPlatformImageStatistics.SelectedIndex =
+                selectedIndex >= 0 ? selectedIndex : 0;
+        }
+
+        private void RefreshPlatformImageStatistics()
+        {
+            if (PlatformImageStatisticsDataGrid == null)
+                return;
+
+            string selectedPlatform =
+                CmbPlatformImageStatistics?.SelectedItem?.ToString()?.Trim()
+                ?? string.Empty;
+
+            var statistics =
+                BuildPlatformImageStatistics();
+
+            if (!string.IsNullOrWhiteSpace(selectedPlatform))
+            {
+                statistics = statistics
+                    .Where(x =>
+                        string.Equals(
+                            x.Platform,
+                            selectedPlatform,
+                            StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+
+            PlatformImageStatisticsDataGrid.ItemsSource =
+                statistics;
+        }
+
+        private void CmbPlatformImageStatistics_SelectionChanged(
+            object sender,
+            System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            // 初始化 ItemsSource 時也會觸發 SelectionChanged；
+            // 此時直接重新套用目前選擇即可。
+            RefreshPlatformImageStatistics();
         }
 
         private List<PlatformImageStatistic> BuildPlatformImageStatistics()

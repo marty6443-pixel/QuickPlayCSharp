@@ -20565,8 +20565,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var selectedRom = selectedItems.First();
 
-            if (!_isModernCardView && sender is ContextMenu returnPlatformMenu && selectedItems.Count == 1)
-                UpdateReturnToRunPlatformMenu(returnPlatformMenu, selectedRom);
+            if (!_isModernCardView && sender is ContextMenu returnPlatformMenu)
+            {
+                var returnItem = returnPlatformMenu.Items
+                    .OfType<MenuItem>()
+                    .FirstOrDefault(i => i.Name == "MenuReturnToRunPlatform");
+
+                if (selectedItems.Count == 1)
+                {
+                    UpdateReturnToRunPlatformMenu(returnPlatformMenu, selectedRom);
+                }
+                else if (returnItem != null)
+                {
+                    // 多選時永遠不顯示「回到 XXX 平台」，
+                    // 避免 ContextMenu 重複使用造成上一個單選狀態殘留。
+                    returnItem.Visibility = Visibility.Collapsed;
+                }
+            }
 
             // =========================================================
             // ⭐ 傳統模式多選：批次展開 / 收合群組
