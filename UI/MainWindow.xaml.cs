@@ -8714,13 +8714,15 @@ namespace QuickPlayCSharp.UI
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
-            // 🔒 ROM Scan 期間鎖定整個主視窗，避免使用者在掃描尚未完成時
-            // 操作其他控制項或誤以為畫面沒有反應。掃描結束後於 finally 還原。
-            // _isScanningRoms / 原有警告防護仍保留，作為程式內部的第二層保護。
+            // 🔒 掃描期間直接停用左側平台樹狀圖。
+            // 不再讓使用者實際點選其他平台，因此不會發生
+            // SelectedItemChanged → 切換平台 → 還原平台的來回流程。
+            // 原本的 _isScanningRoms / 警告防護仍保留，作為程式內部的第二層保護。
+            PlatformTreeView.IsEnabled = false;
 
-            // 📢 狀態列仍記錄掃描狀態；Window 停用期間不一定能即時重繪此文字。
+            // 📢 掃描期間在下方狀態列持續告知使用者：左側平台樹狀圖暫時鎖定。
             TxtStatus.Text =
-                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。";
+                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成後，再切換平台。";
 
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
@@ -8735,14 +8737,8 @@ namespace QuickPlayCSharp.UI
             ScanProgressBar.Visibility = Visibility.Visible;
             ScanProgressBar.Value = 0;
 
-            // 記錄原本狀態，避免 finally 無條件把原本已停用的視窗啟用。
-            bool wasMainWindowEnabled = IsEnabled;
-
             try
             {
-                // 🔒 從真正開始掃描時起，停用整個 Window，而不只是左側樹狀圖。
-                IsEnabled = false;
-
                 // 🎯 效能優化第一步：只在全域清單中有任何項目的 SortWeight 為空時才執行補權重
                 if (_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
                 {
@@ -9621,8 +9617,8 @@ namespace QuickPlayCSharp.UI
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
 
-                // 🔓 掃描完成、失敗或發生例外後，恢復主視窗原本的啟用狀態。
-                IsEnabled = wasMainWindowEnabled;
+                // 🔓 掃描結束後重新啟用左側平台樹狀圖。
+                PlatformTreeView.IsEnabled = true;
             }
         }
         private void EnsureSortWeights()
@@ -37594,6 +37590,35 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return match;
         }
 
+        private static string NormalizeLaunchBoxTitleForMatch(string value)
+        {
+            string decoded = WebUtility.HtmlDecode(value ?? string.Empty).Trim();
+            decoded = Regex.Replace(decoded, @"^\d+[-_]", string.Empty); // remove LaunchBox numeric ID prefix
+            decoded = decoded.Replace("’", "'").Replace('–', '-').Replace('—', '-');
+            decoded = Regex.Replace(decoded, @"[^\p{L}\p{N}]+", " ");
+            return Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
+        }
+
+        private static bool IsLaunchBoxTitleMatch(string pageUrl, IEnumerable<string> expectedNames)
+        {
+            if (!Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? uri)) return false;
+            Match match = Regex.Match(uri.AbsolutePath, @"/games/details/\d+-(?<slug>[^/?#]+)", RegexOptions.IgnoreCase);
+            if (!match.Success) return false;
+
+            string actualTitle = NormalizeLaunchBoxTitleForMatch(Uri.UnescapeDataString(match.Groups["slug"].Value));
+            if (string.IsNullOrWhiteSpace(actualTitle)) return false;
+
+            foreach (string expected in expectedNames ?? Enumerable.Empty<string>())
+            {
+                string normalizedExpected = NormalizeLaunchBoxTitleForMatch(expected);
+                if (!string.IsNullOrWhiteSpace(normalizedExpected) &&
+                    string.Equals(actualTitle, normalizedExpected, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
+
         private static List<string> BuildLaunchBoxQueryVariants(string name)
         {
             var queries = new List<string>();
@@ -37626,6 +37651,38 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             return queries.Take(6).ToList();
+        }
+
+        // 0 = 原有搜尋；1 = 第一次放寬；2 = 第二次放寬。
+        private static List<string> BuildLaunchBoxQueryVariants(string name, int relaxationLevel)
+        {
+            var queries = BuildLaunchBoxQueryVariants(name);
+            if (relaxationLevel <= 0) return queries;
+
+            void Add(string value)
+            {
+                value = (value ?? string.Empty).Trim();
+                if (!string.IsNullOrWhiteSpace(value) &&
+                    !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
+                    queries.Add(value);
+            }
+
+            string plain = Regex.Replace(name ?? string.Empty, @"[^\p{L}\p{N}]+", " ").Trim();
+            string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (relaxationLevel == 1)
+            {
+                if (words.Length >= 2) Add(string.Join(' ', words.Skip(words.Length - 2)));
+                if (words.Length >= 3) Add(string.Join(' ', words.Skip(1)));
+                if (words.Length >= 4) Add(string.Join(' ', words.Skip(words.Length - 3)));
+            }
+            else
+            {
+                if (words.Length >= 2) Add(words[^1]);
+                if (words.Length >= 3) Add(string.Join(' ', words.Skip(words.Length - 2)));
+                if (words.Length >= 4) Add(words[0] + " " + words[^1]);
+                if (words.Length >= 4) Add(string.Join(' ', words.Skip(1).Take(2)));
+            }
+            return queries;
         }
 
         private async Task<List<string>> SearchDatabaseWebPagesAsync(
@@ -38121,7 +38178,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async Task<AISearchedImageResult?> SearchGameDatabaseImageAsync(
             HttpClient client, string gameFileName, string gameName, string alternativeName,
             string company, string year, string language, string platform, string mameName,
-            string imageType, string imageTypeDescription, string tempDir)
+            string imageType, string imageTypeDescription, string tempDir, int relaxationLevel = 0)
         {
             // 線上圖片搜尋目前只使用 LaunchBox Games Database。
             // MobyGames、PSXDataCenter、GameTDB、GameFAQs 以及一般圖片搜尋
@@ -38155,7 +38212,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 // LaunchBox-native title variants:
                 // dash/colon、移除特殊符號、以及較短的名稱片段。
-                foreach (string lbQuery in BuildLaunchBoxQueryVariants(name))
+                foreach (string lbQuery in BuildLaunchBoxQueryVariants(name, relaxationLevel))
                 {
                     List<string> pages =
                         await SearchDatabaseWebPagesAsync(
@@ -38167,6 +38224,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     foreach (string page in pages)
                     {
+                        // Search results may contain similarly named games, and a broad
+                        // tail query can return a different title in the same series.
+                        // Validate the LaunchBox record's own title before reading images;
+                        // this prevents Karate-dou / Moon Cresta / Terra Cresta cross-matches.
+                        var expectedTitles = new[] { primary, alternativeName }
+                            .Where(x => !string.IsNullOrWhiteSpace(x));
+                        if (!IsLaunchBoxTitleMatch(page, expectedTitles))
+                        {
+                            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] skip title mismatch: expected={string.Join(" | ", expectedTitles)}, page={page}");
+                            continue;
+                        }
+
                         AISearchedImageResult? result =
                             await ScrapeDatabasePageForImageAsync(
                                 client,
@@ -38196,6 +38265,43 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
              //   "[OnlineImageSearch][DB] LaunchBox 找不到符合條件的圖片。");
 
             return null;
+        }
+
+        private bool ShowOnlineImageSearchRetryDialog(
+            string gameName, string platform, string imageTypeDescription, string language,
+            int nextStage, string retryButtonText)
+        {
+            bool retry = false;
+            var dialog = new Window
+            {
+                Title = "線上圖片搜尋結果",
+                Width = 500,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false
+            };
+            var root = new StackPanel { Margin = new Thickness(18) };
+            root.Children.Add(new TextBlock
+            {
+                Text = $"LaunchBox 找不到符合條件的圖片。\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
+                       (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n優先語言：{language}") +
+                       $"\n\n是否進行第 {nextStage + 1} 階段搜尋？\n將放寬搜尋關鍵字，但仍會核對遊戲正式標題，以避免誤用同系列遊戲的圖片。",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 18)
+            });
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var retryButton = new Button { Content = retryButtonText, MinWidth = 140, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
+            retryButton.Click += (_, _) => { retry = true; dialog.Close(); };
+            var closeButton = new Button { Content = "確定", MinWidth = 80, Padding = new Thickness(10, 5, 10, 5), IsCancel = true };
+            closeButton.Click += (_, _) => { retry = false; dialog.Close(); };
+            buttons.Children.Add(retryButton);
+            buttons.Children.Add(closeButton);
+            root.Children.Add(buttons);
+            dialog.Content = root;
+            dialog.ShowDialog();
+            return retry;
         }
 
         private async Task<AISearchedImageResult?> SearchAndDownloadAIImageAsync(
@@ -38236,41 +38342,39 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //    $"[OnlineImageSearch] source=LaunchBox Games Database, " +
                 //    $"name={gameName}, platform={platform}, type={imageType}");
 
-                AISearchedImageResult? result =
-                    await SearchGameDatabaseImageAsync(
-                        client,
-                        gameFileName,
-                        gameName,
-                        alternativeName,
-                        company,
-                        year,
-                        language,
-                        platform,
-                        mameName,
-                        imageType,
-                        imageTypeDescription,
-                        tempDir);
-
-                if (result != null)
+                for (int relaxationLevel = 0; relaxationLevel <= 2; relaxationLevel++)
                 {
-                    TxtStatus.Text =
-                        $"✅ LaunchBox 找到【{imageTypeDescription}】圖片。";
-                    return result;
+                    AISearchedImageResult? result =
+                        await SearchGameDatabaseImageAsync(
+                            client, gameFileName, gameName, alternativeName, company, year,
+                            language, platform, mameName, imageType, imageTypeDescription,
+                            tempDir, relaxationLevel);
+
+                    if (result != null)
+                    {
+                        TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片。";
+                        return result;
+                    }
+
+                    if (relaxationLevel < 2)
+                    {
+                        string retryButtonText = relaxationLevel == 0
+                            ? "放寬關鍵字重試"
+                            : "再放寬關鍵字重試";
+                        if (!ShowOnlineImageSearchRetryDialog(
+                                gameName, platform, imageTypeDescription, language,
+                                relaxationLevel + 1, retryButtonText))
+                            return null;
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            $"已完成三階段搜尋，仍找不到符合條件的圖片：\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
+                            (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n優先語言：{language}") +
+                            "\n\n請確認 LaunchBox 是否有此遊戲的對應圖片。",
+                            "線上圖片搜尋", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
                 }
-
-                MessageBox.Show(
-                    $"LaunchBox 找不到符合以下條件的圖片：\n\n" +
-                    $"遊戲：{gameName}\n" +
-                    $"平台：{platform}\n" +
-                    $"圖片種類：{imageTypeDescription}\n" +
-                    (string.IsNullOrWhiteSpace(language)
-                        ? string.Empty
-                        : $"優先語言：{language}\n") +
-                    "\n目前線上圖片搜尋只使用 LaunchBox Games Database。",
-                    "線上圖片搜尋",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-
                 return null;
             }
             catch (Exception ex)
