@@ -38387,65 +38387,80 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             .Take(3)
             .ToList();
 
-            // Search query variants can return the same LaunchBox page repeatedly. Cache
-            // title validation for the duration of this search, including alias lookups.
+            // 同一平台可能有多筆 LaunchBox 資料頁指向同一遊戲。
+            // 將每筆符合正式標題／已登錄別名的頁面圖片合併，最多回傳六張。
+            var aggregatedResults = new List<AISearchedImageResult>();
+            var processedPageKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenImageUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var titleMatchCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+            string GetPageKey(string pageUrl)
+            {
+                if (Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? pageUri))
+                {
+                    Match idMatch = Regex.Match(
+                        pageUri.AbsolutePath,
+                        @"/games/details/(?<id>\d+)",
+                        RegexOptions.IgnoreCase);
+                    if (idMatch.Success)
+                        return pageUri.Host.ToLowerInvariant() + "/games/details/" + idMatch.Groups["id"].Value;
+
+                    return pageUri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+                }
+
+                return (pageUrl ?? string.Empty).Trim().TrimEnd('/');
+            }
 
             foreach (string name in queryNames)
             {
-                TxtStatus.Text =
-                    $"🌐 LaunchBox：尋找 {name} / {platform}";
+                TxtStatus.Text = $"🌐 LaunchBox：尋找 {name} / {platform}";
 
-               //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-                 //   $"[OnlineImageSearch][DB] source={sourceName}, " +
-                 //   $"name={name}, platform={platform}, type={imageType}");
-
-                // LaunchBox-native title variants:
-                // dash/colon、移除特殊符號、以及較短的名稱片段。
+                // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
+                // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
+                //（替代名稱／MAME 名稱）也會繼續搜尋，以便找到同一遊戲的其他資料頁。
                 foreach (string lbQuery in BuildLaunchBoxQueryVariants(name, relaxationLevel))
                 {
-                    List<string> pages =
-                        await SearchDatabaseWebPagesAsync(
-                            client,
-                            "gamesdb.launchbox-app.com",
-                            lbQuery,
-                            platform,
-                            12);
+                    if (aggregatedResults.Count >= 6)
+                        goto SearchComplete;
+
+                    List<string> pages = await SearchDatabaseWebPagesAsync(
+                        client,
+                        "gamesdb.launchbox-app.com",
+                        lbQuery,
+                        platform,
+                        12);
+
+                    int resultCountBeforeQuery = aggregatedResults.Count;
+                    var expectedTitles = new[] { primary, alternativeName }
+                        .Where(x => !string.IsNullOrWhiteSpace(x))
+                        .ToList();
 
                     foreach (string page in pages)
                     {
-                        // Search results may contain similarly named games, and a broad
-                        // tail query can return a different title in the same series.
-                        // Validate the LaunchBox record's own title before reading images;
-                        // this prevents Karate-dou / Moon Cresta / Terra Cresta cross-matches.
-                        var expectedTitles = new[] { primary, alternativeName }
-                            .Where(x => !string.IsNullOrWhiteSpace(x))
-                            .ToList();
+                        if (aggregatedResults.Count >= 6)
+                            goto SearchComplete;
 
-                        if (!titleMatchCache.TryGetValue(page, out bool titleMatches))
+                        string pageKey = GetPageKey(page);
+                        if (string.IsNullOrWhiteSpace(pageKey) || !processedPageKeys.Add(pageKey))
+                            continue;
+
+                        if (!titleMatchCache.TryGetValue(pageKey, out bool titleMatches))
                         {
-                            // Fast path: the official LaunchBox page slug matches the local
-                            // game title. If it does not, fetch the detail HTML and compare
-                            // against the page's explicit Alternate Names list (for example,
-                            // Akumajou Dracula: Yami no Juin -> Castlevania: Curse of Darkness).
+                            // 先核對正式網址標題；不同官方標題時，只接受 LaunchBox 頁面中
+                            // 明確列出的 Alternate Names 完整吻合，不使用模糊／部分比對。
                             titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
                             if (!titleMatches)
                             {
                                 string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
                                 titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
                             }
-                            titleMatchCache[page] = titleMatches;
+                            titleMatchCache[pageKey] = titleMatches;
                         }
 
                         if (!titleMatches)
-                        {
-                            // Keep exact official-title/alias matching; never use fuzzy partial
-                            // matching, which can confuse similar entries in the same series.
-                            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] skip title mismatch: expected={string.Join(" | ", expectedTitles)}, page={page}");
                             continue;
-                        }
 
-                        List<AISearchedImageResult> results =
+                        List<AISearchedImageResult> pageResults =
                             await ScrapeDatabasePageForImageAsync(
                                 client,
                                 page,
@@ -38455,25 +38470,48 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 alternativeName,
                                 company,
                                 year,
-                                // 第一階段維持優先語言／地區；第一次放寬關鍵字起就不限制語言，
-                                // 讓候選視窗可以收集不同語言／地區的圖片供使用者挑選。
+                                // 第一階段維持語言／地區優先；第一次放寬起不限制語言。
                                 relaxationLevel == 0 ? language : string.Empty,
                                 platform,
                                 imageType,
                                 tempDir);
 
-                        if (results.Count > 0)
+                        foreach (AISearchedImageResult pageResult in pageResults)
                         {
-                            TxtStatus.Text =
-                                $"✅ LaunchBox 找到 {imageTypeDescription}（{results.Count} 張候選圖片）";
-                            return results.Take(6).ToList();
+                            string imageKey = !string.IsNullOrWhiteSpace(pageResult.ImageUri)
+                                ? pageResult.ImageUri.Trim()
+                                : pageResult.ImagePath;
+
+                            if (string.IsNullOrWhiteSpace(imageKey) || !seenImageUris.Add(imageKey))
+                                continue;
+
+                            aggregatedResults.Add(pageResult);
+                            if (aggregatedResults.Count >= 6)
+                                goto SearchComplete;
                         }
                     }
+
+                    // 此查詢變體已新增候選圖片，代表其完整回傳頁面已處理；不再以同名
+                    // 的更短變體擴大搜尋，以免誤抓同系列遊戲。仍會查詢其他明確名稱。
+                    if (aggregatedResults.Count > resultCountBeforeQuery)
+                        break;
                 }
             }
 
-            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-             //   "[OnlineImageSearch][DB] LaunchBox 找不到符合條件的圖片。");
+        SearchComplete:
+            if (aggregatedResults.Count > 0)
+            {
+                List<AISearchedImageResult> finalResults = aggregatedResults
+                    .GroupBy(r => !string.IsNullOrWhiteSpace(r.ImageUri) ? r.ImageUri : r.ImagePath,
+                        StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First())
+                    .Take(6)
+                    .ToList();
+
+                TxtStatus.Text =
+                    $"✅ LaunchBox 找到 {imageTypeDescription}（{finalResults.Count} 張候選圖片，已合併符合的資料頁）";
+                return finalResults;
+            }
 
             return new List<AISearchedImageResult>();
         }
