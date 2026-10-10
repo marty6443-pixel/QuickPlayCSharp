@@ -37773,6 +37773,59 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return false;
         }
 
+        // 第一次放寬搜尋時，使用者確認的關鍵字就是唯一比對依據；
+        // 不再要求它與原始 ROM 名稱／AlternateName 完整相同。
+        // 以完整詞組比對網址標題或 LaunchBox 明確列出的 Alternate Names，
+        // 避免單純字串子字串造成無關名稱誤配。
+        private static bool IsLaunchBoxTitleMatchByKeyword(
+            string pageUrl,
+            string searchKeyword,
+            string? detailHtml = null)
+        {
+            if (!Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? uri) ||
+                string.IsNullOrWhiteSpace(searchKeyword))
+                return false;
+
+            Match match = Regex.Match(
+                uri.AbsolutePath,
+                @"/games/details/\d+-(?<slug>[^/?#]+)",
+                RegexOptions.IgnoreCase);
+            if (!match.Success)
+                return false;
+
+            string keyword = NormalizeLaunchBoxTitleForMatch(
+                RemoveBracketedSearchText(searchKeyword));
+            if (string.IsNullOrWhiteSpace(keyword))
+                return false;
+
+            bool ContainsKeywordPhrase(string candidate)
+            {
+                string normalized = NormalizeLaunchBoxTitleForMatch(candidate);
+                if (string.IsNullOrWhiteSpace(normalized))
+                    return false;
+
+                return string.Equals(normalized, keyword, StringComparison.Ordinal) ||
+                       (" " + normalized + " ").Contains(" " + keyword + " ", StringComparison.Ordinal);
+            }
+
+            string actualSlug = Uri.UnescapeDataString(match.Groups["slug"].Value);
+            if (ContainsKeywordPhrase(actualSlug))
+                return true;
+
+            if (string.IsNullOrWhiteSpace(detailHtml))
+                return false;
+
+            foreach (string alias in ExtractLaunchBoxAlternateNames(detailHtml))
+            {
+                if (ContainsKeywordPhrase(alias))
+                    return true;
+            }
+
+            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
+                $"[AIImageSearch][LaunchBox][RelaxedKeyword] Keyword did not match title/alias. Keyword={keyword}; URL={pageUrl}");
+            return false;
+        }
+
         private async Task<string> FetchLaunchBoxDetailPageHtmlAsync(HttpClient client, string pageUrl)
         {
             try
@@ -37850,7 +37903,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return queries.Take(6).ToList();
         }
 
-        // 0 = 原有搜尋；1 = 第一次放寬；2 = 第二次放寬。
+        // 0 = 原始搜尋；1 = 唯一一次放寬（現在由使用者確認一個自訂關鍵字）。
         private static List<string> BuildLaunchBoxQueryVariants(string name, int relaxationLevel)
         {
             var queries = BuildLaunchBoxQueryVariants(name);
@@ -37859,9 +37912,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             void Add(string value)
             {
                 value = value ?? string.Empty;
-                // 放寬階段的所有關鍵字同樣移除連字號，統一搜尋詞格式。
-                value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
-                value = Regex.Replace(value, @"\s+", " ").Trim();
+                value = NormalizeLaunchBoxSearchKeyword(value);
                 if (!string.IsNullOrWhiteSpace(value) &&
                     !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
                     queries.Add(value);
@@ -37870,20 +37921,33 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string keywordSource = RemoveBracketedSearchText(name);
             string plain = Regex.Replace(keywordSource, @"[^\p{L}\p{N}]+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (relaxationLevel == 1)
-            {
-                if (words.Length >= 2) Add(string.Join(' ', words.Skip(words.Length - 2)));
-                if (words.Length >= 3) Add(string.Join(' ', words.Skip(1)));
-                if (words.Length >= 4) Add(string.Join(' ', words.Skip(words.Length - 3)));
-            }
-            else
-            {
-                if (words.Length >= 2) Add(words[^1]);
-                if (words.Length >= 3) Add(string.Join(' ', words.Skip(words.Length - 2)));
-                if (words.Length >= 4) Add(words[0] + " " + words[^1]);
-                if (words.Length >= 4) Add(string.Join(' ', words.Skip(1).Take(2)));
-            }
+            // 只保留原本第一次放寬會增加的變體；第二次放寬已移除。
+            if (words.Length >= 2) Add(string.Join(' ', words.Skip(words.Length - 2)));
+            if (words.Length >= 3) Add(string.Join(' ', words.Skip(1)));
+            if (words.Length >= 4) Add(string.Join(' ', words.Skip(words.Length - 3)));
             return queries;
+        }
+
+        private static string NormalizeLaunchBoxSearchKeyword(string value)
+        {
+            value = RemoveBracketedSearchText(value ?? string.Empty);
+            value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
+            return Regex.Replace(value, @"\s+", " ").Trim();
+        }
+
+        // 預設放寬建議：移除清理後名稱的第一個單字，保留其餘辨識度較高的詞組。
+        // 使用者可以在放寬視窗中直接修改這個建議，再決定是否搜尋。
+        private static string BuildRelaxedSearchKeywordSuggestion(string gameName)
+        {
+            string cleaned = NormalizeLaunchBoxSearchKeyword(gameName);
+            string plain = Regex.Replace(cleaned, @"[^\p{L}\p{N}]+", " ").Trim();
+            string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            if (words.Length >= 3)
+                return string.Join(' ', words.Skip(1));
+            if (words.Length == 2)
+                return words[1];
+            return cleaned;
         }
 
         private async Task<List<string>> SearchDatabaseWebPagesAsync(
@@ -38394,7 +38458,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async Task<List<AISearchedImageResult>> SearchGameDatabaseImageAsync(
             HttpClient client, string gameFileName, string gameName, string alternativeName,
             string company, string year, string language, string platform, string mameName,
-            string imageType, string imageTypeDescription, string tempDir, int relaxationLevel = 0)
+            string imageType, string imageTypeDescription, string tempDir, int relaxationLevel = 0,
+            string? confirmedRelaxedKeyword = null)
         {
             // 線上圖片搜尋目前只使用 LaunchBox Games Database。
             // MobyGames、PSXDataCenter、GameTDB、GameFAQs 以及一般圖片搜尋
@@ -38406,16 +38471,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     ? gameName
                     : gameFileName;
 
-            var queryNames = new[]
-            {
-                primary,
-                alternativeName,
-                mameName
-            }
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(3)
-            .ToList();
+            bool useConfirmedRelaxedKeyword = relaxationLevel > 0 &&
+                !string.IsNullOrWhiteSpace(confirmedRelaxedKeyword);
+            string normalizedRelaxedKeyword = useConfirmedRelaxedKeyword
+                ? NormalizeLaunchBoxSearchKeyword(confirmedRelaxedKeyword!)
+                : string.Empty;
+
+            // 放寬階段只搜尋使用者在對話框確認的這一個關鍵字；
+            // 不再自動改試其他名稱／變體，以免「使用者確認的關鍵字」失去意義。
+            var queryNames = useConfirmedRelaxedKeyword
+                ? new List<string> { normalizedRelaxedKeyword }
+                : new[] { primary, alternativeName, mameName }
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Take(3)
+                    .ToList();
 
             // 同一平台可能有多筆 LaunchBox 資料頁指向同一遊戲。
             // 將每筆符合正式標題／已登錄別名的頁面圖片合併，最多回傳六張。
@@ -38448,7 +38518,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
                 // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
                 //（替代名稱／MAME 名稱）也會繼續搜尋，以便找到同一遊戲的其他資料頁。
-                foreach (string lbQuery in BuildLaunchBoxQueryVariants(name, relaxationLevel))
+                List<string> queryVariants = useConfirmedRelaxedKeyword
+                    ? new List<string> { normalizedRelaxedKeyword }
+                    : BuildLaunchBoxQueryVariants(name, relaxationLevel);
+
+                foreach (string lbQuery in queryVariants)
                 {
                     if (aggregatedResults.Count >= 6)
                         goto SearchComplete;
@@ -38461,9 +38535,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         12);
 
                     int resultCountBeforeQuery = aggregatedResults.Count;
-                    var expectedTitles = new[] { primary, alternativeName }
-                        .Where(x => !string.IsNullOrWhiteSpace(x))
-                        .ToList();
+                    var expectedTitles = useConfirmedRelaxedKeyword
+                        ? new List<string> { normalizedRelaxedKeyword }
+                        : new[] { primary, alternativeName }
+                            .Where(x => !string.IsNullOrWhiteSpace(x))
+                            .ToList();
 
                     foreach (string page in pages)
                     {
@@ -38476,13 +38552,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         if (!titleMatchCache.TryGetValue(pageKey, out bool titleMatches))
                         {
-                            // 先核對正式網址標題；不同官方標題時，只接受 LaunchBox 頁面中
-                            // 明確列出的 Alternate Names 完整吻合，不使用模糊／部分比對。
-                            titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
-                            if (!titleMatches)
+                            if (useConfirmedRelaxedKeyword)
                             {
-                                string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
-                                titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
+                                // 放寬搜尋不再比對原始遊戲名稱，只比對使用者確認的新關鍵字；
+                                // 允許該關鍵字作為完整詞組出現在正式標題或 Alternate Names 中。
+                                titleMatches = IsLaunchBoxTitleMatchByKeyword(
+                                    page, normalizedRelaxedKeyword);
+                                if (!titleMatches)
+                                {
+                                    string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
+                                    titleMatches = IsLaunchBoxTitleMatchByKeyword(
+                                        page, normalizedRelaxedKeyword, detailHtml);
+                                }
+                            }
+                            else
+                            {
+                                // 原始搜尋維持正式標題／已登錄 Alternate Names 的精確比對。
+                                titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
+                                if (!titleMatches)
+                                {
+                                    string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
+                                    titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
+                                }
                             }
                             titleMatchCache[pageKey] = titleMatches;
                         }
@@ -38546,11 +38637,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return new List<AISearchedImageResult>();
         }
 
-        private bool ShowOnlineImageSearchRetryDialog(
-            string gameName, string platform, string imageTypeDescription, string language,
-            int nextStage, string retryButtonText)
+        private bool ShowOnlineImageSearchRelaxPrompt(
+            string gameName, string platform, string imageTypeDescription, string language)
         {
-            bool retry = false;
+            bool relax = false;
             var dialog = new Window
             {
                 Title = "線上圖片搜尋結果",
@@ -38561,26 +38651,157 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false
             };
+
             var root = new StackPanel { Margin = new Thickness(18) };
             root.Children.Add(new TextBlock
             {
                 Text = $"LaunchBox 找不到符合條件的圖片。\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
                        (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n優先語言：{language}") +
-                       $"\n\n是否進行第 {nextStage + 1} 階段搜尋？\n將放寬搜尋關鍵字，但仍會核對遊戲正式標題，以避免誤用同系列遊戲的圖片。",
+                       "\n\n是否放寬搜尋關鍵字重試？",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 18)
             });
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var retryButton = new Button { Content = retryButtonText, MinWidth = 140, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
-            retryButton.Click += (_, _) => { retry = true; dialog.Close(); };
-            var closeButton = new Button { Content = "確定", MinWidth = 80, Padding = new Thickness(10, 5, 10, 5), IsCancel = true };
-            closeButton.Click += (_, _) => { retry = false; dialog.Close(); };
-            buttons.Children.Add(retryButton);
-            buttons.Children.Add(closeButton);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            var relaxButton = new Button
+            {
+                Content = "放寬關鍵字重試",
+                MinWidth = 140,
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(0, 0, 8, 0),
+                IsDefault = true
+            };
+            relaxButton.Click += (_, _) =>
+            {
+                relax = true;
+                dialog.DialogResult = true;
+            };
+
+            var cancelButton = new Button
+            {
+                Content = "確定",
+                MinWidth = 80,
+                Padding = new Thickness(10, 5, 10, 5),
+                IsCancel = true
+            };
+            cancelButton.Click += (_, _) =>
+            {
+                relax = false;
+                dialog.DialogResult = false;
+            };
+
+            buttons.Children.Add(relaxButton);
+            buttons.Children.Add(cancelButton);
             root.Children.Add(buttons);
             dialog.Content = root;
             dialog.ShowDialog();
-            return retry;
+            return relax;
+        }
+
+        private string? ShowOnlineImageSearchKeywordDialog(
+            string gameName, string platform, string imageTypeDescription, string language,
+            string suggestedKeyword)
+        {
+            string? confirmedKeyword = null;
+            var dialog = new Window
+            {
+                Title = "放寬線上圖片搜尋關鍵字",
+                Width = 560,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false
+            };
+
+            var root = new StackPanel { Margin = new Thickness(18) };
+            root.Children.Add(new TextBlock
+            {
+                Text = $"原始關鍵字找不到合格圖片，請確認即將使用的放寬關鍵字。\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
+                       (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n原優先語言：{language}") +
+                       "\n\n你可以直接使用下方建議，也可以自行修改。確認後將只使用這個新關鍵字搜尋，並以新關鍵字比對 LaunchBox 標題／Alternate Names。",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            root.Children.Add(new TextBlock
+            {
+                Text = "放寬後的搜尋關鍵字：",
+                Margin = new Thickness(0, 0, 0, 5)
+            });
+
+            var keywordBox = new TextBox
+            {
+                Text = NormalizeLaunchBoxSearchKeyword(suggestedKeyword),
+                MinWidth = 500,
+                Padding = new Thickness(7, 6, 7, 6),
+                Margin = new Thickness(0, 0, 0, 16),
+                AcceptsReturn = false,
+                TextWrapping = TextWrapping.NoWrap
+            };
+            root.Children.Add(keywordBox);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            var confirmButton = new Button
+            {
+                Content = "確定搜尋",
+                MinWidth = 100,
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(0, 0, 8, 0),
+                IsDefault = true
+            };
+            confirmButton.Click += (_, _) =>
+            {
+                string normalized = NormalizeLaunchBoxSearchKeyword(keywordBox.Text);
+                if (string.IsNullOrWhiteSpace(normalized))
+                {
+                    MessageBox.Show(
+                        dialog,
+                        "搜尋關鍵字不可空白，請輸入關鍵字或按取消。",
+                        "線上圖片搜尋",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    keywordBox.Focus();
+                    return;
+                }
+
+                confirmedKeyword = normalized;
+                dialog.DialogResult = true;
+            };
+
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                MinWidth = 80,
+                Padding = new Thickness(12, 5, 12, 5),
+                IsCancel = true
+            };
+            cancelButton.Click += (_, _) =>
+            {
+                confirmedKeyword = null;
+                dialog.DialogResult = false;
+            };
+
+            buttons.Children.Add(confirmButton);
+            buttons.Children.Add(cancelButton);
+            root.Children.Add(buttons);
+            dialog.Content = root;
+            dialog.Loaded += (_, _) =>
+            {
+                keywordBox.Focus();
+                keywordBox.SelectAll();
+            };
+
+            bool? result = dialog.ShowDialog();
+            return result == true ? confirmedKeyword : null;
         }
 
         private async Task<List<AISearchedImageResult>> SearchAndDownloadAIImageAsync(
@@ -38621,39 +38842,55 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 //    $"[OnlineImageSearch] source=LaunchBox Games Database, " +
                 //    $"name={gameName}, platform={platform}, type={imageType}");
 
-                for (int relaxationLevel = 0; relaxationLevel <= 2; relaxationLevel++)
+                // 第一階段：使用原始名稱／替代名稱與既有查詢變體。
+                List<AISearchedImageResult> results = await SearchGameDatabaseImageAsync(
+                    client, gameFileName, gameName, alternativeName, company, year,
+                    language, platform, mameName, imageType, imageTypeDescription,
+                    tempDir, relaxationLevel: 0);
+
+                if (results.Count > 0)
                 {
-                    List<AISearchedImageResult> results =
-                        await SearchGameDatabaseImageAsync(
-                            client, gameFileName, gameName, alternativeName, company, year,
-                            language, platform, mameName, imageType, imageTypeDescription,
-                            tempDir, relaxationLevel);
-
-                    if (results.Count > 0)
-                    {
-                        TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
-                        return results;
-                    }
-
-                    if (relaxationLevel < 2)
-                    {
-                        string retryButtonText = relaxationLevel == 0
-                            ? "放寬關鍵字重試"
-                            : "再放寬關鍵字重試";
-                        if (!ShowOnlineImageSearchRetryDialog(
-                                gameName, platform, imageTypeDescription, language,
-                                relaxationLevel + 1, retryButtonText))
-                            return new List<AISearchedImageResult>();
-                    }
-                    else
-                    {
-                        MessageBox.Show(
-                            $"已完成三階段搜尋，仍找不到符合條件的圖片：\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
-                            (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n優先語言：{language}") +
-                            "\n\n請確認 LaunchBox 是否有此遊戲的對應圖片。",
-                            "線上圖片搜尋", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
+                    TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
+                    return results;
                 }
+
+                // 保留原本「是否放寬關鍵字重試」訊息窗；使用者確認放寬後，
+                // 才顯示可編輯的關鍵字視窗。
+                if (!ShowOnlineImageSearchRelaxPrompt(
+                        gameName, platform, imageTypeDescription, language))
+                    return new List<AISearchedImageResult>();
+
+                // 只有一次放寬：先把預計使用的關鍵字交給使用者確認／編輯。
+                string sourceNameForKeyword = !string.IsNullOrWhiteSpace(gameName)
+                    ? gameName
+                    : gameFileName;
+                string suggestedKeyword = BuildRelaxedSearchKeywordSuggestion(sourceNameForKeyword);
+                string? confirmedKeyword = ShowOnlineImageSearchKeywordDialog(
+                    gameName, platform, imageTypeDescription, language, suggestedKeyword);
+
+                if (string.IsNullOrWhiteSpace(confirmedKeyword))
+                    return new List<AISearchedImageResult>();
+
+                TxtStatus.Text = $"🌐 LaunchBox 正在以放寬關鍵字【{confirmedKeyword}】搜尋【{imageTypeDescription}】...";
+
+                // 這是唯一一次放寬搜尋；不再使用原始遊戲名稱做身分比對，
+                // 也不會再彈出其他放寬視窗。放寬階段不限制語言／地區。
+                results = await SearchGameDatabaseImageAsync(
+                    client, gameFileName, gameName, alternativeName, company, year,
+                    language, platform, mameName, imageType, imageTypeDescription,
+                    tempDir, relaxationLevel: 1, confirmedRelaxedKeyword: confirmedKeyword);
+
+                if (results.Count > 0)
+                {
+                    TxtStatus.Text = $"✅ 使用關鍵字【{confirmedKeyword}】找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
+                    return results;
+                }
+
+                MessageBox.Show(
+                    $"使用放寬關鍵字仍找不到符合條件的圖片：\n\n關鍵字：{confirmedKeyword}\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}\n\n你可以再次執行搜尋並修改關鍵字。",
+                    "線上圖片搜尋",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 return new List<AISearchedImageResult>();
             }
             catch (Exception ex)
