@@ -13501,7 +13501,19 @@ namespace QuickPlayCSharp.UI
             // 在 Window PreviewKeyDown 這裡也直接處理一次。
             // TextBox / ComboBox / 編輯模式一律放行，避免干擾正常輸入。
             // =========================================================
+            // ComboBox 取得焦點期間，完全停用遊戲字首搜尋；
+            // 歷史清單是獨立控制項，也一併排除，避免打字被主視窗攔截。
+            // 焦點離開搜尋框／歷史清單後，原有的傳統與卡片模式字首搜尋即恢復。
+            bool searchKeywordHasFocus =
+                (CmbSearchKey?.IsKeyboardFocusWithin == true) ||
+                (LstSearchHistory?.IsKeyboardFocusWithin == true) ||
+                FindVisualParent<System.Windows.Controls.ComboBox>(
+                    e.OriginalSource as DependencyObject) == CmbSearchKey ||
+                FindVisualParent<System.Windows.Controls.ListBox>(
+                    e.OriginalSource as DependencyObject) == LstSearchHistory;
+
             if (!_isEditingMode &&
+                !searchKeywordHasFocus &&
                 e.OriginalSource is not System.Windows.Controls.TextBox &&
                 e.OriginalSource is not System.Windows.Controls.ComboBox &&
                 actualKey != System.Windows.Input.Key.Enter)
