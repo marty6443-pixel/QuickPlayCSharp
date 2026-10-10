@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -37591,13 +37591,113 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string NormalizeLaunchBoxTitleForMatch(string value)
         {
             string decoded = WebUtility.HtmlDecode(value ?? string.Empty).Trim();
-            decoded = Regex.Replace(decoded, @"^\d+[-_]", string.Empty); // remove LaunchBox numeric ID prefix
+            // The LaunchBox record ID is already removed by IsLaunchBoxTitleMatch's
+            // /games/details/<id>-<slug> regex. Do NOT strip leading digits here:
+            // games whose real title begins with digits (e.g. "007: Agent Under Fire")
+            // would incorrectly become "Agent Under Fire" and fail strict title matching.
             decoded = decoded.Replace("’", "'").Replace('–', '-').Replace('—', '-');
             decoded = Regex.Replace(decoded, @"[^\p{L}\p{N}]+", " ");
             return Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
         }
 
-        private static bool IsLaunchBoxTitleMatch(string pageUrl, IEnumerable<string> expectedNames)
+        private static List<string> ExtractLaunchBoxAlternateNames(string html)
+        {
+            var alternateNames = new List<string>();
+            if (string.IsNullOrWhiteSpace(html)) return alternateNames;
+
+            // LaunchBox's current detail template renders each Alternate Name as ordinary
+            // text inside a list item; the linked element beside it is usually only the
+            // region flag image. Therefore, extracting <a> text alone misses the actual
+            // alias (e.g. "Akumajou Dracula: Yami no Juin Japan").
+            // First isolate the Alternate Names section, allowing markup inside the next
+            // section heading instead of requiring its visible heading text to be bare.
+            Match sectionMatch = Regex.Match(
+                html,
+                @"Alternate\s+Names\b(?<section>.*?)(?=<h[1-6]\b[^>]*>.*?\b(?:Wikipedia|Video|Media)\b.*?</h[1-6]\s*>|$)",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+            string section = sectionMatch.Success ? sectionMatch.Groups["section"].Value : string.Empty;
+            if (string.IsNullOrWhiteSpace(section))
+            {
+                // Fallback for templates where section labels are not h1-h6 headings.
+                Match fallback = Regex.Match(
+                    html,
+                    @"Alternate\s+Names\b(?<section>.*?)(?:\bWikipedia\b|\bVideo\b|\bMedia\b|$)",
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                if (fallback.Success) section = fallback.Groups["section"].Value;
+            }
+            if (string.IsNullOrWhiteSpace(section)) return alternateNames;
+
+            void AddAlias(string rawName)
+            {
+                string name = Regex.Replace(rawName ?? string.Empty, @"<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                // Flag icons can have alt text such as "Flag of Japan region"; do not let
+                // image accessibility labels become part of the alias.
+                name = Regex.Replace(name, @"<img\b[^>]*>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                name = Regex.Replace(name, @"<[^>]+>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                name = Regex.Replace(WebUtility.HtmlDecode(name), @"\s+", " ").Trim();
+                if (string.IsNullOrWhiteSpace(name)) return;
+
+                // Current pages may put the region label in plain text after the name.
+                name = Regex.Replace(
+                    name,
+                    @"\s+(?:Japan|China|Taiwan|Korea|South Korea|North Korea|North America|United States|USA|Europe|World|Brazil|Germany|France|Spain|Italy|Australia|United Kingdom|UK|Russia|Canada)\s*$",
+                    string.Empty,
+                    RegexOptions.IgnoreCase).Trim();
+
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    !alternateNames.Any(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)))
+                    alternateNames.Add(name);
+            }
+
+            // Primary path: preserve each visible alias from its own list item. This also
+            // works when the alias text itself is not inside an <a> element.
+            foreach (Match item in Regex.Matches(
+                section,
+                @"<li\b[^>]*>(?<content>.*?)</li\s*>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline))
+            {
+                AddAlias(item.Groups["content"].Value);
+            }
+
+            // Fallback templates may use non-list markup. Retain anchor-text support, but
+            // only use it when list extraction produced no usable alias.
+            if (alternateNames.Count == 0)
+            {
+                foreach (Match anchor in Regex.Matches(
+                    section,
+                    @"<a\b[^>]*>(?<text>.*?)</a\s*>",
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline))
+                {
+                    AddAlias(anchor.Groups["text"].Value);
+                }
+            }
+
+            // If the template exposes plain text but no <li> or useful anchor text, strip
+            // the section markup line-by-line as a last resort. Only keep lines that look
+            // like names, excluding navigation/section labels.
+            if (alternateNames.Count == 0)
+            {
+                string visible = Regex.Replace(section, @"<img\b[^>]*>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                visible = Regex.Replace(visible, @"</(?:li|p|div|tr|dd)>\s*", "\n", RegexOptions.IgnoreCase);
+                visible = Regex.Replace(visible, @"<[^>]+>", " ", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                visible = WebUtility.HtmlDecode(visible);
+                foreach (string line in Regex.Split(visible, @"[\r\n]+"))
+                {
+                    string candidate = Regex.Replace(line, @"\s+", " ").Trim(' ', '\t', '-', '•', '·');
+                    if (string.IsNullOrWhiteSpace(candidate)) continue;
+                    if (Regex.IsMatch(candidate, @"^(?:Alternate Names|Wikipedia|Video|Media|Overview|Edit|Manage images)$", RegexOptions.IgnoreCase)) continue;
+                    AddAlias(candidate);
+                }
+            }
+
+            return alternateNames;
+        }
+
+        private static bool IsLaunchBoxTitleMatch(
+            string pageUrl,
+            IEnumerable<string> expectedNames,
+            string? detailHtml = null)
         {
             if (!Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? uri)) return false;
             Match match = Regex.Match(uri.AbsolutePath, @"/games/details/\d+-(?<slug>[^/?#]+)", RegexOptions.IgnoreCase);
@@ -37606,15 +37706,60 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string actualTitle = NormalizeLaunchBoxTitleForMatch(Uri.UnescapeDataString(match.Groups["slug"].Value));
             if (string.IsNullOrWhiteSpace(actualTitle)) return false;
 
-            foreach (string expected in expectedNames ?? Enumerable.Empty<string>())
+            var expected = (expectedNames ?? Enumerable.Empty<string>())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(NormalizeLaunchBoxTitleForMatch)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            // First preserve the original strict match against the official page slug.
+            if (expected.Any(x => string.Equals(actualTitle, x, StringComparison.Ordinal)))
+                return true;
+
+            // Localized releases often use a completely different official title. Accept
+            // only exact matches against the explicitly listed LaunchBox Alternate Names;
+            // do not use fuzzy/partial matching that could cross-match related games.
+            if (string.IsNullOrWhiteSpace(detailHtml) || expected.Count == 0)
+                return false;
+
+            List<string> extractedAlternateNames = ExtractLaunchBoxAlternateNames(detailHtml);
+            foreach (string alternateName in extractedAlternateNames)
             {
-                string normalizedExpected = NormalizeLaunchBoxTitleForMatch(expected);
-                if (!string.IsNullOrWhiteSpace(normalizedExpected) &&
-                    string.Equals(actualTitle, normalizedExpected, StringComparison.Ordinal))
+                string normalizedAlternate = NormalizeLaunchBoxTitleForMatch(alternateName);
+                if (!string.IsNullOrWhiteSpace(normalizedAlternate) &&
+                    expected.Any(x => string.Equals(normalizedAlternate, x, StringComparison.Ordinal)))
                     return true;
             }
 
+            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
+                $"[AIImageSearch][LaunchBox][TitleAlias] No alias match. Expected={string.Join(" | ", expected)}; ExtractedAliases={string.Join(" | ", extractedAlternateNames)}; URL={pageUrl}");
+
             return false;
+        }
+
+        private async Task<string> FetchLaunchBoxDetailPageHtmlAsync(HttpClient client, string pageUrl)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, pageUrl);
+                request.Headers.TryAddWithoutValidation(
+                    "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                request.Headers.TryAddWithoutValidation(
+                    "Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+                request.Headers.TryAddWithoutValidation(
+                    "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+
+                using HttpResponseMessage response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode) return string.Empty;
+                return await response.Content.ReadAsStringAsync();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
+                    $"[AIImageSearch][LaunchBox][TitleAlias] Failed to fetch {pageUrl}: {ex.Message}");
+                return string.Empty;
+            }
         }
 
         private static List<string> BuildLaunchBoxQueryVariants(string name)
@@ -37625,7 +37770,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             void Add(string value)
             {
-                value = value.Trim();
+                // 搜尋關鍵字不保留中間的連字號，避免 LaunchBox 搜尋因標點差異漏掉遊戲。
+                // 將連字號及其兩側空白正規化為單一空格，並合併多餘空白；正式標題核對不受影響。
+                value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
+                value = Regex.Replace(value, @"\s+", " ").Trim();
                 if (!string.IsNullOrWhiteSpace(value) &&
                     !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
                     queries.Add(value);
@@ -37659,7 +37807,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             void Add(string value)
             {
-                value = (value ?? string.Empty).Trim();
+                value = value ?? string.Empty;
+                // 放寬階段的所有關鍵字同樣移除連字號，統一搜尋詞格式。
+                value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
+                value = Regex.Replace(value, @"\s+", " ").Trim();
                 if (!string.IsNullOrWhiteSpace(value) &&
                     !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
                     queries.Add(value);
@@ -37917,7 +38068,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return urls;
         }
 
-        private async Task<AISearchedImageResult?> ScrapeDatabasePageForImageAsync(
+        private async Task<List<AISearchedImageResult>> ScrapeDatabasePageForImageAsync(
             HttpClient client, string pageUrl, string sourceName, string gameFileName,
             string gameName, string alternativeName, string company, string year, string language,
             string platform, string imageType, string tempDir)
@@ -37931,17 +38082,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 request.Headers.Referrer = new Uri(pageUrl);
 
                 using HttpResponseMessage response = await client.SendAsync(request);
-                if (!response.IsSuccessStatusCode) return null;
+                if (!response.IsSuccessStatusCode) return new List<AISearchedImageResult>();
 
                 string html = await response.Content.ReadAsStringAsync();
                 //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] page={pageUrl}, http={(int)response.StatusCode}, htmlLength={html.Length}");
-                if (string.IsNullOrWhiteSpace(html)) return null;
+                if (string.IsNullOrWhiteSpace(html)) return new List<AISearchedImageResult>();
 
                 if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase) &&
                     !IsLaunchBoxPlatformMatch(html, platform))
                 {
                     //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform mismatch, requested={platform}, page={pageUrl}");
-                    return null;
+                    return new List<AISearchedImageResult>();
                 }
 
                 // LaunchBox detail pages do not reliably contain the full image list in
@@ -38105,8 +38256,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox][Candidate] regionScore={c.LanguageScore}, size={c.Width}x{c.Height}, label={c.Label}, url={c.Url}");
                         }
 
+                        var downloadedResults = new List<AISearchedImageResult>();
+                        var seenImageUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         foreach (var candidate in preferred)
                         {
+                            if (!seenImageUrls.Add(candidate.Url))
+                                continue;
+
                             AISearchedImageResult? result = await TryDownloadAIImageCandidateAsync(
                                 client, candidate.Url, pageUrl,
                                 string.IsNullOrWhiteSpace(candidate.Label) ? $"LaunchBox - {imageType}" : candidate.Label,
@@ -38114,10 +38270,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             if (result != null)
                             {
-                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] selected type={imageType}, label={candidate.Label}, size={candidate.Width}x{candidate.Height}, languageScore={candidate.LanguageScore}, image={candidate.Url}");
-                                return result;
+                                downloadedResults.Add(result);
+                                if (downloadedResults.Count >= 6)
+                                    break;
                             }
                         }
+
+                        if (downloadedResults.Count > 0)
+                            return downloadedResults;
                     }
                 }
                 // Do not fall through to the generic URL scanner for LaunchBox. Its HTML
@@ -38125,7 +38285,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // exactly what caused the previous implementation to save a low-resolution
                 // image even though the page had a higher-resolution image link.
                 if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase))
-                    return null;
+                    return new List<AISearchedImageResult>();
 
                 // Generic database-page fallback. This is deliberately conservative:
                 // only explicit image URLs are considered, and the existing source-specific
@@ -38160,8 +38320,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (result != null)
                     {
-                        //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] type={imageType}, image={imageUrl}");
-                        return result;
+                        return new List<AISearchedImageResult> { result };
                     }
                 }
             }
@@ -38170,10 +38329,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] {pageUrl}: {ex.Message}");
             }
 
-            return null;
+            return new List<AISearchedImageResult>();
         }
 
-        private async Task<AISearchedImageResult?> SearchGameDatabaseImageAsync(
+        private async Task<List<AISearchedImageResult>> SearchGameDatabaseImageAsync(
             HttpClient client, string gameFileName, string gameName, string alternativeName,
             string company, string year, string language, string platform, string mameName,
             string imageType, string imageTypeDescription, string tempDir, int relaxationLevel = 0)
@@ -38198,6 +38357,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(3)
             .ToList();
+
+            // Search query variants can return the same LaunchBox page repeatedly. Cache
+            // title validation for the duration of this search, including alias lookups.
+            var titleMatchCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
             foreach (string name in queryNames)
             {
@@ -38227,14 +38390,33 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         // Validate the LaunchBox record's own title before reading images;
                         // this prevents Karate-dou / Moon Cresta / Terra Cresta cross-matches.
                         var expectedTitles = new[] { primary, alternativeName }
-                            .Where(x => !string.IsNullOrWhiteSpace(x));
-                        if (!IsLaunchBoxTitleMatch(page, expectedTitles))
+                            .Where(x => !string.IsNullOrWhiteSpace(x))
+                            .ToList();
+
+                        if (!titleMatchCache.TryGetValue(page, out bool titleMatches))
                         {
+                            // Fast path: the official LaunchBox page slug matches the local
+                            // game title. If it does not, fetch the detail HTML and compare
+                            // against the page's explicit Alternate Names list (for example,
+                            // Akumajou Dracula: Yami no Juin -> Castlevania: Curse of Darkness).
+                            titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
+                            if (!titleMatches)
+                            {
+                                string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
+                                titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
+                            }
+                            titleMatchCache[page] = titleMatches;
+                        }
+
+                        if (!titleMatches)
+                        {
+                            // Keep exact official-title/alias matching; never use fuzzy partial
+                            // matching, which can confuse similar entries in the same series.
                             //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] skip title mismatch: expected={string.Join(" | ", expectedTitles)}, page={page}");
                             continue;
                         }
 
-                        AISearchedImageResult? result =
+                        List<AISearchedImageResult> results =
                             await ScrapeDatabasePageForImageAsync(
                                 client,
                                 page,
@@ -38244,16 +38426,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 alternativeName,
                                 company,
                                 year,
-                                language,
+                                // 第一階段維持優先語言／地區；第一次放寬關鍵字起就不限制語言，
+                                // 讓候選視窗可以收集不同語言／地區的圖片供使用者挑選。
+                                relaxationLevel == 0 ? language : string.Empty,
                                 platform,
                                 imageType,
                                 tempDir);
 
-                        if (result != null)
+                        if (results.Count > 0)
                         {
                             TxtStatus.Text =
-                                $"✅ LaunchBox 找到 {imageTypeDescription}";
-                            return result;
+                                $"✅ LaunchBox 找到 {imageTypeDescription}（{results.Count} 張候選圖片）";
+                            return results.Take(6).ToList();
                         }
                     }
                 }
@@ -38262,7 +38446,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
              //   "[OnlineImageSearch][DB] LaunchBox 找不到符合條件的圖片。");
 
-            return null;
+            return new List<AISearchedImageResult>();
         }
 
         private bool ShowOnlineImageSearchRetryDialog(
@@ -38302,12 +38486,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return retry;
         }
 
-        private async Task<AISearchedImageResult?> SearchAndDownloadAIImageAsync(
+        private async Task<List<AISearchedImageResult>> SearchAndDownloadAIImageAsync(
             GameRom rom,
             string imageType)
         {
             if (rom == null || string.IsNullOrWhiteSpace(imageType))
-                return null;
+                return new List<AISearchedImageResult>();
 
             string gameFileName = GetAIFileBaseName(rom);
             string alternativeName = rom.AlternativeName?.Trim() ?? string.Empty;
@@ -38342,16 +38526,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 for (int relaxationLevel = 0; relaxationLevel <= 2; relaxationLevel++)
                 {
-                    AISearchedImageResult? result =
+                    List<AISearchedImageResult> results =
                         await SearchGameDatabaseImageAsync(
                             client, gameFileName, gameName, alternativeName, company, year,
                             language, platform, mameName, imageType, imageTypeDescription,
                             tempDir, relaxationLevel);
 
-                    if (result != null)
+                    if (results.Count > 0)
                     {
-                        TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片。";
-                        return result;
+                        TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
+                        return results;
                     }
 
                     if (relaxationLevel < 2)
@@ -38362,7 +38546,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         if (!ShowOnlineImageSearchRetryDialog(
                                 gameName, platform, imageTypeDescription, language,
                                 relaxationLevel + 1, retryButtonText))
-                            return null;
+                            return new List<AISearchedImageResult>();
                     }
                     else
                     {
@@ -38373,7 +38557,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             "線上圖片搜尋", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                 }
-                return null;
+                return new List<AISearchedImageResult>();
             }
             catch (Exception ex)
             {
@@ -38386,7 +38570,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
-                return null;
+                return new List<AISearchedImageResult>();
             }
         }
 
@@ -38409,38 +38593,105 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            AISearchedImageResult? result =
+            List<AISearchedImageResult> results =
                 await SearchAndDownloadAIImageAsync(rom, imageType);
 
-            if (result == null || string.IsNullOrWhiteSpace(result.ImagePath) || !File.Exists(result.ImagePath))
+            results = results
+                .Where(result => result != null &&
+                    !string.IsNullOrWhiteSpace(result.ImagePath) &&
+                    File.Exists(result.ImagePath))
+                .GroupBy(result => result.ImageUri, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .Take(6)
+                .ToList();
+
+            if (results.Count == 0)
                 return;
 
-            // 先跳既有圖片瀏覽程式，再詢問是否採用。
-            LaunchConfiguredImagePreview(
-                result.ImagePath,
-                rom.RomName,
-                imageType);
-
-            await Task.Delay(350);
-
-            string sourceInfo = string.Empty;
-            if (!string.IsNullOrWhiteSpace(result.SourceUri))
+            // 搜尋成功後顯示最多六張不同候選圖，不自動開啟預覽。
+            var candidates = results.Select(result => new OnlinePictureCandidate
             {
-                sourceInfo =
-                    $"\n\n來源：{result.SourceUri}";
-            }
+                ImagePath = result.ImagePath,
+                SourceUri = result.SourceUri,
+                ImageUri = result.ImageUri,
+                Title = result.Title,
+                Domain = result.Domain
+            }).ToList();
 
-            MessageBoxResult useResult = MessageBox.Show(
-                $"線上搜尋已找到【{rom.RomName}】的【{imageType}】圖片。\n\n" +
-                $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
-                $"暫存位置：{result.ImagePath}" +
-                sourceInfo +
-                "\n\n是否使用這張圖片？\n\n" +
-                "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
-                "否：保留線上搜尋找到的圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。",
-                "線上圖片搜尋結果",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
+            // 若使用者在最後的置換確認視窗按「取消」，就重新顯示同一批候選圖，
+            // 讓使用者可以選另一張，而不是退出整個線上圖片搜尋流程。
+            OnlinePictureCandidate selectedCandidate;
+            AISearchedImageResult result;
+            MessageBoxResult useResult;
+
+            while (true)
+            {
+                var candidateWindow = new OnLinePictureSearch(
+                    rom.RomName ?? string.Empty,
+                    rom.Platform ?? string.Empty,
+                    GetAISearchImageTypeDescription(imageType),
+                    rom.Language ?? string.Empty,
+                    candidates,
+                    candidate => LaunchConfiguredImagePreview(
+                        candidate.ImagePath,
+                        rom.RomName ?? string.Empty,
+                        imageType));
+                candidateWindow.Owner = this;
+
+                if (candidateWindow.ShowDialog() != true)
+                {
+                    // 使用者在候選視窗按取消或關閉視窗，不置換圖庫。
+                    return;
+                }
+
+                OnlinePictureCandidate? selected = candidateWindow.SelectedCandidate;
+                if (selected == null)
+                {
+                    return;
+                }
+
+                selectedCandidate = selected;
+                result = results.FirstOrDefault(item =>
+                    string.Equals(item.ImagePath, selectedCandidate.ImagePath, StringComparison.OrdinalIgnoreCase))
+                    ?? new AISearchedImageResult
+                    {
+                        ImagePath = selectedCandidate.ImagePath,
+                        SourceUri = selectedCandidate.SourceUri,
+                        ImageUri = selectedCandidate.ImageUri,
+                        Title = selectedCandidate.Title,
+                        Domain = selectedCandidate.Domain
+                    };
+
+                string sourceInfo = string.Empty;
+                if (!string.IsNullOrWhiteSpace(result.SourceUri))
+                {
+                    sourceInfo =
+                        $"\n\n來源：{result.SourceUri}";
+                }
+
+                useResult = MessageBox.Show(
+                    this,
+                    $"線上搜尋已找到【{rom.RomName ?? string.Empty}】的【{imageType}】圖片。\n\n" +
+                    $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
+                    $"暫存位置：{result.ImagePath}" +
+                    sourceInfo +
+                    "\n\n是否使用這張圖片？\n\n" +
+                    "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
+                    "否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。\n" +
+                    "取消：返回候選圖片視窗，重新選擇。",
+                    "線上圖片搜尋結果",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+
+                if (useResult == MessageBoxResult.Cancel)
+                {
+                    // WPF Window 關閉後不能再 ShowDialog 同一個實例；重新建立視窗，
+                    // 但重用同一批 candidates，因此候選圖片、數量與暫存檔都保持不變。
+                    continue;
+                }
+
+                break;
+            }
 
             string gameBaseName = GetAIFileBaseName(rom);
             string safeImageType = SanitizeScreenshotFileName(imageType);
