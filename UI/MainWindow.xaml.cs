@@ -8714,15 +8714,13 @@ namespace QuickPlayCSharp.UI
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
-            // 🔒 掃描期間直接停用左側平台樹狀圖。
-            // 不再讓使用者實際點選其他平台，因此不會發生
-            // SelectedItemChanged → 切換平台 → 還原平台的來回流程。
+            // 🔒 一般平台 ROM Scan 期間停用整個主視窗，避免使用者操作其他控制項。
             // 原本的 _isScanningRoms / 警告防護仍保留，作為程式內部的第二層保護。
-            PlatformTreeView.IsEnabled = false;
+            this.IsEnabled = false;
 
-            // 📢 掃描期間在下方狀態列持續告知使用者：左側平台樹狀圖暫時鎖定。
+            // 📢 掃描期間在下方狀態列告知使用者目前正在掃描。
             TxtStatus.Text =
-                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成後，再切換平台。";
+                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。";
 
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
@@ -9617,8 +9615,8 @@ namespace QuickPlayCSharp.UI
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
 
-                // 🔓 掃描結束後重新啟用左側平台樹狀圖。
-                PlatformTreeView.IsEnabled = true;
+                // 🔓 掃描成功、失敗或發生例外後，恢復整個主視窗。
+                this.IsEnabled = true;
             }
         }
         private void EnsureSortWeights()
