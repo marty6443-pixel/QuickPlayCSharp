@@ -37612,6 +37612,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
         }
 
+        // 產生正式標題比對的精確候選：先比對完整名稱，再比對忽略 ()、{}、[] 內容的名稱。
+        // 這可讓 ROM 名稱尾端的 (Japan) 不會造成誤判，同時仍要求整個正規化名稱完全相符；
+        // 不使用模糊／部分比對，避免把同系列其他遊戲混進來。
+        private static IEnumerable<string> GetLaunchBoxTitleMatchVariants(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                yield break;
+
+            string normalizedFull = NormalizeLaunchBoxTitleForMatch(value);
+            if (!string.IsNullOrWhiteSpace(normalizedFull))
+                yield return normalizedFull;
+
+            string withoutBracketedText = RemoveBracketedSearchText(value);
+            string normalizedWithoutBrackets = NormalizeLaunchBoxTitleForMatch(withoutBracketedText);
+            if (!string.IsNullOrWhiteSpace(normalizedWithoutBrackets) &&
+                !string.Equals(normalizedWithoutBrackets, normalizedFull, StringComparison.Ordinal))
+                yield return normalizedWithoutBrackets;
+        }
+
         private static List<string> ExtractLaunchBoxAlternateNames(string html)
         {
             var alternateNames = new List<string>();
@@ -37715,18 +37734,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             Match match = Regex.Match(uri.AbsolutePath, @"/games/details/\d+-(?<slug>[^/?#]+)", RegexOptions.IgnoreCase);
             if (!match.Success) return false;
 
-            string actualTitle = NormalizeLaunchBoxTitleForMatch(Uri.UnescapeDataString(match.Groups["slug"].Value));
-            if (string.IsNullOrWhiteSpace(actualTitle)) return false;
+            string actualSlug = Uri.UnescapeDataString(match.Groups["slug"].Value);
+            List<string> actualTitles = GetLaunchBoxTitleMatchVariants(actualSlug)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (actualTitles.Count == 0) return false;
 
             var expected = (expectedNames ?? Enumerable.Empty<string>())
                 .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Select(NormalizeLaunchBoxTitleForMatch)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .SelectMany(GetLaunchBoxTitleMatchVariants)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
 
-            // First preserve the original strict match against the official page slug.
-            if (expected.Any(x => string.Equals(actualTitle, x, StringComparison.Ordinal)))
+            // First match the full official slug/title exactly; as a second exact variant,
+            // ignore bracketed suffixes such as (Japan), [Rev 1] or {English} on either side.
+            if (expected.Any(x => actualTitles.Contains(x, StringComparer.Ordinal)))
                 return true;
 
             // Localized releases often use a completely different official title. Accept
@@ -37738,9 +37760,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             List<string> extractedAlternateNames = ExtractLaunchBoxAlternateNames(detailHtml);
             foreach (string alternateName in extractedAlternateNames)
             {
-                string normalizedAlternate = NormalizeLaunchBoxTitleForMatch(alternateName);
-                if (!string.IsNullOrWhiteSpace(normalizedAlternate) &&
-                    expected.Any(x => string.Equals(normalizedAlternate, x, StringComparison.Ordinal)))
+                List<string> normalizedAlternateVariants = GetLaunchBoxTitleMatchVariants(alternateName)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                if (normalizedAlternateVariants.Any(x => expected.Contains(x, StringComparer.Ordinal)))
                     return true;
             }
 
@@ -37774,8 +37797,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        // 線上圖片搜尋關鍵字忽略括號及括號內的內容：()、{}、[]。
-        // 重複套用以支援簡單巢狀括號；只影響搜尋詞，不影響正式標題／別名驗證。
+        // 線上圖片搜尋關鍵字與標題比對的第二候選忽略括號及括號內的內容：()、{}、[]。
+        // 重複套用以支援簡單巢狀括號；正式標題仍優先做完整名稱精確比對。
         private static string RemoveBracketedSearchText(string value)
         {
             string result = value ?? string.Empty;
@@ -37877,6 +37900,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string searchUrl;
                 if (domain.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
                 {
+                    // 防線：在真正送往 LaunchBox 的最後一刻，再移除遊戲名稱中
+                    // ()、{}、[] 及其內部文字。即使上游新增其他查詢變體，也不會
+                    // 把版本／地區等括號內容送進搜尋引擎。
+                    query = RemoveBracketedSearchText(query);
+                    if (string.IsNullOrWhiteSpace(query))
+                        return urls;
+
                     // IMPORTANT: the current LaunchBox Games Database uses `id=` for
                     // its website search.  The older `title=` + `platform=` URL returns
                     // an empty result page on the current site.
