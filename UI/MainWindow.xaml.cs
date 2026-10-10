@@ -37762,10 +37762,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        // 線上圖片搜尋關鍵字忽略括號及括號內的內容：()、{}、[]。
+        // 重複套用以支援簡單巢狀括號；只影響搜尋詞，不影響正式標題／別名驗證。
+        private static string RemoveBracketedSearchText(string value)
+        {
+            string result = value ?? string.Empty;
+            string previous;
+            do
+            {
+                previous = result;
+                result = Regex.Replace(result, @"\([^()]*\)|\{[^{}]*\}|\[[^\[\]]*\]", " ");
+            }
+            while (!string.Equals(previous, result, StringComparison.Ordinal));
+
+            return Regex.Replace(result, @"\s+", " ").Trim();
+        }
+
         private static List<string> BuildLaunchBoxQueryVariants(string name)
         {
             var queries = new List<string>();
-            string primary = (name ?? string.Empty).Trim();
+            string primary = RemoveBracketedSearchText(name).Trim();
             if (string.IsNullOrWhiteSpace(primary)) return queries;
 
             void Add(string value)
@@ -37816,7 +37832,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     queries.Add(value);
             }
 
-            string plain = Regex.Replace(name ?? string.Empty, @"[^\p{L}\p{N}]+", " ").Trim();
+            string keywordSource = RemoveBracketedSearchText(name);
+            string plain = Regex.Replace(keywordSource, @"[^\p{L}\p{N}]+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (relaxationLevel == 1)
             {
