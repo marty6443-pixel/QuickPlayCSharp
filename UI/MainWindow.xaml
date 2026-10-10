@@ -284,7 +284,7 @@
                                             <Setter Property="Foreground" Value="#D32F2F"/>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
-                                            <Setter Property="Foreground" Value="#D0D0D0"/>
+                                            <Setter Property="Foreground" Value="#E0E0E0"/>
                                         </DataTrigger>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter Property="Background" Value="#F5F5F5"/>
@@ -843,6 +843,10 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter Property="BorderBrush" Value="#64748B"/>
                                 </Trigger>
+                                <!-- 遊戲檔不存在：未選取卡片改為白底；選取卡片仍保留藍底。 -->
+                                <DataTrigger Binding="{Binding IsFileMissing}" Value="True">
+                                    <Setter Property="Background" Value="#FFFFFF"/>
+                                </DataTrigger>
                                 <Trigger Property="IsSelected" Value="True">
                                     <Setter Property="Background" Value="#0078D7"/>
                                     <Setter Property="BorderBrush" Value="Black"/>
@@ -976,10 +980,15 @@
                                                             Value="#2563EB"/>
                                                     </DataTrigger>
 
-                                                    <!-- 檔案不存在時，未選取卡片的遊戲名稱為紅色 -->
+                                                    <!-- 不可執行時：卡片遊戲文字為紅色 -->
+                                                    <DataTrigger Binding="{Binding IsExecutable}"
+                                                         Value="False">
+                                                        <Setter Property="Foreground" Value="#D32F2F"/>
+                                                    </DataTrigger>
+                                                    <!-- 遊戲檔不存在時：灰色優先於不可執行狀態 -->
                                                     <DataTrigger Binding="{Binding IsFileMissing}"
                                                          Value="True">
-                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                        <Setter Property="Foreground" Value="#E0E0E0"/>
                                                     </DataTrigger>
                                                     <!-- 選取卡片時使用白字；Child 則以黃色凸顯 -->
                                                     <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}"
@@ -1002,35 +1011,40 @@
                                     <TextBlock Text="{Binding AlternativeName}" FontSize="10" Margin="0,1,0,0"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#334155"/><Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#DC2626"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
                                             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding DisplayPlatform}" FontSize="11" Margin="0,5,0,0"
                                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#475569"/><Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#DC2626"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
                                             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding Company}" FontSize="10" Margin="0,1,0,0"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#475569"/><Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#DC2626"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
                                             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding PublishYear}" FontSize="10" Margin="0,1,0,0"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding PublishYear}">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#64748B"/><Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#DC2626"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
                                             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding Language}" FontSize="10" Margin="0,1,0,0"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#64748B"/><Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#DC2626"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
                                             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}, Path=IsSelected}" Value="True"><Setter Property="Foreground" Value="White"/></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
