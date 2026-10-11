@@ -37608,8 +37608,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // games whose real title begins with digits (e.g. "007: Agent Under Fire")
             // would incorrectly become "Agent Under Fire" and fail strict title matching.
             decoded = decoded.Replace("’", "'").Replace('–', '-').Replace('—', '-');
+
+            // Sorting articles can appear after a comma in ROM names (", The") but at the
+            // start of LaunchBox titles/slugs ("The Nightmare..."). They may also appear
+            // between hyphens in slugs when the title contains a subtitle. Treat these forms
+            // consistently during strict matching.
+            decoded = Regex.Replace(
+                decoded,
+                @"\s*,\s*(?:the|a|an)\b",
+                " ",
+                RegexOptions.IgnoreCase);
+            decoded = Regex.Replace(
+                decoded,
+                @"\s*-\s*(?:the|a|an)(?=\s*-)",
+                " ",
+                RegexOptions.IgnoreCase);
+
             decoded = Regex.Replace(decoded, @"[^\p{L}\p{N}]+", " ");
-            return Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
+            decoded = Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
+            decoded = Regex.Replace(decoded, @"^(?:the|a|an)\s+", string.Empty, RegexOptions.IgnoreCase);
+            return decoded;
         }
 
         // 產生正式標題比對的精確候選：先比對完整名稱，再比對忽略 ()、{}、[] 內容的名稱。
@@ -37869,7 +37887,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static List<string> BuildLaunchBoxQueryVariants(string name)
         {
             var queries = new List<string>();
-            string primary = RemoveBracketedSearchText(name).Trim();
+            // 首次搜尋與放寬搜尋共用同一套冠詞清理：例如
+            // "Nightmare of Druaga, The - Fushigi no Dungeon" 送出前會變成
+            // "Nightmare of Druaga Fushigi no Dungeon"，不把排序用的 The 送進查詢。
+            string primary = NormalizeLaunchBoxSearchKeyword(name);
             if (string.IsNullOrWhiteSpace(primary)) return queries;
 
             void Add(string value)
@@ -37918,7 +37939,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     queries.Add(value);
             }
 
-            string keywordSource = RemoveBracketedSearchText(name);
+            string keywordSource = NormalizeLaunchBoxSearchKeyword(name);
             string plain = Regex.Replace(keywordSource, @"[^\p{L}\p{N}]+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             // 只保留原本第一次放寬會增加的變體；第二次放寬已移除。
@@ -37931,6 +37952,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string NormalizeLaunchBoxSearchKeyword(string value)
         {
             value = RemoveBracketedSearchText(value ?? string.Empty);
+
+            // 排序型標題的 The/A/An 不一定在名稱末端；它們可能放在逗號後、
+            // 副標題之前，例如 "Nightmare of Druaga, The - Fushigi no Dungeon"。
+            // 先移除逗號後的冠詞，確保實際搜尋關鍵字和比對依據都不含它。
+            value = Regex.Replace(
+                value,
+                @"\s*,\s*(?:the|a|an)\b",
+                " ",
+                RegexOptions.IgnoreCase);
+
             value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
             return Regex.Replace(value, @"\s+", " ").Trim();
         }
@@ -37950,6 +37981,44 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return cleaned;
         }
 
+        // 放寬階段只從使用者確認的關鍵字衍生查詢詞組，不改用原始遊戲名稱、
+        // Alternate Name 或 MAME 名稱，也不再彈出第二次放寬視窗。
+        // LaunchBox 偶爾無法用較長的完整關鍵字找到資料頁，因此依序嘗試較短詞組；
+        // 找到的頁面仍須用完整確認關鍵字比對標題／Alternate Names。
+        private static List<string> BuildConfirmedRelaxedSearchQueryVariants(string keyword)
+        {
+            string normalized = NormalizeLaunchBoxSearchKeyword(keyword ?? string.Empty);
+            var queries = new List<string>();
+
+            void Add(string value)
+            {
+                value = NormalizeLaunchBoxSearchKeyword(value ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(value) &&
+                    !queries.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
+                {
+                    queries.Add(value);
+                }
+            }
+
+            Add(normalized);
+
+            string plain = Regex.Replace(normalized, @"[^\p{L}\p{N}]+", " ").Trim();
+            string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            // 先試使用者熟悉的「去掉第一個詞」形式，例如：
+            // "Nightmare of Druaga Fushigi no Dungeon" -> "of Druaga Fushigi no Dungeon"。
+            if (words.Length >= 3)
+                Add(string.Join(' ', words.Skip(1)));
+
+            // 若完整詞組仍無法命中，再試尾端 4 / 3 詞；最多四種查詢且自動去重。
+            if (words.Length >= 4)
+                Add(string.Join(' ', words.Skip(words.Length - 4)));
+            if (words.Length >= 3)
+                Add(string.Join(' ', words.Skip(words.Length - 3)));
+
+            return queries.Take(4).ToList();
+        }
+
         private async Task<List<string>> SearchDatabaseWebPagesAsync(
              HttpClient client, string domain, string query, string platform = "", int maxResults = 5)
         {
@@ -37967,7 +38036,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 防線：在真正送往 LaunchBox 的最後一刻，再移除遊戲名稱中
                     // ()、{}、[] 及其內部文字。即使上游新增其他查詢變體，也不會
                     // 把版本／地區等括號內容送進搜尋引擎。
-                    query = RemoveBracketedSearchText(query);
+                    query = NormalizeLaunchBoxSearchKeyword(query);
                     if (string.IsNullOrWhiteSpace(query))
                         return urls;
 
@@ -38519,7 +38588,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
                 //（替代名稱／MAME 名稱）也會繼續搜尋，以便找到同一遊戲的其他資料頁。
                 List<string> queryVariants = useConfirmedRelaxedKeyword
-                    ? new List<string> { normalizedRelaxedKeyword }
+                    ? BuildConfirmedRelaxedSearchQueryVariants(normalizedRelaxedKeyword)
                     : BuildLaunchBoxQueryVariants(name, relaxationLevel);
 
                 foreach (string lbQuery in queryVariants)
