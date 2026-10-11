@@ -256,7 +256,6 @@ namespace QuickPlayCSharp.UI
         private GameRom? _searchHistoryPendingRom = null;
 
 
-
         // ⭐ 跨平台搜尋：改用既有「關鍵字」搜尋機制，不另做模糊相似度掃描。
         // 右鍵操作只負責決定「全部遊戲」範圍、定位原遊戲，以及產生最多四個單字的關鍵字。
         private bool _isCrossPlatformKeywordSearch = false;
@@ -1412,7 +1411,6 @@ namespace QuickPlayCSharp.UI
         private readonly HashSet<ComboBoxItem> _v20HookedComboItems = new();
         private readonly Dictionary<ComboBoxItem, ComboBox> _v20ComboItemOwners = new();
         private readonly HashSet<UIElement> _v21HookedPopupRoots = new();
-
 
 
         private string GetComboHeaderV20(ComboBox comboBox)
@@ -31338,7 +31336,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RestoreSelectedGameViewAfterOperation();
 
 
-
             // =========================================================
             // 16. 完成
             // =========================================================
@@ -35644,7 +35641,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 只要真正執行啟動流程時仍處於編輯模式，就絕對不允許啟動遊戲。
             if (_isEditingMode)
             {
-                // DEBUG MARKED: Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + "[LaunchBlocked] 編輯模式中禁止啟動遊戲。");
                 return;
             }
 
@@ -35667,7 +35663,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 通過，但在 Dispatcher 排隊期間使用者剛好進入編輯模式。
                     if (_isEditingMode)
                     {
-                        // DEBUG MARKED: Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + "[LaunchBlocked] Dispatcher 執行時已進入編輯模式，取消啟動。");
                         return;
                     }
 
@@ -36751,8 +36746,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-                    //    $"[OnlineImageSearch][Download] HTTP {(int)response.StatusCode}: {imageUrl}");
                     return null;
                 }
 
@@ -36806,10 +36799,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     Domain = imageUri.Host
                 };
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-                    $"[OnlineImageSearch][Download] {imageUrl}: {ex.Message}");
                 return null;
             }
         }
@@ -37033,8 +37024,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string dir = Path.Combine(gpcDirectory, "Temp");
             Directory.CreateDirectory(dir);
 
-            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-            //    $"[GPC-ONLINE-IMAGE-SEARCH][DEBUG][TEMP] TempDirectory={dir}");
 
             return dir;
         }
@@ -37321,7 +37310,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string responseText = await response.Content.ReadAsStringAsync();
                 if (!response.IsSuccessStatusCode)
                 {
-                    Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] HTTP {(int)response.StatusCode}: {responseText}");
                     return false;
                 }
 
@@ -37358,12 +37346,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     ? reasonElement.GetString() ?? string.Empty
                     : string.Empty;
 
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] match={match}, confidence={confidence}, reason={reason}");
                 return match && confidence >= 60;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][VisualVerify] {ex}");
                 return false;
             }
         }
@@ -37411,68 +37397,158 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private static int GetLaunchBoxLanguageRegionScore(string label, string language)
         {
-            // LaunchBox image records expose Region rather than a literal language field.
-            // For cover art this is still a useful first-pass language proxy.
-            // Score the label instead of filtering everything out, so unknown/custom
-            // languages still have a usable fallback.
+            // 語言只決定地區候選圖片的排序，不是篩除條件。
+            // 分數由高到低對應使用者指定的地區優先順序；任何未列出的地區都歸入 Others，排在最後。
             string text = WebUtility.HtmlDecode(label ?? string.Empty).ToLowerInvariant();
             string requested = (language ?? string.Empty).Trim().ToLowerInvariant();
 
-            bool Japanese = requested.Contains("japanese") || requested.Contains("日本") || requested.Contains("日文") ||
-                            requested.Contains("日本語") || requested.Contains("jp") || requested.Equals("ja");
-            bool ChineseTraditional = requested.Contains("traditional chinese") || requested.Contains("繁體") ||
-                                      requested.Contains("正體") || requested.Contains("中文繁體") ||
-                                      requested.Contains("taiwan") || requested.Contains("taiwanese") || requested.Contains("zh-tw") ||
-                                      requested.Equals("zh-hant");
-            bool ChineseSimplified = requested.Contains("simplified chinese") || requested.Contains("简体") ||
-                                     requested.Contains("簡體") || requested.Contains("china") || requested.Contains("zh-cn") ||
-                                     requested.Equals("zh-hans");
-            bool Korean = requested.Contains("korean") || requested.Contains("韓文") || requested.Contains("한국") ||
-                          requested.Contains("korea") || requested.Contains("ko-kr");
-            bool English = requested.Contains("english") || requested.Contains("英文") || requested.Contains("north america") ||
-                           requested.Contains("united states") || requested.Contains("usa") || requested.Contains("en-us") ||
-                           requested.Equals("en") || requested.Equals("en-us") || requested.Equals("en-gb");
+            // 只從圖片標籤本身判斷地區，不從完整遊戲名稱判斷。
+            // 例如遊戲名 "At World's End" 包含 World 字樣，但不能因此被誤判成 (World) 版本。
+            string regionText = string.Join(" ", Regex.Matches(text, @"\((?<region>[^)]*)\)")
+                .Cast<Match>()
+                .Select(m => m.Groups["region"].Value));
+            if (string.IsNullOrWhiteSpace(regionText))
+            {
+                string[] imageTypeMarkers =
+                {
+                    "box - front", "box - back", "box - 3d",
+                    "screenshot - gameplay", "screenshot - game title", "advertisement flyer"
+                };
+                int imageTypeIndex = -1;
+                foreach (string marker in imageTypeMarkers)
+                {
+                    int candidateIndex = text.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                    if (candidateIndex > imageTypeIndex)
+                        imageTypeIndex = candidateIndex;
+                }
 
-            // If the caller's language is represented in gameName/alternativeName, prefer
-            // the matching region. If no explicit language is visible, all regions remain
-            // score 0 and resolution decides the winner.
-            if (Japanese)
-            {
-                if (text.Contains("(japan)") || text.Contains(" japan") || text.Contains("japanese")) return 100;
-                if (text.Contains("(asia)")) return 60;
-                if (text.Contains("(europe)")) return 20;
-                return 0;
-            }
-            if (ChineseTraditional)
-            {
-                if (text.Contains("(taiwan)") || text.Contains("(hong kong)")) return 100;
-                if (text.Contains("(asia)")) return 70;
-                if (text.Contains("(china)")) return 20;
-                return 0;
-            }
-            if (ChineseSimplified)
-            {
-                if (text.Contains("(china)")) return 100;
-                if (text.Contains("(asia)")) return 70;
-                if (text.Contains("(taiwan)") || text.Contains("(hong kong)")) return 20;
-                return 0;
-            }
-            if (Korean)
-            {
-                if (text.Contains("(korea)")) return 100;
-                if (text.Contains("(asia)")) return 70;
-                return 0;
-            }
-            if (English)
-            {
-                if (text.Contains("(north america)")) return 100;
-                if (text.Contains("(usa)")) return 100;
-                if (text.Contains("(united states)")) return 100;
-                if (text.Contains("(europe)")) return 70;
-                return 0;
+                // 沒有括號地區時，只檢查圖片種類標籤後方，絕不把遊戲標題中的字當成地區。
+                if (imageTypeIndex >= 0)
+                    regionText = text.Substring(imageTypeIndex);
             }
 
-            return 0;
+            bool isJapaneseLanguage = requested.Contains("japanese") || requested.Contains("日本") ||
+                                      requested.Contains("日文") || requested.Contains("日本語") ||
+                                      requested == "jp" || requested == "ja" || requested.StartsWith("ja-");
+            bool isChineseLanguage = requested.Contains("chinese") || requested.Contains("中文") ||
+                                     requested.Contains("漢語") || requested.Contains("汉语") ||
+                                     requested == "zh" || requested.StartsWith("zh-") ||
+                                     requested.Contains("繁體") || requested.Contains("簡體") ||
+                                     requested.Contains("简体") || requested.Contains("正體");
+            bool isEnglishLanguage = requested.Contains("english") || requested.Contains("英文") ||
+                                     requested == "en" || requested.StartsWith("en-");
+            bool isKoreanLanguage = requested.Contains("korean") || requested.Contains("韓文") ||
+                                    requested.Contains("한국") || requested == "ko" || requested.StartsWith("ko-");
+            // Brazil/Brasil and Brazilian Portuguese must be evaluated before the generic
+            // European Portuguese markers below, otherwise pt-BR could be ranked as Europe.
+            bool isBrazilianLanguage = requested.Contains("brazil") || requested.Contains("brasil") ||
+                                       requested.Contains("brazilian portuguese") ||
+                                       requested.Contains("português brasileiro") ||
+                                       requested.Contains("portugues brasileiro") ||
+                                       requested == "pt-br" || requested.StartsWith("pt-br-");
+
+            // language.txt 可能使用英文或該語言的本地名稱；列出常見歐洲語言名稱，
+            // 讓 French / Français、German / Deutsch 等都套用 Europe > World > North America > Japan。
+            string[] europeanLanguageMarkers =
+            {
+                "french", "français", "francais", "german", "deutsch", "italian", "italiano",
+                "spanish", "español", "espanol", "portuguese", "português", "portugues",
+                "dutch", "nederlands", "swedish", "svenska", "norwegian", "norsk", "danish", "dansk",
+                "finnish", "suomi", "polish", "polski", "czech", "čeština", "slovak", "slovenčina",
+                "hungarian", "magyar", "romanian", "română", "greek", "ελληνικά", "russian", "русский",
+                "ukrainian", "українська", "croatian", "hrvatski", "serbian", "српски", "bulgarian", "български",
+                "slovenian", "slovenščina", "estonian", "eesti", "latvian", "latviešu", "lithuanian", "lietuvių",
+                "icelandic", "íslenska", "irish", "gaeilge", "welsh", "cymraeg", "catalan", "català",
+                "basque", "euskara", "albanian", "shqip", "macedonian", "македонски", "belarusian", "беларуская",
+                "maltese", "malti", "turkish", "türkçe"
+            };
+            bool isEuropeanLanguage = europeanLanguageMarkers.Any(marker => requested.Contains(marker));
+
+            // LaunchBox 圖片標籤通常把地區放在括號中，例如 Box - Front (North America)。
+            // 同時涵蓋 North American / USA / World 等常見變體。
+            bool isChinaRegion = Regex.IsMatch(regionText, @"\b(china|chinese|prc)\b", RegexOptions.IgnoreCase);
+            bool isJapanRegion = Regex.IsMatch(regionText, @"\b(japan|japanese)\b", RegexOptions.IgnoreCase);
+            bool isNorthAmericaRegion =
+                Regex.IsMatch(regionText, @"\bnorth[\s-]*america(?:n)?\b", RegexOptions.IgnoreCase) ||
+                Regex.IsMatch(regionText, @"\b(united states|usa|ntsc-u)\b", RegexOptions.IgnoreCase) ||
+                Regex.IsMatch(regionText, @"\bu\.s\.a?\.?\b", RegexOptions.IgnoreCase);
+            bool isEuropeRegion = Regex.IsMatch(regionText, @"\b(europe|european)\b", RegexOptions.IgnoreCase);
+            bool isWorldRegion = Regex.IsMatch(regionText, @"\b(world|worldwide|global)\b", RegexOptions.IgnoreCase);
+            bool isKoreaRegion = Regex.IsMatch(regionText, @"\b(korea|korean)\b", RegexOptions.IgnoreCase);
+            // LaunchBox may label South American artwork as South America, Brazil or Brasil.
+            bool isSouthAmericaRegion =
+                Regex.IsMatch(regionText, @"\bsouth[\s-]*america(?:n)?\b", RegexOptions.IgnoreCase) ||
+                Regex.IsMatch(regionText, @"\b(brazil|brasil|brazilian)\b", RegexOptions.IgnoreCase) ||
+                Regex.IsMatch(regionText, @"\blatin[\s-]*america(?:n)?\b", RegexOptions.IgnoreCase);
+
+            // 回傳較高分數代表應排在前面。沒有明確地區標籤的圖片也會保留，歸為 Others。
+            if (isChineseLanguage)
+            {
+                if (isChinaRegion) return 600;
+                if (isJapanRegion) return 500;
+                if (isWorldRegion) return 400;
+                if (isNorthAmericaRegion) return 300;
+                if (isEuropeRegion) return 200;
+                return 100; // Others
+            }
+
+            if (isJapaneseLanguage)
+            {
+                if (isJapanRegion) return 500;
+                if (isNorthAmericaRegion) return 400;
+                if (isEuropeRegion) return 300;
+                if (isWorldRegion) return 200;
+                return 100; // Others
+            }
+
+            if (isEnglishLanguage)
+            {
+                if (isNorthAmericaRegion) return 500;
+                if (isEuropeRegion) return 400;
+                if (isWorldRegion) return 300;
+                if (isJapanRegion) return 200;
+                return 100; // Others
+            }
+
+            // Brazil/Brazilian Portuguese: South America > Europe > World > North America > Japan > Others.
+            // This condition is intentionally before the generic European-language fallback,
+            // because the word "Portuguese" may appear in Brazilian Portuguese labels too.
+            if (isBrazilianLanguage)
+            {
+                if (isSouthAmericaRegion) return 700;
+                if (isEuropeRegion) return 600;
+                if (isWorldRegion) return 500;
+                if (isNorthAmericaRegion) return 400;
+                if (isJapanRegion) return 300;
+                return 100; // Others
+            }
+
+            if (isEuropeanLanguage)
+            {
+                if (isEuropeRegion) return 500;
+                if (isWorldRegion) return 400;
+                if (isNorthAmericaRegion) return 300;
+                if (isJapanRegion) return 200;
+                return 100; // Others
+            }
+
+            // Korean: Korea > China > Japan > World > North America > Europe > Others.
+            if (isKoreanLanguage)
+            {
+                if (isKoreaRegion) return 700;
+                if (isChinaRegion) return 600;
+                if (isJapanRegion) return 500;
+                if (isWorldRegion) return 400;
+                if (isNorthAmericaRegion) return 300;
+                if (isEuropeRegion) return 200;
+                return 100; // Others
+            }
+
+            if (isNorthAmericaRegion) return 500;
+            if (isEuropeRegion) return 400;
+            if (isWorldRegion) return 300;
+            if (isJapanRegion) return 200;
+            return 100; // Others
         }
 
         private static bool IsLaunchBoxImageTypeMatch(string htmlContext, string imageType)
@@ -37588,7 +37664,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!platformMatch.Success)
             {
-                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform field not found, requested={requestedPlatform}");
                 return false;
             }
 
@@ -37596,57 +37671,148 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string normalizedActual = NormalizeLaunchBoxPlatformName(actualPlatform);
             bool match = string.Equals(normalizedActual, wanted, StringComparison.OrdinalIgnoreCase);
 
-            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform field actual={actualPlatform}, normalized={normalizedActual}, requested={requestedPlatform}, match={match}");
             return match;
+        }
+
+        // 只移除符合排序冠詞規則的 The / A / An：
+        // 1. 冠詞前面有逗號，且冠詞位於名稱結尾；
+        // 2. 冠詞前面有逗號，且冠詞後面（允許空白）緊接指定標點。
+        // 其他情況一律保留，例如開頭的 "The Game"、一般句子中的 "the"，
+        // 或 ", The game" 這種冠詞後面沒有指定標點的形式。
+        // 本函式只產生搜尋／比對用的字串，不會改寫 LaunchBox 傳回的原始遊戲名稱。
+        private static string RemoveQualifiedLaunchBoxSortingArticle(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return value ?? string.Empty;
+
+            // 形式 1："Game Name, The"（冠詞在結尾）。
+            value = Regex.Replace(
+                value,
+                @",\s*(?:the|a|an)\s*$",
+                string.Empty,
+                RegexOptions.IgnoreCase);
+
+            // 形式 2："Game Name, The - Subtitle"。
+            // 只有冠詞後面是 - : ; , . ? ! + 其中之一時才移除。
+            value = Regex.Replace(
+                value,
+                @",\s*(?:the|a|an)\b(?=\s*[-:;,.?!+])",
+                " ",
+                RegexOptions.IgnoreCase);
+
+            return value;
         }
 
         private static string NormalizeLaunchBoxTitleForMatch(string value)
         {
-            string decoded = WebUtility.HtmlDecode(value ?? string.Empty).Trim();
-            // The LaunchBox record ID is already removed by IsLaunchBoxTitleMatch's
-            // /games/details/<id>-<slug> regex. Do NOT strip leading digits here:
-            // games whose real title begins with digits (e.g. "007: Agent Under Fire")
-            // would incorrectly become "Agent Under Fire" and fail strict title matching.
-            decoded = decoded.Replace("’", "'").Replace('–', '-').Replace('—', '-');
+            string decoded = NormalizeLaunchBoxApostropheCharacters(
+                WebUtility.HtmlDecode(value ?? string.Empty)).Trim();
+            // Keep apostrophes as meaningful characters in both search and title matching.
+            // A title containing "World's End" must not be treated as "Worlds End".
+            decoded = decoded.Replace('–', '-').Replace('—', '-');
 
-            // Sorting articles can appear after a comma in ROM names (", The") but at the
-            // start of LaunchBox titles/slugs ("The Nightmare..."). They may also appear
-            // between hyphens in slugs when the title contains a subtitle. Treat these forms
-            // consistently during strict matching.
-            decoded = Regex.Replace(
-                decoded,
-                @"\s*,\s*(?:the|a|an)\b",
-                " ",
-                RegexOptions.IgnoreCase);
-            decoded = Regex.Replace(
-                decoded,
-                @"\s*-\s*(?:the|a|an)(?=\s*-)",
-                " ",
-                RegexOptions.IgnoreCase);
+            // Apply only the strictly-qualified sorting-article rule. Do not remove a
+            // leading article or an ordinary occurrence of The/A/An.
+            decoded = RemoveQualifiedLaunchBoxSortingArticle(decoded);
 
-            decoded = Regex.Replace(decoded, @"[^\p{L}\p{N}]+", " ");
+            // Preserve apostrophe while treating other punctuation as word separators.
+            decoded = Regex.Replace(decoded, @"[^\p{L}\p{N}']+", " ");
             decoded = Regex.Replace(decoded, @"\s+", " ").Trim().ToLowerInvariant();
-            decoded = Regex.Replace(decoded, @"^(?:the|a|an)\s+", string.Empty, RegexOptions.IgnoreCase);
             return decoded;
         }
 
-        // 產生正式標題比對的精確候選：先比對完整名稱，再比對忽略 ()、{}、[] 內容的名稱。
-        // 這可讓 ROM 名稱尾端的 (Japan) 不會造成誤判，同時仍要求整個正規化名稱完全相符；
-        // 不使用模糊／部分比對，避免把同系列其他遊戲混進來。
+        // Normalize typographic apostrophe glyphs to the ordinary apostrophe character,
+        // but never remove the apostrophe. Original LaunchBox / game names stay untouched.
+        private static string NormalizeLaunchBoxApostropheCharacters(string value)
+        {
+            return WebUtility.HtmlDecode(value ?? string.Empty)
+                .Normalize(NormalizationForm.FormKC)
+                .Replace('’', '\'')
+                .Replace('‘', '\'')
+                .Replace('ʼ', '\'')
+                .Replace('＇', '\'');
+        }
+
+        // Extract visible title candidates from a LaunchBox detail page. The URL slug may
+        // omit punctuation, while the displayed title retains it (e.g. "World's End").
+        private static List<string> ExtractLaunchBoxDetailTitleCandidates(string html)
+        {
+            var titles = new List<string>();
+            if (string.IsNullOrWhiteSpace(html))
+                return titles;
+
+            void AddTitle(string raw)
+            {
+                string title = Regex.Replace(raw ?? string.Empty, @"<[^>]+>", " ", RegexOptions.Singleline);
+                title = Regex.Replace(WebUtility.HtmlDecode(title), @"\s+", " ").Trim();
+                title = Regex.Replace(
+                    title,
+                    @"\s*(?:\||-)\s*LaunchBox Games Database\s*$",
+                    string.Empty,
+                    RegexOptions.IgnoreCase).Trim();
+
+                if (!string.IsNullOrWhiteSpace(title) &&
+                    !titles.Any(x => string.Equals(x, title, StringComparison.OrdinalIgnoreCase)))
+                    titles.Add(title);
+            }
+
+            foreach (Match match in Regex.Matches(
+                html,
+                @"<h1\b[^>]*>(?<title>.*?)</h1\s*>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline))
+                AddTitle(match.Groups["title"].Value);
+
+            foreach (Match meta in Regex.Matches(
+                html,
+                @"<meta\b[^>]*(?:property|name)\s*=\s*['""](?:og:title|twitter:title)['""][^>]*>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline))
+            {
+                // Match the same quote character that opens the content attribute.
+                // A title such as World's End contains an apostrophe, so a generic
+                // ['"]...['"] pattern would incorrectly stop at that apostrophe
+                // when the HTML attribute itself is double-quoted.
+                Match content = Regex.Match(
+                    meta.Value,
+                    @"content\s*=\s*(?:""(?<doubleTitle>[^""]*)""|'(?<singleTitle>[^']*)')",
+                    RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                if (content.Success)
+                {
+                    string title = content.Groups["doubleTitle"].Success
+                        ? content.Groups["doubleTitle"].Value
+                        : content.Groups["singleTitle"].Value;
+                    AddTitle(title);
+                }
+            }
+
+            Match documentTitle = Regex.Match(
+                html,
+                @"<title\b[^>]*>(?<title>.*?)</title\s*>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            if (documentTitle.Success)
+                AddTitle(documentTitle.Groups["title"].Value);
+
+            return titles;
+        }
+
+        // Comparison variants are limited to the original title and the form that omits
+        // bracketed region/revision text. Apostrophe-removing/splitting variants are not used.
         private static IEnumerable<string> GetLaunchBoxTitleMatchVariants(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 yield break;
 
-            string normalizedFull = NormalizeLaunchBoxTitleForMatch(value);
-            if (!string.IsNullOrWhiteSpace(normalizedFull))
-                yield return normalizedFull;
+            string canonical = NormalizeLaunchBoxTitleForMatch(value);
+            if (!string.IsNullOrWhiteSpace(canonical))
+                yield return canonical;
 
             string withoutBracketedText = RemoveBracketedSearchText(value);
-            string normalizedWithoutBrackets = NormalizeLaunchBoxTitleForMatch(withoutBracketedText);
-            if (!string.IsNullOrWhiteSpace(normalizedWithoutBrackets) &&
-                !string.Equals(normalizedWithoutBrackets, normalizedFull, StringComparison.Ordinal))
-                yield return normalizedWithoutBrackets;
+            if (!string.Equals(withoutBracketedText, value, StringComparison.Ordinal))
+            {
+                string bracketlessCanonical = NormalizeLaunchBoxTitleForMatch(withoutBracketedText);
+                if (!string.IsNullOrWhiteSpace(bracketlessCanonical) &&
+                    !string.Equals(canonical, bracketlessCanonical, StringComparison.Ordinal))
+                    yield return bracketlessCanonical;
+            }
         }
 
         private static List<string> ExtractLaunchBoxAlternateNames(string html)
@@ -37753,10 +37919,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!match.Success) return false;
 
             string actualSlug = Uri.UnescapeDataString(match.Groups["slug"].Value);
-            List<string> actualTitles = GetLaunchBoxTitleMatchVariants(actualSlug)
+            var actualTitleSources = new List<string> { actualSlug };
+            if (!string.IsNullOrWhiteSpace(detailHtml))
+                actualTitleSources.AddRange(ExtractLaunchBoxDetailTitleCandidates(detailHtml));
+
+            List<string> actualTitles = actualTitleSources
+                .SelectMany(GetLaunchBoxTitleMatchVariants)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
-            if (actualTitles.Count == 0) return false;
+            if (actualTitles.Count == 0)
+            {
+                return false;
+            }
 
             var expected = (expectedNames ?? Enumerable.Empty<string>())
                 .Where(x => !string.IsNullOrWhiteSpace(x))
@@ -37764,16 +37938,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
 
+
             // First match the full official slug/title exactly; as a second exact variant,
             // ignore bracketed suffixes such as (Japan), [Rev 1] or {English} on either side.
-            if (expected.Any(x => actualTitles.Contains(x, StringComparer.Ordinal)))
+            bool exactTitleMatch = expected.Any(x => actualTitles.Contains(x, StringComparer.Ordinal));
+            if (exactTitleMatch)
+            {
                 return true;
+            }
 
             // Localized releases often use a completely different official title. Accept
             // only exact matches against the explicitly listed LaunchBox Alternate Names;
             // do not use fuzzy/partial matching that could cross-match related games.
             if (string.IsNullOrWhiteSpace(detailHtml) || expected.Count == 0)
+            {
                 return false;
+            }
 
             List<string> extractedAlternateNames = ExtractLaunchBoxAlternateNames(detailHtml);
             foreach (string alternateName in extractedAlternateNames)
@@ -37785,8 +37965,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return true;
             }
 
-            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
-                $"[AIImageSearch][LaunchBox][TitleAlias] No alias match. Expected={string.Join(" | ", expected)}; ExtractedAliases={string.Join(" | ", extractedAlternateNames)}; URL={pageUrl}");
 
             return false;
         }
@@ -37811,36 +37989,56 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!match.Success)
                 return false;
 
-            string keyword = NormalizeLaunchBoxTitleForMatch(
-                RemoveBracketedSearchText(searchKeyword));
-            if (string.IsNullOrWhiteSpace(keyword))
+            List<string> keywordVariants = GetLaunchBoxTitleMatchVariants(
+                    RemoveBracketedSearchText(searchKeyword))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (keywordVariants.Count == 0)
                 return false;
+
+            var actualTitleSources = new List<string>
+            {
+                Uri.UnescapeDataString(match.Groups["slug"].Value)
+            };
+            if (!string.IsNullOrWhiteSpace(detailHtml))
+                actualTitleSources.AddRange(ExtractLaunchBoxDetailTitleCandidates(detailHtml));
 
             bool ContainsKeywordPhrase(string candidate)
             {
-                string normalized = NormalizeLaunchBoxTitleForMatch(candidate);
-                if (string.IsNullOrWhiteSpace(normalized))
-                    return false;
+                List<string> candidateVariants = GetLaunchBoxTitleMatchVariants(candidate)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
 
-                return string.Equals(normalized, keyword, StringComparison.Ordinal) ||
-                       (" " + normalized + " ").Contains(" " + keyword + " ", StringComparison.Ordinal);
+                foreach (string normalized in candidateVariants)
+                {
+                    foreach (string keyword in keywordVariants)
+                    {
+                        if (string.Equals(normalized, keyword, StringComparison.Ordinal) ||
+                            (" " + normalized + " ").Contains(" " + keyword + " ", StringComparison.Ordinal))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
             }
 
-            string actualSlug = Uri.UnescapeDataString(match.Groups["slug"].Value);
-            if (ContainsKeywordPhrase(actualSlug))
+            bool titleMatch = actualTitleSources.Any(ContainsKeywordPhrase);
+            if (titleMatch)
                 return true;
 
             if (string.IsNullOrWhiteSpace(detailHtml))
                 return false;
 
-            foreach (string alias in ExtractLaunchBoxAlternateNames(detailHtml))
+            List<string> aliases = ExtractLaunchBoxAlternateNames(detailHtml);
+            foreach (string alias in aliases)
             {
-                if (ContainsKeywordPhrase(alias))
+                bool aliasMatch = ContainsKeywordPhrase(alias);
+                if (aliasMatch)
                     return true;
             }
 
-            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
-                $"[AIImageSearch][LaunchBox][RelaxedKeyword] Keyword did not match title/alias. Keyword={keyword}; URL={pageUrl}");
             return false;
         }
 
@@ -37860,10 +38058,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode) return string.Empty;
                 return await response.Content.ReadAsStringAsync();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " +
-                    $"[AIImageSearch][LaunchBox][TitleAlias] Failed to fetch {pageUrl}: {ex.Message}");
                 return string.Empty;
             }
         }
@@ -37908,7 +38104,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             Add(primary.Replace(" - ", ": ", StringComparison.Ordinal));
             Add(primary.Replace("–", "-").Replace("—", "-").Replace(" - ", ": ", StringComparison.Ordinal));
 
-            string plain = Regex.Replace(primary, @"[^\p{L}\p{N}]+", " ").Trim();
+            string plain = Regex.Replace(primary, @"[^\p{L}\p{N}']+", " ").Trim();
             Add(plain);
 
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -37940,7 +38136,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             string keywordSource = NormalizeLaunchBoxSearchKeyword(name);
-            string plain = Regex.Replace(keywordSource, @"[^\p{L}\p{N}]+", " ").Trim();
+            string plain = Regex.Replace(keywordSource, @"[^\p{L}\p{N}']+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             // 只保留原本第一次放寬會增加的變體；第二次放寬已移除。
             if (words.Length >= 2) Add(string.Join(' ', words.Skip(words.Length - 2)));
@@ -37953,15 +38149,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             value = RemoveBracketedSearchText(value ?? string.Empty);
 
-            // 排序型標題的 The/A/An 不一定在名稱末端；它們可能放在逗號後、
-            // 副標題之前，例如 "Nightmare of Druaga, The - Fushigi no Dungeon"。
-            // 先移除逗號後的冠詞，確保實際搜尋關鍵字和比對依據都不含它。
-            value = Regex.Replace(
-                value,
-                @"\s*,\s*(?:the|a|an)\b",
-                " ",
-                RegexOptions.IgnoreCase);
+            // 搜尋關鍵字也只移除符合兩項明確條件的排序冠詞；
+            // 其餘 The/A/An 一律保留，避免破壞正常標題。
+            value = RemoveQualifiedLaunchBoxSortingArticle(value);
 
+            // Keep the apostrophe in the actual LaunchBox search keyword. Normalize only
+            // typographic variants (curly/full-width) to the standard apostrophe character.
+            value = NormalizeLaunchBoxApostropheCharacters(value);
             value = Regex.Replace(value.Replace('–', '-').Replace('—', '-'), @"\s*-\s*", " ");
             return Regex.Replace(value, @"\s+", " ").Trim();
         }
@@ -37971,7 +38165,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string BuildRelaxedSearchKeywordSuggestion(string gameName)
         {
             string cleaned = NormalizeLaunchBoxSearchKeyword(gameName);
-            string plain = Regex.Replace(cleaned, @"[^\p{L}\p{N}]+", " ").Trim();
+            string plain = Regex.Replace(cleaned, @"[^\p{L}\p{N}']+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
             if (words.Length >= 3)
@@ -38002,7 +38196,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             Add(normalized);
 
-            string plain = Regex.Replace(normalized, @"[^\p{L}\p{N}]+", " ").Trim();
+            string plain = Regex.Replace(normalized, @"[^\p{L}\p{N}']+", " ").Trim();
             string[] words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
             // 先試使用者熟悉的「去掉第一個詞」形式，例如：
@@ -38019,9 +38213,154 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return queries.Take(4).ToList();
         }
 
+        private static (string TitleKeyword, string PlatformKeyword) ParseEditableLaunchBoxKeyword(
+            string editableKeyword)
+        {
+            string value = (editableKeyword ?? string.Empty).Trim();
+            Match platformMatch = Regex.Match(
+                value,
+                @"\bplatform\s*:\s*(.+)$",
+                RegexOptions.IgnoreCase);
+
+            string titleKeyword = platformMatch.Success
+                ? value.Substring(0, platformMatch.Index).Trim()
+                : value;
+            string platformKeyword = platformMatch.Success
+                ? platformMatch.Groups[1].Value.Trim()
+                : string.Empty;
+
+            titleKeyword = NormalizeLaunchBoxSearchKeyword(titleKeyword);
+            platformKeyword = Regex.Replace(platformKeyword, @"\s+", " ").Trim();
+            return (titleKeyword, platformKeyword);
+        }
+
+        private static string EscapeLaunchBoxFormValue(string value)
+        {
+            // LaunchBox 網站表單網址會以 '+' 表示 query string 內的空白。
+            // Uri.EscapeDataString 會產生 %20，因此在 query parameter 使用時轉成 '+'。
+            return Uri.EscapeDataString(value ?? string.Empty).Replace("%20", "+");
+        }
+
+        private async Task<List<string>> SearchLaunchBoxWebPagesAsync(
+            HttpClient client, string query, int maxResults, string platform = "")
+        {
+            var urls = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                query = NormalizeLaunchBoxSearchKeyword(query ?? string.Empty);
+                if (string.IsNullOrWhiteSpace(query))
+                    return urls;
+
+                string firstPageUrl;
+                if (!string.IsNullOrWhiteSpace(platform))
+                {
+                    // 平台限定搜尋必須使用 LaunchBox 網站目前表單產生的網址格式：
+                    // /games/results/{keyword}?platform={platform}&searchText={keyword platform:...}
+                    // 不可把 title: / platform: 搜尋語法放進舊的 id= 參數；該格式會回傳空結果。
+                    string platformValue = platform.Trim();
+                    string searchText = $"{query} platform:{platformValue}";
+                    firstPageUrl = "https://gamesdb.launchbox-app.com/games/results/" +
+                                   Uri.EscapeDataString(query.ToLowerInvariant()) +
+                                   "?platform=" + EscapeLaunchBoxFormValue(platformValue) +
+                                   "&searchText=" + EscapeLaunchBoxFormValue(searchText);
+                }
+                else
+                {
+                    // 不限定平台時保留已驗證可用的既有搜尋端點，作為第二階段 fallback。
+                    firstPageUrl = "https://gamesdb.launchbox-app.com/games/results?id=" +
+                                   Uri.EscapeDataString(query);
+                }
+
+
+                // LaunchBox 通常每頁約 12 筆。以 page 參數逐頁取得，最多 100 筆，
+                // 並且在某頁沒有任何新遊戲時停止，防止網站忽略 page 參數造成無限重複。
+                int targetCount = Math.Max(1, Math.Min(maxResults, 100));
+                const int maxPageRequests = 20;
+
+                for (int pageNumber = 1; pageNumber <= maxPageRequests && urls.Count < targetCount; pageNumber++)
+                {
+                    string pageUrl = pageNumber == 1
+                        ? firstPageUrl
+                        : firstPageUrl + "&page=" + pageNumber.ToString(CultureInfo.InvariantCulture);
+
+                    using var request = new HttpRequestMessage(HttpMethod.Get, pageUrl);
+                    request.Headers.TryAddWithoutValidation(
+                        "Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                    request.Headers.TryAddWithoutValidation(
+                        "Accept-Language", "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+                    request.Headers.TryAddWithoutValidation(
+                        "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+
+                    using HttpResponseMessage response = await client.SendAsync(request);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        break;
+                    }
+
+                    string html = await response.Content.ReadAsStringAsync();
+                    if (string.IsNullOrWhiteSpace(html))
+                    {
+                        break;
+                    }
+
+                    int addedThisPage = 0;
+                    foreach (Match match in Regex.Matches(
+                        html,
+                        @"href=[""']([^""']*/games/details/\d+(?:-[^""']*)?)[""']",
+                        RegexOptions.IgnoreCase))
+                    {
+                        string candidateUrl = WebUtility.HtmlDecode(match.Groups[1].Value);
+                        if (candidateUrl.StartsWith("/", StringComparison.Ordinal))
+                            candidateUrl = "https://gamesdb.launchbox-app.com" + candidateUrl;
+
+                        if (!Uri.TryCreate(candidateUrl, UriKind.Absolute, out Uri? candidateUri) ||
+                            !candidateUri.Host.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        // 以遊戲資料頁 ID 去重，避免尾斜線、相對／絕對網址差異重複計數。
+                        Match idMatch = Regex.Match(candidateUri.AbsolutePath, @"/games/details/(\d+)", RegexOptions.IgnoreCase);
+                        string key = idMatch.Success ? idMatch.Groups[1].Value : candidateUri.AbsolutePath.TrimEnd('/');
+                        if (seen.Add(key))
+                        {
+                            urls.Add(candidateUrl);
+                            addedThisPage++;
+                            if (urls.Count >= targetCount)
+                                break;
+                        }
+                    }
+
+
+                    // 如果網站忽略 page 參數，或已經到最後一頁，就不再請求重複內容。
+                    if (addedThisPage == 0)
+                        break;
+                }
+
+            }
+            catch
+            {
+            }
+
+            return urls;
+        }
+
         private async Task<List<string>> SearchDatabaseWebPagesAsync(
              HttpClient client, string domain, string query, string platform = "", int maxResults = 5)
         {
+            // LaunchBox 搜尋需要真正跟進分頁；只調高 maxResults 而不翻頁，
+            // 仍然只能取得第一頁的結果。獨立處理 LaunchBox，MobyGames 舊流程不變。
+            if (domain.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
+            {
+                // 第一階段傳入原始清理後標題與獨立平台參數，讓 SearchLaunchBoxWebPagesAsync
+                // 產生 LaunchBox 網站實際使用的 platform= + searchText= 網址。
+                // 第二階段 platform 留白，維持原本不限定平台的 id= 搜尋端點。
+                string titleQuery = NormalizeLaunchBoxSearchKeyword(query ?? string.Empty);
+                if (string.IsNullOrWhiteSpace(titleQuery))
+                    return new List<string>();
+
+                return await SearchLaunchBoxWebPagesAsync(client, titleQuery, maxResults, platform);
+            }
+
             // IMPORTANT:
             // Do not use Bing/Google/DDG as an intermediate search engine here.
             // Each database has its own search endpoint.  The previous version
@@ -38093,12 +38432,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        //Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] HTTP {(int)response.StatusCode}: {searchUrl}");
                         return urls;
                     }
 
                     string html = await response.Content.ReadAsStringAsync();
-                    if (string.IsNullOrWhiteSpace(html)) return urls;
+                    if (string.IsNullOrWhiteSpace(html))
+                    {
+                        return urls;
+                    }
 
                     if (domain.Equals("gamesdb.launchbox-app.com", StringComparison.OrdinalIgnoreCase))
                     {
@@ -38139,16 +38480,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         }
                     }
 
-                    //Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] url={searchUrl}, query={query}, results={urls.Count}");
                 }
                 finally
                 {
                     response.Dispose();
                 }
             }
-            catch (Exception ex)
+            catch
             {
-                Debug.WriteLine($"[AIImageSearch][DBSearch][{domain}] {ex.Message}");
             }
             return urls;
         }
@@ -38253,9 +38592,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
             }
-            catch (Exception ex)
+            catch
             {
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][PSXDataCenter][Search] {ex.Message}");
             }
             return urls;
         }
@@ -38277,13 +38615,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!response.IsSuccessStatusCode) return new List<AISearchedImageResult>();
 
                 string html = await response.Content.ReadAsStringAsync();
-                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] page={pageUrl}, http={(int)response.StatusCode}, htmlLength={html.Length}");
                 if (string.IsNullOrWhiteSpace(html)) return new List<AISearchedImageResult>();
 
                 if (sourceName.Equals("LaunchBox Games Database", StringComparison.OrdinalIgnoreCase) &&
                     !IsLaunchBoxPlatformMatch(html, platform))
                 {
-                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] platform mismatch, requested={platform}, page={pageUrl}");
                     return new List<AISearchedImageResult>();
                 }
 
@@ -38322,21 +38658,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             if (imagePageResponse.IsSuccessStatusCode)
                             {
                                 string imagePageHtml = await imagePageResponse.Content.ReadAsStringAsync();
-                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] page={launchBoxImagePageUrl}, http={(int)imagePageResponse.StatusCode}, htmlLength={imagePageHtml.Length}");
                                 if (!string.IsNullOrWhiteSpace(imagePageHtml))
                                 {
                                     html = imagePageHtml;
                                     pageUrl = launchBoxImagePageUrl;
                                 }
                             }
-                            else
-                            {
-                                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] HTTP {(int)imagePageResponse.StatusCode}: {launchBoxImagePageUrl}");
-                            }
                         }
-                        catch (Exception imagePageEx)
+                        catch
                         {
-                            Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox Images] {launchBoxImagePageUrl}: {imagePageEx.Message}");
                         }
                     }
 
@@ -38357,7 +38687,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MatchCollection anchorMatches = Regex.Matches(
                         html, anchorPattern,
                         RegexOptions.IgnoreCase | RegexOptions.Singleline);
-                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] anchorMatches={anchorMatches.Count}, page={pageUrl}");
 
                     foreach (Match match in anchorMatches)
                     {
@@ -38373,12 +38702,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         string inner = WebUtility.HtmlDecode(match.Groups["inner"].Value);
 
                         var labelParts = new List<string>();
+                        // Respect the actual opening quote around each HTML attribute.
+                        // Do not treat the apostrophe in a double-quoted title like
+                        // "Pirates of the Caribbean: At World's End - Box - Front" as
+                        // the end of that attribute; otherwise "- Box - Front" is lost
+                        // and valid cover images fail the image-type filter.
                         foreach (Match attrMatch in Regex.Matches(
                             attrs + " " + inner,
-                            @"(?:alt|title|aria-label|data-title|data-caption|data-label)\s*=\s*[""']([^""']+)[""']",
+                            @"(?:alt|title|aria-label|data-title|data-caption|data-label)\s*=\s*(?:""(?<doubleValue>[^""]*)""|'(?<singleValue>[^']*)')",
                             RegexOptions.IgnoreCase | RegexOptions.Singleline))
                         {
-                            labelParts.Add(attrMatch.Groups[1].Value);
+                            string attributeValue = attrMatch.Groups["doubleValue"].Success
+                                ? attrMatch.Groups["doubleValue"].Value
+                                : attrMatch.Groups["singleValue"].Value;
+                            labelParts.Add(attributeValue);
                         }
 
                         // Also keep visible text, although most current LaunchBox image
@@ -38416,37 +38753,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         int languageScore = GetLaunchBoxLanguageRegionScore(label, language);
                         candidates.Add((imageUrl, label, width, height, languageScore));
                     }
-                    //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] imageCandidates={candidates.Count}, page={pageUrl}, requestedType={imageType}");
                     if (candidates.Count > 0)
                     {
-                        // Language/region is the primary criterion. Resolution is the
-                        // secondary criterion. This prevents a huge USA cover from beating
-                        // a Japanese cover when the requested language is Japanese.
-                        int bestLanguageScore = candidates.Max(x => x.LanguageScore);
-                        // Only an exact preferred Region (score 100) activates the Region
-                        // filter. Scores such as 60/70/20 are fallback preferences and MUST
-                        // NOT exclude other Regions when the exact preferred Region is absent.
-                        // This implements: "Region 優先過濾；找不到再把有的全部放上來".
-                        bool hasExactPreferredRegion = candidates.Any(x => x.LanguageScore >= 100);
-
-                        // Region is a preference/filter, not a hard requirement.
-                        // 1) If the requested Region exists, use ONLY that Region.
-                        // 2) If it does not exist, fall back to ALL available Regions.
-                        // 3) Inside the selected Region set, choose the largest reported
-                        //    original/full-size image.
-                        var preferred = (hasExactPreferredRegion
-                                ? candidates.Where(x => x.LanguageScore >= 100)
-                                : candidates)
-                            .OrderByDescending(x => (long)Math.Max(0, x.Width) * Math.Max(0, x.Height))
+                        // 語言只影響地區排序，絕不排除其他地區。
+                        // 先依使用者指定的地區優先順序排序，再以原圖尺寸作為同地區內的次要排序。
+                        // 因此日本語偏好 Japan，但 North America / Europe / World / Others 仍會列入候選。
+                        var preferred = candidates
+                            .OrderByDescending(x => x.LanguageScore)
+                            .ThenByDescending(x => (long)Math.Max(0, x.Width) * Math.Max(0, x.Height))
                             .ThenByDescending(x => x.Width)
                             .ThenByDescending(x => x.Height)
                             .ToList();
 
-                        //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox] candidates={candidates.Count}, preferred={preferred.Count}, exactPreferredRegion={(hasExactPreferredRegion ? "YES" : "NO")}, bestLanguageScore={bestLanguageScore}");
-                        foreach (var c in preferred.Take(12))
-                        {
-                            //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][LaunchBox][Candidate] regionScore={c.LanguageScore}, size={c.Width}x{c.Height}, label={c.Label}, url={c.Url}");
-                        }
 
                         var downloadedResults = new List<AISearchedImageResult>();
                         var seenImageUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -38516,9 +38834,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
             }
-            catch (Exception ex)
+            catch
             {
-                Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + $"[AIImageSearch][{sourceName}] {pageUrl}: {ex.Message}");
             }
 
             return new List<AISearchedImageResult>();
@@ -38540,7 +38857,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     ? gameName
                     : gameFileName;
 
-            bool useConfirmedRelaxedKeyword = relaxationLevel > 0 &&
+            // 若呼叫端提供使用者確認的搜尋詞，就以該詞做標題／別名比對；
+            // 不必因此關閉原始搜尋階段的語言優先規則。
+            bool useConfirmedRelaxedKeyword =
                 !string.IsNullOrWhiteSpace(confirmedRelaxedKeyword);
             string normalizedRelaxedKeyword = useConfirmedRelaxedKeyword
                 ? NormalizeLaunchBoxSearchKeyword(confirmedRelaxedKeyword!)
@@ -38563,6 +38882,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             var seenImageUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var titleMatchCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
+
             string GetPageKey(string pageUrl)
             {
                 if (Uri.TryCreate(pageUrl, UriKind.Absolute, out Uri? pageUri))
@@ -38580,121 +38900,145 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return (pageUrl ?? string.Empty).Trim().TrimEnd('/');
             }
 
-            foreach (string name in queryNames)
+            // 目前只執行第一階段的平台限定搜尋。第二階段不限定平台的完整程式碼刻意保留，
+            // 但預設停用；若日後需要恢復，只要將 EnableUnfilteredFallbackPhase 改為 true。
+            // 詳細頁的實際平台驗證依然保留，避免候選圖片來自其他平台。
+            const bool EnableUnfilteredFallbackPhase = false;
+            bool hasPlatformFilter = !string.IsNullOrWhiteSpace(platform);
+            int searchPhaseCount = hasPlatformFilter && EnableUnfilteredFallbackPhase ? 2 : 1;
+            for (int searchPhase = 0; searchPhase < searchPhaseCount; searchPhase++)
             {
-                TxtStatus.Text = $"🌐 LaunchBox：尋找 {name} / {platform}";
+                if (searchPhase > 0 && aggregatedResults.Count > 0)
+                    break;
 
-                // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
-                // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
-                //（替代名稱／MAME 名稱）也會繼續搜尋，以便找到同一遊戲的其他資料頁。
-                List<string> queryVariants = useConfirmedRelaxedKeyword
-                    ? BuildConfirmedRelaxedSearchQueryVariants(normalizedRelaxedKeyword)
-                    : BuildLaunchBoxQueryVariants(name, relaxationLevel);
+                string searchPlatformFilter = searchPhase == 0 && hasPlatformFilter
+                    ? platform
+                    : string.Empty;
 
-                foreach (string lbQuery in queryVariants)
+                foreach (string name in queryNames)
                 {
-                    if (aggregatedResults.Count >= 6)
-                        goto SearchComplete;
+                    TxtStatus.Text = $"🌐 LaunchBox：尋找 {name} / {platform}";
 
-                    List<string> pages = await SearchDatabaseWebPagesAsync(
-                        client,
-                        "gamesdb.launchbox-app.com",
-                        lbQuery,
-                        platform,
-                        12);
+                    // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
+                    // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
+                    //（替代名稱／MAME 名稱）也會繼續搜尋，以便找到同一遊戲的其他資料頁。
+                    List<string> queryVariants = useConfirmedRelaxedKeyword
+                        ? BuildConfirmedRelaxedSearchQueryVariants(normalizedRelaxedKeyword)
+                        : BuildLaunchBoxQueryVariants(name, relaxationLevel);
 
-                    int resultCountBeforeQuery = aggregatedResults.Count;
-                    var expectedTitles = useConfirmedRelaxedKeyword
-                        ? new List<string> { normalizedRelaxedKeyword }
-                        : new[] { primary, alternativeName }
-                            .Where(x => !string.IsNullOrWhiteSpace(x))
-                            .ToList();
 
-                    foreach (string page in pages)
+                    foreach (string lbQuery in queryVariants)
                     {
                         if (aggregatedResults.Count >= 6)
                             goto SearchComplete;
 
-                        string pageKey = GetPageKey(page);
-                        if (string.IsNullOrWhiteSpace(pageKey) || !processedPageKeys.Add(pageKey))
-                            continue;
+                        List<string> pages = await SearchDatabaseWebPagesAsync(
+                            client,
+                            "gamesdb.launchbox-app.com",
+                            lbQuery,
+                            searchPlatformFilter,
+                            100);
 
-                        if (!titleMatchCache.TryGetValue(pageKey, out bool titleMatches))
+                        int resultCountBeforeQuery = aggregatedResults.Count;
+                        var expectedTitles = useConfirmedRelaxedKeyword
+                            ? new List<string> { normalizedRelaxedKeyword }
+                            : new[] { primary, alternativeName }
+                                .Where(x => !string.IsNullOrWhiteSpace(x))
+                                .ToList();
+
+                        foreach (string page in pages)
                         {
-                            if (useConfirmedRelaxedKeyword)
-                            {
-                                // 放寬搜尋不再比對原始遊戲名稱，只比對使用者確認的新關鍵字；
-                                // 允許該關鍵字作為完整詞組出現在正式標題或 Alternate Names 中。
-                                titleMatches = IsLaunchBoxTitleMatchByKeyword(
-                                    page, normalizedRelaxedKeyword);
-                                if (!titleMatches)
-                                {
-                                    string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
-                                    titleMatches = IsLaunchBoxTitleMatchByKeyword(
-                                        page, normalizedRelaxedKeyword, detailHtml);
-                                }
-                            }
-                            else
-                            {
-                                // 原始搜尋維持正式標題／已登錄 Alternate Names 的精確比對。
-                                titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
-                                if (!titleMatches)
-                                {
-                                    string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
-                                    titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
-                                }
-                            }
-                            titleMatchCache[pageKey] = titleMatches;
-                        }
-
-                        if (!titleMatches)
-                            continue;
-
-                        List<AISearchedImageResult> pageResults =
-                            await ScrapeDatabasePageForImageAsync(
-                                client,
-                                page,
-                                sourceName,
-                                gameFileName,
-                                gameName,
-                                alternativeName,
-                                company,
-                                year,
-                                // 第一階段維持語言／地區優先；第一次放寬起不限制語言。
-                                relaxationLevel == 0 ? language : string.Empty,
-                                platform,
-                                imageType,
-                                tempDir);
-
-                        foreach (AISearchedImageResult pageResult in pageResults)
-                        {
-                            string imageKey = !string.IsNullOrWhiteSpace(pageResult.ImageUri)
-                                ? pageResult.ImageUri.Trim()
-                                : pageResult.ImagePath;
-
-                            if (string.IsNullOrWhiteSpace(imageKey) || !seenImageUris.Add(imageKey))
-                                continue;
-
-                            aggregatedResults.Add(pageResult);
                             if (aggregatedResults.Count >= 6)
                                 goto SearchComplete;
-                        }
-                    }
 
-                    // 此查詢變體已新增候選圖片，代表其完整回傳頁面已處理；不再以同名
-                    // 的更短變體擴大搜尋，以免誤抓同系列遊戲。仍會查詢其他明確名稱。
-                    if (aggregatedResults.Count > resultCountBeforeQuery)
-                        break;
+                            string pageKey = GetPageKey(page);
+                            if (string.IsNullOrWhiteSpace(pageKey) || !processedPageKeys.Add(pageKey))
+                                continue;
+
+                            if (!titleMatchCache.TryGetValue(pageKey, out bool titleMatches))
+                            {
+                                if (useConfirmedRelaxedKeyword)
+                                {
+                                    // 放寬搜尋不再比對原始遊戲名稱，只比對使用者確認的新關鍵字；
+                                    // 允許該關鍵字作為完整詞組出現在正式標題或 Alternate Names 中。
+                                    titleMatches = IsLaunchBoxTitleMatchByKeyword(
+                                        page, normalizedRelaxedKeyword);
+                                    if (!titleMatches)
+                                    {
+                                        string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
+                                        titleMatches = IsLaunchBoxTitleMatchByKeyword(
+                                            page, normalizedRelaxedKeyword, detailHtml);
+                                    }
+                                }
+                                else
+                                {
+                                    // 原始搜尋維持正式標題／已登錄 Alternate Names 的精確比對。
+                                    titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles);
+                                    if (!titleMatches)
+                                    {
+                                        string detailHtml = await FetchLaunchBoxDetailPageHtmlAsync(client, page);
+                                        titleMatches = IsLaunchBoxTitleMatch(page, expectedTitles, detailHtml);
+                                    }
+                                }
+                                titleMatchCache[pageKey] = titleMatches;
+                            }
+
+                            if (!titleMatches)
+                                continue;
+
+                            List<AISearchedImageResult> pageResults =
+                                await ScrapeDatabasePageForImageAsync(
+                                    client,
+                                    page,
+                                    sourceName,
+                                    gameFileName,
+                                    gameName,
+                                    alternativeName,
+                                    company,
+                                    year,
+                                    // 語言只用來排序各地區圖片，不作為圖片篩除條件；無論搜尋階段都適用。
+                                    language,
+                                    platform,
+                                    imageType,
+                                    tempDir);
+
+                            foreach (AISearchedImageResult pageResult in pageResults)
+                            {
+                                string imageKey = !string.IsNullOrWhiteSpace(pageResult.ImageUri)
+                                    ? pageResult.ImageUri.Trim()
+                                    : pageResult.ImagePath;
+
+                                if (string.IsNullOrWhiteSpace(imageKey) || !seenImageUris.Add(imageKey))
+                                    continue;
+
+                                aggregatedResults.Add(pageResult);
+                                if (aggregatedResults.Count >= 6)
+                                    goto SearchComplete;
+                            }
+                        }
+
+                        // 此查詢變體已新增候選圖片，代表其完整回傳頁面已處理；不再以同名
+                        // 的更短變體擴大搜尋，以免誤抓同系列遊戲。仍會查詢其他明確名稱。
+                        if (aggregatedResults.Count > resultCountBeforeQuery)
+                            break;
+                    }
                 }
+
+
+                // 不限定平台的 fallback 程式碼仍保留，但目前開關預設為 false，不會進入該階段。
+                if (aggregatedResults.Count > 0)
+                    break;
             }
 
         SearchComplete:
+
             if (aggregatedResults.Count > 0)
             {
                 List<AISearchedImageResult> finalResults = aggregatedResults
                     .GroupBy(r => !string.IsNullOrWhiteSpace(r.ImageUri) ? r.ImageUri : r.ImagePath,
                         StringComparer.OrdinalIgnoreCase)
                     .Select(g => g.First())
+                    .OrderByDescending(r => GetLaunchBoxLanguageRegionScore(r.Title, language))
                     .Take(6)
                     .ToList();
 
@@ -38778,7 +39122,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string? confirmedKeyword = null;
             var dialog = new Window
             {
-                Title = "放寬線上圖片搜尋關鍵字",
+                Title = "編輯線上圖片搜尋關鍵字",
                 Width = 560,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -38790,22 +39134,27 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             var root = new StackPanel { Margin = new Thickness(18) };
             root.Children.Add(new TextBlock
             {
-                Text = $"原始關鍵字找不到合格圖片，請確認即將使用的放寬關鍵字。\n\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}" +
-                       (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n原優先語言：{language}") +
-                       "\n\n你可以直接使用下方建議，也可以自行修改。確認後將只使用這個新關鍵字搜尋，並以新關鍵字比對 LaunchBox 標題／Alternate Names。",
+                Text = $"請先確認線上圖片搜尋關鍵字。\n\n遊戲：{gameName}\n本機平台：{platform}\n圖片種類：{imageTypeDescription}" +
+                       (string.IsNullOrWhiteSpace(language) ? string.Empty : $"\n優先語言：{language}") +
+                       "\n\n預設關鍵字會包含 platform: XXX。若本機平台名稱與 LaunchBox 不同，可以直接修改 platform: 後面的名稱。\n目前只執行平台限定搜尋。優先語言只用來排列地區版本，不會排除其他語言或地區的圖片；最多提供 6 張不同圖片供你選擇。遊戲標題仍會以 platform: 前面的文字比對。",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
             root.Children.Add(new TextBlock
             {
-                Text = "放寬後的搜尋關鍵字：",
+                Text = "搜尋關鍵字（可編輯）：",
                 Margin = new Thickness(0, 0, 0, 5)
             });
 
+            var parsedSuggestedKeyword = ParseEditableLaunchBoxKeyword(suggestedKeyword);
+            string editableInitialKeyword = string.IsNullOrWhiteSpace(parsedSuggestedKeyword.PlatformKeyword)
+                ? parsedSuggestedKeyword.TitleKeyword
+                : $"{parsedSuggestedKeyword.TitleKeyword} platform: {parsedSuggestedKeyword.PlatformKeyword}";
+
             var keywordBox = new TextBox
             {
-                Text = NormalizeLaunchBoxSearchKeyword(suggestedKeyword),
+                Text = editableInitialKeyword,
                 MinWidth = 500,
                 Padding = new Thickness(7, 6, 7, 6),
                 Margin = new Thickness(0, 0, 0, 16),
@@ -38821,7 +39170,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             };
             var confirmButton = new Button
             {
-                Content = "確定搜尋",
+                Content = "開始搜尋",
                 MinWidth = 100,
                 Padding = new Thickness(12, 5, 12, 5),
                 Margin = new Thickness(0, 0, 8, 0),
@@ -38829,12 +39178,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             };
             confirmButton.Click += (_, _) =>
             {
-                string normalized = NormalizeLaunchBoxSearchKeyword(keywordBox.Text);
-                if (string.IsNullOrWhiteSpace(normalized))
+                var parsedKeyword = ParseEditableLaunchBoxKeyword(keywordBox.Text);
+                string normalized = string.IsNullOrWhiteSpace(parsedKeyword.PlatformKeyword)
+                    ? parsedKeyword.TitleKeyword
+                    : $"{parsedKeyword.TitleKeyword} platform: {parsedKeyword.PlatformKeyword}";
+                if (string.IsNullOrWhiteSpace(normalized) ||
+                    string.IsNullOrWhiteSpace(parsedKeyword.TitleKeyword))
                 {
                     MessageBox.Show(
                         dialog,
-                        "搜尋關鍵字不可空白，請輸入關鍵字或按取消。",
+                        "遊戲標題關鍵字不可空白。請在 platform: XXX 前面輸入遊戲名稱。",
                         "線上圖片搜尋",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
@@ -38873,6 +39226,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return result == true ? confirmedKeyword : null;
         }
 
+        private static bool IsEnglishLaunchBoxLanguage(string? language)
+        {
+            string value = (language ?? string.Empty).Trim().ToLowerInvariant();
+            return value.Contains("english") || value.Contains("英文") ||
+                   value == "en" || value.StartsWith("en-");
+        }
+
         private async Task<List<AISearchedImageResult>> SearchAndDownloadAIImageAsync(
             GameRom rom,
             string imageType)
@@ -38904,18 +39264,81 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             try
             {
+                // 「現在遊戲名稱語言」是 AI 名稱管理設定 TargetLanguage，
+                // 不是遊戲列表中的 rom.Language。
+                // LaunchBox 關鍵字優先使用 English：
+                // - TargetLanguage=English：使用「譯名／目標語言」那一側；
+                //   IsNameExchanged=true 時是 AlternativeName，否則是 RomName。
+                // - TargetLanguage 不是 English，但遊戲原始語言是 English：
+                //   使用「原始名稱」那一側；交換後在 RomName，未交換在 AlternativeName。
+                // 不會把 rom.Language 誤當成「現在遊戲名稱語言」設定。
+                bool gameLanguageIsEnglish = IsEnglishLaunchBoxLanguage(language);
+                bool configuredNameLanguageIsEnglish = IsEnglishLaunchBoxLanguage(
+                    _cachedGameAISettings?.TargetLanguage);
+
+                string sourceNameForKeyword;
+                if (configuredNameLanguageIsEnglish)
+                {
+                    sourceNameForKeyword = rom.IsNameExchanged
+                        ? alternativeName
+                        : gameName;
+                }
+                else if (gameLanguageIsEnglish)
+                {
+                    sourceNameForKeyword = rom.IsNameExchanged
+                        ? gameName
+                        : alternativeName;
+                }
+                else
+                {
+                    // 兩個設定都不是 English 時，先使用未交換狀態對應的來源名稱；
+                    // 若該欄位是空白，再由下方備援欄位處理，不自行改寫名稱內容。
+                    sourceNameForKeyword = rom.IsNameExchanged
+                        ? alternativeName
+                        : gameName;
+                }
+
+                if (string.IsNullOrWhiteSpace(sourceNameForKeyword))
+                {
+                    sourceNameForKeyword = !string.IsNullOrWhiteSpace(gameName)
+                        ? gameName
+                        : (!string.IsNullOrWhiteSpace(alternativeName) ? alternativeName : gameFileName);
+                }
+
+                string normalizedSourceName = NormalizeLaunchBoxSearchKeyword(sourceNameForKeyword);
+                string defaultEditableKeyword = string.IsNullOrWhiteSpace(platform)
+                    ? normalizedSourceName
+                    : $"{normalizedSourceName} platform: {platform.Trim()}";
+                string? confirmedKeyword = ShowOnlineImageSearchKeywordDialog(
+                    gameName, platform, imageTypeDescription, language, defaultEditableKeyword);
+
+                if (string.IsNullOrWhiteSpace(confirmedKeyword))
+                {
+                    return new List<AISearchedImageResult>();
+                }
+
+                var parsedKeyword = ParseEditableLaunchBoxKeyword(confirmedKeyword);
+                if (string.IsNullOrWhiteSpace(parsedKeyword.TitleKeyword))
+                {
+                    MessageBox.Show(
+                        "遊戲標題關鍵字不可空白。請在 platform: XXX 前面輸入遊戲名稱。",
+                        "線上圖片搜尋",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    return new List<AISearchedImageResult>();
+                }
+
+                string launchBoxPlatform = parsedKeyword.PlatformKeyword;
+                string platformForVerification = launchBoxPlatform;
+
                 TxtStatus.Text =
-                    $"🌐 LaunchBox 正在搜尋【{gameName}】的【{imageTypeDescription}】圖片...";
+                    $"🌐 LaunchBox 正在搜尋【{parsedKeyword.TitleKeyword}】的【{imageTypeDescription}】圖片...";
 
-                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-                //    $"[OnlineImageSearch] source=LaunchBox Games Database, " +
-                //    $"name={gameName}, platform={platform}, type={imageType}");
-
-                // 第一階段：使用原始名稱／替代名稱與既有查詢變體。
+                // 使用者確認的關鍵字作為本次搜尋依據；搜尋函式仍執行平台限定與無平台限定兩階段。
                 List<AISearchedImageResult> results = await SearchGameDatabaseImageAsync(
                     client, gameFileName, gameName, alternativeName, company, year,
-                    language, platform, mameName, imageType, imageTypeDescription,
-                    tempDir, relaxationLevel: 0);
+                    language, platformForVerification, mameName, imageType, imageTypeDescription,
+                    tempDir, relaxationLevel: 0, confirmedRelaxedKeyword: parsedKeyword.TitleKeyword);
 
                 if (results.Count > 0)
                 {
@@ -38923,40 +39346,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return results;
                 }
 
-                // 保留原本「是否放寬關鍵字重試」訊息窗；使用者確認放寬後，
-                // 才顯示可編輯的關鍵字視窗。
-                if (!ShowOnlineImageSearchRelaxPrompt(
-                        gameName, platform, imageTypeDescription, language))
-                    return new List<AISearchedImageResult>();
-
-                // 只有一次放寬：先把預計使用的關鍵字交給使用者確認／編輯。
-                string sourceNameForKeyword = !string.IsNullOrWhiteSpace(gameName)
-                    ? gameName
-                    : gameFileName;
-                string suggestedKeyword = BuildRelaxedSearchKeywordSuggestion(sourceNameForKeyword);
-                string? confirmedKeyword = ShowOnlineImageSearchKeywordDialog(
-                    gameName, platform, imageTypeDescription, language, suggestedKeyword);
-
-                if (string.IsNullOrWhiteSpace(confirmedKeyword))
-                    return new List<AISearchedImageResult>();
-
-                TxtStatus.Text = $"🌐 LaunchBox 正在以放寬關鍵字【{confirmedKeyword}】搜尋【{imageTypeDescription}】...";
-
-                // 這是唯一一次放寬搜尋；不再使用原始遊戲名稱做身分比對，
-                // 也不會再彈出其他放寬視窗。放寬階段不限制語言／地區。
-                results = await SearchGameDatabaseImageAsync(
-                    client, gameFileName, gameName, alternativeName, company, year,
-                    language, platform, mameName, imageType, imageTypeDescription,
-                    tempDir, relaxationLevel: 1, confirmedRelaxedKeyword: confirmedKeyword);
-
-                if (results.Count > 0)
-                {
-                    TxtStatus.Text = $"✅ 使用關鍵字【{confirmedKeyword}】找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
-                    return results;
-                }
-
                 MessageBox.Show(
-                    $"使用放寬關鍵字仍找不到符合條件的圖片：\n\n關鍵字：{confirmedKeyword}\n遊戲：{gameName}\n平台：{platform}\n圖片種類：{imageTypeDescription}\n\n你可以再次執行搜尋並修改關鍵字。",
+                    $"找不到符合條件的圖片：\n\n關鍵字：{confirmedKeyword}\n遊戲：{gameName}\n本機平台：{platform}\n圖片種類：{imageTypeDescription}\n\n你可以再次執行搜尋並修改關鍵字或 platform: 後面的平台名稱。",
                     "線上圖片搜尋",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -38964,8 +39355,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                //Debug.WriteLine("[GPC-ONLINE-IMAGE-SEARCH][DEBUG] " + 
-                //    $"[OnlineImageSearch][LaunchBox] Exception: {ex}");
 
                 MessageBox.Show(
                     $"LaunchBox 線上圖片搜尋發生錯誤：\n\n{ex.Message}",

@@ -17,7 +17,12 @@
 
         <!-- 1. 遊戲名稱語言設定 -->
         <StackPanel Grid.Row="0" Margin="0,0,0,15">
-            <TextBlock Text="遊戲名稱語言設定：" FontWeight="Bold" Margin="0,0,0,5"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="遊戲名稱語言設定：" FontWeight="Bold" Margin="0,0,0,5"/>
+            <TextBlock Text="  強烈建議使用English以達到功能最大化"
+               Foreground="Red"
+               FontWeight="Bold"/>
+            </StackPanel>
             <DockPanel>
                 <TextBlock Text="現在遊戲名稱語言：" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CbLanguage" Height="26" Width="200" HorizontalAlignment="Left"/>
