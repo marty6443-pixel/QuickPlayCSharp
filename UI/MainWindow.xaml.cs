@@ -3759,11 +3759,48 @@ namespace QuickPlayCSharp.UI
                         .OrderBy(r => GetGeneralPlatformRomFileKey(r), StringComparer.OrdinalIgnoreCase)
                         .ToList();
 
+                    // 基本資料庫是長期保留已知遊戲基本資料的來源，不應只反映目前清單。
+                    // 重建時先讀取舊資料庫：
+                    // 1. 目前清單仍存在的遊戲，以目前記憶體中的最新資料為準。
+                    // 2. 舊資料庫有、目前清單沒有的遊戲，仍保留原資料，供日後重新 Scan 還原。
+                    var currentRecords = sourceGames
+                        .Select(ToPlatformBasicGameRecord)
+                        .Where(g => g != null && !string.IsNullOrWhiteSpace(g.RomFileName))
+                        .ToList();
+
+                    var existingDatabase = LoadPlatformBasicGameDatabase(platform.PlatformName);
+                    var mergedRecords = new Dictionary<string, PlatformBasicGameRecord>(
+                        StringComparer.OrdinalIgnoreCase);
+
+                    // 先加入目前清單資料；同檔名時以最新資料覆蓋舊資料。
+                    foreach (var record in currentRecords)
+                    {
+                        string key = NormalizePlatformGameFileName(record.RomFileName);
+                        if (!string.IsNullOrWhiteSpace(key))
+                            mergedRecords[key] = record;
+                    }
+
+                    // 保留已從目前清單刪除、但舊基本資料庫仍有紀錄的遊戲。
+                    foreach (var record in existingDatabase.Games ?? new List<PlatformBasicGameRecord>())
+                    {
+                        if (record == null)
+                            continue;
+
+                        string key = NormalizePlatformGameFileName(record.RomFileName);
+                        if (string.IsNullOrWhiteSpace(key))
+                            continue;
+
+                        if (!mergedRecords.ContainsKey(key))
+                            mergedRecords[key] = record;
+                    }
+
                     var database = new PlatformBasicGameDatabase
                     {
                         Version = 1,
                         PlatformName = platform.PlatformName,
-                        Games = sourceGames.Select(ToPlatformBasicGameRecord).ToList()
+                        Games = mergedRecords.Values
+                            .OrderBy(g => NormalizePlatformGameFileName(g.RomFileName), StringComparer.OrdinalIgnoreCase)
+                            .ToList()
                     };
 
                     // DEBUG MARKED: Debug.WriteLine(
