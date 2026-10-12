@@ -373,9 +373,11 @@ namespace QuickPlayCSharp.UI
             public bool IsGroupParent { get; init; }
             public bool IsGroupChild { get; init; }
         }
-        // 🔒 清除搜尋關鍵字時，先保存真正選中的遊戲。
-        // 清除搜尋會重新建立整個清單；此快照用來避免卡片模式先跳第 1 頁，
-        // 以及傳統模式最後停在第 1 筆。
+        // 🔒 一般搜尋開始前的原始選取。整個搜尋期間固定保留，
+        // 即使某輪結果不包含該遊戲、目前選取被清空，也能在清除搜尋時還原。
+        private SelectionState? _searchOriginalSelection;
+
+        // 🔒 清除搜尋時交給刷新流程使用的選取快照。
         private SelectionState? _pendingSearchClearSelection;
 
         // ⭐ 卡片模式非同步載入世代。只允許最新一次載入回寫 ItemsSource。
@@ -6635,27 +6637,9 @@ namespace QuickPlayCSharp.UI
 
                 if (_pendingSearchClearSelection != null)
                 {
-                    var state = _pendingSearchClearSelection;
-
-                    pendingCardTarget = filteredScope.FirstOrDefault(r =>
-                        string.Equals(
-                            r.RomPath ?? string.Empty,
-                            state.RomPath ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(
-                            r.MameName ?? string.Empty,
-                            state.MameName ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(
-                            r.Platform ?? string.Empty,
-                            state.Platform ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(
-                            r.GroupId ?? string.Empty,
-                            state.GroupId ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        r.IsGroupParent == state.IsGroupParent &&
-                        r.IsGroupChild == state.IsGroupChild);
+                    pendingCardTarget = FindRomBySelectionState(
+                        filteredScope,
+                        _pendingSearchClearSelection);
                 }
 
                 if (pendingCardTarget == null && platformSwitchTarget != null)
@@ -23881,6 +23865,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private void FilterRomList(string criteria, string keyword, bool transferFocus = false)
         {
+            // 一般搜尋只在整段搜尋流程開始時捕捉一次原始選取。
+            // 不可每次關鍵字變動都重新捕捉，否則當某輪結果不含原遊戲、
+            // 選取被清空後，原始目標就會遺失。跨平台搜尋沿用自己的來源快照。
+            if (!string.IsNullOrWhiteSpace(keyword) &&
+                !_isCrossPlatformKeywordSearch &&
+                _searchOriginalSelection == null)
+            {
+                _searchOriginalSelection = CaptureCurrentSelection();
+            }
+
             _isSearching = true;
             _currentSearchCriteria = criteria;
             _currentSearchKeyword = keyword;
@@ -23961,24 +23955,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     pendingTarget = FindCrossPlatformKeywordSearchTarget(_allFilteredGames);
                 }
-                if (pendingTarget == null && _pendingSearchClearSelection != null)
+                else if (!string.IsNullOrWhiteSpace(keyword) && _searchOriginalSelection != null)
                 {
-                    var state = _pendingSearchClearSelection;
-                    pendingTarget = _allFilteredGames.FirstOrDefault(r =>
-                        string.Equals(r.RomPath ?? string.Empty,
-                            state.RomPath ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.MameName ?? string.Empty,
-                            state.MameName ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.Platform ?? string.Empty,
-                            state.Platform ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.GroupId ?? string.Empty,
-                            state.GroupId ?? string.Empty,
-                            StringComparison.OrdinalIgnoreCase) &&
-                        r.IsGroupParent == state.IsGroupParent &&
-                        r.IsGroupChild == state.IsGroupChild);
+                    pendingTarget = FindRomBySelectionState(
+                        _allFilteredGames,
+                        _searchOriginalSelection);
+                }
+                else if (string.IsNullOrWhiteSpace(keyword) && _pendingSearchClearSelection != null)
+                {
+                    pendingTarget = FindRomBySelectionState(
+                        _allFilteredGames,
+                        _pendingSearchClearSelection);
                 }
 
                 if (pendingTarget != null)
@@ -23989,30 +23976,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         : 1;
                     _selectedGame = pendingTarget;
                 }
-                else if (_selectedGame != null &&
-                         _allFilteredGames.Contains(_selectedGame))
-                {
-                    int selectedIndex = _allFilteredGames.IndexOf(_selectedGame);
-                    _currentPage = selectedIndex >= 0
-                        ? (selectedIndex / Math.Max(1, _pageSize)) + 1
-                        : 1;
-                }
                 else
                 {
+                    // 原選取不在結果內，或原本就沒有選取：不自動選第一張卡片。
                     _currentPage = 1;
-
-                    if (_selectedGame != null &&
-                        !_allFilteredGames.Contains(_selectedGame))
-                    {
-                        _selectedGame = null;
-                    }
+                    _selectedGame = null;
+                    if (RomCardListBox != null)
+                        RomCardListBox.SelectedItem = null;
                 }
 
                 UpdateCardImageTypesDropdown(
                     _allFilteredGames);
 
-                _ = LoadPagedGamesAsync(
-                    _allFilteredGames);
+                _ = LoadSearchResultsAndRestoreCardSelectionAsync(
+                    _allFilteredGames,
+                    pendingTarget,
+                    keyword);
 
                 return;
             }
@@ -24023,62 +24002,68 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RomDataGrid.ItemsSource = sortedFiltered;
             ApplySortVisualSync();
 
-            // ⭐ 跨平台關鍵字搜尋：一般關鍵字篩選完成後，將選取點放回原遊戲。
+            // 一般搜尋與跨平台搜尋都必須在 ItemsSource 重建後，明確決定選取目標。
+            // 一般搜尋以「整段搜尋開始前」的快照為準；目標不在結果內就維持無選取。
+            GameRom? targetRom = null;
             if (_isCrossPlatformKeywordSearch && _crossPlatformKeywordSearchSourceSelection != null)
             {
-                var targetRom = FindCrossPlatformKeywordSearchTarget(sortedFiltered);
-                if (targetRom != null)
-                {
-                    RomDataGrid.SelectedItem = targetRom;
-                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
-                    _selectedGame = targetRom;
-
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (!_isCrossPlatformKeywordSearch || RomDataGrid.SelectedItem != targetRom)
-                            return;
-                        RomDataGrid.UpdateLayout();
-                        RomDataGrid.ScrollIntoView(targetRom);
-                        UpdateRightPanelPreview();
-                    }), DispatcherPriority.Loaded);
-                }
+                targetRom = FindCrossPlatformKeywordSearchTarget(sortedFiltered);
+            }
+            else if (!string.IsNullOrWhiteSpace(keyword) && _searchOriginalSelection != null)
+            {
+                targetRom = FindRomBySelectionState(sortedFiltered, _searchOriginalSelection);
             }
 
-            if (transferFocus && RomDataGrid.Items.Count > 0)
+            if (targetRom != null)
             {
-                // ⚠️ 不要因為需要把 DataGrid Focus 起來，就先選第一筆。
-                // F5 / 啟動時會另外由 RestoreSelection() 還原上次的遊戲。
-                // 這裡只負責讓 DataGrid 取得 Focus，不建立「第一筆遊戲」的假選取。
-                var firstItem = RomDataGrid.Items[0];
+                RomDataGrid.SelectedItem = targetRom;
+                RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
+                _selectedGame = targetRom;
 
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    RomDataGrid.Focus();
+                    // 延遲定位只對仍是目前這一輪搜尋的目標生效，避免舊關鍵字回呼覆蓋新結果。
+                    if (!RomDataGrid.Items.Contains(targetRom))
+                        return;
+                    if (_isSearching &&
+                        !string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal))
+                        return;
 
-                    if (RomDataGrid.ItemContainerGenerator.ContainerFromItem(firstItem) is System.Windows.Controls.DataGridRow row)
-                    {
-                        row.Focus();
-                    }
-                }), System.Windows.Threading.DispatcherPriority.Loaded);
+                    RomDataGrid.UpdateLayout();
+                    RomDataGrid.ScrollIntoView(targetRom);
+                    RomDataGrid.CurrentCell = new DataGridCellInfo(
+                        targetRom,
+                        RomDataGrid.Columns.FirstOrDefault());
+                    UpdateCurrentCellHighlight();
+                    UpdateRightPanelPreview();
+                }), DispatcherPriority.Loaded);
             }
             else
             {
-                // 預設狀態：完全不選遊戲。
-                // 若有之前選中的遊戲，呼叫端的 RestoreSelection()
-                // 會在此之後直接恢復該遊戲。
+                // 搜尋結果不含原本選取的遊戲，或原本沒有選取：清除所有選取狀態。
                 RomDataGrid.SelectedItem = null;
                 RomDataGrid.SelectedIndex = -1;
+                _selectedGame = null;
+            }
+
+            if (transferFocus)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    RomDataGrid.Focus();
+                    if (targetRom != null &&
+                        RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
+                    {
+                        row.Focus();
+                    }
+                }), DispatcherPriority.Loaded);
             }
 
             TxtStatus.Text = $"於當前範圍內搜尋【{keyword}】，找到 {finalFiltered.Count} 款相符的遊戲。";
 
-            // 一般搜尋預設不選任何遊戲；跨平台關鍵字搜尋則保留原本遊戲的選取點。
-            if (!(_isCrossPlatformKeywordSearch && _crossPlatformKeywordSearchSourceSelection != null &&
-                  FindCrossPlatformKeywordSearchTarget(sortedFiltered) != null))
-            {
-                RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
-            }
+            // 搜尋結果若包含原本選取的遊戲，前面已設定 SelectedItem 並安排畫面定位；
+            // 此處不可再把它清掉，否則畫面雖然捲動到目標，列卻會變成未選取狀態。
+            // 只有在 targetRom 為 null 時才維持未選取，而該狀態已在上方處理。
         }
         private List<GameRom> GetBaseScopeRoms()
         {
@@ -25589,6 +25574,65 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RefreshCurrentListCore(true);
 
         }
+        private static GameRom? FindRomBySelectionState(
+            IEnumerable<GameRom> candidates,
+            SelectionState? state)
+        {
+            if (state == null ||
+                (string.IsNullOrWhiteSpace(state.RomPath) &&
+                 string.IsNullOrWhiteSpace(state.MameName)))
+            {
+                return null;
+            }
+
+            return candidates.FirstOrDefault(r =>
+                string.Equals(r.RomPath ?? string.Empty,
+                    state.RomPath ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MameName ?? string.Empty,
+                    state.MameName ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform ?? string.Empty,
+                    state.Platform ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.GroupId ?? string.Empty,
+                    state.GroupId ?? string.Empty,
+                    StringComparison.OrdinalIgnoreCase) &&
+                r.IsGroupParent == state.IsGroupParent &&
+                r.IsGroupChild == state.IsGroupChild);
+        }
+
+        private async Task LoadSearchResultsAndRestoreCardSelectionAsync(
+            List<GameRom> games,
+            GameRom? target,
+            string keyword)
+        {
+            await LoadPagedGamesAsync(games);
+
+            if (!_isModernCardView || RomCardListBox == null)
+                return;
+
+            // 若使用者已開始另一輪搜尋，舊的非同步載入不得更改目前選取。
+            if (!string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal) ||
+                !_isSearching)
+            {
+                return;
+            }
+
+            if (target == null ||
+                !_allFilteredGames.Contains(target) ||
+                !RomCardListBox.Items.Contains(target))
+            {
+                RomCardListBox.SelectedItem = null;
+                _selectedGame = null;
+                return;
+            }
+
+            RomCardListBox.SelectedItem = target;
+            _selectedGame = target;
+            RomCardListBox.ScrollIntoView(target);
+        }
+
         private GameRom? FindTargetRom(SelectionState state)
         {
             IEnumerable<GameRom> candidates = RomDataGrid.Items
@@ -26036,6 +26080,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // pending selection 計算，因此這裡只等待目標卡片真正產生。
                 if (restoreCardSelection)
                     await RestoreCardSelectionAfterRefreshAsync(selection);
+                else if (_pendingSearchClearSelection != null)
+                {
+                    _selectedGame = null;
+                    if (RomCardListBox != null)
+                        RomCardListBox.SelectedItem = null;
+                }
             }
             else
             {
@@ -26044,6 +26094,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             _pendingSearchClearSelection = null;
+            if (string.IsNullOrWhiteSpace(_currentSearchKeyword) && !_isCrossPlatformKeywordSearch)
+                _searchOriginalSelection = null;
 
             UpdatePlatformTreeView();
 
@@ -26151,7 +26203,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // ⭐ 清除搜尋前先保存真正選中的遊戲。
                 // WPF 在重新指定 ItemsSource 時可能暫時選到第一筆；
                 // 後續刷新一律以這份快照定位。
-                _pendingSearchClearSelection = CaptureCurrentSelection();
+                _pendingSearchClearSelection = _searchOriginalSelection ?? CaptureCurrentSelection();
 
                 // ⭐ 清除搜尋的瞬間淘汰舊搜尋卡片載入，避免舊工作晚一步
                 // 完成後把畫面重新覆蓋成搜尋結果的第 1 頁。
@@ -26198,7 +26250,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ⭐ 只讓 TextChanged 統一處理清除搜尋與刷新。
             // 舊版這裡又手動呼叫 PlatformTreeView_SelectedItemChanged，
             // 會造成「一次按鈕 → 兩次刷新」：卡片先到第 1 頁，再跳回目標頁。
-            _pendingSearchClearSelection = CaptureCurrentSelection();
+            _pendingSearchClearSelection = _searchOriginalSelection ?? CaptureCurrentSelection();
 
             _isSearching = false;
             _isCrossPlatformKeywordSearch = false;
@@ -32386,6 +32438,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             _currentSearchCriteria = "GameNameComposite";
             _currentSearchKeyword = keyword;
             _pendingSearchClearSelection = null;
+            _searchOriginalSelection = null;
 
             // 先切到「全部遊戲」。PlatformTreeView_SelectedItemChanged 會完成既有刷新。
             string currentTag = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
@@ -40834,7 +40887,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 絕對不要使用 SelectedItem，否則多選會被壓成單選。
                 RestoreEditSelectionSnapshot();
 
-                // 第一筆當時選中的遊戲就是定位錨點。
+                // Snapshot 第一筆已優先保存「按下資料鎖定時真正的 SelectedItem」，
+                // 不使用 SelectedItems 原始列舉順序，避免多選或編輯狀態下定位到別款遊戲。
                 // 這裡使用同一個 GameRom 物件，不重新用 RomPath / MameName 猜測。
                 GameRom? anchorRom = _editSelectionSnapshot
                     .FirstOrDefault(r =>
@@ -40844,6 +40898,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
 
                 _selectedGame = anchorRom;
+
+                // 除了捲動，還要把 CurrentCell 明確對準鎖定前的主要選取，
+                // 否則 WPF 多選還原後可能保留另一筆的 CurrentCell，視覺追蹤仍會跳走。
+                if (RomDataGrid.Columns.Count > 0)
+                    RomDataGrid.CurrentCell = new DataGridCellInfo(anchorRom, RomDataGrid.Columns[0]);
 
                 // 確保 DataGrid 已完成 Refresh / 排序後再定位。
                 RomDataGrid.UpdateLayout();
@@ -40856,7 +40915,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         try
                         {
                             RomDataGrid.UpdateLayout();
+                            if (RomDataGrid.Columns.Count > 0)
+                                RomDataGrid.CurrentCell = new DataGridCellInfo(anchorRom, RomDataGrid.Columns[0]);
                             RomDataGrid.ScrollIntoView(anchorRom);
+                            UpdateCurrentCellHighlight();
 
                             var row = RomDataGrid.ItemContainerGenerator
                                 .ContainerFromItem(anchorRom) as DataGridRow;
@@ -40925,6 +40987,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomDataGrid == null)
                 return;
 
+            // ⭐ 一般搜尋完成後，SelectedItem 才是使用者目前實際選取的遊戲。
+            // 不可優先採用 CurrentCell.Item：它可能仍指向搜尋前的舊遊戲，
+            // 即使該遊戲也在結果內，也會讓後續定位跳回舊位置。
+            if (RomDataGrid.SelectedItem is GameRom activeSelectedRom)
+                _editSelectionSnapshot.Add(activeSelectedRom);
+            else if (RomDataGrid.CurrentCell.Item is GameRom activeCellRom)
+                _editSelectionSnapshot.Add(activeCellRom);
+
+            // 保留其餘多選項目，但不要改變主要定位目標的優先順序。
             foreach (var item in RomDataGrid.SelectedItems.OfType<GameRom>())
             {
                 if (!_editSelectionSnapshot.Contains(item))
@@ -40965,6 +41036,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 RomDataGrid.SelectedItems.Clear();
                 foreach (var rom in validItems)
                     RomDataGrid.SelectedItems.Add(rom);
+
+                // 只用快照第一筆作為定位錨點；不額外更改一般搜尋的選取順序。
                 _selectedGame = validItems[0];
             }
             catch (Exception ex)
