@@ -42,6 +42,8 @@ namespace QuickPlayCSharp.UI
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
         private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
+        // Loaded 事件中的視窗一次性初始化只執行一次；資料載入則獨立成可重複呼叫的流程。
+        private bool _windowLoadedInitializationCompleted = false;
         // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
         private string _romsBackupJson = string.Empty;
 
@@ -471,6 +473,13 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Forms.ToolStripSeparator? _trayCaptureGameMenuSeparator = null;
         private System.Windows.Forms.ToolStripMenuItem? _trayTranslateGameMenuItem = null;
         private System.Windows.Forms.ToolStripSeparator? _trayTranslateGameMenuSeparator = null;
+
+        // F5 的 KeyUp 可能因重載期間視窗暫時停用而沒有路由到 MainWindow。
+        // 使用實體鍵盤狀態解除 stale gate，避免下一次 F5 被無聲吃掉。
+        private const int VkF5 = 0x74;
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterHotKey(
@@ -3838,8 +3847,11 @@ namespace QuickPlayCSharp.UI
         }
 
         // 🎯【終極核心開機引擎】：完美融合群組磁鐵排序與經典系列開機防線
-        private async void Window_Loaded(object sender, RoutedEventArgs e)
+        private void InitializeWindowLoadedOnce()
         {
+            if (_windowLoadedInitializationCompleted)
+                return;
+
             // =========================================================
             // 🎯【F5 視窗狀態還原】
             // 如果有傳入初始視窗資訊，直接使用 F5 當下抓到的
@@ -3878,10 +3890,30 @@ namespace QuickPlayCSharp.UI
             // 🎯 1. 把欄位寬度的初始化與還原提到最前面執行，避免畫面渲染時突兀跳動
             InitColumnWidthTracking();
 
+            _windowLoadedInitializationCompleted = true;
+        }
+
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            // 一次性視窗設定（位置、尺寸、欄位寬度追蹤）；不放入可重複執行的資料載入流程。
+            InitializeWindowLoadedOnce();
+
+            LoadingWindow loader = await ReloadApplicationDataAsync();
+            await RestoreUiStateAfterDataLoadAsync(loader);
+        }
+
+        // ================================================================
+        // 可重複執行的設定 / 快取載入階段。
+        // 不建立或關閉 MainWindow、不註冊視窗事件；Loaded 與未來的原視窗刷新共用。
+        // ================================================================
+        private async Task<LoadingWindow> ReloadApplicationDataAsync(bool waitForMergedChangesCommit = false)
+        {
+            _isInitializing = true;
             LoadCachedGameAISettings();
 
+            // LoadingWindow 屬於這次資料載入工作，不是 MainWindow 的一次性初始化。
             var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
-            loader.Owner = this; // 🌟 綁定所有權
+            loader.Owner = this;
             if (!loader.IsVisible) loader.Show();
 
             IProgress<int> progress = new Progress<int>(value => { loader.PbLoading.Value = value; });
@@ -3905,11 +3937,15 @@ namespace QuickPlayCSharp.UI
                 string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
                 if (System.IO.File.Exists(configPath))
                     _customPlatforms = System.Text.Json.JsonSerializer.Deserialize<List<CustomPlatformConfig>>(System.IO.File.ReadAllText(configPath)) ?? new List<CustomPlatformConfig>();
+                else
+                    _customPlatforms = new List<CustomPlatformConfig>();
 
                 progress.Report(20);
 
                 if (File.Exists(_seriesConfigPath))
                     _customSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(File.ReadAllText(_seriesConfigPath)) ?? new List<CustomSeriesConfig>();
+                else
+                    _customSeries = new List<CustomSeriesConfig>();
 
                 UpdatePlatformTreeView();
                 progress.Report(40);
@@ -3952,8 +3988,18 @@ namespace QuickPlayCSharp.UI
                         progress.Report(60);
                         _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
                     }
+                    else
+                    {
+                        // JSON 可解析但內容為 null 時，視為空快取，避免重載沿用上一輪的 ROM 清單。
+                        _allScannedRoms = new List<GameRom>();
+                    }
                 }
                 catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
+            }
+
+            else
+            {
+                _allScannedRoms = new List<GameRom>();
             }
 
             bool hadRomChanges = await MergeRomChangesIntoMemoryAsync();
@@ -4039,25 +4085,21 @@ namespace QuickPlayCSharp.UI
             // ================================================================
             if (hadRomChanges || romFileNameChanged)
             {
-                // DEBUG MARKED: Debug.WriteLine(
-                    // DEBUG MARKED: "[rom_cache] Startup merge complete; schedule background full save.");
-
-                _ = SaveRomCacheToDiskAsync(fullSave: true)
-                    .ContinueWith(
-                        t =>
-                        {
-                            if (t.IsFaulted)
-                            {
-                                // DEBUG MARKED: Debug.WriteLine(
-                                    // DEBUG MARKED: $"[rom_cache] Background startup save failed: {t.Exception}");
-                            }
-                            else
-                            {
-                                // DEBUG MARKED: Debug.WriteLine(
-                                    // DEBUG MARKED: $"[rom_cache] Background startup save completed: {t.Result}");
-                            }
-                        },
-                        TaskScheduler.Default);
+                if (waitForMergedChangesCommit)
+                {
+                    // F5 原視窗刷新必須確認 Merge 後的資料已完成提交，才刷新 UI。
+                    // 若提交失敗，SaveRomCacheToDiskAsync 會保留 Delta，畫面仍可繼續載入。
+                    bool mergedSaveSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
+                    if (!mergedSaveSucceeded)
+                    {
+                        TxtStatus.Text = "⚠️ 部分增量資料尚未完成快取提交；已保留 rom_changes.json，請稍後再按 F5。";
+                    }
+                }
+                else
+                {
+                    // 一般開機仍保留原本的背景寫入方式，避免啟動時等待大型快取序列化。
+                    _ = SaveRomCacheToDiskAsync(fullSave: true);
+                }
             }
             else
             {
@@ -4075,10 +4117,18 @@ namespace QuickPlayCSharp.UI
             progress.Report(80);
             UpdatePlatformTreeView();
             _isInitializing = false;
+            return loader;
+        }
 
+        // ================================================================
+        // 資料載入完成後，還原平台 / 模式 / 選取項目並刷新目前 UI。
+        // 未來 F5 改為同一視窗重載時，可以在提交快取後重複呼叫此流程。
+        // ================================================================
+        private async Task RestoreUiStateAfterDataLoadAsync(LoadingWindow loader)
+        {
             // 3. 焦點還原與最後 UI 設定
             _isRestoringState = true; // 🔒 保持上鎖
-            await Dispatcher.InvokeAsync(async () =>
+            Task uiRestoreTask = await Dispatcher.InvokeAsync<Task>(async () =>
             {
                 string targetTag = !string.IsNullOrEmpty(_savedTargetTag) ? _savedTargetTag : "ALL_GAMES";
                 string savedPath = string.Empty;
@@ -4147,7 +4197,18 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
+                        // 同一 MainWindow 內 F5 時，不能只改旗標；也要把卡片模式視覺控制項
+                        // 還原成原本新視窗的 Traditional 初始狀態。
                         _isModernCardView = false;
+                        BtnToggleViewMode.Content = "🔄 切換為：現代模式 (卡片網格)";
+                        ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
+                        ModernPaginationBar.Visibility = Visibility.Collapsed;
+                        RomCardListBox.Visibility = Visibility.Collapsed;
+                        TraditionalModePanel.Visibility = Visibility.Visible;
+                        BtnToggleEdit.Visibility = Visibility.Visible;
+                        BtnCancelEdit.Visibility = _isEditingMode
+                            ? Visibility.Visible
+                            : Visibility.Collapsed;
                     }
                 }
 
@@ -4688,17 +4749,20 @@ namespace QuickPlayCSharp.UI
                 }), System.Windows.Threading.DispatcherPriority.ContextIdle);
 
             }, System.Windows.Threading.DispatcherPriority.Background);
+            // DispatcherOperation<Task> 與內層 Task 都必須等待，否則 async lambda
+            // 會在第一個 await 後繼續背景還原，而外層過早顯示 UI / 關閉 LoadingWindow。
+            await uiRestoreTask;
+
+            // Parent / Child 最後角色鎖由低優先序 Dispatcher 回呼解除；讓它完成再交還 UI。
+            while (_isRestoringState)
+                await Task.Delay(20);
+
             // 🎯 開機 / F5 還原時，前面已從 last_selected_rom.txt 載入
             // _activeSortPropertyName / _activeSortDirection。
             // 這裡不能再呼叫 ApplyDefaultSort()，否則會把使用者上次的排序
             // （例如 SortWeight|Asc）覆蓋成預設排序。
             //
             // 一般首次啟動沒有保存排序時，載入流程本身會維持既有預設值。
-            if (!_isRestoringState)
-            {
-                ApplyDefaultSort();
-            }
-
             // 🛡️ F5 重啟競速保護：
             // 舊視窗在 RebootMainWindow() 中可能已經 Close()，
             // 但這個 async 初始化流程仍可能從 Dispatcher 回來。
@@ -4729,6 +4793,7 @@ namespace QuickPlayCSharp.UI
             loader.Close();
 
         }
+
 
         // ⭕ 手動點擊「掃描 ROM」按鈕
         private async void BtnScan_Click(object sender, RoutedEventArgs e)
@@ -13644,18 +13709,26 @@ namespace QuickPlayCSharp.UI
 
         private bool _isRebootingByF5 = false;
 
-        // F5 是「跨 MainWindow」的重啟操作。F5 建立新 MainWindow 後，
-        // 新視窗的 instance 欄位會重新初始化，因此單純使用 instance bool
-        // 無法阻止「舊視窗排隊的 F5」在新視窗出現後再次觸發重啟。
-        // 以下狀態刻意做成 process-wide static，並配合 F5 KeyUp 解鎖。
+        // F5 會完整提交快取並在目前 MainWindow 內重載資料。
+        // process-wide static gate 仍用來阻止快速連按造成的重入，並配合 F5 KeyUp 解鎖。
         private static int _f5RebootInProgress = 0;
         private static int _f5KeyDown = 0;
         private static int _suppressF5UntilKeyUp = 0;
 
-        // F5 重啟完成後不要立刻解除 process-wide gate。
-        // 快速連按時，後續輸入可能已排在 Dispatcher queue；若 Show() 後立即解鎖，
-        // 這些輸入可能被新的 MainWindow 接手，造成第二次 Reboot。
+        // F5 重載完成後不要立刻解除 process-wide gate。
+        // 快速連按時，後續輸入可能已排在 Dispatcher queue；必須讓目前輸入消化後才解鎖。
         // 先等 ContextIdle，再等 ApplicationIdle，讓目前排隊的輸入消化完。
+        private static bool IsF5PhysicallyDown()
+        {
+            return (GetAsyncKeyState(VkF5) & 0x8000) != 0;
+        }
+
+        private static void ClearF5KeySuppression()
+        {
+            Interlocked.Exchange(ref _f5KeyDown, 0);
+            Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+        }
+
         private static void ReleaseF5RebootGateAfterInputDrain(
             System.Windows.Threading.Dispatcher dispatcher)
         {
@@ -13670,8 +13743,34 @@ namespace QuickPlayCSharp.UI
                         {
                             Interlocked.Exchange(ref _f5RebootInProgress, 0);
 
-                            if (Volatile.Read(ref _f5KeyDown) == 0)
-                                Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+                            // 視窗在 F5 過程中曾停用，原本的 PreviewKeyUp 可能漏收，
+                            // 因而不能只看 _f5KeyDown 這個由事件更新的旗標。
+                            // 以 OS 的實體鍵狀態判斷，已放開就立即清除 stale suppression。
+                            if (!IsF5PhysicallyDown())
+                            {
+                                ClearF5KeySuppression();
+                                return;
+                            }
+
+                            // 使用者若在重載期間一直按住 F5，維持抑制直到真正放開。
+                            // Timer 不依賴 MainWindow 是否收到 KeyUp，因此不會永久卡住。
+                            var releaseTimer = new DispatcherTimer
+                            {
+                                Interval = TimeSpan.FromMilliseconds(80)
+                            };
+                            EventHandler? tickHandler = null;
+                            tickHandler = (sender, args) =>
+                            {
+                                if (IsF5PhysicallyDown())
+                                    return;
+
+                                releaseTimer.Stop();
+                                if (tickHandler != null)
+                                    releaseTimer.Tick -= tickHandler;
+                                ClearF5KeySuppression();
+                            };
+                            releaseTimer.Tick += tickHandler;
+                            releaseTimer.Start();
                         }),
                         System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 }),
@@ -13744,8 +13843,25 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F5:
-                    // F5：完全保留原本的重啟流程。
-                    // 這裡只處理「重複 F5」防護，不改變 RebootMainWindow 的核心流程。
+                    if (_isInitializing || _isRestoringState)
+                    {
+                        TxtStatus.Text = "⚠️ 系統仍在初始化或還原畫面，請稍候再按 F5。";
+                        return;
+                    }
+
+                    // F5 會把目前資料完整提交至 rom_cache.json；未鎖定的編輯工作階段不能被意外提交。
+                    if (_isEditingMode || _isPreparingEditBackup)
+                    {
+                        TxtStatus.Text = "⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。";
+                        return;
+                    }
+
+                    if (_isScanningRoms || _isRomScanningForDeltaProtection)
+                    {
+                        TxtStatus.Text = "⚠️ ROM 掃描尚未完成，請稍候再按 F5 重新載入。";
+                        return;
+                    }
+
                     if (_isSavingToDisk)
                     {
                         TxtStatus.Text =
@@ -13753,7 +13869,7 @@ namespace QuickPlayCSharp.UI
                         return;
                     }
 
-                    // 跨 MainWindow 的原子閘門：同一時間整個 GPC process 只允許一個 F5 reboot。
+                    // 跨 MainWindow 的原子閘門：保留既有 F5 防重入機制。
                     if (Interlocked.CompareExchange(ref _f5RebootInProgress, 1, 0) != 0)
                         return;
 
@@ -29984,78 +30100,244 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private sealed class F5PlayTimeResumeState
+        {
+            public bool WasRunning { get; set; }
+            public string RomPath { get; set; } = string.Empty;
+            public string MameName { get; set; } = string.Empty;
+            public string Platform { get; set; } = string.Empty;
+            public string GroupId { get; set; } = string.Empty;
+            public bool IsGroupChild { get; set; }
+            public long TotalPlayTimeSeconds { get; set; }
+        }
+
+        private F5PlayTimeResumeState? SuspendGamePlayTimeForF5Refresh()
+        {
+            if (!_gamePlayTimeRunning || _gamePlayTimeRom == null)
+                return null;
+
+            // 先將最後一段時間寫入目前記憶體物件，接著停止 Timer，
+            // 避免資料重新載入時 Timer 繼續修改即將被替換的舊 GameRom。
+            UpdateGamePlayTimeDisplay();
+            GameRom runningRom = _gamePlayTimeRom;
+
+            var state = new F5PlayTimeResumeState
+            {
+                WasRunning = true,
+                RomPath = runningRom.RomPath ?? string.Empty,
+                MameName = runningRom.MameName ?? string.Empty,
+                Platform = runningRom.Platform ?? string.Empty,
+                GroupId = runningRom.GroupId ?? string.Empty,
+                IsGroupChild = runningRom.IsGroupChild,
+                TotalPlayTimeSeconds = runningRom.TotalPlayTimeSeconds
+            };
+
+            _gamePlayTimeTimer?.Stop();
+            _gamePlayTimeStopwatch?.Stop();
+            _gamePlayTimeRunning = false;
+            _gamePlayTimeRom = null;
+            _gamePlayTimeStopwatch = null;
+            _gamePlayTimeBaseSeconds = 0;
+            return state;
+        }
+
+        private void ResumeGamePlayTimeAfterF5Refresh(F5PlayTimeResumeState? state)
+        {
+            if (state == null || !state.WasRunning || !IsGameRunning)
+                return;
+
+            // 重新載入後 GameRom 都是新物件；用實體路徑、平台與群組身分重新連接 Timer。
+            GameRom? target = null;
+            if (!string.IsNullOrWhiteSpace(state.RomPath))
+            {
+                target = _allScannedRoms.FirstOrDefault(r =>
+                    !r.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild &&
+                    string.Equals(r.RomPath ?? string.Empty, state.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform ?? string.Empty, state.Platform, StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(state.GroupId) ||
+                     string.Equals(r.GroupId ?? string.Empty, state.GroupId, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (target == null && !string.IsNullOrWhiteSpace(state.MameName))
+            {
+                target = _allScannedRoms.FirstOrDefault(r =>
+                    !r.IsGroupParent &&
+                    r.IsGroupChild == state.IsGroupChild &&
+                    string.Equals(r.MameName ?? string.Empty, state.MameName, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.Platform ?? string.Empty, state.Platform, StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(state.GroupId) ||
+                     string.Equals(r.GroupId ?? string.Empty, state.GroupId, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            if (target == null)
+                return;
+
+            if (target.TotalPlayTimeSeconds < state.TotalPlayTimeSeconds)
+                target.TotalPlayTimeSeconds = state.TotalPlayTimeSeconds;
+
+            StartGamePlayTimeTimer(target);
+        }
+
+        private void ResetSearchStateForF5Refresh()
+        {
+            _searchDebounceTimer?.Stop();
+            _searchResetTimer?.Stop();
+            _previewDebounceTimer?.Stop();
+            _cardResizeTimer?.Stop();
+            Interlocked.Increment(ref _cardLoadGeneration);
+            Interlocked.Increment(ref _aiTrackingGeneration);
+            Interlocked.Increment(ref _selectionRestoreGeneration);
+            Interlocked.Increment(ref _dataGridAutoRestoreGeneration);
+            _pendingPreviewRom = null;
+            _pendingSearchClearSelection = null;
+
+            _suppressSearchTextChanged = true;
+            try
+            {
+                CmbSearchKey.SelectedItem = null;
+                CmbSearchKey.Text = string.Empty;
+                CmbSearchKey.IsDropDownOpen = false;
+            }
+            finally
+            {
+                _suppressSearchTextChanged = false;
+            }
+
+            HideSearchHistoryList();
+            _isSearching = false;
+            _searchPrefixBuffer = string.Empty;
+            _searchImeComposing = false;
+            _searchHistoryCanReopenWithText = false;
+            _searchHistoryKeyboardMode = false;
+            _searchHistoryMousePending = false;
+            _searchHistoryPendingRom = null;
+            _isCrossPlatformKeywordSearch = false;
+            _crossPlatformKeywordSearchSourceSelection = null;
+            _currentSearchKeyword = string.Empty;
+            _currentSearchCriteria = "GameNameComposite";
+            _allFilteredGames = new List<GameRom>();
+            _currentPage = 1;
+            _selectedGame = null;
+            _pendingPlatformSwitchSelection = null;
+            _suppressDataGridAutoScrollAfterBatch = false;
+            _dataGridScrollBarUserInteracted = false;
+            _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
+            _f5StartupSelectionTarget = null;
+            _f5StartupSelectionLock = false;
+            BtnClearSearch.Visibility = Visibility.Collapsed;
+            UpdateSearchButtonLabel("GameNameComposite");
+        }
+
+        // F5 會暫時停用主視窗並顯示 LoadingWindow，WPF 可能因此失去原本的鍵盤焦點。
+        // 刷新完後優先回到原先仍有效的控制項，若該控制項因 ItemsSource 重建而失效，
+        // 則將焦點放回目前模式的主要清單，確保 F1～F12 不必靠滑鼠點擊才能恢復。
+        private async Task RestoreKeyboardFocusAfterF5Async(IInputElement? previousFocus)
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (_windowClosingOrClosed || !IsVisible)
+                    return;
+
+                if (!IsEnabled)
+                    IsEnabled = true;
+
+                Activate();
+            }, DispatcherPriority.Input);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (_windowClosingOrClosed || !IsVisible || !IsEnabled)
+                    return;
+
+                bool restored = false;
+                if (previousFocus is UIElement target &&
+                    target.IsEnabled && target.IsVisible && target.Focusable)
+                {
+                    try
+                    {
+                        PresentationSource? windowSource = PresentationSource.FromVisual(this);
+                        PresentationSource? targetSource = PresentationSource.FromDependencyObject(target);
+                        if (windowSource != null && ReferenceEquals(windowSource, targetSource))
+                            restored = Keyboard.Focus(target) != null;
+                    }
+                    catch
+                    {
+                        // 舊 DataGridCell 可能已因資料重新繫結而脫離視覺樹，稍後使用穩定控制項作為 fallback。
+                    }
+                }
+
+                if (!restored && _isModernCardView &&
+                    RomCardListBox != null && RomCardListBox.IsVisible && RomCardListBox.IsEnabled)
+                {
+                    restored = RomCardListBox.Focus();
+                }
+
+                if (!restored && RomDataGrid != null && RomDataGrid.IsVisible && RomDataGrid.IsEnabled)
+                    restored = RomDataGrid.Focus();
+
+                if (!restored && PlatformTreeView != null && PlatformTreeView.IsVisible && PlatformTreeView.IsEnabled)
+                    PlatformTreeView.Focus();
+            }, DispatcherPriority.Input);
+        }
+
         public async Task RebootMainWindow()
         {
-            if (_isSavingToDisk) return;
+            if (_isSavingToDisk)
+            {
+                TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請稍候再按 F5。";
+                _isRebootingByF5 = false;
+                ReleaseF5RebootGateAfterInputDrain(Dispatcher);
+                return;
+            }
+
+            if (_isEditingMode || _isPreparingEditBackup)
+            {
+                TxtStatus.Text = "⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。";
+                _isRebootingByF5 = false;
+                ReleaseF5RebootGateAfterInputDrain(Dispatcher);
+                return;
+            }
+
+            F5PlayTimeResumeState? playTimeState = null;
+            LoadingWindow? loader = null;
+            IInputElement? keyboardFocusBeforeF5 = Keyboard.FocusedElement;
 
             try
             {
-                // =========================================================
-                // ⭐ F5 / Reboot 前，先把目前 UI 狀態「立即」寫入
-                //    last_selected_rom.txt。
-                //
-                // ⚠️ 這裡不能只呼叫 CaptureCurrentLastSelectedState()。
-                //    F5 的流程是「建立新 MainWindow -> 新視窗讀取
-                //    last_selected_rom.txt -> 舊視窗才 OnClosing」。
-                //    如果等 OnClosing 才寫檔，新視窗讀到的會是上一筆狀態，
-                //    因此 Child 很容易被還原成上一個 Parent。
-                //
-                //    傳統模式另外優先採用 _selectedGame 的群組角色，
-                //    避免 DataGrid SelectedItem 在 F5 前一個 UI cycle
-                //    暫時落到 Parent。
-                // =========================================================
+                // 1. 先保存目前平台、遊戲角色、模式、圖片種類與排序狀態。
                 CaptureCurrentLastSelectedState();
                 PersistLastSelectedStateImmediatelyForF5();
 
-                // =========================================================
-                // 1. 精準抓取目前視窗的真實坐標與大小
-                // =========================================================
+                string currentTag =
+                    (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString()
+                    ?? "ALL_GAMES";
+                _savedTargetTag = currentTag;
+
+                // 2. 沿用舊 F5 的視窗設定存檔；現在不再建立新視窗，故不需要做座標交接。
+                WindowState currentState = this.WindowState;
                 double currentLeft = this.Left;
                 double currentTop = this.Top;
-                WindowState currentState = this.WindowState;
-
-                double fullScreenWidth = this.Width;
-                double fullScreenHeight = this.Height;
+                double currentWidth = currentState == WindowState.Maximized
+                    ? this.RestoreBounds.Width
+                    : this.Width;
+                double currentHeight = currentState == WindowState.Maximized
+                    ? this.RestoreBounds.Height
+                    : this.Height;
 
                 if (currentState == WindowState.Maximized)
                 {
-                    var interopHelper =
-                        new System.Windows.Interop.WindowInteropHelper(this);
-
-                    var screen =
-                        System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
-
+                    var interopHelper = new System.Windows.Interop.WindowInteropHelper(this);
+                    var screen = System.Windows.Forms.Screen.FromHandle(interopHelper.Handle);
                     if (screen != null)
                     {
-                        double resizeBorderX =
-                            SystemParameters.ResizeFrameVerticalBorderWidth;
-
-                        double resizeBorderY =
-                            SystemParameters.ResizeFrameHorizontalBorderHeight;
-
-                        // =========================================================
-                        // ⭐ Normal Window 模擬全螢幕
-                        //
-                        // WPF Normal Window 還存在：
-                        //   左右 Resize Border
-                        //   上方 Resize Border
-                        //   Title Bar / Caption
-                        //
-                        // 因此需要把這些 Non-Client Area 補回來。
-                        // =========================================================
-
-                        currentLeft =
-                            screen.Bounds.Left - resizeBorderX - 3;
-
-                        currentTop =
-                            screen.Bounds.Top - resizeBorderY;
-
-                        fullScreenWidth =
-                            screen.Bounds.Width + resizeBorderX * 2 + 6;
-
-                        fullScreenHeight =
-                            screen.Bounds.Height
-                            + resizeBorderY * 2;
+                        double resizeBorderX = SystemParameters.ResizeFrameVerticalBorderWidth;
+                        double resizeBorderY = SystemParameters.ResizeFrameHorizontalBorderHeight;
+                        currentLeft = screen.Bounds.Left - resizeBorderX - 3;
+                        currentTop = screen.Bounds.Top - resizeBorderY;
                     }
                     else
                     {
@@ -30064,19 +30346,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
 
-                double currentWidth =
-                    currentState == WindowState.Maximized
-                        ? this.RestoreBounds.Width
-                        : this.Width;
-
-                double currentHeight =
-                    currentState == WindowState.Maximized
-                        ? this.RestoreBounds.Height
-                        : this.Height;
-
-                // =========================================================
-                // 2. 儲存目前視窗設定
-                // =========================================================
                 var settings = new WindowSettings
                 {
                     Width = currentWidth,
@@ -30087,22 +30356,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 };
 
                 await _writeLock.WaitAsync();
-
                 try
                 {
                     string settingsPath = GetWindowSettingsPath();
-
-                    string windowJson =
-                        System.Text.Json.JsonSerializer.Serialize(
-                            settings,
-                            new System.Text.Json.JsonSerializerOptions
-                            {
-                                WriteIndented = true
-                            });
-
-                    await File.WriteAllTextAsync(
-                        settingsPath,
-                        windowJson);
+                    string windowJson = System.Text.Json.JsonSerializer.Serialize(
+                        settings,
+                        new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                    await File.WriteAllTextAsync(settingsPath, windowJson);
                 }
                 finally
                 {
@@ -30110,190 +30370,92 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 _isRebootingByF5 = true;
+                this.IsEnabled = false;
+                Application.Current.MainWindow = this;
 
-                // =========================================================
-                // 3. 記錄目前平台
-                // =========================================================
-                string currentTag = "ALL_GAMES";
+                // 3. 重用資料載入進度視窗，讓大型 rom_cache.json 寫入期間也有視覺提示。
+                loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault()
+                    ?? new LoadingWindow();
+                loader.Owner = this;
+                if (!loader.IsVisible)
+                    loader.Show();
 
-                if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode &&
-                    selectedNode.Tag != null)
+                // 暫停正在執行的遊玩時間 Timer，讓目前時間一起安全寫入快取。
+                playTimeState = SuspendGamePlayTimeForF5Refresh();
+                TxtStatus.Text = "正在安全提交 rom_cache.json，請稍候……";
+
+                // 4. 先完整、安全地將目前記憶體資料提交至 rom_cache.json。
+                // SaveRomCacheToDiskAsync 內部沿用 _writeLock、暫存檔驗證、原子替換及 Delta 保護。
+                bool cacheCommitted = await SaveRomCacheToDiskAsync(fullSave: true);
+                if (!cacheCommitted)
                 {
-                    currentTag = selectedNode.Tag.ToString()!;
+                    throw new IOException("rom_cache.json 安全提交失敗；已保留原快取與增量變更，未進行資料重載。");
                 }
 
-                // =========================================================
-                // ⭐ 4. 一般視窗模式
-                //
-                // 完全維持原本流程。
-                // =========================================================
-                if (currentState != WindowState.Maximized)
-                {
-                    // ⭐ F5 建立新 MainWindow 前，先卸載舊通知區域 Icon。
-                    // 新視窗建立後會自行 InitNotifyIcon()，因此最後只保留一個 Icon。
-                    DisposeNotifyIcon();
+                // 5. 模擬舊版新視窗的初始搜尋狀態，並淘汰所有可能覆蓋新資料的舊非同步工作。
+                ResetSearchStateForF5Refresh();
+                _isInitializing = true;
+                _isRestoringState = false;
 
-                    MainWindow freshWindow = new MainWindow(
-                        currentTag,
-                        currentLeft,
-                        currentTop,
-                        currentWidth,
-                        currentHeight,
-                        currentState,
-                        true);
+                // 6. 重新讀設定、平台快取、rom_cache.json 及仍需保留的 rom_changes.json。
+                // F5 路徑會等待 Merge 後可能需要的第二次提交；一般開機仍可背景存檔。
+                loader = await ReloadApplicationDataAsync(waitForMergedChangesCommit: true);
+                await RestoreUiStateAfterDataLoadAsync(loader);
 
-                    // ⭐ 不先 Hide 舊視窗。
-                    // 新視窗在 F5 還原 Child / Parent、建立 DataGrid 前都保持透明，
-                    // 使用者會一直看到原本完整畫面，不會出現整個 Window 消失的空窗。
-                    freshWindow.Opacity = 0.0;
-                    Application.Current.MainWindow = freshWindow;
-                    freshWindow.Show();
+                // RestoreUiStateAfterDataLoadAsync 會等待角色鎖解除；這裡再讓 WPF 完成一次 Render。
+                while (_isInitializing || _isRestoringState)
+                    await Task.Delay(20);
 
-                    // 等新視窗自己的開機 / F5 還原完成，再一次性交接。
-                    while (freshWindow._isInitializing || freshWindow._isRestoringState)
-                        await Task.Delay(20);
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
-                    await freshWindow.Dispatcher.InvokeAsync(() =>
-                    {
-                        if (freshWindow.Dispatcher.HasShutdownStarted ||
-                            freshWindow.Dispatcher.HasShutdownFinished)
-                            return;
+                // 7. 快取與畫面都已更新，將遊戲時間 Timer 重新連到新載入的 GameRom 物件。
+                ResumeGamePlayTimeAfterF5Refresh(playTimeState);
+                _isRebootingByF5 = false;
+                this.IsEnabled = true;
+                await RestoreKeyboardFocusAfterF5Async(keyboardFocusBeforeF5);
+                TxtStatus.Text = "✅ F5 重新載入完成。";
 
-                        freshWindow.Opacity = 1.0;
-                        freshWindow.Activate();
-                    }, DispatcherPriority.Render);
-
-                    this.Hide();
-                    this.Close();
-
-                    ReleaseF5RebootGateAfterInputDrain(freshWindow.Dispatcher);
-                    return;
-                }
-
-                // =========================================================
-                // ⭐ 5. 全螢幕模式
-                //
-                // 舊視窗不能 Hide。
-                //
-                // 新視窗建立後先完全透明，
-                // 所以即使 WPF / DWM 在 Show() 時產生黑色區域，
-                // 使用者也完全看不到。
-                // =========================================================
-
-                // ⭐ F5 建立全螢幕新 MainWindow 前，同樣先卸載舊通知區域 Icon。
-                DisposeNotifyIcon();
-
-                MainWindow freshFullScreenWindow = new MainWindow(
-                    currentTag,
-                    currentLeft,
-                    currentTop,
-                    fullScreenWidth,
-                    fullScreenHeight,
-                    WindowState.Normal,
-                    true);
-
-                // =========================================================
-                // ⭐ 關鍵 1：
-                // 新視窗從一開始就不可見
-                // =========================================================
-                freshFullScreenWindow.Opacity = 0.0;
-
-                // =========================================================
-                // ⭐ 關鍵 2：
-                // Show() 前就指定最大化
-                //
-                // 不要等 Loaded 才設定 WindowState。
-                // =========================================================
-                freshFullScreenWindow.WindowState =
-                    WindowState.Maximized;
-
-                // =========================================================
-                // ⭐ 關鍵 3：
-                // 等新視窗完成 Loaded + Render 後才交換畫面
-                // =========================================================
-                freshFullScreenWindow.Loaded += (s, args) =>
-                {
-                    freshFullScreenWindow.Dispatcher.BeginInvoke(
-                        new Action(() =>
-                        {
-                            // 再次確認最大化狀態
-                            freshFullScreenWindow.WindowState =
-                                WindowState.Maximized;
-
-                            // -------------------------------------------------
-                            // 再等一次 Render
-                            //
-                            // 確保：
-                            //   Layout
-                            //   Card/Grid
-                            //   Image
-                            //   TreeView
-                            //   ToolBar
-                            // 等初始化完成。
-                            // -------------------------------------------------
-                            freshFullScreenWindow.Dispatcher.BeginInvoke(
-                                new Action(() =>
-                                {
-                                    // =================================================
-                                    // ⭐ 新視窗已經準備完成
-                                    //
-                                    // 現在才讓它真正出現在使用者眼前。
-                                    // =================================================
-
-                                    Application.Current.MainWindow =
-                                        freshFullScreenWindow;
-
-                                    // 先恢復可見
-                                    freshFullScreenWindow.Opacity = 1.0;
-
-                                    // 取得焦點
-                                    freshFullScreenWindow.Activate();
-
-                                    // =================================================
-                                    // ⭐ 新視窗已經接手畫面
-                                    //
-                                    // 現在才處理舊視窗。
-                                    // =================================================
-                                    this.Hide();
-
-                                    this.Close();
-
-                                    // 新全螢幕視窗已經完成交接。
-                                    // 不立即解除 gate；先讓目前排隊的 F5 輸入消化完，
-                                    // 再允許真正新的 F5，避免一次連按造成第二次 Reboot。
-                                    ReleaseF5RebootGateAfterInputDrain(
-                                        freshFullScreenWindow.Dispatcher);
-
-                                }),
-                                System.Windows.Threading.DispatcherPriority.Render);
-
-                        }),
-                        System.Windows.Threading.DispatcherPriority.Loaded);
-                };
-
-                // =========================================================
-                // ⭐ 6. 顯示新視窗
-                //
-                // 注意：
-                // 此時 Opacity = 0
-                //
-                // 因此使用者仍然看到的是舊的全螢幕畫面。
-                // =========================================================
-                freshFullScreenWindow.Show();
+                ReleaseF5RebootGateAfterInputDrain(Dispatcher);
             }
             catch (Exception ex)
             {
-                // 重啟失敗時，解除 F5 閘門，讓使用者仍可再次嘗試。
+                _isInitializing = false;
+                _isRestoringState = false;
                 _isRebootingByF5 = false;
-                Interlocked.Exchange(ref _f5RebootInProgress, 0);
-                if (Volatile.Read(ref _f5KeyDown) == 0)
-                    Interlocked.Exchange(ref _suppressF5UntilKeyUp, 0);
+
+                try
+                {
+                    if (loader != null && loader.IsVisible)
+                        loader.Close();
+                    foreach (var openLoader in Application.Current.Windows
+                        .OfType<LoadingWindow>()
+                        .Where(w => ReferenceEquals(w.Owner, this) && w.IsVisible)
+                        .ToList())
+                    {
+                        openLoader.Close();
+                    }
+                }
+                catch { }
+
+                this.IsEnabled = true;
+                ResumeGamePlayTimeAfterF5Refresh(playTimeState);
+                TxtStatus.Text = $"⚠️ F5 重新載入失敗：{ex.Message}";
 
                 MessageBox.Show(
-                    $"重載失敗: {ex.Message}",
-                    "錯誤",
+                    $"F5 重新載入失敗：\n\n{ex.Message}\n\n原視窗已保留；若快取提交成功，請確認畫面後再試一次。",
+                    "重新載入失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+
+                await RestoreKeyboardFocusAfterF5Async(keyboardFocusBeforeF5);
+                ReleaseF5RebootGateAfterInputDrain(Dispatcher);
+            }
+            finally
+            {
+                // 本流程始終保留原 MainWindow，不能 Dispose / 重建通知區域 Icon 或關閉此視窗。
+                this.IsEnabled = true;
+                _isRebootingByF5 = false;
             }
         }
         private void CaptureCurrentLastSelectedState()
@@ -30518,7 +30680,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ("F2", "變更搜尋模式（直接循環切換，不開啟下拉選單）"),
                 ("F3", "全選搜尋欄位內容"),
                 ("F4", "清除搜尋"),
-                ("F5", "重啟 GPC"),
+                ("F5", "重新載入 GPC 資料"),
                 ("F6", "切換顯示模式（傳統模式／卡片模式）"),
                 ("F7", "傳統模式：切換資料編輯模式；卡片模式：切換卡片圖片種類"),
                 ("F8", "傳統模式：放棄目前的資料修改；卡片模式：切換排序"),
@@ -31345,6 +31507,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private void LoadCachedGameAISettings()
         {
+            _cachedGameAISettings = null;
             if (File.Exists(_aiConfigPath))
             {
                 try
