@@ -8863,28 +8863,42 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                // 🎯 效能優化第一步：只在全域清單中有任何項目的 SortWeight 為空時才執行補權重
+                // 🎯 效能優化：先確認是否需要補權重；若需要，只建立一次 Parent 索引，
+                // 避免每個缺少 SortWeight 的 Child 都重新掃描整份 ROM 清單找 Parent。
                 if (_allScannedRoms.Any(r => string.IsNullOrEmpty(r.SortWeight)))
                 {
+                    var scanParentLookup = _allScannedRoms
+                        .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                        .GroupBy(
+                            r => $"{r.Platform ?? string.Empty}_{r.GroupId}",
+                            StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(
+                            g => g.Key,
+                            g => g.First(),
+                            StringComparer.OrdinalIgnoreCase);
+
                     foreach (var rom in _allScannedRoms)
                     {
-                        if (string.IsNullOrEmpty(rom.SortWeight))
+                        if (!string.IsNullOrEmpty(rom.SortWeight))
+                            continue;
+
+                        if (rom.IsGroupParent)
                         {
-                            if (rom.IsGroupParent)
-                            {
-                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
-                            }
-                            else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
-                            {
-                                var parent = _allScannedRoms.FirstOrDefault(p => p.IsGroupParent && p.GroupId == rom.GroupId);
-                                string parentName = parent != null ? (parent.RomName ?? string.Empty) : (rom.ParentGroupName ?? string.Empty);
-                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentName);
-                                rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
-                            }
-                            else
-                            {
-                                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
-                            }
+                            rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
+                        }
+                        else if (rom.IsGroupChild && !string.IsNullOrEmpty(rom.GroupId))
+                        {
+                            string parentKey = $"{rom.Platform ?? string.Empty}_{rom.GroupId}";
+                            scanParentLookup.TryGetValue(parentKey, out var parent);
+                            string parentName = parent != null
+                                ? (parent.RomName ?? string.Empty)
+                                : (rom.ParentGroupName ?? string.Empty);
+                            rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentName);
+                            rom.DisplayMargin = "24,0,0,0"; // 確保子項目的排版邊距正確
+                        }
+                        else
+                        {
+                            rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                         }
                     }
                 }
@@ -8897,7 +8911,7 @@ namespace QuickPlayCSharp.UI
                     // 🌟【極速批次優化版】Softlist 完美對齊 MAME 架構
                     // ====================================================================
                     TxtStatus.Text = "🔒 正在解析 Softlist XML 軟體清單...（掃描中，請等待掃描完成後再切換平台）";
-                    var softwareList = ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!);
+                    var softwareList = await Task.Run(() => ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!));
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
 
                     // 1. 建立高效率 O(1) 字典快取
@@ -9225,7 +9239,7 @@ namespace QuickPlayCSharp.UI
                 {
                     string dbPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
 
-                    var dbRoot = System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath));
+                    var dbRoot = await Task.Run(() => System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath)));
                     var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
 
                     // 1. 建立高效率 O(1) 字典快取
