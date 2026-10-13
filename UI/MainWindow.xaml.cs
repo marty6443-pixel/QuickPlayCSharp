@@ -3939,6 +3939,26 @@ namespace QuickPlayCSharp.UI
 
             LoadingWindow loader = await ReloadApplicationDataAsync();
             await RestoreUiStateAfterDataLoadAsync(loader);
+
+            // LoadingWindow 必須等資料載入、UI 還原及延遲的選取鎖解除都完成後才關閉。
+            while (_isInitializing || _isRestoringState)
+                await Task.Delay(20);
+
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            loader.PbLoading.Value = 100;
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+            // 讓使用者有時間看見 100%，再關閉載入小視窗。
+            await Task.Delay(800);
+
+            if (!_windowClosingOrClosed &&
+                !Dispatcher.HasShutdownStarted &&
+                !Dispatcher.HasShutdownFinished &&
+                loader.IsVisible)
+            {
+                loader.Close();
+            }
         }
 
         // ================================================================
@@ -3980,6 +4000,7 @@ namespace QuickPlayCSharp.UI
                     _customPlatforms = new List<CustomPlatformConfig>();
 
                 progress.Report(20);
+                await Dispatcher.Yield(DispatcherPriority.Background);
 
                 if (File.Exists(_seriesConfigPath))
                     _customSeries = System.Text.Json.JsonSerializer.Deserialize<List<CustomSeriesConfig>>(File.ReadAllText(_seriesConfigPath)) ?? new List<CustomSeriesConfig>();
@@ -3988,10 +4009,13 @@ namespace QuickPlayCSharp.UI
 
                 UpdatePlatformTreeView();
                 progress.Report(40);
+                await Dispatcher.Yield(DispatcherPriority.Background);
             }
             catch (Exception ex) { MessageBox.Show($"初始化失敗: {ex.Message}"); }
 
             await LoadAllCachesIntoMemoryAsync();
+            progress.Report(50);
+            await Dispatcher.Yield(DispatcherPriority.Background);
             // 建立模擬器快速查找索引 (效能優化)
             var emuLookup = new Dictionary<string, Emulator>(StringComparer.OrdinalIgnoreCase);
             if (_customPlatforms != null)
@@ -4001,6 +4025,8 @@ namespace QuickPlayCSharp.UI
 
                 //RomEmulatorComboBoxColumn.ItemsSource = _customPlatforms.SelectMany(p => p.Emulators ?? new List<Emulator>()).ToList();
             }
+            progress.Report(60);
+            await Dispatcher.Yield(DispatcherPriority.Background);
             // 2. 載入並處理 ROM 快取 (效能優化區)
             string cachePath = System.IO.Path.Combine(datsFolder, "rom_cache.json");
             if (System.IO.File.Exists(cachePath))
@@ -4011,8 +4037,11 @@ namespace QuickPlayCSharp.UI
                     if (loadedRoms != null)
                     {
                         _allScannedRoms = loadedRoms;
-                        foreach (var rom in _allScannedRoms)
+                        int romCount = _allScannedRoms.Count;
+                        for (int i = 0; i < romCount; i++)
                         {
+                            var rom = _allScannedRoms[i];
+
                             // 檔名補正
                             if (string.IsNullOrEmpty(rom.RomFileName)) rom.RomFileName = !string.IsNullOrEmpty(rom.RomPath) ? System.IO.Path.GetFileNameWithoutExtension(rom.RomPath) : rom.RomName;
 
@@ -4023,8 +4052,19 @@ namespace QuickPlayCSharp.UI
                             // 群組邏輯初始化
                             if (rom.IsGroupParent) { rom.IsGroupExpanded = false; rom.IsVisibleOnList = true; rom.IconPath = "UI\\icons\\507.ico"; }
                             else if (rom.IsGroupChild) { rom.IsVisibleOnList = false; rom.DisplayMargin = "24,0,0,0"; }
+
+                            // 大型 ROM 清單分批讓出 UI 執行緒，讓進度條有機會實際重繪。
+                            if ((i + 1) % 500 == 0)
+                            {
+                                int itemProgress = romCount == 0
+                                    ? 80
+                                    : 60 + (int)(20.0 * (i + 1) / romCount);
+                                progress.Report(Math.Min(80, itemProgress));
+                                await Dispatcher.Yield(DispatcherPriority.Background);
+                            }
                         }
-                        progress.Report(60);
+                        progress.Report(80);
+                        await Dispatcher.Yield(DispatcherPriority.Background);
                         _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
                     }
                     else
@@ -4153,7 +4193,8 @@ namespace QuickPlayCSharp.UI
             // ================================================================
 
             // ⭐ 不等待背景 Full Save，立即繼續 UI 初始化。
-            progress.Report(80);
+            progress.Report(90);
+            await Dispatcher.Yield(DispatcherPriority.Background);
             UpdatePlatformTreeView();
             _isInitializing = false;
             return loader;
@@ -4829,7 +4870,8 @@ namespace QuickPlayCSharp.UI
             //    此時 DataGrid 的 ScrollViewer / ScrollBar Template 已經建立完成。
             InitTraditionalHorizontalScrollBarArrowHandling();
 
-            loader.Close();
+            // LoadingWindow 的關閉由啟動 / F5 外層流程統一處理，
+            // 避免視窗先關閉，但主視窗仍被停用或仍有初始化工作未完成。
 
         }
 
@@ -30527,6 +30569,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+                if (loader != null)
+                {
+                    loader.PbLoading.Value = 100;
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+                    // 讓使用者有時間看見 100%，再關閉載入小視窗。
+                    await Task.Delay(800);
+                }
+
+                // LoadingWindow 必須在主視窗重新接受滑鼠 / 鍵盤操作之前關閉。
+                if (loader != null && loader.IsVisible)
+                    loader.Close();
+                foreach (var openLoader in Application.Current.Windows
+                    .OfType<LoadingWindow>()
+                    .Where(w => ReferenceEquals(w.Owner, this) && w.IsVisible)
+                    .ToList())
+                {
+                    openLoader.Close();
+                }
 
                 // 7. 快取與畫面都已更新，將遊戲時間 Timer 重新連到新載入的 GameRom 物件。
                 ResumeGamePlayTimeAfterF5Refresh(playTimeState);
