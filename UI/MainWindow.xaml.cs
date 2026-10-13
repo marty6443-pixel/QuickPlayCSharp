@@ -11623,6 +11623,21 @@ namespace QuickPlayCSharp.UI
                 // 不改 GetRomChangeKey()，因此仍保留 Parent / Child / Game
                 // 的 collision 防護。
                 // ============================================================
+                // 先將目前所有實體 ROM 身分建立成 HashSet，避免每筆舊 Baseline
+                // Key 消失時再逐一掃描整份 currentKeys；巢狀查找最壞可能接近 O(N²)。
+                var currentPhysicalIdentities =
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string currentKey in currentKeys)
+                {
+                    string[] currentParts = currentKey.Split('|');
+                    if (currentParts.Length >= 3)
+                    {
+                        currentPhysicalIdentities.Add(
+                            string.Join("|", currentParts.Take(3)));
+                    }
+                }
+
                 foreach (var key in _romBaselineFingerprints.Keys.ToList())
                 {
                     if (currentKeys.Contains(key))
@@ -11664,29 +11679,8 @@ namespace QuickPlayCSharp.UI
                         // 只要前三段相同，就代表不是實體檔案 / 遊戲消失，
                         // 而只是 Group 狀態或 GroupId 改變。
                         // ----------------------------------------------------
-                        bool physicalRomStillExists = false;
-                        string? newKeyForSameRom = null;
-
-                        foreach (string currentKey in currentKeys)
-                        {
-                            string[] currentParts = currentKey.Split('|');
-
-                            if (currentParts.Length < 3)
-                                continue;
-
-                            string currentPhysicalIdentity =
-                                string.Join("|", currentParts.Take(3));
-
-                            if (string.Equals(
-                                    oldPhysicalIdentity,
-                                    currentPhysicalIdentity,
-                                    StringComparison.OrdinalIgnoreCase))
-                            {
-                                physicalRomStillExists = true;
-                                newKeyForSameRom = currentKey;
-                                break;
-                            }
-                        }
+                        bool physicalRomStillExists =
+                            currentPhysicalIdentities.Contains(oldPhysicalIdentity);
 
                         if (physicalRomStillExists)
                         {
@@ -22869,6 +22863,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 BuildGroupIndex();
                 RebuildAllSortWeights();
 
+                // 建立群組完成後一律展開 Parent，並在唯一一次 Full Save 前
+                // 完成展開狀態與 Child 可見狀態設定，避免為了展開而重複儲存。
+                groupParent.IsGroupExpanded = true;
+                foreach (var child in selectedRoms)
+                {
+                    if (child.IsGroupChild &&
+                        string.Equals(
+                            child.GroupId,
+                            groupParent.GroupId,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        child.IsVisibleOnList = true;
+                    }
+                }
+
                 // ============================================================
                 // 4. ⭐⭐⭐ 關鍵修正：群組建立不是普通 Delta Update
                 //
@@ -22903,36 +22912,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
-                // ============================================================
-                // 6. Full Save 成功後再保存 Group Recovery。
-                //
-                // rom_cache.json 與 Recovery 必須盡量維持一致：
-                //   ① 先確定目前完整 RAM 狀態已安全寫入
-                //   ② 再保存 Scan 時用來重建群組的 Recovery 定義
-                // ============================================================
-                // 建立群組完成後一律展開 Parent；這個狀態也要跟著本次 Full Save 保存。
-                groupParent.IsGroupExpanded = true;
-                foreach (var child in selectedRoms)
-                {
-                    if (child.IsGroupChild &&
-                        string.Equals(
-                            child.GroupId,
-                            groupParent.GroupId,
-                            StringComparison.OrdinalIgnoreCase))
-                    {
-                        child.IsVisibleOnList = true;
-                    }
-                }
-
-                // 展開狀態是在 Full Save 前設定，確保 F5 / 重啟也會保留群組展開。
-                // 這裡必須重新 Full Save，因為前面的 Save 發生在展開之前。
-                saved = await SaveRomCacheToDiskAsync(fullSave: true);
-                if (!saved)
-                {
-                    TxtStatus.Text =
-                        "⚠️ 群組已建立，但群組展開狀態尚未安全寫入快取。";
-                    return;
-                }
+                // 群組展開狀態已在第一次 Full Save 前設定完成；不再進行第二次 Full Save。
+                // 後續只刷新畫面並定位，不再改動需要寫入 rom_cache.json 的群組資料。
 
                 // 群組建立完成後，真正 Refresh 完成、排序完成，再定位到新的 Parent。
                 // 不使用 RefreshListKeepSearchMode()，避免 80ms debounce 在定位後
