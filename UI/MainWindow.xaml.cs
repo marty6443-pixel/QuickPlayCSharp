@@ -9209,9 +9209,10 @@ namespace QuickPlayCSharp.UI
                     // 6. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
-                    BuildGroupIndex();
+                    // SanitizeAndFixGroups 只依完整 ROM 清單建立 Parent 索引並重建排序鍵，
+                    // 不依賴 _groupMap，因此略過清洗前這次多餘的群組索引重建。
                     // 7. 完成掃描資料整理後，再一次完整寫入快取。
-                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗；此方法已完整重建 SortWeight
+                    SanitizeAndFixGroups(); // 此方法已完整重建 SortWeight
                     BuildGroupIndex();
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
@@ -9331,7 +9332,7 @@ namespace QuickPlayCSharp.UI
                             lostlist.Add(game.Name);
                         }
                     }
-                    File.WriteAllLines(lostFilePath, lostlist);
+                    await File.WriteAllLinesAsync(lostFilePath, lostlist);
 
                     // Arcade：在自動建立群組前，先檢查本次成功配對的 ROM 圖檔狀態。
                     if (platformRoms.Count > 0)
@@ -9456,10 +9457,10 @@ namespace QuickPlayCSharp.UI
                     // 5. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
-                    BuildGroupIndex();
+                    // SanitizeAndFixGroups 不依賴 _groupMap，因此略過清洗前多餘的群組索引重建。
 
                     // 6. 完成掃描資料整理後，再一次完整寫入快取。
-                    SanitizeAndFixGroups(); // 🎯 新增這行：掃描完畢立刻清洗；此方法已完整重建 SortWeight
+                    SanitizeAndFixGroups(); // 此方法已完整重建 SortWeight
                     BuildGroupIndex();
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
@@ -9613,10 +9614,10 @@ namespace QuickPlayCSharp.UI
                                 {
                                     if (Directory.Exists(directory))
                                     {
-                                        var allFiles = Directory.GetFiles(
+                                        var allFiles = await Task.Run(() => Directory.GetFiles(
                                             directory,
                                             "*.*",
-                                            SearchOption.AllDirectories);
+                                            SearchOption.AllDirectories));
 
                                         foreach (var file in allFiles)
                                         {
@@ -9696,7 +9697,7 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.AddRange(scannedPlatformRoms);
 
                     SanitizeAndFixGroups();
-                    EnsureSortWeights();
+                    // SanitizeAndFixGroups 已呼叫 RebuildAllSortWeights，無須再重建一次。
                     BuildGroupIndex();
 
                     _allScannedRoms.Sort((x, y) =>
