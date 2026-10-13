@@ -2067,9 +2067,181 @@ namespace QuickPlayCSharp.UI
             }), System.Windows.Threading.DispatcherPriority.Input);
         }
 
+
+        // 資料模式 DataGrid 欄位設定：顯示狀態與順序保存於 dats/datagrid_settings.json。
+        public sealed class DatagridColumnSettingRecord
+        {
+            public string Header { get; set; } = string.Empty;
+            public bool IsVisible { get; set; } = true;
+            public int Order { get; set; }
+        }
+
+        private readonly string _datagridSettingsPath = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "dats", "datagrid_settings.json");
+
+        private List<DatagridColumnSettingRecord> _datagridColumnSettings = new List<DatagridColumnSettingRecord>();
+
+        private void InitializeDatagridColumnSettings()
+        {
+            var defaults = RomDataGrid.Columns
+                .Select((column, index) => new DatagridColumnSettingRecord
+                {
+                    Header = column.Header?.ToString() ?? string.Empty,
+                    IsVisible = true,
+                    Order = index
+                })
+                .ToList();
+
+            try
+            {
+                if (File.Exists(_datagridSettingsPath))
+                {
+                    var loaded = JsonSerializer.Deserialize<List<DatagridColumnSettingRecord>>(
+                        File.ReadAllText(_datagridSettingsPath, Encoding.UTF8));
+                    if (loaded != null)
+                    {
+                        // 以目前 XAML 實際存在的欄位為準；新版本新增欄位自動加入並預設顯示。
+                        var byHeader = loaded
+                            .Where(s => !string.IsNullOrWhiteSpace(s.Header))
+                            .GroupBy(s => s.Header, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                        _datagridColumnSettings = defaults.Select(d =>
+                        {
+                            if (byHeader.TryGetValue(d.Header, out var saved))
+                            {
+                                return new DatagridColumnSettingRecord
+                                {
+                                    Header = d.Header,
+                                    IsVisible = string.Equals(d.Header, "遊戲名稱", StringComparison.OrdinalIgnoreCase) || saved.IsVisible,
+                                    Order = saved.Order
+                                };
+                            }
+                            return d;
+                        }).ToList();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[DataGridSettings] Load failed: {ex.Message}");
+                _datagridColumnSettings = defaults;
+            }
+
+            // 遊戲名稱永遠置頂、永遠顯示；其餘欄位依保存順序排列。
+            var nameSetting = _datagridColumnSettings.FirstOrDefault(s => s.Header == "遊戲名稱");
+            if (nameSetting != null)
+            {
+                nameSetting.IsVisible = true;
+                nameSetting.Order = int.MinValue;
+            }
+            ApplyDatagridColumnSettings();
+        }
+
+        private void ApplyDatagridColumnSettings()
+        {
+            if (RomDataGrid == null || RomDataGrid.Columns.Count == 0)
+                return;
+
+            var settingsByHeader = _datagridColumnSettings
+                .GroupBy(s => s.Header, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var ordered = RomDataGrid.Columns
+                .Select((column, originalIndex) => new
+                {
+                    Column = column,
+                    OriginalIndex = originalIndex,
+                    Header = column.Header?.ToString() ?? string.Empty,
+                    Setting = settingsByHeader.TryGetValue(column.Header?.ToString() ?? string.Empty, out var setting) ? setting : null
+                })
+                .OrderBy(x => string.Equals(x.Header, "遊戲名稱", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(x => x.Setting?.Order ?? (100000 + x.OriginalIndex))
+                .ThenBy(x => x.OriginalIndex)
+                .ToList();
+
+            RomDataGrid.Columns.Clear();
+            foreach (var entry in ordered)
+            {
+                entry.Column.Visibility = string.Equals(entry.Header, "遊戲名稱", StringComparison.OrdinalIgnoreCase)
+                    ? Visibility.Visible
+                    : (entry.Setting?.IsVisible == false ? Visibility.Collapsed : Visibility.Visible);
+                RomDataGrid.Columns.Add(entry.Column);
+            }
+
+            // 將實際套用後順序寫回記憶體，讓管理視窗呈現目前狀態。
+            _datagridColumnSettings = RomDataGrid.Columns
+                .Select((column, index) => new DatagridColumnSettingRecord
+                {
+                    Header = column.Header?.ToString() ?? string.Empty,
+                    IsVisible = index == 0 || column.Visibility == Visibility.Visible,
+                    Order = index
+                })
+                .ToList();
+        }
+
+        private void SaveDatagridColumnSettings()
+        {
+            string? directory = Path.GetDirectoryName(_datagridSettingsPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+
+            string tempPath = _datagridSettingsPath + ".tmp";
+            string json = JsonSerializer.Serialize(_datagridColumnSettings, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(tempPath, json, Encoding.UTF8);
+            if (File.Exists(_datagridSettingsPath))
+                File.Replace(tempPath, _datagridSettingsPath, null);
+            else
+                File.Move(tempPath, _datagridSettingsPath);
+        }
+
+        private void MenuDatagridSetting_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isModernCardView)
+                return;
+
+            // 從目前 DataGrid 狀態建立獨立副本；取消時不會改動主視窗欄位。
+            var current = RomDataGrid.Columns.Select((column, index) => new DatagridSettingItem
+            {
+                Header = column.Header?.ToString() ?? string.Empty,
+                IsVisible = index == 0 || column.Visibility == Visibility.Visible,
+                Order = index,
+                IsFixed = index == 0 || string.Equals(column.Header?.ToString(), "遊戲名稱", StringComparison.OrdinalIgnoreCase)
+            }).ToList();
+
+            var dialog = new DatagridSetting
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            dialog.LoadItems(current);
+            if (dialog.ShowDialog() != true)
+                return;
+
+            _datagridColumnSettings = dialog.ResultItems
+                .Select((item, index) => new DatagridColumnSettingRecord
+                {
+                    Header = item.Header,
+                    IsVisible = item.IsFixed || item.IsVisible,
+                    Order = index
+                })
+                .ToList();
+
+            try
+            {
+                ApplyDatagridColumnSettings();
+                SaveDatagridColumnSettings();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"儲存資料模式欄位設定失敗：{ex.Message}", "資料模式項目管理", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         public MainWindow()
         {
             InitializeComponent();
+            InitializeDatagridColumnSettings();
             InitializeSearchHistoryComboBox();
 
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
@@ -4280,7 +4452,11 @@ namespace QuickPlayCSharp.UI
                         // 同一 MainWindow 內 F5 時，不能只改旗標；也要把卡片模式視覺控制項
                         // 還原成原本新視窗的 Traditional 初始狀態。
                         _isModernCardView = false;
-                        BtnToggleViewMode.Content = "🔄 切換為：現代模式 (卡片網格)";
+                        BtnToggleViewMode.Content = "🔄 切換為：卡片模式";
+                        if (MenuDatagridSetting != null)
+                            MenuDatagridSetting.Visibility = Visibility.Visible;
+                        if (MenuDatagridSettingSeparator != null)
+                            MenuDatagridSettingSeparator.Visibility = Visibility.Visible;
                         ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
                         ModernPaginationBar.Visibility = Visibility.Collapsed;
                         RomCardListBox.Visibility = Visibility.Collapsed;
@@ -33147,7 +33323,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
 
             BtnToggleViewMode.Content =
-                "🔄 切換為：現代模式 (卡片網格)";
+                "🔄 切換為：卡片模式";
+            if (MenuDatagridSetting != null)
+                MenuDatagridSetting.Visibility = Visibility.Collapsed;
 
             // ⭐ Modern → Traditional 時，
             // 暫停舊的 Preview Debounce，
@@ -33156,6 +33334,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             ModernModeOptionsPanel.Visibility =
                 Visibility.Collapsed;
+            if (MenuDatagridSetting != null)
+                MenuDatagridSetting.Visibility = Visibility.Visible;
+            if (MenuDatagridSettingSeparator != null)
+                MenuDatagridSettingSeparator.Visibility = Visibility.Visible;
 
             ModernPaginationBar.Visibility =
                 Visibility.Collapsed;
@@ -33445,7 +33627,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //=========================================================
             _isModernCardView = true;
 
-            BtnToggleViewMode.Content = "🔄 切換為：傳統模式 (列表+預覽)";
+            BtnToggleViewMode.Content = "🔄 切換為：資料模式";
+            if (MenuDatagridSetting != null)
+                MenuDatagridSetting.Visibility = Visibility.Collapsed;
+            if (MenuDatagridSettingSeparator != null)
+                MenuDatagridSettingSeparator.Visibility = Visibility.Collapsed;
             ModernModeOptionsPanel.Visibility = Visibility.Visible;
 
             ModernPaginationBar.Visibility =
