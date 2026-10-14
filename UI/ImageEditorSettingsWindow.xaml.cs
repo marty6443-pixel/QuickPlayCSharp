@@ -1,8 +1,10 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Diagnostics;
+using Microsoft.VisualBasic.FileIO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -308,6 +310,236 @@ namespace QuickPlayCSharp.UI
         }
 
 
+
+        // ============================================================
+        // 圖檔暫存資料夾
+        // ============================================================
+        private string GetImageTempFolderPath()
+        {
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp");
+        }
+
+        private void BtnOpenImageTempFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string tempPath = GetImageTempFolderPath();
+
+            try
+            {
+                if (!Directory.Exists(tempPath))
+                    Directory.CreateDirectory(tempPath);
+
+                if (RdoCustomBrowser.IsChecked == true)
+                {
+                    string browserPath = TxtBrowserPath.Text?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(browserPath) || !File.Exists(browserPath))
+                    {
+                        MessageBox.Show(
+                            "自訂檔案瀏覽器尚未設定或檔案不存在，請先確認上方設定。",
+                            "無法開啟資料夾",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    string configuredArguments = TxtBrowserArguments.Text?.Trim() ?? string.Empty;
+                    string quotedFolder = "\"" + tempPath + "\"";
+                    string arguments = configuredArguments;
+
+                    bool hasFolderPlaceholder =
+                        arguments.Contains("{folder}", StringComparison.OrdinalIgnoreCase) ||
+                        arguments.Contains("{path}", StringComparison.OrdinalIgnoreCase) ||
+                        arguments.Contains("{file}", StringComparison.OrdinalIgnoreCase);
+
+                    arguments = arguments
+                        .Replace("{folder}", quotedFolder, StringComparison.OrdinalIgnoreCase)
+                        .Replace("{path}", quotedFolder, StringComparison.OrdinalIgnoreCase)
+                        .Replace("{file}", quotedFolder, StringComparison.OrdinalIgnoreCase);
+
+                    if (!hasFolderPlaceholder)
+                        arguments = string.IsNullOrWhiteSpace(arguments)
+                            ? quotedFolder
+                            : arguments + " " + quotedFolder;
+
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = browserPath,
+                        Arguments = arguments,
+                        UseShellExecute = true
+                    });
+                }
+                else
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = "\"" + tempPath + "\"",
+                        UseShellExecute = true
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"開啟圖檔暫存資料夾失敗：{ex.Message}",
+                    "錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private enum TempFolderClearAction
+        {
+            Cancel,
+            RecycleBin,
+            Permanent
+        }
+
+        private TempFolderClearAction ShowTempFolderClearDialog()
+        {
+            var dialog = new Window
+            {
+                Title = "清空圖檔暫存資料夾",
+                Width = 430,
+                Height = 155,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Owner = this
+            };
+
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "請選擇清空方式：",
+                Margin = new Thickness(0, 0, 0, 18),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            TempFolderClearAction result = TempFolderClearAction.Cancel;
+
+            var recycleButton = new Button
+            {
+                Content = "清空至資源回收筒",
+                MinWidth = 125,
+                Height = 30,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            recycleButton.Click += (_, _) =>
+            {
+                result = TempFolderClearAction.RecycleBin;
+                dialog.DialogResult = true;
+            };
+
+            var permanentButton = new Button
+            {
+                Content = "完全清空",
+                MinWidth = 90,
+                Height = 30,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            permanentButton.Click += (_, _) =>
+            {
+                result = TempFolderClearAction.Permanent;
+                dialog.DialogResult = true;
+            };
+
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                MinWidth = 70,
+                Height = 30,
+                IsCancel = true
+            };
+            cancelButton.Click += (_, _) =>
+            {
+                result = TempFolderClearAction.Cancel;
+                dialog.DialogResult = false;
+            };
+
+            buttons.Children.Add(recycleButton);
+            buttons.Children.Add(permanentButton);
+            buttons.Children.Add(cancelButton);
+            panel.Children.Add(buttons);
+            dialog.Content = panel;
+            dialog.ShowDialog();
+
+            return result;
+        }
+
+        private void BtnClearImageTempFolder_Click(object sender, RoutedEventArgs e)
+        {
+            TempFolderClearAction action = ShowTempFolderClearDialog();
+            if (action == TempFolderClearAction.Cancel)
+                return;
+
+            string tempPath = GetImageTempFolderPath();
+
+            try
+            {
+                if (!Directory.Exists(tempPath))
+                {
+                    MessageBox.Show(
+                        "圖檔暫存資料夾目前不存在，無需清空。",
+                        "提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    return;
+                }
+
+                foreach (string file in Directory.GetFiles(tempPath))
+                {
+                    if (action == TempFolderClearAction.RecycleBin)
+                    {
+                        FileSystem.DeleteFile(
+                            file,
+                            UIOption.OnlyErrorDialogs,
+                            RecycleOption.SendToRecycleBin);
+                    }
+                    else
+                    {
+                        File.SetAttributes(file, FileAttributes.Normal);
+                        File.Delete(file);
+                    }
+                }
+
+                foreach (string directory in Directory.GetDirectories(tempPath))
+                {
+                    if (action == TempFolderClearAction.RecycleBin)
+                    {
+                        FileSystem.DeleteDirectory(
+                            directory,
+                            UIOption.OnlyErrorDialogs,
+                            RecycleOption.SendToRecycleBin);
+                    }
+                    else
+                    {
+                        Directory.Delete(directory, recursive: true);
+                    }
+                }
+
+                MessageBox.Show(
+                    action == TempFolderClearAction.RecycleBin
+                        ? "圖檔暫存資料夾已清空，內容已移至資源回收筒。"
+                        : "圖檔暫存資料夾已完全清空。",
+                    "完成",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"清空圖檔暫存資料夾失敗：{ex.Message}",
+                    "錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
 
         // ============================================================
         // 🖼️ 遊戲圖檔掃描
