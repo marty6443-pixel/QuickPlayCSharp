@@ -118,7 +118,7 @@
 
                 <!-- 4. 進階設定與管理下拉選單 (把繁雜按鈕全部收納在這裡) -->
                 <Menu Background="Transparent" VerticalAlignment="Center">
-                    <MenuItem Header="⚙️ 系統與管理" Padding="8,4" FontWeight="Bold">
+                    <MenuItem Header="⚙️ 系統設定與管理" Padding="8,4" FontWeight="Bold">
                         <MenuItem x:Name="BtnAddPlatform" Header="➕ 新增平台" Click="BtnAddPlatform_Click"/>
                         <MenuItem x:Name="BtnEditPlatform" Header="✏️ 修改平台" Click="BtnEditPlatform_Click"/>
                         <Separator/>
@@ -696,7 +696,7 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <TabControl x:Name="GameImageTabControl" Grid.Row="0" Margin="0" Visibility="Collapsed"/>
+                        <TabControl x:Name="GameImageTabControl" Grid.Row="0" Margin="0" Visibility="Collapsed" AllowDrop="True" PreviewDragEnter="GameImageDrop_PreviewDragOver" PreviewDragOver="GameImageDrop_PreviewDragOver" Drop="GameImageTabControl_Drop"/>
 
                         <Border x:Name="PlatformInfoPanel" Grid.Row="0" BorderBrush="#FFCCCCCC" BorderThickness="1" Background="White" Margin="0" Padding="5">
                             <Grid>
@@ -861,7 +861,7 @@
                     <!-- 卡片內部 6 行文字結構與圖片 -->
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid>
+                            <Grid AllowDrop="True" PreviewDragEnter="GameImageDrop_PreviewDragOver" PreviewDragOver="GameImageDrop_PreviewDragOver" Drop="CardImage_Drop">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="170"/>
                                     <RowDefinition Height="*"/>

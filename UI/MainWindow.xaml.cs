@@ -40976,6 +40976,329 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             TxtStatus.Text =
                 $"📂 已使用【{detail}】開啟【{selectedImageType}】圖片資料夾。";
         }
+        // =========================================================
+        // 拖曳圖片匯入圖庫（資料模式 + 卡片模式共用）
+        // - 資料模式：拖到右側圖片分頁區，套用目前選取的遊戲與分頁種類。
+        // - 卡片模式：拖到目標遊戲卡片圖片區，套用該卡片與下拉選取的種類。
+        // - 置換前先將所有既有格式圖片複製到 GPC\Temp，備份成功後才替換。
+        // =========================================================
+        private static readonly string[] DragDropLibraryImageExtensions =
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"
+        };
+
+        // 新匯入格式限制為目前程式圖片載入流程可直接顯示的格式。
+        private static readonly string[] DragDropSupportedSourceExtensions =
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp"
+        };
+
+        private void GameImageDrop_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+                e.Data.GetData(DataFormats.FileDrop) is string[] files &&
+                files.Length > 0 &&
+                IsSupportedLibraryImageFile(files[0]))
+            {
+                e.Effects = DragDropEffects.Copy;
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+            }
+
+            e.Handled = true;
+        }
+
+        private async void GameImageTabControl_Drop(object sender, DragEventArgs e)
+        {
+            if (_isModernCardView ||
+                !e.Data.GetDataPresent(DataFormats.FileDrop) ||
+                e.Data.GetData(DataFormats.FileDrop) is not string[] files ||
+                files.Length == 0)
+            {
+                return;
+            }
+
+            GameRom? game = GetCurrentSelectedGame();
+            string imageType =
+                (GameImageTabControl?.SelectedItem as TabItem)?.Header?.ToString()?.Trim() ?? string.Empty;
+
+            await ImportDroppedGameImageAsync(game, imageType, files[0]);
+            e.Handled = true;
+        }
+
+        private async void CardImage_Drop(object sender, DragEventArgs e)
+        {
+            if (!_isModernCardView ||
+                !e.Data.GetDataPresent(DataFormats.FileDrop) ||
+                e.Data.GetData(DataFormats.FileDrop) is not string[] files ||
+                files.Length == 0)
+            {
+                return;
+            }
+
+            // 以實際被拖放的卡片為準，避免誤用先前選取的遊戲。
+            DependencyObject? dropTarget = sender as DependencyObject;
+            ListBoxItem? cardItem = FindVisualParent<ListBoxItem>(dropTarget);
+            GameRom? game = cardItem?.Content as GameRom;
+
+            // 某些 WPF 模板中 Border 的視覺父層可能尚未能回溯至 ListBoxItem，
+            // 此時再從事件來源尋找一次。
+            if (game == null)
+                game = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.Content as GameRom;
+
+            string imageType = GetCurrentCardImageTypeNameInternal();
+            await ImportDroppedGameImageAsync(game, imageType, files[0]);
+            e.Handled = true;
+        }
+
+        private static bool IsSupportedLibraryImageFile(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                return false;
+
+            string extension = Path.GetExtension(path);
+            return DragDropSupportedSourceExtensions.Contains(
+                extension,
+                StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static string GetLibraryImageGameFileName(GameRom game)
+        {
+            string platformName = game.Platform ?? string.Empty;
+            if ((platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                 platformName.Contains("Arcade", StringComparison.OrdinalIgnoreCase)) &&
+                !string.IsNullOrWhiteSpace(game.MameName))
+            {
+                return game.MameName.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(game.RomFileName))
+                return Path.GetFileNameWithoutExtension(game.RomFileName.Trim());
+
+            return Path.GetFileNameWithoutExtension(game.RomPath ?? string.Empty);
+        }
+
+        private async Task ImportDroppedGameImageAsync(GameRom? game, string imageType, string sourcePath)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(game.Platform) || string.IsNullOrWhiteSpace(game.RomPath))
+            {
+                MessageBox.Show("請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。",
+                    "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!IsSupportedLibraryImageFile(sourcePath))
+            {
+                MessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
+                    "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(imageType))
+            {
+                MessageBox.Show("請先選擇要匯入的圖片類別。",
+                    "尚未選擇圖片類別", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string gameFileName = GetLibraryImageGameFileName(game);
+            if (string.IsNullOrWhiteSpace(gameFileName))
+            {
+                MessageBox.Show("無法取得這款遊戲的檔名，未匯入圖片。",
+                    "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // ZIP 圖庫不支援直接拖曳寫入；在建立資料夾或檢查既有圖片前明確提示並結束。
+            if (IsImageTypeStoredInZip(game, imageType))
+            {
+                MessageBox.Show(
+                    $"圖片類別「{imageType}」目前設定在 ZIP 壓縮檔中。\n\n" +
+                    "拖曳匯入功能目前不支援寫入 ZIP 圖庫，未對任何檔案進行變更。\n" +
+                    "若要使用拖曳匯入，請先將此圖片類別改設為一般資料夾。",
+                    "不支援 ZIP 圖庫",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                PlatformImageConfig? config = LoadSinglePlatformConfig(game.Platform);
+                if (config == null && game.Platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                    config = LoadSinglePlatformConfig(game.Platform.Substring(0, game.Platform.Length - 3));
+
+                if (config?.TypeDetails == null)
+                    throw new InvalidOperationException($"找不到平台「{game.Platform}」的圖片類別設定。");
+
+                var matchedPair = config.TypeDetails.FirstOrDefault(pair =>
+                    string.Equals(pair.Key?.Trim(), imageType.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(
+                        pair.Value?.GetType().GetProperty("TypeName")?.GetValue(pair.Value)?.ToString()?.Trim(),
+                        imageType.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+
+                object? detail = matchedPair.Value;
+                if (detail == null)
+                    throw new InvalidOperationException($"平台「{game.Platform}」沒有「{imageType}」圖片類別設定。");
+
+                Type detailType = detail.GetType();
+                string targetDirectory =
+                    detailType.GetProperty("FolderPath")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+                string zipPath =
+                    detailType.GetProperty("ZipPath")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(targetDirectory))
+                {
+                    string genericPath = detailType.GetProperty("Path")?.GetValue(detail)?.ToString()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(genericPath) &&
+                        !genericPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        targetDirectory = genericPath;
+                }
+
+                if (string.IsNullOrWhiteSpace(targetDirectory) ||
+                    targetDirectory.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrWhiteSpace(zipPath) && string.IsNullOrWhiteSpace(targetDirectory)))
+                {
+                    throw new InvalidOperationException(
+                        $"「{imageType}」目前設定為 ZIP 圖庫或沒有設定獨立資料夾。\n\n" +
+                        "拖曳匯入目前只寫入類別設定的資料夾，不會直接修改 ZIP 壓縮檔。請先為此類別設定資料夾路徑。 ");
+                }
+
+                targetDirectory = Environment.ExpandEnvironmentVariables(targetDirectory);
+                Directory.CreateDirectory(targetDirectory);
+
+                string sourceFullPath = Path.GetFullPath(sourcePath);
+                string extension = Path.GetExtension(sourceFullPath);
+                string targetPath = Path.Combine(targetDirectory, gameFileName + extension);
+                string[] existingImages = DragDropLibraryImageExtensions
+                    .Select(ext => Path.Combine(targetDirectory, gameFileName + ext))
+                    .Where(File.Exists)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
+                if (existingImages.Any(path => string.Equals(
+                    Path.GetFullPath(path), sourceFullPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    MessageBox.Show("這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。",
+                        "圖片已存在", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                if (existingImages.Length > 0)
+                {
+                    MessageBoxResult confirm = MessageBox.Show(
+                        $"遊戲「{game.RomName}」的「{imageType}」類別已經有圖片：\n\n" +
+                        string.Join("\n", existingImages.Select(path => Path.GetFileName(path))) +
+                        "\n\n是否先備份原圖，再置換成這張圖片？",
+                        "確認置換圖片", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                        MessageBoxResult.No);
+
+                    if (confirm != MessageBoxResult.Yes)
+                        return;
+                }
+
+                string gpcDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                if (string.IsNullOrWhiteSpace(gpcDirectory))
+                    throw new DirectoryNotFoundException("找不到 GamePowerCenter 程式目錄。");
+
+                string backupDirectory = Path.Combine(gpcDirectory, "Temp");
+                Directory.CreateDirectory(backupDirectory);
+
+                // 先複製所有既有格式至 Temp；所有備份成功前不動原始圖檔。
+                var backups = new List<(string Original, string Backup)>();
+                string safeType = Regex.Replace(imageType, @"[\\/:*?""<>|]", "_");
+                string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
+
+                try
+                {
+                    foreach (string existingPath in existingImages)
+                    {
+                        string backupName = $"{gameFileName}_{safeType}_{stamp}{Path.GetExtension(existingPath)}";
+                        string backupPath = Path.Combine(backupDirectory, backupName);
+                        int index = 1;
+                        while (File.Exists(backupPath))
+                        {
+                            backupPath = Path.Combine(backupDirectory,
+                                $"{gameFileName}_{safeType}_{stamp}_{index}{Path.GetExtension(existingPath)}");
+                            index++;
+                        }
+
+                        File.Copy(existingPath, backupPath, false);
+                        backups.Add((existingPath, backupPath));
+                    }
+
+                    // 先將新圖寫入同一目錄的暫存檔，避免複製途中留下半張圖。
+                    string stagingPath = Path.Combine(targetDirectory,
+                        $".{gameFileName}.import_{Guid.NewGuid():N}.tmp");
+                    try
+                    {
+                        File.Copy(sourceFullPath, stagingPath, false);
+
+                        foreach (string existingPath in existingImages)
+                            File.Delete(existingPath);
+
+                        File.Move(stagingPath, targetPath);
+                    }
+                    finally
+                    {
+                        if (File.Exists(stagingPath))
+                        {
+                            try { File.Delete(stagingPath); } catch { }
+                        }
+                    }
+                }
+                catch
+                {
+                    // 置換失敗時，盡力從已完成的備份還原原始圖片。
+                    foreach (var backup in backups)
+                    {
+                        try
+                        {
+                            if (File.Exists(backup.Backup))
+                                File.Copy(backup.Backup, backup.Original, true);
+                        }
+                        catch (Exception restoreEx)
+                        {
+                            Debug.WriteLine($"[ImageDrop][RestoreFailed] {backup.Original}: {restoreEx.Message}");
+                        }
+                    }
+                    throw;
+                }
+
+                _lastSelectedImageType = imageType;
+                if (_isModernCardView)
+                {
+                    // 立即重載卡片圖片；保留目前頁面與圖片種類。
+                    await LoadPagedGamesAsync(_allFilteredGames, imageType);
+                    if (RomCardListBox != null)
+                    {
+                        RomCardListBox.Items.Refresh();
+                        ApplyCardHighQualityImageScaling();
+                    }
+                }
+                else
+                {
+                    // 重新建立右側分頁並恢復剛匯入的圖片類別。
+                    UpdateRightPanelPreview(imageType);
+                    if (GameImageTabControl?.Items.Cast<object>().OfType<TabItem>().FirstOrDefault(tab =>
+                        string.Equals(tab.Header?.ToString(), imageType, StringComparison.OrdinalIgnoreCase)) is TabItem targetTab)
+                    {
+                        GameImageTabControl.SelectedItem = targetTab;
+                    }
+                }
+
+                TxtStatus.Text = $"已匯入「{game.RomName}」的「{imageType}」圖片：{Path.GetFileName(targetPath)}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"匯入「{imageType}」圖片失敗：\n\n{ex.Message}",
+                    "圖片匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void GameImageTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // Modern 模式的圖片種類由 ComboBox 管理
