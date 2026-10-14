@@ -41353,9 +41353,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return game.MameName.Trim();
             }
 
+            // RomFileName 本身已是「不含最外層 ROM 副檔名」的檔名欄位，
+            // 但檔名可以合法包含多個句點，例如 ABCD.EFG；不可再次呼叫
+            // GetFileNameWithoutExtension，否則會錯誤截成 ABCD。
             if (!string.IsNullOrWhiteSpace(game.RomFileName))
-                return Path.GetFileNameWithoutExtension(game.RomFileName.Trim());
+                return Path.GetFileName(game.RomFileName.Trim());
 
+            // 只有 fallback 到實際 ROM 路徑時，才需要去除最外層副檔名。
             return Path.GetFileNameWithoutExtension(game.RomPath ?? string.Empty);
         }
 
