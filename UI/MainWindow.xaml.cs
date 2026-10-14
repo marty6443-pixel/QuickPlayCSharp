@@ -329,10 +329,14 @@ namespace QuickPlayCSharp.UI
 
         private bool _isRecalculatingCardLayout = false;
         private GameRom? _selectedGame = null;
+        // 記住最近一次明確選取的 Child。手動切換到「全部遊戲」或分類根節點時，
+        // WPF 可能先清空清單選取或暫時選到 Parent；此快取用於保留原 Child 身分。
+        private GameRom? _lastSelectedChildForPlatformSwitch = null;
         // 排序/群組更新的定位世代：較新的更新會使舊的延後定位失效。
         private int _selectionRestoreGeneration = 0;
         // 平台切換前指定的目標遊戲；用於「回到運行平台」時在首次綁定清單前直接選取，避免先閃到第一筆。
         private GameRom? _pendingPlatformSwitchSelection = null;
+
         // 平台切換重新綁定 ItemsSource 時，WPF 可能自動選第一筆；這不是使用者操作。
         private bool _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
@@ -6426,6 +6430,31 @@ namespace QuickPlayCSharp.UI
                 // DEBUG MARKED: $"[V86][FileExists] 進入{(isFavorite ? "我的最愛" : "經典系列")}，檢查 {checkedCount} 筆 ROM。");
         }
 
+        // 平台切換時，將 Child 的 Parent 群組作為唯一展開群組。若找不到 Parent，回傳 false。
+        private bool PreparePlatformForChildSelection(GameRom childRom)
+        {
+            if (childRom == null || !childRom.IsGroupChild || string.IsNullOrWhiteSpace(childRom.GroupId) || string.IsNullOrWhiteSpace(childRom.Platform))
+                return false;
+
+            var parentRom = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent &&
+                string.Equals(r.GroupId, childRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform, childRom.Platform, StringComparison.OrdinalIgnoreCase));
+            if (parentRom == null) return false;
+
+            foreach (var rom in _allScannedRoms.Where(r => string.Equals(r.Platform, childRom.Platform, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (rom.IsGroupParent) rom.IsGroupExpanded = false;
+                if (rom.IsGroupChild) rom.IsVisibleOnList = false;
+            }
+            parentRom.IsGroupExpanded = true;
+            foreach (var child in _allScannedRoms.Where(r => r.IsGroupChild &&
+                string.Equals(r.GroupId, childRom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform, childRom.Platform, StringComparison.OrdinalIgnoreCase)))
+                child.IsVisibleOnList = true;
+
+            return true;
+        }
+
         private void RefreshCurrentListCore(bool preserveSelection)
         {
             if (PlatformTreeView == null)
@@ -6783,6 +6812,19 @@ namespace QuickPlayCSharp.UI
             GameRom? previousSelection =
                 _selectedGame ?? RomDataGrid.SelectedItem as GameRom;
 
+            // 手動切換檢視時，DataGrid / 卡片清單可能已先清除 SelectedItem，
+            // 或短暫把同一群組的 Parent 當成選取項目。若先前明確選取的是 Child，
+            // 優先沿用該 Child，讓「全部遊戲」及分類（例如家用主機）也能保留選取。
+            GameRom? rememberedChild = _lastSelectedChildForPlatformSwitch;
+            if (_pendingPlatformSwitchSelection == null && rememberedChild?.IsGroupChild == true)
+            {
+                bool currentIsSameGroupParent = previousSelection?.IsGroupParent == true &&
+                    string.Equals((previousSelection.Platform ?? string.Empty).Trim(), (rememberedChild.Platform ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((previousSelection.GroupId ?? string.Empty).Trim(), (rememberedChild.GroupId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
+                if (previousSelection == null || currentIsSameGroupParent)
+                    previousSelection = rememberedChild;
+            }
+
             GameRom? platformSwitchTarget = null;
 
             if (_pendingPlatformSwitchSelection != null)
@@ -6815,6 +6857,41 @@ namespace QuickPlayCSharp.UI
                 // 不屬於新的 scope 才真正進入「無選遊戲」。
                 platformSwitchTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, previousSelection));
 
+                if (platformSwitchTarget == null && previousSelection.IsGroupChild)
+                {
+                    // 手動切回平台時，Child 可能因 Parent 收合而不在 filteredScope。
+                    // 先找 Parent 並展開；只有找到 Parent 才恢復 Child 選取。
+                    if (PreparePlatformForChildSelection(previousSelection))
+                    {
+                        var childInDatabase = _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, previousSelection) ||
+                            (r.IsGroupChild &&
+                             string.Equals(r.Platform, previousSelection.Platform, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(r.GroupId, previousSelection.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(r.RomPath, previousSelection.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(r.MameName, previousSelection.MameName, StringComparison.OrdinalIgnoreCase)));
+                        if (childInDatabase != null)
+                        {
+                            // PreparePlatformForChildSelection 已將該群組的所有 Child 設為可見，
+                            // 但 filteredScope 是在此之前建立的，因此其他 Child 仍可能被排除在清單外。
+                            // 將同一 Parent 群組的全部 Child 一併補回清單，避免畫面只顯示目前選取的 Child。
+                            var groupChildren = _allScannedRoms.Where(r =>
+                                r.IsGroupChild &&
+                                string.Equals((r.Platform ?? string.Empty).Trim(), (childInDatabase.Platform ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals((r.GroupId ?? string.Empty).Trim(), (childInDatabase.GroupId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+                            foreach (var groupChild in groupChildren)
+                            {
+                                groupChild.IsVisibleOnList = true;
+                                if (!filteredScope.Any(r => ReferenceEquals(r, groupChild)))
+                                    filteredScope.Add(groupChild);
+                            }
+
+                            filteredScope = ApplyActiveSort(filteredScope);
+                            platformSwitchTarget = childInDatabase;
+                        }
+                    }
+                }
+
                 if (platformSwitchTarget == null)
                 {
                     string targetPath = (previousSelection.RomPath ?? string.Empty).Trim();
@@ -6830,6 +6907,7 @@ namespace QuickPlayCSharp.UI
                         r.IsGroupChild == previousSelection.IsGroupChild);
                 }
             }
+
 
             if (platformSwitchTarget == null)
             {
@@ -14377,6 +14455,8 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
                 _selectedGame = selectedRom;
+                if (selectedRom.IsGroupChild)
+                    _lastSelectedChildForPlatformSwitch = selectedRom;
 
                 {
                     try
@@ -27752,7 +27832,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async void ReturnToRunPlatform_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not MenuItem item || item.Tag is not GameRom sourceRom ||
-                string.IsNullOrWhiteSpace(sourceRom.Platform)) return;
+                string.IsNullOrWhiteSpace(sourceRom.Platform))
+            {
+                return;
+            }
 
             // 先保存原始遊戲的完整身分，再切換平台。切換平台會重建清單，
             // 不應在刷新前從舊的 _allFilteredGames 取得目標，否則傳統模式容易落在第一筆。
@@ -27764,6 +27847,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool sourceIsGroupChild = sourceRom.IsGroupChild;
 
             string targetTag = "PLAT_" + sourcePlatform;
+
+            // F11 後返回原平台：收合該平台其他群組，只保留目標 Child 的 Parent 展開。
+            if (sourceIsGroupChild)
+            {
+                PreparePlatformForChildSelection(sourceRom);
+            }
+            else
+            {
+                foreach (var rom in _allScannedRoms.Where(r => string.Equals(r.Platform, sourcePlatform, StringComparison.OrdinalIgnoreCase)))
+                {
+                    if (rom.IsGroupParent) rom.IsGroupExpanded = false;
+                    if (rom.IsGroupChild) rom.IsVisibleOnList = false;
+                }
+            }
             _pendingPlatformSwitchSelection = sourceRom;
             if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
             {
@@ -33954,6 +34051,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (sender is ListBox listBox && listBox.SelectedItem is GameRom selectedRom)
             {
                 _selectedGame = selectedRom;
+                if (selectedRom.IsGroupChild)
+                    _lastSelectedChildForPlatformSwitch = selectedRom;
 
                 {
                     try
