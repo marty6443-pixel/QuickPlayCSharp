@@ -6816,13 +6816,15 @@ namespace QuickPlayCSharp.UI
             // 或短暫把同一群組的 Parent 當成選取項目。若先前明確選取的是 Child，
             // 優先沿用該 Child，讓「全部遊戲」及分類（例如家用主機）也能保留選取。
             GameRom? rememberedChild = _lastSelectedChildForPlatformSwitch;
-            if (_pendingPlatformSwitchSelection == null && rememberedChild?.IsGroupChild == true)
+            if (_pendingPlatformSwitchSelection == null &&
+                previousSelection == null &&
+                rememberedChild?.IsGroupChild == true)
             {
-                bool currentIsSameGroupParent = previousSelection?.IsGroupParent == true &&
-                    string.Equals((previousSelection.Platform ?? string.Empty).Trim(), (rememberedChild.Platform ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals((previousSelection.GroupId ?? string.Empty).Trim(), (rememberedChild.GroupId ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
-                if (previousSelection == null || currentIsSameGroupParent)
-                    previousSelection = rememberedChild;
+                // 只有目前選取真的被清空時，才使用先前記住的 Child 作為備援。
+                // 若目前已明確選到同群組的 Parent，不能再因 Parent 與 Anchor Child
+                // 共用 RomPath / MameName，就把 Parent 覆蓋回 Child；否則切換平台時
+                // 會錯誤展開群組並選到 Anchor Child。
+                previousSelection = rememberedChild;
             }
 
             GameRom? platformSwitchTarget = null;
@@ -31556,6 +31558,70 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string.Equals(r.MameName ?? string.Empty, source.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
         }
 
+        // AI 搜尋未取得有效譯名時，讓使用者重試或改用其他 AI 服務。
+        // 回傳值："RETRY" 代表重試目前服務；服務名稱代表切換服務；空字串代表關閉對話框。
+        private string ShowAliasSearchNoResultDialog(string currentService)
+        {
+            string[] allServices = { "Gemini", "Groq", "OpenRouter" };
+            string[] alternateServices = allServices
+                .Where(service => !string.Equals(service, currentService, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            var dialog = new Window
+            {
+                Title = "AI 搜尋譯名失敗",
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                WindowStyle = WindowStyle.ToolWindow
+            };
+
+            var root = new StackPanel { Margin = new Thickness(20), MinWidth = 390 };
+            root.Children.Add(new TextBlock
+            {
+                Text = "AI 搜尋失敗或未傳回有效結果。\n您可以重試，或改用其他 AI 服務搜尋。",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 18),
+                FontSize = 14
+            });
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
+            string choice = string.Empty;
+            void AddChoiceButton(string label, string value, bool isDefault = false)
+            {
+                var button = new Button
+                {
+                    Content = label,
+                    MinWidth = 92,
+                    Margin = new Thickness(5, 0, 0, 0),
+                    Padding = new Thickness(10, 6, 10, 6),
+                    IsDefault = isDefault
+                };
+                button.Click += (_, __) =>
+                {
+                    choice = value;
+                    dialog.DialogResult = true;
+                };
+                buttons.Children.Add(button);
+            }
+
+            AddChoiceButton("重試", "RETRY", true);
+            foreach (string service in alternateServices)
+                AddChoiceButton($"改{service}搜尋", service);
+
+            root.Children.Add(buttons);
+            dialog.Content = root;
+            dialog.ShowDialog();
+            return choice;
+        }
+
         // 點擊「搜尋譯名」後的執行邏輯
         private async void MenuSearchAlias_Click(object sender, RoutedEventArgs e)
         {
@@ -31790,42 +31856,57 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             long aiTrackingGeneration =
                 System.Threading.Interlocked.Increment(ref _aiTrackingGeneration);
 
-            string aiResultName =
-                await CallAIServiceAsync(prompt);
+            // 切換 AI 只作用於本次搜尋，不改動使用者原本儲存的服務設定。
+            string originalAIService = _cachedGameAISettings.SelectedService;
+            string aiResultName = string.Empty;
 
-            if (aiTrackingGeneration !=
-                System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
+            while (true)
             {
-                return;
-            }
+                TxtStatus.Text =
+                    $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 " +
+                    $"搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名...";
 
+                aiResultName = await CallAIServiceAsync(prompt);
 
-            // =========================================================
-            // 9. 清理 AI 回傳內容
-            // =========================================================
+                if (aiTrackingGeneration !=
+                    System.Threading.Interlocked.Read(ref _aiTrackingGeneration))
+                {
+                    _cachedGameAISettings.SelectedService = originalAIService;
+                    return;
+                }
 
-            if (!string.IsNullOrEmpty(aiResultName))
-            {
-                var lines =
-                    aiResultName.Split(
+                // 清理 AI 回傳內容；若沒有有效內容，才顯示重試 / 切換服務選項。
+                if (!string.IsNullOrEmpty(aiResultName))
+                {
+                    var lines = aiResultName.Split(
                         new[] { '\r', '\n' },
                         StringSplitOptions.RemoveEmptyEntries);
 
-                if (lines.Length > 0)
-                {
-                    aiResultName =
-                        lines[lines.Length - 1].Trim();
+                    aiResultName = lines.Length > 0
+                        ? lines[lines.Length - 1].Trim()
+                        : string.Empty;
                 }
+
+                if (!string.IsNullOrWhiteSpace(aiResultName))
+                    break;
+
+                TxtStatus.Text = "❌ AI 搜尋失敗或未傳回有效結果。";
+                string choice = ShowAliasSearchNoResultDialog(_cachedGameAISettings.SelectedService);
+
+                if (string.Equals(choice, "RETRY", StringComparison.Ordinal))
+                    continue;
+
+                if (string.IsNullOrWhiteSpace(choice))
+                {
+                    _cachedGameAISettings.SelectedService = originalAIService;
+                    return;
+                }
+
+                _cachedGameAISettings.SelectedService = choice;
             }
 
-
-            if (string.IsNullOrWhiteSpace(aiResultName))
-            {
-                TxtStatus.Text =
-                    "❌ AI 搜尋失敗或未傳回有效結果。";
-
-                return;
-            }
+            // 不論最後使用哪個服務成功，都還原原本的 AI 設定。
+            _cachedGameAISettings.SelectedService = originalAIService;
 
 
             // =========================================================
@@ -32688,6 +32769,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return null;
 
             var list = source as IList<GameRom> ?? source.ToList();
+
+            // 若來源明確是 Group Parent，搜尋定位只能回傳 Parent 本身。
+            // Parent 與 Anchor Child 可能共用 RomPath / MameName；不可在找不到
+            // Parent 時退回實體 ROM 比對，否則會把 Parent 誤認成 Anchor Child，
+            // 後續自動展開群組並選到 Child。
+            if (state.IsGroupParent)
+            {
+                return list.FirstOrDefault(r =>
+                    r.IsGroupParent &&
+                    string.Equals(r.Platform ?? string.Empty, state.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.GroupId ?? string.Empty, state.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.RomPath ?? string.Empty, state.RomPath ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.MameName ?? string.Empty, state.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+            }
 
             // 第一優先：完整身份。
             var exact = list.FirstOrDefault(r =>
