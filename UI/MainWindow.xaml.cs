@@ -31558,6 +31558,65 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string.Equals(r.MameName ?? string.Empty, source.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
         }
 
+        // 記錄 API 錯誤視窗中使用者選擇的動作，供單筆譯名搜尋流程接續處理。
+        private string _lastAliasApiErrorChoice = string.Empty;
+
+        // API 錯誤直接顯示重試 / 切換服務按鍵，錯誤細節與按鍵同時呈現。
+        private string ShowAliasSearchApiErrorDialog(string currentService, string errorMessage)
+        {
+            string[] allServices = { "Gemini", "Groq", "OpenRouter" };
+            string[] alternateServices = allServices
+                .Where(service => !string.Equals(service, currentService, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            var dialog = new Window
+            {
+                Title = "API 錯誤",
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                WindowStyle = WindowStyle.ToolWindow,
+                MaxWidth = 760
+            };
+
+            var root = new StackPanel { Margin = new Thickness(18), MinWidth = 480, MaxWidth = 720 };
+            root.Children.Add(new TextBlock
+            {
+                Text = errorMessage,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 18),
+                FontSize = 13
+            });
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            string choice = string.Empty;
+            void AddChoiceButton(string label, string value, bool isDefault = false)
+            {
+                var button = new Button
+                {
+                    Content = label, MinWidth = 92, Margin = new Thickness(5, 0, 0, 0),
+                    Padding = new Thickness(10, 6, 10, 6), IsDefault = isDefault
+                };
+                button.Click += (_, __) => { choice = value; dialog.DialogResult = true; };
+                buttons.Children.Add(button);
+            }
+
+            AddChoiceButton("重試", "RETRY", true);
+            foreach (string service in alternateServices)
+                AddChoiceButton($"改{service}搜尋", service);
+            AddChoiceButton("取消", "CANCEL");
+            root.Children.Add(buttons);
+            dialog.Content = root;
+            dialog.ShowDialog();
+            return choice;
+        }
+
         // AI 搜尋未取得有效譯名時，讓使用者重試或改用其他 AI 服務。
         // 回傳值："RETRY" 代表重試目前服務；服務名稱代表切換服務；空字串代表關閉對話框。
         private string ShowAliasSearchNoResultDialog(string currentService)
@@ -31866,6 +31925,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     $"🔍 正在透過 【{_cachedGameAISettings.SelectedService}】 " +
                     $"搜尋遊戲【{originalName}】在 {gameLanguage} 下的譯名...";
 
+                _lastAliasApiErrorChoice = string.Empty;
                 aiResultName = await CallAIServiceAsync(prompt);
 
                 if (aiTrackingGeneration !=
@@ -31873,6 +31933,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     _cachedGameAISettings.SelectedService = originalAIService;
                     return;
+                }
+
+                // 若 API 本身回報錯誤，按鍵已直接顯示在 API 錯誤視窗中；
+                // 依使用者在同一個視窗選擇的動作重試或切換服務，不再另外跳第二個視窗。
+                if (!string.IsNullOrEmpty(_lastAliasApiErrorChoice))
+                {
+                    string apiChoice = _lastAliasApiErrorChoice;
+                    if (string.Equals(apiChoice, "RETRY", StringComparison.Ordinal))
+                        continue;
+
+                    if (string.Equals(apiChoice, "CANCEL", StringComparison.Ordinal) ||
+                        string.IsNullOrWhiteSpace(apiChoice))
+                    {
+                        _cachedGameAISettings.SelectedService = originalAIService;
+                        return;
+                    }
+
+                    _cachedGameAISettings.SelectedService = apiChoice;
+                    continue;
                 }
 
                 // 清理 AI 回傳內容；若沒有有效內容，才顯示重試 / 切換服務選項。
@@ -32150,7 +32229,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    MessageBox.Show($"Gemini 拒絕請求 ({response.StatusCode}):\n{responseContent}", "API 錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                        "Gemini", $"Gemini 拒絕請求 ({response.StatusCode}):\n{responseContent}");
                     return string.Empty;
                 }
 
@@ -32164,7 +32244,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
+                _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                    "Gemini", $"Gemini 程式發生例外錯誤:\n{ex.Message}");
             }
             return string.Empty;
         }
@@ -32214,7 +32295,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
                     if (!ShowSafetyRefusalIfPresent("Groq", errorContent))
-                        MessageBox.Show($"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}", "Groq 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                        _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                            "Groq", $"Groq API 錯誤 ({response.StatusCode}):\n{errorContent}");
                     return string.Empty;
                 }
 
@@ -32232,7 +32314,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 // 🎯【重點診斷】：捕捉程式碼崩潰或網路例外
                 System.Diagnostics.Debug.WriteLine($"❌ Groq 程式例外錯誤: {ex.Message}");
-                MessageBox.Show($"Groq 程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
+                _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                    "Groq", $"Groq 程式發生例外錯誤:\n{ex.Message}");
             }
             return string.Empty;
         }
@@ -32283,7 +32366,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
                     if (!ShowSafetyRefusalIfPresent("OpenRouter", errorContent))
-                        MessageBox.Show($"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}", "OpenRouter 呼叫失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                        _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                            "OpenRouter", $"OpenRouter API 錯誤 ({response.StatusCode}):\n{errorContent}");
                     return string.Empty;
                 }
 
@@ -32301,7 +32385,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 // 🎯【重點診斷】：捕捉程式碼崩潰或網路例外
                 System.Diagnostics.Debug.WriteLine($"❌ OpenRouter 程式例外錯誤: {ex.Message}");
-                MessageBox.Show($"OpenRouter 程式發生例外錯誤:\n{ex.Message}", "例外崩潰", MessageBoxButton.OK, MessageBoxImage.Error);
+                _lastAliasApiErrorChoice = ShowAliasSearchApiErrorDialog(
+                    "OpenRouter", $"OpenRouter 程式發生例外錯誤:\n{ex.Message}");
             }
             return string.Empty;
         }
