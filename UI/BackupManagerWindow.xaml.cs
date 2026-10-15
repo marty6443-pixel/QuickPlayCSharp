@@ -66,8 +66,21 @@ namespace QuickPlayCSharp.UI
         }
 
         // 1. 產生備份：建立 backup 資料夾，把 dats 資料夾整個壓縮成 ZIP，檔名用日期與時間
-        private void BtnCreate_Click(object sender, RoutedEventArgs e)
+        private async void BtnCreate_Click(object sender, RoutedEventArgs e)
         {
+            // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
+            var buildBasicDataResult = MessageBox.Show(
+                "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
+                "選擇「是」會先提交 rom_cache.json，再建立平台基本遊戲資料，最後備份。\n" +
+                "選擇「否」則提交 rom_cache.json 後直接備份。",
+                "備份前設定",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            // 按下「取消」時不執行任何備份前置作業，直接留在目前視窗。
+            if (buildBasicDataResult == MessageBoxResult.Cancel)
+                return;
+
             try
             {
                 if (!Directory.Exists(_datsDir))
@@ -81,11 +94,38 @@ namespace QuickPlayCSharp.UI
                     Directory.CreateDirectory(_backupDir);
                 }
 
+                // 先將目前 _allScannedRoms 的完整資料寫入 rom_cache.json。
+                // 只有確認提交成功後才繼續，避免備份到尚未合併的 rom_change.json。
+                bool cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync();
+                if (!cachePrepared)
+                {
+                    MessageBox.Show(
+                        "無法完成 rom_cache.json 的提交，已取消備份。請確認資料狀態後再試一次。",
+                        "備份取消",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
+                if (buildBasicDataResult == MessageBoxResult.Yes)
+                {
+                    if (!_mainWindow.BuildPlatformBasicGameDataForBackup())
+                    {
+                        MessageBox.Show(
+                            "建立平台基本遊戲資料失敗，已取消備份。",
+                            "備份取消",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                        return;
+                    }
+                }
+
                 string timeStr = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 string zipFileName = $"{timeStr}.zip";
                 string targetZipPath = Path.Combine(_backupDir, zipFileName);
 
-                // 將 dats 整個壓縮進 ZIP
+                // 所有前置作業完成後，才將 dats 整個壓縮進 ZIP。
                 ZipFile.CreateFromDirectory(_datsDir, targetZipPath, CompressionLevel.Optimal, false);
 
                 MessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);

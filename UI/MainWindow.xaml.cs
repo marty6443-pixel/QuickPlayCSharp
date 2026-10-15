@@ -3909,6 +3909,24 @@ namespace QuickPlayCSharp.UI
             if (result != MessageBoxResult.OK)
                 return;
 
+            if (BuildPlatformBasicGameDataCore())
+            {
+                MessageBox.Show(
+                    "平台基本遊戲資料建立完成。",
+                    "完成",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+        }
+
+        // 備份流程可直接呼叫此方法，不再重複詢問，也不顯示成功訊息。
+        public bool BuildPlatformBasicGameDataForBackup()
+        {
+            return BuildPlatformBasicGameDataCore();
+        }
+
+        private bool BuildPlatformBasicGameDataCore()
+        {
             try
             {
                 string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platforms");
@@ -4043,11 +4061,7 @@ namespace QuickPlayCSharp.UI
                 TxtStatus.Text =
                     $"🗃️ 已建立 {platformCount} 個一般平台的基本遊戲資料，共 {gameCount} 筆。";
 
-                MessageBox.Show(
-                    "平台基本遊戲資料建立完成。",
-                    "完成",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                return true;
             }
             catch (Exception ex)
             {
@@ -4056,6 +4070,7 @@ namespace QuickPlayCSharp.UI
                     "建立失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+                return false;
             }
         }
 
@@ -11801,6 +11816,22 @@ namespace QuickPlayCSharp.UI
             {
                 _isMergingRomChanges = false;
             }
+        }
+
+        // 備份前將目前記憶體中的完整遊戲資料提交到 rom_cache.json，
+        // 確認正式 cache 有效後，再移除增量檔，避免備份內 cache 與 Delta 不一致。
+        public async Task<bool> PrepareRomCacheForBackupAsync()
+        {
+            bool saveSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
+            if (!saveSucceeded)
+                return false;
+
+            string cachePath = GetRomCachePath();
+            if (!IsValidRomCacheJson(cachePath))
+                return false;
+
+            ClearRomChangesFile();
+            return true;
         }
 
         private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false)
