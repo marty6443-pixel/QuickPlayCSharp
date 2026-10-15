@@ -14457,8 +14457,12 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
                 _selectedGame = selectedRom;
-                if (selectedRom.IsGroupChild)
-                    _lastSelectedChildForPlatformSwitch = selectedRom;
+                // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
+                // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
+                // 避免之後切回原平台時仍錯誤恢復先前的 Child。
+                _lastSelectedChildForPlatformSwitch = selectedRom.IsGroupChild
+                    ? selectedRom
+                    : null;
 
                 {
                     try
@@ -34231,8 +34235,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (sender is ListBox listBox && listBox.SelectedItem is GameRom selectedRom)
             {
                 _selectedGame = selectedRom;
-                if (selectedRom.IsGroupChild)
-                    _lastSelectedChildForPlatformSwitch = selectedRom;
+                // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
+                // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
+                // 避免之後切回原平台時仍錯誤恢復先前的 Child。
+                _lastSelectedChildForPlatformSwitch = selectedRom.IsGroupChild
+                    ? selectedRom
+                    : null;
 
                 {
                     try
