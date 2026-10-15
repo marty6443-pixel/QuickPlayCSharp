@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -4162,7 +4162,10 @@ namespace QuickPlayCSharp.UI
             // LoadingWindow 屬於這次資料載入工作，不是 MainWindow 的一次性初始化。
             var loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault() ?? new LoadingWindow();
             loader.Owner = this;
+            // 載入期間保持在最前方，避免主視窗短暫無回應時遮住進度視窗。
+            loader.Topmost = true;
             if (!loader.IsVisible) loader.Show();
+            loader.Activate();
 
             IProgress<int> progress = new Progress<int>(value => { loader.PbLoading.Value = value; });
 
@@ -11721,9 +11724,19 @@ namespace QuickPlayCSharp.UI
                     return false;
 
                 bool appliedAny = false;
+                int processedRecords = 0;
 
                 foreach (var record in records)
                 {
+                    processedRecords++;
+
+                    // Delta 合併可能包含大量記錄；定期讓 WPF 處理 Render/Input，
+                    // 避免長時間佔住 UI 執行緒而顯示「沒有回應」。
+                    if (processedRecords % 25 == 0)
+                    {
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                    }
+
                     if (string.IsNullOrWhiteSpace(record.Key))
                         continue;
 
@@ -30871,8 +30884,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault()
                     ?? new LoadingWindow();
                 loader.Owner = this;
+                // F5 重載期間保持置頂，避免主視窗忙碌時 LoadingWindow 被遮住。
+                loader.Topmost = true;
                 if (!loader.IsVisible)
                     loader.Show();
+                loader.Activate();
 
                 // 暫停正在執行的遊玩時間 Timer，讓目前時間一起安全寫入快取。
                 playTimeState = SuspendGamePlayTimeForF5Refresh();
