@@ -9069,6 +9069,35 @@ namespace QuickPlayCSharp.UI
             }
             //RefreshListKeepSearchMode();
         }
+        // 依遊戲名稱括號中的國家／地區提示推定語言。括號內容可能包含其他資訊，
+        // 因此採用包含關鍵字的方式判斷，且不區分大小寫。
+        private static string InferLanguageFromGameName(string? gameName)
+        {
+            if (string.IsNullOrWhiteSpace(gameName))
+                return "English";
+
+            var parentheticalMatches = System.Text.RegularExpressions.Regex.Matches(
+                gameName, @"\(([^)]*)\)");
+
+            foreach (System.Text.RegularExpressions.Match match in parentheticalMatches)
+            {
+                string contents = match.Groups[1].Value;
+                if (contents.IndexOf("Japan", StringComparison.OrdinalIgnoreCase) >= 0) return "Japanese";
+                if (contents.IndexOf("China", StringComparison.OrdinalIgnoreCase) >= 0) return "Chinese";
+                if (contents.IndexOf("Italy", StringComparison.OrdinalIgnoreCase) >= 0) return "Italian";
+                if (contents.IndexOf("Korea", StringComparison.OrdinalIgnoreCase) >= 0) return "Korean";
+                if (contents.IndexOf("Germany", StringComparison.OrdinalIgnoreCase) >= 0) return "German";
+                if (contents.IndexOf("France", StringComparison.OrdinalIgnoreCase) >= 0) return "French";
+                if (contents.IndexOf("Spain", StringComparison.OrdinalIgnoreCase) >= 0) return "Spanish";
+                if (contents.IndexOf("Portugal", StringComparison.OrdinalIgnoreCase) >= 0) return "Portuguese";
+                if (contents.IndexOf("Brazil", StringComparison.OrdinalIgnoreCase) >= 0) return "Brazilian Portuguese";
+                if (contents.IndexOf("Netherlands", StringComparison.OrdinalIgnoreCase) >= 0) return "Dutch";
+                if (contents.IndexOf("Russia", StringComparison.OrdinalIgnoreCase) >= 0) return "Russian";
+            }
+
+            return "English";
+        }
+
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
             // --- 🚨 【排查點/修正點】：清理舊平台殘留的孤兒 ROM ---
@@ -9272,6 +9301,8 @@ namespace QuickPlayCSharp.UI
                                 PublishYear = soft.Year ?? string.Empty,
                                 Company = soft.Company ?? string.Empty,
                                 AlternativeName = soft.AltTitle ?? string.Empty,
+                                Language = InferLanguageFromGameName(
+                                    !string.IsNullOrWhiteSpace(soft.Title) ? soft.Title : soft.Name),
                                 Platform = currentPlatform ?? string.Empty,
                                 Emulator = assignedEmu,
                                 IsSoftlist = true,
@@ -9568,7 +9599,9 @@ namespace QuickPlayCSharp.UI
                                 RomFileName = !string.IsNullOrEmpty(game.ParentName) ? game.ParentName : game.Name,
                                 PublishYear = game.Year,
                                 Company = game.Company,
-                                Language = game.Language,
+                                Language = !string.IsNullOrWhiteSpace(game.Language)
+                                    ? game.Language
+                                    : InferLanguageFromGameName(game.Title),
                                 GameType = game.Type,
                                 Emulator = assignedEmu,
                                 Platform = currentPlatform ?? string.Empty
