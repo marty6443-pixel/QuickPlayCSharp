@@ -3782,13 +3782,11 @@ namespace QuickPlayCSharp.UI
 
                     bool hasLangDiff =
                         !string.IsNullOrWhiteSpace(scannedRom.AlternativeName) &&
-                        (
-                            string.IsNullOrWhiteSpace(scannedRom.Language) ||
-                            !string.Equals(
-                                scannedRom.Language,
-                                scanTargetNameLang,
-                                StringComparison.OrdinalIgnoreCase)
-                        );
+                        !string.IsNullOrWhiteSpace(scannedRom.Language) &&
+                        !string.Equals(
+                            scannedRom.Language,
+                            scanTargetNameLang,
+                            StringComparison.OrdinalIgnoreCase);
 
                     if (scanShouldExchange && hasLangDiff)
                     {
@@ -4289,13 +4287,11 @@ namespace QuickPlayCSharp.UI
                 {
                     bool hasLangDiff =
                         !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                        (
-                            string.IsNullOrWhiteSpace(rom.Language) ||
-                            !string.Equals(
-                                rom.Language,
-                                targetNameLang,
-                                StringComparison.OrdinalIgnoreCase)
-                        );
+                        !string.IsNullOrWhiteSpace(rom.Language) &&
+                        !string.Equals(
+                            rom.Language,
+                            targetNameLang,
+                            StringComparison.OrdinalIgnoreCase);
 
                     if (hasLangDiff && !rom.IsNameExchanged)
                     {
@@ -9307,13 +9303,11 @@ namespace QuickPlayCSharp.UI
                         {
                             bool hasLangDiff =
                                 !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                                (
-                                    string.IsNullOrWhiteSpace(rom.Language) ||
-                                    !string.Equals(
-                                        rom.Language,
-                                        _cachedGameAISettings.TargetLanguage,
-                                        StringComparison.OrdinalIgnoreCase)
-                                );
+                                !string.IsNullOrWhiteSpace(rom.Language) &&
+                                !string.Equals(
+                                    rom.Language,
+                                    _cachedGameAISettings.TargetLanguage,
+                                    StringComparison.OrdinalIgnoreCase);
 
                             if (hasLangDiff && !rom.IsNameExchanged)
                             {
@@ -31362,22 +31356,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 // ⭐ 名稱互換條件：
                 //
-                // Language 有值：
-                //     Language != TargetLanguage → 交換
-                //
-                // Language 空白：
-                //     只要有 AlternativeName → 交換
-                //
-                // 因此 Softlist 不需要人工補 Language。
+                // 只有 Language 有值、且與 TargetLanguage 不同時才交換。
+                // Language 未設定 / 空白時，不把它視為語言不同，避免誤觸名稱互換。
                 bool hasLangDiff =
                     !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                    (
-                        string.IsNullOrWhiteSpace(rom.Language) ||
-                        !string.Equals(
-                            rom.Language,
-                            newTargetLang,
-                            StringComparison.OrdinalIgnoreCase)
-                    );
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(
+                        rom.Language,
+                        newTargetLang,
+                        StringComparison.OrdinalIgnoreCase);
 
                 if (newRenameAction == "ChangeToLangName" &&
                     hasLangDiff)
@@ -31489,13 +31476,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 bool hasLangDiff =
                     !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                    (
-                        string.IsNullOrWhiteSpace(rom.Language) ||
-                        !string.Equals(
-                            rom.Language,
-                            targetNameLang,
-                            StringComparison.OrdinalIgnoreCase)
-                    );
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(
+                        rom.Language,
+                        targetNameLang,
+                        StringComparison.OrdinalIgnoreCase);
 
                 if (shouldExchange)
                 {
@@ -31562,7 +31547,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string.Equals(r.MameName ?? string.Empty, source.MameName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
         }
 
-        // 記錄 API 錯誤視窗中使用者選擇的動作，供單筆譯名搜尋流程接續處理。
         private string _lastAliasApiErrorChoice = string.Empty;
 
         // API 錯誤直接顯示重試 / 切換服務按鍵，錯誤細節與按鍵同時呈現。
