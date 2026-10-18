@@ -10643,7 +10643,7 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text =
                         $"🔍 【{scanTypeStr}】完畢！本次新增 {newCount} 筆遊戲，跳過重複 {skipCount} 筆，並已依檔名自動恢復既有資料與群組。";
 
-                    RefreshListKeepSearchMode();
+                    //RefreshListKeepSearchMode();
                 }
             }
             catch (Exception ex)
