@@ -7197,10 +7197,21 @@ namespace QuickPlayCSharp.UI
                 // 不屬於新的 scope 才真正進入「無選遊戲」。
                 platformSwitchTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, previousSelection));
 
+                // 只有目標檢視仍是該 Child 所屬的平台時，才允許展開 Parent 並恢復 Child。
+                // 若使用者手動切到另一個平台，舊 Child 不屬於新平台，必須清除選取，
+                // 不可透過 PreparePlatformForChildSelection 將舊 Child 補進新平台清單形成「殘影」。
+                bool isSamePlatformAsPreviousChild =
+                    tagStr.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(
+                        tagStr.Substring("PLAT_".Length).Trim(),
+                        (previousSelection.Platform ?? string.Empty).Trim(),
+                        StringComparison.OrdinalIgnoreCase);
+
                 if (platformSwitchTarget == null && previousSelection.IsGroupChild &&
-                    !tagStr.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase))
+                    !tagStr.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase) &&
+                    isSamePlatformAsPreviousChild)
                 {
-                    // 手動切回平台時，Child 可能因 Parent 收合而不在 filteredScope。
+                    // 手動切回 Child 所屬的平台時，Child 可能因 Parent 收合而不在 filteredScope。
                     // 先找 Parent 並展開；只有找到 Parent 才恢復 Child 選取。
                     if (PreparePlatformForChildSelection(previousSelection))
                     {
@@ -9071,6 +9082,23 @@ namespace QuickPlayCSharp.UI
                 _disposed = true;
 
                 _owner.IsEnabled = _wasEnabled;
+
+                // Window 重新啟用後，WPF 不一定會自動把 Keyboard Focus 還給遊戲清單。
+                // 群組操作通常會關閉右鍵選單並刷新 DataGrid，原本的 Focus 元素可能已失效，
+                // 因此不要嘗試把焦點還給已關閉的 MenuItem，而是等視窗重新啟用、清單完成
+                // Loaded/Background 排程後，將焦點放回目前選取的遊戲列，確保 F1~F12 可用。
+                if (_wasEnabled && _owner.IsVisible)
+                {
+                    _owner.Dispatcher.BeginInvoke(
+                        DispatcherPriority.ContextIdle,
+                        new Action(() =>
+                        {
+                            if (!_owner.IsVisible || !_owner.IsEnabled)
+                                return;
+
+                            _owner.RestoreGameListKeyboardFocusAfterPlatformSwitch();
+                        }));
+                }
             }
         }
 
