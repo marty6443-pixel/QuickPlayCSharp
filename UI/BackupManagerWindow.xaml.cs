@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Text;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -137,102 +139,163 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // 2. 還原備份：將選取的 ZIP 檔解開，覆蓋原本 dats 資料夾，然後重刷
+        // 2. 安全還原：ZIP 內容就是 dats 資料夾的內容；rom_cache.json 必須位於 dats 根目錄。
+        // 先解壓、驗證，再由外部程序等待本程式完全退出後替換，避免 F5 將舊記憶體資料寫回。
         private async void BtnRestore_Click(object sender, RoutedEventArgs e)
         {
-            if (BackupListBox.SelectedItem is BackupItem selectedItem)
+            if (!(BackupListBox.SelectedItem is BackupItem selectedItem))
+                return;
+
+            var result = MessageBox.Show(
+                $"確定要還原備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？\n\n" +
+                "程式將先驗證備份，再關閉並安全替換 dats。\n" +
+                "還原成功後會刪除 temp\\dats_rollback_...；若回復失敗則保留資料供救援。",
+                "確認安全還原", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (result != MessageBoxResult.Yes)
+                return;
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string stagingDir = Path.Combine(baseDir, $"dats_restore_{Guid.NewGuid():N}");
+            string tempDir = Path.Combine(baseDir, "temp");
+            Directory.CreateDirectory(tempDir);
+            string rollbackDir = Path.Combine(tempDir, $"dats_rollback_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}");
+            string logsDir = Path.Combine(baseDir, "logs");
+            Directory.CreateDirectory(logsDir);
+            string logPath = Path.Combine(logsDir, "restore_log.txt");
+
+            try
             {
-                var result = MessageBox.Show(
-                    $"確定要還原備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？\n這將會覆蓋當前的 dats 設定檔！",
-                    "確認還原", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-
-                if (result == MessageBoxResult.Yes)
+                Directory.CreateDirectory(stagingDir);
+                using (var archive = ZipFile.OpenRead(selectedItem.FilePath))
                 {
-                    try
+                    if (archive.Entries.Count == 0)
+                        throw new InvalidDataException("備份 ZIP 是空的。");
+
+                    string stagingRoot = Path.GetFullPath(stagingDir) + Path.DirectorySeparatorChar;
+                    foreach (var entry in archive.Entries)
                     {
-                        // 先解壓縮到暫存目錄，確認備份可讀後才動到目前的 dats。
-                        // 暫存目錄放在程式根目錄，確保與 dats 位於同一磁碟，方便後續替換。
-                        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                        string stagingDir = Path.Combine(baseDir, $"dats_restore_{Guid.NewGuid():N}");
-                        string oldDatsDir = Path.Combine(baseDir, $"dats_old_{Guid.NewGuid():N}");
-                        bool oldDatsMoved = false;
+                        string destinationPath = Path.GetFullPath(Path.Combine(stagingDir, entry.FullName));
+                        if (!destinationPath.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException($"備份檔包含不安全的路徑：{entry.FullName}");
 
-                        try
+                        if (string.IsNullOrEmpty(entry.Name))
                         {
-                            Directory.CreateDirectory(stagingDir);
-
-                            string stagingRoot = Path.GetFullPath(stagingDir) + Path.DirectorySeparatorChar;
-                            using (var archive = ZipFile.OpenRead(selectedItem.FilePath))
-                            {
-                                foreach (var entry in archive.Entries)
-                                {
-                                    // 防止 ZIP 內含 ../ 等路徑，將檔案解壓到暫存目錄之外。
-                                    string destinationPath = Path.GetFullPath(Path.Combine(stagingDir, entry.FullName));
-                                    if (!destinationPath.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
-                                        throw new InvalidDataException($"備份檔包含不安全的路徑：{entry.FullName}");
-
-                                    if (string.IsNullOrEmpty(entry.Name))
-                                    {
-                                        Directory.CreateDirectory(destinationPath);
-                                    }
-                                    else
-                                    {
-                                        string? parentDir = Path.GetDirectoryName(destinationPath);
-                                        if (!string.IsNullOrEmpty(parentDir))
-                                            Directory.CreateDirectory(parentDir);
-                                        entry.ExtractToFile(destinationPath, true);
-                                    }
-                                }
-                            }
-
-                            // 先等待並重試刪除/替換，處理檔案控制代碼尚未釋放的短暫情況。
-                            // 優先將舊 dats 改名保留；只有新資料夾就位後才清理舊資料。
-                            if (Directory.Exists(_datsDir))
-                            {
-                                await MoveDirectoryWithRetryAsync(_datsDir, oldDatsDir, 30, 1000);
-                                oldDatsMoved = true;
-                            }
-
-                            try
-                            {
-                                await MoveDirectoryWithRetryAsync(stagingDir, _datsDir, 10, 500);
-                            }
-                            catch
-                            {
-                                // 新資料夾無法就位時，盡力把原本的 dats 還原回去。
-                                if (oldDatsMoved && !Directory.Exists(_datsDir) && Directory.Exists(oldDatsDir))
-                                    await MoveDirectoryWithRetryAsync(oldDatsDir, _datsDir, 10, 500);
-                                throw;
-                            }
-
-                            // 新 dats 已成功就位，舊資料夾只在此時才嘗試清理。
-                            if (oldDatsMoved && Directory.Exists(oldDatsDir))
-                                await DeleteDirectoryWithRetryAsync(oldDatsDir, 10, 500);
+                            Directory.CreateDirectory(destinationPath);
                         }
-                        finally
+                        else
                         {
-                            // 若還原失敗，清理未使用的暫存資料夾；清理失敗不覆蓋主要錯誤。
-                            if (Directory.Exists(stagingDir))
-                            {
-                                try { await DeleteDirectoryWithRetryAsync(stagingDir, 3, 500); }
-                                catch { /* 保留暫存資料供排查，不遮蔽原始錯誤 */ }
-                            }
+                            string? parent = Path.GetDirectoryName(destinationPath);
+                            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                            entry.ExtractToFile(destinationPath, true);
                         }
-
-                        // 在 BackupManagerWindow.xaml.cs 的 BtnRestore_Click 裡面：
-                        MessageBox.Show("設定檔還原成功！系統將自動重新載入。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
-
-                        this.Close();
-                        await _mainWindow.RebootMainWindow(); // 直接完美觸發 F5 轉生重載！
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"還原失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                     }
                 }
+
+                // 本專案 GetRomCachePath() 指向 dats\rom_cache.json。
+                // 不接受只有根目錄 cache、或缺少 cache 的備份，避免還原後顯示空白。
+                string stagedCache = Path.Combine(stagingDir, "rom_cache.json");
+                if (!File.Exists(stagedCache))
+                    throw new InvalidDataException(
+                        "備份 ZIP 解壓後找不到 dats\\rom_cache.json。\n" +
+                        "已取消還原，現有資料未被替換。請確認 ZIP 內容是否為 dats 資料夾的內容。");
+
+                var cacheInfo = new FileInfo(stagedCache);
+                if (cacheInfo.Length < 100)
+                    throw new InvalidDataException($"備份中的 rom_cache.json 太小（{cacheInfo.Length} bytes），已拒絕還原。");
+
+                // 至少確認是可解析的 JSON 陣列，避免把錯誤/空白檔覆蓋正式資料。
+                using (var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(stagedCache)))
+                {
+                    if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array ||
+                        document.RootElement.GetArrayLength() == 0)
+                        throw new InvalidDataException("備份中的 rom_cache.json 不是非空 JSON 陣列，已拒絕還原。");
+                }
+
+                // 由 PowerShell 外部程序等待本程式退出，再替換 dats；避免呼叫 RebootMainWindow/F5。
+                string exePath = Process.GetCurrentProcess().MainModule?.FileName
+                    ?? throw new InvalidOperationException("無法取得主程式執行檔路徑。");
+                int currentPid = Process.GetCurrentProcess().Id;
+
+                string ps = $@"
+$ErrorActionPreference = 'Stop'
+$baseDir = {PsQuote(baseDir)}
+$stagingDir = {PsQuote(stagingDir)}
+$rollbackDir = {PsQuote(rollbackDir)}
+$tempDir = {PsQuote(tempDir)}
+$exePath = {PsQuote(exePath)}
+$logPath = {PsQuote(logPath)}
+$logsDir = {PsQuote(logsDir)}
+$pidToWait = {currentPid}
+$oldMoved = $false
+if (!(Test-Path -LiteralPath $logsDir)) {{ New-Item -ItemType Directory -Path $logsDir -Force | Out-Null }}
+function Log([string]$message) {{ Add-Content -LiteralPath $logPath -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $message) -Encoding UTF8 }}
+try {{
+  Log '安全還原程序啟動，等待主程式結束。'
+  try {{ Wait-Process -Id $pidToWait -Timeout 180 -ErrorAction Stop }} catch {{ if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{ throw '等待主程式結束逾時。' }} }}
+  if (!(Test-Path -LiteralPath (Join-Path $stagingDir 'rom_cache.json'))) {{ throw '暫存資料缺少 rom_cache.json。' }}
+  if (Test-Path -LiteralPath (Join-Path $baseDir 'dats')) {{ Move-Item -LiteralPath (Join-Path $baseDir 'dats') -Destination $rollbackDir; $oldMoved = $true }}
+  try {{ Move-Item -LiteralPath $stagingDir -Destination (Join-Path $baseDir 'dats') }} catch {{
+    if ($oldMoved -and !(Test-Path -LiteralPath (Join-Path $baseDir 'dats')) -and (Test-Path -LiteralPath $rollbackDir)) {{ Move-Item -LiteralPath $rollbackDir -Destination (Join-Path $baseDir 'dats') }}
+    throw
+  }}
+  $installedCache = Join-Path $baseDir 'dats\rom_cache.json'
+  if (!(Test-Path -LiteralPath $installedCache) -or (Get-Item -LiteralPath $installedCache).Length -lt 100) {{ throw '還原後快取驗證失敗。' }}
+  Log ('還原成功。cache bytes=' + (Get-Item -LiteralPath $installedCache).Length)
+  if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
+  Start-Process -FilePath $exePath -WorkingDirectory $baseDir
+}} catch {{
+  Log ('還原失敗：' + $_.Exception.Message)
+  try {{
+    $currentDats = Join-Path $baseDir 'dats'
+    if ($oldMoved -and (Test-Path -LiteralPath $rollbackDir)) {{
+      if (Test-Path -LiteralPath $currentDats) {{ Rename-Item -LiteralPath $currentDats -NewName ('dats_failed_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }}
+      Move-Item -LiteralPath $rollbackDir -Destination $currentDats
+      Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
+    }}
+  }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}
+  try {{ Start-Process -FilePath $exePath -WorkingDirectory $baseDir }} catch {{ Log ('重新啟動失敗：' + $_.Exception.Message) }}
+}} finally {{
+  try {{ if (Test-Path -LiteralPath $stagingDir) {{ Remove-Item -LiteralPath $stagingDir -Recurse -Force; Log '已清理還原暫存資料夾。' }} }} catch {{ Log ('清理暫存資料夾失敗：' + $_.Exception.Message) }}
+}}
+";
+
+                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ps));
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encoded,
+                    WorkingDirectory = baseDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                var restoreProcess = Process.Start(psi);
+                if (restoreProcess == null)
+                {
+                    throw new InvalidOperationException("無法啟動安全還原程序。");
+                }
+                restoreProcess.Dispose();
+                MessageBox.Show(
+                    "備份已通過初步驗證。程式即將關閉，由獨立程序在主程式完全退出後替換 dats。\n\n" +
+                    "還原成功後會清除 temp\\dats_rollback_...；若回復失敗則保留以供救援。\n" +
+                    "若有問題，請查看 logs\\restore_log.txt。",
+                    "準備還原", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                // 不呼叫 RebootMainWindow/F5，避免舊記憶體中的 ROM 清單重新寫入快取。
+                Application.Current.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                try { if (Directory.Exists(stagingDir)) await DeleteDirectoryWithRetryAsync(stagingDir, 3, 300); } catch { }
+                MessageBox.Show(
+                    $"還原未執行，現有 dats 尚未被替換。\n\n原因：{ex.Message}",
+                    "安全還原已中止", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
+        private static string PsQuote(string value)
+        {
+            return "'" + value.Replace("'", "''") + "'";
+        }
 
         // 對短暫的檔案/目錄占用進行重試；不使用固定 Sleep 阻塞 UI 執行緒。
         private static async Task MoveDirectoryWithRetryAsync(string source, string destination, int attempts, int delayMs)
