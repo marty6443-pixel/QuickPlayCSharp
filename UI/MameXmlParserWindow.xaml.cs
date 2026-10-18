@@ -60,13 +60,13 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath))
             {
-                MessageBox.Show(useMameExe ? "請選擇有效的 MAME.exe 檔案！" : "請選擇有效的 XML 檔案！");
+                TopmostMessageBox.Show(useMameExe ? "請選擇有效的 MAME.exe 檔案！" : "請選擇有效的 XML 檔案！");
                 return;
             }
 
             if (useMameExe && !string.Equals(Path.GetExtension(inputPath), ".exe", StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("請選擇 MAME 執行檔（.exe）。");
+                TopmostMessageBox.Show("請選擇 MAME 執行檔（.exe）。");
                 return;
             }
 
@@ -160,7 +160,7 @@ namespace QuickPlayCSharp.UI
                 TxtDbVersionLang.Text = langVer;
                 TxtDbVersionCat.Text = catVer;
 
-                MessageBox.Show("資料庫產生完成！");
+                TopmostMessageBox.Show("資料庫產生完成！");
                 Close();
             }
             catch (OperationCanceledException)
@@ -169,7 +169,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"產生資料庫失敗：{ex.Message}", "MAME 資料庫產生器", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"產生資料庫失敗：{ex.Message}", "MAME 資料庫產生器", MessageBoxButton.OK, MessageBoxImage.Error);
                 TxtParserStatus.Text = "作業失敗。";
             }
             finally
@@ -284,7 +284,7 @@ namespace QuickPlayCSharp.UI
         {
             if (BtnGenerate.Visibility == Visibility.Collapsed)
             {
-                var result = MessageBox.Show("確定終止產生 MAME 資料庫？", "確認", MessageBoxButton.YesNo);
+                var result = TopmostMessageBox.Show("確定終止產生 MAME 資料庫？", "確認", MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
                     _cts.Cancel(); // 觸發取消訊號！背景工作會在下一次檢查點自動停止

@@ -172,7 +172,7 @@ namespace QuickPlayCSharp.UI
 
             if (defaultRom == null)
             {
-                MessageBox.Show("請選擇一個預設啟動的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("請選擇一個預設啟動的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

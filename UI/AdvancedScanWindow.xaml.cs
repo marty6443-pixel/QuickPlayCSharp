@@ -256,7 +256,7 @@ namespace QuickPlayCSharp.UI
 
             if (activeExts.Count == 0)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前平台沒有定義任何副檔名格式。",
                     "系統提示",
                     MessageBoxButton.OK,
@@ -310,7 +310,7 @@ namespace QuickPlayCSharp.UI
                 {
                     if (!string.IsNullOrEmpty(Path.GetExtension(file)))
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "目前選擇的是「無副檔名」格式，請只選擇沒有副檔名的檔案。",
                             "檔案格式不符",
                             MessageBoxButton.OK,
@@ -348,7 +348,7 @@ namespace QuickPlayCSharp.UI
 
             if (addedCount == 0 && dialog.FileNames.Length > 0)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "這次選取的檔案都已經在清單中，沒有新增重複項目。",
                     "手動增加 ROM",
                     MessageBoxButton.OK,
@@ -425,7 +425,7 @@ namespace QuickPlayCSharp.UI
                 // 鐵壁防呆：不准重複加入
                 if (_scanFolderList.Contains(selectedPath))
                 {
-                    MessageBox.Show("該目錄路徑已經存在於下方的掃描清單中！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("該目錄路徑已經存在於下方的掃描清單中！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -448,7 +448,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                MessageBox.Show("請先在左側列表中點選您想要移出的目錄路徑！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先在左側列表中點選您想要移出的目錄路徑！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -479,7 +479,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (emu_arcade == null)
                 {
-                    MessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -493,7 +493,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (emu == null)
                 {
-                    MessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -502,7 +502,7 @@ namespace QuickPlayCSharp.UI
                 {
                     if (_scanFolderList.Count == 0)
                     {
-                        MessageBox.Show("掃描目錄列表不能為空！請至少按【＋】加入一個目標目錄。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show("掃描目錄列表不能為空！請至少按【＋】加入一個目標目錄。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
@@ -511,7 +511,7 @@ namespace QuickPlayCSharp.UI
                     string manualPath = TxtScanPathManual.Text.Trim();
                     if (string.IsNullOrWhiteSpace(manualPath) || !Directory.Exists(manualPath))
                     {
-                        MessageBox.Show("請確認手動選擇的目錄路徑是否有效且實體存在！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show("請確認手動選擇的目錄路徑是否有效且實體存在！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
@@ -519,7 +519,7 @@ namespace QuickPlayCSharp.UI
                 var activeExts = _extList.Where(item => item.IsSelected).Select(item => item.Extension).ToList();
                 if (activeExts.Count == 0)
                 {
-                    MessageBox.Show("請至少在自動掃描頁勾選一種副檔名格式！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請至少在自動掃描頁勾選一種副檔名格式！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -533,7 +533,7 @@ namespace QuickPlayCSharp.UI
 
                     if (SelectedManualRomPaths.Count == 0)
                     {
-                        MessageBox.Show("您選擇了手動增加模式，請按【增加】至少選取一款遊戲！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show("您選擇了手動增加模式，請按【增加】至少選取一款遊戲！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
 

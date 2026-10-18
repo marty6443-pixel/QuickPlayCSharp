@@ -333,7 +333,7 @@ namespace QuickPlayCSharp.UI
                     string browserPath = TxtBrowserPath.Text?.Trim() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(browserPath) || !File.Exists(browserPath))
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "自訂檔案瀏覽器尚未設定或檔案不存在，請先確認上方設定。",
                             "無法開啟資料夾",
                             MessageBoxButton.OK,
@@ -379,7 +379,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"開啟圖檔暫存資料夾失敗：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
@@ -484,7 +484,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (!Directory.Exists(tempPath))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "圖檔暫存資料夾目前不存在，無需清空。",
                         "提示",
                         MessageBoxButton.OK,
@@ -523,7 +523,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     action == TempFolderClearAction.RecycleBin
                         ? "圖檔暫存資料夾已清空，內容已移至資源回收筒。"
                         : "圖檔暫存資料夾已完全清空。",
@@ -533,7 +533,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"清空圖檔暫存資料夾失敗：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
@@ -620,7 +620,7 @@ namespace QuickPlayCSharp.UI
             if (useCustomBrowser &&
                 string.IsNullOrWhiteSpace(browserPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "已選擇「自訂檔案瀏覽器」，請指定瀏覽器程式。",
                     "設定錯誤",
                     MessageBoxButton.OK,
@@ -633,7 +633,7 @@ namespace QuickPlayCSharp.UI
             if (useCustomBrowser &&
                 !File.Exists(browserPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "指定的自訂檔案瀏覽器不存在，請重新選擇。",
                     "設定錯誤",
                     MessageBoxButton.OK,
@@ -649,7 +649,7 @@ namespace QuickPlayCSharp.UI
             if (!string.IsNullOrEmpty(editorPath) &&
                 !File.Exists(editorPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "指定的圖檔編輯程式不存在，請重新選擇。",
                     "設定錯誤",
                     MessageBoxButton.OK,
@@ -665,7 +665,7 @@ namespace QuickPlayCSharp.UI
             if (!string.IsNullOrEmpty(previewPath) &&
                 !File.Exists(previewPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "指定的圖檔預覽程式不存在，請重新選擇。",
                     "設定錯誤",
                     MessageBoxButton.OK,

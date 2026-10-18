@@ -40,7 +40,7 @@ namespace QuickPlayCSharp.UI
         {
             if (SelectedEmulator == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "請選擇執行模擬器。",
                     "提示",
                     MessageBoxButton.OK,

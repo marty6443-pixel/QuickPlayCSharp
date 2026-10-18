@@ -65,7 +65,7 @@ namespace QuickPlayCSharp
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"載入圖檔設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"載入圖檔設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -436,7 +436,7 @@ namespace QuickPlayCSharp
                 }
                 else
                 {
-                    MessageBox.Show("此圖檔類型已存在！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("此圖檔類型已存在！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
         }
@@ -447,7 +447,7 @@ namespace QuickPlayCSharp
             {
                 if (_currentConfig.ImageTypes.Count <= 1)
                 {
-                    MessageBox.Show("至少必須保留一個圖檔類型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("至少必須保留一個圖檔類型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -512,13 +512,13 @@ namespace QuickPlayCSharp
                 string json = JsonSerializer.Serialize(listToSave, options);
                 File.WriteAllText(_configFilePath, json);
 
-                MessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;
                 this.Close();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private void BtnBrowseRootFile_Click(object sender, RoutedEventArgs e)

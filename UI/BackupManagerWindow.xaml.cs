@@ -71,7 +71,7 @@ namespace QuickPlayCSharp.UI
         private async void BtnCreate_Click(object sender, RoutedEventArgs e)
         {
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
-            var buildBasicDataResult = MessageBox.Show(
+            var buildBasicDataResult = TopmostMessageBox.Show(
                 "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
                 "選擇「是」會先提交 rom_cache.json，再建立平台基本遊戲資料，最後備份。\n" +
                 "選擇「否」則提交 rom_cache.json 後直接備份。",
@@ -87,7 +87,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (!Directory.Exists(_datsDir))
                 {
-                    MessageBox.Show("找不到 dats 資料夾，無法進行備份！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("找不到 dats 資料夾，無法進行備份！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -101,7 +101,7 @@ namespace QuickPlayCSharp.UI
                 bool cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync();
                 if (!cachePrepared)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "無法完成 rom_cache.json 的提交，已取消備份。請確認資料狀態後再試一次。",
                         "備份取消",
                         MessageBoxButton.OK,
@@ -114,7 +114,7 @@ namespace QuickPlayCSharp.UI
                 {
                     if (!_mainWindow.BuildPlatformBasicGameDataForBackup())
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "建立平台基本遊戲資料失敗，已取消備份。",
                             "備份取消",
                             MessageBoxButton.OK,
@@ -130,12 +130,12 @@ namespace QuickPlayCSharp.UI
                 // 所有前置作業完成後，才將 dats 整個壓縮進 ZIP。
                 ZipFile.CreateFromDirectory(_datsDir, targetZipPath, CompressionLevel.Optimal, false);
 
-                MessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 LoadBackupList();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"產生備份失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"產生備份失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -146,7 +146,7 @@ namespace QuickPlayCSharp.UI
             if (!(BackupListBox.SelectedItem is BackupItem selectedItem))
                 return;
 
-            var result = MessageBox.Show(
+            var result = TopmostMessageBox.Show(
                 $"確定要還原備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？\n\n" +
                 "程式將先驗證備份，再關閉並安全替換 dats。\n" +
                 "還原成功後會刪除 temp\\dats_rollback_...；若回復失敗則保留資料供救援。",
@@ -274,7 +274,7 @@ try {{
                     throw new InvalidOperationException("無法啟動安全還原程序。");
                 }
                 restoreProcess.Dispose();
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "備份已通過初步驗證。程式即將關閉，由獨立程序在主程式完全退出後替換 dats。\n\n" +
                     "還原成功後會清除 temp\\dats_rollback_...；若回復失敗則保留以供救援。\n" +
                     "若有問題，請查看 logs\\restore_log.txt。",
@@ -286,7 +286,7 @@ try {{
             catch (Exception ex)
             {
                 try { if (Directory.Exists(stagingDir)) await DeleteDirectoryWithRetryAsync(stagingDir, 3, 300); } catch { }
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"還原未執行，現有 dats 尚未被替換。\n\n原因：{ex.Message}",
                     "安全還原已中止", MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -359,7 +359,7 @@ try {{
         {
             if (BackupListBox.SelectedItem is BackupItem selectedItem)
             {
-                var result = MessageBox.Show($"確定要刪除備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = TopmostMessageBox.Show($"確定要刪除備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     try
@@ -372,7 +372,7 @@ try {{
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"刪除失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        TopmostMessageBox.Show($"刪除失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                     }
                 }
             }

@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -274,7 +274,7 @@ namespace QuickPlayCSharp.UI
         {
             if (_selectedPlatform == null)
             {
-                MessageBox.Show("請先選擇一個平台類型！");
+                TopmostMessageBox.Show("請先選擇一個平台類型！");
                 return;
             }
 
@@ -294,7 +294,7 @@ namespace QuickPlayCSharp.UI
         {
             if (_selectedPlatform != null && LstEmulators.SelectedItem is Emulator emu)
             {
-                var result = MessageBox.Show($"確定要移除模擬器 【{emu.EmulatorName}】 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = TopmostMessageBox.Show($"確定要移除模擬器 【{emu.EmulatorName}】 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     _selectedPlatform.Emulators.Remove(emu);
@@ -311,7 +311,7 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrWhiteSpace(TxtEmuName.Text))
             {
-                MessageBox.Show("模擬器名稱不能留空！");
+                TopmostMessageBox.Show("模擬器名稱不能留空！");
                 return;
             }
 
@@ -354,7 +354,7 @@ namespace QuickPlayCSharp.UI
             RefreshEmulatorList();
             LstEmulators.SelectedItem = temp;
 
-            MessageBox.Show($"模擬器【{temp.EmulatorName}】參數已暫存成功！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            TopmostMessageBox.Show($"模擬器【{temp.EmulatorName}】參數已暫存成功！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         // 🌟【鐵壁同步防線】：當視窗關閉時，只要有發生過任何變更，強制將 DialogResult 設為 true 傳回 MainWindow！

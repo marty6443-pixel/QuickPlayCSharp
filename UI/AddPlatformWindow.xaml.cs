@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -394,7 +394,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                MessageBox.Show("請先在列表中點選要刪除的資料夾！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先在列表中點選要刪除的資料夾！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -453,7 +453,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                MessageBox.Show("請先在列表中點選要刪除的副檔名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先在列表中點選要刪除的副檔名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -538,7 +538,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (string.IsNullOrWhiteSpace(TxtPlatformName.Text))
                 {
-                    MessageBox.Show("請輸入平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請輸入平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -562,7 +562,7 @@ namespace QuickPlayCSharp.UI
 
                 if (ParsedDirectories.Count == 0)
                 {
-                    MessageBox.Show("請至少加入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請至少加入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
             }
@@ -585,7 +585,7 @@ namespace QuickPlayCSharp.UI
                 string rawName = TxtSoftlistCategory.Text.Trim();
                 if (string.IsNullOrWhiteSpace(rawName))
                 {
-                    MessageBox.Show("請輸入 Softlist 平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請輸入 Softlist 平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -606,14 +606,14 @@ namespace QuickPlayCSharp.UI
 
                 if (string.IsNullOrWhiteSpace(deviceName) || string.IsNullOrWhiteSpace(xmlPath))
                 {
-                    MessageBox.Show("請選擇 XML 檔案以自動帶入裝置名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請選擇 XML 檔案以自動帶入裝置名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
                 string thirdLayerBaseName = CboDeviceCategory.SelectedItem?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(thirdLayerBaseName))
                 {
-                    MessageBox.Show("請選擇所屬的硬體大類（第三層名稱）！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請選擇所屬的硬體大類（第三層名稱）！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -648,7 +648,7 @@ namespace QuickPlayCSharp.UI
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
-            var result = MessageBox.Show("您確定要澈底刪除此平台嗎？\n此操作將移除配置且無法復原！", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var result = TopmostMessageBox.Show("您確定要澈底刪除此平台嗎？\n此操作將移除配置且無法復原！", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result == MessageBoxResult.Yes)
             {
                 IsDeleted = true;

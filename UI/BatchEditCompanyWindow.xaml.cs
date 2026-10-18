@@ -19,7 +19,7 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrWhiteSpace(TxtCompany.Text))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "請輸入公司名稱。",
                     "提示",
                     MessageBoxButton.OK,

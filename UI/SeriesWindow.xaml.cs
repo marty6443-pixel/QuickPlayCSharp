@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -149,7 +149,7 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrWhiteSpace(TxtSeriesName.Text))
             {
-                MessageBox.Show("請輸入正確的系列名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("請輸入正確的系列名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             DialogResult = true;
@@ -157,7 +157,7 @@ namespace QuickPlayCSharp.UI
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
-            var res = MessageBox.Show($"確定要刪除系列【{TxtSeriesName.Text}】嗎？\n移除後該系列旗下的遊戲將全部回歸無系列狀態。", "刪除確認", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var res = TopmostMessageBox.Show($"確定要刪除系列【{TxtSeriesName.Text}】嗎？\n移除後該系列旗下的遊戲將全部回歸無系列狀態。", "刪除確認", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (res == MessageBoxResult.Yes)
             {
                 IsDeleted = true;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -137,7 +137,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     this,
                     $"無法預覽這張圖片：\n\n{ex.Message}",
                     "線上圖片搜尋",

@@ -2238,7 +2238,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"儲存資料模式欄位設定失敗：{ex.Message}", "資料模式項目管理", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show($"儲存資料模式欄位設定失敗：{ex.Message}", "資料模式項目管理", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -3900,7 +3900,7 @@ namespace QuickPlayCSharp.UI
                 "注意：只有按下這個功能時才會建立或修改平台基本資料庫，平常掃描不會修改資料庫。\n\n" +
                 "確定要建立嗎？";
 
-            var result = MessageBox.Show(
+            var result = TopmostMessageBox.Show(
                 message,
                 "建立平台基本遊戲資料",
                 MessageBoxButton.OKCancel,
@@ -3911,7 +3911,7 @@ namespace QuickPlayCSharp.UI
 
             if (BuildPlatformBasicGameDataCore())
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "平台基本遊戲資料建立完成。",
                     "完成",
                     MessageBoxButton.OK,
@@ -4065,7 +4065,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"建立平台基本遊戲資料時發生錯誤：\n\n{ex.Message}",
                     "建立失敗",
                     MessageBoxButton.OK,
@@ -4203,7 +4203,7 @@ namespace QuickPlayCSharp.UI
                 progress.Report(40);
                 await Dispatcher.Yield(DispatcherPriority.Background);
             }
-            catch (Exception ex) { MessageBox.Show($"初始化失敗: {ex.Message}"); }
+            catch (Exception ex) { TopmostMessageBox.Show($"初始化失敗: {ex.Message}"); }
 
             await LoadAllCachesIntoMemoryAsync();
             progress.Report(50);
@@ -4265,7 +4265,7 @@ namespace QuickPlayCSharp.UI
                         _allScannedRoms = new List<GameRom>();
                     }
                 }
-                catch (Exception ex) { MessageBox.Show($"載入快取失敗: {ex.Message}"); }
+                catch (Exception ex) { TopmostMessageBox.Show($"載入快取失敗: {ex.Message}"); }
             }
 
             else
@@ -5076,7 +5076,7 @@ namespace QuickPlayCSharp.UI
             // 🛡️【讀寫安全撞車防線】：如果此時大庫正在寫入硬碟中，強制全面中斷操作！
             if (_isSavingToDisk)
             {
-                MessageBox.Show("系統正在安全寫入大庫快取中，請稍候再進行掃描！", "防撞鎖定", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("系統正在安全寫入大庫快取中，請稍候再進行掃描！", "防撞鎖定", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -5086,7 +5086,7 @@ namespace QuickPlayCSharp.UI
             // 1. 確認選中的平台
             if (selectedNode == null || !nodeTag.StartsWith("PLAT_"))
             {
-                MessageBox.Show("請先從左側樹狀圖選中一個你想掃描的具體平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先從左側樹狀圖選中一個你想掃描的具體平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -5095,14 +5095,14 @@ namespace QuickPlayCSharp.UI
 
             if (targetPlatformConfig == null || targetPlatformConfig.ScanDirectories.Count == 0)
             {
-                MessageBox.Show("該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             // 2. 檢查模擬器配置數量
             if (targetPlatformConfig.Emulators == null || targetPlatformConfig.Emulators.Count == 0)
             {
-                MessageBox.Show("該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -6126,7 +6126,7 @@ namespace QuickPlayCSharp.UI
                         "PLAT_",
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。" +
                         "請等待掃描完成後，再切換平台。",
                         "掃描進行中",
@@ -8669,7 +8669,7 @@ namespace QuickPlayCSharp.UI
 
                 if (isSoftlistContainer || hasChildDevices)
                 {
-                    MessageBox.Show("請至最後裝置設定模擬器！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    TopmostMessageBox.Show("請至最後裝置設定模擬器！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                     return; // 🛑 攔截成功，不開啟設定視窗
                 }
             }
@@ -8700,7 +8700,7 @@ namespace QuickPlayCSharp.UI
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"更新模擬器設定檔失敗: {ex.Message}", "警報", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show($"更新模擬器設定檔失敗: {ex.Message}", "警報", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 finally
                 {
@@ -8827,7 +8827,7 @@ namespace QuickPlayCSharp.UI
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"寫入設定檔失敗！錯誤訊息: {ex.Message}", "存檔失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                    TopmostMessageBox.Show($"寫入設定檔失敗！錯誤訊息: {ex.Message}", "存檔失敗", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 finally
                 {
@@ -8846,7 +8846,7 @@ namespace QuickPlayCSharp.UI
 
             if (nodeTag.StartsWith("CAT_") || nodeTag == "FAVORITE_GAMES" || nodeTag == "ALL_GAMES" || nodeTag == "MAIN_SERIES")
             {
-                MessageBox.Show("請點選具體的平台或 Softlist 容器進行修改喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請點選具體的平台或 Softlist 容器進行修改喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -9043,7 +9043,7 @@ namespace QuickPlayCSharp.UI
                         }
                         catch (Exception ex)
                         {
-                            MessageBox.Show($"修改寫入硬碟失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                            TopmostMessageBox.Show($"修改寫入硬碟失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                         }
                         finally
                         {
@@ -9083,7 +9083,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                MessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             //RefreshListKeepSearchMode();
         }
@@ -9526,7 +9526,7 @@ namespace QuickPlayCSharp.UI
                     int missingCount = totalDbCount - foundCount;
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
-                    MessageBox.Show($"[掃描診斷報告]\n" +
+                    TopmostMessageBox.Show($"[掃描診斷報告]\n" +
                                     $"平台類型：Softlist 裝置平台 ({cleanPlatformName})\n" +
                                     $"- XML 總共解析出：{totalDbCount} 筆\n" +
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
@@ -9777,7 +9777,7 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text = $"🔒 資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。（掃描中，請等待掃描完成後再切換平台）";
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
-                    MessageBox.Show($"[掃描診斷報告]\n" +
+                    TopmostMessageBox.Show($"[掃描診斷報告]\n" +
                                     $"平台類型：大型電玩 Arcade ({cleanPlatformName})\n" +
                                     $"- 資料庫總遊戲數：{totalDbCount} 筆\n" +
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
@@ -10024,7 +10024,7 @@ namespace QuickPlayCSharp.UI
                                 currentPlatform,
                                 StringComparison.OrdinalIgnoreCase)));
 
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"[掃描診斷報告]\n" +
                         $"平台名稱：{currentPlatform}\n" +
                         $" - 掃描模式：{scanTypeStr}\n" +
@@ -10044,7 +10044,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"掃描或新增時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"掃描或新增時發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -10854,7 +10854,7 @@ namespace QuickPlayCSharp.UI
                 "\n",
                 imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
 
-            MessageBoxResult startResult = MessageBox.Show(
+            MessageBoxResult startResult = TopmostMessageBox.Show(
                 $"找不到原本對應的遊戲檔案 A，但已找到 {imagePaths.Count} 個對應圖檔 B：\n\n" +
                 imageNames + "\n\n" +
                 $"是否將這些圖檔全部改成新檔名【{newGameBaseName}】？",
@@ -10879,7 +10879,7 @@ namespace QuickPlayCSharp.UI
 
             if (!success)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     errorMessage,
                     "圖檔改名失敗",
                     MessageBoxButton.OK,
@@ -11036,7 +11036,7 @@ namespace QuickPlayCSharp.UI
                     "\n",
                     imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
 
-                result = MessageBox.Show(
+                result = TopmostMessageBox.Show(
                     $"目前原本的遊戲檔案 A 與對應圖檔 B 都存在。\n\n" +
                     $"A：{Path.GetFileName(oldFullPath)}\n" +
                     $"B（共 {imagePaths.Count} 個）：\n{imageNames}\n\n" +
@@ -11047,7 +11047,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                result = MessageBox.Show(
+                result = TopmostMessageBox.Show(
                     $"原本的遊戲檔案 A 存在，但找不到對應的圖檔 B。\n\n" +
                     $"A：{Path.GetFileName(oldFullPath)}\n\n" +
                     "是否連遊戲檔名一起變動？",
@@ -11072,7 +11072,7 @@ namespace QuickPlayCSharp.UI
 
             if (!success)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     errorMessage,
                     "檔案改名失敗",
                     MessageBoxButton.OK,
@@ -12883,7 +12883,7 @@ namespace QuickPlayCSharp.UI
             // 已經在編輯模式時仍可正常按「資料鎖定」，不在這裡攔截。
             if (!_isEditingMode && _isSearchingGameAlias)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前正在尋找遊戲譯名，請等待尋找譯名完成後才能進入編輯模式。",
                     "請等待尋找譯名完成",
                     MessageBoxButton.OK,
@@ -12954,7 +12954,7 @@ namespace QuickPlayCSharp.UI
 
                 if (!string.IsNullOrWhiteSpace(physicalCommitError))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         physicalCommitError,
                         "實體檔名提交失敗",
                         MessageBoxButton.OK,
@@ -12970,7 +12970,7 @@ namespace QuickPlayCSharp.UI
 
                 if (!string.IsNullOrWhiteSpace(physicalDeleteError))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         physicalDeleteError,
                         "實體檔案刪除失敗",
                         MessageBoxButton.OK,
@@ -13383,7 +13383,7 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
-            var boxResult = MessageBox.Show(
+            var boxResult = TopmostMessageBox.Show(
                 "確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？",
                 "放棄修改確認",
                 MessageBoxButton.YesNo,
@@ -13529,7 +13529,7 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text =
                         "⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。";
 
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "記憶體中的資料已經還原，但以下實體檔案無法自動改回原檔名：\n\n" +
                         physicalRollbackError +
                         "\n\n請先確認這些檔案是否被其他程式移動、刪除或重新命名。",
@@ -13547,7 +13547,7 @@ namespace QuickPlayCSharp.UI
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
                 ToggleEditModeUI(true);
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"放棄修改時發生錯誤：\n{ex.Message}",
                     "還原失敗",
                     MessageBoxButton.OK,
@@ -14295,7 +14295,7 @@ namespace QuickPlayCSharp.UI
                     // ⭐ 編輯模式中禁止切換到卡片模式。
                     if (_isEditingMode)
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
                             "無法切換卡片模式",
                             MessageBoxButton.OK,
@@ -15629,7 +15629,7 @@ namespace QuickPlayCSharp.UI
 
             if (selectedRom == null)
             {
-                MessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -15642,7 +15642,7 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrEmpty(selectedRom.Platform))
             {
-                MessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -15650,7 +15650,7 @@ namespace QuickPlayCSharp.UI
 
             if (platformConfig == null || platformConfig.Emulators == null || platformConfig.Emulators.Count == 0)
             {
-                MessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -16038,7 +16038,7 @@ namespace QuickPlayCSharp.UI
 
             if (selectedRom == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "請先從右側列表中選擇一款你想遊玩的遊戲！",
                     "提示",
                     MessageBoxButton.OK,
@@ -16049,7 +16049,7 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrEmpty(selectedRom.Platform))
             {
-                MessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -16057,7 +16057,7 @@ namespace QuickPlayCSharp.UI
 
             if (platformConfig == null || platformConfig.Emulators == null || platformConfig.Emulators.Count == 0)
             {
-                MessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -16129,7 +16129,7 @@ namespace QuickPlayCSharp.UI
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"虛擬光碟掛載失敗，模擬器仍將嘗試開啟：\n{ex.Message}", "自動化警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show($"虛擬光碟掛載失敗，模擬器仍將嘗試開啟：\n{ex.Message}", "自動化警告", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
 
@@ -16654,7 +16654,7 @@ namespace QuickPlayCSharp.UI
                 {
                     this.ShowInTaskbar = true;
                     this.Show();
-                    MessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                    TopmostMessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", "執行錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -16806,7 +16806,7 @@ namespace QuickPlayCSharp.UI
                 return true;
             }
 
-            MessageBox.Show(
+            TopmostMessageBox.Show(
                 "請填入Google Gemini API模型與金鑰後再做截圖翻譯",
                 "截圖翻譯",
                 MessageBoxButton.OK,
@@ -16914,7 +16914,7 @@ namespace QuickPlayCSharp.UI
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "尚未設定 Gemini API Key，無法進行遊戲畫面翻譯。",
                         "截圖並翻譯",
                         MessageBoxButton.OK,
@@ -17196,7 +17196,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             $"Gemini Vision 翻譯失敗：\n\n" +
                             $"{response.StatusCode}\n{responseText}",
                             "截圖並翻譯",
@@ -17444,7 +17444,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"Gemini Vision 翻譯發生例外：\n\n{ex.Message}",
                         "截圖並翻譯",
                         MessageBoxButton.OK,
@@ -18159,7 +18159,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private bool ConfirmScreenshotWithoutPreviewProgram()
         {
-            MessageBoxResult result = MessageBox.Show(
+            MessageBoxResult result = TopmostMessageBox.Show(
                 "請設定完圖檔預覽程式再使用截圖\n\n" +
                 "若按下確定, 仍會進行截圖, 請自行到ScreenShots資料夾找截下來的圖.",
                 "擷取遊戲畫面",
@@ -18171,7 +18171,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void ShowTranslationPreviewProgramWarning()
         {
-            MessageBox.Show(
+            TopmostMessageBox.Show(
                 "請設定完圖檔預覽程式再使用截圖翻譯",
                 "截圖並翻譯",
                 MessageBoxButton.OK,
@@ -18215,7 +18215,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         _pendingScreenshotDialog,
                         "目前正在等待選擇要翻譯的截圖。\n\n請先選擇第一張或第二張完成翻譯，完成翻譯後再進行下一個動作。",
                         "截圖並翻譯",
@@ -18327,7 +18327,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "目前找不到正在執行的遊戲視窗。",
                             "截圖並翻譯",
                             MessageBoxButton.OK,
@@ -18412,7 +18412,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"截圖並翻譯失敗：\n\n{ex.Message}",
                         "截圖並翻譯",
                         MessageBoxButton.OK,
@@ -18436,7 +18436,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "目前找不到正在執行的遊戲視窗。",
                         "擷取遊戲畫面",
                         MessageBoxButton.OK,
@@ -18545,7 +18545,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "目前找不到正在執行的遊戲視窗。\n\n" +
                         "請確認遊戲已經完成啟動後再擷取。",
                         "擷取遊戲畫面",
@@ -18661,7 +18661,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"擷取遊戲畫面失敗：\n\n{ex.Message}",
                         "擷取遊戲畫面失敗",
                         MessageBoxButton.OK,
@@ -19048,7 +19048,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     await Dispatcher.InvokeAsync(() =>
                     {
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             errorMessage,
                             "置換圖庫失敗",
                             MessageBoxButton.OK,
@@ -19162,7 +19162,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"置換 {imageType} 圖庫失敗：\n\n{ex.Message}",
                         "置換圖庫失敗",
                         MessageBoxButton.OK,
@@ -20853,7 +20853,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                       "各群組也會重新計算為 0 秒。\n\n" +
                       "若不想重置，請按【取消】。";
 
-                MessageBoxResult result = MessageBox.Show(
+                MessageBoxResult result = TopmostMessageBox.Show(
                     warningMessage,
                     "⚠️ 重置群組累計遊玩時間",
                     MessageBoxButton.OKCancel,
@@ -22487,7 +22487,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"移除遊戲時發生錯誤：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
@@ -22596,7 +22596,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedParents.Count == 0)
                 return;
 
-            var result = MessageBox.Show(
+            var result = TopmostMessageBox.Show(
                 $"確定要批次取消 {selectedParents.Count} 個遊戲群組嗎？\n" +
                 "解除後群組內的遊戲將重新獨立顯示。",
                 "批次取消遊戲群組",
@@ -22659,7 +22659,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "批次取消群組已完成於目前記憶體，但資料檔尚未安全寫入。",
                     "儲存失敗",
                     MessageBoxButton.OK,
@@ -22747,7 +22747,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 加入群組後資料檔寫入失敗。";
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "遊戲已加入目前記憶體中的群組，但資料檔尚未安全寫入。",
                     "儲存失敗",
                     MessageBoxButton.OK,
@@ -22861,7 +22861,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "群組預設遊戲已在目前記憶體中變更，但資料檔尚未安全寫入。",
                     "儲存失敗",
                     MessageBoxButton.OK,
@@ -22985,7 +22985,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "批次移除已完成於目前記憶體，但資料檔尚未安全寫入。",
                     "儲存失敗",
                     MessageBoxButton.OK,
@@ -23155,7 +23155,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
             if (selectedRoms.Count < 2)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "建立群組至少需要選取 2 個遊戲。",
                     "建立群組",
                     MessageBoxButton.OK,
@@ -23256,7 +23256,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     TxtStatus.Text =
                         "⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。";
 
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "群組已建立，但 rom_cache.json 尚未安全寫入。\n\n" +
                         "請先確認磁碟 / 權限後再重試，避免重啟造成未儲存資料遺失。",
                         "群組儲存失敗",
@@ -23304,7 +23304,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (RomDataGrid.SelectedItem is GameRom parentRom && parentRom.IsGroupParent)
             {
-                var result = MessageBox.Show($"確定要解除「{parentRom.RomName}」的群組關係嗎？\n解除後內部的遊戲將重新獨立顯示。", "確認取消群組", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = TopmostMessageBox.Show($"確定要解除「{parentRom.RomName}」的群組關係嗎？\n解除後內部的遊戲將重新獨立顯示。", "確認取消群組", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     // 取消群組期間整個 Window Disable；不要讓使用者看到中間的拆組畫面。
@@ -23383,7 +23383,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (!saved)
                     {
                         TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
-                        MessageBox.Show(
+                        TopmostMessageBox.Show(
                             "取消群組已完成於目前記憶體，但遊戲資料檔尚未安全寫入。\n\n請確認磁碟 / 權限後再重試，避免重啟造成資料遺失。",
                             "取消群組儲存失敗",
                             MessageBoxButton.OK,
@@ -23855,7 +23855,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            MessageBoxResult result = MessageBox.Show(
+            MessageBoxResult result = TopmostMessageBox.Show(
                 $"⚠️【嚴重警告】確定要清空目前在 {platformDisplayName} 分類下的所有遊戲快取嗎？\n\n這會直接將變動寫入硬碟，該分類的遊戲將會歸零！\n(注意：此動作不會刪除您硬碟裡的實體遊戲 ROM 檔案。)",
                 "分流清除列表確認",
                 MessageBoxButton.YesNo,
@@ -23886,7 +23886,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ================================================================
             if (_isSavingToDisk)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "系統正在安全寫入大庫快取中，請稍候再進行清空！",
                     "防撞鎖定",
                     MessageBoxButton.OK,
@@ -23989,7 +23989,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TxtStatus.Text =
                         $"⚠️ {platformDisplayName} 已從畫面清空，但 rom_cache.json 寫入失敗，請稍後重試。";
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"{platformDisplayName} 已先從畫面清空，但寫入 rom_cache.json 時發生錯誤。\n\n實體遊戲檔案不受影響。",
                         "快取寫入失敗",
                         MessageBoxButton.OK,
@@ -23999,7 +23999,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TxtStatus.Text =
                     $"🗑️ 已成功清空 {platformDisplayName}，並完成 rom_cache.json 寫入！";
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"{platformDisplayName} 列表快取已成功清除完畢！",
                     "分流清除成功",
                     MessageBoxButton.OK,
@@ -24008,7 +24008,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch (Exception ex)
             {
                 Debug.WriteLine($"[ClearList] 清空列表失敗：{ex}");
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"分流清除列表時發生錯誤：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
@@ -24177,7 +24177,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 如果正在存檔，我們發出警示，但給予使用者選擇
             if (_isSavingToDisk)
             {
-                MessageBox.Show("系統正在完成最後的資料寫入，視窗即將關閉，請稍候片刻直到處理程序完全結束。",
+                TopmostMessageBox.Show("系統正在完成最後的資料寫入，視窗即將關閉，請稍候片刻直到處理程序完全結束。",
                                         "背景寫入中", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
@@ -24647,7 +24647,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 using var writeUiLock = LockMainWindowForWrite();
                 if (_customSeries.Any(s => s.SeriesName.Equals(win.SeriesNameResult, StringComparison.OrdinalIgnoreCase)))
                 {
-                    MessageBox.Show("此系列名稱已經存在了！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("此系列名稱已經存在了！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -24674,7 +24674,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (selectedNode == null || !nodeTag.StartsWith("SERIES_"))
             {
-                MessageBox.Show("請先從左側樹狀圖點選你想修改或刪除的「經典系列」！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先從左側樹狀圖點選你想修改或刪除的「經典系列」！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -24889,18 +24889,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     await SaveRomCacheToDiskAsync();
                     ApplyDefaultSort();
 
-                    MessageBox.Show($"🎉 匯入成功！共比對並升級了 【{matchCount}】 款遊戲的歷史詮釋資料！", "匯入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    TopmostMessageBox.Show($"🎉 匯入成功！共比對並升級了 【{matchCount}】 款遊戲的歷史詮釋資料！", "匯入成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     TxtStatus.Text = $"📥 INI 匯入完成，成功為 {matchCount} 款遊戲注入舊版 QuickPlay 詮釋資料。";
                 }
                 else
                 {
-                    MessageBox.Show("INI 匯入完成，但目前的遊戲清單中，沒有任何遊戲的 RomFileName 與 INI 內的區段名稱相符。", "比對結果為0", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("INI 匯入完成，但目前的遊戲清單中，沒有任何遊戲的 RomFileName 與 INI 內的區段名稱相符。", "比對結果為0", MessageBoxButton.OK, MessageBoxImage.Warning);
                     TxtStatus.Text = "⚠️ INI 匯入未套用任何資料（比對相符項目為 0 筆）。";
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             RefreshListKeepSearchMode();
         }
@@ -25156,7 +25156,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
+                QuickPlayCSharp.TopmostMessageBox.Show($"通知區域圖示初始化失敗: {ex.Message}");
             }
         }
 
@@ -25527,7 +25527,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"展開所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"展開所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -25647,7 +25647,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -26846,7 +26846,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 1. 基本空值防呆
             if (emu == null)
             {
-                MessageBox.Show("模擬器設定無效，無法啟動遊戲。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show("模擬器設定無效，無法啟動遊戲。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
 
@@ -26856,13 +26856,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 3. 一般模擬器模式檢查
             if (string.IsNullOrWhiteSpace(emu.ExecutablePath))
             {
-                MessageBox.Show("尚未設定模擬器執行檔路徑。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("尚未設定模擬器執行檔路徑。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
 
             if (!System.IO.File.Exists(emu.ExecutablePath))
             {
-                MessageBox.Show($"找不到模擬器執行檔：\n{emu.ExecutablePath}\n請檢查路徑設定是否正確。", "找不到檔案", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"找不到模擬器執行檔：\n{emu.ExecutablePath}\n請檢查路徑設定是否正確。", "找不到檔案", MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
 
@@ -27962,7 +27962,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
             {
                 _pendingPlatformSwitchSelection = null;
-                MessageBox.Show($"找不到運行平台「{sourceRom.DisplayPlatform ?? sourceRom.Platform}」對應的平台。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"找不到運行平台「{sourceRom.DisplayPlatform ?? sourceRom.Platform}」對應的平台。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             // SelectedItemChanged 通常同步完成清單刷新；若已完成就立即解除暫存。
@@ -28130,7 +28130,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 1. 攔截大類 (第二層，例如 CAT_大型電玩) 或 總 Softlist 容器
                 if (tagStr.StartsWith("CAT_") || tagStr == "MAIN_SOFTLIST" || tagStr == "PLAT_Softlist")
                 {
-                    MessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -28149,7 +28149,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (isSoftlistParentNode && childDevicePlatforms.Count > 0)
                     {
-                        MessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                        TopmostMessageBox.Show("請至最後裝置設定圖檔位置！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                         return;
                     }
 
@@ -28161,7 +28161,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             else
             {
-                MessageBox.Show("請先在左側選取一個有效的平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先在左側選取一個有效的平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         // 🎯 核心：當右側遊戲選取改變，或者左側切換平台時觸發面板更新
@@ -29607,7 +29607,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (_selectedGame == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "請先選擇一款遊戲。",
                     "圖檔預覽",
                     MessageBoxButton.OK,
@@ -29642,7 +29642,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     out string imagePath,
                     out string folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"目前遊戲【{_selectedGame.RomName}】的圖片種類【{imageType}】沒有找到實體圖片檔。\n\n" +
                     $"預期位置：\n{folderPath}",
                     "圖檔預覽",
@@ -29668,7 +29668,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(previewPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "尚未設定圖檔預覽程式。\n\n" +
                     "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
                     "圖檔預覽",
@@ -29680,7 +29680,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!File.Exists(previewPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到設定的圖檔預覽程式：\n\n{previewPath}\n\n" +
                     "請重新設定圖檔預覽程式。",
                     "圖檔預覽",
@@ -29715,7 +29715,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法啟動圖檔預覽程式：\n\n{ex.Message}",
                     "圖檔預覽失敗",
                     MessageBoxButton.OK,
@@ -29730,7 +29730,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (_selectedGame == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "請先選擇一款遊戲。",
                     "圖檔編輯",
                     MessageBoxButton.OK,
@@ -29773,7 +29773,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     out string imagePath,
                     out string folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"目前遊戲【{_selectedGame.RomName}】的圖片種類【{imageType}】沒有找到實體圖片檔。\n\n" +
                     $"預期位置：\n{folderPath}",
                     "圖檔編輯",
@@ -29793,7 +29793,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(editorPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "尚未設定圖檔編輯程式。\n\n" +
                     "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
                     "圖檔編輯",
@@ -29805,7 +29805,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!File.Exists(editorPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到設定的圖檔編輯程式：\n\n{editorPath}",
                     "圖檔編輯",
                     MessageBoxButton.OK,
@@ -30170,7 +30170,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_selectedGame == null)
             {
-                MessageBox.Show("請先選擇一款遊戲。", "開啟圖片資料夾",
+                TopmostMessageBox.Show("請先選擇一款遊戲。", "開啟圖片資料夾",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -30193,7 +30193,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(folderPath) ||
                 !Directory.Exists(folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到圖片資料夾：\n\n{folderPath}",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
@@ -30206,7 +30206,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     folderPath,
                     out string errorMessage))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法開啟圖片資料夾：\n\n{errorMessage}",
                     "開啟圖片資料夾失敗",
                     MessageBoxButton.OK,
@@ -30991,7 +30991,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ResumeGamePlayTimeAfterF5Refresh(playTimeState);
                 TxtStatus.Text = $"⚠️ F5 重新載入失敗：{ex.Message}";
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"F5 重新載入失敗：\n\n{ex.Message}\n\n原視窗已保留；若快取提交成功，請確認畫面後再試一次。",
                     "重新載入失敗",
                     MessageBoxButton.OK,
@@ -31332,7 +31332,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"無法開啟網頁: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"無法開啟網頁: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         // 點擊選單開啟設定視窗
@@ -31382,7 +31382,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private async void BtnGameNameSettings_Click(
@@ -31774,7 +31774,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_isSearchingGameAlias)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前正在尋找遊戲譯名，請等待尋找譯名完成後再執行其他譯名搜尋。",
                     "尋找譯名進行中",
                     MessageBoxButton.OK,
@@ -31907,7 +31907,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_cachedGameAISettings == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "尚未設定 AI 服務與遊戲名稱管理，請先至上方選單進行設定！",
                     "提示",
                     MessageBoxButton.OK,
@@ -31934,7 +31934,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     targetNameLang,
                     StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"此遊戲的語言本身就是 【{targetNameLang}】，" +
                     "與您設定的目標顯示語言一致，不需要搜尋譯名！",
                     "提示",
@@ -32263,7 +32263,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return false;
             }
 
-            MessageBox.Show(
+            TopmostMessageBox.Show(
                 $"{apiName} 安全機制拒絕，請改用另一個 API 翻譯。",
                 "AI 搜尋譯名",
                 MessageBoxButton.OK,
@@ -32490,7 +32490,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_isSearchingGameAlias)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前正在尋找遊戲譯名，請等待尋找譯名完成後再執行其他譯名搜尋。",
                     "尋找譯名進行中",
                     MessageBoxButton.OK,
@@ -32601,7 +32601,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (targetGames.Count == 0) return;
 
-            var msgResult = MessageBox.Show(
+            var msgResult = TopmostMessageBox.Show(
                 "1. 從 AI 搜尋到的譯名不一定正確。\n" +
                 "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
                 "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
@@ -32662,7 +32662,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 🎯【新增錯誤即時中斷防線】：只要 AI 回傳空白或失敗，立刻終止批次並不繼續！
                     if (string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        MessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（遊戲：{originalName}），批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        TopmostMessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（遊戲：{originalName}），批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                         break; // 直接跳出迴圈，不繼續掃剩下的遊戲
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
@@ -32709,7 +32709,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ReleaseDataGridAfterBatchEdit();
                 RestoreSelectedGameViewAfterOperation();
 
-                MessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"批次搜尋圓滿完成！\n- 總處理數：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (OperationCanceledException)
             {
@@ -32724,11 +32724,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ReleaseDataGridAfterBatchEdit();
                 RestoreSelectedGameViewAfterOperation();
 
-                MessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -32987,7 +32987,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (selectedRom == null)
             {
-                MessageBox.Show("請先選擇一款遊戲，再使用「跨平台搜尋相似遊戲」。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("請先選擇一款遊戲，再使用「跨平台搜尋相似遊戲」。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -33057,7 +33057,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(keyword))
             {
-                MessageBox.Show("這款遊戲沒有可用的關鍵字，無法進行跨平台搜尋。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("這款遊戲沒有可用的關鍵字，無法進行跨平台搜尋。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -33239,13 +33239,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (platformAllRoms.Count == 0)
             {
-                MessageBox.Show("此平台目前沒有任何遊戲可以搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show("此平台目前沒有任何遊戲可以搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (_cachedGameAISettings == null)
             {
-                MessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show("尚未設定 AI 服務與遊戲名稱管理，請先進行設定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -33259,12 +33259,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (targetGames.Count == 0)
             {
-                MessageBox.Show($"此平台下的所有遊戲語言皆與目標語言（{targetNameLang}）一致，不需要進行搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"此平台下的所有遊戲語言皆與目標語言（{targetNameLang}）一致，不需要進行搜尋！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             // 4. 跳出規格要求的 3 點注意事項 MessageBox
-            var msgResult = MessageBox.Show(
+            var msgResult = TopmostMessageBox.Show(
                 "1. 從 AI 搜尋到的譯名不一定正確。\n" +
                 "2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。\n" +
                 "3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。\n\n" +
@@ -33322,7 +33322,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 🎯【新增錯誤即時中斷防線】：平台批次只要遇到 AI 失敗就立刻終止
                     if (string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        MessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（平台遊戲：{originalName}），平台批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        TopmostMessageBox.Show($"❌ AI 搜尋失敗或未傳回有效結果（平台遊戲：{originalName}），平台批次作業已立即終止！", "AI 搜尋錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                         break; // 直接跳出迴圈
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
@@ -33358,18 +33358,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
 
-                MessageBox.Show($"平台批次搜尋圓滿完成！\n- 處理進度：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"平台批次搜尋圓滿完成！\n- 處理進度：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (OperationCanceledException)
             {
                 await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
 
-                MessageBox.Show($"平台搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show($"平台搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"平台批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show($"平台批次搜尋過程中發生錯誤: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -33527,7 +33527,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (_isEditingMode)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
                     "無法切換卡片模式",
                     MessageBoxButton.OK,
@@ -36600,7 +36600,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"無法啟動模擬器: {ex.Message}",
                         "啟動失敗",
                         MessageBoxButton.OK,
@@ -37272,7 +37272,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"儲存圖檔相關程式設定失敗：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
@@ -37294,7 +37294,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         screenshotDirectory,
                         out string errorMessage))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"無法開啟截圖資料夾：\n\n{errorMessage}",
                         "開啟截圖資料夾失敗",
                         MessageBoxButton.OK,
@@ -37306,7 +37306,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法開啟截圖資料夾：\n\n{ex.Message}",
                     "開啟截圖資料夾失敗",
                     MessageBoxButton.OK,
@@ -37328,7 +37328,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         translationDirectory,
                         out string errorMessage))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"無法開啟截圖翻譯資料夾：\n\n{errorMessage}",
                         "開啟截圖翻譯資料夾失敗",
                         MessageBoxButton.OK,
@@ -37340,7 +37340,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法開啟截圖翻譯資料夾：\n\n{ex.Message}",
                     "開啟截圖翻譯資料夾失敗",
                     MessageBoxButton.OK,
@@ -37449,7 +37449,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_isEditingMode || _isPreparingEditBackup)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "目前正在資料編輯模式，請先完成或放棄編輯，再執行遊戲圖檔掃描。",
                     "遊戲圖檔掃描",
                     MessageBoxButton.OK,
@@ -37457,7 +37457,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            MessageBoxResult confirm = MessageBox.Show(
+            MessageBoxResult confirm = TopmostMessageBox.Show(
                 "此圖檔掃描用於記錄圖檔是否存在, 需要一段時間, 啟動掃描請按確定, 不然請按取消",
                 "遊戲圖檔掃描",
                 MessageBoxButton.OKCancel,
@@ -37498,7 +37498,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     statusText.Text = "掃描完成，但存檔失敗";
 
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "圖檔掃描已完成，但 rom_cache.json 存檔失敗。\n\n" +
                         "原有正式快取不會被無效檔案覆蓋，請稍後再試。",
                         "遊戲圖檔掃描",
@@ -37517,7 +37517,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (statusText != null)
                     statusText.Text = "掃描失敗";
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"遊戲圖檔掃描失敗：\n\n{ex.Message}",
                     "遊戲圖檔掃描失敗",
                     MessageBoxButton.OK,
@@ -40086,7 +40086,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(normalized) ||
                     string.IsNullOrWhiteSpace(parsedKeyword.TitleKeyword))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         dialog,
                         "遊戲標題關鍵字不可空白。請在 platform: XXX 前面輸入遊戲名稱。",
                         "線上圖片搜尋",
@@ -40221,7 +40221,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 var parsedKeyword = ParseEditableLaunchBoxKeyword(confirmedKeyword);
                 if (string.IsNullOrWhiteSpace(parsedKeyword.TitleKeyword))
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "遊戲標題關鍵字不可空白。請在 platform: XXX 前面輸入遊戲名稱。",
                         "線上圖片搜尋",
                         MessageBoxButton.OK,
@@ -40247,7 +40247,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return results;
                 }
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到符合條件的圖片：\n\n關鍵字：{confirmedKeyword}\n遊戲：{gameName}\n本機平台：{platform}\n圖片種類：{imageTypeDescription}\n\n你可以再次執行搜尋並修改關鍵字或 platform: 後面的平台名稱。",
                     "線上圖片搜尋",
                     MessageBoxButton.OK,
@@ -40257,7 +40257,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch (Exception ex)
             {
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"LaunchBox 線上圖片搜尋發生錯誤：\n\n{ex.Message}",
                     "線上圖片搜尋",
                     MessageBoxButton.OK,
@@ -40278,7 +40278,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     out string destinationFolder,
                     out string destinationError))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     destinationError,
                     "線上圖片搜尋",
                     MessageBoxButton.OK,
@@ -40362,7 +40362,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         $"\n\n來源：{result.SourceUri}";
                 }
 
-                useResult = MessageBox.Show(
+                useResult = TopmostMessageBox.Show(
                     this,
                     $"線上搜尋已找到【{rom.RomName ?? string.Empty}】的【{imageType}】圖片。\n\n" +
                     $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
@@ -40465,7 +40465,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"使用線上圖片置換失敗：\n\n{ex.Message}\n\n" +
                         $"AI 圖片仍保留在：\n{result.ImagePath}",
                         "線上圖片置換失敗",
@@ -40496,7 +40496,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         $"AI 圖片重新命名失敗：\n\n{ex.Message}\n\n" +
                         $"圖片目前位置：\n{result.ImagePath}",
                         "線上圖片處理",
@@ -40580,7 +40580,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     out string imagePath,
                     out string folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"目前遊戲【{selectedRom.RomName}】的圖片種類【{selectedImageType}】沒有找到實體圖片檔。\n\n" +
                     $"預期位置：\n{folderPath}",
                     "圖檔預覽",
@@ -40638,7 +40638,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (platImageCfg == null ||
                 platImageCfg.TypeDetails == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到平台【{currentPlatformName}】的圖片設定。",
                     "圖檔編輯",
                     MessageBoxButton.OK,
@@ -40742,7 +40742,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (targetDetail == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"平台【{currentPlatformName}】沒有設定圖片種類【{selectedImageType}】。",
                     "圖檔編輯",
                     MessageBoxButton.OK,
@@ -40804,7 +40804,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (string.IsNullOrWhiteSpace(imagePath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"目前遊戲【{selectedRom.RomName}】的圖片種類【{selectedImageType}】沒有找到實體圖片檔。\n\n" +
                     $"預期位置：\n{folderPath}",
                     "圖檔編輯",
@@ -40824,7 +40824,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(editorPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "尚未設定圖檔編輯程式。\n\n" +
                     "請先至「系統與管理 → 圖檔相關程式設定」進行設定。",
                     "圖檔編輯",
@@ -40836,7 +40836,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!File.Exists(editorPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到設定的圖檔編輯程式：\n\n{editorPath}\n\n" +
                     "請重新設定圖檔編輯程式。",
                     "圖檔編輯",
@@ -40918,7 +40918,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法啟動圖檔編輯程式：\n\n{ex.Message}",
                     "圖檔編輯失敗",
                     MessageBoxButton.OK,
@@ -41186,7 +41186,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (platImageCfg == null ||
                 platImageCfg.TypeDetails == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"找不到平台【{currentPlatformName}】的圖片設定。",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
@@ -41267,7 +41267,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (targetDetail == null)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"平台【{currentPlatformName}】沒有設定圖片種類【{selectedImageType}】。",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
@@ -41284,7 +41284,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"圖片種類【{selectedImageType}】沒有設定圖片資料夾。",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
@@ -41316,7 +41316,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!Directory.Exists(folderPath))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"圖片資料夾不存在：\n\n{folderPath}",
                     "開啟圖片資料夾",
                     MessageBoxButton.OK,
@@ -41329,7 +41329,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     folderPath,
                     out string errorMessage))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"無法開啟圖片資料夾：\n\n{errorMessage}",
                     "開啟圖片資料夾失敗",
                     MessageBoxButton.OK,
@@ -41459,21 +41459,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) || string.IsNullOrWhiteSpace(game.RomPath))
             {
-                MessageBox.Show("請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。",
+                TopmostMessageBox.Show("請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。",
                     "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (!IsSupportedLibraryImageFile(sourcePath))
             {
-                MessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
+                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
                     "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(imageType))
             {
-                MessageBox.Show("請先選擇要匯入的圖片類別。",
+                TopmostMessageBox.Show("請先選擇要匯入的圖片類別。",
                     "尚未選擇圖片類別", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -41481,7 +41481,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string gameFileName = GetLibraryImageGameFileName(game);
             if (string.IsNullOrWhiteSpace(gameFileName))
             {
-                MessageBox.Show("無法取得這款遊戲的檔名，未匯入圖片。",
+                TopmostMessageBox.Show("無法取得這款遊戲的檔名，未匯入圖片。",
                     "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -41489,7 +41489,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ZIP 圖庫不支援直接拖曳寫入；在建立資料夾或檢查既有圖片前明確提示並結束。
             if (IsImageTypeStoredInZip(game, imageType))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"圖片類別「{imageType}」目前設定在 ZIP 壓縮檔中。\n\n" +
                     "拖曳匯入功能目前不支援寫入 ZIP 圖庫，未對任何檔案進行變更。\n" +
                     "若要使用拖曳匯入，請先將此圖片類別改設為一般資料夾。",
@@ -41557,14 +41557,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (existingImages.Any(path => string.Equals(
                     Path.GetFullPath(path), sourceFullPath, StringComparison.OrdinalIgnoreCase)))
                 {
-                    MessageBox.Show("這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。",
+                    TopmostMessageBox.Show("這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。",
                         "圖片已存在", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
                 if (existingImages.Length > 0)
                 {
-                    MessageBoxResult confirm = MessageBox.Show(
+                    MessageBoxResult confirm = TopmostMessageBox.Show(
                         $"遊戲「{game.RomName}」的「{imageType}」類別已經有圖片：\n\n" +
                         string.Join("\n", existingImages.Select(path => Path.GetFileName(path))) +
                         "\n\n是否先備份原圖，再置換成這張圖片？",
@@ -41669,7 +41669,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"匯入「{imageType}」圖片失敗：\n\n{ex.Message}",
+                TopmostMessageBox.Show($"匯入「{imageType}」圖片失敗：\n\n{ex.Message}",
                     "圖片匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -42266,7 +42266,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!saved)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "類型已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
                         "儲存警告",
                         MessageBoxButton.OK,
@@ -42289,7 +42289,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 System.Diagnostics.Debug.WriteLine(
                     $"[BatchEditType] Exception: {ex}");
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"批次修改類型時發生錯誤，已停止此次操作。\n\n{ex.Message}",
                     "批次修改失敗",
                     MessageBoxButton.OK,
@@ -42349,7 +42349,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!saved)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "語言已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
                         "儲存警告",
                         MessageBoxButton.OK,
@@ -42372,7 +42372,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 System.Diagnostics.Debug.WriteLine(
                     $"[BatchEditLanguage] Exception: {ex}");
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"批次修改語言時發生錯誤，已停止此次操作。\n\n{ex.Message}",
                     "批次修改失敗",
                     MessageBoxButton.OK,
@@ -42445,7 +42445,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!saved)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "經典系列已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
                         "儲存警告",
                         MessageBoxButton.OK,
@@ -42468,7 +42468,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 System.Diagnostics.Debug.WriteLine(
                     $"[BatchEditSeries] Exception: {ex}");
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"批次修改經典系列時發生錯誤，已停止此次操作。\n\n{ex.Message}",
                     "批次修改失敗",
                     MessageBoxButton.OK,
@@ -42591,7 +42591,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(company))
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "公司名稱不能為空白，未執行批次修改。",
                     "批次修改公司",
                     MessageBoxButton.OK,
@@ -42662,7 +42662,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!saved)
                 {
-                    MessageBox.Show(
+                    TopmostMessageBox.Show(
                         "公司已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
                         "儲存警告",
                         MessageBoxButton.OK,
@@ -42686,7 +42686,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 System.Diagnostics.Debug.WriteLine(
                     $"[BatchEditCompany] Exception: {ex}");
 
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"批次修改公司時發生錯誤，已停止此次操作。\n\n{ex.Message}",
                     "批次修改失敗",
                     MessageBoxButton.OK,
@@ -42812,7 +42812,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!samePlatform)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     "只有選取相同平台的遊戲，才能批次修改執行模擬器。",
                     "批次修改",
                     MessageBoxButton.OK,
@@ -42842,7 +42842,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 platformConfig.Emulators == null ||
                 platformConfig.Emulators.Count == 0)
             {
-                MessageBox.Show(
+                TopmostMessageBox.Show(
                     $"平台【{platformName}】目前沒有設定任何模擬器。",
                     "批次修改",
                     MessageBoxButton.OK,
