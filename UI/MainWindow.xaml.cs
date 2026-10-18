@@ -22829,6 +22829,39 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }, DispatcherPriority.Input);
         }
 
+        /// <summary>
+        /// 將群組 Parent 指向新的 Anchor Child，並同步指定欄位。
+        /// 名稱、譯名、平台及群組結構維持 Parent 原值；遊玩時間則使用目前仍在群組內的所有 Child 加總。
+        /// </summary>
+        private static void SyncGroupParentAnchorFields(
+            GameRom parentRom,
+            GameRom newAnchor,
+            IEnumerable<GameRom> groupChildren)
+        {
+            if (parentRom == null || newAnchor == null)
+                return;
+
+            parentRom.RomPath = newAnchor.RomPath;
+            parentRom.RomFileName = newAnchor.RomFileName;
+            parentRom.MameName = newAnchor.MameName;
+            parentRom.GameType = newAnchor.GameType;
+            parentRom.Language = newAnchor.Language;
+            parentRom.PublishYear = newAnchor.PublishYear;
+            parentRom.Company = newAnchor.Company;
+            parentRom.MaxPlayers = newAnchor.MaxPlayers;
+            parentRom.Is18Plus = newAnchor.Is18Plus;
+            parentRom.Emulator = newAnchor.Emulator;
+            parentRom.Parameters = newAnchor.Parameters;
+            parentRom.IsCompleted = newAnchor.IsCompleted;
+            parentRom.Comment = newAnchor.Comment;
+            parentRom.Series = newAnchor.Series;
+
+            long groupTotalPlayTime = groupChildren
+                .Sum(r => Math.Max(0L, r.TotalPlayTimeSeconds));
+            parentRom.TotalPlayTimeSeconds = groupTotalPlayTime;
+            parentRom.SortTotalPlayTimeSeconds = groupTotalPlayTime;
+        }
+
         private async void MenuChangeGroupDefault_Click(object sender, RoutedEventArgs e)
         {
             if (_isModernCardView || RomDataGrid?.SelectedItem is not GameRom parentRom || !parentRom.IsGroupParent)
@@ -22849,9 +22882,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             using var writeUiLock = LockMainWindowForGroupOperation();
             TxtStatus.Text = "寫入遊戲資料檔中...";
 
-            parentRom.RomPath = newAnchor.RomPath;
-            parentRom.RomFileName = newAnchor.RomFileName;
-            parentRom.Emulator = newAnchor.Emulator;
+            // 手動變更預設遊戲時，與「移出原 Anchor 後重新指派」共用完全相同的同步規則。
+            SyncGroupParentAnchorFields(parentRom, newAnchor, children);
 
             BuildGroupIndex();
             RebuildAllSortWeights();
@@ -22967,10 +22999,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             else if (removesAnchor && newAnchor != null)
             {
-                parentRom.RomPath = newAnchor.RomPath;
-                parentRom.RomFileName = newAnchor.RomFileName;
-                parentRom.Emulator = newAnchor.Emulator;
-
+                // 原 Anchor Child 被批次移出時，重新指派 Anchor 也必須套用相同的欄位同步原則。
+                SyncGroupParentAnchorFields(parentRom, newAnchor, remainingChildren);
                 SaveManualPlatformGroupRecovery(parentRom, remainingChildren);
             }
             else
@@ -23122,10 +23152,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (isAnchor && newAnchor != null)
             {
-                // Parent 只需要重新指向新的 Anchor Child。
-                parentRom.RomPath = newAnchor.RomPath;
-                parentRom.RomFileName = newAnchor.RomFileName;
-                parentRom.Emulator = newAnchor.Emulator;
+                // 原 Anchor Child 被移出時，重新指派 Anchor 也必須套用相同的欄位同步原則。
+                SyncGroupParentAnchorFields(parentRom, newAnchor, remainingChildren);
             }
 
             BuildGroupIndex();
