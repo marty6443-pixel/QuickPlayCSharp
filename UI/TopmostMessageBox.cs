@@ -15,7 +15,7 @@ namespace QuickPlayCSharp
         {
             args ??= Array.Empty<object>();
             int i = 0;
-            Window owner = null;
+            Window? owner = null;
             if (args.Length > 0 && args[0] is Window explicitOwner)
             {
                 owner = explicitOwner;

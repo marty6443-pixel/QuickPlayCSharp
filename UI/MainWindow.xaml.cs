@@ -4422,12 +4422,17 @@ namespace QuickPlayCSharp.UI
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
                     .Select(ToGameDataDiagnosticRow).ToList();
                 var issues = await Task.Run(() => CheckGameDataRows(rows, "目前記憶體"));
-                Debug.WriteLine($"[GameDataHealth][Light] {DateTime.Now:yyyy-MM-dd HH:mm:ss}; Games={rows.Count}; Issues={issues.Count}");
-                foreach (string issue in issues.Take(100)) Debug.WriteLine("[GameDataHealth][Light] " + issue);
+
+                // 正常時不打擾使用者；只有發現疑似異常時才在既有狀態列提示，
+                // 不輸出 Debug 訊息、不建立報告檔，也不修改任何遊戲資料。
+                if (issues.Count > 0 && TxtStatus != null)
+                {
+                    TxtStatus.Text = $"⚠️ 遊戲資料可能有異常（{issues.Count} 項），請執行「📝 遊戲資料完整診斷」";
+                }
             }
-            catch (Exception ex)
+            catch
             {
-                Debug.WriteLine($"[GameDataHealth][Light] 診斷失敗：{ex}");
+                // 輕量診斷失敗時不阻斷啟動 / F5，也不額外輸出訊息。
             }
         }
 
@@ -4570,6 +4575,7 @@ namespace QuickPlayCSharp.UI
 
             LoadingWindow loader = await ReloadApplicationDataAsync();
             await RestoreUiStateAfterDataLoadAsync(loader);
+            await RunLightweightGameDataDiagnosticAsync();
 
             // LoadingWindow 必須等資料載入、UI 還原及延遲的選取鎖解除都完成後才關閉。
             while (_isInitializing || _isRestoringState)
@@ -4825,7 +4831,7 @@ namespace QuickPlayCSharp.UI
             // ================================================================
 
             // ⭐ 不等待背景 Full Save，立即繼續 UI 初始化。
-            await RunLightweightGameDataDiagnosticAsync();
+            // 輕量診斷移至 UI 狀態還原完成後執行，避免警告被後續初始化狀態文字覆蓋。
 
             progress.Report(90);
             await Dispatcher.Yield(DispatcherPriority.Background);
@@ -31541,6 +31547,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // F5 路徑會等待 Merge 後可能需要的第二次提交；一般開機仍可背景存檔。
                 loader = await ReloadApplicationDataAsync(waitForMergedChangesCommit: true);
                 await RestoreUiStateAfterDataLoadAsync(loader);
+                await RunLightweightGameDataDiagnosticAsync();
 
                 // RestoreUiStateAfterDataLoadAsync 會等待角色鎖解除；這裡再讓 WPF 完成一次 Render。
                 while (_isInitializing || _isRestoringState)
