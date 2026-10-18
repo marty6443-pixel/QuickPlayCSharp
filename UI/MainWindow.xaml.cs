@@ -4342,6 +4342,227 @@ namespace QuickPlayCSharp.UI
             _windowLoadedInitializationCompleted = true;
         }
 
+        // ================================================================
+        // 遊戲資料健康診斷
+        // 日常輕量檢查只檢查目前記憶體中的群組關係，不碰磁碟檔案。
+        // 完整診斷由使用者手動啟動，在背景唯讀比對 cache / Recovery，輸出 logs 報告。
+        // ================================================================
+        private sealed class GameDataDiagnosticRow
+        {
+            public string Platform { get; set; } = string.Empty;
+            public string RomName { get; set; } = string.Empty;
+            public string RomFileName { get; set; } = string.Empty;
+            public string RomPath { get; set; } = string.Empty;
+            public string GroupId { get; set; } = string.Empty;
+            public bool IsGroupParent { get; set; }
+            public bool IsGroupChild { get; set; }
+            public string ParentAnchorKey => !string.IsNullOrWhiteSpace(RomFileName) ? RomFileName : RomPath;
+        }
+
+        private static GameDataDiagnosticRow ToGameDataDiagnosticRow(GameRom r) => new GameDataDiagnosticRow
+        {
+            Platform = r.Platform ?? string.Empty,
+            RomName = r.RomName ?? string.Empty,
+            RomFileName = r.RomFileName ?? string.Empty,
+            RomPath = r.RomPath ?? string.Empty,
+            GroupId = r.GroupId ?? string.Empty,
+            IsGroupParent = r.IsGroupParent,
+            IsGroupChild = r.IsGroupChild
+        };
+
+        private static string DiagnosticGroupKey(GameDataDiagnosticRow r) =>
+            (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.GroupId ?? string.Empty).Trim();
+
+        private static List<string> CheckGameDataRows(IReadOnlyList<GameDataDiagnosticRow> rows, string sourceLabel)
+        {
+            var issues = new List<string>();
+            var parentsByKey = rows.Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(DiagnosticGroupKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+            var childrenByKey = rows.Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(DiagnosticGroupKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var r in rows)
+            {
+                string who = $"來源={sourceLabel}; 平台={r.Platform}; 遊戲={r.RomName}; 檔名={r.RomFileName}; Parent/Anchor={r.ParentAnchorKey}; GroupId={r.GroupId}";
+                if (r.IsGroupParent && r.IsGroupChild)
+                    issues.Add($"[異常] 同一筆資料同時標記 Parent 與 Child；{who}");
+                if ((r.IsGroupParent || r.IsGroupChild) && string.IsNullOrWhiteSpace(r.GroupId))
+                    issues.Add($"[異常] 群組資料缺少 GroupId；{who}");
+                if (r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId) && !parentsByKey.ContainsKey(DiagnosticGroupKey(r)))
+                    issues.Add($"[異常] 找不到相同平台及 GroupId 的 Parent；{who}");
+                if (r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId) && !childrenByKey.ContainsKey(DiagnosticGroupKey(r)))
+                    issues.Add($"[警告] Parent 沒有對應 Child；{who}");
+            }
+
+            foreach (var pair in parentsByKey.Where(p => p.Value.Count > 1))
+                foreach (var p in pair.Value)
+                    issues.Add($"[異常] 同一平台出現重複 Parent/GroupId（{pair.Value.Count} 筆）；來源={sourceLabel}; 平台={p.Platform}; Parent={p.RomName}; Anchor={p.ParentAnchorKey}; GroupId={p.GroupId}");
+
+            foreach (var pair in childrenByKey)
+            {
+                if (!parentsByKey.TryGetValue(pair.Key, out var parents) || parents.Count != 1)
+                    continue;
+                var parent = parents[0];
+                bool anchorFound = pair.Value.Any(c =>
+                    (!string.IsNullOrWhiteSpace(parent.RomFileName) && string.Equals(parent.RomFileName, c.RomFileName, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(parent.RomPath) && string.Equals(parent.RomPath, c.RomPath, StringComparison.OrdinalIgnoreCase)));
+                if (!anchorFound)
+                    issues.Add($"[警告] 找不到與 Parent 檔名或路徑相符的 Anchor Child；來源={sourceLabel}; 平台={parent.Platform}; Parent={parent.RomName}; Anchor={parent.ParentAnchorKey}; GroupId={parent.GroupId}; Child數={pair.Value.Count}");
+            }
+            return issues;
+        }
+
+        private async Task RunLightweightGameDataDiagnosticAsync()
+        {
+            try
+            {
+                // 僅在 UI 執行緒複製欄位；群組索引與檢查放到背景，避免卡住初始化 / F5。
+                var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
+                    .Select(ToGameDataDiagnosticRow).ToList();
+                var issues = await Task.Run(() => CheckGameDataRows(rows, "目前記憶體"));
+                Debug.WriteLine($"[GameDataHealth][Light] {DateTime.Now:yyyy-MM-dd HH:mm:ss}; Games={rows.Count}; Issues={issues.Count}");
+                foreach (string issue in issues.Take(100)) Debug.WriteLine("[GameDataHealth][Light] " + issue);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameDataHealth][Light] 診斷失敗：{ex}");
+            }
+        }
+
+        private async void MenuGameDataFullDiagnostic_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isRunningFullGameDataDiagnostic)
+            {
+                TopmostMessageBox.Show("遊戲資料完整診斷正在執行中，請稍候。", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _isRunningFullGameDataDiagnostic = true;
+            if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = false;
+            try
+            {
+                // 在 UI 執行緒只複製必要欄位，背景工作不再讀取可變動的 GameRom 物件。
+                var memoryRows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
+                    .Select(ToGameDataDiagnosticRow).ToList();
+                string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                string reportPath = Path.Combine(baseDirectory, "logs", "GameData_Health_log.txt");
+                string appVersion = QuickPlayCSharp.UI.AboutWindow.AppVersion;
+                string report = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion));
+                Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
+                await File.WriteAllTextAsync(reportPath, report, new UTF8Encoding(true));
+                TopmostMessageBox.Show($"遊戲資料完整診斷完成。\n\n報告位置：\n{reportPath}", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show($"遊戲資料完整診斷失敗：{ex.Message}", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _isRunningFullGameDataDiagnostic = false;
+                if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = true;
+            }
+        }
+
+        private bool _isRunningFullGameDataDiagnostic = false;
+
+        private static string BuildFullGameDataDiagnosticReport(List<GameDataDiagnosticRow> memoryRows, string baseDirectory, string appVersion)
+        {
+            var issues = new List<string>();
+            issues.AddRange(CheckGameDataRows(memoryRows, "目前記憶體快取"));
+            var cachePath = Path.Combine(baseDirectory, "dats", "rom_cache.json");
+            List<GameDataDiagnosticRow>? diskRows = null;
+            try
+            {
+                if (!File.Exists(cachePath)) issues.Add($"[警告] 找不到 rom_cache.json：{cachePath}");
+                else
+                {
+                    var cached = JsonSerializer.Deserialize<List<GameRom>>(File.ReadAllText(cachePath));
+                    if (cached == null) issues.Add("[異常] rom_cache.json 解析結果為 null。");
+                    else
+                    {
+                        diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
+                        issues.AddRange(CheckGameDataRows(diskRows, "磁碟 rom_cache.json"));
+                        if (diskRows.Count != memoryRows.Count)
+                            issues.Add($"[警告] 記憶體與 rom_cache.json 筆數不同；記憶體={memoryRows.Count}; 磁碟={diskRows.Count}");
+                        var memoryKeys = memoryRows.Select(r => $"{r.Platform}\u001f{r.RomFileName}\u001f{r.GroupId}\u001f{r.IsGroupParent}\u001f{r.IsGroupChild}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var diskKeys = diskRows.Select(r => $"{r.Platform}\u001f{r.RomFileName}\u001f{r.GroupId}\u001f{r.IsGroupParent}\u001f{r.IsGroupChild}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        foreach (var key in memoryKeys.Except(diskKeys).Take(500)) issues.Add("[警告] 記憶體有、磁碟快取沒有的群組/遊戲識別資料：" + key.Replace('\u001f', '|'));
+                        foreach (var key in diskKeys.Except(memoryKeys).Take(500)) issues.Add("[警告] 磁碟快取有、記憶體沒有的群組/遊戲識別資料：" + key.Replace('\u001f', '|'));
+                    }
+                }
+            }
+            catch (Exception ex) { issues.Add($"[異常] 讀取或解析 rom_cache.json 失敗：{ex.Message}"); }
+
+            // Recovery 檔案只讀取、不呼叫會建立資料夾的 GetPlatformGroupRecoveryPath。
+            string recoveryFolder = Path.Combine(baseDirectory, "dats", "platforms");
+            var platforms = memoryRows.Select(r => r.Platform).Concat(diskRows?.Select(r => r.Platform) ?? Enumerable.Empty<string>())
+                .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            int recoveryFiles = 0;
+            foreach (string platform in platforms)
+            {
+                string safeName = platform;
+                foreach (char invalid in Path.GetInvalidFileNameChars()) safeName = safeName.Replace(invalid, '_');
+                string recoveryPath = Path.Combine(recoveryFolder, safeName + ".groups.json");
+                if (!File.Exists(recoveryPath)) continue;
+                recoveryFiles++;
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(recoveryPath));
+                    if (!doc.RootElement.TryGetProperty("Groups", out var groups) && !doc.RootElement.TryGetProperty("groups", out groups))
+                    {
+                        issues.Add($"[警告] Recovery 缺少 Groups 欄位；平台={platform}; 檔案={recoveryPath}");
+                        continue;
+                    }
+                    var recoveryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var g in groups.EnumerateArray())
+                    {
+                        string gid = JsonString(g, "GroupId", "groupId");
+                        string anchor = JsonString(g, "AnchorRomFileName", "anchorRomFileName");
+                        if (string.IsNullOrWhiteSpace(gid))
+                            issues.Add($"[異常] Recovery 群組缺少 GroupId；平台={platform}; Anchor={anchor}; 檔案={recoveryPath}");
+                        else if (!recoveryIds.Add(gid))
+                            issues.Add($"[異常] Recovery 出現重複 GroupId；平台={platform}; Anchor={anchor}; GroupId={gid}");
+                        var currentParents = memoryRows.Where(r => r.IsGroupParent && string.Equals(r.Platform, platform, StringComparison.OrdinalIgnoreCase) && string.Equals(r.GroupId, gid, StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (currentParents.Count == 0)
+                            issues.Add($"[警告] Recovery 有群組定義，但目前記憶體沒有對應 Parent；平台={platform}; Anchor={anchor}; GroupId={gid}");
+                        else if (!string.IsNullOrWhiteSpace(anchor) && !currentParents.Any(p => string.Equals(p.RomFileName, anchor, StringComparison.OrdinalIgnoreCase) || string.Equals(p.RomPath, anchor, StringComparison.OrdinalIgnoreCase)))
+                            issues.Add($"[警告] Recovery Anchor 與目前 Parent 的檔名/路徑不一致；平台={platform}; Parent={currentParents[0].RomName}; Recovery Anchor={anchor}; Parent Anchor={currentParents[0].ParentAnchorKey}; GroupId={gid}");
+                    }
+                }
+                catch (Exception ex) { issues.Add($"[異常] Recovery 檔案讀取/解析失敗；平台={platform}; 檔案={recoveryPath}; 原因={ex.Message}"); }
+            }
+
+            int errors = issues.Count(i => i.StartsWith("[異常]", StringComparison.Ordinal));
+            int warnings = issues.Count - errors;
+            var sb = new StringBuilder();
+            sb.AppendLine("GamePowerCenter 遊戲資料完整診斷報告");
+            sb.AppendLine("============================================================");
+            sb.AppendLine($"診斷時間：{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
+            sb.AppendLine($"程式版本：{appVersion}");
+            sb.AppendLine("診斷模式：完整診斷（唯讀；不修復、不寫回遊戲資料）");
+            sb.AppendLine($"目前記憶體資料筆數：{memoryRows.Count}");
+            sb.AppendLine($"磁碟 rom_cache.json 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
+            sb.AppendLine($"檢查到的 Recovery 檔案數：{recoveryFiles}");
+            sb.AppendLine($"異常數量：{errors}");
+            sb.AppendLine($"警告數量：{warnings}");
+            sb.AppendLine();
+            if (issues.Count == 0) sb.AppendLine("未發現群組結構或快取比對問題。");
+            else { sb.AppendLine("詳細結果："); foreach (string issue in issues) sb.AppendLine(issue); }
+            sb.AppendLine();
+            sb.AppendLine("注意：本報告不檢查 ROM / 圖檔實體存在性，也不會執行 Scan 或自動修復。");
+            return sb.ToString();
+        }
+
+        private static string JsonString(JsonElement element, params string[] names)
+        {
+            foreach (string name in names)
+                if (element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
+                    return value.GetString() ?? string.Empty;
+            return string.Empty;
+        }
+
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             // 一次性視窗設定（位置、尺寸、欄位寬度追蹤）；不放入可重複執行的資料載入流程。
@@ -4604,6 +4825,8 @@ namespace QuickPlayCSharp.UI
             // ================================================================
 
             // ⭐ 不等待背景 Full Save，立即繼續 UI 初始化。
+            await RunLightweightGameDataDiagnosticAsync();
+
             progress.Report(90);
             await Dispatcher.Yield(DispatcherPriority.Background);
             UpdatePlatformTreeView();
