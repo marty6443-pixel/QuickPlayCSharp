@@ -2000,6 +2000,227 @@ namespace QuickPlayCSharp.UI
                             string.Equals(r.Platform ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
+
+        // 判斷指定 Child 是否為 Parent 目前指向的 Anchor Child。
+        private bool IsAnchorChildOfGroup(GameRom parent, GameRom child)
+        {
+            if (parent == null || child == null || !parent.IsGroupParent || !child.IsGroupChild)
+                return false;
+
+            bool sameGroup = string.Equals(parent.GroupId, child.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                             string.Equals(parent.Platform, child.Platform, StringComparison.OrdinalIgnoreCase);
+            if (!sameGroup) return false;
+
+            string parentFile = NormalizePlatformGameFileName(parent.RomFileName);
+            string childFile = NormalizePlatformGameFileName(child.RomFileName);
+            if (!string.IsNullOrWhiteSpace(parentFile) &&
+                string.Equals(parentFile, childFile, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return !string.IsNullOrWhiteSpace(parent.RomPath) &&
+                   string.Equals(parent.RomPath, child.RomPath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Anchor Child 的經典系列屬性變更時，同步 Parent；其他 Child 不影響 Parent。
+        private void SyncParentSeriesFromAnchor(GameRom child)
+        {
+            if (child == null)
+            {
+                //Debug.WriteLine("[ClassicSeriesSync] SKIP: child is null.");
+                return;
+            }
+
+            if (!child.IsGroupChild || string.IsNullOrWhiteSpace(child.GroupId))
+            {
+                //Debug.WriteLine($"[ClassicSeriesSync] SKIP: selected item is not a grouped Child. Name='{child.RomName}', IsGroupChild={child.IsGroupChild}, GroupId='{child.GroupId}', Platform='{child.Platform}', Series='{child.Series}'.");
+                return;
+            }
+
+            var parent = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent &&
+                string.Equals(r.GroupId, child.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.Platform, child.Platform, StringComparison.OrdinalIgnoreCase));
+
+            if (parent == null)
+            {
+                //Debug.WriteLine($"[ClassicSeriesSync] FAIL: Parent not found. Child='{child.RomName}', GroupId='{child.GroupId}', Platform='{child.Platform}', ChildSeries='{child.Series}', RomFileName='{child.RomFileName}', RomPath='{child.RomPath}'.");
+                return;
+            }
+
+            bool isAnchor = IsAnchorChildOfGroup(parent, child);
+            //Debug.WriteLine($"[ClassicSeriesSync] CHECK: Parent='{parent.RomName}', Child='{child.RomName}', GroupId='{child.GroupId}', Platform='{child.Platform}', IsAnchor={isAnchor}, ParentSeries(before)='{parent.Series}', ChildSeries='{child.Series}', ParentFile='{parent.RomFileName}', ChildFile='{child.RomFileName}', ParentPath='{parent.RomPath}', ChildPath='{child.RomPath}'.");
+
+            if (isAnchor)
+            {
+                parent.Series = child.Series ?? string.Empty;
+                //Debug.WriteLine($"[ClassicSeriesSync] UPDATED: Parent='{parent.RomName}', ParentSeries(after)='{parent.Series}'. Note: this changes the in-memory object; persistence is handled by the existing edit/Delta save path.");
+            }
+            else
+            {
+                //Debug.WriteLine($"[ClassicSeriesSync] NO-OP: Child '{child.RomName}' is not recognized as the current Anchor Child; Parent Series was not changed.");
+            }
+        }
+
+        // 手動切入經典系列時，依照目前完整 ROM 清單重新確認 Parent / Anchor 的 Series。
+        // Parent 是 Anchor 的群組容器，因此兩者的 Series 必須完全一致；不只補空白，
+        // 也修正舊資料中 Parent 保留了過期系列名稱的情況。資料透過既有 rom_changes Delta 保存。
+        private bool RepairBlankParentSeriesFromAnchors(string seriesName)
+        {
+            // 先縮小到目前選取系列中的 Child，再只檢查這些 Child 所屬的群組。
+            // 不掃描所有 Parent，也不以 Parent 的 ROM 路徑反推 Anchor。
+            var seriesChildren = _allScannedRoms
+                .Where(c => c != null && c.IsGroupChild &&
+                    string.Equals(c.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(c.GroupId))
+                .ToList();
+
+            //Debug.WriteLine($"[ClassicSeriesRepair] BEGIN: Series='{seriesName}', ROM count={_allScannedRoms.Count}, SeriesChildren={seriesChildren.Count}.");
+
+            if (seriesChildren.Count == 0)
+            {
+                //Debug.WriteLine($"[ClassicSeriesRepair] NO-SERIES-CHILDREN: No grouped Child belongs to Series='{seriesName}'.");
+                return false;
+            }
+
+            // 一次建立系列 Child 的群組索引，避免每個項目重複掃描完整 ROM 清單。
+            var seriesChildrenByGroup = seriesChildren
+                .GroupBy(c => $"{c.Platform ?? string.Empty}\u001f{c.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            var parentsByGroup = _allScannedRoms
+                .Where(r => r != null && r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(r => $"{r.Platform ?? string.Empty}\u001f{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            bool changed = false;
+            int groupsChecked = 0, parentsFound = 0, anchorsFound = 0, repaired = 0;
+
+            foreach (var entry in seriesChildrenByGroup)
+            {
+                groupsChecked++;
+                if (!parentsByGroup.TryGetValue(entry.Key, out var parent))
+                {
+                    //Debug.WriteLine($"[ClassicSeriesRepair] NO-PARENT: Series='{seriesName}', GroupKey='{entry.Key}', SeriesChildCount={entry.Value.Count}.");
+                    continue;
+                }
+                parentsFound++;
+
+                // Anchor 必須從目前系列的 Child 候選中辨識，並沿用 GPC 既有 Anchor 判定。
+                var anchor = entry.Value.FirstOrDefault(c => IsAnchorChildOfGroup(parent, c));
+                if (anchor == null)
+                {
+                    //Debug.WriteLine($"[ClassicSeriesRepair] NO-ANCHOR-IN-SERIES: Series='{seriesName}', Parent='{parent.RomName}', GroupId='{parent.GroupId}', Platform='{parent.Platform}', ParentSeries='{parent.Series}', SeriesChildCount={entry.Value.Count}, Candidates={string.Join(" || ", entry.Value.Select(c => $"Name='{c.RomName}',File='{c.RomFileName}',Path='{c.RomPath}'"))}.");
+                    continue;
+                }
+                anchorsFound++;
+
+                if (!string.IsNullOrWhiteSpace(parent.Series))
+                {
+                    //Debug.WriteLine($"[ClassicSeriesRepair] PARENT-SERIES-EXISTS: Parent='{parent.RomName}', ParentSeries='{parent.Series}', Anchor='{anchor.RomName}', AnchorSeries='{anchor.Series}'. Keeping existing Parent value.");
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(anchor.Series))
+                {
+                    //Debug.WriteLine($"[ClassicSeriesRepair] ANCHOR-SERIES-EMPTY: Parent='{parent.RomName}', Anchor='{anchor.RomName}'. Nothing to copy.");
+                    continue;
+                }
+
+                parent.Series = anchor.Series;
+                changed = true;
+                repaired++;
+                //Debug.WriteLine($"[ClassicSeriesRepair] UPDATED IN MEMORY: Parent='{parent.RomName}', GroupId='{parent.GroupId}', Series='{parent.Series}', Anchor='{anchor.RomName}'.");
+            }
+
+            //Debug.WriteLine($"[ClassicSeriesRepair] SUMMARY: Series='{seriesName}', SeriesGroups={groupsChecked}, ParentsFound={parentsFound}, AnchorsFound={anchorsFound}, Repaired={repaired}, Changed={changed}.");
+
+            if (changed)
+            {
+                //Debug.WriteLine("[ClassicSeriesRepair] SAVE START: invoking SaveRomCacheToDiskAsync().");
+                _ = SaveRomCacheToDiskAsync();
+            }
+            else
+            {
+                //Debug.WriteLine($"[ClassicSeriesRepair] SAVE SKIPPED: No blank Parent Series values could be repaired for Series='{seriesName}'. Check NO-PARENT / NO-ANCHOR-IN-SERIES / ANCHOR-SERIES-EMPTY messages above.");
+            }
+
+            return changed;
+        }
+
+        // 經典系列的專用資料範圍：
+        // - Anchor Child 在系列中，且至少另一個 Child 也在系列中：Parent 作為可展開群組；
+        //   展開時只納入同系列 Child。
+        // - 其他情況不顯示 Parent，符合系列的 Child 各自以一般遊戲顯示。
+        private List<GameRom> BuildClassicSeriesScope(string seriesName)
+        {
+            // 建立一次索引，避免每個 Child 都重新掃描整份 ROM 清單。
+            var allRoms = _allScannedRoms;
+            var parentByGroup = allRoms
+                .Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(r => $"{r.Platform ?? string.Empty}\u001f{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var childrenByGroup = allRoms
+                .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(r => $"{r.Platform ?? string.Empty}\u001f{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            var seriesChildren = allRoms.Where(r => r.IsGroupChild &&
+                string.Equals(r.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase)).ToList();
+            var scope = new List<GameRom>();
+            var handledGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var child in seriesChildren)
+            {
+                if (string.IsNullOrWhiteSpace(child.GroupId))
+                {
+                    scope.Add(child);
+                    continue;
+                }
+
+                string groupKey = $"{child.Platform ?? string.Empty}\u001f{child.GroupId}";
+                if (!handledGroups.Add(groupKey)) continue;
+
+                parentByGroup.TryGetValue(groupKey, out var parent);
+                if (!childrenByGroup.TryGetValue(groupKey, out var allChildren))
+                    allChildren = new List<GameRom> { child };
+
+                // 經典系列只允許真正加入此系列的 Child 進入清單；不可因為同屬一個群組，
+                // 就把未加入系列的其他 Child 一併帶入。
+                var matchingChildren = allChildren.Where(c =>
+                    string.Equals(c.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase)).ToList();
+                var excludedChildren = allChildren.Where(c =>
+                    !string.Equals(c.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase)).ToList();
+                var anchor = parent == null ? null : allChildren.FirstOrDefault(c => IsAnchorChildOfGroup(parent, c));
+                bool anchorInSeries = anchor != null && matchingChildren.Contains(anchor);
+
+                //Debug.WriteLine($"[ClassicSeriesFilter] GROUP: Series='{seriesName}', Parent='{parent?.RomName ?? "<missing>"}', GroupId='{child.GroupId}', Platform='{child.Platform}', Anchor='{anchor?.RomName ?? "<missing>"}', AnchorInSeries={anchorInSeries}, MatchingChildren={matchingChildren.Count}, ExcludedChildren={excludedChildren.Count}, Expanded={parent?.IsGroupExpanded ?? false}.");
+                foreach (var excluded in excludedChildren)
+                    //Debug.WriteLine($"[ClassicSeriesFilter] EXCLUDE CHILD: Series='{seriesName}', Child='{excluded.RomName}', ChildSeries='{excluded.Series}', GroupId='{excluded.GroupId}', Platform='{excluded.Platform}'.");
+
+                if (parent != null && anchorInSeries && matchingChildren.Count >= 2)
+                {
+                    // Parent 只負責群組入口；展開後也只加入 matchingChildren。
+                    scope.Add(parent);
+                    if (parent.IsGroupExpanded)
+                        scope.AddRange(matchingChildren);
+                }
+                else
+                {
+                    // Anchor 不在系列，或系列成員不足以構成群組時，符合系列的 Child 各自顯示。
+                    scope.AddRange(matchingChildren);
+                }
+            }
+
+            scope.AddRange(allRoms.Where(r => !r.IsGroupParent && !r.IsGroupChild &&
+                string.Equals(r.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase)));
+
+            // 最後一道保險：任何 Child 都必須自身屬於目前系列，才能出現在系列清單。
+            // Parent 是群組入口，保留既有 Anchor + 至少兩名系列 Child 的判斷結果。
+            var finalScope = scope.Distinct().Where(r => !r.IsGroupChild ||
+                string.Equals(r.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase)).ToList();
+            //Debug.WriteLine($"[ClassicSeriesFilter] RESULT: Series='{seriesName}', Scope={finalScope.Count}, Parents={finalScope.Count(r => r.IsGroupParent)}, Children={finalScope.Count(r => r.IsGroupChild)}, PlainGames={finalScope.Count(r => !r.IsGroupParent && !r.IsGroupChild)}.");
+            return finalScope;
+        }
+
         // ================================================================
         //  可編輯「類型／語言」ComboBox：進入編輯儲存格後，直接把鍵盤焦點
         //  交給 ComboBox 內部的 PART_EditableTextBox，避免第一次點擊只取得
@@ -3044,8 +3265,8 @@ namespace QuickPlayCSharp.UI
                 Company = anchor.Company ?? string.Empty,
                 GameType = anchor.GameType ?? string.Empty,
                 Language = anchor.Language ?? string.Empty,
-                // Group Parent 不承載經典系列；系列一律套用到 Child。
-                Series = string.Empty,
+                // Parent 的經典系列屬性必須與 Anchor Child 同進同退。
+                Series = anchor.Series ?? string.Empty,
                 Comment = anchor.Comment ?? string.Empty,
                 MaxPlayers = anchor.MaxPlayers,
                 IsFavorite = anchor.IsFavorite,
@@ -5679,8 +5900,11 @@ namespace QuickPlayCSharp.UI
                 s => s.SeriesName,
                 StringComparer.OrdinalIgnoreCase))
                 {
+                    // 系列節點顯示「遊戲數」：群組 Parent 代表整組遊戲，Child 不重複計數。
+                    // 一般遊戲與 Parent 都計入；Group Child 一律排除。
                     int seriesGameCount =
                         _allScannedRoms.Count(r =>
+                            !r.IsGroupChild &&
                             !string.IsNullOrEmpty(r.Series) &&
                             r.Series.Equals(
                                 series.SeriesName,
@@ -6492,6 +6716,37 @@ namespace QuickPlayCSharp.UI
                 tagStr == "FAVORITE_GAMES" ||
                 tagStr.StartsWith("SERIES_");
 
+            // 每次切換檢視都重新套用群組 Child 的可見性與縮排，避免從經典系列返回平台時，
+            // DataGrid 沿用系列檢視中的 DisplayMargin / IsVisibleOnList，直到手動展開才更新。
+            // 不改變 Parent 的展開／收合狀態，只依目前群組狀態重建 Child 顯示狀態。
+            if (!isFlatView)
+            {
+                foreach (var parent in _allScannedRoms.Where(r => r.IsGroupParent))
+                {
+                    var children = GetGroupChildren(parent);
+                    foreach (var child in children)
+                    {
+                        child.IsVisibleOnList = parent.IsGroupExpanded;
+                        child.DisplayMargin = "24,0,0,0";
+                    }
+                }
+            }
+            else if (tagStr.StartsWith("SERIES_"))
+            {
+                // 切換平台再切回經典系列時，重建 Child 可見性，避免沿用舊平台的狀態。
+                string activeSeries = tagStr.Substring("SERIES_".Length);
+                foreach (var parent in _allScannedRoms.Where(r => r.IsGroupParent))
+                {
+                    bool parentIsInCurrentSeries = string.Equals(parent.Series ?? string.Empty, activeSeries, StringComparison.OrdinalIgnoreCase);
+                    foreach (var child in GetGroupChildren(parent))
+                    {
+                        bool childBelongsToSeries = string.Equals(child.Series ?? string.Empty, activeSeries, StringComparison.OrdinalIgnoreCase);
+                        child.IsVisibleOnList = parentIsInCurrentSeries && parent.IsGroupExpanded && childBelongsToSeries;
+                        child.DisplayMargin = "24,0,0,0";
+                    }
+                }
+            }
+
             // ====================================================================
             // 1. 經典系列根目錄
             // ====================================================================
@@ -6510,18 +6765,77 @@ namespace QuickPlayCSharp.UI
             {
                 string pureSeriesName = tagStr.Replace("SERIES_", "");
 
-                filteredScope = _allScannedRoms.FindAll(r =>
-                    !string.IsNullOrEmpty(r.Series) &&
-                    r.Series.Equals(
-                        pureSeriesName,
-                        StringComparison.OrdinalIgnoreCase));
+                // 使用者手動切入經典系列時，先修復舊群組中 Parent.Series 的空白值，
+                // 確保 Parent 與 Anchor Child 的系列屬性一致，再依系列成員過濾顯示項目。
+                //Debug.WriteLine($"[ClassicSeriesRepair] SERIES VIEW ENTER: Series='{pureSeriesName}', Tag='{tagStr}'.");
+                bool repairedSeries = RepairBlankParentSeriesFromAnchors(pureSeriesName);
 
-                var fullScope = filteredScope;
+                // 若使用者剛從平台檢視切回經典系列，而且先前選取的是該系列中的 Child，
+                // 恢復其 Parent 群組的展開狀態。只展開包含此 Child 且 Anchor 也屬於目前系列、
+                // 並至少有兩個系列 Child 的群組；BuildClassicSeriesScope 仍會只加入系列成員。
+                // 這可避免系列切換後 Parent 保持收合，必須手動「收合／展開」才看得到 Child。
+                GameRom? seriesRestoreChild = null;
+                if (_pendingPlatformSwitchSelection?.IsGroupChild == true &&
+                    string.Equals(_pendingPlatformSwitchSelection.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase))
+                {
+                    seriesRestoreChild = _pendingPlatformSwitchSelection;
+                }
+                else if (_selectedGame?.IsGroupChild == true &&
+                    string.Equals(_selectedGame.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase))
+                {
+                    seriesRestoreChild = _selectedGame;
+                }
+                else if (_lastSelectedChildForPlatformSwitch?.IsGroupChild == true &&
+                    string.Equals(_lastSelectedChildForPlatformSwitch.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase))
+                {
+                    seriesRestoreChild = _lastSelectedChildForPlatformSwitch;
+                }
+
+                if (seriesRestoreChild != null && !string.IsNullOrWhiteSpace(seriesRestoreChild.GroupId))
+                {
+                    var restoreParent = _allScannedRoms.FirstOrDefault(r => r.IsGroupParent &&
+                        string.Equals(r.GroupId ?? string.Empty, seriesRestoreChild.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.Platform ?? string.Empty, seriesRestoreChild.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+                    if (restoreParent != null &&
+                        string.Equals(restoreParent.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var restoreChildren = GetGroupChildren(restoreParent).ToList();
+                        bool anchorInSeries = restoreChildren.Any(c => IsAnchorChildOfGroup(restoreParent, c) &&
+                            string.Equals(c.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase));
+                        int matchingChildCount = restoreChildren.Count(c =>
+                            string.Equals(c.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase));
+                        if (anchorInSeries && matchingChildCount >= 2 && restoreChildren.Any(c => ReferenceEquals(c, seriesRestoreChild)))
+                        {
+                            restoreParent.IsGroupExpanded = true;
+                            foreach (var child in restoreChildren)
+                            {
+                                bool belongsToSeries = string.Equals(child.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase);
+                                child.IsVisibleOnList = belongsToSeries;
+                                child.DisplayMargin = "24,0,0,0";
+                            }
+                            //Debug.WriteLine($"[ClassicSeriesRestore] Series='{pureSeriesName}', Parent='{restoreParent.RomName}', Child='{seriesRestoreChild.RomName}', Expanded=True, MatchingChildren={matchingChildCount}.");
+                        }
+                        else
+                        {
+                            //Debug.WriteLine($"[ClassicSeriesRestore] Series='{pureSeriesName}', Child='{seriesRestoreChild.RomName}', Expanded=False, AnchorInSeries={anchorInSeries}, MatchingChildren={matchingChildCount}.");
+                        }
+                    }
+                }
+
+                filteredScope = BuildClassicSeriesScope(pureSeriesName);
+                //Debug.WriteLine($"[ClassicSeriesRepair] SERIES VIEW RESULT: Series='{pureSeriesName}', Repaired={repairedSeries}, ScopeCount={filteredScope.Count}, ParentCount={filteredScope.Count(r => r.IsGroupParent)}, ChildCount={filteredScope.Count(r => r.IsGroupChild)}, PlainGameCount={filteredScope.Count(r => !r.IsGroupParent && !r.IsGroupChild)}.");
+
+                // 經典系列遊戲數以 Parent 代表群組，不重複計入 Child；檔案數則計算系列內實際檔案，排除虛擬 Parent。
+                int seriesGameCount = filteredScope.Count(r => !r.IsGroupChild);
+                int seriesFileCount = _allScannedRoms.Count(r =>
+                    !r.IsGroupParent &&
+                    string.Equals(r.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase));
 
                 statusText =
                     $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 " +
-                    $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+                    $"{seriesGameCount} 款遊戲 " +
+                    $"({seriesFileCount}個遊戲檔案)。";
+                //Debug.WriteLine($"[ClassicSeriesCount] Series='{pureSeriesName}', Games={seriesGameCount}, Files={seriesFileCount}, VisibleRows={filteredScope.Count}, Parents={filteredScope.Count(r => r.IsGroupParent)}, Children={filteredScope.Count(r => r.IsGroupChild)}.");
             }
 
             // ====================================================================
@@ -6791,7 +7105,17 @@ namespace QuickPlayCSharp.UI
                 if (isFlatView)
                 {
                     rom.ForceShowChildIcon = true;
-                    rom.DisplayMargin = "0";
+
+                    // 經典系列中若 Child 隸屬於目前顯示的 Parent 群組，保留子項目縮排；
+                    // 沒有以群組方式呈現的 Child 則維持一般遊戲的零縮排。
+                    bool isChildInsideSeriesGroup =
+                        tagStr.StartsWith("SERIES_") &&
+                        rom.IsGroupChild &&
+                        filteredScope.Any(p => p.IsGroupParent &&
+                            string.Equals(p.GroupId, rom.GroupId, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(p.Platform, rom.Platform, StringComparison.OrdinalIgnoreCase));
+
+                    rom.DisplayMargin = isChildInsideSeriesGroup ? "24,0,0,0" : "0";
                 }
                 else
                 {
@@ -6873,7 +7197,8 @@ namespace QuickPlayCSharp.UI
                 // 不屬於新的 scope 才真正進入「無選遊戲」。
                 platformSwitchTarget = filteredScope.FirstOrDefault(r => ReferenceEquals(r, previousSelection));
 
-                if (platformSwitchTarget == null && previousSelection.IsGroupChild)
+                if (platformSwitchTarget == null && previousSelection.IsGroupChild &&
+                    !tagStr.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase))
                 {
                     // 手動切回平台時，Child 可能因 Parent 收合而不在 filteredScope。
                     // 先找 Parent 並展開；只有找到 Parent 才恢復 Child 選取。
@@ -22055,6 +22380,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     foreach (var rom in targetRomsToAssign)
                                     {
                                         rom.Series = targetSeries;
+                                        SyncParentSeriesFromAnchor(rom);
                                     }
 
                                     await SaveRomCacheToDiskAsync();
@@ -22070,8 +22396,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 if (itemRemoveFromSeries != null)
                 {
-                    // Group Parent 本身永遠不承載 Series；判斷「移出系列」時，
-                    // Parent 必須檢查它底下的 Child 是否有任何系列。
+                    // Parent 的 Series 跟隨 Anchor Child；選取 Parent 時，仍檢查群組內 Child 的系列狀態，
+                    // 以便對整個群組提供「移出系列」操作。
                     bool anyHasSeries = selectedItems.Any(r =>
                     {
                         if (r.IsGroupParent)
@@ -22854,7 +23180,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             parentRom.Parameters = newAnchor.Parameters;
             parentRom.IsCompleted = newAnchor.IsCompleted;
             parentRom.Comment = newAnchor.Comment;
-            parentRom.Series = newAnchor.Series;
+            // 經典系列屬性必須跟隨新 Anchor Child，不能沿用舊 Parent 值。
+            parentRom.Series = newAnchor.Series ?? string.Empty;
 
             long groupTotalPlayTime = groupChildren
                 .Sum(r => Math.Max(0L, r.TotalPlayTimeSeconds));
@@ -24807,7 +25134,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             TxtStatus.Text = $"❌ 正在將【{targetRoms.Count}】款項目自經典系列中移出...";
 
             foreach (var rom in targetRoms)
+            {
                 rom.Series = string.Empty;
+                SyncParentSeriesFromAnchor(rom);
+            }
 
             await SaveRomCacheToDiskAsync();
             RefreshListKeepSearchMode();
@@ -36317,8 +36647,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             foreach (var rom in targetRomsToAssign)
                             {
-                                rom.Series =
-                                    targetSeries;
+                                rom.Series = targetSeries;
+                                SyncParentSeriesFromAnchor(rom);
                             }
 
 
@@ -37204,6 +37534,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             foreach (var rom in targetRoms)
             {
                 rom.Series = string.Empty;
+                SyncParentSeriesFromAnchor(rom);
             }
 
 
