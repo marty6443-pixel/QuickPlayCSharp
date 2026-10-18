@@ -10378,12 +10378,15 @@ namespace QuickPlayCSharp.UI
                     //   ③ Group Recovery
                     // 重建本平台。
                     // ====================================================================
+                    // 使用獨立的工作副本處理掃描前的名稱還原與資料移植，避免直接修改
+                    // 仍綁定在 UI 清單上的 GameRom，造成掃描期間遊戲名稱／譯名短暫互換。
+                    // CloneRomForDiskSnapshot 會複製 GameRom 的資料欄位與 ImageExists 字典。
                     var oldPlatformRoms = _allScannedRoms
                         .Where(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                        .Select(CloneRomForDiskSnapshot)
                         .ToList();
 
-                    // Scan 前先把既有 UI 名稱交換還原成固定語意，避免群組快照、舊資料移植、
-                    // Recovery 與基本資料配置讀到顛倒的 RomName / AlternativeName。
+                    // 工作副本先還原成固定語意，供群組快照、舊資料移植、Recovery 與基本資料配置使用。
                     foreach (var oldRom in oldPlatformRoms)
                         NormalizeGameRomNameSemantics(oldRom);
                     restoreGeneralPlatformNameExchange = true;
