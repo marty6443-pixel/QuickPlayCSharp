@@ -15,11 +15,14 @@ namespace QuickPlayCSharp.UI
         private readonly string _backupDir;
         private readonly string _datsDir;
         private readonly MainWindow _mainWindow;
+        private bool _isBackupRunning = false;
+        private string _originalWindowTitle = string.Empty;
 
         public BackupManagerWindow(MainWindow mainWindow)
         {
             InitializeComponent();
             _mainWindow = mainWindow;
+            _originalWindowTitle = Title;
 
             // 主程式根目錄下的 dats 與 backup 資料夾
             _datsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
@@ -63,13 +66,16 @@ namespace QuickPlayCSharp.UI
         private void BackupListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             bool hasSelection = BackupListBox.SelectedItem != null;
-            BtnRestore.IsEnabled = hasSelection;
-            BtnDelete.IsEnabled = hasSelection;
+            BtnRestore.IsEnabled = hasSelection && !_isBackupRunning;
+            BtnDelete.IsEnabled = hasSelection && !_isBackupRunning;
         }
 
         // 1. 產生備份：建立 backup 資料夾，把 dats 資料夾整個壓縮成 ZIP，檔名用日期與時間
         private async void BtnCreate_Click(object sender, RoutedEventArgs e)
         {
+            if (_isBackupRunning)
+                return;
+
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
                 "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
@@ -83,6 +89,14 @@ namespace QuickPlayCSharp.UI
             if (buildBasicDataResult == MessageBoxResult.Cancel)
                 return;
 
+            string? partialZipPath = null;
+            _isBackupRunning = true;
+            BtnCreate.IsEnabled = false;
+            BtnRestore.IsEnabled = false;
+            BtnDelete.IsEnabled = false;
+            BackupListBox.IsEnabled = false;
+            Title = _originalWindowTitle + " — 備份準備中…";
+
             try
             {
                 if (!Directory.Exists(_datsDir))
@@ -92,12 +106,9 @@ namespace QuickPlayCSharp.UI
                 }
 
                 if (!Directory.Exists(_backupDir))
-                {
                     Directory.CreateDirectory(_backupDir);
-                }
 
-                // 先將目前 _allScannedRoms 的完整資料寫入 rom_cache.json。
-                // 只有確認提交成功後才繼續，避免備份到尚未合併的 rom_change.json。
+                // 先提交完整快取；保留既有資料一致性與失敗即中止的行為。
                 bool cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync();
                 if (!cachePrepared)
                 {
@@ -112,7 +123,13 @@ namespace QuickPlayCSharp.UI
                 // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
                 if (buildBasicDataResult == MessageBoxResult.Yes)
                 {
-                    if (!_mainWindow.BuildPlatformBasicGameDataForBackup())
+                    Title = _originalWindowTitle + " — 正在建立平台基本遊戲資料…";
+                    // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
+                    // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
+                    // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
+                    // ZIP 壓縮仍維持背景執行，避免再次觸發跨執行緒例外。
+                    bool basicDataBuilt = _mainWindow.BuildPlatformBasicGameDataForBackup();
+                    if (!basicDataBuilt)
                     {
                         TopmostMessageBox.Show(
                             "建立平台基本遊戲資料失敗，已取消備份。",
@@ -126,16 +143,39 @@ namespace QuickPlayCSharp.UI
                 string timeStr = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 string zipFileName = $"{timeStr}.zip";
                 string targetZipPath = Path.Combine(_backupDir, zipFileName);
+                partialZipPath = targetZipPath + ".partial";
+                Title = _originalWindowTitle + " — 正在壓縮備份，視窗仍可回應…";
 
-                // 所有前置作業完成後，才將 dats 整個壓縮進 ZIP。
-                ZipFile.CreateFromDirectory(_datsDir, targetZipPath, CompressionLevel.Optimal, false);
+                // ZIP 壓縮是 CPU / 磁碟密集工作，移到背景執行，避免凍結 WPF UI。
+                // 先寫入 .partial，壓縮成功後才改成正式 .zip，避免留下看似完成的壞備份。
+                await Task.Run(() =>
+                    ZipFile.CreateFromDirectory(_datsDir, partialZipPath, CompressionLevel.Optimal, false));
 
+                File.Move(partialZipPath, targetZipPath);
+                partialZipPath = null;
+
+                Title = _originalWindowTitle;
                 TopmostMessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 LoadBackupList();
             }
             catch (Exception ex)
             {
+                if (!string.IsNullOrWhiteSpace(partialZipPath))
+                {
+                    try { if (File.Exists(partialZipPath)) File.Delete(partialZipPath); }
+                    catch { /* 清理失敗不覆蓋原始備份錯誤。 */ }
+                }
                 TopmostMessageBox.Show($"產生備份失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _isBackupRunning = false;
+                Title = _originalWindowTitle;
+                BtnCreate.IsEnabled = true;
+                BackupListBox.IsEnabled = true;
+                bool hasSelection = BackupListBox.SelectedItem != null;
+                BtnRestore.IsEnabled = hasSelection;
+                BtnDelete.IsEnabled = hasSelection;
             }
         }
 
