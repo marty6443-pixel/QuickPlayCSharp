@@ -21318,6 +21318,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             .OfType<MenuItem>()
                             .FirstOrDefault(i => i.Name == "MenuSearchCrossPlatformSimilar");
 
+                    var missingDeleteGame =
+                        missingFileMenu.Items
+                            .OfType<MenuItem>()
+                            .FirstOrDefault(i => i.Name == "MenuDeleteGame");
+
+                    var missingDeleteSeparator =
+                        missingFileMenu.Items
+                            .OfType<Separator>()
+                            .FirstOrDefault(i => i.Name == "MenuSeparatorDelete");
+
                     if (missingEditData != null)
                     {
                         missingEditData.Visibility = Visibility.Visible;
@@ -21329,6 +21339,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (missingCrossPlatform != null)
                         missingCrossPlatform.Visibility = Visibility.Visible;
+
+                    // 找不到遊戲檔案時，資料模式的編輯模式仍需允許刪除資料列，
+                    // 讓使用者可以清理已不存在的遊戲記錄；一般模式仍維持原本精簡選單。
+                    if (_isEditingMode)
+                    {
+                        if (missingDeleteGame != null)
+                            missingDeleteGame.Visibility = Visibility.Visible;
+                        if (missingDeleteSeparator != null)
+                            missingDeleteSeparator.Visibility = Visibility.Visible;
+                    }
                 }
 
                 return;
