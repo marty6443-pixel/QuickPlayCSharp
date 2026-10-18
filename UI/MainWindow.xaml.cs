@@ -3054,6 +3054,40 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // 一般平台 Scan 的名稱交換統一在資料配置完成後執行。
+        // 呼叫前先解除既有交換狀態，再依目前設定交換一次，確保此方法可重複呼叫。
+        private void ApplyGeneralPlatformNameExchangePolicy(IEnumerable<GameRom> roms)
+        {
+            if (roms == null)
+                return;
+
+            string targetLanguage = _cachedGameAISettings?.TargetLanguage ?? string.Empty;
+            bool shouldExchange =
+                _cachedGameAISettings != null &&
+                _cachedGameAISettings.RenameAction == "ChangeToLangName";
+
+            foreach (var rom in roms)
+            {
+                if (rom == null)
+                    continue;
+
+                NormalizeGameRomNameSemantics(rom);
+
+                bool hasLanguageDifference =
+                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                    !string.IsNullOrWhiteSpace(rom.Language) &&
+                    !string.Equals(rom.Language, targetLanguage, StringComparison.OrdinalIgnoreCase);
+
+                if (shouldExchange && hasLanguageDifference)
+                {
+                    string temp = rom.RomName ?? string.Empty;
+                    rom.RomName = rom.AlternativeName;
+                    rom.AlternativeName = temp;
+                    rom.IsNameExchanged = true;
+                }
+            }
+        }
+
         private static void ApplyPlatformBasicGameRecord(GameRom rom, PlatformBasicGameRecord record)
         {
             if (record == null)
@@ -3975,48 +4009,8 @@ namespace QuickPlayCSharp.UI
                 // Language / RomName 等使用者修改也不會因舊 RomPath 改變而遺失。
                 ApplyMigratedRomChangesToGeneralPlatform(currentPlatform ?? string.Empty, platformRoms);
 
-                // ============================================================
-                // ⭐ V88：一般平台 Scan 完成後，重新套用目前「遊戲名稱管理」設定。
-                //
-                // Platform Basic DB / rom_changes 現在一律以「原始遊戲名稱 / 譯名」
-                // 的固定語意保存；因此 Scan 後先確保 IsNameExchanged=false，
-                // 再只在目前設定要求時交換一次。
-                // 這可避免「先填譯名 → Scan ROM → 遊戲名稱與譯名顛倒」。
-                // ============================================================
-                string scanTargetNameLang =
-                    _cachedGameAISettings?.TargetLanguage ?? string.Empty;
-
-                bool scanShouldExchange =
-                    _cachedGameAISettings != null &&
-                    _cachedGameAISettings.RenameAction == "ChangeToLangName";
-
-                foreach (var scannedRom in platformRoms)
-                {
-                    // 先把任何舊 UI 交換狀態還原成固定語意。
-                    if (scannedRom.IsNameExchanged)
-                    {
-                        string temp = scannedRom.RomName ?? string.Empty;
-                        scannedRom.RomName = scannedRom.AlternativeName;
-                        scannedRom.AlternativeName = temp;
-                        scannedRom.IsNameExchanged = false;
-                    }
-
-                    bool hasLangDiff =
-                        !string.IsNullOrWhiteSpace(scannedRom.AlternativeName) &&
-                        !string.IsNullOrWhiteSpace(scannedRom.Language) &&
-                        !string.Equals(
-                            scannedRom.Language,
-                            scanTargetNameLang,
-                            StringComparison.OrdinalIgnoreCase);
-
-                    if (scanShouldExchange && hasLangDiff)
-                    {
-                        string temp = scannedRom.RomName ?? string.Empty;
-                        scannedRom.RomName = scannedRom.AlternativeName;
-                        scannedRom.AlternativeName = temp;
-                        scannedRom.IsNameExchanged = true;
-                    }
-                }
+                // 名稱交換延後至 ExecuteRomScanAsync 完成舊資料合併後統一處理。
+                // 此處所有資料與群組操作均使用固定的原名 / 譯名語意。
 
                 // ============================================================
                 // ⭐ 孤兒 cache 已經成功移植到本次 Scan 的 GameRom 後，
@@ -9700,6 +9694,9 @@ namespace QuickPlayCSharp.UI
 
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
+            // 僅一般平台資料移植流程需要在 Scan 前還原、結束後重套名稱交換規則。
+            bool restoreGeneralPlatformNameExchange = false;
+
             // --- 🚨 【排查點/修正點】：清理舊平台殘留的孤兒 ROM ---
             var validPlatforms = _customPlatforms.Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -10385,6 +10382,12 @@ namespace QuickPlayCSharp.UI
                         .Where(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase))
                         .ToList();
 
+                    // Scan 前先把既有 UI 名稱交換還原成固定語意，避免群組快照、舊資料移植、
+                    // Recovery 與基本資料配置讀到顛倒的 RomName / AlternativeName。
+                    foreach (var oldRom in oldPlatformRoms)
+                        NormalizeGameRomNameSemantics(oldRom);
+                    restoreGeneralPlatformNameExchange = true;
+
                     var oldGroups = CaptureGeneralPlatformGroups(oldPlatformRoms);
                     var recoveryBeforeScan = LoadPlatformGroupRecoveryDatabase(currentPlatform ?? string.Empty);
 
@@ -10575,6 +10578,10 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    // 所有新掃描資料與未掃到的舊資料合併完成後，再統一套用名稱交換規則。
+                    // 這一步必須在補回 oldPlatformRoms 之後，避免漏掉本次未掃到的舊遊戲。
+                    ApplyGeneralPlatformNameExchangePolicy(scannedPlatformRoms);
+
                     _allScannedRoms.RemoveAll(r =>
                         string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
                     _allScannedRoms.AddRange(scannedPlatformRoms);
@@ -10645,6 +10652,15 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                // 若 Scan / 資料配置中途發生例外，也要將仍留在主清單中的本平台資料恢復成
+                // 正常顯示狀態；此 helper 先還原再依設定交換，重複呼叫不會造成雙重顛倒。
+                if (restoreGeneralPlatformNameExchange)
+                {
+                    ApplyGeneralPlatformNameExchangePolicy(
+                        _allScannedRoms.Where(r =>
+                            string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase)));
+                }
+
                 BtnScan.IsEnabled = true;
                 ScanProgressBar.Visibility = Visibility.Collapsed;
 

@@ -40,6 +40,7 @@ namespace QuickPlayCSharp.UI
                 null)
         {
             TxtGroupName.Text = parentRom?.RomName ?? "未命名群組";
+            TxtGroupAlternativeName.Text = parentRom?.AlternativeName ?? string.Empty;
         }
 
         // 變更群組預設遊戲時，Parent 自己就是「目前 Anchor」的唯一依據。
@@ -143,7 +144,9 @@ namespace QuickPlayCSharp.UI
             _selectedRoms = selectedRoms ?? new List<GameRom>();
             _anchorSelectionMode = anchorSelectionMode;
 
-            TxtGroupName.Text = _selectedRoms.FirstOrDefault()?.RomName ?? "未命名群組";
+            var firstSelectedRom = _selectedRoms.FirstOrDefault();
+            TxtGroupName.Text = firstSelectedRom?.RomName ?? "未命名群組";
+            TxtGroupAlternativeName.Text = firstSelectedRom?.AlternativeName ?? string.Empty;
 
             CboDefaultRom.ItemsSource = _selectedRoms;
 
@@ -152,7 +155,7 @@ namespace QuickPlayCSharp.UI
                 Title = "變更群組預設遊戲";
                 TxtGroupNameLabel.Text = "目前群組:";
                 TxtGroupName.IsReadOnly = true;
-                TxtGroupName.Margin = new Thickness(0, 0, 0, 15);
+                TxtGroupAlternativeName.IsReadOnly = true;
                 BtnConfirm.Content = "確定變更預設遊戲";
 
                 // BuildAnchorFirstList 已經把目前 Anchor 放在第 1 筆。
@@ -190,6 +193,7 @@ namespace QuickPlayCSharp.UI
             {
                 // 1. 🎯 改用你指定的群組名稱與群組標記
                 RomName = TxtGroupName.Text.Trim(),
+                AlternativeName = TxtGroupAlternativeName.Text.Trim(),
                 // ⭐ 名稱互換狀態必須原樣繼承預設遊戲。
                 // IsNameExchanged=true 時，RomName / AlternativeName 本身
                 // 就已經是目前 UI 的互換順序，這裡不能再次手動反轉。
@@ -214,7 +218,6 @@ namespace QuickPlayCSharp.UI
                 Is18Plus = defaultRom.Is18Plus,
                 IsCompleted = defaultRom.IsCompleted,
                 Comment = defaultRom.Comment,
-                AlternativeName = defaultRom.AlternativeName,
                 Parameters = defaultRom.Parameters,
                 IsExecutable = defaultRom.IsExecutable,
                 IsFavorite = defaultRom.IsFavorite
