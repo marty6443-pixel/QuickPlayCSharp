@@ -4451,7 +4451,41 @@ namespace QuickPlayCSharp.UI
                 string report = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion));
                 Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
                 await File.WriteAllTextAsync(reportPath, report, new UTF8Encoding(true));
-                TopmostMessageBox.Show($"遊戲資料完整診斷完成。\n\n報告位置：\n{reportPath}", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                // 從同一份完整報告擷取摘要，確保訊息窗數字與 log 完全一致。
+                string GetReportValue(string label)
+                {
+                    string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                        .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
+                    int separator = line.IndexOf('：');
+                    return separator >= 0 ? line.Substring(separator + 1).Trim() : "未知";
+                }
+
+                int.TryParse(GetReportValue("異常數量："), out int errorCount);
+                int.TryParse(GetReportValue("警告數量："), out int warningCount);
+                bool hasIssues = errorCount > 0 || warningCount > 0;
+
+                var summary = new StringBuilder();
+                summary.AppendLine("GamePowerCenter 遊戲資料完整診斷報告");
+                summary.AppendLine("========================================");
+                summary.AppendLine($"診斷時間：{GetReportValue("診斷時間：")}");
+                summary.AppendLine($"程式版本：{GetReportValue("程式版本：")}");
+                summary.AppendLine($"診斷模式：{GetReportValue("診斷模式：")}");
+                summary.AppendLine($"目前記憶體資料筆數：{GetReportValue("目前記憶體資料筆數：")}");
+                summary.AppendLine($"磁碟 rom_cache.json 資料筆數：{GetReportValue("磁碟 rom_cache.json 資料筆數：")}");
+                summary.AppendLine($"檢查到的 Recovery 檔案數：{GetReportValue("檢查到的 Recovery 檔案數：")}");
+                summary.AppendLine($"異常數量：{errorCount}");
+                summary.AppendLine($"警告數量：{warningCount}");
+                summary.AppendLine();
+                if (hasIssues)
+                    summary.AppendLine("⚠️ 診斷發現異常或警告，請查看 log 檔案了解詳細內容。");
+                else
+                    summary.AppendLine("恭喜！未發現異常或警告，遊戲資料診斷通過。");
+                summary.AppendLine();
+                summary.AppendLine($"詳細報告：{reportPath}");
+
+                TopmostMessageBox.Show(summary.ToString(), "遊戲資料完整診斷", MessageBoxButton.OK,
+                    hasIssues ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
@@ -4569,7 +4603,6 @@ namespace QuickPlayCSharp.UI
 
             LoadingWindow loader = await ReloadApplicationDataAsync();
             await RestoreUiStateAfterDataLoadAsync(loader);
-            await RunLightweightGameDataDiagnosticAsync();
 
             // LoadingWindow 必須等資料載入、UI 還原及延遲的選取鎖解除都完成後才關閉。
             while (_isInitializing || _isRestoringState)
@@ -4590,6 +4623,9 @@ namespace QuickPlayCSharp.UI
             {
                 loader.Close();
             }
+
+            // 等初始化與載入視窗流程完成後再提示，避免警告被啟動流程中的狀態文字覆蓋。
+            await RunLightweightGameDataDiagnosticAsync();
         }
 
         // ================================================================
@@ -31581,7 +31617,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // F5 路徑會等待 Merge 後可能需要的第二次提交；一般開機仍可背景存檔。
                 loader = await ReloadApplicationDataAsync(waitForMergedChangesCommit: true);
                 await RestoreUiStateAfterDataLoadAsync(loader);
-                await RunLightweightGameDataDiagnosticAsync();
 
                 // RestoreUiStateAfterDataLoadAsync 會等待角色鎖解除；這裡再讓 WPF 完成一次 Render。
                 while (_isInitializing || _isRestoringState)
@@ -31615,6 +31650,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 this.IsEnabled = true;
                 await RestoreKeyboardFocusAfterF5Async(keyboardFocusBeforeF5);
                 TxtStatus.Text = "✅ F5 重新載入完成。";
+                // 最後才執行輕量診斷，避免 F5 完成訊息立刻蓋掉診斷警告。
+                await RunLightweightGameDataDiagnosticAsync();
 
                 ReleaseF5RebootGateAfterInputDrain(Dispatcher);
             }
