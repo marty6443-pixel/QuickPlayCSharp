@@ -12413,21 +12413,22 @@ namespace QuickPlayCSharp.UI
                 Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
 
                 // ================================================================
-                // 💾【核心防護】先建立完整、獨立的 snapshot。
+                // 💾【完整寫入不卡 UI】
+                // 先在 UI 執行緒只複製 ROM 參考清單，避免在 UI 執行緒
+                // 對 9 萬筆資料逐筆 Clone，尤其 ImageExists 字典會帶來大量配置。
+                // 接著在背景執行緒建立獨立 snapshot，並在同一個背景工作中序列化。
                 //
-                // 原本背景 Task 會直接 foreach _allScannedRoms。
-                // 如果 UI 同時掃描 / 編輯 / 清除 / 重建群組，
-                // 背景 Serialize 就可能讀到中途狀態。
-                //
-                // 現在：
-                //     UI 資料 → snapshot → 背景 Serialize snapshot
+                // 注意：所有會修改 GameRom 欄位或 _allScannedRoms 集合的操作，
+                // 仍應透過既有寫入流程/鎖協調；這裡不在背景執行緒修改 UI 集合。
                 // ================================================================
-                var romSnapshot = _allScannedRoms
-                    .Select(rom => CloneRomForDiskSnapshot(rom))
-                    .ToList();
+                var romReferences = _allScannedRoms.ToList();
 
                 string cacheJson = await Task.Run(() =>
                 {
+                    var romSnapshot = romReferences
+                        .Select(rom => CloneRomForDiskSnapshot(rom))
+                        .ToList();
+
                     var parentLookup =
                         new Dictionary<string, string>(
                             StringComparer.OrdinalIgnoreCase);
