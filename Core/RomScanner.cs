@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace QuickPlayCSharp.Core
 {
@@ -12,122 +11,178 @@ namespace QuickPlayCSharp.Core
     {
         private int _totalFiles;
         private int _currentFileCount;
+        private int _lastReportedPercentage = -1;
 
-        // 執行進度報告的事件 (保留舊架構相容性)
+        // 執行進度報告的事件（保留舊架構相容性）
         public event Action<int>? ProgressChanged;
 
-        // 執行進度報告的方法 (同時支援舊事件與現代 IProgress 呼叫)
         public void Report(int value)
         {
             ProgressChanged?.Invoke(value);
         }
 
-        // 核心方法：遞迴掃描目錄並回傳 GameRom 清單 (已補上 progress 參數)
-        public async Task<List<GameRom>> ScanDirectoryAsync(string directoryPath, List<string> allowedExtensions, string platformName, IProgress<int>? progress = null)
+        /// <summary>
+        /// 在背景執行緒掃描 ROM。使用 EnumerateFiles 避免 Directory.GetFiles
+        /// 一次將整個目錄樹的所有路徑載入記憶體。
+        /// </summary>
+        public async Task<List<GameRom>> ScanDirectoryAsync(
+            string directoryPath,
+            List<string> allowedExtensions,
+            string platformName,
+            IProgress<int>? progress = null)
         {
-            // 在背景執行緒計算總檔案數，避免卡住 UI
-            _totalFiles = await Task.Run(() => GetTotalFiles(directoryPath, allowedExtensions));
-            _currentFileCount = 0;
-
-            var gameRoms = new List<List<GameRom>>(); // 用於集中結果
-
-            if (_totalFiles == 0)
+            if (string.IsNullOrWhiteSpace(directoryPath) || !Directory.Exists(directoryPath))
             {
-                progress?.Report(100);
-                Report(100);
+                ReportProgress(100, progress);
                 return new List<GameRom>();
             }
 
-            // 發動高效非同步遞迴掃描
-            var result = await Task.Run(() =>
+            // 快照副檔名清單，避免掃描期間外部修改傳入的 List。
+            var extensions = new HashSet<string>(
+                (allowedExtensions ?? new List<string>())
+                    .Where(ext => !string.IsNullOrWhiteSpace(ext))
+                    .Select(NormalizeExtension),
+                StringComparer.OrdinalIgnoreCase);
+
+            _currentFileCount = 0;
+            _lastReportedPercentage = -1;
+
+            // 保留百分比進度顯示；計數與實際掃描都在背景執行緒。
+            _totalFiles = await Task.Run(() => GetTotalFiles(directoryPath, extensions))
+                .ConfigureAwait(false);
+
+            if (_totalFiles <= 0)
             {
-                var roms = new List<GameRom>();
-                ProcessDirectory(directoryPath, allowedExtensions, platformName, roms, progress);
-                return roms;
-            });
+                ReportProgress(100, progress);
+                return new List<GameRom>();
+            }
 
-            // 確保最後進度條完全填滿
-            progress?.Report(100);
-            Report(100);
+            var result = await Task.Run(() =>
+                ProcessDirectory(directoryPath, extensions, platformName, progress))
+                .ConfigureAwait(false);
 
+            ReportProgress(100, progress);
             return result;
         }
 
-        // 將原本的非同步迴圈優化為流暢的同步 IO 讀取 (因為已經包在 Task.Run 裡，不會卡死介面)
-        private int GetTotalFiles(string directoryPath, List<string> allowedExtensions)
+        private static string NormalizeExtension(string extension)
         {
-            if (!Directory.Exists(directoryPath)) return 0;
+            string normalized = extension.Trim();
+            if (normalized.Length > 0 && normalized[0] != '.')
+                normalized = "." + normalized;
+            return normalized;
+        }
 
+        private static int GetTotalFiles(string directoryPath, HashSet<string> allowedExtensions)
+        {
             int count = 0;
-            try
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(directoryPath);
+
+            while (pendingDirectories.Count > 0)
             {
-                foreach (var file in Directory.GetFiles(directoryPath, "*.*", SearchOption.AllDirectories))
+                string currentDirectory = pendingDirectories.Pop();
+
+                try
                 {
-                    if (allowedExtensions.Any(ext => Path.GetExtension(file).Equals(ext, StringComparison.OrdinalIgnoreCase)))
+                    foreach (string file in Directory.EnumerateFiles(
+                        currentDirectory, "*", SearchOption.TopDirectoryOnly))
                     {
-                        count++;
+                        if (allowedExtensions.Contains(Path.GetExtension(file)))
+                            count++;
                     }
                 }
-            }
-            catch (Exception)
-            {
-                // 防止資料夾權限問題導致崩潰
+                catch (Exception)
+                {
+                    // 忽略無權限或無法讀取的目錄，與原本容錯行為一致。
+                }
+
+                try
+                {
+                    foreach (string subDirectory in Directory.EnumerateDirectories(
+                        currentDirectory, "*", SearchOption.TopDirectoryOnly))
+                    {
+                        pendingDirectories.Push(subDirectory);
+                    }
+                }
+                catch (Exception)
+                {
+                    // 單一子目錄不可讀取時，繼續處理其他目錄。
+                }
             }
 
             return count;
         }
 
-        // 核心遞迴：一邊處理、一邊把進度同時彈回給舊事件與現代 Progress 機制
-        private void ProcessDirectory(string directoryPath, List<string> allowedExtensions, string platformName, List<GameRom> gameRoms, IProgress<int>? progress)
+        private List<GameRom> ProcessDirectory(
+            string directoryPath,
+            HashSet<string> allowedExtensions,
+            string platformName,
+            IProgress<int>? progress)
         {
-            if (!Directory.Exists(directoryPath)) return;
+            var gameRoms = new List<GameRom>();
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(directoryPath);
 
-            try
+            while (pendingDirectories.Count > 0)
             {
-                // 掃描當前目錄的檔案
-                foreach (var file in Directory.GetFiles(directoryPath, "*.*", SearchOption.TopDirectoryOnly))
+                string currentDirectory = pendingDirectories.Pop();
+
+                try
                 {
-                    if (allowedExtensions.Any(ext => Path.GetExtension(file).Equals(ext, StringComparison.OrdinalIgnoreCase)))
+                    foreach (string file in Directory.EnumerateFiles(
+                        currentDirectory, "*", SearchOption.TopDirectoryOnly))
                     {
+                        if (!allowedExtensions.Contains(Path.GetExtension(file)))
+                            continue;
+
                         _currentFileCount++;
+                        int percentage = (int)Math.Min(99L, (long)_currentFileCount * 100 / Math.Max(1, _totalFiles));
+                        if (percentage != _lastReportedPercentage)
+                        {
+                            _lastReportedPercentage = percentage;
+                            ReportProgress(percentage, progress);
+                        }
 
-                        // 計算百分比
-                        int percentage = _currentFileCount * 100 / _totalFiles;
+                        string fileName = Path.GetFileNameWithoutExtension(file);
+                        string extension = Path.GetExtension(file).ToLowerInvariant();
 
-                        // 1. 回報給現代的 IProgress 機制
-                        progress?.Report(percentage);
-                        // 2. 回報給原本舊的傳統事件
-                        Report(percentage);
-
-                        var fileName = Path.GetFileNameWithoutExtension(file);
-                        string ext = Path.GetExtension(file).ToLower(); // 👈 補上這一行！
-
-                        // ⭕ 1. 先把物件建立出來
-                        var newRom = new GameRom(
+                        var rom = new GameRom(
                             romName: fileName,
                             romPath: file,
-                            extension: ext,
-                            platform: platformName
-                        );
+                            extension: extension,
+                            platform: platformName);
 
-                        // ⭕ 2. 將同樣「沒有副檔名」的初始名稱，永久鎖定在 RomFileName 變數中！
-                        newRom.RomFileName = fileName;
-
-                        // 3. 塞入回傳清單
-                        gameRoms.Add(newRom);
+                        rom.RomFileName = fileName;
+                        gameRoms.Add(rom);
                     }
                 }
-
-                // 遞迴掃描子目錄
-                foreach (var subDirectory in Directory.GetDirectories(directoryPath))
+                catch (Exception)
                 {
-                    ProcessDirectory(subDirectory, allowedExtensions, platformName, gameRoms, progress);
+                    // 忽略目前目錄的讀取錯誤，繼續掃描其他目錄。
+                }
+
+                try
+                {
+                    foreach (string subDirectory in Directory.EnumerateDirectories(
+                        currentDirectory, "*", SearchOption.TopDirectoryOnly))
+                    {
+                        pendingDirectories.Push(subDirectory);
+                    }
+                }
+                catch (Exception)
+                {
+                    // 忽略無法列舉子目錄的錯誤。
                 }
             }
-            catch (Exception)
-            {
-                // 忽略權限受限的系統資料夾
-            }
+
+            return gameRoms;
+        }
+
+        private void ReportProgress(int value, IProgress<int>? progress)
+        {
+            progress?.Report(value);
+            Report(value);
         }
     }
 }

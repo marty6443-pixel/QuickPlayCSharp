@@ -10579,15 +10579,30 @@ namespace QuickPlayCSharp.UI
                         string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
                     _allScannedRoms.AddRange(scannedPlatformRoms);
 
+                    // 群組整理會更新 GameRom 屬性，因此仍在 UI 執行緒執行，避免跨執行緒通知 WPF 綁定。
+                    // 先整理群組與排序鍵，再將純資料索引建立及清單排序移至背景，降低大量 ROM 時的 UI 阻塞。
                     SanitizeAndFixGroups();
-                    // SanitizeAndFixGroups 已呼叫 RebuildAllSortWeights，無須再重建一次。
-                    BuildGroupIndex();
 
-                    _allScannedRoms.Sort((x, y) =>
-                        string.Compare(
+                    var groupIndexSnapshot = _allScannedRoms.ToList();
+                    var rebuiltGroupMap = await Task.Run(() =>
+                        groupIndexSnapshot
+                            .Where(r => r.IsGroupChild && !string.IsNullOrEmpty(r.GroupId))
+                            .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key!, g => g.ToList(), StringComparer.OrdinalIgnoreCase));
+                    _groupMap = rebuiltGroupMap;
+
+                    // 排序複本而非在背景執行緒直接改動 UI 目前可能參照的 List。
+                    // 排序完成後於 UI 執行緒一次替換，避免背景排序期間 WPF 同時讀取清單。
+                    var sortedRoms = await Task.Run(() =>
+                    {
+                        var sorted = groupIndexSnapshot.ToList();
+                        sorted.Sort((x, y) => string.Compare(
                             x.SortWeight ?? string.Empty,
                             y.SortWeight ?? string.Empty,
                             StringComparison.CurrentCulture));
+                        return sorted;
+                    });
+                    _allScannedRoms = sortedRoms;
 
                     await SaveRomCacheToDiskAsync(fullSave: true);
                     ApplyDefaultSort();
