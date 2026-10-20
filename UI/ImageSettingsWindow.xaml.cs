@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using static QuickPlayCSharp.UI.MainWindow;
@@ -17,6 +18,7 @@ namespace QuickPlayCSharp
         private Dictionary<string, PlatformImageConfig> _imageConfigs = new Dictionary<string, PlatformImageConfig>(StringComparer.OrdinalIgnoreCase);
         private string _configFilePath;
         private PlatformImageConfig? _currentConfig;
+        private readonly Dictionary<string, string> _manualPdfPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string? _currentSelectedType = null;
         private bool _isInitializing = true;
 
@@ -41,6 +43,21 @@ namespace QuickPlayCSharp
                 if (File.Exists(_configFilePath))
                 {
                     string json = File.ReadAllText(_configFilePath);
+                    // ManualPdfPath 是新增欄位；先獨立讀取，以相容既有 PlatformImageConfig 模型。
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(json);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var item in doc.RootElement.EnumerateArray())
+                            {
+                                if (item.TryGetProperty("PlatformName", out var nameEl) && nameEl.ValueKind == JsonValueKind.String &&
+                                    item.TryGetProperty("ManualPdfPath", out var pathEl) && pathEl.ValueKind == JsonValueKind.String)
+                                    _manualPdfPaths[nameEl.GetString() ?? string.Empty] = pathEl.GetString() ?? string.Empty;
+                            }
+                        }
+                    }
+                    catch { }
                     var list = JsonSerializer.Deserialize<List<PlatformImageConfig>>(json);
                     if (list != null)
                     {
@@ -290,6 +307,7 @@ namespace QuickPlayCSharp
             // 載入全平台根目錄與說明
             TxtPlatformRootPath.Text = _currentConfig.PlatformImageRootPath ?? string.Empty;
             TxtPlatformDescription.Text = _currentConfig.PlatformDescription ?? string.Empty;
+            TxtManualPdfPath.Text = _manualPdfPaths.TryGetValue(platformName, out var manualPdf) ? manualPdf : string.Empty;
 
             if (LstImageTypes.Items.Count > 0)
             {
@@ -488,6 +506,16 @@ namespace QuickPlayCSharp
                 TxtPlatformRootPath.Text = selectedPath;
         }
 
+        private void BtnBrowseManualPdf_Click(object sender, RoutedEventArgs e)
+        {
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtManualPdfPath.Text,
+                "選擇遊戲說明書 PDF 資料夾");
+
+            if (selectedPath != null)
+                TxtManualPdfPath.Text = selectedPath;
+        }
+
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             SaveCurrentTypeValues(); // 儲存當前正停留在的型態數值
@@ -503,6 +531,7 @@ namespace QuickPlayCSharp
 
                 _currentConfig.PlatformImageRootPath = TxtPlatformRootPath.Text.Trim();
                 _currentConfig.PlatformDescription = TxtPlatformDescription.Text.Trim();
+                _manualPdfPaths[actualName ?? _currentConfig.PlatformName] = TxtManualPdfPath.Text.Trim();
             }
 
             try
@@ -510,7 +539,14 @@ namespace QuickPlayCSharp
                 var listToSave = _imageConfigs.Values.ToList();
                 var options = new JsonSerializerOptions { WriteIndented = true };
                 string json = JsonSerializer.Serialize(listToSave, options);
-                File.WriteAllText(_configFilePath, json);
+                // 把 ManualPdfPath 寫入同一份平台設定 JSON，不要求舊模型必須新增屬性。
+                var jsonArray = JsonNode.Parse(json) as JsonArray ?? new JsonArray();
+                foreach (var node in jsonArray)
+                {
+                    if (node is JsonObject obj && obj["PlatformName"]?.GetValue<string>() is string platformName)
+                        obj["ManualPdfPath"] = _manualPdfPaths.TryGetValue(platformName, out var manualPath) ? manualPath : string.Empty;
+                }
+                File.WriteAllText(_configFilePath, jsonArray.ToJsonString(options));
 
                 TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;

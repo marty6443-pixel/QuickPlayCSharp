@@ -1,12 +1,13 @@
 ﻿<Window x:Class="QuickPlayCSharp.ImageSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="設定圖檔位置" Height="650" Width="750"
+        Title="設定圖檔與說明書位置" Height="700" Width="750"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid Margin="15">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -50,7 +51,7 @@
             </GroupBox>
 
             <!-- 右側：當前選中圖檔類型的讀取來源 (一對一設定) -->
-            <GroupBox Grid.Column="2" Header=" 當前圖檔類型的讀取來源設定 " Padding="15">
+            <GroupBox Grid.Column="2" Header=" 當前圖檔類型的讀取來源設定 " Padding="15" Margin="0,0,0,139">
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="LblCurrentTypeHint" Text="目前設定類型：-" FontWeight="Bold" Foreground="#FF007ACC" Margin="0,0,0,15"/>
 
@@ -90,13 +91,27 @@
                 <Button x:Name="BtnBrowseRootFolder" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseRootFile_Click"/>
             </Grid>
         </GroupBox>
-        
-        <!-- 4. 下方：平台說明 (支援換行與 ScrollBar) -->
-        <GroupBox Grid.Row="3" Header=" 平台說明 " Padding="10" Margin="0,0,0,15">
+
+        <!-- 4. 說明書 PDF 路徑 -->
+        <GroupBox Grid.Row="1" Header=" 當前說明書的讀取來源設定 " Padding="10" Margin="277,210,0,15">
+            <Grid Height="104">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="228*"/>
+                    <ColumnDefinition Width="75*"/>
+                    <ColumnDefinition Width="185*"/>
+                    <ColumnDefinition Width="75"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TxtManualPdfPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,20,8,20" ToolTip="選擇此平台的 PDF 說明書" Grid.ColumnSpan="3"/>
+                <Button x:Name="BtnBrowseManualPdf" Grid.Column="3" Content="瀏覽..." Click="BtnBrowseManualPdf_Click" Margin="0,39,0,39"/>
+            </Grid>
+        </GroupBox>
+
+        <!-- 5. 下方：平台說明 (支援換行與 ScrollBar) -->
+        <GroupBox Grid.Row="4" Header=" 平台說明 " Padding="10" Margin="0,0,0,10">
             <TextBox x:Name="TxtPlatformDescription" Height="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
         </GroupBox>
 
         <!-- 5. 底部：儲存按鈕 -->
-        <Button x:Name="BtnSave" Grid.Row="4" Content="儲存此平台圖檔位置設定" Height="40" Background="#FF007ACC" IsDefault="True" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click"/>
+        <Button x:Name="BtnSave" Grid.Row="5" Content="儲存此平台圖檔與說明書位置設定" Height="40" Background="#FF007ACC" IsDefault="True" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click"/>
     </Grid>
 </Window>

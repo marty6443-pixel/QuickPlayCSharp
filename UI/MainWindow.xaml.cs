@@ -1,5 +1,6 @@
 ﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
+using Microsoft.Web.WebView2.Wpf;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
 using QuickPlayCSharp.Models;
@@ -29316,6 +29317,469 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             GameImageTabControl.Items.Add(tabItem);
                         }
                         // =========================================================
+                        // Manual：依遊戲檔名到平台設定的說明書資料夾尋找同名 PDF。
+                        string manualFolderPath = LoadManualPdfPath(currentPlatformName);
+                        string manualPdfPath = string.Empty;
+                        if (!string.IsNullOrWhiteSpace(manualFolderPath) && Directory.Exists(manualFolderPath))
+                        {
+                            string manualBaseName = Path.GetFileNameWithoutExtension(romFileNameWithoutExt ?? string.Empty);
+                            if (!string.IsNullOrWhiteSpace(manualBaseName))
+                            {
+                                string candidate = Path.Combine(manualFolderPath, manualBaseName + ".pdf");
+                                if (File.Exists(candidate)) manualPdfPath = candidate;
+                                else
+                                {
+                                    // 檔名比對不區分大小寫，避免資料夾內 PDF 大小寫不同而漏找。
+                                    manualPdfPath = Directory.EnumerateFiles(manualFolderPath, "*.pdf", SearchOption.TopDirectoryOnly)
+                                        .FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), manualBaseName, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                                }
+                            }
+                        }
+
+                        var manualTab = new TabItem { Header = "Manual" };
+                        if (!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath))
+                        {
+                            // PDFiumRaster 只負責以 PDFium 將指定頁面渲染成高解析度影像；
+                            // 頁面排列、實際顯示尺寸、置中及縮放完全由 GPC/WPF 控制。
+                            string manualMode = LoadManualReaderMode();
+                            var manualTabLayout = new DockPanel();
+                            var manualContentHost = new Grid { ClipToBounds = true, MinWidth = 1, MinHeight = 1 };
+                            int manualCurrentPage = 1;
+                            int manualPageCount = 1;
+                            const double manualRenderDpi = 150.0;
+                            const double manualPageGap = 8.0;
+                            double manualZoom = 1.0;
+                            bool manualZoomWasAutoFit = true;
+                            WebView2? activeFlipViewer = null;
+                            PdfiumRaster.PdfRenderSession? manualPdfSession = null;
+                            var manualPageImageCache = new Dictionary<int, System.Windows.Media.Imaging.BitmapSource>();
+                            var manualRenderedFileCache = new Dictionary<int, string>();
+                            string manualCacheFolder = Path.Combine(
+                                Path.GetTempPath(), "GamePowerCenter", "PdfPageCache",
+                                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                                    Path.GetFullPath(manualPdfPath) + "|" + new FileInfo(manualPdfPath).Length + "|" + File.GetLastWriteTimeUtc(manualPdfPath).Ticks))).Substring(0, 24));
+                            Directory.CreateDirectory(manualCacheFolder);
+
+                            try
+                            {
+                                manualPdfSession = PdfiumRaster.PdfRenderSession.Open(Path.GetFullPath(manualPdfPath));
+                                manualPageCount = Math.Max(1, manualPdfSession.PageCount);
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine("PDFiumRaster 開啟說明書失敗：" + ex);
+                            }
+
+                            var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
+                            var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式", Tag = "double" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "翻書模式", Tag = "flip" });
+                            modeCombo.SelectedValuePath = "Tag";
+                            modeCombo.SelectedValue = manualMode;
+                            if (modeCombo.SelectedIndex < 0) modeCombo.SelectedIndex = 0;
+
+                            var pageLabel = new TextBlock { Text = "第 1 / ? 頁", VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
+                            var previousPageButton = new Button { Content = "◀ 上一頁", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2), IsEnabled = false };
+                            var nextPageButton = new Button { Content = "下一頁 ▶", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2) };
+                            var zoomOutButton = new Button { Content = "－", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = "縮小" };
+                            var zoomInput = new TextBox { Text = "100", Width = 42, Margin = new Thickness(2, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = "輸入縮放百分比（5–300），按 Enter 套用" };
+                            var zoomInButton = new Button { Content = "＋", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = "放大" };
+                            var resetZoomButton = new Button
+                            {
+                                Content = "回到最適比例",
+                                Padding = new Thickness(8, 4, 8, 4),
+                                Margin = new Thickness(6, 2, 3, 2),
+                                ToolTip = "恢復自動適寬的最適比例",
+                                IsEnabled = false
+                            };
+
+                            string GetManualPagePngPath(int zeroBasedPage)
+                            {
+                                if (!manualRenderedFileCache.TryGetValue(zeroBasedPage, out string? cachedPath))
+                                {
+                                    cachedPath = Path.Combine(manualCacheFolder, $"page-{zeroBasedPage + 1:D4}-150dpi.png");
+                                    manualRenderedFileCache[zeroBasedPage] = cachedPath;
+                                }
+                                return cachedPath;
+                            }
+
+                            System.Windows.Media.Imaging.BitmapSource GetManualPageBitmap(int oneBasedPage)
+                            {
+                                int pageIndex = Math.Clamp(oneBasedPage - 1, 0, Math.Max(0, manualPageCount - 1));
+                                if (manualPageImageCache.TryGetValue(pageIndex, out var cachedBitmap)) return cachedBitmap;
+                                if (manualPdfSession == null) throw new InvalidOperationException("PDFium 無法開啟這份說明書。");
+                                string pngPath = GetManualPagePngPath(pageIndex);
+                                if (!File.Exists(pngPath))
+                                {
+                                    var options = new PdfiumRaster.PdfImageConversionOptions
+                                    {
+                                        Format = PdfiumRaster.PdfImageOutputFormat.Png,
+                                        Render = new PdfiumRaster.PdfPageRenderOptions
+                                        {
+                                            Dpi = manualRenderDpi,
+                                            BackgroundColor = 0xFFFFFFFF,
+                                            AntiAliasing = PdfiumRaster.PdfAntiAliasing.All
+                                        },
+                                        Encoding = PdfiumRaster.PdfImageEncodingOptions.Fast
+                                    };
+                                    manualPdfSession.SavePage(pageIndex, pngPath, options);
+                                }
+                                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                bitmap.UriSource = new Uri(pngPath, UriKind.Absolute);
+                                bitmap.EndInit();
+                                bitmap.Freeze();
+                                manualPageImageCache[pageIndex] = bitmap;
+                                return bitmap;
+                            }
+
+                            double GetManualViewerWidth()
+                            {
+                                double availableWidth = manualContentHost.ActualWidth;
+                                if (availableWidth <= 1) return 0;
+                                return Math.Max(1, Math.Min(420.0, availableWidth));
+                            }
+
+                            void UpdateManualPageLabel()
+                            {
+                                int pageStep = manualMode == "double" ? 2 : 1;
+                                int lastShown = manualMode == "double" ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
+                                pageLabel.Text = manualMode == "double" && lastShown > manualCurrentPage
+                                    ? $"第 {manualCurrentPage}–{lastShown} / {manualPageCount} 頁"
+                                    : $"第 {manualCurrentPage} / {manualPageCount} 頁";
+                                previousPageButton.IsEnabled = manualCurrentPage > 1;
+                                nextPageButton.IsEnabled = manualCurrentPage + pageStep <= manualPageCount;
+                                if (manualMode == "double" && manualCurrentPage % 2 == 0 && manualCurrentPage > 1)
+                                    previousPageButton.IsEnabled = true;
+                                if (!zoomInput.IsKeyboardFocused) zoomInput.Text = $"{manualZoom * 100:0}";
+                                resetZoomButton.IsEnabled = !manualZoomWasAutoFit;
+                            }
+
+                            double GetManualPageBaseWidthDip(int page)
+                            {
+                                var bitmap = GetManualPageBitmap(page);
+                                return bitmap.PixelWidth * 96.0 / manualRenderDpi;
+                            }
+
+                            void FitManualViewerToWidth()
+                            {
+                                if (!manualZoomWasAutoFit || manualMode == "flip" || manualPdfSession == null) return;
+                                double targetWidth = GetManualViewerWidth();
+                                if (targetWidth <= 1) return;
+                                try
+                                {
+                                    double pageWidth = GetManualPageBaseWidthDip(manualCurrentPage);
+                                    double totalWidth = manualMode == "double"
+                                        ? pageWidth + (manualCurrentPage < manualPageCount ? GetManualPageBaseWidthDip(manualCurrentPage + 1) : 0) + (manualCurrentPage < manualPageCount ? manualPageGap : 0)
+                                        : pageWidth;
+                                    manualZoom = Math.Clamp((targetWidth - 12) / Math.Max(1, totalWidth), 0.05, 3.0);
+                                }
+                                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("PDFium 自動適寬失敗：" + ex.Message); }
+                                UpdateManualPageLabel();
+                                UpdateManualPageVisuals();
+                            }
+
+                            void UpdateManualPageVisuals()
+                            {
+                                if (manualMode == "flip" || manualContentHost.ActualWidth <= 0) return;
+                                manualContentHost.Children.Clear();
+                                try
+                                {
+                                    var spread = new StackPanel
+                                    {
+                                        Orientation = Orientation.Horizontal,
+                                        HorizontalAlignment = HorizontalAlignment.Center,
+                                        VerticalAlignment = VerticalAlignment.Center,
+                                        Margin = new Thickness(4),
+                                    };
+                                    int lastPage = manualMode == "double" ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
+                                    for (int page = manualCurrentPage; page <= lastPage; page++)
+                                    {
+                                        var bitmap = GetManualPageBitmap(page);
+                                        double imageWidth = bitmap.PixelWidth * 96.0 / manualRenderDpi * manualZoom;
+                                        double imageHeight = bitmap.PixelHeight * 96.0 / manualRenderDpi * manualZoom;
+                                        var image = new System.Windows.Controls.Image
+                                        {
+                                            Source = bitmap,
+                                            Width = imageWidth,
+                                            Height = imageHeight,
+                                            Stretch = Stretch.Fill,
+                                            SnapsToDevicePixels = true,
+                                            Margin = new Thickness(page == manualCurrentPage ? 0 : manualPageGap, 0, 0, 0),
+                                            HorizontalAlignment = HorizontalAlignment.Center,
+                                            VerticalAlignment = VerticalAlignment.Top
+                                        };
+                                        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                                        spread.Children.Add(image);
+                                    }
+                                    // 讓內容容器至少與可視區同高：頁面較矮時可垂直置中；
+                                    // 頁面超出可視高度時，容器會隨內容增高並保留垂直捲動。
+                                    var centeredCanvas = new Grid
+                                    {
+                                        MinHeight = Math.Max(1, manualContentHost.ActualHeight),
+                                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                                        VerticalAlignment = VerticalAlignment.Top
+                                    };
+                                    centeredCanvas.Children.Add(spread);
+
+                                    var scrollViewer = new ScrollViewer
+                                    {
+                                        Content = centeredCanvas,
+                                        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                        HorizontalContentAlignment = HorizontalAlignment.Center,
+                                        VerticalContentAlignment = VerticalAlignment.Top,
+                                        CanContentScroll = false,
+                                        Background = System.Windows.Media.Brushes.Transparent
+                                    };
+                                    manualContentHost.Children.Add(scrollViewer);
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine("PDFium 頁面渲染失敗：" + ex);
+                                    manualContentHost.Children.Add(new TextBlock
+                                    {
+                                        Text = "PDF 說明書渲染失敗：" + ex.GetBaseException().Message,
+                                        TextWrapping = TextWrapping.Wrap,
+                                        Margin = new Thickness(12),
+                                        HorizontalAlignment = HorizontalAlignment.Center,
+                                        VerticalAlignment = VerticalAlignment.Center
+                                    });
+                                }
+                            }
+
+                            Uri BuildManualPdfUri(int page, double zoom, bool fitWidth = false)
+                            {
+                                var uriBuilder = new UriBuilder(new Uri(Path.GetFullPath(manualPdfPath), UriKind.Absolute));
+                                // Chromium/WebView2 PDF viewer supports the page-width zoom preset.
+                                // Use it for the initial view and while the user has not chosen a manual zoom.
+                                string zoomValue = fitWidth ? "page-width" : ((int)Math.Round(zoom * 100)).ToString(CultureInfo.InvariantCulture);
+                                uriBuilder.Fragment = $"page={Math.Max(1, page)}&zoom={zoomValue}";
+                                return uriBuilder.Uri;
+                            }
+
+                            void NavigateFlipViewer(bool force = false)
+                            {
+                                if (activeFlipViewer == null) return;
+                                Uri target = BuildManualPdfUri(manualCurrentPage, manualZoom, manualZoomWasAutoFit);
+                                if (force || activeFlipViewer.Source == null || activeFlipViewer.Source != target)
+                                    activeFlipViewer.Source = target;
+                            }
+
+                            void ShowManualLoadError()
+                            {
+                                manualContentHost.Children.Clear();
+                                activeFlipViewer = null;
+                                manualContentHost.Children.Add(CreateNoManualAvailableView());
+                            }
+
+                            void UpdateFlipViewerWidth()
+                            {
+                                if (activeFlipViewer == null) return;
+                                double availableWidth = manualContentHost.ActualWidth;
+                                if (availableWidth <= 1) return;
+                                // WebView2 的 PDF 檢視器視窗寬度限制在 420 DIP 以內，並在右側區域置中。
+                                double targetWidth = Math.Min(420.0, availableWidth);
+                                if (Math.Abs(activeFlipViewer.Width - targetWidth) > 0.5)
+                                    activeFlipViewer.Width = targetWidth;
+                                // WebView2's built-in PDF viewer otherwise keeps its default zoom
+                                // when the host is resized. Re-apply its native fit-to-width preset.
+                                if (manualZoomWasAutoFit && activeFlipViewer.Source != null)
+                                    NavigateFlipViewer();
+                            }
+
+                            void ApplyManualMode()
+                            {
+                                manualContentHost.Children.Clear();
+                                activeFlipViewer = null;
+                                manualMode = (modeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "single";
+                                SaveManualReaderMode(manualMode);
+                                manualCurrentPage = 1;
+                                manualZoom = 1.0;
+                                manualZoomWasAutoFit = true;
+                                if (manualMode == "flip")
+                                {
+                                    var browser = new WebView2
+                                    {
+                                        Width = Math.Max(1, Math.Min(420.0, manualContentHost.ActualWidth > 1 ? manualContentHost.ActualWidth : 420.0)),
+                                        MaxWidth = 420.0,
+                                        HorizontalAlignment = HorizontalAlignment.Center,
+                                        VerticalAlignment = VerticalAlignment.Stretch
+                                    };
+                                    activeFlipViewer = browser;
+                                    manualContentHost.Children.Add(browser);
+                                    UpdateFlipViewerWidth();
+                                    browser.Loaded += async (sender, args) =>
+                                    {
+                                        try
+                                        {
+                                            if (!File.Exists(manualPdfPath)) { ShowManualLoadError(); return; }
+                                            await browser.EnsureCoreWebView2Async();
+                                            NavigateFlipViewer(force: true);
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            System.Diagnostics.Debug.WriteLine("Manual PDF 載入失敗：" + ex.Message);
+                                            ShowManualLoadError();
+                                        }
+                                    };
+                                }
+                                else
+                                {
+                                    FitManualViewerToWidth();
+                                    UpdateManualPageVisuals();
+                                }
+                                UpdateManualPageLabel();
+                            }
+
+                            manualContentHost.SizeChanged += (sender, args) =>
+                            {
+                                if (manualMode == "flip")
+                                {
+                                    UpdateFlipViewerWidth();
+                                }
+                                else
+                                {
+                                    if (manualZoomWasAutoFit) FitManualViewerToWidth();
+                                    else UpdateManualPageVisuals();
+                                }
+                            };
+
+                            previousPageButton.Click += (sender, args) =>
+                            {
+                                int pageStep = manualMode == "double" ? 2 : 1;
+                                if (manualCurrentPage <= 1) return;
+                                manualCurrentPage = Math.Max(1, manualCurrentPage - pageStep);
+                                UpdateManualPageLabel();
+                                if (manualMode == "flip")
+                                {
+                                    NavigateFlipViewer(force: true);
+                                }
+                                else
+                                {
+                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                }
+                            };
+                            nextPageButton.Click += (sender, args) =>
+                            {
+                                int pageStep = manualMode == "double" ? 2 : 1;
+                                if (manualCurrentPage + pageStep > manualPageCount) return;
+                                manualCurrentPage += pageStep;
+                                UpdateManualPageLabel();
+                                if (manualMode == "flip")
+                                {
+                                    NavigateFlipViewer(force: true);
+                                }
+                                else
+                                {
+                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                }
+                            };
+
+                            void ApplyManualZoom(double zoom)
+                            {
+                                manualZoomWasAutoFit = false;
+                                manualZoom = Math.Clamp(zoom, 0.05, 3.0);
+                                if (manualMode == "flip")
+                                {
+                                    NavigateFlipViewer(force: true);
+                                }
+                                else UpdateManualPageVisuals();
+                                UpdateManualPageLabel();
+                            }
+
+                            void RestoreOptimalManualZoom()
+                            {
+                                // 回到每種閱讀模式原本的自動適寬比例。
+                                manualZoomWasAutoFit = true;
+                                resetZoomButton.IsEnabled = false;
+                                if (manualMode == "flip")
+                                {
+                                    // WebView2 PDF viewer 使用原生 page-width 預設值。
+                                    manualZoom = 1.0;
+                                    NavigateFlipViewer(force: true);
+                                    UpdateManualPageLabel();
+                                }
+                                else
+                                {
+                                    FitManualViewerToWidth();
+                                    UpdateManualPageLabel();
+                                }
+                            }
+
+                            void CommitManualZoomInput()
+                            {
+                                string input = (zoomInput.Text ?? string.Empty).Trim().TrimEnd('%');
+                                if (double.TryParse(input, NumberStyles.Float, CultureInfo.CurrentCulture, out double percent) ||
+                                    double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out percent))
+                                    ApplyManualZoom(percent / 100.0);
+                                else zoomInput.Text = $"{manualZoom * 100:0}";
+                            }
+
+                            zoomInput.KeyDown += (sender, args) =>
+                            {
+                                if (args.Key == Key.Enter) { CommitManualZoomInput(); Keyboard.ClearFocus(); args.Handled = true; }
+                            };
+                            zoomInput.LostKeyboardFocus += (sender, args) => CommitManualZoomInput();
+                            zoomInButton.Click += (sender, args) => ApplyManualZoom(manualZoom + 0.1);
+                            zoomOutButton.Click += (sender, args) => ApplyManualZoom(manualZoom - 0.1);
+                            resetZoomButton.Click += (sender, args) => RestoreOptimalManualZoom();
+
+                            // Keep the mode selector at the top, but place page/zoom controls
+                            // at the bottom of the manual tab and center each row horizontally.
+                            var modeToolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 4, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+                            modeToolbar.Children.Add(modeLabel);
+                            modeToolbar.Children.Add(modeCombo);
+
+                            var pageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
+                            pageControls.Children.Add(previousPageButton);
+                            pageControls.Children.Add(pageLabel);
+                            pageControls.Children.Add(nextPageButton);
+
+                            var zoomControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) };
+                            zoomControls.Children.Add(new TextBlock { Text = "縮放：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) });
+                            zoomControls.Children.Add(zoomOutButton);
+                            zoomControls.Children.Add(zoomInput);
+                            zoomControls.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+                            zoomControls.Children.Add(zoomInButton);
+                            zoomControls.Children.Add(resetZoomButton);
+
+                            var bottomControls = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 2, 4, 4) };
+                            bottomControls.Children.Add(pageControls);
+                            bottomControls.Children.Add(zoomControls);
+                            void UpdateManualToolbarVisibility()
+                            {
+                                bool isFlipMode = string.Equals(manualMode, "flip", StringComparison.OrdinalIgnoreCase);
+                                pageControls.Visibility = isFlipMode ? Visibility.Collapsed : Visibility.Visible;
+                                zoomControls.Visibility = isFlipMode ? Visibility.Collapsed : Visibility.Visible;
+                            }
+                            UpdateManualToolbarVisibility();
+                            modeCombo.SelectionChanged += (sender, args) =>
+                            {
+                                if (modeCombo.SelectedItem is ComboBoxItem selectedMode && selectedMode.Tag is string selectedModeName)
+                                {
+                                    manualMode = selectedModeName;
+                                    UpdateManualToolbarVisibility();
+                                    ApplyManualMode();
+                                }
+                            };
+                            DockPanel.SetDock(modeToolbar, Dock.Top);
+                            DockPanel.SetDock(bottomControls, Dock.Bottom);
+                            manualTabLayout.Children.Add(modeToolbar);
+                            manualTabLayout.Children.Add(bottomControls);
+                            manualTabLayout.Children.Add(manualContentHost);
+                            manualTab.Content = manualTabLayout;
+                            ApplyManualMode();
+                        }
+                        else
+                        {
+                            manualTab.Content = CreateNoManualAvailableView();
+                        }
+                        GameImageTabControl.Items.Add(manualTab);
+
+                        // =========================================================
                         // ⭐⭐⭐ Traditional 模式：重新建立 Tab 後恢復原本選擇
                         // =========================================================
 
@@ -30044,18 +30508,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // ⭐ 開始取得目前遊戲的 History
                     // ============================================================
 
+                    // MameName 在資料模型中允許為 null；先正規化為非 null 字串，
+                    // 避免後續 DAT / history 查詢將可能為 null 的 key 傳入 string 參數。
                     string lookupKey =
                         !string.IsNullOrEmpty(
-                            selectedGame!.MameName)
-                                ? selectedGame.MameName
-                                : romFileNameWithoutExt;
+                            selectedGame?.MameName)
+                                ? selectedGame.MameName!
+                                : (romFileNameWithoutExt ?? string.Empty);
 
                     string? parentKey =
-                        selectedGame.GroupId;
+                        selectedGame?.GroupId;
 
                     bool isSoftlistPlatform =
                         !string.IsNullOrEmpty(
-                            selectedGame.SoftlistPlatform);
+                            selectedGame?.SoftlistPlatform);
 
 
                     // ============================================================
@@ -30218,7 +30684,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     else if (isSoftlistPlatform)
                     {
                         string softlistPlatform =
-                            selectedGame.SoftlistPlatform;
+                            selectedGame?.SoftlistPlatform ?? string.Empty;
 
                         string softlistContent;
 
@@ -31171,6 +31637,77 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 強制刷新 ListBox 介面
             RomCardListBox?.Items.Refresh();
         }
+        private string LoadManualReaderMode()
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UserSettings.json");
+                if (!File.Exists(path)) return "single";
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("ManualReaderMode", out var value) && value.ValueKind == JsonValueKind.String)
+                {
+                    string mode = value.GetString() ?? "single";
+                    return mode is "single" or "double" or "flip" ? mode : "single";
+                }
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("讀取 Manual 閱讀模式設定失敗：" + ex.Message); }
+            return "single";
+        }
+
+        private void SaveManualReaderMode(string mode)
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UserSettings.json");
+                Dictionary<string, object?> settings = new Dictionary<string, object?>();
+                if (File.Exists(path))
+                {
+                    try { settings = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(path)) ?? new Dictionary<string, object?>(); }
+                    catch { }
+                }
+                settings["ManualReaderMode"] = mode;
+                File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("儲存 Manual 閱讀模式設定失敗：" + ex.Message); }
+        }
+
+        private string LoadManualPdfPath(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return string.Empty;
+            string configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            try
+            {
+                if (!File.Exists(configFilePath)) return string.Empty;
+                using var doc = JsonDocument.Parse(File.ReadAllText(configFilePath));
+                if (doc.RootElement.ValueKind != JsonValueKind.Array) return string.Empty;
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    if (item.TryGetProperty("PlatformName", out var name) &&
+                        string.Equals(name.GetString(), platformName, StringComparison.OrdinalIgnoreCase) &&
+                        item.TryGetProperty("ManualPdfPath", out var path) && path.ValueKind == JsonValueKind.String)
+                        return path.GetString() ?? string.Empty; // 此欄位現在存放資料夾路徑
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("讀取說明書資料夾失敗：" + ex.Message);
+            }
+            return string.Empty;
+        }
+
+        private UIElement CreateNoManualAvailableView()
+        {
+            var image = new System.Windows.Controls.Image
+            {
+                Stretch = System.Windows.Media.Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Source = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri("pack://application:,,,/UI/images/No_Manual_Available.png", UriKind.Absolute))
+            };
+            return new Grid { Children = { image } };
+        }
+
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
             if (string.IsNullOrEmpty(platformName)) return null;
