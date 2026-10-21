@@ -17,7 +17,8 @@ namespace QuickPlayCSharp.UI
 
         public GameStatics(
             IEnumerable<GameRom> allRoms,
-            IEnumerable<string>? classicSeriesNames = null)
+            IEnumerable<string>? classicSeriesNames = null,
+            Func<GameRom, bool>? hasManualPdf = null)
         {
             InitializeComponent();
 
@@ -289,6 +290,15 @@ namespace QuickPlayCSharp.UI
             InitializePlatformImageStatisticsFilter();
             RefreshPlatformImageStatistics();
 
+            // 說明書數固定放在統計清單最下方，狀態取自 rom_cache.json 的 ImageExists["Manual"]。
+            int manualsAvailable = actualGames.Count(rom =>
+                rom.ImageExists != null &&
+                rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
+            statistics.Add(CreateStatisticWithPercentage(
+                "說明書數：Manual",
+                manualsAvailable,
+                allGameFiles > 0 ? $"{manualsAvailable * 100.0 / allGameFiles:0.##}%" : "0%"));
+
             StatisticsDataGrid.ItemsSource =
                 statistics;
         }
@@ -384,7 +394,8 @@ namespace QuickPlayCSharp.UI
 
                 foreach (var pair in rom.ImageExists)
                 {
-                    if (string.IsNullOrWhiteSpace(pair.Key))
+                    if (string.IsNullOrWhiteSpace(pair.Key) ||
+                        string.Equals(pair.Key, "Manual", StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     if (!result.TryGetValue(
@@ -517,7 +528,8 @@ namespace QuickPlayCSharp.UI
 
                     foreach (var pair in rom.ImageExists)
                     {
-                        if (string.IsNullOrWhiteSpace(pair.Key))
+                        if (string.IsNullOrWhiteSpace(pair.Key) ||
+                            string.Equals(pair.Key, "Manual", StringComparison.OrdinalIgnoreCase))
                             continue;
 
                         if (!byType.TryGetValue(
@@ -534,6 +546,17 @@ namespace QuickPlayCSharp.UI
                             stat.ExistsCount++;
                     }
                 }
+
+                // Manual 永遠顯示一列。若舊版快取尚未包含 Manual key，仍以平台遊戲總數作為分母，
+                // 讓使用者能看見該平台的說明書數量與完成率，而不是整列消失。
+                int manualsAvailable = platformGroup.Count(rom =>
+                    rom.ImageExists != null &&
+                    rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
+                byType["Manual"] = new ImageStatistic
+                {
+                    ExistsCount = manualsAvailable,
+                    ScannedCount = platformGroup.Count()
+                };
 
                 foreach (var type in byType
                     .OrderBy(
@@ -555,6 +578,7 @@ namespace QuickPlayCSharp.UI
                             Percentage = percentage
                         });
                 }
+
             }
 
             return result;

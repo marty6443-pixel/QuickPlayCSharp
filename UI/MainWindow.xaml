@@ -126,7 +126,7 @@
                         <MenuItem x:Name="BtnEditSeries" Header="✏️ 修改經典系列" Click="BtnEditSeries_Click"/>
                         <Separator/>
                         <MenuItem x:Name="BtnSettings" Header="🎮 設定模擬器" Click="BtnSettings_Click"/>
-                        <MenuItem x:Name="BtnImageSettings" Header="⚙️ 設定圖檔位置" Click="BtnImageSettings_Click"/>
+                        <MenuItem x:Name="BtnImageSettings" Header="⚙️ 設定圖檔與說明書位置" Click="BtnImageSettings_Click"/>
                         <Separator/>
                         <MenuItem x:Name="BtnExpandAllGroups" Header="📂 展開所有群組" Click="BtnExpandAllGroups_Click"/>
                         <MenuItem x:Name="BtnCollapseAllGroups" Header="📁 收合所有群組" Click="BtnCollapseAllGroups_Click"/>
@@ -139,7 +139,7 @@
                         <MenuItem x:Name="BtnMameTextSettings" Header="📖 設定 MAME/Softlist 說明檔位置" Click="BtnMameTextSettings_Click"/>
                         <Separator />
                         <MenuItem x:Name="BtnGameNameSettings" Header="🌐 遊戲名稱管理" Click="BtnGameNameSettings_Click"/>
-                        <MenuItem x:Name="MenuImageEditorSettings" Header="🖼️ 圖檔相關程式設定" Click="MenuImageEditorSettings_Click"/>
+                        <MenuItem x:Name="MenuImageEditorSettings" Header="🖼️ 圖檔與說明書相關程式設定" Click="MenuImageEditorSettings_Click"/>
                         <Separator/>
                         <MenuItem x:Name="MenuOpenScreenshotFolder" Header="📂 開啟截圖資料夾" Click="MenuOpenScreenshotFolder_Click"/>
                         <MenuItem x:Name="MenuOpenScreenshotTranslationFolder" Header="📂 開啟截圖翻譯資料夾" Click="MenuOpenTranslationFolder_Click"/>

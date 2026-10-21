@@ -14,6 +14,7 @@ namespace QuickPlayCSharp.UI
     {
         public string EditorPath { get; private set; } = string.Empty;
         public string PreviewPath { get; private set; } = string.Empty;
+        public string ManualPreviewPath { get; private set; } = string.Empty;
         public string Arguments { get; private set; } = string.Empty;
 
         public bool UseCustomBrowser { get; private set; } = false;
@@ -42,12 +43,14 @@ namespace QuickPlayCSharp.UI
             bool askReplaceImageLibraryAfterScreenshot = false,
             string aiImageSearchMode = "GeminiImageSearch",
             string aiImageSearchModel = "gemini-3.1-flash-image",
-            List<string>? aiImageSearchModels = null)
+            List<string>? aiImageSearchModels = null,
+            string manualPreviewPath = "")
         {
             InitializeComponent();
 
             TxtEditorPath.Text = editorPath ?? string.Empty;
             TxtPreviewPath.Text = previewPath ?? string.Empty;
+            TxtManualPreviewPath.Text = manualPreviewPath ?? string.Empty;
             TxtArguments.Text = arguments ?? string.Empty;
 
             // RadioButton：檔案總管 / 自訂檔案瀏覽器
@@ -221,6 +224,17 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
+        // ============================================================
+        // 瀏覽：說明書 PDF 閱讀程式
+        // ============================================================
+        private void BtnBrowseManualPreview_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog { Filter = "執行檔 (*.exe)|*.exe", Title = "請選擇說明書預覽程式" };
+            string currentPath = TxtManualPreviewPath.Text?.Trim() ?? string.Empty;
+            if (File.Exists(currentPath)) dialog.InitialDirectory = Path.GetDirectoryName(currentPath);
+            if (dialog.ShowDialog() == true) TxtManualPreviewPath.Text = dialog.FileName;
+        }
 
         // ============================================================
         // 瀏覽：圖檔編輯程式
@@ -675,11 +689,19 @@ namespace QuickPlayCSharp.UI
             }
 
 
+            string manualPreviewPath = TxtManualPreviewPath.Text?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(manualPreviewPath) && !File.Exists(manualPreviewPath))
+            {
+                TopmostMessageBox.Show("指定的說明書預覽程式不存在，請重新選擇。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             // ========================================================
             // 回傳設定
             // ========================================================
             EditorPath = editorPath;
             PreviewPath = previewPath;
+            ManualPreviewPath = manualPreviewPath;
             Arguments = arguments;
 
             UseCustomBrowser = useCustomBrowser;

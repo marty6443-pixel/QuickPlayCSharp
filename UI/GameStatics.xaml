@@ -159,7 +159,7 @@
                     Orientation="Horizontal"
                     Margin="4,0,0,8">
 
-            <TextBlock Text="平台圖檔統計"
+            <TextBlock Text="平台圖檔與說明書統計"
                        FontSize="18"
                        FontWeight="Bold"
                        VerticalAlignment="Center"/>
@@ -207,7 +207,7 @@
                                         Width="*"
                                         MinWidth="260"/>
 
-                    <DataGridTextColumn Header="圖片種類"
+                    <DataGridTextColumn Header="圖片種類或說明書"
                                         Binding="{Binding ImageType}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="220"
