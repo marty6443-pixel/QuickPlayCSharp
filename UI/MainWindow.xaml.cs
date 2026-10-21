@@ -29497,8 +29497,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             const double manualPageGap = 8.0;
                             double manualZoom = 1.0;
                             bool manualZoomWasAutoFit = true;
-                            System.Windows.Controls.Image? flipPageImage = null;
-                            bool flipAnimationRunning = false;
+
+                            // 全覽模式使用的控制項狀態；必須與本地函式及快捷鍵事件共用同一作用域。
+                            ScrollViewer? manualAllPagesScrollViewer = null;
+                            StackPanel? manualAllPagesPanel = null;
+                            var manualAllPageImages = new List<System.Windows.Controls.Image>();
+
                             PdfiumRaster.PdfRenderSession? manualPdfSession = null;
                             closeCurrentManualViewer = () =>
                             {
@@ -29527,7 +29531,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
                             modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
                             modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式", Tag = "double" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "翻書模式", Tag = "flip" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "全覽模式", Tag = "flip" });
                             modeCombo.SelectedValuePath = "Tag";
                             modeCombo.SelectedValue = manualMode;
                             if (modeCombo.SelectedIndex < 0) modeCombo.SelectedIndex = 0;
@@ -29677,10 +29681,29 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 if (targetWidth <= 1) return;
                                 try
                                 {
-                                    double pageWidth = GetManualPageBaseWidthDip(manualCurrentPage);
-                                    double totalWidth = manualMode == "double"
-                                        ? pageWidth + (manualCurrentPage < manualPageCount ? GetManualPageBaseWidthDip(manualCurrentPage + 1) : 0) + (manualCurrentPage < manualPageCount ? manualPageGap : 0)
-                                        : pageWidth;
+                                    double totalWidth;
+
+                                    if (manualMode == "flip")
+                                    {
+                                        // 全覽模式以「所有頁面中最寬的一頁」計算統一縮放比例，
+                                        // 避免只依第一頁或目前頁面計算，導致較寬頁面超出閱讀區。
+                                        double widestPageWidth = 0;
+                                        for (int page = 1; page <= manualPageCount; page++)
+                                        {
+                                            widestPageWidth = Math.Max(widestPageWidth, GetManualPageBaseWidthDip(page));
+                                        }
+                                        totalWidth = widestPageWidth;
+                                    }
+                                    else
+                                    {
+                                        double pageWidth = GetManualPageBaseWidthDip(manualCurrentPage);
+                                        totalWidth = manualMode == "double"
+                                            ? pageWidth
+                                                + (manualCurrentPage < manualPageCount ? GetManualPageBaseWidthDip(manualCurrentPage + 1) : 0)
+                                                + (manualCurrentPage < manualPageCount ? manualPageGap : 0)
+                                            : pageWidth;
+                                    }
+
                                     manualZoom = Math.Clamp((targetWidth - 12) / Math.Max(1, totalWidth), 0.05, 3.0);
                                 }
                                 catch (Exception ex) { System.Diagnostics.Debug.WriteLine("PDFium 自動適寬失敗：" + ex.Message); }
@@ -29690,10 +29713,92 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             void UpdateManualPageVisuals()
                             {
-                                if (manualMode == "flip" || manualContentHost.ActualWidth <= 0) return;
+                                if (manualContentHost.ActualWidth <= 0) return;
                                 manualContentHost.Children.Clear();
+                                manualAllPagesScrollViewer = null;
+                                manualAllPagesPanel = null;
+                                manualAllPageImages.Clear();
                                 try
                                 {
+                                    if (manualMode == "flip")
+                                    {
+                                        // 全覽模式：所有 PDF 頁面垂直排列，使用同一個垂直捲軸瀏覽。
+                                        // 頁面寬度沿用單頁模式的自動適寬比例（閱讀區最多 420 DIP）。
+                                        var allPages = new StackPanel
+                                        {
+                                            Orientation = Orientation.Vertical,
+                                            HorizontalAlignment = HorizontalAlignment.Center,
+                                            VerticalAlignment = VerticalAlignment.Top,
+                                            Margin = new Thickness(4, 6, 4, 6)
+                                        };
+                                        for (int page = 1; page <= manualPageCount; page++)
+                                        {
+                                            var bitmap = GetManualPageBitmap(page);
+                                            double baseWidth = bitmap.PixelWidth * 96.0 / manualRenderDpi;
+                                            double imageWidth = baseWidth * manualZoom;
+                                            double imageHeight = bitmap.PixelHeight * 96.0 / manualRenderDpi * (imageWidth / Math.Max(1, baseWidth));
+                                            var image = new System.Windows.Controls.Image
+                                            {
+                                                Source = bitmap,
+                                                Width = imageWidth,
+                                                Height = imageHeight,
+                                                Stretch = Stretch.Fill,
+                                                SnapsToDevicePixels = true,
+                                                Margin = new Thickness(0, 0, 0, manualPageGap),
+                                                HorizontalAlignment = HorizontalAlignment.Center,
+                                                VerticalAlignment = VerticalAlignment.Top,
+                                                Tag = page
+                                            };
+                                            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                                            allPages.Children.Add(image);
+                                            manualAllPageImages.Add(image);
+                                        }
+                                        var allPagesScroll = new ScrollViewer
+                                        {
+                                            Content = allPages,
+                                            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                            HorizontalContentAlignment = HorizontalAlignment.Center,
+                                            VerticalContentAlignment = VerticalAlignment.Top,
+                                            CanContentScroll = false,
+                                            Background = System.Windows.Media.Brushes.Transparent
+                                        };
+                                        allPagesScroll.ScrollChanged += (sender, args) =>
+                                        {
+                                            if (manualAllPageImages.Count == 0) return;
+                                            int visiblePage = manualCurrentPage;
+                                            for (int i = 0; i < manualAllPageImages.Count; i++)
+                                            {
+                                                var image = manualAllPageImages[i];
+                                                try
+                                                {
+                                                    var point = image.TransformToAncestor(allPagesScroll).Transform(new System.Windows.Point(0, 0));
+                                                    if (point.Y + image.ActualHeight > 0)
+                                                    {
+                                                        visiblePage = i + 1;
+                                                        break;
+                                                    }
+                                                }
+                                                catch { }
+                                            }
+                                            if (visiblePage != manualCurrentPage)
+                                            {
+                                                manualCurrentPage = visiblePage;
+                                                UpdateManualPageLabel();
+                                            }
+                                        };
+                                        manualAllPagesPanel = allPages;
+                                        manualAllPagesScrollViewer = allPagesScroll;
+                                        manualContentHost.Children.Add(allPagesScroll);
+                                        int targetPage = Math.Clamp(manualCurrentPage, 1, manualPageCount);
+                                        allPagesScroll.Dispatcher.BeginInvoke(new Action(() =>
+                                        {
+                                            if (targetPage >= 1 && targetPage <= manualAllPageImages.Count)
+                                                manualAllPageImages[targetPage - 1].BringIntoView();
+                                        }), System.Windows.Threading.DispatcherPriority.Loaded);
+                                        return;
+                                    }
+
                                     var spread = new StackPanel
                                     {
                                         Orientation = Orientation.Horizontal,
@@ -29757,83 +29862,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                             }
 
-                            void NavigateFlipViewer(bool force = false)
-                            {
-                                // 翻書模式使用 PDFium 頁面點陣圖，透過水平軸向縮放做出
-                                // 先收至書頁側邊、換頁、再展開的翻頁旋轉感；不再依賴 Chromium
-                                // 內建 PDF 檢視器（它只會直接跳頁，沒有翻頁動畫）。
-                                if (manualMode != "flip" || manualContentHost == null || manualPageCount < 1) return;
-                                try
-                                {
-                                    var bitmap = GetManualPageBitmap(manualCurrentPage);
-                                    double width = bitmap.PixelWidth * 96.0 / manualRenderDpi * manualZoom;
-                                    double height = bitmap.PixelHeight * 96.0 / manualRenderDpi * manualZoom;
-                                    if (flipPageImage == null || !manualContentHost.Children.Contains(flipPageImage))
-                                    {
-                                        manualContentHost.Children.Clear();
-                                        flipPageImage = new System.Windows.Controls.Image
-                                        {
-                                            Source = bitmap, Width = width, Height = height,
-                                            Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Center,
-                                            VerticalAlignment = VerticalAlignment.Center,
-                                            RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
-                                            RenderTransform = new System.Windows.Media.ScaleTransform(1, 1),
-                                            SnapsToDevicePixels = true
-                                        };
-                                        System.Windows.Media.RenderOptions.SetBitmapScalingMode(flipPageImage, BitmapScalingMode.HighQuality);
-                                        var pageFrame = new Grid { ClipToBounds = true, Background = System.Windows.Media.Brushes.Transparent };
-                                        pageFrame.Children.Add(flipPageImage);
-                                        manualContentHost.Children.Add(pageFrame);
-                                        return;
-                                    }
-                                    if (flipAnimationRunning)
-                                    {
-                                        // 動畫期間只保留最新目標頁，避免連續按鍵造成多個動畫互相覆蓋。
-                                        flipPageImage.Source = bitmap;
-                                        flipPageImage.Width = width;
-                                        flipPageImage.Height = height;
-                                        return;
-                                    }
-                                    var scale = flipPageImage.RenderTransform as System.Windows.Media.ScaleTransform;
-                                    if (scale == null)
-                                    {
-                                        scale = new System.Windows.Media.ScaleTransform(1, 1);
-                                        flipPageImage.RenderTransform = scale;
-                                    }
-                                    flipAnimationRunning = true;
-                                    var collapse = new System.Windows.Media.Animation.DoubleAnimation(1, 0.035, TimeSpan.FromMilliseconds(145))
-                                    { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn } };
-                                    collapse.Completed += (s, e) =>
-                                    {
-                                        try
-                                        {
-                                            if (flipPageImage != null)
-                                            {
-                                                flipPageImage.Source = GetManualPageBitmap(manualCurrentPage);
-                                                flipPageImage.Width = width;
-                                                flipPageImage.Height = height;
-                                                var expand = new System.Windows.Media.Animation.DoubleAnimation(0.035, 1, TimeSpan.FromMilliseconds(190))
-                                                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } };
-                                                expand.Completed += (s2, e2) => flipAnimationRunning = false;
-                                                scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, expand);
-                                            }
-                                            else flipAnimationRunning = false;
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            flipAnimationRunning = false;
-                                            System.Diagnostics.Debug.WriteLine("PDF 翻頁動畫失敗：" + ex.Message);
-                                        }
-                                    };
-                                    scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, collapse);
-                                }
-                                catch (Exception ex)
-                                {
-                                    System.Diagnostics.Debug.WriteLine("PDF 翻頁失敗：" + ex.Message);
-                                    flipAnimationRunning = false;
-                                }
-                            }
-
                             void ApplyManualMode()
                             {
                                 manualContentHost.Children.Clear();
@@ -29844,11 +29872,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 manualZoomWasAutoFit = true;
                                 if (manualMode == "flip")
                                 {
-                                    // 翻書模式與單頁模式共用 PDFium 自動適寬比例。
-                                    flipPageImage = null;
-                                    flipAnimationRunning = false;
+                                    // 全覽模式：所有 PDF 頁面垂直排列，透過捲軸瀏覽。
                                     FitManualViewerToWidth();
-                                    NavigateFlipViewer(force: true);
+                                    UpdateManualPageVisuals();
                                 }
                                 else
                                 {
@@ -29862,26 +29888,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 if (manualMode == "flip")
                                 {
-                                    if (manualZoomWasAutoFit)
-                                    {
-                                        FitManualViewerToWidth();
-                                        // 尺寸變更只更新畫面，不應觸發翻頁收合動畫。
-                                        flipAnimationRunning = false;
-                                        if (flipPageImage != null)
-                                        {
-                                            var bitmap = GetManualPageBitmap(manualCurrentPage);
-                                            flipPageImage.Source = bitmap;
-                                            flipPageImage.Width = bitmap.PixelWidth * 96.0 / manualRenderDpi * manualZoom;
-                                            flipPageImage.Height = bitmap.PixelHeight * 96.0 / manualRenderDpi * manualZoom;
-                                            var scaleTransform = flipPageImage.RenderTransform as System.Windows.Media.ScaleTransform;
-                                            if (scaleTransform != null)
-                                            {
-                                                scaleTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, null);
-                                                scaleTransform.ScaleX = 1.0;
-                                            }
-                                        }
-                                    }
-                                    else NavigateFlipViewer(force: true);
+                                    if (manualZoomWasAutoFit) FitManualViewerToWidth();
+                                    UpdateManualPageVisuals();
                                 }
                                 else
                                 {
@@ -29898,7 +29906,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 UpdateManualPageLabel();
                                 if (manualMode == "flip")
                                 {
-                                    NavigateFlipViewer(force: true);
+                                    UpdateManualPageVisuals();
                                 }
                                 else
                                 {
@@ -29913,7 +29921,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 UpdateManualPageLabel();
                                 if (manualMode == "flip")
                                 {
-                                    NavigateFlipViewer(force: true);
+                                    UpdateManualPageVisuals();
                                 }
                                 else
                                 {
@@ -29927,7 +29935,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 manualZoom = Math.Clamp(zoom, 0.05, 3.0);
                                 if (manualMode == "flip")
                                 {
-                                    NavigateFlipViewer(force: true);
+                                    UpdateManualPageVisuals();
                                 }
                                 else UpdateManualPageVisuals();
                                 UpdateManualPageLabel();
@@ -29939,7 +29947,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 manualZoomWasAutoFit = true;
                                 resetZoomButton.IsEnabled = false;
                                 FitManualViewerToWidth();
-                                if (manualMode == "flip") NavigateFlipViewer(force: true);
+                                // 全覽模式必須維持所有頁面垂直排列；不可呼叫 NavigateFlipViewer，
+                                // 否則它會清空全覽容器並只放入目前單頁，外觀變成單頁模式。
                                 UpdateManualPageLabel();
                             }
 
@@ -29959,7 +29968,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             void HandleManualShortcutKey(object? sender, System.Windows.Input.KeyEventArgs args)
                             {
-                                if (args.Handled || !IsManualTabActive()) return;
+                                if (!IsManualTabActive()) return;
+                                // 主視窗 PreviewKeyDown 已處理的按鍵，不可再由 Tab / 內容容器重複執行。
+                                // 全覽模式若忽略 Handled，同一次按鍵可能重複重建頁面，造成快捷鍵狀態不穩。
+                                if (args.Handled) return;
 
                                 // 不攔截縮放百分比輸入框或模式選單中的正常文字／選擇操作。
                                 var focusedElement = Keyboard.FocusedElement as DependencyObject;
@@ -29981,39 +29993,57 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 switch (key)
                                 {
                                     case Key.PageUp:
-                                        if (manualCurrentPage > 1)
+                                        if (manualMode == "flip" && manualAllPagesScrollViewer != null)
+                                        {
+                                            manualAllPagesScrollViewer.PageUp();
+                                        }
+                                        else if (manualCurrentPage > 1)
                                         {
                                             int backStep = manualMode == "double" ? 2 : 1;
                                             manualCurrentPage = Math.Max(1, manualCurrentPage - backStep);
                                             UpdateManualPageLabel();
-                                            if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                            else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
                                         }
                                         args.Handled = true;
                                         break;
                                     case Key.PageDown:
-                                        if (manualCurrentPage < manualPageCount)
+                                        if (manualMode == "flip" && manualAllPagesScrollViewer != null)
+                                        {
+                                            manualAllPagesScrollViewer.PageDown();
+                                        }
+                                        else if (manualCurrentPage < manualPageCount)
                                         {
                                             int forwardStep = manualMode == "double" ? 2 : 1;
                                             manualCurrentPage = Math.Min(manualPageCount, manualCurrentPage + forwardStep);
                                             UpdateManualPageLabel();
-                                            if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                            else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
                                         }
                                         args.Handled = true;
                                         break;
                                     case Key.Home:
-                                        manualCurrentPage = 1;
-                                        UpdateManualPageLabel();
-                                        if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                        else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        if (manualMode == "flip" && manualAllPagesScrollViewer != null)
+                                        {
+                                            manualAllPagesScrollViewer.ScrollToTop();
+                                        }
+                                        else
+                                        {
+                                            manualCurrentPage = 1;
+                                            UpdateManualPageLabel();
+                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        }
                                         args.Handled = true;
                                         break;
                                     case Key.End:
-                                        manualCurrentPage = manualMode == "double" ? Math.Max(1, manualPageCount % 2 == 0 ? manualPageCount - 1 : manualPageCount) : manualPageCount;
-                                        UpdateManualPageLabel();
-                                        if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                        else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        if (manualMode == "flip" && manualAllPagesScrollViewer != null)
+                                        {
+                                            manualAllPagesScrollViewer.ScrollToBottom();
+                                        }
+                                        else
+                                        {
+                                            manualCurrentPage = manualMode == "double" ? Math.Max(1, manualPageCount % 2 == 0 ? manualPageCount - 1 : manualPageCount) : manualPageCount;
+                                            UpdateManualPageLabel();
+                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        }
                                         args.Handled = true;
                                         break;
                                     case Key.Add:
@@ -30037,6 +30067,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             void HandleManualMouseWheel(object? sender, System.Windows.Input.MouseWheelEventArgs args)
                             {
                                 if (!IsManualTabActive()) return;
+                                // 全覽模式的普通滾輪交給 ScrollViewer 上下捲動；Ctrl+滾輪仍用於縮放。
+                                if (manualMode == "flip" && (Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
+                                    return;
                                 if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
                                 {
                                     ApplyManualZoom(manualZoom + (args.Delta > 0 ? -0.1 : 0.1));
@@ -30048,8 +30081,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         int step = manualMode == "double" ? 2 : 1;
                                         manualCurrentPage = Math.Max(1, manualCurrentPage - step);
                                         UpdateManualPageLabel();
-                                        if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                        else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
                                     }
                                 }
                                 else if (args.Delta < 0 && manualCurrentPage < manualPageCount)
@@ -30057,8 +30089,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     int step = manualMode == "double" ? 2 : 1;
                                     manualCurrentPage = Math.Min(manualPageCount, manualCurrentPage + step);
                                     UpdateManualPageLabel();
-                                    if (manualMode == "flip") NavigateFlipViewer(force: true);
-                                    else if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
                                 }
                                 args.Handled = true;
                             }
@@ -30104,7 +30135,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             manualTab.PreviewKeyDown += HandleManualShortcutKey;
                             // 由主視窗 PreviewKeyDown 額外接收快捷鍵，讓 Manual 保持作用中時
                             // 可連續使用快捷鍵，不必每次重新點擊文件。
-                            this.PreviewKeyDown += HandleManualShortcutKey;
+                            this.AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(HandleManualShortcutKey), true);
                             manualContentHost.PreviewKeyDown += HandleManualShortcutKey;
                             manualTabLayout.PreviewKeyDown += HandleManualShortcutKey;
                             manualContentHost.PreviewMouseWheel += HandleManualMouseWheel;
