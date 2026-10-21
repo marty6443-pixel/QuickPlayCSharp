@@ -1,4 +1,4 @@
-﻿﻿﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -28879,7 +28879,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 3. 通過檢驗，開啟設定視窗（💡 確保傳入非 Null 的清單）
                     var imageSettingsWin = new ImageSettingsWindow(safePlatforms, currentPlatform);
                     imageSettingsWin.Owner = this;
-                    imageSettingsWin.ShowDialog();
+
+                    // 設定視窗只有在儲存成功時才回傳 true。
+                    // 儲存說明書資料夾後，立即重建右側預覽，讓目前選取遊戲套用新路徑，
+                    // 不必切換平台觸發下一次刷新。
+                    if (imageSettingsWin.ShowDialog() == true)
+                    {
+                        UpdateRightPanelPreview();
+                    }
                 }
             }
             else
@@ -29358,12 +29365,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         string manualPdfPath = string.Empty;
                         if (!string.IsNullOrWhiteSpace(manualFolderPath) && Directory.Exists(manualFolderPath))
                         {
-                            // MAME / Softlist 的說明書只能使用 MameName；即使找不到 PDF，
-                            // 也不可退回 RomFileName、RomPath 或 RomName。
-                            bool isMameOrSoftlistManual = isArcadePlatform || selectedGame!.IsSoftlist;
-                            string manualBaseName = isMameOrSoftlistManual
-                                ? (selectedGame!.MameName ?? string.Empty).Trim()
-                                : Path.GetFileNameWithoutExtension(romFileNameWithoutExt ?? string.Empty);
+                            string manualBaseName = Path.GetFileNameWithoutExtension(romFileNameWithoutExt ?? string.Empty);
                             if (!string.IsNullOrWhiteSpace(manualBaseName))
                             {
                                 string candidate = Path.Combine(manualFolderPath, manualBaseName + ".pdf");
@@ -32106,17 +32108,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (rom == null) return string.Empty;
             string folder = LoadManualPdfPath(rom.Platform ?? string.Empty);
             if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return string.Empty;
-            bool isArcadePlatform = !string.IsNullOrWhiteSpace(rom.Platform) &&
-                (rom.Platform.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                 rom.Platform.Contains("Arcade", StringComparison.OrdinalIgnoreCase));
-            bool isMameOrSoftlist = isArcadePlatform || rom.IsSoftlist;
             string baseName = rom.MameName?.Trim() ?? string.Empty;
-            if (!isMameOrSoftlist)
-            {
-                if (string.IsNullOrWhiteSpace(baseName) && !string.IsNullOrWhiteSpace(rom.RomPath))
-                    baseName = Path.GetFileNameWithoutExtension(rom.RomPath);
-                if (string.IsNullOrWhiteSpace(baseName)) baseName = rom.RomName ?? string.Empty;
-            }
+            if (string.IsNullOrWhiteSpace(baseName) && !string.IsNullOrWhiteSpace(rom.RomPath)) baseName = Path.GetFileNameWithoutExtension(rom.RomPath);
+            if (string.IsNullOrWhiteSpace(baseName)) baseName = rom.RomName ?? string.Empty;
             if (string.IsNullOrWhiteSpace(baseName)) return string.Empty;
             string candidate = Path.Combine(folder, baseName + ".pdf");
             if (File.Exists(candidate)) return candidate;
@@ -32127,18 +32121,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string GetManualPdfFileStemForRom(GameRom rom)
         {
             if (rom == null) return string.Empty;
-            bool isArcadePlatform = !string.IsNullOrWhiteSpace(rom.Platform) &&
-                (rom.Platform.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                 rom.Platform.Contains("Arcade", StringComparison.OrdinalIgnoreCase));
-            bool isMameOrSoftlist = isArcadePlatform || rom.IsSoftlist;
             string baseName = rom.MameName?.Trim() ?? string.Empty;
-            if (!isMameOrSoftlist)
-            {
-                if (string.IsNullOrWhiteSpace(baseName) && !string.IsNullOrWhiteSpace(rom.RomPath))
-                    baseName = Path.GetFileNameWithoutExtension(rom.RomPath);
-                if (string.IsNullOrWhiteSpace(baseName))
-                    baseName = rom.RomName ?? string.Empty;
-            }
+            if (string.IsNullOrWhiteSpace(baseName) && !string.IsNullOrWhiteSpace(rom.RomPath))
+                baseName = Path.GetFileNameWithoutExtension(rom.RomPath);
+            if (string.IsNullOrWhiteSpace(baseName))
+                baseName = rom.RomName ?? string.Empty;
             return baseName.Trim();
         }
 

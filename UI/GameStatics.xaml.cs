@@ -271,11 +271,12 @@ namespace QuickPlayCSharp.UI
                          x => x.Key,
                          StringComparer.CurrentCultureIgnoreCase))
             {
-                // 尚未掃描的遊戲不能算成「沒有圖片」。
-                // 百分比分母使用該圖片種類實際已掃描的遊戲檔案數。
+                // 全域圖檔統計與說明書統計使用相同母數：
+                // 全部遊戲檔案數（不含 Group Parent）。
+                // 即使某遊戲尚未掃描該圖片種類，也仍以同一母數計算百分比。
                 string percentage =
-                    imageStat.Value.ScannedCount > 0
-                        ? $"{imageStat.Value.ExistsCount * 100.0 / imageStat.Value.ScannedCount:0.##}%"
+                    allGameFiles > 0
+                        ? $"{imageStat.Value.ExistsCount * 100.0 / allGameFiles:0.##}%"
                         : "0%";
 
                 statistics.Add(
