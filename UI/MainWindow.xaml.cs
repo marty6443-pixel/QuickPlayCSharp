@@ -29530,7 +29530,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
                             modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式", Tag = "double" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式（第 1 頁起）", Tag = "double" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式（第 2 頁起）", Tag = "double2" });
                             modeCombo.Items.Add(new ComboBoxItem { Content = "全覽模式", Tag = "flip" });
                             modeCombo.SelectedValuePath = "Tag";
                             modeCombo.SelectedValue = manualMode;
@@ -29549,6 +29550,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             };
 
                             var pageLabel = new TextBlock { Text = "第 1 / ? 頁", VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
+                            var pageInput = new TextBox { Text = "1", Width = 44, Margin = new Thickness(3, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = "輸入頁碼後按 Enter 或「前往」" };
+                            var goToPageButton = new Button { Content = "前往", Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(2, 2, 6, 2), ToolTip = "跳至指定頁碼" };
                             var previousPageButton = new Button { Content = "◀ 上一頁", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2), IsEnabled = false };
                             var nextPageButton = new Button { Content = "下一頁 ▶", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2) };
                             var zoomOutButton = new Button { Content = "－", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = "縮小" };
@@ -29653,17 +29656,73 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 return Math.Max(1, Math.Min(420.0, availableWidth));
                             }
 
+                            bool IsManualDoubleMode()
+                            {
+                                return manualMode == "double" || manualMode == "double2";
+                            }
+
+                            int GetManualSpreadLastPage()
+                            {
+                                if (!IsManualDoubleMode()) return manualCurrentPage;
+                                bool hasSecondPage = manualMode == "double" || manualCurrentPage > 1;
+                                return hasSecondPage ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
+                            }
+
+                            int NormalizeManualPageStart(int requestedPage)
+                            {
+                                int page = Math.Clamp(requestedPage, 1, Math.Max(1, manualPageCount));
+                                if (manualMode == "double")
+                                    return page % 2 == 0 ? Math.Max(1, page - 1) : page;
+                                if (manualMode == "double2")
+                                {
+                                    if (page == 1) return 1;
+                                    return page % 2 == 1 ? page - 1 : page;
+                                }
+                                return page;
+                            }
+
+                            int GetManualPreviousPage()
+                            {
+                                if (manualCurrentPage <= 1) return 1;
+                                if (manualMode == "double2" && manualCurrentPage == 2) return 1;
+                                return IsManualDoubleMode()
+                                    ? Math.Max(1, manualCurrentPage - 2)
+                                    : manualCurrentPage - 1;
+                            }
+
+                            int GetManualNextPage()
+                            {
+                                if (manualCurrentPage >= manualPageCount) return manualCurrentPage;
+
+                                if (manualMode == "double2" && manualCurrentPage == 1)
+                                    return manualPageCount >= 2 ? 2 : manualCurrentPage;
+
+                                if (IsManualDoubleMode())
+                                {
+                                    int nextSpreadStart = manualCurrentPage + 2;
+                                    return nextSpreadStart <= manualPageCount ? nextSpreadStart : manualCurrentPage;
+                                }
+
+                                return manualCurrentPage + 1;
+                            }
+
+                            void GoToManualPage(int requestedPage)
+                            {
+                                manualCurrentPage = NormalizeManualPageStart(requestedPage);
+                                UpdateManualPageLabel();
+                                if (manualZoomWasAutoFit) FitManualViewerToWidth();
+                                else UpdateManualPageVisuals();
+                            }
+
                             void UpdateManualPageLabel()
                             {
-                                int pageStep = manualMode == "double" ? 2 : 1;
-                                int lastShown = manualMode == "double" ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
-                                pageLabel.Text = manualMode == "double" && lastShown > manualCurrentPage
+                                int lastShown = GetManualSpreadLastPage();
+                                pageLabel.Text = lastShown > manualCurrentPage
                                     ? $"第 {manualCurrentPage}–{lastShown} / {manualPageCount} 頁"
                                     : $"第 {manualCurrentPage} / {manualPageCount} 頁";
-                                previousPageButton.IsEnabled = manualCurrentPage > 1;
-                                nextPageButton.IsEnabled = manualCurrentPage + pageStep <= manualPageCount;
-                                if (manualMode == "double" && manualCurrentPage % 2 == 0 && manualCurrentPage > 1)
-                                    previousPageButton.IsEnabled = true;
+                                previousPageButton.IsEnabled = GetManualPreviousPage() < manualCurrentPage;
+                                nextPageButton.IsEnabled = GetManualNextPage() > manualCurrentPage;
+                                if (!pageInput.IsKeyboardFocused) pageInput.Text = manualCurrentPage.ToString(CultureInfo.InvariantCulture);
                                 if (!zoomInput.IsKeyboardFocused) zoomInput.Text = $"{manualZoom * 100:0}";
                                 resetZoomButton.IsEnabled = !manualZoomWasAutoFit;
                             }
@@ -29697,10 +29756,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     else
                                     {
                                         double pageWidth = GetManualPageBaseWidthDip(manualCurrentPage);
-                                        totalWidth = manualMode == "double"
-                                            ? pageWidth
-                                                + (manualCurrentPage < manualPageCount ? GetManualPageBaseWidthDip(manualCurrentPage + 1) : 0)
-                                                + (manualCurrentPage < manualPageCount ? manualPageGap : 0)
+                                        bool hasSecondPage = IsManualDoubleMode()
+                                            && (manualMode == "double" || manualCurrentPage > 1)
+                                            && manualCurrentPage < manualPageCount;
+                                        totalWidth = hasSecondPage
+                                            ? pageWidth + GetManualPageBaseWidthDip(manualCurrentPage + 1) + manualPageGap
                                             : pageWidth;
                                     }
 
@@ -29806,7 +29866,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         VerticalAlignment = VerticalAlignment.Center,
                                         Margin = new Thickness(4),
                                     };
-                                    int lastPage = manualMode == "double" ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
+                                    int lastPage = GetManualSpreadLastPage();
                                     for (int page = manualCurrentPage; page <= lastPage; page++)
                                     {
                                         var bitmap = GetManualPageBitmap(page);
@@ -29900,33 +29960,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             previousPageButton.Click += (sender, args) =>
                             {
-                                int pageStep = manualMode == "double" ? 2 : 1;
-                                if (manualCurrentPage <= 1) return;
-                                manualCurrentPage = Math.Max(1, manualCurrentPage - pageStep);
-                                UpdateManualPageLabel();
-                                if (manualMode == "flip")
-                                {
-                                    UpdateManualPageVisuals();
-                                }
-                                else
-                                {
-                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
-                                }
+                                int targetPage = GetManualPreviousPage();
+                                if (targetPage == manualCurrentPage) return;
+                                GoToManualPage(targetPage);
                             };
                             nextPageButton.Click += (sender, args) =>
                             {
-                                int pageStep = manualMode == "double" ? 2 : 1;
-                                if (manualCurrentPage + pageStep > manualPageCount) return;
-                                manualCurrentPage += pageStep;
-                                UpdateManualPageLabel();
-                                if (manualMode == "flip")
+                                int targetPage = GetManualNextPage();
+                                if (targetPage == manualCurrentPage) return;
+                                GoToManualPage(targetPage);
+                            };
+
+                            void CommitManualPageInput()
+                            {
+                                string input = (pageInput.Text ?? string.Empty).Trim();
+                                if (int.TryParse(input, NumberStyles.Integer, CultureInfo.CurrentCulture, out int requestedPage)
+                                    && requestedPage >= 1 && requestedPage <= manualPageCount)
                                 {
-                                    UpdateManualPageVisuals();
+                                    GoToManualPage(requestedPage);
+                                    pageInput.Text = manualCurrentPage.ToString(CultureInfo.InvariantCulture);
                                 }
                                 else
                                 {
-                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                    pageInput.Text = manualCurrentPage.ToString(CultureInfo.InvariantCulture);
+                                    System.Media.SystemSounds.Beep.Play();
                                 }
+                            }
+
+                            pageInput.KeyDown += (sender, args) =>
+                            {
+                                if (args.Key == Key.Enter)
+                                {
+                                    CommitManualPageInput();
+                                    Keyboard.ClearFocus();
+                                    args.Handled = true;
+                                }
+                            };
+                            pageInput.LostKeyboardFocus += (sender, args) => CommitManualPageInput();
+                            goToPageButton.Click += (sender, args) =>
+                            {
+                                CommitManualPageInput();
+                                Keyboard.ClearFocus();
                             };
 
                             void ApplyManualZoom(double zoom)
@@ -29984,7 +30058,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     }
                                     return false;
                                 }
-                                if (focusedElement != null && (IsInside(focusedElement, zoomInput) || IsInside(focusedElement, modeCombo)))
+                                if (focusedElement != null && (IsInside(focusedElement, zoomInput) || IsInside(focusedElement, pageInput) || IsInside(focusedElement, modeCombo)))
                                     return;
 
                                 Key key = args.Key == Key.System ? args.SystemKey : args.Key;
@@ -29999,10 +30073,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         }
                                         else if (manualCurrentPage > 1)
                                         {
-                                            int backStep = manualMode == "double" ? 2 : 1;
-                                            manualCurrentPage = Math.Max(1, manualCurrentPage - backStep);
-                                            UpdateManualPageLabel();
-                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            GoToManualPage(GetManualPreviousPage());
                                         }
                                         args.Handled = true;
                                         break;
@@ -30011,12 +30082,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         {
                                             manualAllPagesScrollViewer.PageDown();
                                         }
-                                        else if (manualCurrentPage < manualPageCount)
+                                        else if (GetManualNextPage() > manualCurrentPage)
                                         {
-                                            int forwardStep = manualMode == "double" ? 2 : 1;
-                                            manualCurrentPage = Math.Min(manualPageCount, manualCurrentPage + forwardStep);
-                                            UpdateManualPageLabel();
-                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            GoToManualPage(GetManualNextPage());
                                         }
                                         args.Handled = true;
                                         break;
@@ -30027,9 +30095,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         }
                                         else
                                         {
-                                            manualCurrentPage = 1;
-                                            UpdateManualPageLabel();
-                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            GoToManualPage(1);
                                         }
                                         args.Handled = true;
                                         break;
@@ -30040,9 +30106,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         }
                                         else
                                         {
-                                            manualCurrentPage = manualMode == "double" ? Math.Max(1, manualPageCount % 2 == 0 ? manualPageCount - 1 : manualPageCount) : manualPageCount;
-                                            UpdateManualPageLabel();
-                                            if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                            GoToManualPage(IsManualDoubleMode() ? NormalizeManualPageStart(manualPageCount) : manualPageCount);
                                         }
                                         args.Handled = true;
                                         break;
@@ -30078,18 +30142,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 {
                                     if (manualCurrentPage > 1)
                                     {
-                                        int step = manualMode == "double" ? 2 : 1;
-                                        manualCurrentPage = Math.Max(1, manualCurrentPage - step);
-                                        UpdateManualPageLabel();
-                                        if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                        GoToManualPage(GetManualPreviousPage());
                                     }
                                 }
-                                else if (args.Delta < 0 && manualCurrentPage < manualPageCount)
+                                else if (args.Delta < 0 && GetManualNextPage() > manualCurrentPage)
                                 {
-                                    int step = manualMode == "double" ? 2 : 1;
-                                    manualCurrentPage = Math.Min(manualPageCount, manualCurrentPage + step);
-                                    UpdateManualPageLabel();
-                                    if (manualZoomWasAutoFit) FitManualViewerToWidth(); else UpdateManualPageVisuals();
+                                    GoToManualPage(GetManualNextPage());
                                 }
                                 args.Handled = true;
                             }
@@ -30163,6 +30221,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             pageControls.Children.Add(previousPageButton);
                             pageControls.Children.Add(pageLabel);
                             pageControls.Children.Add(nextPageButton);
+                            pageControls.Children.Add(new TextBlock { Text = "跳至頁：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0) });
+                            pageControls.Children.Add(pageInput);
+                            pageControls.Children.Add(goToPageButton);
 
                             var zoomControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) };
                             zoomControls.Children.Add(new TextBlock { Text = "縮放：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) });
@@ -32110,7 +32171,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (doc.RootElement.TryGetProperty("ManualReaderMode", out var value) && value.ValueKind == JsonValueKind.String)
                 {
                     string mode = value.GetString() ?? "single";
-                    return mode is "single" or "double" or "flip" ? mode : "single";
+                    return mode is "single" or "double" or "double2" or "flip" ? mode : "single";
                 }
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("讀取 Manual 閱讀模式設定失敗：" + ex.Message); }
