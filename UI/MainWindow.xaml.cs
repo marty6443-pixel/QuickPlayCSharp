@@ -29517,9 +29517,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 manualPdfSession = PdfiumRaster.PdfRenderSession.Open(Path.GetFullPath(manualPdfPath));
                                 manualPageCount = Math.Max(1, manualPdfSession.PageCount);
                             }
-                            catch (Exception ex)
+                            catch (Exception)
                             {
-                                System.Diagnostics.Debug.WriteLine("PDFiumRaster 開啟說明書失敗：" + ex);
+                                // PDFium 開啟失敗時由既有的預覽錯誤流程處理，不輸出 Debug 訊息。
                             }
 
                             var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -29574,7 +29574,36 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 if (manualPageImageCache.TryGetValue(pageIndex, out var cachedBitmap)) return cachedBitmap;
                                 if (manualPdfSession == null) throw new InvalidOperationException("PDFium 無法開啟這份說明書。");
                                 string pngPath = GetManualPagePngPath(pageIndex);
-                                if (!File.Exists(pngPath))
+                                // File.Exists 不代表快取有效：先前渲染中斷可能留下 0 bytes 或不完整 PNG。
+                                bool pngCacheValid = false;
+                                try
+                                {
+                                    if (File.Exists(pngPath))
+                                    {
+                                        var cachedInfo = new FileInfo(pngPath);
+                                        if (cachedInfo.Length >= 8)
+                                        {
+                                            using var cachedStream = new FileStream(pngPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                                            byte[] pngSignature = new byte[8];
+                                            pngCacheValid = cachedStream.Read(pngSignature, 0, pngSignature.Length) == pngSignature.Length
+                                                && pngSignature[0] == 0x89 && pngSignature[1] == 0x50
+                                                && pngSignature[2] == 0x4E && pngSignature[3] == 0x47
+                                                && pngSignature[4] == 0x0D && pngSignature[5] == 0x0A
+                                                && pngSignature[6] == 0x1A && pngSignature[7] == 0x0A;
+                                        }
+                                        if (!pngCacheValid)
+                                        {
+                                            try { File.Delete(pngPath); } catch { }
+                                        }
+                                    }
+                                }
+                                catch
+                                {
+                                    pngCacheValid = false;
+                                    try { if (File.Exists(pngPath)) File.Delete(pngPath); } catch { }
+                                }
+
+                                if (!pngCacheValid)
                                 {
                                     var options = new PdfiumRaster.PdfImageConversionOptions
                                     {
@@ -29588,6 +29617,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         Encoding = PdfiumRaster.PdfImageEncodingOptions.Fast
                                     };
                                     manualPdfSession.SavePage(pageIndex, pngPath, options);
+
+                                    // SavePage 後驗證輸出，避免將空檔交給 WPF 解碼器。
+                                    var renderedInfo = new FileInfo(pngPath);
+                                    if (!renderedInfo.Exists || renderedInfo.Length < 8)
+                                        throw new InvalidDataException($"PDFium 渲染第 {pageIndex + 1} 頁失敗：PNG 快取檔不存在或為空。路徑：{pngPath}");
+                                    using var renderedStream = new FileStream(pngPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                                    byte[] renderedSignature = new byte[8];
+                                    if (renderedStream.Read(renderedSignature, 0, renderedSignature.Length) != renderedSignature.Length
+                                        || renderedSignature[0] != 0x89 || renderedSignature[1] != 0x50
+                                        || renderedSignature[2] != 0x4E || renderedSignature[3] != 0x47
+                                        || renderedSignature[4] != 0x0D || renderedSignature[5] != 0x0A
+                                        || renderedSignature[6] != 0x1A || renderedSignature[7] != 0x0A)
+                                        throw new InvalidDataException($"PDFium 渲染第 {pageIndex + 1} 頁失敗：輸出檔不是有效的 PNG。路徑：{pngPath}");
                                 }
                                 var bitmap = new System.Windows.Media.Imaging.BitmapImage();
                                 bitmap.BeginInit();
@@ -31812,11 +31854,38 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 強制刷新 ListBox 介面
             RomCardListBox?.Items.Refresh();
         }
+        // 使用 dats\UserSettings.json 集中保存使用者設定。
+        // 若舊版根目錄仍有 UserSettings.json，首次切換時複製到新位置，避免遺失既有設定。
+        private static string GetUserSettingsFilePath()
+        {
+            string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            string datsDirectory = Path.Combine(baseDirectory, "dats");
+            Directory.CreateDirectory(datsDirectory);
+
+            string newPath = Path.Combine(datsDirectory, "UserSettings.json");
+            string legacyPath = Path.Combine(baseDirectory, "UserSettings.json");
+
+            if (!File.Exists(newPath) && File.Exists(legacyPath))
+            {
+                try
+                {
+                    File.Copy(legacyPath, newPath, overwrite: false);
+                }
+                catch (IOException)
+                {
+                    // 若其他程序同時建立新檔，保留新位置的檔案即可。
+                    if (!File.Exists(newPath)) throw;
+                }
+            }
+
+            return newPath;
+        }
+
         private string LoadManualReaderMode()
         {
             try
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UserSettings.json");
+                string path = GetUserSettingsFilePath();
                 if (!File.Exists(path)) return "single";
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
                 if (doc.RootElement.TryGetProperty("ManualReaderMode", out var value) && value.ValueKind == JsonValueKind.String)
@@ -31833,7 +31902,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             try
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "UserSettings.json");
+                string path = GetUserSettingsFilePath();
                 Dictionary<string, object?> settings = new Dictionary<string, object?>();
                 if (File.Exists(path))
                 {
