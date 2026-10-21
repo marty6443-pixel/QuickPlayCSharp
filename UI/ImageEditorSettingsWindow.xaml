@@ -276,7 +276,7 @@
 
             <Button x:Name="BtnGameImageScan"
                     Content="遊戲圖檔與說明書掃描"
-                    Width="120"
+                    Width="159"
                     Height="30"
                     Margin="0,0,8,0"
                     Click="BtnGameImageScan_Click"/>
