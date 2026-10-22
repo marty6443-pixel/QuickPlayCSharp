@@ -32233,21 +32233,36 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (rom == null) return string.Empty;
 
-            // MAME / Arcade 與 Softlist 使用資料庫中的 MameName；
-            // 其他平台使用實際遊戲檔名，避免錯把顯示名稱當成檔名。
+            // MAME / Arcade 與 Softlist 一律使用資料庫中的 MameName。
+            // 這是資料庫識別碼，不應再做副檔名切割。
             if (IsMameOrSoftlistManualPlatform(rom.Platform) &&
                 !string.IsNullOrWhiteSpace(rom.MameName))
             {
-                return rom.MameName.Trim();
+                return Path.GetFileName(rom.MameName.Trim());
             }
 
-            if (!string.IsNullOrWhiteSpace(rom.RomFileName))
-                return rom.RomFileName.Trim();
-
+            // 一般平台的 Manual 檔名以實際 ROM 路徑為優先，
+            // 只移除最後一段副檔名，保留檔名內部的句點：
+            //   A.B.C -> A.B
+            //   Chase H.Q..rom -> Chase H.Q.
+            // 避免 RomFileName 在部分資料來源中已被截成第一個句點之前的 A。
             if (!string.IsNullOrWhiteSpace(rom.RomPath))
-                return Path.GetFileNameWithoutExtension(rom.RomPath.Trim());
+            {
+                string romFileName = Path.GetFileName(rom.RomPath.Trim());
+                if (!string.IsNullOrWhiteSpace(romFileName))
+                {
+                    string stemFromPath = Path.GetFileNameWithoutExtension(romFileName);
+                    if (!string.IsNullOrWhiteSpace(stemFromPath))
+                        return stemFromPath;
+                }
+            }
 
-            return (rom.RomName ?? string.Empty).Trim();
+            // 舊資料沒有有效 RomPath 時，RomFileName 已定義為不含最外層副檔名；
+            // 直接保留完整字串，不對內部句點做切割。
+            if (!string.IsNullOrWhiteSpace(rom.RomFileName))
+                return Path.GetFileName(rom.RomFileName.Trim());
+
+            return Path.GetFileName((rom.RomName ?? string.Empty).Trim());
         }
 
         private string GetManualPreviewImagePathForRom(GameRom rom)
@@ -42702,8 +42717,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             !Directory.Exists(directory))
                             return;
 
+                        // 每次檔案事件都更新最後變更時間。部分編輯器會先寫暫存檔、
+                        // 再覆寫／替換正式 PNG；不能只處理第一個 Changed 事件。
+                        long lastChangeTicks = DateTime.UtcNow.Ticks;
                         var changedSignal = new TaskCompletionSource<bool>(
                             TaskCreationOptions.RunContinuationsAsynchronously);
+
+                        void MarkManualFileChanged(string changedPath)
+                        {
+                            try
+                            {
+                                if (string.Equals(
+                                    Path.GetFullPath(changedPath),
+                                    fullPath,
+                                    StringComparison.OrdinalIgnoreCase))
+                                {
+                                    System.Threading.Interlocked.Exchange(
+                                        ref lastChangeTicks, DateTime.UtcNow.Ticks);
+                                    changedSignal.TrySetResult(true);
+                                }
+                            }
+                            catch { }
+                        }
 
                         manualWatcher = new FileSystemWatcher(directory, fileName)
                         {
@@ -42712,76 +42747,113 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         };
 
                         FileSystemEventHandler onManualChanged = (watcherSender, watcherArgs) =>
-                        {
-                            try
-                            {
-                                if (string.Equals(
-                                    Path.GetFullPath(watcherArgs.FullPath),
-                                    fullPath,
-                                    StringComparison.OrdinalIgnoreCase))
-                                    changedSignal.TrySetResult(true);
-                            }
-                            catch { }
-                        };
+                            MarkManualFileChanged(watcherArgs.FullPath);
+                        RenamedEventHandler onManualRenamed = (watcherSender, watcherArgs) =>
+                            MarkManualFileChanged(watcherArgs.FullPath);
 
                         manualWatcher.Changed += onManualChanged;
                         manualWatcher.Created += onManualChanged;
-                        manualWatcher.Renamed += (watcherSender, watcherArgs) =>
-                        {
-                            try
-                            {
-                                if (string.Equals(
-                                    Path.GetFullPath(watcherArgs.FullPath),
-                                    fullPath,
-                                    StringComparison.OrdinalIgnoreCase))
-                                    changedSignal.TrySetResult(true);
-                            }
-                            catch { }
-                        };
+                        manualWatcher.Deleted += onManualChanged;
+                        manualWatcher.Renamed += onManualRenamed;
 
                         manualWatcher.EnableRaisingEvents = true;
                         await changedSignal.Task;
-                        await Task.Delay(700);
 
                         bool manualImageChanged = false;
-                        try
-                        {
-                            if (File.Exists(fullPath))
-                            {
-                                manualImageChanged =
-                                    File.GetLastWriteTimeUtc(fullPath) != manualOriginalWriteTime ||
-                                    new FileInfo(fullPath).Length != manualOriginalFileSize;
-                            }
-                        }
-                        catch
-                        {
-                            manualImageChanged = true;
-                        }
-
-                        if (!manualImageChanged)
-                            return;
-
                         bool manualFileReady = false;
-                        for (int retry = 0; retry < 12; retry++)
+                        long previousLength = -1;
+                        DateTime previousWriteTime = DateTime.MinValue;
+                        int stableSamples = 0;
+
+                        // 最長等待 30 秒。必須同時滿足：
+                        // 1) 最後一次檔案事件後至少 1.8 秒沒有新事件；
+                        // 2) 檔案大小與修改時間連續穩定；
+                        // 3) 可獨佔讀取且圖片 bytes 能被完整解碼。
+                        // 避免編輯器分階段寫入時太早載入舊圖或半成品。
+                        for (int retry = 0; retry < 100; retry++)
                         {
                             try
                             {
-                                using var stream = new FileStream(
-                                    fullPath,
-                                    FileMode.Open,
-                                    FileAccess.Read,
-                                    FileShare.ReadWrite);
-                                manualFileReady = true;
-                                break;
+                                if (!File.Exists(fullPath))
+                                {
+                                    stableSamples = 0;
+                                    await Task.Delay(300);
+                                    continue;
+                                }
+
+                                var info = new FileInfo(fullPath);
+                                long currentLength = info.Length;
+                                DateTime currentWriteTime = info.LastWriteTimeUtc;
+
+                                byte[] candidateBytes;
+                                using (var stream = new FileStream(
+                                    fullPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                                using (var memory = new MemoryStream())
+                                {
+                                    stream.CopyTo(memory);
+                                    candidateBytes = memory.ToArray();
+                                }
+
+                                bool decodesAsImage = false;
+                                try
+                                {
+                                    using var imageStream = new MemoryStream(candidateBytes, writable: false);
+                                    var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                                        imageStream,
+                                        System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                                        System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                                    decodesAsImage = decoder.Frames.Count > 0;
+                                }
+                                catch { decodesAsImage = false; }
+
+                                manualImageChanged =
+                                    currentWriteTime != manualOriginalWriteTime ||
+                                    currentLength != manualOriginalFileSize;
+
+                                if (manualImageChanged &&
+                                    decodesAsImage &&
+                                    currentLength > 0 &&
+                                    currentLength == previousLength &&
+                                    currentWriteTime == previousWriteTime)
+                                {
+                                    stableSamples++;
+                                }
+                                else
+                                {
+                                    stableSamples = 0;
+                                }
+
+                                previousLength = currentLength;
+                                previousWriteTime = currentWriteTime;
+
+                                long quietMilliseconds =
+                                    (DateTime.UtcNow.Ticks -
+                                     System.Threading.Interlocked.Read(ref lastChangeTicks)) /
+                                    TimeSpan.TicksPerMillisecond;
+
+                                if (manualImageChanged &&
+                                    decodesAsImage &&
+                                    stableSamples >= 5 &&
+                                    quietMilliseconds >= 1800)
+                                {
+                                    manualFileReady = true;
+                                    break;
+                                }
                             }
                             catch
                             {
-                                await Task.Delay(150);
+                                // 編輯器仍占用、刪除或替換檔案時，稍後重新檢查。
+                                stableSamples = 0;
                             }
+
+                            await Task.Delay(300);
                         }
 
-                        if (!manualFileReady)
+                        if (!manualImageChanged || !manualFileReady)
+                        {
+                            Debug.WriteLine("[Manual 卡片刷新] PNG 在等待期限內未達到穩定且可解碼狀態，略過本次刷新。");
                             return;
+                        }
 
                         await Dispatcher.InvokeAsync(async () =>
                         {
@@ -42790,16 +42862,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 _selectedGame != selectedRom)
                                 return;
 
-                            // 重新建立目前卡片頁面，讀取編輯後的圖檔。
-                            await LoadPagedGamesAsync(_allFilteredGames);
+                            // 只刷新卡片模式本身，明確指定 Manual，避免 ComboBox
+                            // 在重建／同步選單時短暫回到其他圖片種類，造成第二次刷新
+                            // 把卡片圖換成「沒有圖片」。
+                            await LoadPagedGamesAsync(_allFilteredGames, "Manual");
 
+                            // LoadPagedGamesAsync 會重新建立卡片圖片；完成後再恢復選取。
                             if (RomCardListBox.Items.Contains(selectedRom))
                             {
                                 RomCardListBox.SelectedItem = selectedRom;
                                 RomCardListBox.ScrollIntoView(selectedRom);
                             }
 
-                            UpdateRightPanelPreview("Manual");
+                            // 不呼叫 UpdateRightPanelPreview("Manual")：
+                            // 該函式是資料模式右側圖片分頁的重建流程，不是卡片圖片刷新流程。
+                            // 在卡片模式額外呼叫它會造成兩套 UI 更新互相干擾。
                         }, System.Windows.Threading.DispatcherPriority.Background).Task.Unwrap();
                     }
                     catch (Exception refreshEx)
@@ -43695,9 +43772,142 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (game == null)
                 game = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.Content as GameRom;
 
+            string droppedPath = files.FirstOrDefault(f => File.Exists(f)) ?? files[0];
+            if (string.Equals(Path.GetExtension(droppedPath), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                await ImportDroppedManualPdfToCardAsync(game, droppedPath);
+                e.Handled = true;
+                return;
+            }
+
             string imageType = GetCurrentCardImageTypeNameInternal();
-            await ImportDroppedGameImageAsync(game, imageType, files[0]);
+            await ImportDroppedGameImageAsync(game, imageType, droppedPath);
             e.Handled = true;
+        }
+
+        /// <summary>
+        /// 將 PDF 拖放到卡片時，依該卡片遊戲的 Manual 命名規則匯入說明書，
+        /// 產生第一頁 PNG，並切換到 Manual 類別刷新卡片。
+        /// </summary>
+        private async Task ImportDroppedManualPdfToCardAsync(GameRom? game, string sourcePdf)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
+                string.IsNullOrWhiteSpace(game.RomPath))
+            {
+                TopmostMessageBox.Show("請將 PDF 拖曳到對應遊戲的卡片上。", "無法匯入說明書",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!File.Exists(sourcePdf) ||
+                !string.Equals(Path.GetExtension(sourcePdf), ".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                TopmostMessageBox.Show("請拖曳有效的 PDF 說明書。", "不支援的檔案",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string manualFolder = LoadManualPdfPath(game.Platform);
+            if (string.IsNullOrWhiteSpace(manualFolder))
+            {
+                TopmostMessageBox.Show("目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。",
+                    "無法匯入說明書", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string gameStem = GetManualPdfFileStemForRom(game);
+            if (string.IsNullOrWhiteSpace(gameStem))
+                gameStem = Path.GetFileNameWithoutExtension(sourcePdf);
+
+            // 避免遊戲名稱含有不合法路徑字元。
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                gameStem = gameStem.Replace(invalid, '_');
+
+            if (string.IsNullOrWhiteSpace(gameStem))
+            {
+                TopmostMessageBox.Show("無法判斷這款遊戲的說明書檔名。", "匯入失敗",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string destinationPdf = Path.Combine(manualFolder, gameStem + ".pdf");
+            string destinationPng = Path.Combine(manualFolder, gameStem + ".png");
+            string sourceFullPath = Path.GetFullPath(sourcePdf);
+            string destinationFullPath = Path.GetFullPath(destinationPdf);
+
+            try
+            {
+                Directory.CreateDirectory(manualFolder);
+
+                bool sameFile = string.Equals(sourceFullPath, destinationFullPath,
+                    StringComparison.OrdinalIgnoreCase);
+                if (!sameFile && File.Exists(destinationPdf))
+                {
+                    if (TopmostMessageBox.Show(
+                        $"這款遊戲已有說明書：\n\n{destinationPdf}\n\n是否覆蓋？原 PDF 會先備份到 Temp 資料夾。",
+                        "覆蓋說明書", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                        return;
+
+                    string tempFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp");
+                    Directory.CreateDirectory(tempFolder);
+                    string backupPath = Path.Combine(tempFolder,
+                        Path.GetFileNameWithoutExtension(destinationPdf) + "_Manual_Backup_" +
+                        DateTime.Now.ToString("yyyyMMdd_HHmmssfff") + ".pdf");
+                    File.Copy(destinationPdf, backupPath, false);
+                }
+
+                if (!sameFile)
+                {
+                    string stagedPdf = destinationPdf + "." + Guid.NewGuid().ToString("N") + ".importing";
+                    try
+                    {
+                        File.Copy(sourcePdf, stagedPdf, true);
+                        // 先完成複製再替換，避免來源檔案複製失敗破壞既有說明書。
+                        if (File.Exists(destinationPdf))
+                            File.Replace(stagedPdf, destinationPdf, null, true);
+                        else
+                            File.Move(stagedPdf, destinationPdf);
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(stagedPdf)) File.Delete(stagedPdf); } catch { }
+                    }
+                }
+
+                bool previewCreated = await Task.Run(() =>
+                    EnsureManualPreviewImageForPdf(destinationPdf, forceRefresh: true));
+
+                // 強制將卡片顯示類別切換為 Manual，並刷新指定遊戲的卡片影像。
+                if (CmbCardImageType != null)
+                {
+                    foreach (var item in CmbCardImageType.Items)
+                    {
+                        if (item is ComboBoxItem comboItem)
+                        {
+                            string content = comboItem.Content?.ToString() ?? string.Empty;
+                            if (content.Contains("Manual", StringComparison.OrdinalIgnoreCase))
+                            {
+                                CmbCardImageType.SelectedItem = comboItem;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                _selectedGame = game;
+                await LoadPagedGamesAsync(_allFilteredGames, "Manual");
+
+                TopmostMessageBox.Show(
+                    $"已將說明書匯入對應遊戲：\n{destinationPdf}\n\n" +
+                    (previewCreated ? $"已產生第一頁圖片：\n{destinationPng}" :
+                        $"已更新或保留第一頁圖片：\n{destinationPng}"),
+                    "說明書匯入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show("匯入說明書或產生第一頁圖片失敗：\n\n" + ex.Message,
+                    "說明書匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private static bool IsSupportedLibraryImageFile(string? path)
