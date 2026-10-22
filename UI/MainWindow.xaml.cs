@@ -43781,8 +43781,173 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             string imageType = GetCurrentCardImageTypeNameInternal();
+
+            // 卡片目前顯示 Manual 時，圖片應寫入說明書資料夾，
+            // 並使用該遊戲的 Manual 檔名，而不是一般圖片類別的設定。
+            if (string.Equals(imageType?.Trim(), "Manual", StringComparison.OrdinalIgnoreCase))
+            {
+                await ImportDroppedManualImageToCardAsync(game, droppedPath);
+                e.Handled = true;
+                return;
+            }
+
             await ImportDroppedGameImageAsync(game, imageType, droppedPath);
             e.Handled = true;
+        }
+
+        /// <summary>
+        /// 將圖片拖放到目前顯示 Manual 的遊戲卡片時，匯入平台設定的說明書資料夾，
+        /// 依 Manual 檔名規則命名，備份同名舊圖，並刷新卡片預覽。
+        /// </summary>
+        private async Task ImportDroppedManualImageToCardAsync(GameRom? game, string sourceImage)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
+                string.IsNullOrWhiteSpace(game.RomPath))
+            {
+                TopmostMessageBox.Show("請將圖片拖曳到對應遊戲的卡片上。", "無法匯入 Manual 圖片",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!IsSupportedLibraryImageFile(sourceImage))
+            {
+                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
+                    "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string manualFolder = LoadManualPdfPath(game.Platform);
+            if (string.IsNullOrWhiteSpace(manualFolder))
+            {
+                TopmostMessageBox.Show("目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。",
+                    "無法匯入 Manual 圖片", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string gameStem = GetManualPdfFileStemForRom(game);
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                gameStem = gameStem.Replace(invalid, '_');
+
+            if (string.IsNullOrWhiteSpace(gameStem))
+            {
+                TopmostMessageBox.Show("無法判斷這款遊戲的 Manual 圖片檔名。",
+                    "匯入失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(manualFolder);
+                string sourceFullPath = Path.GetFullPath(sourceImage);
+                string extension = Path.GetExtension(sourceFullPath);
+                string destinationPath = Path.Combine(manualFolder, gameStem + extension);
+
+                if (string.Equals(sourceFullPath, Path.GetFullPath(destinationPath),
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    TopmostMessageBox.Show("這張圖片已經是該遊戲的 Manual 圖片，無須再次匯入。",
+                        "圖片已存在", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                string[] existingImages = DragDropLibraryImageExtensions
+                    .Select(ext => Path.Combine(manualFolder, gameStem + ext))
+                    .Where(File.Exists)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
+                if (existingImages.Length > 0)
+                {
+                    MessageBoxResult confirm = TopmostMessageBox.Show(
+                        $"遊戲「{game.RomName}」已經有 Manual 預覽圖片：\n\n" +
+                        string.Join("\n", existingImages.Select(path => Path.GetFileName(path))) +
+                        "\n\n是否先備份原圖，再置換成這張圖片？",
+                        "確認置換 Manual 圖片", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                        MessageBoxResult.No);
+
+                    if (confirm != MessageBoxResult.Yes)
+                        return;
+                }
+
+                string backupDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp");
+                Directory.CreateDirectory(backupDirectory);
+                var backups = new List<(string Original, string Backup)>();
+                string safeStamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
+
+                // 先備份所有舊格式，確認備份完成後才移除舊圖。
+                foreach (string existingPath in existingImages)
+                {
+                    string backupPath = Path.Combine(backupDirectory,
+                        $"{gameStem}_Manual_{safeStamp}_{backups.Count + 1}{Path.GetExtension(existingPath)}");
+                    while (File.Exists(backupPath))
+                        backupPath = Path.Combine(backupDirectory,
+                            $"{gameStem}_Manual_{safeStamp}_{Guid.NewGuid():N}{Path.GetExtension(existingPath)}");
+
+                    File.Copy(existingPath, backupPath, false);
+                    backups.Add((existingPath, backupPath));
+                }
+
+                string stagingPath = Path.Combine(manualFolder,
+                    $".{gameStem}.manual_import_{Guid.NewGuid():N}.tmp");
+                try
+                {
+                    File.Copy(sourceFullPath, stagingPath, false);
+                    foreach (string existingPath in existingImages)
+                        File.Delete(existingPath);
+                    File.Move(stagingPath, destinationPath);
+                }
+                catch
+                {
+                    foreach (var backup in backups)
+                    {
+                        try
+                        {
+                            if (File.Exists(backup.Backup))
+                                File.Copy(backup.Backup, backup.Original, true);
+                        }
+                        catch (Exception restoreEx)
+                        {
+                            Debug.WriteLine($"[ManualImageDrop][RestoreFailed] {backup.Original}: {restoreEx.Message}");
+                        }
+                    }
+                    throw;
+                }
+                finally
+                {
+                    try { if (File.Exists(stagingPath)) File.Delete(stagingPath); } catch { }
+                }
+
+                _selectedGame = game;
+                _lastSelectedImageType = "Manual";
+
+                if (CmbCardImageType != null)
+                {
+                    foreach (var item in CmbCardImageType.Items)
+                    {
+                        if (item is ComboBoxItem comboItem &&
+                            (comboItem.Content?.ToString() ?? string.Empty)
+                                .Contains("Manual", StringComparison.OrdinalIgnoreCase))
+                        {
+                            CmbCardImageType.SelectedItem = comboItem;
+                            break;
+                        }
+                    }
+                }
+
+                await LoadPagedGamesAsync(_allFilteredGames, "Manual");
+                if (RomCardListBox != null)
+                {
+                    RomCardListBox.Items.Refresh();
+                    ApplyCardHighQualityImageScaling();
+                }
+
+                TxtStatus.Text = $"已匯入「{game.RomName}」的 Manual 圖片：{Path.GetFileName(destinationPath)}";
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show("匯入 Manual 圖片失敗：\n\n" + ex.Message,
+                    "Manual 圖片匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         /// <summary>
