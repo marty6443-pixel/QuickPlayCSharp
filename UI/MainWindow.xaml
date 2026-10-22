@@ -780,6 +780,11 @@
                       Header="🌐 線上搜尋圖片"
                                       Click="CardMenuAISearchImage_Click"/>
 
+                            <MenuItem Name="CardMenuPreviewManual"
+                      Header="📖 預覽說明書"
+                      Visibility="Collapsed"
+                                      Click="CardMenuPreviewManual_Click"/>
+
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     
