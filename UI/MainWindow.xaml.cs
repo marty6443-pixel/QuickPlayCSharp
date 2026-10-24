@@ -1,4 +1,4 @@
-﻿﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -34,6 +34,13 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml;
 using System.Xml.Linq;
+using Windows.Foundation;
+using Windows.Graphics;
+using Windows.Graphics.Capture;
+using Windows.Graphics.DirectX;
+using Windows.Graphics.DirectX.Direct3D11;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 
 namespace QuickPlayCSharp.UI
 {
@@ -504,6 +511,28 @@ namespace QuickPlayCSharp.UI
             IntPtr hWnd,
             IntPtr hdcBlt,
             uint nFlags);
+
+        // 備援擷取：從視窗的 Client DC 以 GDI BitBlt 複製畫面。
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [DllImport("gdi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool BitBlt(
+            IntPtr hdcDest,
+            int nXDest,
+            int nYDest,
+            int nWidth,
+            int nHeight,
+            IntPtr hdcSrc,
+            int nXSrc,
+            int nYSrc,
+            int dwRop);
+
+        private const int SRCCOPY = 0x00CC0020;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(
@@ -17339,19 +17368,17 @@ namespace QuickPlayCSharp.UI
                 if (registered)
                 {
                     _gameCaptureHotKeyRegistered = true;
-                    // DEBUG MARKED: Debug.WriteLine("[GameCapture] Ctrl+Alt+C registered.");
+                    // [GameCapture] Debug 訊息已移除。
                 }
                 else
                 {
                     int error = Marshal.GetLastWin32Error();
-                    // DEBUG MARKED: Debug.WriteLine(
-                        // DEBUG MARKED: $"[GameCapture] RegisterHotKey failed. Win32Error={error}");
+                    // [GameCapture] Debug 訊息已移除。
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine(
-                    $"[GameCapture] RegisterHotKey exception: {ex.Message}");
+                // [GameCapture] Debug 訊息已移除。
             }
         }
 
@@ -17370,10 +17397,9 @@ namespace QuickPlayCSharp.UI
                         GameCaptureHotKeyId);
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine(
-                    $"[GameCapture] UnregisterHotKey exception: {ex.Message}");
+                // [GameCapture] Debug 訊息已移除。
             }
             finally
             {
@@ -19407,10 +19433,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     screenshotPaths.Add(indexedPath);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    Debug.WriteLine(
-                        $"[GameCapture] Separate window {i + 1} failed: {ex.Message}");
+                    // [GameCapture] Debug 訊息已移除。
                 }
             }
 
@@ -19782,8 +19807,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 原圖移到 GPC\Temp，而不是刪除。
                     File.Move(existingPath, backupPath);
 
-                    Debug.WriteLine(
-                        $"[GameCapture][ReplaceBackup] {existingPath} -> {backupPath}");
+                    // [GameCapture] Debug 訊息已移除。
                 }
 
                 string sourceFullPath = Path.GetFullPath(screenshotPath);
@@ -19864,9 +19888,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }, DispatcherPriority.Background);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine($"[GameCapture][RefreshPreview] {ex}");
+                // [GameCapture] Debug 訊息已移除。
             }
         }
 
@@ -20133,8 +20157,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine(
-                            $"[GameCapture] Window {hwnd} capture failed: {ex.Message}");
+                        LogGameCaptureDiagnostic($"Window {hwnd} capture failed: {ex}");
                     }
                 }
 
@@ -20254,11 +20277,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         suffix++;
                     }
 
+                    LogGameCaptureDiagnostic(
+                        $"Before save: path={screenshotPath}; format={format}; mergeWindows={_captureGameMergeWindows}; " +
+                        $"{DescribeCaptureBitmap(finalBitmap)}");
+
                     finalBitmap.Save(
                         screenshotPath,
                         format == "jpg"
                             ? System.Drawing.Imaging.ImageFormat.Jpeg
                             : System.Drawing.Imaging.ImageFormat.Png);
+
+                    var savedFile = new FileInfo(screenshotPath);
+                    LogGameCaptureDiagnostic(
+                        $"Save completed: path={screenshotPath}; bytes={savedFile.Length}; " +
+                        $"dimensions={finalBitmap.Width}x{finalBitmap.Height}");
 
                     finalBitmap.Dispose();
 
@@ -20306,12 +20338,62 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 new List<IntPtr> { hwnd });
         }
 
+        // 截圖診斷輸出已停用；保留方法與所有呼叫，避免改動已驗證的截圖流程。
+        private static void LogGameCaptureDiagnostic(string message)
+        {
+            // Intentionally no output.
+        }
+
+        private static string DescribeCaptureBitmap(System.Drawing.Bitmap bitmap)
+        {
+            if (bitmap == null)
+                return "bitmap=null";
+
+            int[] xs = { 0, bitmap.Width / 4, bitmap.Width / 2,
+                Math.Max(0, bitmap.Width * 3 / 4), Math.Max(0, bitmap.Width - 1) };
+            int[] ys = { 0, bitmap.Height / 4, bitmap.Height / 2,
+                Math.Max(0, bitmap.Height * 3 / 4), Math.Max(0, bitmap.Height - 1) };
+
+            int total = 0;
+            int nearWhite = 0;
+            int nearBlack = 0;
+            long sumR = 0, sumG = 0, sumB = 0;
+            var samples = new List<string>();
+
+            foreach (int y in ys)
+            {
+                foreach (int x in xs)
+                {
+                    System.Drawing.Color c = bitmap.GetPixel(x, y);
+                    total++;
+                    sumR += c.R;
+                    sumG += c.G;
+                    sumB += c.B;
+                    if (c.R >= 245 && c.G >= 245 && c.B >= 245) nearWhite++;
+                    if (c.R <= 8 && c.G <= 8 && c.B <= 8) nearBlack++;
+
+                    if (samples.Count < 5)
+                        samples.Add($"({x},{y})=#{c.R:X2}{c.G:X2}{c.B:X2}");
+                }
+            }
+
+            if (total == 0)
+                return $"size={bitmap.Width}x{bitmap.Height}; no samples";
+
+            return $"size={bitmap.Width}x{bitmap.Height}; samples={total}; " +
+                $"nearWhite={nearWhite}/{total}; nearBlack={nearBlack}/{total}; " +
+                $"avgRGB=({sumR / total},{sumG / total},{sumB / total}); " +
+                $"pixels=[{string.Join(", ", samples)}]";
+        }
+
         private System.Drawing.Bitmap CaptureSingleGameWindowBitmap(
             IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero)
                 throw new InvalidOperationException(
                     "遊戲視窗 Handle 無效。");
+
+            LogGameCaptureDiagnostic($"Begin window capture: hwnd=0x{hwnd.ToInt64():X}");
 
             // =========================================================
             // ⭐ DirectX / Vulkan：
@@ -20353,6 +20435,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     "無法取得遊戲視窗的螢幕座標。");
             }
 
+            LogGameCaptureDiagnostic(
+                $"Window geometry: hwnd=0x{hwnd.ToInt64():X}; clientRect=({clientRect.Left},{clientRect.Top},{clientRect.Right},{clientRect.Bottom}); " +
+                $"screenOrigin=({screenPoint.X},{screenPoint.Y}); clientSize={clientWidth}x{clientHeight}; " +
+                $"windowRect={(GetWindowRect(hwnd, out RECT windowRect) ? $"({windowRect.Left},{windowRect.Top},{windowRect.Right},{windowRect.Bottom})" : "unavailable")}");
+
             using var bitmap =
                 new System.Drawing.Bitmap(
                     clientWidth,
@@ -20360,6 +20447,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     System.Drawing.Imaging.PixelFormat.Format32bppArgb);
 
             bool screenCaptureSucceeded = false;
+            string captureSource = "None";
 
             // =========================================================
             // 第一優先：直接抓螢幕上的遊戲畫面。
@@ -20380,13 +20468,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         System.Drawing.CopyPixelOperation.SourceCopy);
                 }
 
-                screenCaptureSucceeded =
-                    !IsBitmapEffectivelyBlack(bitmap);
+                string screenBitmapDescription = DescribeCaptureBitmap(bitmap);
+                bool screenBitmapBlack = IsBitmapEffectivelyBlack(bitmap);
+                bool screenBitmapWhite = IsBitmapEffectivelyWhite(bitmap);
+                // 黑畫面或幾乎全白畫面都視為無效擷取結果。
+                // PrintWindow 回傳 true 不代表內容一定有效，因此兩種來源都要檢查。
+                screenCaptureSucceeded = !screenBitmapBlack && !screenBitmapWhite;
+                if (screenCaptureSucceeded)
+                    captureSource = "CopyFromScreen";
+
+                LogGameCaptureDiagnostic(
+                    $"CopyFromScreen completed: blackCheck={screenBitmapBlack}; whiteCheck={screenBitmapWhite}; " +
+                    $"accepted={screenCaptureSucceeded}; {screenBitmapDescription}");
             }
             catch (Exception ex)
             {
-                Debug.WriteLine(
-                    $"[GameCapture] CopyFromScreen failed: {ex.Message}");
+                LogGameCaptureDiagnostic($"CopyFromScreen threw: {ex}");
             }
 
             // =========================================================
@@ -20394,6 +20491,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!screenCaptureSucceeded)
             {
+                LogGameCaptureDiagnostic("CopyFromScreen result rejected (black/white invalid-image check); trying PrintWindow PW_CLIENTONLY.");
+
                 using (System.Drawing.Graphics graphics =
                     System.Drawing.Graphics.FromImage(bitmap))
                 {
@@ -20402,27 +20501,431 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     try
                     {
-                        screenCaptureSucceeded =
+                        bool printWindowReturned =
                             PrintWindow(
                                 hwnd,
                                 hdc,
                                 PW_CLIENTONLY);
+
+                        // API 回傳成功不等於畫面有效；拒絕全黑或近乎全白的結果。
+                        bool printWindowBlack = IsBitmapEffectivelyBlack(bitmap);
+                        bool printWindowWhite = IsBitmapEffectivelyWhite(bitmap);
+                        screenCaptureSucceeded =
+                            printWindowReturned &&
+                            !printWindowBlack &&
+                            !printWindowWhite;
+
+                        if (screenCaptureSucceeded)
+                            captureSource = "PrintWindow";
+
+                        LogGameCaptureDiagnostic(
+                            $"PrintWindow validation: returned={printWindowReturned}; " +
+                            $"blackCheck={printWindowBlack}; whiteCheck={printWindowWhite}; " +
+                            $"accepted={screenCaptureSucceeded}");
                     }
                     finally
                     {
                         graphics.ReleaseHdc(hdc);
                     }
+
+                    LogGameCaptureDiagnostic(
+                        $"PrintWindow final result accepted={screenCaptureSucceeded}; {DescribeCaptureBitmap(bitmap)}");
+                }
+            }
+
+            // =========================================================
+            // 第三優先：GetDC(hwnd) + BitBlt。
+            // CopyFromScreen 與 PrintWindow 都可能無法取得舊式遊戲或特殊
+            // 呈現模式的畫面，因此再嘗試從視窗 Client DC 複製一次。
+            // =========================================================
+            if (!screenCaptureSucceeded)
+            {
+                LogGameCaptureDiagnostic("PrintWindow result rejected; trying fallback GetDC(hwnd) + BitBlt.");
+                IntPtr sourceHdc = IntPtr.Zero;
+                try
+                {
+                    sourceHdc = GetDC(hwnd);
+                    if (sourceHdc == IntPtr.Zero)
+                    {
+                        int error = Marshal.GetLastWin32Error();
+                        LogGameCaptureDiagnostic($"GetDC(hwnd) failed; Win32Error={error}.");
+                    }
+                    else
+                    {
+                        using (System.Drawing.Graphics graphics =
+                            System.Drawing.Graphics.FromImage(bitmap))
+                        {
+                            IntPtr destinationHdc = graphics.GetHdc();
+                            bool bitBltReturned;
+                            int bitBltError = 0;
+                            try
+                            {
+                                bitBltReturned = BitBlt(
+                                    destinationHdc,
+                                    0, 0,
+                                    clientWidth, clientHeight,
+                                    sourceHdc,
+                                    0, 0,
+                                    SRCCOPY);
+                                if (!bitBltReturned)
+                                    bitBltError = Marshal.GetLastWin32Error();
+                            }
+                            finally
+                            {
+                                graphics.ReleaseHdc(destinationHdc);
+                            }
+
+                            bool bitBltBlack = IsBitmapEffectivelyBlack(bitmap);
+                            bool bitBltWhite = IsBitmapEffectivelyWhite(bitmap);
+                            screenCaptureSucceeded = bitBltReturned && !bitBltBlack && !bitBltWhite;
+                            if (screenCaptureSucceeded)
+                                captureSource = "GetDC+BitBlt";
+
+                            LogGameCaptureDiagnostic(
+                                $"GetDC+BitBlt validation: returned={bitBltReturned}; Win32Error={bitBltError}; " +
+                                $"blackCheck={bitBltBlack}; whiteCheck={bitBltWhite}; accepted={screenCaptureSucceeded}; " +
+                                DescribeCaptureBitmap(bitmap));
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogGameCaptureDiagnostic($"GetDC+BitBlt threw: {ex}");
+                }
+                finally
+                {
+                    if (sourceHdc != IntPtr.Zero)
+                        ReleaseDC(hwnd, sourceHdc);
+                }
+            }
+
+            // =========================================================
+            // 第四優先：Windows Graphics Capture。
+            // 前三種 GDI 路徑都可能無法讀取 DirectX / 硬體加速視窗；
+            // 此時改用 Windows 原生視窗擷取 API。
+            // =========================================================
+            if (!screenCaptureSucceeded)
+            {
+                LogGameCaptureDiagnostic("GDI capture modes rejected; trying Windows Graphics Capture.");
+                try
+                {
+                    // WGC 的 WinRT 資源需要在建立它們的 UI STA 執行緒上清理。
+                    // 以 DispatcherFrame 等待非同步工作，讓 UI Dispatcher 繼續處理
+                    // await continuation；避免同步 GetResult 阻塞 Dispatcher，並避免
+                    // 在 ThreadPool 執行緒 Dispose GraphicsCaptureSession 時發生 0x8001010E。
+                    Task<System.Drawing.Bitmap?> wgcTask =
+                        CaptureWindowWithWindowsGraphicsCaptureAsync(hwnd);
+
+                    if (!wgcTask.IsCompleted)
+                    {
+                        var dispatcherFrame = new DispatcherFrame();
+                        _ = wgcTask.ContinueWith(
+                            _ => Dispatcher.BeginInvoke(
+                                DispatcherPriority.Background,
+                                new Action(() => dispatcherFrame.Continue = false)),
+                            CancellationToken.None,
+                            TaskContinuationOptions.None,
+                            TaskScheduler.Default);
+                        Dispatcher.PushFrame(dispatcherFrame);
+                    }
+
+                    using System.Drawing.Bitmap? wgcBitmap =
+                        wgcTask.GetAwaiter().GetResult();
+
+                    if (wgcBitmap != null)
+                    {
+                        bool wgcBlack = IsBitmapEffectivelyBlack(wgcBitmap);
+                        bool wgcWhite = IsBitmapEffectivelyWhite(wgcBitmap);
+                        screenCaptureSucceeded = !wgcBlack && !wgcWhite;
+
+                        LogGameCaptureDiagnostic(
+                            $"Windows Graphics Capture validation: blackCheck={wgcBlack}; " +
+                            $"whiteCheck={wgcWhite}; accepted={screenCaptureSucceeded}; " +
+                            DescribeCaptureBitmap(wgcBitmap));
+
+                        if (screenCaptureSucceeded)
+                        {
+                            LogGameCaptureDiagnostic("Capture selected final source=WindowsGraphicsCapture.");
+                            return new System.Drawing.Bitmap(wgcBitmap);
+                        }
+                    }
+                    else
+                    {
+                        LogGameCaptureDiagnostic("Windows Graphics Capture returned no bitmap.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogGameCaptureDiagnostic($"Windows Graphics Capture threw: {ex}");
                 }
             }
 
             if (!screenCaptureSucceeded)
             {
+                LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture were rejected.");
                 throw new InvalidOperationException(
-                    "無法擷取遊戲畫面。DirectX / Vulkan 遊戲請確認遊戲畫面目前可見。");
+                    "無法取得有效的遊戲畫面：CopyFromScreen、PrintWindow、GetDC+BitBlt 與 Windows Graphics Capture 均擷取失敗，或只取得全黑／近乎全白畫面。請確認遊戲畫面目前可見；詳細資訊請查看 ScreenShots/GameCaptureDiagnostics.log。");
             }
+
+            LogGameCaptureDiagnostic(
+                $"Capture selected final source={captureSource}; " +
+                $"{DescribeCaptureBitmap(bitmap)}");
 
             // using var 不能直接把 bitmap 回傳，因此建立獨立複本。
             return new System.Drawing.Bitmap(bitmap);
+        }
+
+        private static async Task<System.Drawing.Bitmap?> CaptureWindowWithWindowsGraphicsCaptureAsync(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero)
+                return null;
+
+            if (!GraphicsCaptureSession.IsSupported())
+                throw new NotSupportedException("此 Windows 版本不支援 Windows Graphics Capture。");
+
+            GraphicsCaptureItem? item = null;
+            IDirect3DDevice? winRtDevice = null;
+            Direct3D11CaptureFramePool? framePool = null;
+            GraphicsCaptureSession? session = null;
+            IntPtr d3dDevice = IntPtr.Zero;
+            IntPtr dxgiDevice = IntPtr.Zero;
+            IntPtr winRtDevicePtr = IntPtr.Zero;
+
+            try
+            {
+                // 由 HWND 建立 GraphicsCaptureItem，不需要顯示系統選取器。
+                // .NET 8 不提供舊版 WindowsRuntimeMarshal.GetActivationFactory。
+                // 直接透過 WinRT API 取得 GraphicsCaptureItem 的 interop factory。
+                const string graphicsCaptureItemRuntimeClass = "Windows.Graphics.Capture.GraphicsCaptureItem";
+                int hr = WindowsCreateString(
+                    graphicsCaptureItemRuntimeClass,
+                    (uint)graphicsCaptureItemRuntimeClass.Length,
+                    out IntPtr runtimeClassName);
+                Marshal.ThrowExceptionForHR(hr);
+                IntPtr factoryPtr = IntPtr.Zero;
+                try
+                {
+                    Guid interopIid = typeof(IGraphicsCaptureItemInterop).GUID;
+                    hr = RoGetActivationFactory(runtimeClassName, ref interopIid, out factoryPtr);
+                    Marshal.ThrowExceptionForHR(hr);
+                }
+                finally
+                {
+                    WindowsDeleteString(runtimeClassName);
+                }
+
+                IGraphicsCaptureItemInterop interop;
+                try
+                {
+                    interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factoryPtr);
+                }
+                finally
+                {
+                    Marshal.Release(factoryPtr);
+                }
+
+                // CreateForWindow 要求的是 IGraphicsCaptureItem 介面 IID，
+                // 不能傳入 WinRT runtime class GraphicsCaptureItem 的 GUID。
+                Guid itemIid = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760");
+                hr = interop.CreateForWindow(hwnd, ref itemIid, out IntPtr itemPtr);
+                Marshal.ThrowExceptionForHR(hr);
+                try
+                {
+                    item = WinRT.MarshalInterface<GraphicsCaptureItem>.FromAbi(itemPtr);
+                }
+                finally
+                {
+                    Marshal.Release(itemPtr);
+                }
+
+                // 建立支援 BGRA 的 D3D11 裝置，並轉成 WinRT IDirect3DDevice。
+                const uint D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20;
+                const int D3D_DRIVER_TYPE_HARDWARE = 1;
+                const int D3D11_SDK_VERSION = 7;
+                Guid dxgiDeviceIid = new Guid("54EC77FA-1377-44E6-8C32-88FD5F44C84C");
+
+                hr = D3D11CreateDevice(
+                    IntPtr.Zero,
+                    D3D_DRIVER_TYPE_HARDWARE,
+                    IntPtr.Zero,
+                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    IntPtr.Zero,
+                    0,
+                    D3D11_SDK_VERSION,
+                    out d3dDevice,
+                    out _,
+                    out _);
+                if (hr < 0 || d3dDevice == IntPtr.Zero)
+                    Marshal.ThrowExceptionForHR(hr);
+
+                hr = Marshal.QueryInterface(d3dDevice, ref dxgiDeviceIid, out dxgiDevice);
+                Marshal.ThrowExceptionForHR(hr);
+
+                hr = CreateDirect3D11DeviceFromDXGIDevice(dxgiDevice, out winRtDevicePtr);
+                Marshal.ThrowExceptionForHR(hr);
+                try
+                {
+                    // CreateDirect3D11DeviceFromDXGIDevice 回傳的是 WinRT ABI 介面指標。
+                    // 使用 CsWinRT 投影轉換，避免一般 COM RCW 無法支援 WinRT IDisposable。
+                    winRtDevice = WinRT.MarshalInterface<IDirect3DDevice>.FromAbi(winRtDevicePtr);
+                }
+                finally
+                {
+                    Marshal.Release(winRtDevicePtr);
+                    winRtDevicePtr = IntPtr.Zero;
+                }
+
+                LogGameCaptureDiagnostic("WGC: GraphicsCaptureItem created.");
+                SizeInt32 size = item.Size;
+                if (size.Width <= 0 || size.Height <= 0)
+                    throw new InvalidOperationException("Windows Graphics Capture 回報無效的視窗尺寸。");
+
+                LogGameCaptureDiagnostic($"WGC: item size={size.Width}x{size.Height}; creating frame pool.");
+                framePool = Direct3D11CaptureFramePool.CreateFreeThreaded(
+                    winRtDevice,
+                    DirectXPixelFormat.B8G8R8A8UIntNormalized,
+                    2,
+                    size);
+                session = framePool.CreateCaptureSession(item);
+                LogGameCaptureDiagnostic("WGC: capture session created; registering FrameArrived.");
+
+                var frameReady = new TaskCompletionSource<SoftwareBitmap>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                TypedEventHandler<Direct3D11CaptureFramePool, object>? frameHandler = null;
+                frameHandler = async (sender, args) =>
+                {
+                    try
+                    {
+                        using Direct3D11CaptureFrame? frame = sender.TryGetNextFrame();
+                        if (frame == null)
+                            return;
+
+                        SoftwareBitmap softwareBitmap =
+                            await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Surface).AsTask().ConfigureAwait(false);
+                        frameReady.TrySetResult(softwareBitmap);
+                    }
+                    catch (Exception ex)
+                    {
+                        frameReady.TrySetException(ex);
+                    }
+                };
+
+                framePool.FrameArrived += frameHandler;
+                try
+                {
+                    LogGameCaptureDiagnostic("WGC: starting capture and waiting up to 3 seconds for first frame.");
+                    session.StartCapture();
+                    Task completed = await Task.WhenAny(frameReady.Task, Task.Delay(3000));
+                    if (completed != frameReady.Task)
+                        throw new TimeoutException("Windows Graphics Capture 在 3 秒內未收到畫面影格。");
+
+                    LogGameCaptureDiagnostic("WGC: first frame received; encoding bitmap.");
+                    using SoftwareBitmap softwareBitmap = await frameReady.Task;
+                    using var stream = new InMemoryRandomAccessStream();
+                    BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream).AsTask();
+                    encoder.SetSoftwareBitmap(softwareBitmap);
+                    await encoder.FlushAsync().AsTask();
+                    stream.Seek(0);
+
+                    using Stream managedStream = stream.AsStreamForRead();
+                    using var decoded = new System.Drawing.Bitmap(managedStream);
+                    return new System.Drawing.Bitmap(decoded);
+                }
+                finally
+                {
+                    framePool.FrameArrived -= frameHandler;
+                }
+            }
+            finally
+            {
+                session?.Dispose();
+                framePool?.Dispose();
+                winRtDevice?.Dispose();
+
+                if (winRtDevicePtr != IntPtr.Zero)
+                    Marshal.Release(winRtDevicePtr);
+                if (dxgiDevice != IntPtr.Zero)
+                    Marshal.Release(dxgiDevice);
+                if (d3dDevice != IntPtr.Zero)
+                    Marshal.Release(d3dDevice);
+            }
+        }
+
+        [DllImport("combase.dll", ExactSpelling = true, PreserveSig = true)]
+        private static extern int WindowsCreateString(
+            [MarshalAs(UnmanagedType.LPWStr)] string sourceString,
+            uint length,
+            out IntPtr hstring);
+
+        [DllImport("combase.dll", ExactSpelling = true, PreserveSig = true)]
+        private static extern int WindowsDeleteString(IntPtr hstring);
+
+        [DllImport("combase.dll", ExactSpelling = true, PreserveSig = true)]
+        private static extern int RoGetActivationFactory(
+            IntPtr activatableClassId,
+            ref Guid iid,
+            out IntPtr factory);
+
+        [DllImport("d3d11.dll", ExactSpelling = true)]
+        private static extern int D3D11CreateDevice(
+            IntPtr pAdapter,
+            int driverType,
+            IntPtr software,
+            uint flags,
+            IntPtr pFeatureLevels,
+            uint featureLevels,
+            int sdkVersion,
+            out IntPtr ppDevice,
+            out int pFeatureLevel,
+            out IntPtr ppImmediateContext);
+
+        [DllImport("d3d11.dll", ExactSpelling = true)]
+        private static extern int CreateDirect3D11DeviceFromDXGIDevice(
+            IntPtr dxgiDevice,
+            out IntPtr graphicsDevice);
+
+        [ComImport]
+        [Guid("3628E81B-3CAC-4C60-B7F4-23CE0E0C3356")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IGraphicsCaptureItemInterop
+        {
+            [PreserveSig]
+            int CreateForWindow(
+                IntPtr window,
+                ref Guid iid,
+                out IntPtr result);
+
+            [PreserveSig]
+            int CreateForMonitor(
+                IntPtr monitor,
+                ref Guid iid,
+                out IntPtr result);
+        }
+
+        private static bool IsBitmapEffectivelyWhite(System.Drawing.Bitmap bitmap)
+        {
+            if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
+                return false;
+
+            int[] xs = { 0, bitmap.Width / 4, bitmap.Width / 2,
+                Math.Max(0, bitmap.Width * 3 / 4), Math.Max(0, bitmap.Width - 1) };
+            int[] ys = { 0, bitmap.Height / 4, bitmap.Height / 2,
+                Math.Max(0, bitmap.Height * 3 / 4), Math.Max(0, bitmap.Height - 1) };
+
+            int white = 0;
+            int total = 0;
+            foreach (int y in ys)
+            {
+                foreach (int x in xs)
+                {
+                    System.Drawing.Color c = bitmap.GetPixel(x, y);
+                    total++;
+                    if (c.R >= 245 && c.G >= 245 && c.B >= 245)
+                        white++;
+                }
+            }
+
+            return total > 0 && white >= total * 0.9;
         }
 
         private static bool IsBitmapEffectivelyBlack(System.Drawing.Bitmap bitmap)
@@ -20543,10 +21046,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     0,
                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Debug.WriteLine(
-                    $"[GameCapture] Move preview window failed: {ex.Message}");
+                // [GameCapture] Debug 訊息已移除。
             }
         }
 
@@ -29529,7 +30031,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 // PDFium 開啟失敗時由既有的預覽錯誤流程處理，不輸出 Debug 訊息。
                             }
 
-                            var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
+                            var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
                             modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
                             modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式（第 1 頁起）", Tag = "double" });
@@ -29549,6 +30051,35 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                                 try { Process.Start(new ProcessStartInfo { FileName = reader, Arguments = "\"" + Path.GetFullPath(manualPdfPath) + "\"", UseShellExecute = false }); }
                                 catch (Exception ex) { TopmostMessageBox.Show("無法啟動說明書預覽程式：\n\n" + ex.Message, "開啟說明書失敗", MessageBoxButton.OK, MessageBoxImage.Error); }
+                            };
+                            var manualFolderButton = new Button { Content = "說明書資料夾", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = "使用程式設定的檔案瀏覽器開啟說明書所在資料夾，並選取目前說明書" };
+                            manualFolderButton.Click += (sender, args) =>
+                            {
+                                try
+                                {
+                                    string fullManualPath = Path.GetFullPath(manualPdfPath);
+                                    string folderPath = Path.GetDirectoryName(fullManualPath) ?? string.Empty;
+                                    if (!File.Exists(fullManualPath))
+                                    {
+                                        TopmostMessageBox.Show($"找不到目前遊戲的說明書檔案：\n\n{fullManualPath}", "找不到說明書", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                        return;
+                                    }
+
+                                    if (!LaunchConfiguredImageFolder(fullManualPath, folderPath, out string errorMessage, forceSelectFile: true))
+                                    {
+                                        TopmostMessageBox.Show("無法開啟說明書資料夾：\n\n" + errorMessage, "開啟說明書資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                        return;
+                                    }
+
+                                    string browserDetail = _imageEditorConfig?.UseCustomBrowser == true
+                                        ? (_imageEditorConfig.BrowserOpenFolder ? "自訂檔案瀏覽器（資料夾）" : "自訂檔案瀏覽器")
+                                        : "檔案總管";
+                                    TxtStatus.Text = $"📂 已使用【{browserDetail}】開啟目前遊戲的說明書位置。";
+                                }
+                                catch (Exception ex)
+                                {
+                                    TopmostMessageBox.Show("無法開啟說明書資料夾：\n\n" + ex.Message, "開啟說明書資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
                             };
 
                             var pageLabel = new TextBlock { Text = "第 1 / ? 頁", VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
@@ -30218,6 +30749,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             modeToolbar.Children.Add(modeLabel);
                             modeToolbar.Children.Add(modeCombo);
                             modeToolbar.Children.Add(previewManualButton);
+                            modeToolbar.Children.Add(manualFolderButton);
 
                             var pageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
                             pageControls.Children.Add(previousPageButton);
@@ -31616,7 +32148,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private bool LaunchConfiguredImageFolder(
             string imagePath,
             string folderPath,
-            out string errorMessage)
+            out string errorMessage,
+            bool forceSelectFile = false)
         {
             errorMessage = string.Empty;
 
@@ -31748,7 +32281,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 bool openFolder =
-                    _imageEditorConfig?.BrowserOpenFolder == true;
+                    !forceSelectFile && _imageEditorConfig?.BrowserOpenFolder == true;
 
                 string targetPath =
                     openFolder
@@ -32397,6 +32930,34 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     new Uri("pack://application:,,,/UI/images/No_Manual_Available.png", UriKind.Absolute))
             };
             return new Grid { Children = { image } };
+        }
+
+        // 卡片模式使用與資料模式相同的內嵌預設圖。
+        // 沒有對應 PDF 時，不能因資料夾內殘留同名圖片而誤判為有說明書。
+        private byte[]? LoadNoManualAvailableImageBytes()
+        {
+            try
+            {
+                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();
+                bitmap.UriSource = new Uri(
+                    "pack://application:,,,/UI/images/No_Manual_Available.png",
+                    UriKind.Absolute);
+                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using var stream = new MemoryStream();
+                encoder.Save(stream);
+                return stream.ToArray();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ManualCard] 讀取 No_Manual_Available.png 失敗：{ex.Message}");
+                return null;
+            }
         }
 
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
@@ -37463,25 +38024,34 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     string currentPlatformName = game.Platform ?? string.Empty;
                     byte[]? imageBytes = null;
 
-                    // Manual 是獨立於一般圖片 TypeDetails 的圖庫。
-                    // 卡片模式載入當頁時，先掃描同名 PDF；若缺少任何同名圖檔，
-                    // 就渲染 PDF 第一頁為 PNG，再讀取圖檔供卡片顯示。
+                    // Manual 卡片以 PDF 是否存在作為唯一判斷依據。
+                    // 沒有對應 PDF 時，一律顯示 No_Manual_Available.png，
+                    // 即使說明書資料夾內仍有同名 PNG/JPG，也不可拿來替代。
                     if (string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase))
                     {
                         try
                         {
                             string pdfPath = GetManualPdfPathForRom(game);
                             if (!string.IsNullOrWhiteSpace(pdfPath) && File.Exists(pdfPath))
+                            {
                                 EnsureManualPreviewImageForPdf(pdfPath);
 
-                            // Manual 卡片本質上讀圖檔：即使沒有 PDF，只要同名預覽圖存在也照常顯示。
-                            string previewPath = GetManualPreviewImagePathForRom(game);
-                            if (File.Exists(previewPath))
-                                imageBytes = File.ReadAllBytes(previewPath);
+                                string previewPath = GetManualPreviewImagePathForRom(game);
+                                if (File.Exists(previewPath))
+                                    imageBytes = File.ReadAllBytes(previewPath);
+                            }
+                            else
+                            {
+                                imageBytes = LoadNoManualAvailableImageBytes();
+                            }
                         }
                         catch (Exception ex)
                         {
                             Debug.WriteLine($"[ManualCard] 載入說明書預覽圖失敗：{game.RomName}；{ex.Message}");
+                            // PDF 不存在或讀取失敗時，至少顯示固定的「無說明書」圖。
+                            string pdfPath = GetManualPdfPathForRom(game);
+                            if (string.IsNullOrWhiteSpace(pdfPath) || !File.Exists(pdfPath))
+                                imageBytes = LoadNoManualAvailableImageBytes();
                         }
 
                         if (imageBytes != null && imageBytes.Length > 0)
@@ -43780,7 +44350,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            string imageType = GetCurrentCardImageTypeNameInternal();
+            // 防止圖片類型在執行期為 null，避免傳入非 nullable 參數時產生 CS8604。
+            string imageType = GetCurrentCardImageTypeNameInternal() ?? string.Empty;
 
             // 卡片目前顯示 Manual 時，圖片應寫入說明書資料夾，
             // 並使用該遊戲的 Manual 檔名，而不是一般圖片類別的設定。
@@ -43791,7 +44362,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            await ImportDroppedGameImageAsync(game, imageType, droppedPath);
+            await ImportDroppedGameImageAsync(game, imageType ?? string.Empty, droppedPath);
             e.Handled = true;
         }
 
