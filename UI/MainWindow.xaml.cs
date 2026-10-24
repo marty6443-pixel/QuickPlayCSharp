@@ -3021,7 +3021,37 @@ namespace QuickPlayCSharp.UI
                 File.Move(tempPath, path);
         }
 
-        private static PlatformBasicGameRecord ToPlatformBasicGameRecord(GameRom rom)
+        private bool ShouldExchangeNamesForConfiguredLanguage(GameRom rom)
+        {
+            if (rom == null || _cachedGameAISettings == null ||
+                !string.Equals(_cachedGameAISettings.RenameAction, "ChangeToLangName", StringComparison.Ordinal))
+                return false;
+
+            return !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                   !string.IsNullOrWhiteSpace(rom.Language) &&
+                   !string.Equals(
+                       rom.Language,
+                       _cachedGameAISettings.TargetLanguage,
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        private (string RomName, string AlternativeName) GetStandardGameNames(GameRom rom)
+        {
+            string currentRomName = rom.RomName ?? string.Empty;
+            string currentAlternativeName = rom.AlternativeName ?? string.Empty;
+
+            // 建立資料時，除了尊重物件上的互換旗標，也要處理設定要求互換、
+            // 但目前 Parent / ROM 尚未同步旗標的情況。此方法只產生標準化字串，
+            // 不改動畫面中的 GameRom。
+            bool namesNeedNormalization =
+                rom.IsNameExchanged || ShouldExchangeNamesForConfiguredLanguage(rom);
+
+            return namesNeedNormalization
+                ? (currentAlternativeName, currentRomName)
+                : (currentRomName, currentAlternativeName);
+        }
+
+        private PlatformBasicGameRecord ToPlatformBasicGameRecord(GameRom rom)
         {
             // Database 的 key 使用 GameRom.RomFileName。
             // RomFileName 已經是實際檔案的無副檔名名稱；例如：
@@ -3031,17 +3061,13 @@ namespace QuickPlayCSharp.UI
             // 不可用 RomName 取代，也不可重新對 RomFileName 做副檔名切割。
             string databaseKey = GetGeneralPlatformRomFileKey(rom);
 
-            // ⭐ V88：Platform Basic Database 永遠保存「語意資料」，
-            // 不保存目前 UI 的名稱互換狀態。
-            // 當「遊戲名稱 / 譯名互換」開啟時，記憶體中的 RomName / AlternativeName
-            // 是反過來的；若直接寫入 DB，下一次重新 Scan 套用 DB 時就會把
-            // 遊戲名稱與譯名顛倒。
-            string semanticRomName = rom.IsNameExchanged
-                ? (rom.AlternativeName ?? string.Empty)
-                : (rom.RomName ?? string.Empty);
-            string semanticAlternativeName = rom.IsNameExchanged
-                ? (rom.RomName ?? string.Empty)
-                : (rom.AlternativeName ?? string.Empty);
+            // Platform Basic Database 一律保存標準順序：
+            // RomName = 原文名稱；AlternativeName = 譯名。
+            // 互換旗標若未同步到 Parent，則依目前名稱管理設定與遊戲語言補判斷。
+            // 僅建立區域字串，不修改目前畫面中的 GameRom。
+            var standardNames = GetStandardGameNames(rom);
+            string semanticRomName = standardNames.RomName;
+            string semanticAlternativeName = standardNames.AlternativeName;
 
             return new PlatformBasicGameRecord
             {
@@ -3247,7 +3273,7 @@ namespace QuickPlayCSharp.UI
             public List<string> MemberRomFileNames { get; set; } = new List<string>();
         }
 
-        private static List<GeneralPlatformOldGroup> CaptureGeneralPlatformGroups(List<GameRom> oldPlatformRoms)
+        private List<GeneralPlatformOldGroup> CaptureGeneralPlatformGroups(List<GameRom> oldPlatformRoms)
         {
             var result = new List<GeneralPlatformOldGroup>();
 
@@ -3283,12 +3309,16 @@ namespace QuickPlayCSharp.UI
                 if (string.IsNullOrWhiteSpace(anchorKey) || memberKeys.Count == 0)
                     continue;
 
+                // Group Recovery 與平台基本資料使用相同的標準名稱規則；
+                // 不可直接把 UI 中可能已互換的 Parent 名稱寫進 .groups.json。
+                var standardParentNames = GetStandardGameNames(parent);
+
                 result.Add(new GeneralPlatformOldGroup
                 {
                     GroupId = group.Key,
                     AnchorRomFileName = anchorKey,
-                    ParentRomName = parent.RomName ?? string.Empty,
-                    ParentAlternativeName = parent.AlternativeName ?? string.Empty,
+                    ParentRomName = standardParentNames.RomName,
+                    ParentAlternativeName = standardParentNames.AlternativeName,
                     ParentIsGroupExpanded = parent.IsGroupExpanded,
                     ParentForceShowChildIcon = parent.ForceShowChildIcon,
                     MemberRomFileNames = memberKeys
@@ -4029,6 +4059,58 @@ namespace QuickPlayCSharp.UI
                     rom.IsFileMissing = false;
                     rom.IsSoftlist = false;
                     rom.SoftlistPlatform = string.Empty;
+                }
+
+                // 重要：群組重建前，先把「本次沒有掃到」但原本仍存在於舊快取的
+                // 實際遊戲 / Child 補回 platformRoms。若只掃 .chd，掃描結果可能只包含
+                // 多碟群組中的一片；若在這裡直接依掃描結果計算 foundMembers，會誤判
+                // 群組只剩一個 Child，清除 Group 標記。稍後才補回舊 Child 時就會造成
+                // Child 有 GroupId、卻沒有對應 Parent 的診斷異常。
+                // Parent 本身不補入：RebuildGeneralPlatformGroups 會依 oldGroups / Recovery
+                // 重新建立 Parent，避免把舊 Parent 當成一般遊戲再次清除群組狀態。
+                var mergedRomPathsBeforeGroupRebuild = new HashSet<string>(
+                    platformRoms
+                        .Where(r => !string.IsNullOrWhiteSpace(r.RomPath))
+                        .Select(r => r.RomPath),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var mergedFileKeysBeforeGroupRebuild = new HashSet<string>(
+                    platformRoms
+                        .Where(r => string.IsNullOrWhiteSpace(r.RomPath))
+                        .Select(GetGeneralPlatformRomFileKey)
+                        .Where(k => !string.IsNullOrWhiteSpace(k)),
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (var oldRom in oldPlatformRoms.Where(r => !r.IsGroupParent))
+                {
+                    bool alreadyIncluded;
+                    if (!string.IsNullOrWhiteSpace(oldRom.RomPath))
+                    {
+                        alreadyIncluded = mergedRomPathsBeforeGroupRebuild.Contains(oldRom.RomPath);
+                    }
+                    else
+                    {
+                        string oldFileKey = GetGeneralPlatformRomFileKey(oldRom);
+                        alreadyIncluded = !string.IsNullOrWhiteSpace(oldFileKey) &&
+                            mergedFileKeysBeforeGroupRebuild.Contains(oldFileKey);
+                    }
+
+                    if (alreadyIncluded)
+                        continue;
+
+                    var retainedRom = CloneRomForDiskSnapshot(oldRom);
+                    NormalizeGameRomNameSemantics(retainedRom);
+                    retainedRom.Platform = currentPlatform ?? string.Empty;
+                    platformRoms.Add(retainedRom);
+
+                    if (!string.IsNullOrWhiteSpace(retainedRom.RomPath))
+                        mergedRomPathsBeforeGroupRebuild.Add(retainedRom.RomPath);
+                    else
+                    {
+                        string retainedFileKey = GetGeneralPlatformRomFileKey(retainedRom);
+                        if (!string.IsNullOrWhiteSpace(retainedFileKey))
+                            mergedFileKeysBeforeGroupRebuild.Add(retainedFileKey);
+                    }
                 }
 
                 var recovery = LoadPlatformGroupRecoveryDatabase(currentPlatform ?? string.Empty);
@@ -5617,12 +5699,44 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
-            await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
+            // 在掃描前記住搜尋狀態；掃描流程可能重建資料或清單，
+            // 因此完成後要依原本的搜尋條件重新執行一次搜尋。
+            bool wasSearchingBeforeScan = _isSearching &&
+                !string.IsNullOrWhiteSpace(_currentSearchKeyword);
+            string searchCriteriaBeforeScan = _currentSearchCriteria;
+            string searchKeywordBeforeScan = _currentSearchKeyword;
 
-            // ====================================================================
-            // 🎯【終極狀態定錨】：掃描完美落幕！立刻發動維持搜尋模式刷新
-            // ====================================================================
-            RefreshListKeepSearchMode();
+            // 🔒 從按下 Scan 開始停用主視窗，涵蓋掃描前回存 allScannedRoms、
+            // Advanced Scan 設定、實際掃描、資料合併，以及最後的清單刷新。
+            // 不論使用者取消、掃描正常結束或發生例外，都由此處統一恢復視窗。
+            this.IsEnabled = false;
+            try
+            {
+                await ExecuteRomScanAsync(targetPlatformConfig, currentPlatform);
+
+                // 若掃描前正處於搜尋狀態，使用原本的搜尋欄位與關鍵字重新搜尋，
+                // 讓新掃描到的遊戲也能納入結果；否則維持一般清單刷新行為。
+                if (wasSearchingBeforeScan)
+                {
+                    FilterRomList(searchCriteriaBeforeScan, searchKeywordBeforeScan);
+                }
+                else
+                {
+                    RefreshListKeepSearchMode();
+                }
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(
+                    $"掃描流程發生未預期錯誤：{ex.Message}",
+                    "掃描錯誤",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                this.IsEnabled = true;
+            }
         }
 
         // ================================================================
@@ -9758,6 +9872,122 @@ namespace QuickPlayCSharp.UI
             return "English";
         }
 
+        /// <summary>
+        /// Scan 前將目前記憶體中的 ROM 清單安全提交到 rom_cache.json，
+        /// 並清除已經反映在記憶體 / cache 的 Delete Delta。
+        /// Update Delta 必須保留，因為一般平台資料夾搬家時仍可能需要移植到新路徑。
+        /// </summary>
+        private async Task<bool> CommitRomCacheBaselineBeforeScanAsync()
+        {
+            List<RomChangeRecord> updateRecords = new List<RomChangeRecord>();
+
+            try
+            {
+                if (File.Exists(_romChangesPath))
+                {
+                    string json = await File.ReadAllTextAsync(_romChangesPath);
+                    var existingRecords =
+                        System.Text.Json.JsonSerializer.Deserialize<List<RomChangeRecord>>(
+                            json,
+                            new System.Text.Json.JsonSerializerOptions
+                            {
+                                PropertyNameCaseInsensitive = true,
+                                ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                            });
+
+                    if (existingRecords != null)
+                    {
+                        updateRecords = existingRecords
+                            .Where(r =>
+                                r != null &&
+                                string.Equals(r.Action, "Update", StringComparison.OrdinalIgnoreCase) &&
+                                !string.IsNullOrWhiteSpace(r.Key))
+                            .Select(r => new RomChangeRecord
+                            {
+                                Action = r.Action,
+                                Key = r.Key,
+                                Rom = r.Rom,
+                                Changes = r.Changes == null
+                                    ? null
+                                    : new Dictionary<string, System.Text.Json.JsonElement>(r.Changes)
+                            })
+                            .ToList();
+                    }
+                }
+
+                // 暫時要求 Full Save 保留原始 Delta，避免 cache 提交成功後、
+                // Update Delta 尚未安全重寫前發生 I/O 失敗而遺失使用者資料。
+                bool previousPreserveFlag = _preserveRomChangesAfterFullSave;
+                _preserveRomChangesAfterFullSave = true;
+                bool saveSucceeded;
+                try
+                {
+                    saveSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
+                }
+                finally
+                {
+                    _preserveRomChangesAfterFullSave = previousPreserveFlag;
+                }
+
+                // 完整快取提交失敗時，原始 Delta 檔仍保留，掃描也不應繼續。
+                if (!saveSucceeded)
+                    return false;
+
+                string cachePath = GetRomCachePath();
+                if (!IsValidRomCacheJson(cachePath))
+                    return false;
+
+                if (updateRecords.Count == 0)
+                {
+                    ClearRomChangesFile();
+                    return !File.Exists(_romChangesPath);
+                }
+
+                // Full Save 可能已清除 Delta；將尚需供路徑搬家移植的 Update 記錄安全寫回。
+                string tempPath = _romChangesPath + ".scan.tmp";
+                string changesJson = System.Text.Json.JsonSerializer.Serialize(
+                    updateRecords,
+                    new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true,
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+                        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+                    });
+
+                Directory.CreateDirectory(Path.GetDirectoryName(_romChangesPath)!);
+                await File.WriteAllTextAsync(tempPath, changesJson, Encoding.UTF8);
+
+                using (var verifyStream = File.OpenRead(tempPath))
+                using (var verifyDocument = System.Text.Json.JsonDocument.Parse(verifyStream))
+                {
+                    if (verifyDocument.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array)
+                        throw new IOException("rom_changes 暫存檔格式無效。");
+                }
+
+                if (File.Exists(_romChangesPath))
+                    File.Replace(tempPath, _romChangesPath, null);
+                else
+                    File.Move(tempPath, _romChangesPath);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[rom_changes] Scan 前提交基準失敗：{ex}");
+                return false;
+            }
+            finally
+            {
+                try
+                {
+                    string tempPath = _romChangesPath + ".scan.tmp";
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch { }
+            }
+        }
+
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
             // 僅一般平台資料移植流程需要在 Scan 前還原、結束後重套名稱交換規則。
@@ -9778,15 +10008,29 @@ namespace QuickPlayCSharp.UI
 
             if (advancedScanWin.ShowDialog() != true) return;
 
+            // 掃描前先提交目前記憶體中的完整 ROM 清單，避免舊的 Delete Delta
+            // 在下次 F5 / 啟動時再次刪除仍存在實體檔案的遊戲。
+            // Update Delta 仍可能需要在一般平台搬家時移植到新路徑，因此只移除
+            // Delete 記錄，保留 Update 記錄；只有 cache 安全提交成功才會繼續 Scan。
+            bool scanBaselineCommitted = await CommitRomCacheBaselineBeforeScanAsync();
+            if (!scanBaselineCommitted)
+            {
+                TopmostMessageBox.Show(
+                    "掃描前無法安全提交 ROM 快取，因此已取消本次掃描。\n原有 rom_changes.json 已保留，請確認磁碟空間與檔案權限後再試。",
+                    "掃描前儲存失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
             // 從這裡開始是真正的 ROM 掃描流程。
             _isScanningRoms = true;
             _isRomScanningForDeltaProtection = true;
             _scanLockedPlatformTag =
                 "PLAT_" + (currentPlatform ?? string.Empty);
 
-            // 🔒 一般平台 ROM Scan 期間停用整個主視窗，避免使用者操作其他控制項。
-            // 原本的 _isScanningRoms / 警告防護仍保留，作為程式內部的第二層保護。
-            this.IsEnabled = false;
+            // 主視窗的停用／恢復由 BtnScan_Click 統一管理，讓掃描前回存與最後刷新
+            // 也包含在鎖定期間，避免內層流程提前重新啟用視窗。
 
             // 📢 掃描期間在下方狀態列告知使用者目前正在掃描。
             TxtStatus.Text =
@@ -10739,8 +10983,7 @@ namespace QuickPlayCSharp.UI
                 _scanLockedPlatformTag = string.Empty;
                 _isRestoringScanLockedPlatformSelection = false;
 
-                // 🔓 掃描成功、失敗或發生例外後，恢復整個主視窗。
-                this.IsEnabled = true;
+                // 主視窗由 BtnScan_Click 的 finally 統一恢復，確保最後清單刷新也在鎖定期間。
             }
         }
         private void EnsureSortWeights()
