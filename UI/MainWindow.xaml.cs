@@ -3516,6 +3516,14 @@ namespace QuickPlayCSharp.UI
                             parent.RomName ?? string.Empty);
                     }
 
+                    // Parent 是純容器，不保留自己的遊玩時間；每次建立／重建群組時，
+                    // 立即以本群組實際 Child 的累積時間總和作為 Parent 的時間。
+                    // 只加總 Child，絕不把舊 Parent 的時間再算進去，避免重複計算。
+                    long groupPlayTimeSeconds = foundMembers.Sum(child =>
+                        Math.Max(0L, child.TotalPlayTimeSeconds));
+                    parent.TotalPlayTimeSeconds = groupPlayTimeSeconds;
+                    parent.SortTotalPlayTimeSeconds = groupPlayTimeSeconds;
+
                     platformRoms.Add(parent);
 
                     // 更新已保留的 Recovery 記錄中的 Parent 顯示狀態；完整成員名單仍保留。
