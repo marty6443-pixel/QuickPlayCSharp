@@ -3211,6 +3211,13 @@ namespace QuickPlayCSharp.UI
             target.Is18Plus = old.Is18Plus;
             target.IsCompleted = old.IsCompleted;
             target.Parameters = old.Parameters;
+            // Scan 只更新檔案清單與基本資料，不能重置既有遊玩時間。
+            // Child 的累積時間必須從舊 cache 保留；Parent 的時間會在群組重建時
+            // 重新計算為所有 Child 的總和，不沿用 Parent 自己的舊值。
+            target.TotalPlayTimeSeconds = old.IsGroupParent
+                ? 0
+                : Math.Max(0L, old.TotalPlayTimeSeconds);
+            target.SortTotalPlayTimeSeconds = target.TotalPlayTimeSeconds;
             if (old.Emulator != null)
                 target.Emulator = old.Emulator;
 
@@ -3253,6 +3260,11 @@ namespace QuickPlayCSharp.UI
             target.IsFavorite = old.IsFavorite;
             target.IsExecutable = old.IsExecutable;
             target.IsCompleted = old.IsCompleted;
+            // ROM Scan 不得重置遊戲累積遊玩時間，即使平台基本資料存在也要保留。
+            target.TotalPlayTimeSeconds = old.IsGroupParent
+                ? 0
+                : Math.Max(0L, old.TotalPlayTimeSeconds);
+            target.SortTotalPlayTimeSeconds = target.TotalPlayTimeSeconds;
             // V88：IsNameExchanged 是 UI 顯示狀態，不隨一般平台資料移植。
             // 名稱本身由 Platform Basic DB / rom_changes 保存為固定語意，
             // Scan 完成後再依目前「遊戲名稱管理」設定重新套用。
@@ -4011,6 +4023,11 @@ namespace QuickPlayCSharp.UI
                                 rom.Is18Plus = orphan.Is18Plus;
                                 rom.IsCompleted = orphan.IsCompleted;
                                 rom.Parameters = orphan.Parameters;
+                                // 孤兒快取移植時也必須保留遊玩時間；Parent 是容器，時間稍後由 Child 加總。
+                                rom.TotalPlayTimeSeconds = orphan.IsGroupParent
+                                    ? 0
+                                    : Math.Max(0L, orphan.TotalPlayTimeSeconds);
+                                rom.SortTotalPlayTimeSeconds = rom.TotalPlayTimeSeconds;
                                 rom.Emulator = orphan.Emulator ?? rom.Emulator;
                                 rom.IsGroupParent = orphan.IsGroupParent;
                                 rom.IsGroupChild = orphan.IsGroupChild;
@@ -4933,9 +4950,15 @@ namespace QuickPlayCSharp.UI
             SanitizeAndFixGroups();
             BuildGroupIndex();
 
-            // 啟動完成後只同步一次所有 Group Parent 的累計時間。
-            // 之後遊戲執行期間由 SyncGroupParentPlayTime 即時維護。
-            SyncAllGroupParentPlayTimes();
+            // 啟動完成後同步所有既有 Group Parent 的累計時間。
+            // Parent 是純容器，時間必須等於所有 Child 的總和；舊版快取中已存在的
+            // Parent 也可能保存舊值，因此若發現差異，必須將修正後的資料寫回快取，
+            // 才能確保下次重新開啟不會再次顯示舊時間。
+            bool existingGroupPlayTimesChanged = SyncAllGroupParentPlayTimes();
+            if (existingGroupPlayTimesChanged)
+            {
+                _ = SaveRomCacheToDiskAsync(fullSave: true);
+            }
 
             // ================================================================
             // 🚀 開機 Merge 完成後，不再等待大型 rom_cache.json 回寫.
@@ -16818,10 +16841,12 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private void SyncAllGroupParentPlayTimes()
+        private bool SyncAllGroupParentPlayTimes()
         {
             if (_allScannedRoms == null || _allScannedRoms.Count == 0)
-                return;
+                return false;
+
+            bool changed = false;
 
             // 只遍歷一次所有 ROM，先把各群組 Child 的遊玩時間加總。
             // 不要在每個 Parent 再掃一次 _allScannedRoms，否則群組很多時
@@ -16849,9 +16874,17 @@ namespace QuickPlayCSharp.UI
                     ? value
                     : 0;
 
+                if (parent.TotalPlayTimeSeconds != total ||
+                    parent.SortTotalPlayTimeSeconds != total)
+                {
+                    changed = true;
+                }
+
                 parent.TotalPlayTimeSeconds = total;
                 parent.SortTotalPlayTimeSeconds = total;
             }
+
+            return changed;
         }
 
         private void StopGamePlayTimeTimer(bool saveChanges)
