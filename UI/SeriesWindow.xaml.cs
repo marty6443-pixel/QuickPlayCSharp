@@ -37,7 +37,11 @@ namespace QuickPlayCSharp.UI
             {
                 // 修改模式
                 TxtSeriesName.Text = existingConfig.SeriesName;
-                CboSeriesIcon.SelectedItem = Path.GetFileName(existingConfig.SeriesIcon);
+                string configuredIcon = Path.GetFileName(existingConfig.SeriesIcon ?? string.Empty);
+                CboSeriesIcon.SelectedItem = CboSeriesIcon.Items.Cast<object>()
+                    .FirstOrDefault(item => string.Equals(item?.ToString(), configuredIcon, StringComparison.OrdinalIgnoreCase))
+                    ?? CboSeriesIcon.Items.Cast<object>()
+                        .FirstOrDefault(item => string.Equals(item?.ToString(), "series.ico", StringComparison.OrdinalIgnoreCase));
 
                 // 🌟【新增】載入現有的代表圖片路徑與說明
                 TxtSeriesImagePath.Text = existingConfig.SeriesImagePath ?? string.Empty;
@@ -72,8 +76,9 @@ namespace QuickPlayCSharp.UI
                                      .ToList();
                 }
 
-                if (files.Count == 0)
-                    files.Add("series.ico");
+                // 內嵌 series.ico 永遠可選，作為新增 / 修改系列的預設圖示。
+                if (!files.Any(f => string.Equals(f, "series.ico", StringComparison.OrdinalIgnoreCase)))
+                    files.Insert(0, "series.ico");
 
                 CboSeriesIcon!.ItemsSource = files;
 
@@ -113,15 +118,11 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                if (!File.Exists(localPath))
-                {
-                    ImgSeriesIconPreview.Source = null;
-                    return;
-                }
-
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
-                bitmap.UriSource = new Uri(localPath);
+                bitmap.UriSource = File.Exists(localPath)
+                    ? new Uri(localPath)
+                    : new Uri("pack://application:,,,/UI/icons/series.ico", UriKind.Absolute);
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
                 bitmap.EndInit();
                 ImgSeriesIconPreview.Source = bitmap;

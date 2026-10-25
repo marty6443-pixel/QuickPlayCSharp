@@ -25,6 +25,7 @@ namespace QuickPlayCSharp.UI
 
         // 🎯 這裡改存「純檔名」（例如 series.ico），方便儲存與跨電腦讀取
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
+        public string OnlineImageSearchPlatformNameResult => GetCurrentOnlineImageSearchPlatformName().Trim();
 
         // 截圖翻譯偏好字型大小：每個平台獨立保存。
         // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
@@ -161,7 +162,10 @@ namespace QuickPlayCSharp.UI
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+                    if (!CboPlatformIcon_Device.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
+                        SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Device.SelectedItem = SelectedPlatformIcon;
+                    TxtOnlineImageSearchPlatformName_Device.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -186,8 +190,11 @@ namespace QuickPlayCSharp.UI
                     }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
-                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "Mess.ico" : savedIcon;
+                    SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+                    if (!CboPlatformIcon_Softlist.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
+                        SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
+                    TxtOnlineImageSearchPlatformName_Softlist.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -212,7 +219,10 @@ namespace QuickPlayCSharp.UI
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+                    if (!CboPlatformIcon_Arcade.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
+                        SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Arcade.SelectedItem = SelectedPlatformIcon;
+                    TxtOnlineImageSearchPlatformName_Arcade.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -247,7 +257,10 @@ namespace QuickPlayCSharp.UI
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
+                    if (!CboPlatformIcon.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
+                        SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon.SelectedItem = SelectedPlatformIcon;
+                    TxtOnlineImageSearchPlatformName.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
 
                     foreach (ComboBoxItem item in CboCategory.Items)
                     {
@@ -353,14 +366,9 @@ namespace QuickPlayCSharp.UI
                     CboPlatformIcon_Device.SelectedIndex = CboPlatformIcon_Device.Items.Count > 0 ? 0 : -1;
                 }
 
-                bool hasMameIcon = CboPlatformIcon_Arcade.Items.Cast<object>()
-                    .Any(item => string.Equals(item?.ToString(), "Mame.ico", StringComparison.OrdinalIgnoreCase));
-
-                if (hasMameIcon)
-                    CboPlatformIcon_Arcade.SelectedItem = CboPlatformIcon_Arcade.Items.Cast<object>()
-                        .FirstOrDefault(item => string.Equals(item?.ToString(), "Mame.ico", StringComparison.OrdinalIgnoreCase));
-                else
-                    CboPlatformIcon_Arcade.SelectedIndex = CboPlatformIcon_Arcade.Items.Count > 0 ? 0 : -1;
+                var arcadeDefaultIcon = CboPlatformIcon_Arcade.Items.Cast<object>()
+                    .FirstOrDefault(item => string.Equals(item?.ToString(), "series.ico", StringComparison.OrdinalIgnoreCase));
+                CboPlatformIcon_Arcade.SelectedItem = arcadeDefaultIcon ?? CboPlatformIcon_Arcade.Items.Cast<object>().FirstOrDefault();
             }
 
             UpdateIconPreview();
@@ -524,6 +532,19 @@ namespace QuickPlayCSharp.UI
             UpdateTranslationFontPreview();
         }
 
+
+        private string GetCurrentOnlineImageSearchPlatformName()
+        {
+            return GeneralPlatform.SelectedIndex switch
+            {
+                0 => TxtOnlineImageSearchPlatformName?.Text ?? string.Empty,
+                1 => TxtOnlineImageSearchPlatformName_Arcade?.Text ?? string.Empty,
+                2 => TxtOnlineImageSearchPlatformName_Softlist?.Text ?? string.Empty,
+                3 => TxtOnlineImageSearchPlatformName_Device?.Text ?? string.Empty,
+                _ => string.Empty
+            };
+        }
+
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             // 儲存平台專屬的截圖翻譯字型大小。
@@ -570,7 +591,7 @@ namespace QuickPlayCSharp.UI
             {
                 SelectedCategory = "大型電玩";
                 PlatformName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
-                SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
+                SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
 
                 // 匯出資料到類別層級的屬性，供外部呼叫者讀取
                 RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
@@ -683,11 +704,9 @@ namespace QuickPlayCSharp.UI
                                          .ToList();
                 }
 
-                // 防呆：如果資料夾是空的或不存在，仍保留原本的預設圖示。
-                if (iconFiles.Count == 0)
-                {
-                    iconFiles.AddRange(new[] { "series.ico", "613.ico", "502.ico", "44.ico", "arcade.ico", "console.ico", "handheld.ico", "pc.ico" });
-                }
+                // 內嵌 series.ico 永遠保留為平台預設選項，即使資料夾有其他自訂圖示。
+                if (!iconFiles.Any(f => string.Equals(f, "series.ico", StringComparison.OrdinalIgnoreCase)))
+                    iconFiles.Insert(0, "series.ico");
 
                 CboPlatformIcon!.ItemsSource = iconFiles;
                 CboPlatformIcon_Arcade!.ItemsSource = iconFiles;
@@ -695,7 +714,7 @@ namespace QuickPlayCSharp.UI
                 CboPlatformIcon_Device!.ItemsSource = iconFiles;
 
                 RestoreIconSelection(CboPlatformIcon, selectedGeneral, "series.ico");
-                RestoreIconSelection(CboPlatformIcon_Arcade, selectedArcade, "Mame.ico");
+                RestoreIconSelection(CboPlatformIcon_Arcade, selectedArcade, "series.ico");
                 RestoreIconSelection(CboPlatformIcon_Softlist, selectedSoftlist, "series.ico");
                 RestoreIconSelection(CboPlatformIcon_Device, selectedDevice, "series.ico");
 
@@ -754,7 +773,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (ImgIconPreview_Arcade == null || CboPlatformIcon_Arcade == null) return;
 
-                string selectedIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "Mame.ico";
+                string selectedIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
                 string defaultIcon = (CboArcadeType.Text == "Arcade") ? "Mame.ico" : "mess.ico";
 
                 UpdateImageSource(ImgIconPreview_Arcade, selectedIcon, defaultIcon);
@@ -785,15 +804,15 @@ namespace QuickPlayCSharp.UI
                     ? Path.Combine(iconsFolder, defaultIcon)
                     : Path.Combine(iconsFolder, fileName);
 
+                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                bitmap.BeginInit();
                 if (File.Exists(localPath))
-                {
-                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                    bitmap.BeginInit();
                     bitmap.UriSource = new Uri(localPath);
-                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bitmap.EndInit();
-                    targetImage.Source = bitmap;
-                }
+                else
+                    bitmap.UriSource = new Uri("pack://application:,,,/UI/icons/series.ico", UriKind.Absolute);
+                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                targetImage.Source = bitmap;
             }
             catch (Exception ex)
             {
@@ -805,11 +824,10 @@ namespace QuickPlayCSharp.UI
         {
             if (CboPlatformIcon_Arcade == null) return;
 
-            string selected = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Arcade";
-            string targetIcon = (selected == "Arcade") ? "Mame.ico" : "Mess.ico";
+            string targetIcon = "series.ico";
 
             var match = CboPlatformIcon_Arcade.Items.Cast<object>()
-                                                .FirstOrDefault(item => item.ToString() == targetIcon);
+                                                .FirstOrDefault(item => string.Equals(item?.ToString(), targetIcon, StringComparison.OrdinalIgnoreCase));
 
             if (match != null)
             {

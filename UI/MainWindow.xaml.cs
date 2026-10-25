@@ -1304,6 +1304,8 @@ namespace QuickPlayCSharp.UI
             public string DefaultEmulatorId { get; set; } = string.Empty;
             // 🎯 新增：儲存該平台專屬的圖示路徑，預設為 series.ico
             public string PlatformIcon { get; set; } = "icons/platforms/series.ico";
+            // LaunchBox 線上圖片搜尋使用的平台名稱；空白時沿用 PlatformName。
+            public string OnlineImageSearchPlatformName { get; set; } = string.Empty;
             public string? DeviceXmlPath { get; set; }
 
             // 截圖翻譯用字型大小：平台專屬設定。
@@ -6020,7 +6022,7 @@ namespace QuickPlayCSharp.UI
                         string slIconUri =
                             !string.IsNullOrEmpty(localSlIconPath)
                                 ? new Uri(localSlIconPath).AbsoluteUri
-                                : "UI/icons/mess.ico";
+                                : "UI/icons/series.ico";
 
                         foreach (var plat in
                             platsInCat.OrderBy(
@@ -6564,13 +6566,20 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuClearList);
 
-                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲譯名" };
+                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲譯名", Visibility = _isModernCardView ? Visibility.Collapsed : Visibility.Visible };
                 mnuBatchSearchAlias.Click += (s, e) =>
                 {
                     item.IsSelected = true;
                     MenuBatchSearchPlatformAlias_Click(s, e);
                 };
                 menu.Items.Add(mnuBatchSearchAlias);
+                menu.Opened += (_, _) =>
+                {
+                    // 卡片模式隱藏批次譯名搜尋；切回資料模式時自動恢復。
+                    mnuBatchSearchAlias.Visibility = _isModernCardView
+                        ? Visibility.Collapsed
+                        : Visibility.Visible;
+                };
 
                 hasMenu = true;
             }
@@ -9546,6 +9555,7 @@ namespace QuickPlayCSharp.UI
                     ScanDirectories = addWin.ParsedDirectories,
                     AllowedExtensions = addWin.ParsedExtensions,
                     PlatformIcon = $"icons/platforms/{addWin.SelectedPlatformIcon}",
+                    OnlineImageSearchPlatformName = addWin.OnlineImageSearchPlatformNameResult,
                     GameTranslationFontSize = addWin.GameTranslationFontSize
                 };
 
@@ -9690,6 +9700,7 @@ namespace QuickPlayCSharp.UI
                                 targetConfig.Category = editWin.SelectedCategory;
                                 targetConfig.PlatformName = editWin.PlatformName;
                                 targetConfig.PlatformIcon = $"icons/platforms/{editWin.SelectedPlatformIcon}";
+                                targetConfig.OnlineImageSearchPlatformName = editWin.OnlineImageSearchPlatformNameResult;
                                 targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
 
                                 // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
@@ -42609,7 +42620,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 foreach (string name in queryNames)
                 {
-                    TxtStatus.Text = $"🌐 LaunchBox：尋找 {name} / {platform}";
+                    TxtStatus.Text = $"🌐 正在搜尋圖片：{name} / {platform}";
 
                     // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
                     // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
@@ -42735,7 +42746,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .ToList();
 
                 TxtStatus.Text =
-                    $"✅ LaunchBox 找到 {imageTypeDescription}（{finalResults.Count} 張候選圖片，已合併符合的資料頁）";
+                    $"✅ 找到 {imageTypeDescription}（{finalResults.Count} 張候選圖片）";
                 return finalResults;
             }
 
@@ -42938,7 +42949,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string company = rom.Company?.Trim() ?? string.Empty;
             string year = rom.PublishYear?.Trim() ?? string.Empty;
             string language = rom.Language?.Trim() ?? string.Empty;
-            string platform = rom.Platform?.Trim() ?? string.Empty;
+            string localPlatform = rom.Platform?.Trim() ?? string.Empty;
+            string configuredSearchPlatform = _customPlatforms?
+                .FirstOrDefault(p => string.Equals(p.PlatformName, localPlatform, StringComparison.OrdinalIgnoreCase))?
+                .OnlineImageSearchPlatformName?.Trim() ?? string.Empty;
+            string platform = string.IsNullOrWhiteSpace(configuredSearchPlatform)
+                ? localPlatform
+                : configuredSearchPlatform;
             string mameName = rom.MameName?.Trim() ?? string.Empty;
             string imageTypeDescription = GetAISearchImageTypeDescription(imageType);
             string tempDir = GetOnlineImageSearchTempDirectory(rom);
@@ -43024,7 +43041,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string platformForVerification = launchBoxPlatform;
 
                 TxtStatus.Text =
-                    $"🌐 LaunchBox 正在搜尋【{parsedKeyword.TitleKeyword}】的【{imageTypeDescription}】圖片...";
+                    $"🌐 正在搜尋【{parsedKeyword.TitleKeyword}】的【{imageTypeDescription}】圖片...";
 
                 // 使用者確認的關鍵字作為本次搜尋依據；搜尋函式仍執行平台限定與無平台限定兩階段。
                 List<AISearchedImageResult> results = await SearchGameDatabaseImageAsync(
@@ -43034,7 +43051,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (results.Count > 0)
                 {
-                    TxtStatus.Text = $"✅ LaunchBox 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
+                    TxtStatus.Text = $"✅ 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
                     return results;
                 }
 
