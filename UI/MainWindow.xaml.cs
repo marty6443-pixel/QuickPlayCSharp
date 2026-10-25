@@ -19728,6 +19728,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
+                Topmost = true,
                 Owner = this
             };
 
@@ -19855,6 +19856,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false,
+                Topmost = true,
                 Owner = this
             };
 
