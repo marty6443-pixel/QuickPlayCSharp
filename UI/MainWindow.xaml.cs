@@ -3311,16 +3311,20 @@ namespace QuickPlayCSharp.UI
                 if (string.IsNullOrWhiteSpace(anchorKey) || memberKeys.Count == 0)
                     continue;
 
-                // Group Recovery 與平台基本資料使用相同的標準名稱規則；
-                // 不可直接把 UI 中可能已互換的 Parent 名稱寫進 .groups.json。
-                var standardParentNames = GetStandardGameNames(parent);
+                // 群組快照／Recovery 必須保存固定語意：RomName = 原文名稱，
+                // AlternativeName = 譯名。這裡不可呼叫 GetStandardGameNames，因為它
+                // 會依目前語言設定提前交換名稱；Scan 的名稱交換只能在全部資料處理完成後執行。
+                // 若輸入物件仍帶有明確的 IsNameExchanged 旗標，只按旗標還原；
+                // 不以 ShouldExchangeNamesForConfiguredLanguage 推測或交換名稱。
+                var parentForSnapshot = CloneRomForDiskSnapshot(parent);
+                NormalizeGameRomNameSemantics(parentForSnapshot);
 
                 result.Add(new GeneralPlatformOldGroup
                 {
                     GroupId = group.Key,
                     AnchorRomFileName = anchorKey,
-                    ParentRomName = standardParentNames.RomName,
-                    ParentAlternativeName = standardParentNames.AlternativeName,
+                    ParentRomName = parentForSnapshot.RomName ?? string.Empty,
+                    ParentAlternativeName = parentForSnapshot.AlternativeName ?? string.Empty,
                     ParentIsGroupExpanded = parent.IsGroupExpanded,
                     ParentForceShowChildIcon = parent.ForceShowChildIcon,
                     MemberRomFileNames = memberKeys
