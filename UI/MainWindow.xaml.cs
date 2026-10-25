@@ -19533,17 +19533,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 未合併多視窗：先預覽第一張，之後讓使用者選擇
                 // 第一視窗 / 第二視窗作為圖庫置換來源。
                 // =========================================================
+                Process? screenshotPreviewProcess = null;
                 if (previewConfigured)
                 {
-                    await Dispatcher.InvokeAsync(() =>
-                    {
+                    screenshotPreviewProcess = await Dispatcher.InvokeAsync(() =>
                         LaunchConfiguredImagePreview(
                             screenshotPaths[0],
                             gameName,
                             "遊戲截圖",
                             true,
-                            previewHandle);
-                    });
+                            previewHandle));
                 }
 
                 if (previewConfigured &&
@@ -19585,6 +19584,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (choice == ScreenshotLibraryReplaceChoice.Title ||
                         choice == ScreenshotLibraryReplaceChoice.ScreenShot)
                     {
+                        // 使用者已明確選擇置換後，關閉本次截圖所開啟的預覽程式。
+                        // 若使用者取消，則保留預覽視窗，不執行關閉。
+                        await CloseScreenshotPreviewProcessAsync(screenshotPreviewProcess);
+
                         await ReplaceScreenshotIntoImageLibraryAsync(
                             screenshotPathForReplacement,
                             choice == ScreenshotLibraryReplaceChoice.Title
@@ -32098,7 +32101,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             LaunchConfiguredImagePreview(imagePath, _selectedGame.RomName, imageType);
         }
 
-        private void LaunchConfiguredImagePreview(
+        private Process? LaunchConfiguredImagePreview(
             string imagePath,
             string gameName,
             string imageType,
@@ -32118,7 +32121,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
-                return;
+                return null;
             }
 
             if (!File.Exists(previewPath))
@@ -32130,7 +32133,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
-                return;
+                return null;
             }
 
             try
@@ -32155,6 +32158,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TxtStatus.Text =
                     $"👁️ 已使用圖檔預覽程式開啟【{gameName}】的【{imageType}】圖片。";
+
+                return previewProcess;
             }
             catch (Exception ex)
             {
@@ -32163,6 +32168,48 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     "圖檔預覽失敗",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
+                return null;
+            }
+        }
+
+        private async Task CloseScreenshotPreviewProcessAsync(Process? previewProcess)
+        {
+            if (previewProcess == null)
+                return;
+
+            try
+            {
+                if (previewProcess.HasExited)
+                    return;
+
+                // 先要求預覽程式正常關閉，避免直接終止時遺失使用者其他工作。
+                previewProcess.CloseMainWindow();
+                await Task.Run(() =>
+                {
+                    try
+                    {
+                        if (!previewProcess.WaitForExit(2000) && !previewProcess.HasExited)
+                        {
+                            // 此 Process 是本次截圖啟動的預覽程式；若無法正常關閉，
+                            // 才終止該程序，避免它持續佔用截圖檔案。
+                            previewProcess.Kill();
+                            previewProcess.WaitForExit(2000);
+                        }
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // 程式可能已自行關閉。
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"關閉截圖預覽程式失敗：{ex.Message}");
+            }
+            finally
+            {
+                previewProcess.Dispose();
             }
         }
 
