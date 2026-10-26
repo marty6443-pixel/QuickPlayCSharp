@@ -24198,6 +24198,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             BuildGroupIndex();
+            SyncAllGroupParentPlayTimes();
             RebuildAllSortWeights();
 
             SaveManualPlatformGroupRecovery(
@@ -24720,6 +24721,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         child.IsVisibleOnList = true;
                     }
                 }
+
+                // Parent 是純容器：建立群組時立即以所有 Child 的累積遊玩時間總和覆寫，
+                // 不沿用 GroupWindow 可能帶入的 Anchor / 舊 Parent 時間，也不將其重複相加。
+                SyncAllGroupParentPlayTimes();
 
                 // ============================================================
                 // 4. ⭐⭐⭐ 關鍵修正：群組建立不是普通 Delta Update
