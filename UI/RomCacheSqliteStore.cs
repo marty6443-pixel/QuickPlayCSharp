@@ -1,5 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -134,6 +136,194 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);
             transaction.Commit();
             return index;
         }
+    }
+
+    /// <summary>
+    /// 將目前 ROM 快取同步至 SQLite，但只 INSERT/UPDATE/DELETE 有差異的資料列。
+    /// RowId 是 SQLite 內部列識別；每次同步先由既有資料重建本次 RowId 對照，
+    /// 不要求 GameRom 增加 RowId 欄位。
+    /// 一般平台以 Platform + RomFileName + RomPath 區分清單項目，允許相同
+    /// RomFileName 出現在不同路徑；MAME/Softlist 以 Platform + MameName 識別。
+    /// </summary>
+    public static int SyncFromJsonArray(string sqlitePath, string jsonArray)
+    {
+        using var document = JsonDocument.Parse(jsonArray);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("ROM 快取來源必須是 JSON Array。");
+
+        string? directory = Path.GetDirectoryName(sqlitePath);
+        if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+
+        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
+        connection.Open();
+        using (var pragmas = connection.CreateCommand())
+        {
+            pragmas.CommandText = "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;";
+            pragmas.ExecuteNonQuery();
+        }
+        using (var schema = connection.CreateCommand())
+        {
+            schema.CommandText = @"
+CREATE TABLE IF NOT EXISTS DatabaseInfo (Key TEXT PRIMARY KEY NOT NULL, Value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS RomCache (RowId INTEGER PRIMARY KEY AUTOINCREMENT, SortOrder INTEGER NOT NULL, RomJson TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
+            schema.ExecuteNonQuery();
+        }
+
+        var desired = new List<(string Key, int SortOrder, string Json)>();
+        var desiredOccurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int sortOrder = 0;
+        foreach (JsonElement item in document.RootElement.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"ROM 快取第 {sortOrder + 1} 筆不是 JSON Object。");
+            string baseKey = BuildIdentityKey(item);
+            desiredOccurrences.TryGetValue(baseKey, out int occurrence);
+            desiredOccurrences[baseKey] = occurrence + 1;
+            desired.Add(($"{baseKey}\u001F#{occurrence}", sortOrder++, item.GetRawText()));
+        }
+
+        var existing = new List<(long RowId, string Key, int SortOrder, string Json)>();
+        using (var read = connection.CreateCommand())
+        {
+            read.CommandText = "SELECT RowId, SortOrder, RomJson FROM RomCache ORDER BY SortOrder, RowId;";
+            using var reader = read.ExecuteReader();
+            var existingOccurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+            {
+                long rowId = reader.GetInt64(0);
+                int oldOrder = reader.GetInt32(1);
+                string oldJson = reader.GetString(2);
+                using var oldDoc = JsonDocument.Parse(oldJson);
+                string baseKey = BuildIdentityKey(oldDoc.RootElement);
+                existingOccurrences.TryGetValue(baseKey, out int occurrence);
+                existingOccurrences[baseKey] = occurrence + 1;
+                existing.Add((rowId, $"{baseKey}\u001F#{occurrence}", oldOrder, oldJson));
+            }
+        }
+
+        var existingByKey = existing.ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
+        var desiredKeys = new HashSet<string>(desired.Select(x => x.Key), StringComparer.OrdinalIgnoreCase);
+        int changedCount = 0;
+        using var transaction = connection.BeginTransaction();
+
+        using (var delete = connection.CreateCommand())
+        {
+            delete.Transaction = transaction;
+            delete.CommandText = "DELETE FROM RomCache WHERE RowId = $rowId;";
+            var rowParam = delete.Parameters.Add("$rowId", SqliteType.Integer);
+            foreach (var old in existing)
+            {
+                if (desiredKeys.Contains(old.Key)) continue;
+                rowParam.Value = old.RowId;
+                delete.ExecuteNonQuery();
+                changedCount++;
+            }
+        }
+
+        using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE RomCache SET SortOrder = $order, RomJson = $json WHERE RowId = $rowId;";
+            var orderParam = update.Parameters.Add("$order", SqliteType.Integer);
+            var jsonParam = update.Parameters.Add("$json", SqliteType.Text);
+            var rowParam = update.Parameters.Add("$rowId", SqliteType.Integer);
+            foreach (var item in desired)
+            {
+                if (!existingByKey.TryGetValue(item.Key, out var old)) continue;
+                // 不因清單位置的小幅變動而重寫未變更的 ROM。GPC 載入後仍會依 SortWeight 排序；
+                // 只有 RomJson 真正改變時，才一併更新該列的 SortOrder。
+                if (string.Equals(old.Json, item.Json, StringComparison.Ordinal)) continue;
+                orderParam.Value = item.SortOrder;
+                jsonParam.Value = item.Json;
+                rowParam.Value = old.RowId;
+                update.ExecuteNonQuery();
+                changedCount++;
+            }
+        }
+
+        using (var insert = connection.CreateCommand())
+        {
+            insert.Transaction = transaction;
+            insert.CommandText = "INSERT INTO RomCache (SortOrder, RomJson) VALUES ($order, $json);";
+            var orderParam = insert.Parameters.Add("$order", SqliteType.Integer);
+            var jsonParam = insert.Parameters.Add("$json", SqliteType.Text);
+            foreach (var item in desired)
+            {
+                if (existingByKey.ContainsKey(item.Key)) continue;
+                orderParam.Value = item.SortOrder;
+                jsonParam.Value = item.Json;
+                insert.ExecuteNonQuery();
+                changedCount++;
+            }
+        }
+
+        using (var info = connection.CreateCommand())
+        {
+            info.Transaction = transaction;
+            info.CommandText = @"
+INSERT INTO DatabaseInfo (Key, Value) VALUES ('SchemaVersion', $version)
+ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;
+INSERT INTO DatabaseInfo (Key, Value) VALUES ('RomCount', $count)
+ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;
+INSERT INTO DatabaseInfo (Key, Value) VALUES ('UpdatedUtc', $updated)
+ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+            info.Parameters.AddWithValue("$version", SchemaVersion.ToString(CultureInfo.InvariantCulture));
+            info.Parameters.AddWithValue("$count", desired.Count.ToString(CultureInfo.InvariantCulture));
+            info.Parameters.AddWithValue("$updated", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            info.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return changedCount;
+    }
+
+    private static string BuildIdentityKey(JsonElement item)
+    {
+        string platform = GetString(item, "Platform");
+        string mameName = GetString(item, "MameName");
+        bool isSoftlist = GetBoolean(item, "IsSoftlist") ||
+            platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+            platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase) ||
+            platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
+
+        if (isSoftlist && !string.IsNullOrWhiteSpace(mameName))
+            return string.Concat("MAME_SL\u001F", platform, "\u001F", mameName);
+
+        string romFileName = GetString(item, "RomFileName");
+        string romPath = GetString(item, "RomPath");
+        if (!string.IsNullOrWhiteSpace(romFileName))
+            return string.Concat("FILE\u001F", platform, "\u001F", romFileName, "\u001F", romPath);
+
+        // 舊快取資料若沒有 RomFileName，退回路徑/遊戲名稱，避免不同列被錯誤合併。
+        return string.Concat("FALLBACK\u001F", platform, "\u001F", romPath, "\u001F", GetString(item, "RomName"));
+    }
+
+    private static string GetString(JsonElement item, string propertyName)
+    {
+        if (!TryGetPropertyIgnoreCase(item, propertyName, out var value) || value.ValueKind == JsonValueKind.Null)
+            return string.Empty;
+        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.ToString();
+    }
+
+    private static bool GetBoolean(JsonElement item, string propertyName)
+    {
+        if (!TryGetPropertyIgnoreCase(item, propertyName, out var value)) return false;
+        return value.ValueKind == JsonValueKind.True ||
+            (value.ValueKind == JsonValueKind.String && bool.TryParse(value.GetString(), out bool parsed) && parsed);
+    }
+
+    private static bool TryGetPropertyIgnoreCase(JsonElement item, string propertyName, out JsonElement value)
+    {
+        foreach (JsonProperty property in item.EnumerateObject())
+        {
+            if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                return true;
+            }
+        }
+        value = default;
+        return false;
     }
 
     public static string ReadJsonArray(string sqlitePath)

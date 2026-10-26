@@ -1,4 +1,4 @@
-﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -3524,10 +3524,12 @@ namespace QuickPlayCSharp.UI
             foreach (var rom in platformRoms)
                 ClearGroupStateForGeneralRom(rom);
 
+            // 同一 RomFileName 可能對應不同資料夾中的多個實體遊戲項目。
+            // 分組定義仍以檔名為鍵，但套用時必須取得該檔名的所有項目，不能只取 First()。
             var byFileName = platformRoms
                 .GroupBy(r => NormalizePlatformGameFileName(r.RomFileName), StringComparer.OrdinalIgnoreCase)
                 .Where(g => !string.IsNullOrWhiteSpace(g.Key))
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
             // 舊 cache 的 Group 定義優先；如果某組曾經因 A 消失而解散，
             // recoveryDatabase 會保留它，讓日後 A 回來時可以重新建組。
@@ -3594,11 +3596,9 @@ namespace QuickPlayCSharp.UI
                 bool anchorFound = byFileName.ContainsKey(definition.AnchorRomFileName);
 
                 var foundMembers = definition.MemberRomFileNames
-                    .Select(key => byFileName.TryGetValue(key, out var rom) ? rom : null)
-                    .Where(rom => rom != null)
-                    .Cast<GameRom>()
-                    .GroupBy(r => NormalizePlatformGameFileName(r.RomFileName), StringComparer.OrdinalIgnoreCase)
-                    .Select(g => g.First())
+                    .Where(key => byFileName.ContainsKey(key))
+                    .SelectMany(key => byFileName[key])
+                    .Distinct()
                     .ToList();
 
                 // DEBUG MARKED: Debug.WriteLine(
@@ -3619,7 +3619,7 @@ namespace QuickPlayCSharp.UI
                 // 規則 2 / 4：A 存在，而且實際 Child 數量 > 1 → 保留 / 重建群組。
                 else
                 {
-                    GameRom anchor = byFileName[definition.AnchorRomFileName];
+                    GameRom anchor = byFileName[definition.AnchorRomFileName][0];
                     var parent = CreateGeneralPlatformGroupParent(anchor, definition);
 
                     foreach (var child in foundMembers)
@@ -4396,6 +4396,22 @@ namespace QuickPlayCSharp.UI
             return BuildPlatformBasicGameDataCore();
         }
 
+        private static bool PlatformBasicRecordsEqual(PlatformBasicGameRecord a, PlatformBasicGameRecord b)
+        {
+            // RomFileName 是分組識別鍵，不參與內容比較；其餘 13 欄位任何一項不同即視為衝突。
+            return string.Equals(a.RomName ?? string.Empty, b.RomName ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.AlternativeName ?? string.Empty, b.AlternativeName ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.GameType ?? string.Empty, b.GameType ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.Language ?? string.Empty, b.Language ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.Company ?? string.Empty, b.Company ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.PublishYear ?? string.Empty, b.PublishYear ?? string.Empty, StringComparison.Ordinal) &&
+                   a.MaxPlayers == b.MaxPlayers && a.Is18Plus == b.Is18Plus &&
+                   string.Equals(a.Comment ?? string.Empty, b.Comment ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.Parameters ?? string.Empty, b.Parameters ?? string.Empty, StringComparison.Ordinal) &&
+                   a.IsFavorite == b.IsFavorite &&
+                   string.Equals(a.Series ?? string.Empty, b.Series ?? string.Empty, StringComparison.Ordinal);
+        }
+
         private bool BuildPlatformBasicGameDataCore()
         {
             try
@@ -4405,9 +4421,37 @@ namespace QuickPlayCSharp.UI
 
                 int platformCount = 0;
                 int gameCount = 0;
+                int conflictingDuplicateCount = 0;
+                var conflictingDuplicateWarnings = new List<string>();
 
                 foreach (var platform in _customPlatforms.Where(IsGeneralPlatformForBasicDatabase))
                 {
+                    // 同一平台、同一 RomFileName 的平台基本資料只允許一組。
+                    // 若其餘 13 個欄位任一不同，保留第一筆並記錄警告；
+                    // 清單中的重複 ROM 本身不會因此被刪除或合併。
+                    var rawPlatformGames = _allScannedRoms
+                        .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
+                        .Where(r => !r.IsGroupParent)
+                        .Select(r => new { Rom = r, Key = GetGeneralPlatformRomFileKey(r) })
+                        .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+                        .ToList();
+
+                    foreach (var duplicateGroup in rawPlatformGames
+                        .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                        .Where(g => g.Count() > 1))
+                    {
+                        var records = duplicateGroup.Select(x => ToPlatformBasicGameRecord(x.Rom))
+                            .Where(x => x != null).Cast<PlatformBasicGameRecord>().ToList();
+                        if (records.Count < 2) continue;
+                        var baseline = records[0];
+                        var conflicts = records.Skip(1).Where(record => !PlatformBasicRecordsEqual(baseline, record)).ToList();
+                        if (conflicts.Count == 0) continue;
+                        conflictingDuplicateCount += conflicts.Count;
+                        conflictingDuplicateWarnings.Add(
+                            $"平台={platform.PlatformName}; RomFileName={duplicateGroup.Key}; " +
+                            $"保留第一筆基本資料，忽略 {conflicts.Count} 筆不同資料。");
+                    }
+
                     var sourceGames = _allScannedRoms
                         .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
                         // Group Parent 是容器，不是實際遊戲；只用實際遊戲 / Child 建立基本資料。
@@ -4530,7 +4574,20 @@ namespace QuickPlayCSharp.UI
                 }
 
                 TxtStatus.Text =
-                    $"🗃️ 已建立 {platformCount} 個一般平台的基本遊戲資料，共 {gameCount} 筆。";
+                    $"🗃️ 已建立 {platformCount} 個一般平台的基本遊戲資料，共 {gameCount} 筆。" +
+                    (conflictingDuplicateCount > 0 ? $" ⚠️ 同檔名基本資料衝突 {conflictingDuplicateCount} 筆。" : string.Empty);
+
+                if (conflictingDuplicateWarnings.Count > 0)
+                {
+                    var warningText = new StringBuilder();
+                    warningText.AppendLine("建立平台基本遊戲資料時，發現同一平台有相同 RomFileName、但其他基本資料不同的項目。");
+                    warningText.AppendLine($"衝突項目數：{conflictingDuplicateCount}");
+                    warningText.AppendLine("每個 RomFileName 僅保留第一筆平台基本資料；其他衝突資料未寫入基本資料庫。使用者清單中的 ROM 不會被合併或刪除。");
+                    warningText.AppendLine();
+                    foreach (string warning in conflictingDuplicateWarnings.Take(100)) warningText.AppendLine(warning);
+                    if (conflictingDuplicateWarnings.Count > 100) warningText.AppendLine($"另有 {conflictingDuplicateWarnings.Count - 100} 組未列出。");
+                    TopmostMessageBox.Show(warningText.ToString(), "平台基本資料衝突警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
 
                 return true;
             }
@@ -4606,6 +4663,17 @@ namespace QuickPlayCSharp.UI
             public string GroupId { get; set; } = string.Empty;
             public bool IsGroupParent { get; set; }
             public bool IsGroupChild { get; set; }
+            public string AlternativeName { get; set; } = string.Empty;
+            public string GameType { get; set; } = string.Empty;
+            public string Language { get; set; } = string.Empty;
+            public string Company { get; set; } = string.Empty;
+            public string PublishYear { get; set; } = string.Empty;
+            public int MaxPlayers { get; set; }
+            public bool Is18Plus { get; set; }
+            public string Comment { get; set; } = string.Empty;
+            public string Parameters { get; set; } = string.Empty;
+            public bool IsFavorite { get; set; }
+            public string Series { get; set; } = string.Empty;
             public string ParentAnchorKey => !string.IsNullOrWhiteSpace(RomFileName) ? RomFileName : RomPath;
         }
 
@@ -4617,15 +4685,64 @@ namespace QuickPlayCSharp.UI
             RomPath = r.RomPath ?? string.Empty,
             GroupId = r.GroupId ?? string.Empty,
             IsGroupParent = r.IsGroupParent,
-            IsGroupChild = r.IsGroupChild
+            IsGroupChild = r.IsGroupChild,
+            AlternativeName = r.AlternativeName ?? string.Empty,
+            GameType = r.GameType ?? string.Empty,
+            Language = r.Language ?? string.Empty,
+            Company = r.Company ?? string.Empty,
+            PublishYear = r.PublishYear ?? string.Empty,
+            MaxPlayers = r.MaxPlayers,
+            Is18Plus = r.Is18Plus,
+            Comment = r.Comment ?? string.Empty,
+            Parameters = r.Parameters ?? string.Empty,
+            IsFavorite = r.IsFavorite,
+            Series = r.Series ?? string.Empty
         };
 
         private static string DiagnosticGroupKey(GameDataDiagnosticRow r) =>
             (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.GroupId ?? string.Empty).Trim();
 
+        private static bool IsKnownMultiNamePlatformForDiagnostic(string platform)
+        {
+            if (string.IsNullOrWhiteSpace(platform)) return false;
+            string value = platform.Trim();
+            return value.Contains("MAME", StringComparison.OrdinalIgnoreCase) ||
+                   value.Contains("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                   value.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                   value.Equals("Arcade", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static List<string> CheckGameDataRows(IReadOnlyList<GameDataDiagnosticRow> rows, string sourceLabel)
         {
             var issues = new List<string>();
+
+            // 同平台同 RomFileName 的項目可以存在多個實體路徑；但若 13 個基本資料欄位不同，列為警告。
+            foreach (var duplicateGroup in rows
+                .Where(r => !string.IsNullOrWhiteSpace(r.Platform) && !string.IsNullOrWhiteSpace(r.RomFileName) && !r.IsGroupParent && !IsKnownMultiNamePlatformForDiagnostic(r.Platform))
+                .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomFileName ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1))
+            {
+                var records = duplicateGroup.ToList();
+                var first = records[0];
+                bool hasConflict = records.Skip(1).Any(other =>
+                    !string.Equals(first.RomName, other.RomName, StringComparison.Ordinal) ||
+                    !string.Equals(first.AlternativeName, other.AlternativeName, StringComparison.Ordinal) ||
+                    !string.Equals(first.GameType, other.GameType, StringComparison.Ordinal) ||
+                    !string.Equals(first.Language, other.Language, StringComparison.Ordinal) ||
+                    !string.Equals(first.Company, other.Company, StringComparison.Ordinal) ||
+                    !string.Equals(first.PublishYear, other.PublishYear, StringComparison.Ordinal) ||
+                    first.MaxPlayers != other.MaxPlayers || first.Is18Plus != other.Is18Plus ||
+                    !string.Equals(first.Comment, other.Comment, StringComparison.Ordinal) ||
+                    !string.Equals(first.Parameters, other.Parameters, StringComparison.Ordinal) ||
+                    first.IsFavorite != other.IsFavorite || !string.Equals(first.Series, other.Series, StringComparison.Ordinal));
+                if (hasConflict)
+                {
+                    int separator = duplicateGroup.Key.IndexOf('\u001f');
+                    string platform = separator >= 0 ? duplicateGroup.Key.Substring(0, separator) : string.Empty;
+                    string fileName = separator >= 0 ? duplicateGroup.Key.Substring(separator + 1) : duplicateGroup.Key;
+                    issues.Add($"[警告] 同平台同 RomFileName 的平台基本資料不同；來源={sourceLabel}; 平台={platform}; RomFileName={fileName}; 項目數={records.Count}。基本資料欄位除 RomFileName 外任一不同即視為衝突。");
+                }
+            }
             var parentsByKey = rows.Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
                 .GroupBy(DiagnosticGroupKey, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
@@ -6008,7 +6125,7 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
                 {
-                    int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+                    int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
                     int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
 
                     foreach (var rootItem in PlatformTreeView.Items)
@@ -6053,7 +6170,7 @@ namespace QuickPlayCSharp.UI
                 // 1. 我的最愛
                 // ====================================================================
                 int normalFavoriteCount =
-                    _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+                    _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
 
                 var favoriteNode =
                     CreateIconicTreeViewItem(
@@ -6924,6 +7041,15 @@ namespace QuickPlayCSharp.UI
 
         private async void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
+            var platformSwitchTimer = Stopwatch.StartNew();
+            long platformSwitchLastMs = 0;
+            string platformSwitchTag = (e.NewValue as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
+            void LogPlatformSwitchStage(string stage)
+            {
+                long now = platformSwitchTimer.ElapsedMilliseconds;
+                Debug.WriteLine($"[PlatformSwitchTiming] Tag={platformSwitchTag}; Stage={stage}; StageMs={now - platformSwitchLastMs}; TotalMs={now}");
+                platformSwitchLastMs = now;
+            }
             // =========================================================
             // 🔒 PlatformTreeView 正在重建時，
             // 忽略 WPF 自動產生的暫時性 SelectedItemChanged 事件
@@ -7081,19 +7207,23 @@ namespace QuickPlayCSharp.UI
             // 因為這兩種檢視需要即時反映收藏遊戲的實體檔案是否存在。
             // =========================================================
             RefreshRomFileExistenceForSelectedPlatform(tagStr);
+            LogPlatformSwitchStage("ROM File.Exists check");
             RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
+            LogPlatformSwitchStage("Favorites/Series File.Exists check");
             // =========================================================
             // 🖼️ 圖檔存在性：只有一般具體子平台 / Softlist 第四層才掃描。
             // 掃描結果只寫入 ImageExists；若與啟動/F5 載入的基準不同，
             // 透過既有 rom_changes.json Delta 機制保存，下一次 F5 / 重啟再併入 cache。
             // =========================================================
             await ScanImageExistenceForSelectedPlatformAsync(tagStr);
+            LogPlatformSwitchStage("Image scan + change record");
 
             // =========================================================
             // 更新目前遊戲清單
             // =========================================================
 
             RefreshCurrentListCore(false);
+            LogPlatformSwitchStage("RefreshCurrentListCore");
 
             // ⭐ 切換平台後若清單已自動選取遊戲，鍵盤焦點也必須移到遊戲清單。
             // 只設定 SelectedItem 不代表 WPF Keyboard Focus 也會跟著移動；
@@ -7101,6 +7231,7 @@ namespace QuickPlayCSharp.UI
             // 焦點常留在 PlatformTreeView，因此 ↑ / ↓ 會被 TreeView 接收。
             // 在清單刷新後的 Loaded / Background 階段補做同步，避免容器尚未生成。
             RestoreGameListKeyboardFocusAfterPlatformSwitch();
+            LogPlatformSwitchStage("Restore keyboard focus / total");
         }
 
         private void RestoreGameListKeyboardFocusAfterPlatformSwitch()
@@ -7440,7 +7571,7 @@ namespace QuickPlayCSharp.UI
             else if (tagStr == "FAVORITE_GAMES")
             {
                 filteredScope =
-                    _allScannedRoms.FindAll(r => r.IsFavorite);
+                    _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent);
 
                 var fullScope = filteredScope;
 
@@ -13208,7 +13339,7 @@ namespace QuickPlayCSharp.UI
                 if (_useSqliteRomCache)
                 {
                     // SQLite 是唯一 ROM 主快取；以單一交易提交，不建立 JSON 鏡像。
-                    await Task.Run(() => RomCacheSqliteStore.ReplaceFromJsonArray(GetRomCacheSqlitePath(), cacheJson));
+                    await Task.Run(() => RomCacheSqliteStore.SyncFromJsonArray(GetRomCacheSqlitePath(), cacheJson));
                     if (!RomCacheSqliteStore.IsValidDatabase(GetRomCacheSqlitePath()))
                         throw new IOException("ROM SQLite 快取提交後驗證失敗。");
                 }
@@ -23472,24 +23603,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     itemFav.Visibility =
                         hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
 
-                    // 💡 智慧判斷標題：
-                    // 如果選中的項目中（包含群組展開後的子項目）有任何一個還不是最愛，顯示「加入」；否則顯示「移出」
-                    bool hasUnfavorite = selectedItems.Any(item =>
+                    if (selectedItems.Count == 1 && selectedRom.IsGroupParent)
                     {
-                        if (item.IsGroupParent)
-                        {
-                            return GetGroupChildren(item).Any(c => !c.IsFavorite);
-                        }
-                        return !item.IsFavorite;
-                    });
-
-                    if (selectedItems.Count > 1)
-                    {
-                        itemFav.Header = hasUnfavorite ? $"⭐ 批次加入我的最愛 ({selectedItems.Count} 款)" : $"❌ 批次移出我的最愛 ({selectedItems.Count} 款)";
+                        ConfigureGroupFavoriteMenu(menu, selectedRom, itemFav, "GeneratedGroupFavorite_");
                     }
                     else
                     {
-                        itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
+                        // 一般遊戲與 Child 不顯示 Parent 專用的「全部加入／全部移出」。
+                        // ContextMenu 可能重複使用，先移除前一次為 Parent 動態建立的項目。
+                        foreach (var generated in menu.Items.OfType<MenuItem>()
+                                     .Where(i => (i.Name ?? string.Empty).StartsWith("GeneratedGroupFavorite_", StringComparison.Ordinal))
+                                     .ToList())
+                        {
+                            menu.Items.Remove(generated);
+                        }
+
+                        // 一般遊戲與 Child 各自獨立切換最愛狀態。
+                        itemFav.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
+                        bool hasUnfavorite = selectedItems.Any(item => !item.IsFavorite);
+                        if (selectedItems.Count > 1)
+                            itemFav.Header = hasUnfavorite ? $"⭐ 批次加入我的最愛 ({selectedItems.Count} 款)" : $"❌ 批次移出我的最愛 ({selectedItems.Count} 款)";
+                        else
+                            itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
                     }
 
                     if (MenuFavSeries != null)
@@ -25172,6 +25307,66 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RefreshListKeepSearchMode();
         }
 
+        // 群組最愛狀態以 Child 為準：只要至少一個 Child 是最愛，Parent 就是最愛。
+        private void SyncGroupParentFavoriteState(GameRom game)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(game.GroupId) ||
+                (!game.IsGroupChild && !game.IsGroupParent))
+                return;
+
+            var parent = game.IsGroupParent
+                ? game
+                : _allScannedRoms.FirstOrDefault(r => r.IsGroupParent &&
+                    string.Equals(r.Platform ?? string.Empty, game.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.GroupId ?? string.Empty, game.GroupId ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+
+            if (parent == null) return;
+
+            var children = GetGroupChildren(parent);
+            parent.IsFavorite = children.Any(c => c.IsFavorite);
+        }
+
+        // Parent 右鍵選單專用：依 Parent 的彙總狀態顯示「全部移出」，
+        // 若仍有 Child 未收藏，再額外提供「全部加入」。
+        private void ConfigureGroupFavoriteMenu(ContextMenu menu, GameRom parent, MenuItem originalItem, string namePrefix)
+        {
+            if (menu == null || parent == null || originalItem == null) return;
+
+            var oldItems = menu.Items.OfType<MenuItem>()
+                .Where(i => (i.Name ?? string.Empty).StartsWith(namePrefix, StringComparison.Ordinal))
+                .ToList();
+            foreach (var old in oldItems) menu.Items.Remove(old);
+
+            var children = GetGroupChildren(parent);
+            bool anyChildUnfavorited = children.Any(c => !c.IsFavorite);
+            bool parentFavorite = children.Any(c => c.IsFavorite);
+            parent.IsFavorite = parentFavorite;
+            originalItem.Visibility = Visibility.Collapsed;
+
+            int index = menu.Items.IndexOf(originalItem);
+            if (index < 0) index = menu.Items.Count;
+            else index++;
+
+            void AddAction(bool favorite, string header, string suffix)
+            {
+                var action = new MenuItem
+                {
+                    Name = namePrefix + suffix,
+                    Header = header,
+                    Tag = favorite,
+                    Visibility = Visibility.Visible
+                };
+                action.Click += MenuToggleFavorite_Click;
+                menu.Items.Insert(index++, action);
+            }
+
+            if (parentFavorite)
+                AddAction(false, "❌ 全部移出我的最愛", "RemoveAll");
+
+            if (!parentFavorite || anyChildUnfavorited)
+                AddAction(true, "⭐ 全部加入我的最愛", "AddAll");
+        }
+
         private async void MenuToggleFavorite_Click(object sender, RoutedEventArgs e)
         {
             // =========================================================
@@ -25265,8 +25460,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //
             // =========================================================
 
-            bool targetFavoriteState =
-                targetRoms.Any(r => !r.IsFavorite);
+            // Parent 專用選單項目會以 Tag 明確指定「全部加入」或「全部移出」；
+            // 一般遊戲／Child 則沿用原本的切換行為。
+            bool? forcedFavoriteState = (sender as MenuItem)?.Tag as bool?;
+            bool targetFavoriteState = forcedFavoriteState ?? targetRoms.Any(r => !r.IsFavorite);
 
 
             // =========================================================
@@ -25278,6 +25475,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 rom.IsFavorite = targetFavoriteState;
             }
 
+            // Child 的收藏狀態改變後，Parent 必須反映整個群組是否至少有一個 Child 被收藏。
+            foreach (var item in selectedItems)
+                SyncGroupParentFavoriteState(item);
+            foreach (var rom in targetRoms)
+                SyncGroupParentFavoriteState(rom);
 
             // =========================================================
             // 5. 狀態列提示
@@ -25342,7 +25544,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private void UpdateFavoriteNodeHeader()
         {
-            int favCount = _allScannedRoms.FindAll(r => r.IsFavorite).Count;
+            int favCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
             foreach (var item in PlatformTreeView.Items)
             {
                 if (item is TreeViewItem node && node.Tag?.ToString() == "FAVORITE_GAMES")
@@ -25475,7 +25677,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 2. 立即更新畫面，不等待 rom_cache.json
                 // ============================================================
                 if (currentTag == "FAVORITE_GAMES")
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite);
+                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent);
                 else if (currentTag == "ALL_GAMES")
                     RomDataGrid.ItemsSource = null;
                 else if (currentTag.StartsWith("CAT_"))
@@ -26050,7 +26252,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             else if (currentTag == "FAVORITE_GAMES")
             {
-                return _allScannedRoms.Where(r => r.IsFavorite).ToList();
+                return _allScannedRoms.Where(r => r.IsFavorite && !r.IsGroupParent).ToList();
             }
             else if (currentTag.StartsWith("CAT_"))
             {
@@ -39095,13 +39297,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (itemToggleFavorite != null)
             {
-                itemToggleFavorite.Visibility =
-                    Visibility.Visible;
+                itemToggleFavorite.Visibility = Visibility.Visible;
+                if (selectedRom.IsGroupParent)
+                {
+                    ConfigureGroupFavoriteMenu(menu, selectedRom, itemToggleFavorite, "CardGeneratedGroupFavorite_");
+                }
+                else
+                {
+                    // 卡片選單同樣會重複使用：一般遊戲與 Child 必須移除 Parent 專用項目。
+                    foreach (var generated in menu.Items.OfType<MenuItem>()
+                                 .Where(i => (i.Name ?? string.Empty).StartsWith("CardGeneratedGroupFavorite_", StringComparison.Ordinal))
+                                 .ToList())
+                    {
+                        menu.Items.Remove(generated);
+                    }
 
-                itemToggleFavorite.Header =
-                    selectedRom.IsFavorite
+                    itemToggleFavorite.Visibility = Visibility.Visible;
+                    itemToggleFavorite.Header = selectedRom.IsFavorite
                         ? "❌ 移出我的最愛"
                         : "⭐ 加入我的最愛";
+                }
             }
             // =========================================================
             // 📚 經典系列：加入 / 移出
