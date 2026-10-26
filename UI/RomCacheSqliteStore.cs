@@ -158,7 +158,9 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);
         connection.Open();
         using (var pragmas = connection.CreateCommand())
         {
-            pragmas.CommandText = "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;";
+            // journal_mode 在資料庫建立時已設定；每次同步都重新切換模式會增加額外成本。
+            // FULL synchronous 仍保留，確保每次交易提交的耐久性。
+            pragmas.CommandText = "PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;";
             pragmas.ExecuteNonQuery();
         }
         using (var schema = connection.CreateCommand())
@@ -204,6 +206,17 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
 
         var existingByKey = existing.ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
         var desiredKeys = new HashSet<string>(desired.Select(x => x.Key), StringComparer.OrdinalIgnoreCase);
+
+        // ⭐ 真正無資料變更時直接結束：不建立寫入交易、不更新 DatabaseInfo 的時間戳。
+        // 這可避免重複保存相同快取時仍然觸發 SQLite 寫入；呼叫端仍需提供完整快照，
+        // 但至少不會因為相同內容而改寫任何資料列或資料庫中繼資料。
+        bool hasRowChanges = existing.Any(old => !desiredKeys.Contains(old.Key)) ||
+            desired.Any(item =>
+                !existingByKey.TryGetValue(item.Key, out var old) ||
+                !string.Equals(old.Json, item.Json, StringComparison.Ordinal));
+        if (!hasRowChanges && existing.Count == desired.Count)
+            return 0;
+
         int changedCount = 0;
         using var transaction = connection.BeginTransaction();
 

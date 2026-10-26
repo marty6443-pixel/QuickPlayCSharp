@@ -4845,7 +4845,10 @@ namespace QuickPlayCSharp.UI
                 summary.AppendLine($"程式版本：{GetReportValue("程式版本：")}");
                 summary.AppendLine($"診斷模式：{GetReportValue("診斷模式：")}");
                 summary.AppendLine($"目前記憶體資料筆數：{GetReportValue("目前記憶體資料筆數：")}");
-                summary.AppendLine($"磁碟 rom_cache.json 資料筆數：{GetReportValue("磁碟 rom_cache.json 資料筆數：")}");
+                string diskCacheCountLabel = report.Contains("磁碟 rom_cache.sqlite3 資料筆數：", StringComparison.Ordinal)
+                    ? "磁碟 rom_cache.sqlite3 資料筆數："
+                    : "磁碟 rom_cache.json 資料筆數：";
+                summary.AppendLine($"{diskCacheCountLabel}{GetReportValue(diskCacheCountLabel)}");
                 summary.AppendLine($"檢查到的 Recovery 檔案數：{GetReportValue("檢查到的 Recovery 檔案數：")}");
                 summary.AppendLine($"異常數量：{errorCount}");
                 summary.AppendLine($"警告數量：{warningCount}");
@@ -4889,7 +4892,7 @@ namespace QuickPlayCSharp.UI
                         ? RomCacheSqliteStore.ReadJsonArray(sqlitePath)
                         : File.ReadAllText(cachePath);
                     var cached = JsonSerializer.Deserialize<List<GameRom>>(cacheJson);
-                    if (cached == null) issues.Add("[異常] rom_cache.json 解析結果為 null。");
+                    if (cached == null) issues.Add($"[異常] {(diagnosticUsesSqlite ? "rom_cache.sqlite3" : "rom_cache.json")} 讀取/解析結果為 null。");
                     else
                     {
                         diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
@@ -4958,7 +4961,8 @@ namespace QuickPlayCSharp.UI
             sb.AppendLine($"程式版本：{appVersion}");
             sb.AppendLine("診斷模式：完整診斷（唯讀；不修復、不寫回遊戲資料）");
             sb.AppendLine($"目前記憶體資料筆數：{memoryRows.Count}");
-            sb.AppendLine($"磁碟 rom_cache.json 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
+            string diskCacheFileName = diagnosticUsesSqlite ? "rom_cache.sqlite3" : "rom_cache.json";
+            sb.AppendLine($"磁碟 {diskCacheFileName} 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
             sb.AppendLine($"檢查到的 Recovery 檔案數：{recoveryFiles}");
             sb.AppendLine($"異常數量：{errors}");
             sb.AppendLine($"警告數量：{warnings}");
@@ -10310,10 +10314,7 @@ namespace QuickPlayCSharp.UI
                     List<string> lostList = new List<string>();
 
                     // 2. 移除該平台舊的資料，避免重複累積。
-                    // 注意：Softlist Scan 是「重建該平台」而不是增量追加，
-                    // 因此不能在移除舊資料前建立 existingMameNames 再拿來跳過掃描。
-                    // 否則原本已有資料時，所有既有 Softlist 都會被 continue，
-                    // platformRoms 最後變成空清單，導致掃描後該平台被清空。
+                    // 注意：先保存既有身分集合，再重建平台資料；不以此集合跳過掃描。
                     _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
                     List<GameRom> platformRoms = new List<GameRom>();
@@ -10599,6 +10600,8 @@ namespace QuickPlayCSharp.UI
                     // 7. 完成掃描資料整理後，再一次完整寫入快取。
                     SanitizeAndFixGroups(); // 此方法已完整重建 SortWeight
                     BuildGroupIndex();
+                    // Softlist Scan 會先清除該平台舊資料再完整重建；即使 ROM 身分沒有新增，
+                    // 重建後的資料仍可能與快取不同，因此每次完成掃描都必須提交 SQLite。
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
                     ApplyDefaultSort();
@@ -10638,8 +10641,6 @@ namespace QuickPlayCSharp.UI
                     List<string> lostlist = new List<string>();
 
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
-                    var existingMameNames = new HashSet<string>(_allScannedRoms.Where(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase)).Select(r => r.MameName), StringComparer.OrdinalIgnoreCase);
-
                     // 2. 移除該平台舊的資料，避免重複累積
                     _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
 
@@ -10849,6 +10850,8 @@ namespace QuickPlayCSharp.UI
                     // 6. 完成掃描資料整理後，再一次完整寫入快取。
                     SanitizeAndFixGroups(); // 此方法已完整重建 SortWeight
                     BuildGroupIndex();
+                    // MAME Scan 會先清除該平台舊資料再完整重建；即使 ROM 身分沒有新增，
+                    // 重建後的資料仍可能與快取不同，因此每次完成掃描都必須提交 SQLite。
                     await SaveRomCacheToDiskAsync(fullSave: true);
 
                     ApplyDefaultSort();
@@ -11121,7 +11124,16 @@ namespace QuickPlayCSharp.UI
                     });
                     _allScannedRoms = sortedRoms;
 
-                    await SaveRomCacheToDiskAsync(fullSave: true);
+                    if (newCount > 0)
+                    {
+                        // 只有實際新增 ROM 才需要在本次 Scan 後提交 SQLite。
+                        // 無新增時不觸發全庫 Snapshot / JSON 序列化 / SQLite 同步。
+                        await SaveRomCacheToDiskAsync(fullSave: true);
+                    }
+                    else
+                    {
+                        Debug.WriteLine($"[rom_cache] General scan skipped SQLite save: no new ROMs. Platform={currentPlatform}, Skipped={skipCount}");
+                    }
                     ApplyDefaultSort();
 
                     string scanTypeStr =
@@ -13340,8 +13352,9 @@ namespace QuickPlayCSharp.UI
                 {
                     // SQLite 是唯一 ROM 主快取；以單一交易提交，不建立 JSON 鏡像。
                     await Task.Run(() => RomCacheSqliteStore.SyncFromJsonArray(GetRomCacheSqlitePath(), cacheJson));
-                    if (!RomCacheSqliteStore.IsValidDatabase(GetRomCacheSqlitePath()))
-                        throw new IOException("ROM SQLite 快取提交後驗證失敗。");
+                    // SyncFromJsonArray 以 SQLite transaction 原子提交；每次一般保存後再執行
+                    // PRAGMA integrity_check 會重新掃描整個資料庫，反而讓局部更新失去速度效益。
+                    // 完整性檢查保留在啟動 / 資料庫驗證流程，不在每次保存後重複執行。
                 }
                 else
                 {
