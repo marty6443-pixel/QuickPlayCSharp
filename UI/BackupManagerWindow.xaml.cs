@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using QuickPlayCSharp.Data;
 
 namespace QuickPlayCSharp.UI
 {
@@ -79,8 +80,8 @@ namespace QuickPlayCSharp.UI
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
                 "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
-                "選擇「是」會先提交 rom_cache.json，再建立平台基本遊戲資料，最後備份。\n" +
-                "選擇「否」則提交 rom_cache.json 後直接備份。",
+                "選擇「是」會先建立平台基本遊戲資料，最後備份。\n" +
+                "選擇「否」則直接備份目前 dats 資料夾。",
                 "備份前設定",
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question);
@@ -108,12 +109,13 @@ namespace QuickPlayCSharp.UI
                 if (!Directory.Exists(_backupDir))
                     Directory.CreateDirectory(_backupDir);
 
-                // 先提交完整快取；保留既有資料一致性與失敗即中止的行為。
+                // ROM 變更應在發生時就已同步提交 SQLite；備份前只驗證資料庫，
+                // 不再將整份記憶體快取重新寫入，也不產生 JSON 鏡像。
                 bool cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync();
                 if (!cachePrepared)
                 {
                     TopmostMessageBox.Show(
-                        "無法完成 rom_cache.json 的提交，已取消備份。請確認資料狀態後再試一次。",
+                        "ROM SQLite 快取不存在或驗證失敗，已取消備份。請先確認資料庫狀態。",
                         "備份取消",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -179,8 +181,8 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // 2. 安全還原：ZIP 內容就是 dats 資料夾的內容；rom_cache.json 必須位於 dats 根目錄。
-        // 先解壓、驗證，再由外部程序等待本程式完全退出後替換，避免 F5 將舊記憶體資料寫回。
+        // 2. 安全還原：ZIP 內容就是 dats 資料夾的內容；rom_cache.sqlite3 必須位於 dats 根目錄。
+        // 先解壓、驗證，再由外部程序等待本程式完全退出後替換，避免舊記憶體資料寫回。
         private async void BtnRestore_Click(object sender, RoutedEventArgs e)
         {
             if (!(BackupListBox.SelectedItem is BackupItem selectedItem))
@@ -231,25 +233,16 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 本專案 GetRomCachePath() 指向 dats\rom_cache.json。
-                // 不接受只有根目錄 cache、或缺少 cache 的備份，避免還原後顯示空白。
-                string stagedCache = Path.Combine(stagingDir, "rom_cache.json");
-                if (!File.Exists(stagedCache))
+                // SQLite 是唯一 ROM 主快取；不再要求或讀取 rom_cache.json。
+                string stagedSqlite = Path.Combine(stagingDir, "rom_cache.sqlite3");
+                if (!File.Exists(stagedSqlite))
                     throw new InvalidDataException(
-                        "備份 ZIP 解壓後找不到 dats\\rom_cache.json。\n" +
-                        "已取消還原，現有資料未被替換。請確認 ZIP 內容是否為 dats 資料夾的內容。");
+                        "備份 ZIP 解壓後找不到 dats\\rom_cache.sqlite3。\n" +
+                        "此版本只接受包含有效 SQLite ROM 快取的備份；現有資料尚未被替換。");
 
-                var cacheInfo = new FileInfo(stagedCache);
-                if (cacheInfo.Length < 100)
-                    throw new InvalidDataException($"備份中的 rom_cache.json 太小（{cacheInfo.Length} bytes），已拒絕還原。");
-
-                // 至少確認是可解析的 JSON 陣列，避免把錯誤/空白檔覆蓋正式資料。
-                using (var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(stagedCache)))
-                {
-                    if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array ||
-                        document.RootElement.GetArrayLength() == 0)
-                        throw new InvalidDataException("備份中的 rom_cache.json 不是非空 JSON 陣列，已拒絕還原。");
-                }
+                if (!RomCacheSqliteStore.IsValidDatabase(stagedSqlite))
+                    throw new InvalidDataException(
+                        "備份中的 rom_cache.sqlite3 完整性或結構驗證失敗，已拒絕還原。");
 
                 // 由 PowerShell 外部程序等待本程式退出，再替換 dats；避免呼叫 RebootMainWindow/F5。
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName
@@ -272,15 +265,17 @@ function Log([string]$message) {{ Add-Content -LiteralPath $logPath -Value ('[' 
 try {{
   Log '安全還原程序啟動，等待主程式結束。'
   try {{ Wait-Process -Id $pidToWait -Timeout 180 -ErrorAction Stop }} catch {{ if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{ throw '等待主程式結束逾時。' }} }}
-  if (!(Test-Path -LiteralPath (Join-Path $stagingDir 'rom_cache.json'))) {{ throw '暫存資料缺少 rom_cache.json。' }}
+  if (!(Test-Path -LiteralPath (Join-Path $stagingDir 'rom_cache.sqlite3'))) {{ throw '暫存資料缺少 rom_cache.sqlite3。' }}
   if (Test-Path -LiteralPath (Join-Path $baseDir 'dats')) {{ Move-Item -LiteralPath (Join-Path $baseDir 'dats') -Destination $rollbackDir; $oldMoved = $true }}
   try {{ Move-Item -LiteralPath $stagingDir -Destination (Join-Path $baseDir 'dats') }} catch {{
     if ($oldMoved -and !(Test-Path -LiteralPath (Join-Path $baseDir 'dats')) -and (Test-Path -LiteralPath $rollbackDir)) {{ Move-Item -LiteralPath $rollbackDir -Destination (Join-Path $baseDir 'dats') }}
     throw
   }}
-  $installedCache = Join-Path $baseDir 'dats\rom_cache.json'
-  if (!(Test-Path -LiteralPath $installedCache) -or (Get-Item -LiteralPath $installedCache).Length -lt 100) {{ throw '還原後快取驗證失敗。' }}
-  Log ('還原成功。cache bytes=' + (Get-Item -LiteralPath $installedCache).Length)
+  $installedCache = Join-Path $baseDir 'dats\rom_cache.sqlite3'
+  if (!(Test-Path -LiteralPath $installedCache) -or (Get-Item -LiteralPath $installedCache).Length -lt 100) {{ throw '還原後 SQLite 快取驗證失敗。' }}
+  $installedHash = (Get-FileHash -LiteralPath $installedCache -Algorithm SHA256).Hash
+  Log ('還原後 SQLite cache bytes=' + (Get-Item -LiteralPath $installedCache).Length + '; SHA256=' + $installedHash)
+  Log 'SQLite 已安裝完成；主程式已設定還原專用關閉旗標，應不會再把舊記憶體資料寫回。'
   if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
   Start-Process -FilePath $exePath -WorkingDirectory $baseDir
 }} catch {{
@@ -320,7 +315,9 @@ try {{
                     "若有問題，請查看 logs\\restore_log.txt。",
                     "準備還原", MessageBoxButton.OK, MessageBoxImage.Information);
 
-                // 不呼叫 RebootMainWindow/F5，避免舊記憶體中的 ROM 清單重新寫入快取。
+                // 明確告知主視窗這次關閉是為了還原；OnClosing 必須跳過舊 RAM 的 ROM 快取與選取狀態寫入。
+                // 否則 async OnClosing 可能在外部程序替換 dats 後，將還原前的 B 再寫回 SQLite。
+                _mainWindow.PrepareForBackupRestoreShutdown();
                 Application.Current.Shutdown();
             }
             catch (Exception ex)

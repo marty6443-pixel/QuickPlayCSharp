@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace QuickPlayCSharp.Data;
 
 /// <summary>
-/// ROM 快取 SQLite 過渡儲存層。
+/// ROM 快取 SQLite 唯一儲存層。
 /// 每筆 ROM 保留完整 JSON payload，避免轉換時遺漏 GameRom 新增欄位；
 /// 寫入採單一交易，讀取結果仍交給既有 GameRom JSON 反序列化流程。
 /// </summary>
