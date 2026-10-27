@@ -4663,6 +4663,7 @@ namespace QuickPlayCSharp.UI
             public string GroupId { get; set; } = string.Empty;
             public bool IsGroupParent { get; set; }
             public bool IsGroupChild { get; set; }
+            public string DisplayMargin { get; set; } = string.Empty;
             public string AlternativeName { get; set; } = string.Empty;
             public string GameType { get; set; } = string.Empty;
             public string Language { get; set; } = string.Empty;
@@ -4686,6 +4687,7 @@ namespace QuickPlayCSharp.UI
             GroupId = r.GroupId ?? string.Empty,
             IsGroupParent = r.IsGroupParent,
             IsGroupChild = r.IsGroupChild,
+            DisplayMargin = r.DisplayMargin ?? string.Empty,
             AlternativeName = r.AlternativeName ?? string.Empty,
             GameType = r.GameType ?? string.Empty,
             Language = r.Language ?? string.Empty,
@@ -4715,6 +4717,34 @@ namespace QuickPlayCSharp.UI
         private static List<string> CheckGameDataRows(IReadOnlyList<GameDataDiagnosticRow> rows, string sourceLabel)
         {
             var issues = new List<string>();
+
+            // DisplayMargin 是資料欄位的一部分，完整診斷必須驗證格式，否則舊值 "0" 不會被發現。
+            // 預期值：Child=24,0,0,0；一般遊戲與 Parent=0,0,0,0。
+            foreach (var r in rows)
+            {
+                string expectedMargin = r.IsGroupChild ? "24,0,0,0" : "0,0,0,0";
+                string actualMargin = (r.DisplayMargin ?? string.Empty).Trim();
+                if (!string.Equals(actualMargin, expectedMargin, StringComparison.Ordinal))
+                {
+                    issues.Add($"[警告] DisplayMargin 格式不符合預期；來源={sourceLabel}; 平台={r.Platform}; 遊戲={r.RomName}; 檔名={r.RomFileName}; IsGroupParent={r.IsGroupParent}; IsGroupChild={r.IsGroupChild}; GroupId={r.GroupId}; 實際值=[{actualMargin}]; 預期值=[{expectedMargin}]");
+                }
+            }
+
+            // 一般平台才檢查同平台、同 RomPath 的重複 Child。
+            // MAME / Arcade 與 Softlist（含 -SL 平台）可能有合法的同路徑多名稱資料，不得套用此修復規則。
+            foreach (var duplicateChildGroup in rows
+                .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.Platform) &&
+                            !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
+                            !string.IsNullOrWhiteSpace(r.RomPath))
+                .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1))
+            {
+                var duplicateRows = duplicateChildGroup.ToList();
+                int separator = duplicateChildGroup.Key.IndexOf('\u001f');
+                string platform = separator >= 0 ? duplicateChildGroup.Key.Substring(0, separator) : string.Empty;
+                string path = separator >= 0 ? duplicateChildGroup.Key.Substring(separator + 1) : duplicateChildGroup.Key;
+                issues.Add($"[可修復] 同平台同 PathName 的 Child 重複（{duplicateRows.Count} 筆，預計移除 {duplicateRows.Count - 1} 筆）；來源={sourceLabel}; 平台={platform}; RomPath={path}; GroupId={string.Join(",", duplicateRows.Select(r => r.GroupId).Distinct(StringComparer.OrdinalIgnoreCase))}");
+            }
 
             // 同平台同 RomFileName 的項目可以存在多個實體路徑；但若 13 個基本資料欄位不同，列為警告。
             foreach (var duplicateGroup in rows
@@ -4783,103 +4813,359 @@ namespace QuickPlayCSharp.UI
 
         private async Task RunLightweightGameDataDiagnosticAsync()
         {
+            var stopwatch = Stopwatch.StartNew();
             try
             {
+                Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}");
                 // 僅在 UI 執行緒複製欄位；群組索引與檢查放到背景，避免卡住初始化 / F5。
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
                     .Select(ToGameDataDiagnosticRow).ToList();
+                Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Snapshot] RowCount={rows.Count}");
                 var issues = await Task.Run(() => CheckGameDataRows(rows, "目前記憶體"));
+                Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Result] RowCount={rows.Count}; IssueCount={issues.Count}; ElapsedMs={stopwatch.ElapsedMilliseconds}");
+                foreach (string issue in issues.Take(30)) Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] {issue}");
+                if (issues.Count > 30) Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] 其餘 {issues.Count - 30} 項略過，請執行完整診斷查看報告。");
 
-                // 正常時不打擾使用者；只有發現疑似異常時才在既有狀態列提示，
-                // 不輸出 Debug 訊息、不建立報告檔，也不修改任何遊戲資料。
+                // 正常時不打擾使用者；只在 Debug Output 留下診斷流程與異常摘要。
                 if (issues.Count > 0 && TxtStatus != null)
                 {
                     TxtStatus.Text = $"⚠️ 遊戲資料可能有異常（{issues.Count} 項），請執行「📝 遊戲資料完整診斷」";
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // 輕量診斷失敗時不阻斷啟動 / F5，也不額外輸出訊息。
+                // 輕量診斷失敗時不阻斷啟動 / F5，但留下可追蹤的 Debug 訊息。
+                Debug.WriteLine($"[GameDataDiagnostic][Lightweight][Exception] ElapsedMs={stopwatch.ElapsedMilliseconds}; {ex}");
             }
+        }
+
+        private static int GetDiagnosticReportCount(string report, string label)
+        {
+            string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
+            int separator = line.IndexOf('：');
+            return separator >= 0 && int.TryParse(line.Substring(separator + 1).Trim(), out int count) ? count : -1;
         }
 
         private async void MenuGameDataFullDiagnostic_Click(object sender, RoutedEventArgs e)
         {
             if (_isRunningFullGameDataDiagnostic)
             {
+                Debug.WriteLine($"[GameDataDiagnostic][Full][Skip] AlreadyRunning=True; Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
                 TopmostMessageBox.Show("遊戲資料完整診斷正在執行中，請稍候。", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
+            var fullDiagnosticStopwatch = Stopwatch.StartNew();
+            Debug.WriteLine($"[GameDataDiagnostic][Full][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}; MemoryRows={_allScannedRoms?.Count ?? 0}");
             _isRunningFullGameDataDiagnostic = true;
             if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = false;
             try
             {
-                // 在 UI 執行緒只複製必要欄位，背景工作不再讀取可變動的 GameRom 物件。
-                var memoryRows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
-                    .Select(ToGameDataDiagnosticRow).ToList();
                 string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
                 string reportPath = Path.Combine(baseDirectory, "logs", "GameData_Health_log.txt");
                 string appVersion = QuickPlayCSharp.UI.AboutWindow.AppVersion;
-                string report = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion));
-                Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
-                await File.WriteAllTextAsync(reportPath, report, new UTF8Encoding(true));
 
-                // 從同一份完整報告擷取摘要，確保訊息窗數字與 log 完全一致。
-                string GetReportValue(string label)
+                List<GameRom> FindDuplicateChildRoms()
                 {
-                    string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
-                        .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
-                    int separator = line.IndexOf('：');
-                    return separator >= 0 ? line.Substring(separator + 1).Trim() : "未知";
+                    return (_allScannedRoms ?? new List<GameRom>())
+                        .Where(r => r != null && r.IsGroupChild &&
+                                    !string.IsNullOrWhiteSpace(r.Platform) &&
+                                    !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
+                                    !string.IsNullOrWhiteSpace(r.RomPath))
+                        .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+                        .Where(g => g.Count() > 1)
+                        .SelectMany(g => g.Skip(1))
+                        .ToList();
                 }
 
-                int.TryParse(GetReportValue("異常數量："), out int errorCount);
-                int.TryParse(GetReportValue("警告數量："), out int warningCount);
-                bool hasIssues = errorCount > 0 || warningCount > 0;
+                async Task<string> BuildAndWriteReportAsync()
+                {
+                    var memoryRows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
+                        .Select(ToGameDataDiagnosticRow).ToList();
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][Snapshot] RowCount={memoryRows.Count}; ReportPath={reportPath}");
+                    var reportStopwatch = Stopwatch.StartNew();
+                    string reportText = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion));
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][ReportBuilt] ElapsedMs={reportStopwatch.ElapsedMilliseconds}; Errors={GetDiagnosticReportCount(reportText, "異常數量：")}; Warnings={GetDiagnosticReportCount(reportText, "警告數量：")}");
+                    Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
+                    await File.WriteAllTextAsync(reportPath, reportText, new UTF8Encoding(true));
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][ReportWritten] Bytes={new FileInfo(reportPath).Length}; Path={reportPath}");
+                    return reportText;
+                }
 
-                var summary = new StringBuilder();
-                summary.AppendLine("GamePowerCenter 遊戲資料完整診斷報告");
-                summary.AppendLine("========================================");
-                summary.AppendLine($"診斷時間：{GetReportValue("診斷時間：")}");
-                summary.AppendLine($"程式版本：{GetReportValue("程式版本：")}");
-                summary.AppendLine($"診斷模式：{GetReportValue("診斷模式：")}");
-                summary.AppendLine($"目前記憶體資料筆數：{GetReportValue("目前記憶體資料筆數：")}");
-                string diskCacheCountLabel = report.Contains("磁碟 rom_cache.sqlite3 資料筆數：", StringComparison.Ordinal)
-                    ? "磁碟 rom_cache.sqlite3 資料筆數："
-                    : "磁碟 rom_cache.json 資料筆數：";
-                summary.AppendLine($"{diskCacheCountLabel}{GetReportValue(diskCacheCountLabel)}");
-                summary.AppendLine($"檢查到的 Recovery 檔案數：{GetReportValue("檢查到的 Recovery 檔案數：")}");
-                summary.AppendLine($"異常數量：{errorCount}");
-                summary.AppendLine($"警告數量：{warningCount}");
-                summary.AppendLine();
-                if (hasIssues)
-                    summary.AppendLine("⚠️ 診斷發現異常或警告，請查看 log 檔案了解詳細內容。");
+                // 先產生初始報告，依固定順序處理兩種可修復問題：
+                // 1. DisplayMargin 格式異常；2. 重複 Child PathName。
+                // 不論使用者選擇修正或略過，最後都重新診斷一次並輸出同一份最終報告。
+                var repairHistory = new List<string>();
+                string report = await BuildAndWriteReportAsync();
+
+                int marginMismatchCount = GetDiagnosticReportCount(report, "記憶體 DisplayMargin 格式異常筆數：");
+                Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairCheck] MismatchRows={marginMismatchCount}; ReportPath={reportPath}");
+                if (marginMismatchCount > 0)
+                {
+                    var answer = TopmostMessageBox.Show(
+                        $"完整遊戲資料診斷發現 {marginMismatchCount} 筆遊戲的 DisplayMargin 格式不符合預期。\n\n" +
+                        "修正規則：\n" +
+                        "• 一般遊戲與 Group Parent：0,0,0,0\n" +
+                        "• Group Child：24,0,0,0\n\n" +
+                        "是否要立即修正這些資料，並寫入目前使用的 ROM 快取（SQLite / JSON）？\n\n" +
+                        "選擇「否」會保留資料不變，診斷將繼續檢查下一種問題。",
+                        "遊戲資料完整診斷－DisplayMargin 修正",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairPrompt] MismatchRows={marginMismatchCount}; UserChoice={answer}");
+
+                    if (answer == MessageBoxResult.Yes)
+                    {
+                        _allScannedRoms ??= new List<GameRom>();
+                        var marginOriginalValues = _allScannedRoms
+                            .Where(r => r != null)
+                            .ToDictionary(r => r, r => r.DisplayMargin);
+                        int repairedRows = 0;
+                        try
+                        {
+                            foreach (GameRom rom in _allScannedRoms.Where(r => r != null))
+                            {
+                                string expectedMargin = rom.IsGroupChild ? "24,0,0,0" : "0,0,0,0";
+                                if (!string.Equals((rom.DisplayMargin ?? string.Empty).Trim(), expectedMargin, StringComparison.Ordinal))
+                                {
+                                    Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairItem] Platform={rom.Platform}; RomName={rom.RomName}; IsGroupParent={rom.IsGroupParent}; IsGroupChild={rom.IsGroupChild}; GroupId={rom.GroupId}; Old=[{rom.DisplayMargin}]; New=[{expectedMargin}]");
+                                    rom.DisplayMargin = expectedMargin;
+                                    repairedRows++;
+                                }
+                            }
+
+                            if (repairedRows > 0)
+                            {
+                                _isDataDirty = true;
+                                bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+                                if (!saved)
+                                    throw new IOException("ROM 快取未能成功提交；請檢查寫入 log，本次 DisplayMargin 修正不視為成功。");
+                                repairHistory.Add($"DisplayMargin 修正：成功；初始異常={marginMismatchCount}；實際修正={repairedRows}；快取儲存=成功");
+                                Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairComplete] RepairedRows={repairedRows}; Saved=True");
+                            }
+                            else
+                            {
+                                repairHistory.Add($"DisplayMargin 修正：不需要修改；初始異常={marginMismatchCount}；實際修正=0");
+                                Debug.WriteLine("[GameDataDiagnostic][Full][DisplayMarginRepairComplete] RepairedRows=0; Saved=NotRequired");
+                            }
+                        }
+                        catch (Exception repairEx)
+                        {
+                            foreach (var pair in marginOriginalValues)
+                                pair.Key.DisplayMargin = pair.Value;
+                            _isDataDirty = true;
+                            repairHistory.Add($"DisplayMargin 修正：失敗；初始異常={marginMismatchCount}；已還原記憶體欄位；錯誤={repairEx.Message}");
+                            Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairException] RepairedRowsBeforeFailure={repairedRows}; {repairEx}");
+                            TopmostMessageBox.Show(
+                                $"DisplayMargin 修正未能完整完成：\n{repairEx.Message}\n\n已將記憶體中的 DisplayMargin 還原。診斷會繼續檢查下一種問題。\n\n請檢查快取寫入 log 與診斷報告：\n{reportPath}",
+                                "遊戲資料診斷－修正失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                    }
+                    else
+                    {
+                        repairHistory.Add($"DisplayMargin 修正：使用者選擇否，未修改資料；初始異常={marginMismatchCount}");
+                        Debug.WriteLine("[GameDataDiagnostic][Full][DisplayMarginRepairSkipped] UserChoice=No; DataUnchanged=True");
+                    }
+                }
                 else
-                    summary.AppendLine("恭喜！未發現異常或警告，遊戲資料診斷通過。");
-                summary.AppendLine();
-                summary.AppendLine($"詳細報告：{reportPath}");
+                {
+                    Debug.WriteLine("[GameDataDiagnostic][Full][DisplayMarginRepairCheck] MismatchRows=0; PromptSkipped=True");
+                }
 
-                TopmostMessageBox.Show(summary.ToString(), "遊戲資料完整診斷", MessageBoxButton.OK,
-                    hasIssues ? MessageBoxImage.Warning : MessageBoxImage.Information);
+                // 第二種問題一定在 DisplayMargin 問答與處理結束後才檢查、詢問。
+                List<GameRom> duplicateChildren = FindDuplicateChildRoms();
+                int duplicateGroups = (_allScannedRoms ?? new List<GameRom>())
+                    .Where(r => r != null && r.IsGroupChild &&
+                                !string.IsNullOrWhiteSpace(r.Platform) &&
+                                !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
+                                !string.IsNullOrWhiteSpace(r.RomPath))
+                    .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Count(g => g.Count() > 1);
+                Debug.WriteLine($"[GameDataDiagnostic][Full][DuplicateChildCheck] DuplicateGroups={duplicateGroups}; DuplicateRows={duplicateChildren.Count}; MemoryRows={_allScannedRoms?.Count ?? 0}");
+
+                if (duplicateChildren.Count > 0)
+                {
+                    bool repair = ShowDuplicateChildRepairDialog(duplicateGroups, duplicateChildren.Count, reportPath);
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][DuplicateChildRepairPrompt] DuplicateGroups={duplicateGroups}; DuplicateRows={duplicateChildren.Count}; UserChoice={(repair ? "Repair" : "Cancel/No")}");
+                    if (repair)
+                    {
+                        string repairStart = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}] 開始修復重複 Child PathName；群組={duplicateGroups}; 預計移除={duplicateChildren.Count}";
+                        _allScannedRoms ??= new List<GameRom>();
+                        List<GameRom> originalRomList = _allScannedRoms.ToList();
+                        bool repairCommitted = false;
+                        try
+                        {
+                            var duplicateSet = new HashSet<GameRom>(duplicateChildren);
+                            _allScannedRoms.RemoveAll(r => r != null && duplicateSet.Contains(r));
+                            _isDataDirty = true;
+                            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+                            if (!saved)
+                                throw new IOException("ROM 快取未能成功提交，請檢查寫入 log；本次修復不視為成功。");
+                            repairCommitted = true;
+
+                            repairHistory.Add($"重複 Child PathName 修正：成功；重複群組={duplicateGroups}；移除筆數={duplicateChildren.Count}；快取儲存=成功");
+                            Debug.WriteLine($"[GameDataDiagnostic][Full][DuplicateChildRepairComplete] DuplicateGroups={duplicateGroups}; RemovedRows={duplicateChildren.Count}; Saved=True");
+                        }
+                        catch (Exception repairEx)
+                        {
+                            if (!repairCommitted)
+                            {
+                                _allScannedRoms.Clear();
+                                _allScannedRoms.AddRange(originalRomList);
+                                _isDataDirty = true;
+                            }
+                            repairHistory.Add($"重複 Child PathName 修正：失敗；重複群組={duplicateGroups}；預計移除={duplicateChildren.Count}；錯誤={repairEx.Message}");
+                            Debug.WriteLine($"[GameDataDiagnostic][Full][DuplicateChildRepairException] {repairEx}");
+                            TopmostMessageBox.Show(
+                                $"重複 Child PathName 修正未能完整完成：\n{repairEx.Message}\n\n診斷將繼續並產生最終報告。\n\n請檢查快取寫入 log：\n{reportPath}",
+                                "遊戲資料診斷－修正失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                    }
+                    else
+                    {
+                        repairHistory.Add($"重複 Child PathName 修正：使用者選擇取消，未修改資料；重複群組={duplicateGroups}；重複筆數={duplicateChildren.Count}");
+                        Debug.WriteLine("[GameDataDiagnostic][Full][DuplicateChildRepairSkipped] UserChoice=Cancel/No; DataUnchanged=True");
+                    }
+                }
+                else
+                {
+                    Debug.WriteLine("[GameDataDiagnostic][Full][DuplicateChildCheck] DuplicateRows=0; PromptSkipped=True");
+                }
+
+                // 所有問題都處理完（或使用者選擇略過）後，統一重新診斷並寫入最終報告。
+                report = await BuildAndWriteReportAsync();
+                var finalReportDetails = new StringBuilder();
+                finalReportDetails.AppendLine();
+                finalReportDetails.AppendLine("修復流程總結");
+                finalReportDetails.AppendLine("------------------------------------------------------------");
+                finalReportDetails.AppendLine($"完成時間：{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
+                if (repairHistory.Count == 0)
+                {
+                    finalReportDetails.AppendLine("處理結果：未發現需要詢問修正的 DisplayMargin 或重複 Child PathName 問題。");
+                }
+                else
+                {
+                    foreach (string historyItem in repairHistory)
+                        finalReportDetails.AppendLine("• " + historyItem);
+                }
+                finalReportDetails.AppendLine();
+                finalReportDetails.AppendLine("最終診斷摘要：");
+                finalReportDetails.AppendLine($"異常數量：{GetDiagnosticReportCount(report, "異常數量：")}");
+                finalReportDetails.AppendLine($"警告數量：{GetDiagnosticReportCount(report, "警告數量：")}");
+                await File.AppendAllTextAsync(reportPath, finalReportDetails.ToString(), new UTF8Encoding(true));
+                Debug.WriteLine($"[GameDataDiagnostic][Full][FinalReport] RepairActions={repairHistory.Count}; Errors={GetDiagnosticReportCount(report, "異常數量：")}; Warnings={GetDiagnosticReportCount(report, "警告數量：")}; Path={reportPath}");
+                ShowFullDiagnosticSummary(report, reportPath, "遊戲資料完整診斷－最終報告");
             }
             catch (Exception ex)
             {
+                Debug.WriteLine($"[GameDataDiagnostic][Full][Exception] ElapsedMs={fullDiagnosticStopwatch.ElapsedMilliseconds}; {ex}");
                 TopmostMessageBox.Show($"遊戲資料完整診斷失敗：{ex.Message}", "遊戲資料完整診斷", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
+                Debug.WriteLine($"[GameDataDiagnostic][Full][End] ElapsedMs={fullDiagnosticStopwatch.ElapsedMilliseconds}; Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
                 _isRunningFullGameDataDiagnostic = false;
                 if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = true;
             }
+        }
+
+        private bool ShowDuplicateChildRepairDialog(int duplicateGroups, int duplicateRows, string reportPath)
+        {
+            bool shouldRepair = false;
+            var dialog = new Window
+            {
+                Title = "完整遊戲資料診斷－重複 Child PathName",
+                Width = 560,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false,
+                Topmost = true
+            };
+            var root = new StackPanel { Margin = new Thickness(18) };
+            root.Children.Add(new TextBlock
+            {
+                Text = $"診斷發現一般平台內存在相同 RomPath 的 Child 重複記錄。\nMAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。\n\n重複 PathName 群組：{duplicateGroups} 組\n可移除的多餘 Child：{duplicateRows} 筆\n\n選擇「修復」會保留每組第一筆 Child，移除其餘同路徑 Child，並提交至目前 ROM 快取（SQLite 模式會寫入 SQLite）。完成後會重新診斷並顯示修復後報告。\n\n選擇「取消」則不修改遊戲資料，只將診斷結果與取消紀錄寫入 log。\n\n報告檔：{reportPath}",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 18)
+            });
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            var repairButton = new Button
+            {
+                Content = "修復",
+                MinWidth = 90,
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(0, 0, 8, 0),
+                IsDefault = true
+            };
+            repairButton.Click += (_, _) => { shouldRepair = true; dialog.DialogResult = true; };
+            var cancelButton = new Button
+            {
+                Content = "取消",
+                MinWidth = 90,
+                Padding = new Thickness(12, 5, 12, 5),
+                IsCancel = true
+            };
+            cancelButton.Click += (_, _) => { shouldRepair = false; dialog.DialogResult = false; };
+            buttons.Children.Add(repairButton);
+            buttons.Children.Add(cancelButton);
+            root.Children.Add(buttons);
+            dialog.Content = root;
+            dialog.ShowDialog();
+            return shouldRepair;
+        }
+
+        private void ShowFullDiagnosticSummary(string report, string reportPath, string title = "遊戲資料完整診斷")
+        {
+            string GetReportValue(string label)
+            {
+                string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+                    .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
+                int separator = line.IndexOf('：');
+                return separator >= 0 ? line.Substring(separator + 1).Trim() : "未知";
+            }
+
+            int.TryParse(GetReportValue("異常數量："), out int errorCount);
+            int.TryParse(GetReportValue("警告數量："), out int warningCount);
+            bool hasIssues = errorCount > 0 || warningCount > 0;
+            var summary = new StringBuilder();
+            summary.AppendLine("GamePowerCenter 遊戲資料完整診斷報告");
+            summary.AppendLine("========================================");
+            summary.AppendLine($"診斷時間：{GetReportValue("診斷時間：")}");
+            summary.AppendLine($"程式版本：{GetReportValue("程式版本：")}");
+            summary.AppendLine($"診斷模式：{GetReportValue("診斷模式：")}");
+            summary.AppendLine($"目前記憶體資料筆數：{GetReportValue("目前記憶體資料筆數：")}");
+            string diskCacheCountLabel = report.Contains("磁碟 rom_cache.sqlite3 資料筆數：", StringComparison.Ordinal)
+                ? "磁碟 rom_cache.sqlite3 資料筆數："
+                : "磁碟 rom_cache.json 資料筆數：";
+            summary.AppendLine($"{diskCacheCountLabel}{GetReportValue(diskCacheCountLabel)}");
+            summary.AppendLine($"檢查到的 Recovery 檔案數：{GetReportValue("檢查到的 Recovery 檔案數：")}");
+            summary.AppendLine($"異常數量：{errorCount}");
+            summary.AppendLine($"警告數量：{warningCount}");
+            summary.AppendLine();
+            if (hasIssues) summary.AppendLine("⚠️ 診斷發現異常或警告，請查看 log 檔案了解詳細內容。");
+            else summary.AppendLine("恭喜！未發現異常或警告，遊戲資料診斷通過。");
+            summary.AppendLine();
+            summary.AppendLine($"詳細報告：{reportPath}");
+            TopmostMessageBox.Show(summary.ToString(), title, MessageBoxButton.OK,
+                hasIssues ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
 
         private bool _isRunningFullGameDataDiagnostic = false;
 
         private static string BuildFullGameDataDiagnosticReport(List<GameDataDiagnosticRow> memoryRows, string baseDirectory, string appVersion)
         {
+            var reportStopwatch = Stopwatch.StartNew();
             var issues = new List<string>();
             issues.AddRange(CheckGameDataRows(memoryRows, "目前記憶體快取"));
+            int memoryMarginMismatchCount = memoryRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
+            Debug.WriteLine($"[GameDataDiagnostic][Report][MemoryCheck] Rows={memoryRows.Count}; DisplayMarginMismatch={memoryMarginMismatchCount}; Issues={issues.Count}");
             var cachePath = Path.Combine(baseDirectory, "dats", "rom_cache.json");
             var sqlitePath = Path.Combine(baseDirectory, "dats", "rom_cache.sqlite3");
             bool diagnosticUsesSqlite = RomCacheSqliteStore.IsValidDatabase(sqlitePath);
@@ -4897,7 +5183,9 @@ namespace QuickPlayCSharp.UI
                     {
                         diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
                         string diskSourceName = diagnosticUsesSqlite ? "磁碟 SQLite ROM 快取" : "磁碟 rom_cache.json";
+                        int diskMarginMismatchCount = diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
                         issues.AddRange(CheckGameDataRows(diskRows, diskSourceName));
+                        Debug.WriteLine($"[GameDataDiagnostic][Report][DiskCheck] Source={diskSourceName}; Rows={diskRows.Count}; DisplayMarginMismatch={diskMarginMismatchCount}; MemoryRows={memoryRows.Count}; CountMatch={diskRows.Count == memoryRows.Count}");
                         if (diskRows.Count != memoryRows.Count)
                             issues.Add($"[警告] 記憶體與 {diskSourceName} 筆數不同；記憶體={memoryRows.Count}; 磁碟={diskRows.Count}");
                         var memoryKeys = memoryRows.Select(r => $"{r.Platform}\u001f{r.RomFileName}\u001f{r.GroupId}\u001f{r.IsGroupParent}\u001f{r.IsGroupChild}").ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -4911,7 +5199,11 @@ namespace QuickPlayCSharp.UI
                     issues.Add($"[警告] 找不到有效 SQLite 或 rom_cache.json：{cachePath}");
                 }
             }
-            catch (Exception ex) { issues.Add($"[異常] 讀取或解析 ROM 快取失敗：{ex.Message}"); }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameDataDiagnostic][Report][CacheException] {ex}");
+                issues.Add($"[異常] 讀取或解析 ROM 快取失敗：{ex.Message}");
+            }
 
             // Recovery 檔案只讀取、不呼叫會建立資料夾的 GetPlatformGroupRecoveryPath。
             string recoveryFolder = Path.Combine(baseDirectory, "dats", "platforms");
@@ -4964,6 +5256,8 @@ namespace QuickPlayCSharp.UI
             string diskCacheFileName = diagnosticUsesSqlite ? "rom_cache.sqlite3" : "rom_cache.json";
             sb.AppendLine($"磁碟 {diskCacheFileName} 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
             sb.AppendLine($"檢查到的 Recovery 檔案數：{recoveryFiles}");
+            sb.AppendLine($"記憶體 DisplayMargin 格式異常筆數：{memoryMarginMismatchCount}");
+            sb.AppendLine($"磁碟 DisplayMargin 格式異常筆數：{(diskRows == null ? "無法讀取" : diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal)).ToString(CultureInfo.InvariantCulture))}");
             sb.AppendLine($"異常數量：{errors}");
             sb.AppendLine($"警告數量：{warnings}");
             sb.AppendLine();
@@ -4971,6 +5265,7 @@ namespace QuickPlayCSharp.UI
             else { sb.AppendLine("詳細結果："); foreach (string issue in issues) sb.AppendLine(issue); }
             sb.AppendLine();
             sb.AppendLine("注意：本報告不檢查 ROM / 圖檔實體存在性，也不會執行 Scan 或自動修復。");
+            Debug.WriteLine($"[GameDataDiagnostic][Report][Complete] MemoryRows={memoryRows.Count}; DiskRows={(diskRows == null ? -1 : diskRows.Count)}; RecoveryFiles={recoveryFiles}; Errors={errors}; Warnings={warnings}; ElapsedMs={reportStopwatch.ElapsedMilliseconds}");
             return sb.ToString();
         }
 
@@ -7045,15 +7340,6 @@ namespace QuickPlayCSharp.UI
 
         private async void PlatformTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            var platformSwitchTimer = Stopwatch.StartNew();
-            long platformSwitchLastMs = 0;
-            string platformSwitchTag = (e.NewValue as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
-            void LogPlatformSwitchStage(string stage)
-            {
-                long now = platformSwitchTimer.ElapsedMilliseconds;
-                Debug.WriteLine($"[PlatformSwitchTiming] Tag={platformSwitchTag}; Stage={stage}; StageMs={now - platformSwitchLastMs}; TotalMs={now}");
-                platformSwitchLastMs = now;
-            }
             // =========================================================
             // 🔒 PlatformTreeView 正在重建時，
             // 忽略 WPF 自動產生的暫時性 SelectedItemChanged 事件
@@ -7211,23 +7497,19 @@ namespace QuickPlayCSharp.UI
             // 因為這兩種檢視需要即時反映收藏遊戲的實體檔案是否存在。
             // =========================================================
             RefreshRomFileExistenceForSelectedPlatform(tagStr);
-            LogPlatformSwitchStage("ROM File.Exists check");
             RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
-            LogPlatformSwitchStage("Favorites/Series File.Exists check");
             // =========================================================
             // 🖼️ 圖檔存在性：只有一般具體子平台 / Softlist 第四層才掃描。
             // 掃描結果只寫入 ImageExists；若與啟動/F5 載入的基準不同，
             // 透過既有 rom_changes.json Delta 機制保存，下一次 F5 / 重啟再併入 cache。
             // =========================================================
             await ScanImageExistenceForSelectedPlatformAsync(tagStr);
-            LogPlatformSwitchStage("Image scan + change record");
 
             // =========================================================
             // 更新目前遊戲清單
             // =========================================================
 
             RefreshCurrentListCore(false);
-            LogPlatformSwitchStage("RefreshCurrentListCore");
 
             // ⭐ 切換平台後若清單已自動選取遊戲，鍵盤焦點也必須移到遊戲清單。
             // 只設定 SelectedItem 不代表 WPF Keyboard Focus 也會跟著移動；
@@ -7235,7 +7517,6 @@ namespace QuickPlayCSharp.UI
             // 焦點常留在 PlatformTreeView，因此 ↑ / ↓ 會被 TreeView 接收。
             // 在清單刷新後的 Loaded / Background 階段補做同步，避免容器尚未生成。
             RestoreGameListKeyboardFocusAfterPlatformSwitch();
-            LogPlatformSwitchStage("Restore keyboard focus / total");
         }
 
         private void RestoreGameListKeyboardFocusAfterPlatformSwitch()
@@ -7846,7 +8127,7 @@ namespace QuickPlayCSharp.UI
                             string.Equals(p.GroupId, rom.GroupId, StringComparison.OrdinalIgnoreCase) &&
                             string.Equals(p.Platform, rom.Platform, StringComparison.OrdinalIgnoreCase));
 
-                    rom.DisplayMargin = isChildInsideSeriesGroup ? "24,0,0,0" : "0";
+                    rom.DisplayMargin = isChildInsideSeriesGroup ? "24,0,0,0" : "0,0,0,0";
                 }
                 else
                 {
@@ -7858,7 +8139,7 @@ namespace QuickPlayCSharp.UI
                     }
                     else
                     {
-                        rom.DisplayMargin = "0";
+                        rom.DisplayMargin = "0,0,0,0";
                     }
                 }
             }
@@ -10204,6 +10485,12 @@ namespace QuickPlayCSharp.UI
 
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
+            // ROM cache growth diagnosis: snapshot platform counts before the scan mutates the list.
+            int scanDiagTotalBefore = _allScannedRoms.Count;
+            int scanDiagPlatformBefore = _allScannedRoms.Count(r =>
+                string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
+            Debug.WriteLine($"[RomScanGrowthDiag] Phase=Start; Platform={currentPlatform}; TotalBefore={scanDiagTotalBefore}; PlatformRowsBefore={scanDiagPlatformBefore};");
+
             // 僅一般平台資料移植流程需要在 Scan 前還原、結束後重套名稱交換規則。
             bool restoreGeneralPlatformNameExchange = false;
 
@@ -10934,9 +11221,11 @@ namespace QuickPlayCSharp.UI
                         TxtStatus.Text = $"🔒 正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...（掃描中，請等待掃描完成後再切換平台）";
                         ScanProgressBar.Value = 20;
 
-                        // 先保留目前平台所有舊資料。
-                        // Group Parent 雖然是容器，也必須一併保留，後面的 Group Recovery 會重新整理其狀態。
-                        scannedPlatformRoms.AddRange(oldPlatformRoms);
+                        // 先保留目前平台所有「實際遊戲 / Group Child」舊資料。
+                        // Group Parent 是由 RebuildGeneralPlatformGroups 依 oldGroups / Recovery
+                        // 重新建立的容器，不能先放進掃描清單；否則重建時會把舊 Parent
+                        // 當成一般 ROM 清除群組標記，再額外新增一個 Parent，造成每次掃描都累積重複父項目。
+                        scannedPlatformRoms.AddRange(oldPlatformRoms.Where(r => !r.IsGroupParent));
 
                         // 舊平台已有的實際路徑視為「已存在」，手動再次選到時直接 bypass。
                         foreach (var oldRom in oldPlatformRoms)
@@ -11123,6 +11412,18 @@ namespace QuickPlayCSharp.UI
                         return sorted;
                     });
                     _allScannedRoms = sortedRoms;
+
+                    int scanDiagPlatformAfter = scannedPlatformRoms.Count;
+                    int scanDiagTotalAfter = _allScannedRoms.Count;
+                    Debug.WriteLine($"[RomScanGrowthDiag] Phase=Result; Platform={currentPlatform}; ManualMode={advancedScanWin.IsManualMode}; IsArcade={isArcade}; IsSoftlist={isSoftlistDevice}; PlatformRowsBefore={oldPlatformRoms.Count}; ScannedPlatformRowsAfterMerge={scanDiagPlatformAfter}; TotalRowsAfterReplace={scanDiagTotalAfter}; NewCount={newCount}; SkipCount={skipCount};");
+                    if (!isArcade && !isSoftlistDevice)
+                    {
+                        foreach (var diagRom in scannedPlatformRoms.Where(r =>
+                            !string.IsNullOrWhiteSpace(r.RomPath) && !existingPlatformPaths.Contains(r.RomPath)))
+                        {
+                            Debug.WriteLine($"[RomScanGrowthDiag] NewlyDetected; Platform={diagRom.Platform}; RomName={diagRom.RomName}; RomFileName={diagRom.RomFileName}; RomPath={diagRom.RomPath}; MameName={diagRom.MameName}; IsGroupParent={diagRom.IsGroupParent}; IsGroupChild={diagRom.IsGroupChild}; GroupId={diagRom.GroupId};");
+                        }
+                    }
 
                     if (newCount > 0)
                     {
@@ -12997,7 +13298,7 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false)
+        private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false, [System.Runtime.CompilerServices.CallerMemberName] string callerMemberName = "")
         {
             // ================================================================
             // 🔒 編輯模式暫存規則
@@ -13013,7 +13314,7 @@ namespace QuickPlayCSharp.UI
             }
 
             _isDataDirty = true;
-            if (fullSave) return await FlushRomCacheToDiskRealAsync(true);
+            if (fullSave) return await FlushRomCacheToDiskRealAsync(true, callerMemberName);
 
             // 掃描中 _allScannedRoms 可能暫時不完整；等掃描結果整理完成後，
             // 由掃描流程的 fullSave 一次提交，不在掃描中途寫入不完整清單。
@@ -13023,7 +13324,7 @@ namespace QuickPlayCSharp.UI
             // SQLite 模式不依賴 Delta baseline；每次已確認的資料變更直接提交。
             // 必須放在 baseline 檢查之前，避免初始化期間的有效變更被略過。
             if (_useSqliteRomCache)
-                return await FlushRomCacheToDiskRealAsync(true);
+                return await FlushRomCacheToDiskRealAsync(true, callerMemberName);
 
             if (!_romChangeBaselineReady || _isMergingRomChanges) return true;
 
@@ -13218,11 +13519,17 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false)
+        private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false, string timingCaller = "direct")
         {
             if (!_isDataDirty && !forceFullSave)
                 return true;
 
+            var saveTimer = Stopwatch.StartNew();
+            long snapshotMs = 0;
+            long serializeMs = 0;
+            long sqliteSyncMs = 0;
+            int sourceRomCount = 0;
+            int serializedRomCount = 0;
             await _writeLock.WaitAsync();
 
             long saveGeneration =
@@ -13247,9 +13554,13 @@ namespace QuickPlayCSharp.UI
                 // 注意：所有會修改 GameRom 欄位或 _allScannedRoms 集合的操作，
                 // 仍應透過既有寫入流程/鎖協調；這裡不在背景執行緒修改 UI 集合。
                 // ================================================================
+                var snapshotTimer = Stopwatch.StartNew();
                 var romReferences = _allScannedRoms.ToList();
+                sourceRomCount = romReferences.Count;
+                snapshotMs = snapshotTimer.ElapsedMilliseconds;
+                var serializeTimer = Stopwatch.StartNew();
 
-                string cacheJson = await Task.Run(() =>
+                List<string> cacheJsonItems = await Task.Run(() =>
                 {
                     var romSnapshot = romReferences
                         .Select(rom => CloneRomForDiskSnapshot(rom))
@@ -13326,13 +13637,20 @@ namespace QuickPlayCSharp.UI
                         return rom;
                     }).ToList();
 
-                    return System.Text.Json.JsonSerializer.Serialize(
-                        dataToSerialize,
-                        new System.Text.Json.JsonSerializerOptions
-                        {
-                            WriteIndented = true
-                        });
+                    // SQLite 模式逐筆序列化，避免先建立一個包含整份 ROM 清單的巨大 JSON Array 字串。
+                    // JSON 模式稍後仍會組回原本的完整 JSON Array，保留舊機制與檔案格式。
+                    var itemOptions = new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = false
+                    };
+                    return dataToSerialize
+                        .Select(rom => System.Text.Json.JsonSerializer.Serialize(rom, itemOptions))
+                        .ToList();
                 });
+
+                serializeMs = serializeTimer.ElapsedMilliseconds;
+                serializedRomCount = cacheJsonItems?.Count ?? 0;
+                Debug.WriteLine($"[RomCacheWriteTiming] Phase=SnapshotSerialize; Mode={(_useSqliteRomCache ? "SQLite" : "JSON")}; Caller={timingCaller}; SourceRomCount={sourceRomCount}; SerializedRomCount={serializedRomCount}; ReferenceSnapshotMs={snapshotMs}; CloneAndSerializeMs={serializeMs}");
 
                 // 如果未來有新的完整儲存要求在此期間產生，
                 // 舊世代不能再覆蓋較新的儲存結果。
@@ -13344,20 +13662,23 @@ namespace QuickPlayCSharp.UI
                     return false;
                 }
 
-                if (string.IsNullOrWhiteSpace(cacheJson))
-                    throw new IOException(
-                        "rom_cache 序列化結果為空。");
+                if (cacheJsonItems == null || cacheJsonItems.Count == 0 && _allScannedRoms.Count > 0)
+                    throw new IOException("rom_cache 序列化結果為空。");
 
                 if (_useSqliteRomCache)
                 {
                     // SQLite 是唯一 ROM 主快取；以單一交易提交，不建立 JSON 鏡像。
-                    await Task.Run(() => RomCacheSqliteStore.SyncFromJsonArray(GetRomCacheSqlitePath(), cacheJson));
+                    var sqliteTimer = Stopwatch.StartNew();
+                    int sqliteChangedRows = await Task.Run(() => RomCacheSqliteStore.SyncFromJsonItems(GetRomCacheSqlitePath(), cacheJsonItems));
+                    sqliteSyncMs = sqliteTimer.ElapsedMilliseconds;
+                    Debug.WriteLine($"[RomCacheWriteTiming] Phase=SQLiteSync; Caller={timingCaller}; InputRomCount={serializedRomCount}; ChangedRows={sqliteChangedRows}; SQLiteSyncMs={sqliteSyncMs}");
                     // SyncFromJsonArray 以 SQLite transaction 原子提交；每次一般保存後再執行
                     // PRAGMA integrity_check 會重新掃描整個資料庫，反而讓局部更新失去速度效益。
                     // 完整性檢查保留在啟動 / 資料庫驗證流程，不在每次保存後重複執行。
                 }
                 else
                 {
+                    string cacheJson = "[\r\n" + string.Join(",\r\n", cacheJsonItems) + "\r\n]";
                     await File.WriteAllTextAsync(tempPath, cacheJson, Encoding.UTF8);
                     // JSON 模式維持既有原子提交；若轉換後尚未按 F5，順便同步已存在的 SQLite，
                     // 避免本次工作階段的完整儲存使下次 F5 讀到過期資料。
@@ -13367,6 +13688,7 @@ namespace QuickPlayCSharp.UI
                         await Task.Run(() => RomCacheSqliteStore.ReplaceFromJsonArray(sqlitePath, cacheJson));
                 }
 
+                Debug.WriteLine($"[RomCacheWriteTiming] Phase=Complete; Caller={timingCaller}; Mode={(_useSqliteRomCache ? "SQLite" : "JSON")}; SourceRomCount={sourceRomCount}; SerializedRomCount={serializedRomCount}; ReferenceSnapshotMs={snapshotMs}; CloneAndSerializeMs={serializeMs}; SQLiteSyncMs={sqliteSyncMs}; TotalMs={saveTimer.ElapsedMilliseconds}");
                 _isDataDirty = false;
                 if (_useSqliteRomCache)
                     TxtStatus.Text = "💾 ROM 變更已直接提交至 SQLite。";
