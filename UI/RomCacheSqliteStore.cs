@@ -255,53 +255,9 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
             !string.Equals(old.Json, item.Json, StringComparison.Ordinal));
         int unchangedCandidates = desired.Count - insertCandidates - updateCandidates;
 
-        // 診斷每次同步的所有 UpdateCandidate 欄位分布，避免只看前 20 筆樣本而誤判。
-        var changedFieldCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in desired)
-        {
-            if (!existingByKey.TryGetValue(item.Key, out var old) ||
-                string.Equals(old.Json, item.Json, StringComparison.Ordinal))
-                continue;
-
-            string fields = GetChangedJsonFields(old.Json, item.Json);
-            if (fields.StartsWith("<", StringComparison.Ordinal))
-            {
-                changedFieldCounts.TryGetValue(fields, out int diagnosticErrorCount);
-                changedFieldCounts[fields] = diagnosticErrorCount + 1;
-                continue;
-            }
-
-            foreach (string field in fields.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                changedFieldCounts.TryGetValue(field, out int count);
-                changedFieldCounts[field] = count + 1;
-            }
-        }
-
-        string changedFieldSummary = changedFieldCounts.Count == 0
-            ? "<none>"
-            : string.Join(";", changedFieldCounts.OrderByDescending(pair => pair.Value)
-                .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(pair => $"{pair.Key}:{pair.Value}"));
-
-        int desiredDuplicateIdentityGroups = desiredBaseKeyCounts.Count(pair => pair.Value > 1);
-        int existingDuplicateIdentityGroups = existingBaseKeyCounts.Count(pair => pair.Value > 1);
-        int desiredDuplicateIdentityRows = desiredBaseKeyCounts.Where(pair => pair.Value > 1).Sum(pair => pair.Value - 1);
-        int existingDuplicateIdentityRows = existingBaseKeyCounts.Where(pair => pair.Value > 1).Sum(pair => pair.Value - 1);
-        compareTimer.Stop();
-
-        Debug.WriteLine($"[RomCacheP0] Stage=CompareSummary; InputRows={jsonItems.Count}; ExistingRows={existing.Count}; DesiredRows={desired.Count}; InsertCandidates={insertCandidates}; UpdateCandidates={updateCandidates}; DeleteCandidates={deleteCandidates}; UnchangedCandidates={unchangedCandidates}; ChangedFieldCounts=[{changedFieldSummary}]; DesiredDuplicateIdentityGroups={desiredDuplicateIdentityGroups}; DesiredDuplicateIdentityRows={desiredDuplicateIdentityRows}; ExistingDuplicateIdentityGroups={existingDuplicateIdentityGroups}; ExistingDuplicateIdentityRows={existingDuplicateIdentityRows}; DesiredMissingRomFileName={desiredMissingFileNameCount}; ExistingMissingRomFileName={existingMissingFileNameCount}; DesiredFallbackKeys={desiredFallbackKeyCount}; ExistingFallbackKeys={existingFallbackKeyCount}; BuildDesiredMs={desiredBuildTimer.ElapsedMilliseconds}; ReadExistingMs={readTimer.ElapsedMilliseconds}; CompareMs={compareTimer.ElapsedMilliseconds}");
-
-        foreach (var pair in desiredBaseKeyCounts.Where(pair => pair.Value > 1).Take(10))
-            Debug.WriteLine($"[RomCacheP0] Stage=DuplicateDesiredIdentity; Count={pair.Value}; Identity={pair.Key}");
-        foreach (var pair in existingBaseKeyCounts.Where(pair => pair.Value > 1).Take(10))
-            Debug.WriteLine($"[RomCacheP0] Stage=DuplicateExistingIdentity; Count={pair.Value}; Identity={pair.Key}");
-
         bool hasRowChanges = deleteCandidates > 0 || insertCandidates > 0 || updateCandidates > 0;
         if (!hasRowChanges && existing.Count == desired.Count)
         {
-            Debug.WriteLine($"[RomCacheSqliteWrite] Result=NoChange; InputRows={jsonItems.Count}; ExistingRows={existing.Count}; DesiredRows={desired.Count}; Insert=0; Update=0; Delete=0; ElapsedMs={syncTimer.ElapsedMilliseconds}");
-            Debug.WriteLine($"[RomCacheP0] Stage=TimingSummary; TotalMs={syncTimer.ElapsedMilliseconds}; BuildDesiredMs={desiredBuildTimer.ElapsedMilliseconds}; ReadExistingMs={readTimer.ElapsedMilliseconds}; CompareMs={compareTimer.ElapsedMilliseconds}; SqlWriteAndMetadataMs=0; CommitMs=0; Note=TotalIncludesConnectionOpenAndSchemaSetup");
             return 0;
         }
 
@@ -340,7 +296,6 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                 if (string.Equals(old.Json, item.Json, StringComparison.Ordinal)) continue;
                 if (updateDiffSamples < 20)
                 {
-                    Debug.WriteLine($"[RomCacheP0] Stage=UpdateCandidate; Identity={item.Key}; RowId={old.RowId}; OldSortOrder={old.SortOrder}; NewSortOrder={item.SortOrder}; ChangedFields={GetChangedJsonFields(old.Json, item.Json)}; FieldValues={DescribeChangedDiagnosticValues(old.Json, item.Json)}; Old={DescribeRomJson(old.Json)}; New={DescribeRomJson(item.Json)}");
                     updateDiffSamples++;
                 }
                 orderParam.Value = item.SortOrder;
@@ -363,7 +318,6 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                 if (existingByKey.ContainsKey(item.Key)) continue;
                 orderParam.Value = item.SortOrder;
                 jsonParam.Value = item.Json;
-                Debug.WriteLine($"[RomCacheSqliteInsertDiag] Identity={item.Key}; {DescribeRomJson(item.Json)}");
                 insert.ExecuteNonQuery();
                 changedCount++;
                 insertCount++;
@@ -389,94 +343,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         var commitTimer = Stopwatch.StartNew();
         transaction.Commit();
         commitTimer.Stop();
-        Debug.WriteLine($"[RomCacheSqliteWrite] Result=Committed; InputRows={jsonItems.Count}; ExistingRows={existing.Count}; DesiredRows={desired.Count}; Insert={insertCount}; Update={updateCount}; Delete={deleteCount}; ChangedRows={changedCount}; ElapsedMs={syncTimer.ElapsedMilliseconds}");
-        Debug.WriteLine($"[RomCacheP0] Stage=TimingSummary; TotalMs={syncTimer.ElapsedMilliseconds}; BuildDesiredMs={desiredBuildTimer.ElapsedMilliseconds}; ReadExistingMs={readTimer.ElapsedMilliseconds}; CompareMs={compareTimer.ElapsedMilliseconds}; SqlWriteAndMetadataMs={sqlWriteTimer.ElapsedMilliseconds}; CommitMs={commitTimer.ElapsedMilliseconds}; Note=TotalIncludesConnectionOpenAndSchemaSetup; UpdateDiffSamples={updateDiffSamples}; UpdateDiffSampleLimit=20");
         return changedCount;
-    }
-
-    private static string GetChangedJsonFields(string oldJson, string newJson)
-    {
-        try
-        {
-            using var oldDocument = JsonDocument.Parse(oldJson);
-            using var newDocument = JsonDocument.Parse(newJson);
-            var oldProperties = oldDocument.RootElement.EnumerateObject()
-                .ToDictionary(property => property.Name, property => property.Value.GetRawText(), StringComparer.OrdinalIgnoreCase);
-            var newProperties = newDocument.RootElement.EnumerateObject()
-                .ToDictionary(property => property.Name, property => property.Value.GetRawText(), StringComparer.OrdinalIgnoreCase);
-            var names = new HashSet<string>(oldProperties.Keys, StringComparer.OrdinalIgnoreCase);
-            names.UnionWith(newProperties.Keys);
-            var changed = names.Where(name =>
-                !oldProperties.TryGetValue(name, out var oldValue) ||
-                !newProperties.TryGetValue(name, out var newValue) ||
-                !string.Equals(oldValue, newValue, StringComparison.Ordinal))
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .Take(30)
-                .ToList();
-            return changed.Count == 0 ? "<none: raw JSON differs>" : string.Join(",", changed);
-        }
-        catch (Exception ex)
-        {
-            return $"<diff-error:{ex.GetType().Name}>";
-        }
-    }
-
-    // 對常見群組 / 排序欄位輸出新舊值，直接確認更新是否來自縮排、角色或排序鍵。
-    private static string DescribeChangedDiagnosticValues(string oldJson, string newJson)
-    {
-        try
-        {
-            using var oldDocument = JsonDocument.Parse(oldJson);
-            using var newDocument = JsonDocument.Parse(newJson);
-            JsonElement oldItem = oldDocument.RootElement;
-            JsonElement newItem = newDocument.RootElement;
-            string[] fields =
-            {
-                "DisplayMargin", "ForceShowChildIcon", "IsGroupParent", "IsGroupChild",
-                "GroupId", "ParentGroupName", "IsVisibleOnList", "IsGroupExpanded",
-                "SortWeight", "SortGameType", "SortLanguage", "SortPublishYear",
-                "SortCompany", "SortPlatform", "SortMaxPlayers", "SortRomPath",
-                "SortIs18Plus", "SortEmulator", "SortParameters", "SortTotalPlayTimeSeconds",
-                "SortIsCompleted", "SortComment", "SortAlternativeName"
-            };
-
-            var changedValues = new List<string>();
-            foreach (string field in fields)
-            {
-                string oldValue = GetPropertyRawValue(oldItem, field);
-                string newValue = GetPropertyRawValue(newItem, field);
-                if (!string.Equals(oldValue, newValue, StringComparison.Ordinal))
-                    changedValues.Add($"{field}=[{oldValue}]->[{newValue}]");
-            }
-            return changedValues.Count == 0 ? "<none-of-diagnostic-fields>" : string.Join(";", changedValues);
-        }
-        catch (Exception ex)
-        {
-            return $"<diagnostic-error:{ex.GetType().Name}>";
-        }
-    }
-
-    private static string GetPropertyRawValue(JsonElement item, string propertyName)
-    {
-        if (!TryGetPropertyIgnoreCase(item, propertyName, out JsonElement value))
-            return "<missing>";
-        return value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? "<null>"
-            : value.GetRawText();
-    }
-
-    private static string DescribeRomJson(string json)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            var item = doc.RootElement;
-            return $"Platform={GetString(item, "Platform")}; RomName={GetString(item, "RomName")}; RomFileName={GetString(item, "RomFileName")}; RomPath={GetString(item, "RomPath")}; MameName={GetString(item, "MameName")}; IsGroupParent={GetBoolean(item, "IsGroupParent")}; IsGroupChild={GetBoolean(item, "IsGroupChild")}; GroupId={GetString(item, "GroupId")}";
-        }
-        catch (Exception ex)
-        {
-            return $"DescriptionError={ex.GetType().Name}:{ex.Message}";
-        }
     }
 
     private static string BuildIdentityKey(JsonElement item)
