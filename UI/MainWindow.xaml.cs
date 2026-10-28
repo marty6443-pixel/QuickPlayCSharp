@@ -4874,9 +4874,26 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 完整診斷會檢查全部遊戲資料與各平台圖檔／說明書，可能需要一分鐘以上；
+            // 若發現可修復問題，也會詢問是否修正並可能更新 ROM 快取。
+            MessageBoxResult confirmation = TopmostMessageBox.Show(
+                "「完整遊戲資料診斷」會檢查遊戲資料與磁碟快取，並掃描所有平台的遊戲圖片及說明書。\n\n" +
+                "此作業可能需要一分鐘以上；若發現可修復的資料問題，會再詢問是否修正。\n\n" +
+                "診斷期間主視窗將暫時停用。要繼續嗎？",
+                "完整遊戲資料診斷",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (confirmation != MessageBoxResult.Yes)
+            {
+                Debug.WriteLine($"[GameDataDiagnostic][Full][CancelledByUser] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
+                return;
+            }
+
+            bool mainWindowWasEnabled = IsEnabled;
             var fullDiagnosticStopwatch = Stopwatch.StartNew();
             Debug.WriteLine($"[GameDataDiagnostic][Full][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}; MemoryRows={_allScannedRoms?.Count ?? 0}");
             _isRunningFullGameDataDiagnostic = true;
+            IsEnabled = false;
             if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = false;
             try
             {
@@ -5113,6 +5130,9 @@ namespace QuickPlayCSharp.UI
                 Debug.WriteLine($"[GameDataDiagnostic][Full][End] ElapsedMs={fullDiagnosticStopwatch.ElapsedMilliseconds}; Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
                 _isRunningFullGameDataDiagnostic = false;
                 if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = true;
+                // ShowFullDiagnosticSummary 為同步對話框；執行到 finally 時，使用者已按下報告的「確定」
+                //（或診斷在顯示報告前發生錯誤），此時才恢復主視窗狀態。
+                IsEnabled = mainWindowWasEnabled;
             }
         }
 
@@ -20785,7 +20805,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 置換既有圖片不需額外寫入 SQLite；只有原本不存在、此次新增圖檔時才核對。
                 if (imageWasNewlyAdded && targetRom != null)
                 {
-                    await RefreshImageExistsAndSaveDirectToSqliteAsync(
+                    await RefreshImageExistsAndQueueDeltaForImportAsync(
                         new List<GameRom> { targetRom }, "ScreenshotImageImport");
                 }
 
@@ -29945,7 +29965,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             IReadOnlyList<GameRom> roms, string reason)
         {
             if (roms == null || roms.Count == 0)
+            {
+                Debug.WriteLine($"[ImageExistsDelta][RefreshStart] Reason={reason}; RomCount=0; Skipped=True");
                 return 0;
+            }
+
+            Debug.WriteLine($"[ImageExistsDelta][RefreshStart] Reason={reason}; InputRomCount={roms.Count}");
 
             // 先複製舊值，掃描器會直接更新 GameRom.ImageExists。
             var before = roms.Where(r => r != null).Distinct().ToDictionary(
@@ -29958,6 +29983,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             await _imageScanGate.WaitAsync();
             try
             {
+                Debug.WriteLine($"[ImageExistsDelta][ScanBegin] Reason={reason}; RomCount={before.Count}");
                 await ScanImageExistenceForRomsAsync(before.Keys.ToList());
                 List<GameRom> changed = before
                     .Where(pair => !ImageExistsDictionaryEquals(
@@ -29970,17 +29996,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     bool queued = await PersistImageExistsDeltaAsync(changed, reason);
                     Debug.WriteLine($"[ImageExistsDelta][RefreshComplete] Reason={reason}; RomCount={before.Count}; ChangedRomCount={changed.Count}; DeltaSaved={queued}");
+                    return queued ? changed.Count : -1;
                 }
                 else
                 {
                     Debug.WriteLine($"[ImageExistsDelta][RefreshComplete] Reason={reason}; RomCount={before.Count}; ChangedRomCount=0");
                 }
-                return changed.Count;
+                return 0;
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[ImageExistsDelta][RefreshFailed] Reason={reason}; {ex}");
-                return 0;
+                return -1;
             }
             finally
             {
@@ -29989,50 +30016,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
 
         /// <summary>
-        /// 圖片匯入類操作專用：重新核對指定遊戲的 ImageExists，若有變更便直接提交 SQLite，
-        /// 不使用 image_exists_delta.json。此方法僅供截圖／線上搜尋確認匯入／拖曳匯入呼叫。
+        /// 截圖匯入、線上搜尋確認匯入及拖曳匯入新增圖片時，重新核對 ImageExists，
+        /// 若統計有變更便寫入 image_exists_delta.json；不在匯入當下直接提交 SQLite。
+        /// 呼叫端應只在新增圖檔時呼叫，替換既有圖檔不需額外寫入統計。
         /// </summary>
-        private async Task<bool> RefreshImageExistsAndSaveDirectToSqliteAsync(
+        private async Task<bool> RefreshImageExistsAndQueueDeltaForImportAsync(
             IReadOnlyList<GameRom> roms, string reason)
         {
             if (roms == null || roms.Count == 0)
                 return true;
 
-            var targets = roms.Where(r => r != null).Distinct().ToList();
-            var before = targets.ToDictionary(
-                r => r,
-                r => new Dictionary<string, bool>(
-                    r.ImageExists ?? new Dictionary<string, bool>(),
-                    StringComparer.OrdinalIgnoreCase));
-
-            await _imageScanGate.WaitAsync();
-            try
-            {
-                await ScanImageExistenceForRomsAsync(targets);
-                List<GameRom> changed = targets
-                    .Where(r => !ImageExistsDictionaryEquals(
-                        before[r], r.ImageExists ?? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)))
-                    .ToList();
-
-                if (changed.Count == 0)
-                {
-                    Debug.WriteLine($"[ImageExistsDirectSave][Complete] Reason={reason}; RomCount={targets.Count}; ChangedRomCount=0; SQLiteSave=Skipped");
-                    return true;
-                }
-
-                bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
-                Debug.WriteLine($"[ImageExistsDirectSave][Complete] Reason={reason}; RomCount={targets.Count}; ChangedRomCount={changed.Count}; SQLiteSave={saved}; DeltaJsonUsed=False");
-                return saved;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[ImageExistsDirectSave][Failed] Reason={reason}; {ex}");
-                return false;
-            }
-            finally
-            {
-                _imageScanGate.Release();
-            }
+            int changedCount = await RefreshImageExistsAndQueueDeltaAsync(roms, reason);
+            bool succeeded = changedCount >= 0;
+            Debug.WriteLine(
+                $"[ImageExistsImportDelta][Complete] Reason={reason}; RomCount={roms.Count}; " +
+                $"ChangedRomCount={(changedCount < 0 ? "Unknown" : changedCount.ToString())}; " +
+                $"DeltaQueued={succeeded}; SQLiteSave=False");
+            return succeeded;
         }
 
         private async Task<bool> ApplyImageExistsDeltaToSqliteAsync()
@@ -38589,7 +38589,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             });
 
             // 卡片模式分頁／頁籤載入完成後，比對本批遊戲所有圖片種類與 Manual 的存在狀態。
-            _ = RefreshImageExistsAndQueueDeltaAsync(games, "CardModePageImagePreload");
+            Debug.WriteLine($"[ImageExistsDelta][CardPagePreloadTrigger] RomCount={games?.Count ?? 0}");
+            if (games != null && games.Count > 0)
+            {
+                _ = RefreshImageExistsAndQueueDeltaAsync(games, "CardModePageImagePreload");
+            }
+            else
+            {
+                Debug.WriteLine("[ImageExistsDelta][CardPagePreloadSkipped] Reason=NoGames");
+            }
 
             // 2. 在 UI 執行緒局部重新整理清單
             await Dispatcher.InvokeAsync(() =>
@@ -38678,6 +38686,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
             });
+
+            Debug.WriteLine($"[ImageExistsDelta][CardVisiblePreloadTrigger] VisibleRomCount={visibleGamesForImageExists.Count}; ImagesNeedingLoad={visibleGames.Count}; Items={RomCardListBox.Items.Count}");
 
             if (visibleGames.Count == 0)
             {
@@ -38805,6 +38815,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             });
 
             // 圖片預載後批次比對可視範圍遊戲的 ImageExists；僅差異寫入 Delta JSON。
+            Debug.WriteLine($"[ImageExistsDelta][CardVisiblePreloadComplete] VisibleRomCount={visibleGamesForImageExists.Count}; ImagesLoaded={visibleGames.Count}");
             _ = RefreshImageExistsAndQueueDeltaAsync(visibleGamesForImageExists, "CardModeImagePreload");
 
             // 局部更新 UI
@@ -39375,6 +39386,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private async Task LoadPagedGamesAsync(List<GameRom> sourceGames, string? imageTypeOverride = null)
         {
+            Debug.WriteLine($"[ImageExistsDelta][LoadPagedGamesEnter] CardMode={_isModernCardView}; SourceRomCount={sourceGames?.Count ?? 0}; ImageTypeOverride={imageTypeOverride ?? "(current)"}; CurrentPage={_currentPage}");
+
             // ⭐ 每次卡片載入都取得新的世代。
             // 搜尋 → 清除搜尋 → 翻頁等連續操作時，舊的非同步圖片載入
             // 即使晚一步完成，也不得把最新頁面覆蓋掉。
@@ -39394,6 +39407,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 .Take(_pageSize)
                 .Where(g => g != null)
                 .ToList();
+
+            // 以卡片分頁載入作為穩定入口：啟動恢復、切換平台、切換圖片種類、翻頁等
+            // 只要真正重載卡片頁面，就核對該頁所有圖片種類與 Manual 的 ImageExists。
+            // 此處僅寫入 image_exists_delta.json；SQLite 仍由啟動/F5 合併流程負責。
+            if (_isModernCardView)
+            {
+                Debug.WriteLine($"[ImageExistsDelta][LoadPagedGamesPreloadCheck] Page={_currentPage}; PageSize={_pageSize}; RomCount={pagedList.Count}; ImageType={imageTypeOverride ?? "(current)"}");
+                if (pagedList.Count > 0)
+                {
+                    _ = RefreshImageExistsAndQueueDeltaAsync(pagedList, "CardModeLoadPagedGamesAsync");
+                }
+                else
+                {
+                    Debug.WriteLine("[ImageExistsDelta][LoadPagedGamesPreloadSkipped] Reason=EmptyPage");
+                }
+            }
 
             string defaultNoPhoto = "pack://application:,,,/UI/images/No_Photo_Available.png";
 
@@ -44434,7 +44463,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 置換既有圖片不額外寫入 SQLite；只有原本沒有圖檔、此次新增時才核對。
                     if (!hadExistingLibraryImage && string.IsNullOrWhiteSpace(originalImagePath))
                     {
-                        await RefreshImageExistsAndSaveDirectToSqliteAsync(
+                        await RefreshImageExistsAndQueueDeltaForImportAsync(
                             new List<GameRom> { rom }, "OnlineImageSearchImport");
                     }
 
@@ -45955,7 +45984,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 只有新增 Manual 圖片才需要重新核對並直接寫入 SQLite；置換不寫入。
                 if (existingImages.Length == 0)
                 {
-                    await RefreshImageExistsAndSaveDirectToSqliteAsync(
+                    await RefreshImageExistsAndQueueDeltaForImportAsync(
                         new List<GameRom> { game }, "DragDropManualImageImport");
                 }
                 TxtStatus.Text = $"已匯入「{game.RomName}」的 Manual 圖片：{Path.GetFileName(destinationPath)}";
@@ -46314,7 +46343,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 只有新增圖檔才需要核對 ImageExists 並直接寫入 SQLite；置換既有圖檔不寫入。
                 if (existingImages.Length == 0)
                 {
-                    await RefreshImageExistsAndSaveDirectToSqliteAsync(
+                    await RefreshImageExistsAndQueueDeltaForImportAsync(
                         new List<GameRom> { game }, "DragDropImageImport");
                 }
 
