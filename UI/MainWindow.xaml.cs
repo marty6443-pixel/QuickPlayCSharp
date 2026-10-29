@@ -51,9 +51,6 @@ namespace QuickPlayCSharp.UI
         private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
         // Loaded 事件中的視窗一次性初始化只執行一次；資料載入則獨立成可重複呼叫的流程。
         private bool _windowLoadedInitializationCompleted = false;
-        // ⭕ 用來暫存按下「資料編輯」那一瞬間的原始資料 JSON 備份
-        private string _romsBackupJson = string.Empty;
-
         // 編輯工作階段的 RAM Snapshot。
         // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
         private Dictionary<GameRom, GameRomEditSnapshot> _editBackupRoms =
@@ -140,27 +137,60 @@ namespace QuickPlayCSharp.UI
         // 避免較舊的背景工作在時序異常時覆蓋較新的資料。
         private static long _cacheSaveGeneration = 0;
 
-        private static string GetRomCachePath()
-        {
-            return Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "dats",
-                "rom_cache.json");
-        }
+        // SQLite 局部寫入追蹤：GameRom 物件參考 -> SQLite RowId。
+        // 只有身分鍵唯一且記憶體清單與資料庫可一一對應時才允許局部更新；
+        // 任何不確定情況都回退至完整同步。
+        private readonly Dictionary<GameRom, long> _romCacheRowIds = new Dictionary<GameRom, long>();
+        private readonly Dictionary<GameRom, int> _romCacheSortOrders = new Dictionary<GameRom, int>();
+        private readonly HashSet<GameRom> _trackedRomObjects = new HashSet<GameRom>();
+        private readonly HashSet<GameRom> _dirtyRomObjects = new HashSet<GameRom>();
+        private readonly Dictionary<GameRom, long> _romPropertyVersions = new Dictionary<GameRom, long>();
+        private bool _romTrackingReady = false;
+        private bool _romCacheRequiresFullSync = true;
+        private long _romCacheFullSyncVersion = 0;
+        private long _romCachePartialWriteCount = 0;
+        private long _romCachePartialSerializedCount = 0;
 
-        // ROM 快取模式總開關：
-        // false = SQLite 為主要儲存來源；不讀寫 rom_changes.json，修改後完整提交 SQLite。
-        // true  = 還原原本 JSON + rom_changes.json 增量機制。
-        // 切換此值後請重新建置並重新啟動程式。
-        private const bool UseJsonRomCache = false;
+        // 這些屬性會改變資料列身分、群組配對或持久化排序語意；
+        // 變更時不猜測 RowId，直接要求完整同步。
+        private static readonly HashSet<string> RomIdentityOrOrderProperties =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                nameof(GameRom.AlternativeName),
+                nameof(GameRom.RomPath), nameof(GameRom.RomFileName),
+                nameof(GameRom.MameName), nameof(GameRom.Platform),
+                nameof(GameRom.IsSoftlist), nameof(GameRom.IsGroupParent),
+                nameof(GameRom.IsGroupChild), nameof(GameRom.GroupId),
+                nameof(GameRom.ParentGroupName), nameof(GameRom.IsNameExchanged)
+            };
+
+        // 純畫面狀態，以及由 image_exists_delta.json 管理的圖片掃描統計，
+        // 不得混入一般 ROM SQLite 局部寫入佇列。
+        // ImageExists 的持久化由圖片掃描流程先寫入 image_exists_delta.json，
+        // 再由 F5／重新載入時的 ApplyImageExistsDeltaToSqliteAsync 明確套用並提交。
+        // ForceShowChildIcon 只控制目前檢視中的 Child 圖示顯示，
+        // RefreshCurrentListCore 與群組展開／收合會反覆重設它，不應因此標記 ROM 資料為 dirty。
+        private static readonly HashSet<string> RomUiOnlyProperties =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                nameof(GameRom.IsGroupExpanded), nameof(GameRom.IsVisibleOnList),
+                nameof(GameRom.DisplayMargin), nameof(GameRom.IconPath),
+                nameof(GameRom.TotalPlayTimeDisplay),
+                nameof(GameRom.ImageExists),
+                nameof(GameRom.ForceShowChildIcon)
+            };
 
         // 開機 / F5 時依全域模式開關決定儲存來源；SQLite 模式仍會驗證資料庫有效性。
         private bool _useSqliteRomCache = true;
 
+        // 新版正式資料庫。舊版 rom_cache.sqlite3 僅在升級期間作為來源，成功切換後清理。
         private static string GetRomCacheSqlitePath() =>
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_data.sqlite3");
+
+        private static string GetLegacyRomCacheSqlitePath() =>
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.sqlite3");
 
-        private static bool IsValidRomCacheJson(string path)
+        private static bool IsValidJsonArrayFile(string path)
         {
             try
             {
@@ -176,34 +206,6 @@ namespace QuickPlayCSharp.UI
             {
                 return false;
             }
-        }
-
-        private static void CommitRomCacheAtomically(
-            string tempPath,
-            string cachePath,
-            string backupPath)
-        {
-            // 絕對禁止空白或無法解析的 JSON 成為正式 cache。
-            if (!File.Exists(tempPath) || new FileInfo(tempPath).Length == 0)
-                throw new IOException("拒絕以空白暫存檔覆蓋 rom_cache.json。");
-
-            if (!IsValidRomCacheJson(tempPath))
-                throw new IOException("拒絕以無效 JSON 暫存檔覆蓋 rom_cache.json。");
-
-            if (File.Exists(cachePath))
-            {
-                // 先保留目前可用版本，作為最後一道復原防線。
-                File.Copy(cachePath, backupPath, true);
-                File.Replace(tempPath, cachePath, null);
-            }
-            else
-            {
-                File.Move(tempPath, cachePath);
-            }
-
-            // Replace / Move 完成後再確認一次正式檔案。
-            if (!IsValidRomCacheJson(cachePath))
-                throw new IOException("rom_cache.json 提交後驗證失敗。");
         }
         private bool _isSavingToDisk = false; // 💾 硬碟防撞安全鎖：當正在寫入硬碟快取時，此值為 true
         // 🚦 Startup Full Save 會在背景執行，但所有後續寫入仍必須經過
@@ -1351,7 +1353,7 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 🗃️ 一般平台「基本遊戲資料庫」
         //
-        // 這不是 rom_cache.json 的替代品。
+        // 這是平台獨立的基本遊戲資料庫，不是 ROM 主快取。
         // 保存「實際遊戲」的基本資料，以及換資料夾後仍需要恢復的
         // 使用者狀態（目前包含我的最愛、經典系列）。
         // 不保存路徑與群組本體；Group 定義另存於 .groups.json。
@@ -2479,82 +2481,6 @@ namespace QuickPlayCSharp.UI
                 File.Move(tempPath, _datagridSettingsPath);
         }
 
-        private async void MenuConvertRomCacheToSqlite_Click(object sender, RoutedEventArgs e)
-        {
-            string sqlitePath = GetRomCacheSqlitePath();
-            string jsonPath = GetRomCachePath();
-
-            if (_useSqliteRomCache)
-            {
-                TopmostMessageBox.Show("目前已使用 SQLite 作為 ROM 快取來源，不需要再次轉換。", "ROM 快取轉換", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            if (File.Exists(sqlitePath))
-            {
-                if (RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                {
-                    TopmostMessageBox.Show("SQLite 資料庫已存在。請按 F5 讓程式重新驗證並切換資料來源；為避免覆蓋既有資料，本次不會重新轉換。", "ROM 快取轉換", MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-                }
-
-                TopmostMessageBox.Show("發現同名 SQLite 檔案，但驗證未通過。為避免覆蓋可能可救回的資料，轉換已停止。請先備份並移走 dats\rom_cache.sqlite3，再重新執行。", "ROM 快取轉換", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!File.Exists(jsonPath) || !IsValidRomCacheJson(jsonPath))
-            {
-                TopmostMessageBox.Show("找不到有效的 rom_cache.json，無法轉換。請先使用原本 JSON 模式成功載入 ROM 快取。", "ROM 快取轉換", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var confirm = MessageBox.Show(
-                "即將把目前有效的 ROM 快取轉換為 dats\rom_cache.sqlite3。\n\n" +
-                "原有 rom_cache.json 與 rom_changes.json 會保留。轉換成功後，請按 F5 重新載入，程式才會驗證 SQLite 並切換資料來源。\n\n" +
-                "是否繼續？",
-                "轉換 ROM 快取至 SQLite", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes) return;
-
-            bool previousEnabled = IsEnabled;
-            try
-            {
-                IsEnabled = false;
-                TxtStatus.Text = "正在轉換 ROM 快取至 SQLite…";
-
-                // 先將記憶體中已套用的 Delta 安全提交到原本 JSON，再轉換最新完整資料。
-                bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
-                if (!saved || !IsValidRomCacheJson(jsonPath))
-                    throw new IOException("無法先安全提交目前 ROM 快取至 JSON；未建立 SQLite 資料庫。");
-
-                var sw = Stopwatch.StartNew();
-                int count = await Task.Run(() => RomCacheSqliteStore.ImportJsonFile(jsonPath, sqlitePath));
-                sw.Stop();
-
-                if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                    throw new IOException("SQLite 建立後完整性驗證未通過。");
-
-                string result = $"轉換成功。\n\nROM 筆數：{count:N0}\n耗時：{sw.Elapsed.TotalSeconds:N1} 秒\n資料庫：{sqlitePath}\n\n原有 JSON 檔案已保留。請按 F5，讓程式重新載入並切換至 SQLite。";
-                TxtStatus.Text = $"SQLite 轉換成功：{count:N0} 筆；請按 F5 切換。";
-                TopmostMessageBox.Show(result, "ROM 快取轉換完成", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[rom_cache.sqlite] 轉換失敗：{ex}");
-                try
-                {
-                    if (File.Exists(sqlitePath) && !RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                        File.Delete(sqlitePath);
-                }
-                catch { }
-                TxtStatus.Text = "SQLite 轉換失敗；仍維持 JSON 模式。";
-                TopmostMessageBox.Show($"轉換失敗，程式仍維持 JSON 模式。\n\n{ex.Message}", "ROM 快取轉換失敗", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                IsEnabled = previousEnabled;
-            }
-        }
-
         private void MenuDatagridSetting_Click(object sender, RoutedEventArgs e)
         {
             if (_isModernCardView)
@@ -2598,29 +2524,10 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // JSON 模式才顯示「轉換 ROM 快取至 SQLite」及其上方分隔線。
-        // 直接依 XAML 中已命名的 MenuItem 尋找前一個 Separator，避免改動其他選單項目。
-        private void ApplyRomCacheModeMenuVisibility()
-        {
-            if (MenuConvertRomCacheToSqlite == null)
-                return;
-
-            Visibility visibility = UseJsonRomCache ? Visibility.Visible : Visibility.Collapsed;
-            MenuConvertRomCacheToSqlite.Visibility = visibility;
-
-            if (MenuConvertRomCacheToSqlite.Parent is ItemsControl parent)
-            {
-                int itemIndex = parent.Items.IndexOf(MenuConvertRomCacheToSqlite);
-                if (itemIndex > 0 && parent.Items[itemIndex - 1] is Separator separator)
-                    separator.Visibility = visibility;
-            }
-        }
-
         public MainWindow()
         {
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
-            ApplyRomCacheModeMenuVisibility();
             InitializeDatagridColumnSettings();
             InitializeSearchHistoryComboBox();
 
@@ -2744,7 +2651,6 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
-            ApplyRomCacheModeMenuVisibility();
             InitializeSearchHistoryComboBox();
 
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
@@ -4073,14 +3979,14 @@ namespace QuickPlayCSharp.UI
                     // ⭐ 關鍵修正：
                     // 如果目前平台還沒有建立 {Platform}.json，舊 cache 就是目前
                     // 唯一的基本資料來源，不能只呼叫 PreserveGeneralPlatformUserState()。
-                    // 否則第一次 Scan 後雖然資料已成功寫入 rom_cache.json，第二次 Scan
+                    // 否則第一次 Scan 後資料已存在於目前的 ROM 快取，第二次 Scan
                     // 時它已經屬於 oldPlatformRoms，便不再走下面的 orphan 分支，
                     // RomName / Company / Language / Year / GameType / Comment ...
                     // 就會被新建的空白 GameRom 洗掉。
                     //
                     // 因此：
                     //   有 Platform Basic DB  → DB + 使用者狀態 + rom_changes Delta
-                    //   沒有 Platform Basic DB → 舊 cache 整筆基本資料 + 使用者狀態 + Delta
+                    //   沒有 Platform Basic DB → 目前記憶體中的舊資料 + 使用者狀態 + Delta
                     if (oldLookup.TryGetValue(key, out var old))
                     {
                         // V90：同一遊戲的舊 cache 代表使用者最後一次已保存的資料。
@@ -5205,9 +5111,7 @@ namespace QuickPlayCSharp.UI
             summary.AppendLine($"程式版本：{GetReportValue("程式版本：")}");
             summary.AppendLine($"診斷模式：{GetReportValue("診斷模式：")}");
             summary.AppendLine($"目前記憶體資料筆數：{GetReportValue("目前記憶體資料筆數：")}");
-            string diskCacheCountLabel = report.Contains("磁碟 rom_cache.sqlite3 資料筆數：", StringComparison.Ordinal)
-                ? "磁碟 rom_cache.sqlite3 資料筆數："
-                : "磁碟 rom_cache.json 資料筆數：";
+            const string diskCacheCountLabel = "磁碟 rom_data.sqlite3 資料筆數：";
             summary.AppendLine($"{diskCacheCountLabel}{GetReportValue(diskCacheCountLabel)}");
             summary.AppendLine($"檢查到的 Recovery 檔案數：{GetReportValue("檢查到的 Recovery 檔案數：")}");
             summary.AppendLine($"異常數量：{errorCount}");
@@ -5230,23 +5134,19 @@ namespace QuickPlayCSharp.UI
             issues.AddRange(CheckGameDataRows(memoryRows, "目前記憶體快取"));
             int memoryMarginMismatchCount = memoryRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
             //Debug.WriteLine($"[GameDataDiagnostic][Report][MemoryCheck] Rows={memoryRows.Count}; DisplayMarginMismatch={memoryMarginM ismatchCount}; Issues={issues.Count}");
-            var cachePath = Path.Combine(baseDirectory, "dats", "rom_cache.json");
-            var sqlitePath = Path.Combine(baseDirectory, "dats", "rom_cache.sqlite3");
+            var sqlitePath = Path.Combine(baseDirectory, "dats", "rom_data.sqlite3");
             bool diagnosticUsesSqlite = RomCacheSqliteStore.IsValidDatabase(sqlitePath);
             List<GameDataDiagnosticRow>? diskRows = null;
             try
             {
-                if (diagnosticUsesSqlite || File.Exists(cachePath))
+                if (diagnosticUsesSqlite)
                 {
-                    string cacheJson = diagnosticUsesSqlite
-                        ? RomCacheSqliteStore.ReadJsonArray(sqlitePath)
-                        : File.ReadAllText(cachePath);
-                    var cached = JsonSerializer.Deserialize<List<GameRom>>(cacheJson);
-                    if (cached == null) issues.Add($"[異常] {(diagnosticUsesSqlite ? "rom_cache.sqlite3" : "rom_cache.json")} 讀取/解析結果為 null。");
+                    List<GameRom>? cached = RomCacheSqliteStore.ReadItems(sqlitePath);
+                    if (cached == null) issues.Add("[異常] rom_data.sqlite3 讀取結果為 null。");
                     else
                     {
                         diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
-                        string diskSourceName = diagnosticUsesSqlite ? "磁碟 SQLite ROM 快取" : "磁碟 rom_cache.json";
+                        const string diskSourceName = "磁碟 SQLite ROM 快取";
                         int diskMarginMismatchCount = diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
                         issues.AddRange(CheckGameDataRows(diskRows, diskSourceName));
                         //Debug.WriteLine($"[GameDataDiagnostic][Report][DiskCheck] Source={diskSourceName}; Rows={diskRows.Count}; DisplayMarginMismatch={diskMarginMismatchCount}; MemoryRows={memoryRows.Count}; CountMatch={diskRows.Count == memoryRows.Count}");
@@ -5260,13 +5160,13 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    issues.Add($"[警告] 找不到有效 SQLite 或 rom_cache.json：{cachePath}");
+                    issues.Add($"[警告] 找不到有效的 rom_data.sqlite3：{sqlitePath}");
                 }
             }
             catch (Exception ex)
             {
                 //Debug.WriteLine($"[GameDataDiagnostic][Report][CacheException] {ex}");
-                issues.Add($"[異常] 讀取或解析 ROM 快取失敗：{ex.Message}");
+                issues.Add($"[異常] 讀取 SQLite ROM 快取失敗：{ex.Message}");
             }
 
             // Recovery 檔案只讀取、不呼叫會建立資料夾的 GetPlatformGroupRecoveryPath。
@@ -5317,8 +5217,7 @@ namespace QuickPlayCSharp.UI
             sb.AppendLine($"程式版本：{appVersion}");
             sb.AppendLine("診斷模式：完整診斷（唯讀；不修復、不寫回遊戲資料）");
             sb.AppendLine($"目前記憶體資料筆數：{memoryRows.Count}");
-            string diskCacheFileName = diagnosticUsesSqlite ? "rom_cache.sqlite3" : "rom_cache.json";
-            sb.AppendLine($"磁碟 {diskCacheFileName} 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
+            sb.AppendLine($"磁碟 rom_data.sqlite3 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
             sb.AppendLine($"檢查到的 Recovery 檔案數：{recoveryFiles}");
             sb.AppendLine($"記憶體 DisplayMargin 格式異常筆數：{memoryMarginMismatchCount}");
             sb.AppendLine($"磁碟 DisplayMargin 格式異常筆數：{(diskRows == null ? "無法讀取" : diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal)).ToString(CultureInfo.InvariantCulture))}");
@@ -5460,106 +5359,111 @@ namespace QuickPlayCSharp.UI
             }
             progress.Report(60);
             await Dispatcher.Yield(DispatcherPriority.Background);
-            // 2. ROM 主快取一律以 SQLite 為唯一正式來源。
-            // 僅在首次升級且資料庫尚不存在/無效時，匯入舊版 rom_cache.json；
-            // 成功後不再讀取或寫入 JSON 主快取。
-            string cachePath = GetRomCachePath();
+            // ROM 主快取一律以 rom_data.sqlite3 為唯一正式來源。
+            // 若正式資料庫不存在，只允許從仍可用的舊版 SQLite 遷移；不讀取舊 JSON 主快取。
             string sqlitePath = GetRomCacheSqlitePath();
+            string legacySqlitePath = GetLegacyRomCacheSqlitePath();
             _useSqliteRomCache = true;
-            string? cacheJsonSource = null;
+            List<GameRom>? loadedRomsSource = null;
             bool sqliteValid = await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath));
             phaseTimer.Restart();
+
+            // 正式資料庫已完成多欄位升級；啟動時不再執行舊版 RomJson 結構升級。
+
             if (!sqliteValid)
             {
-                if (File.Exists(cachePath))
-                {
-                    // 舊 JSON 存在卻無法驗證時，絕不以空資料庫取代，避免覆蓋可救援資料。
-                    if (!IsValidRomCacheJson(cachePath))
-                        throw new IOException("SQLite 無效且舊版 rom_cache.json 也無法驗證；已保留原始檔案並停止載入。");
+                // 目標檔若存在但無效，不自動覆寫；先保留供救援，避免誤刪新資料。
+                if (File.Exists(sqlitePath))
+                    throw new IOException("dats\\rom_data.sqlite3 存在但驗證失敗。為避免覆蓋可救援資料，已停止載入；原資料庫已保留。");
 
-                    string legacyJson = await File.ReadAllTextAsync(cachePath, Encoding.UTF8);
-                    await Task.Run(() => RomCacheSqliteStore.ReplaceFromJsonArray(sqlitePath, legacyJson));
+                if (File.Exists(legacySqlitePath))
+                {
+                    // 若仍有舊 SQLite，僅接受已具備 F_* 多欄位的資料庫；不再從 RomJson 舊結構轉換。
+                    // 來源在驗證與切換前絕不刪除。
+                    if (!RomCacheSqliteStore.IsValidDatabase(legacySqlitePath))
+                        throw new IOException("舊版 dats\\rom_cache.sqlite3 存在但驗證失敗；已保留原檔並停止自動轉換。");
+
+                    int migratedCount = await Task.Run(() => RomCacheSqliteStore.MigrateDatabaseFile(legacySqlitePath, sqlitePath));
                     if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                        throw new IOException("舊版 ROM 快取匯入 SQLite 後驗證失敗；原始 JSON 已保留。");
-                    Debug.WriteLine("[rom_cache.sqlite] 已完成舊版 JSON ROM 快取的一次性匯入。");
+                        throw new IOException("rom_data.sqlite3 轉換後驗證失敗；舊版 rom_cache.sqlite3 仍保留。");
+                    Debug.WriteLine($"[rom_cache.sqlite] 已無損轉換舊 SQLite：{migratedCount:N0} 筆。");
                 }
                 else
                 {
-                    // 確實沒有舊版快取時才建立空 SQLite，後續掃描結果會直接提交至此。
-                    await Task.Run(() => RomCacheSqliteStore.ReplaceFromJsonArray(sqlitePath, "[]"));
+                    // 正式 SQLite 與舊版 SQLite 均不存在時，才建立空白正式資料庫。
+                    // 不再以 JSON 檔案作為初始化或回退來源。
+                    await Task.Run(() => RomCacheSqliteStore.SyncFromItems(sqlitePath, Array.Empty<GameRom>()));
                 }
             }
 
-            cacheJsonSource = await Task.Run(() => RomCacheSqliteStore.ReadJsonArray(sqlitePath));
             phaseTimer.Restart();
             if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                throw new IOException("ROM SQLite 快取驗證失敗，已停止載入，避免改讀舊資料來源。");
+                throw new IOException("rom_data.sqlite3 驗證失敗，已停止載入，避免切換至不完整資料來源。");
+
+            // 直接從 F_* 多欄位讀取 GameRom。
+            loadedRomsSource = await Task.Run(() => RomCacheSqliteStore.ReadItems(sqlitePath));
             phaseTimer.Restart();
 
-            // 舊版 JSON / delta 不再參與載入。SQLite 已讀取且驗證成功後，
-            // 清除舊版 ROM 主快取與 delta 檔，避免它們被備份或誤當成資料來源。
-            ClearRomChangesFile();
             try
             {
-                if (File.Exists(cachePath))
-                    File.Delete(cachePath);
+                _allScannedRoms = loadedRomsSource ?? new List<GameRom>();
+                int romCount = _allScannedRoms.Count;
+                for (int i = 0; i < romCount; i++)
+                {
+                    var rom = _allScannedRoms[i];
+
+                    // 檔名補正
+                    if (string.IsNullOrEmpty(rom.RomFileName))
+                        rom.RomFileName = !string.IsNullOrEmpty(rom.RomPath)
+                            ? System.IO.Path.GetFileNameWithoutExtension(rom.RomPath)
+                            : rom.RomName;
+
+                    // 模擬器對齊 (使用快速索引)
+                    if (rom.Emulator != null && !string.IsNullOrEmpty(rom.Platform))
+                    {
+                        if (emuLookup.TryGetValue($"{rom.Platform}|{rom.Emulator.EmulatorName}", out var matchedEmu))
+                            rom.Emulator = matchedEmu;
+                    }
+
+                    // 群組邏輯初始化
+                    if (rom.IsGroupParent)
+                    {
+                        rom.IsGroupExpanded = false;
+                        rom.IsVisibleOnList = true;
+                        rom.IconPath = "UI\\icons\\507.ico";
+                    }
+                    else if (rom.IsGroupChild)
+                    {
+                        rom.IsVisibleOnList = false;
+                        rom.DisplayMargin = "24,0,0,0";
+                    }
+
+                    // 大型 ROM 清單分批讓出 UI 執行緒，讓進度條有機會實際重繪。
+                    if ((i + 1) % 500 == 0)
+                    {
+                        int itemProgress = romCount == 0
+                            ? 80
+                            : 60 + (int)(20.0 * (i + 1) / romCount);
+                        progress.Report(Math.Min(80, itemProgress));
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                    }
+                }
+
+                progress.Report(80);
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
+
+                // SQLite 已成功讀入記憶體後，清理舊版 Delta 殘留。
+                // 舊版 JSON 主快取已完全退出啟動流程；檔案如仍存在則原樣保留。
+                ClearRomChangesFile();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[rom_cache.sqlite] 舊版 rom_cache.json 清理失敗：{ex.Message}");
-            }
-            phaseTimer.Restart();
-            if (!string.IsNullOrWhiteSpace(cacheJsonSource))
-            {
-                try
-                {
-                    var loadedRoms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(cacheJsonSource);
-                    if (loadedRoms != null)
-                    {
-                        _allScannedRoms = loadedRoms;
-                        int romCount = _allScannedRoms.Count;
-                        for (int i = 0; i < romCount; i++)
-                        {
-                            var rom = _allScannedRoms[i];
-
-                            // 檔名補正
-                            if (string.IsNullOrEmpty(rom.RomFileName)) rom.RomFileName = !string.IsNullOrEmpty(rom.RomPath) ? System.IO.Path.GetFileNameWithoutExtension(rom.RomPath) : rom.RomName;
-
-                            // 模擬器對齊 (使用快速索引)
-                            if (rom.Emulator != null && !string.IsNullOrEmpty(rom.Platform))
-                                if (emuLookup.TryGetValue($"{rom.Platform}|{rom.Emulator.EmulatorName}", out var matchedEmu)) rom.Emulator = matchedEmu;
-
-                            // 群組邏輯初始化
-                            if (rom.IsGroupParent) { rom.IsGroupExpanded = false; rom.IsVisibleOnList = true; rom.IconPath = "UI\\icons\\507.ico"; }
-                            else if (rom.IsGroupChild) { rom.IsVisibleOnList = false; rom.DisplayMargin = "24,0,0,0"; }
-
-                            // 大型 ROM 清單分批讓出 UI 執行緒，讓進度條有機會實際重繪。
-                            if ((i + 1) % 500 == 0)
-                            {
-                                int itemProgress = romCount == 0
-                                    ? 80
-                                    : 60 + (int)(20.0 * (i + 1) / romCount);
-                                progress.Report(Math.Min(80, itemProgress));
-                                await Dispatcher.Yield(DispatcherPriority.Background);
-                            }
-                        }
-                        progress.Report(80);
-                        await Dispatcher.Yield(DispatcherPriority.Background);
-                        _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-                    }
-                    else
-                    {
-                        // JSON 可解析但內容為 null 時，視為空快取，避免重載沿用上一輪的 ROM 清單。
-                        _allScannedRoms = new List<GameRom>();
-                    }
-                }
-                catch (Exception ex) { TopmostMessageBox.Show($"載入快取失敗: {ex.Message}"); }
+                throw new IOException("直接從 rom_data.sqlite3 多欄位讀取 ROM 資料失敗；舊版 rom_cache.sqlite3 已保留。", ex);
             }
 
-            else
-            {
-                _allScannedRoms = new List<GameRom>();
-            }
+            // 過渡期間必須保留正式來源 rom_cache.sqlite3，供最終結構驗收或重新遷移；
+            // 此處不刪除舊 SQLite，即使新資料庫已成功載入也一樣。
 
             Debug.WriteLine($"[rom_cache.sqlite] ROM 快取來源：{sqlitePath}");
             phaseTimer.Restart();
@@ -5682,6 +5586,7 @@ namespace QuickPlayCSharp.UI
             progress.Report(90);
             await Dispatcher.Yield(DispatcherPriority.Background);
             UpdatePlatformTreeView();
+            InitializeRomChangeTracking();
             _isInitializing = false;
             return loader;
         }
@@ -12714,7 +12619,7 @@ namespace QuickPlayCSharp.UI
                 if (!string.IsNullOrWhiteSpace(finalPath))
                 {
                     // 檔案路徑是 GameRom 的正式資料；編輯完成後先直接寫回 RAM。
-                    // 「資料鎖定」再將這個最終值完整寫入 rom_cache.json。
+                    // 「資料鎖定」再將這個最終值完整提交至 SQLite。
                     pathEditingRom.RomPath = finalPath;
                 }
 
@@ -13235,7 +13140,7 @@ namespace QuickPlayCSharp.UI
 
                 await File.WriteAllTextAsync(tempPath, json, Encoding.UTF8);
 
-                if (!IsValidRomCacheJson(tempPath))
+                if (!IsValidJsonArrayFile(tempPath))
                     throw new IOException("rom_changes 暫存檔 JSON 驗證失敗。");
 
                 // 舊版 delta 仍保留一份備份。
@@ -13282,7 +13187,7 @@ namespace QuickPlayCSharp.UI
         // ⭐【V29】統一 GameRom.Emulator 與 platform_configs.json 的物件參考
         //
         // GameRom.Emulator 可能來自：
-        //   1. rom_cache.json 的反序列化
+        //   1. SQLite ROM 資料載入
         //   2. rom_changes.json Delta 的反序列化
         //
         // 這兩種來源都可能產生「內容相同、但不是同一個 Emulator 物件」的情況。
@@ -13506,6 +13411,7 @@ namespace QuickPlayCSharp.UI
 
         private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false, [System.Runtime.CompilerServices.CallerMemberName] string callerMemberName = "")
         {
+            Debug.WriteLine($"[RomCacheDiag] SaveRomCacheToDiskAsync ENTER caller={callerMemberName}, fullSave={fullSave}, sqlite={_useSqliteRomCache}, editing={_isEditingMode}, scanning={_isRomScanningForDeltaProtection}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}, dirtyCount={_dirtyRomObjects.Count}, isDataDirty={_isDataDirty}");
             // ================================================================
             // 🔒 編輯模式暫存規則
             //
@@ -13514,23 +13420,34 @@ namespace QuickPlayCSharp.UI
             // ================================================================
             if (_isEditingMode && !fullSave)
             {
+                Debug.WriteLine($"[RomCacheDiag] SAVE DEFERRED: caller={callerMemberName}; editing mode is active.");
                 // DEBUG MARKED: Debug.WriteLine(
                     // DEBUG MARKED: "[rom_changes] EditSession: deferred until 資料鎖定.");
                 return true;
             }
 
             _isDataDirty = true;
-            if (fullSave) return await FlushRomCacheToDiskRealAsync(true, callerMemberName);
+            if (fullSave)
+            {
+                Debug.WriteLine($"[RomCacheDiag] ROUTE=FULL caller={callerMemberName}, reason=explicit fullSave");
+                return await FlushRomCacheToDiskRealAsync(true, callerMemberName);
+            }
 
             // 掃描中 _allScannedRoms 可能暫時不完整；等掃描結果整理完成後，
             // 由掃描流程的 fullSave 一次提交，不在掃描中途寫入不完整清單。
             if (_isRomScanningForDeltaProtection)
+            {
+                Debug.WriteLine($"[RomCacheDiag] SAVE SKIPPED caller={callerMemberName}, reason=scanning delta protection");
                 return true;
+            }
 
-            // SQLite 模式不依賴 Delta baseline；每次已確認的資料變更直接提交。
-            // 必須放在 baseline 檢查之前，避免初始化期間的有效變更被略過。
+            // SQLite 一般儲存優先只提交已追蹤的變更項目。
+            // 掃描、匯入、重建及身分不明的情況仍走完整同步後備。
             if (_useSqliteRomCache)
-                return await FlushRomCacheToDiskRealAsync(true, callerMemberName);
+            {
+                Debug.WriteLine($"[RomCacheDiag] ROUTE=SQLite local-or-full caller={callerMemberName}, dirtyCount={_dirtyRomObjects.Count}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}");
+                return await FlushRomCacheChangesOrFullAsync(callerMemberName);
+            }
 
             if (!_romChangeBaselineReady || _isMergingRomChanges) return true;
 
@@ -13725,10 +13642,378 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+
+        private static string GetRomCacheIdentityBaseKey(GameRom rom)
+        {
+            string platform = rom.Platform ?? string.Empty;
+            string mameName = rom.MameName ?? string.Empty;
+            bool isMamePlatform =
+                string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
+            bool isSoftlistPlatform = rom.IsSoftlist ||
+                platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
+
+            string baseKey;
+            if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+            {
+                baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
+            }
+            else if (!string.IsNullOrWhiteSpace(rom.RomFileName))
+            {
+                baseKey = string.Concat("FILE\u001F", platform, "\u001F", rom.RomFileName, "\u001F", rom.RomPath ?? string.Empty);
+            }
+            else
+            {
+                baseKey = string.Concat("FALLBACK\u001F", platform, "\u001F", rom.RomPath ?? string.Empty, "\u001F", rom.RomName ?? string.Empty);
+            }
+
+            string role = rom.IsGroupParent ? "GROUP_PARENT" : rom.IsGroupChild ? "GROUP_CHILD" : "NORMAL";
+            return string.Concat(baseKey, "\u001FROLE\u001F", role);
+        }
+
+        private void InitializeRomChangeTracking()
+        {
+            foreach (GameRom oldRom in _trackedRomObjects)
+                oldRom.PropertyChanged -= OnTrackedRomPropertyChanged;
+
+            _trackedRomObjects.Clear();
+            _dirtyRomObjects.Clear();
+            _romPropertyVersions.Clear();
+            _romCacheRowIds.Clear();
+            _romCacheSortOrders.Clear();
+            _romTrackingReady = false;
+            _romCacheRequiresFullSync = true;
+
+            // 即使資料庫中有重複識別鍵，也先訂閱所有物件；只是局部寫入會被停用。
+            foreach (GameRom rom in _allScannedRoms)
+            {
+                rom.PropertyChanged -= OnTrackedRomPropertyChanged;
+                rom.PropertyChanged += OnTrackedRomPropertyChanged;
+                _trackedRomObjects.Add(rom);
+                _romPropertyVersions[rom] = 0;
+            }
+
+            try
+            {
+                string sqlitePath = GetRomCacheSqlitePath();
+                if (!_useSqliteRomCache || !RomCacheSqliteStore.IsValidDatabase(sqlitePath))
+                    return;
+
+                var currentByBaseKey = new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
+                foreach (GameRom rom in _allScannedRoms)
+                {
+                    string baseKey = GetRomCacheIdentityBaseKey(rom);
+                    // 重複識別鍵無法安全地對應到單一 RowId；寧可退回完整同步。
+                    if (!currentByBaseKey.TryAdd(baseKey, rom))
+                        return;
+                }
+
+                var rows = RomCacheSqliteStore.ReadRowIdentities(sqlitePath);
+                var rowsByBaseKey = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
+                foreach (var row in rows)
+                {
+                    int suffix = row.IdentityKey.LastIndexOf("\u001F#", StringComparison.Ordinal);
+                    if (suffix < 0 || !row.IdentityKey.EndsWith("\u001F#0", StringComparison.Ordinal))
+                        return; // DB 內同一識別鍵有重複列，無法安全做物件到 RowId 的一對一映射。
+
+                    string baseKey = row.IdentityKey.Substring(0, suffix);
+                    if (!rowsByBaseKey.TryAdd(baseKey, row))
+                        return;
+                }
+
+                if (currentByBaseKey.Count != rowsByBaseKey.Count)
+                    return;
+
+                foreach (var pair in currentByBaseKey)
+                {
+                    if (!rowsByBaseKey.TryGetValue(pair.Key, out var row))
+                        return;
+                    _romCacheRowIds[pair.Value] = row.RowId;
+                    _romCacheSortOrders[pair.Value] = row.SortOrder;
+                }
+
+                _romTrackingReady = _romCacheRowIds.Count == _allScannedRoms.Count;
+                _romCacheRequiresFullSync = !_romTrackingReady;
+            }
+            catch (Exception ex)
+            {
+                _romTrackingReady = false;
+                _romCacheRequiresFullSync = true;
+                Debug.WriteLine($"[rom_cache.sqlite] 局部寫入追蹤初始化失敗，將使用完整同步：{ex.Message}");
+            }
+        }
+
+        private void RebindTrackedRomSubscriptionsPreservingDirtyState()
+        {
+            var current = new HashSet<GameRom>(_allScannedRoms);
+            foreach (GameRom oldRom in _trackedRomObjects.ToList())
+            {
+                if (current.Contains(oldRom))
+                    continue;
+
+                oldRom.PropertyChanged -= OnTrackedRomPropertyChanged;
+                _trackedRomObjects.Remove(oldRom);
+                _romPropertyVersions.Remove(oldRom);
+                _dirtyRomObjects.Remove(oldRom);
+            }
+
+            foreach (GameRom rom in _allScannedRoms)
+            {
+                if (_trackedRomObjects.Add(rom))
+                {
+                    rom.PropertyChanged -= OnTrackedRomPropertyChanged;
+                    rom.PropertyChanged += OnTrackedRomPropertyChanged;
+                    _romPropertyVersions[rom] = 0;
+                }
+            }
+        }
+
+        private void OnTrackedRomPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_isInitializing || sender is not GameRom rom || !_trackedRomObjects.Contains(rom))
+                return;
+
+            string propertyName = e.PropertyName ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(propertyName) || RomUiOnlyProperties.Contains(propertyName))
+                return;
+
+            _isDataDirty = true;
+            bool wasAlreadyDirty = _dirtyRomObjects.Contains(rom);
+            _dirtyRomObjects.Add(rom);
+            _romPropertyVersions.TryGetValue(rom, out long version);
+            Debug.WriteLine($"[RomCacheDiag] PROPERTY CHANGED rom='{rom.RomName}', property='{propertyName}', wasAlreadyDirty={wasAlreadyDirty}, version={version + 1}, dirtyCount={_dirtyRomObjects.Count}");
+            _romPropertyVersions[rom] = version + 1;
+
+            if (RomIdentityOrOrderProperties.Contains(propertyName))
+            {
+                Debug.WriteLine($"[RomCacheDiag] STRUCTURAL PROPERTY: rom='{rom.RomName}', property='{propertyName}' -> require full sync");
+                _romCacheRequiresFullSync = true;
+                Interlocked.Increment(ref _romCacheFullSyncVersion);
+            }
+        }
+
+        private bool IsRomTrackingMembershipConsistent()
+        {
+            if (!_romTrackingReady || _allScannedRoms.Count != _trackedRomObjects.Count)
+                return false;
+
+            foreach (GameRom rom in _allScannedRoms)
+            {
+                if (!_trackedRomObjects.Contains(rom) ||
+                    !_romCacheRowIds.ContainsKey(rom) ||
+                    !_romCacheSortOrders.ContainsKey(rom))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private void RefreshRomCacheRowMappingAfterFullSync()
+        {
+            // 完整同步成功後重新由資料庫識別鍵建立對照。重複鍵或任何不一致都會關閉局部寫入，
+            // 直到下一次可安全建立一對一映射；不以猜測的 RowId 寫入。
+            try
+            {
+                string sqlitePath = GetRomCacheSqlitePath();
+                var rows = RomCacheSqliteStore.ReadRowIdentities(sqlitePath);
+                var rowByBaseKey = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var row in rows)
+                {
+                    int suffix = row.IdentityKey.LastIndexOf("\u001F#", StringComparison.Ordinal);
+                    if (suffix < 0 || !row.IdentityKey.EndsWith("\u001F#0", StringComparison.Ordinal))
+                    {
+                        _romTrackingReady = false;
+                        _romCacheRequiresFullSync = true;
+                        return;
+                    }
+
+                    if (!rowByBaseKey.TryAdd(row.IdentityKey.Substring(0, suffix), row))
+                    {
+                        _romTrackingReady = false;
+                        _romCacheRequiresFullSync = true;
+                        return;
+                    }
+                }
+
+                if (rowByBaseKey.Count != _allScannedRoms.Count)
+                {
+                    _romTrackingReady = false;
+                    _romCacheRequiresFullSync = true;
+                    return;
+                }
+
+                var newIds = new Dictionary<GameRom, long>();
+                var newOrders = new Dictionary<GameRom, int>();
+                foreach (GameRom rom in _allScannedRoms)
+                {
+                    string key = GetRomCacheIdentityBaseKey(rom);
+                    if (!rowByBaseKey.TryGetValue(key, out var row))
+                    {
+                        _romTrackingReady = false;
+                        _romCacheRequiresFullSync = true;
+                        return;
+                    }
+                    newIds[rom] = row.RowId;
+                    newOrders[rom] = row.SortOrder;
+                }
+
+                _romCacheRowIds.Clear();
+                _romCacheSortOrders.Clear();
+                foreach (var pair in newIds) _romCacheRowIds[pair.Key] = pair.Value;
+                foreach (var pair in newOrders) _romCacheSortOrders[pair.Key] = pair.Value;
+                _romTrackingReady = true;
+                _romCacheRequiresFullSync = false;
+            }
+            catch (Exception ex)
+            {
+                _romTrackingReady = false;
+                _romCacheRequiresFullSync = true;
+                Debug.WriteLine($"[rom_cache.sqlite] 完整同步後重建 RowId 對照失敗：{ex.Message}");
+            }
+        }
+
+        private async Task<bool> FlushRomCacheChangesOrFullAsync(string caller)
+        {
+            bool membershipConsistent = IsRomTrackingMembershipConsistent();
+            if (!_useSqliteRomCache || !_romTrackingReady || _romCacheRequiresFullSync ||
+                !membershipConsistent || _dirtyRomObjects.Count == 0)
+            {
+                string reason = !_useSqliteRomCache ? "SQLite disabled" :
+                    !_romTrackingReady ? "tracking not ready" :
+                    _romCacheRequiresFullSync ? "full sync required" :
+                    !membershipConsistent ? "tracked membership mismatch" : "no dirty objects";
+                Debug.WriteLine($"[RomCacheDiag] ROUTE=FULL caller={caller}, reason={reason}, dirtyCount={_dirtyRomObjects.Count}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}, membershipConsistent={membershipConsistent}");
+                return await FlushRomCacheToDiskRealAsync(true, caller);
+            }
+            Debug.WriteLine($"[RomCacheDiag] ROUTE=PARTIAL caller={caller}, dirtyCount={_dirtyRomObjects.Count}");
+
+            var dirtySnapshot = _dirtyRomObjects.ToList();
+            // 名稱互換模式需要完整同步中的全域名稱正規化流程；單筆序列化不可略過。
+            if (dirtySnapshot.Any(rom => rom.IsNameExchanged))
+            {
+                Debug.WriteLine($"[RomCacheDiag] ROUTE=FULL caller={caller}, reason=IsNameExchanged on dirty item");
+                return await FlushRomCacheToDiskRealAsync(true, caller);
+            }
+
+            var versions = new Dictionary<GameRom, long>();
+            var updates = new List<RomCacheSqliteStore.RomCacheBatchUpdate>(dirtySnapshot.Count);
+
+            try
+            {
+                foreach (GameRom rom in dirtySnapshot)
+                {
+                    if (!_romCacheRowIds.TryGetValue(rom, out long rowId) ||
+                        !_romCacheSortOrders.TryGetValue(rom, out int sortOrder))
+                    {
+                        return await FlushRomCacheToDiskRealAsync(true, caller);
+                    }
+
+                    _romPropertyVersions.TryGetValue(rom, out long version);
+                    versions[rom] = version;
+
+                    // 只複製被修改的物件；直接把 GameRom 快照交給 SQLite 局部寫入 API。
+                    GameRom snapshot = CloneRomForDiskSnapshot(rom);
+
+                    // RomName 變更不會讓已知 SQLite RowId 失效。
+                    // 局部寫入時同步重算該筆 SortWeight，避免名稱修改後排序權重仍是舊值。
+                    if (snapshot.IsGroupChild && !string.IsNullOrEmpty(snapshot.GroupId))
+                    {
+                        string parentName = snapshot.ParentGroupName ?? string.Empty;
+                        GameRom? parentRom = _allScannedRoms.FirstOrDefault(candidate =>
+                            candidate.IsGroupParent &&
+                            string.Equals(candidate.Platform ?? string.Empty, snapshot.Platform ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(candidate.GroupId ?? string.Empty, snapshot.GroupId, StringComparison.OrdinalIgnoreCase));
+                        if (parentRom != null)
+                            parentName = parentRom.RomName ?? parentName;
+
+                        snapshot.SortWeight = BuildSortWeight(snapshot.RomName, snapshot.Platform, parentName);
+                    }
+                    else
+                    {
+                        snapshot.SortWeight = BuildSortWeight(snapshot.RomName, snapshot.Platform);
+                    }
+
+                    updates.Add(new RomCacheSqliteStore.RomCacheBatchUpdate
+                    {
+                        RowId = rowId,
+                        SortOrder = sortOrder,
+                        Rom = snapshot
+                    });
+                }
+
+                await _writeLock.WaitAsync();
+                bool lockTaken = true;
+                try
+                {
+                    // 等待鎖期間若新增了結構性變更，放棄局部路徑並回退完整同步。
+                    if (_romCacheRequiresFullSync || !IsRomTrackingMembershipConsistent())
+                    {
+                        _writeLock.Release();
+                        lockTaken = false;
+                        return await FlushRomCacheToDiskRealAsync(true, caller);
+                    }
+
+                    Debug.WriteLine($"[RomCacheDiag] SQLITE APPLY BEGIN caller={caller}, updateCount={updates.Count}, rowIds={string.Join(",", updates.Select(x => x.RowId))}");
+                    int changedRows = await Task.Run(() =>
+                        RomCacheSqliteStore.ApplyBatch(GetRomCacheSqlitePath(), null, updates, null));
+                    Debug.WriteLine($"[RomCacheDiag] SQLITE APPLY END caller={caller}, requested={updates.Count}, changedRows={changedRows}");
+
+                    if (changedRows != updates.Count)
+                    {
+                        // RowId 對照若已過期，不可把未更新的 ROM 標記成已保存。
+                        // 先釋放鎖，再用既有完整同步修復對照與資料內容。
+                        _romCacheRequiresFullSync = true;
+                        Interlocked.Increment(ref _romCacheFullSyncVersion);
+                        _writeLock.Release();
+                        lockTaken = false;
+                        return await FlushRomCacheToDiskRealAsync(true, caller);
+                    }
+
+                    foreach (var pair in versions)
+                    {
+                        if (_romPropertyVersions.TryGetValue(pair.Key, out long currentVersion) &&
+                            currentVersion == pair.Value)
+                        {
+                            _dirtyRomObjects.Remove(pair.Key);
+                        }
+                    }
+
+                    _romCachePartialWriteCount++;
+                    _romCachePartialSerializedCount += updates.Count; // 相容既有診斷計數器名稱；此路徑已不在 MainWindow 序列化 ROM。
+                    _isDataDirty = _dirtyRomObjects.Count > 0 || _romCacheRequiresFullSync;
+                    if (!_isDataDirty)
+                        TxtStatus.Text = $"💾 SQLite 局部寫入完成：序列化 {updates.Count} 筆，實際更新 {changedRows} 筆。";
+                    else
+                        TxtStatus.Text = $"💾 SQLite 局部寫入完成，仍有 {_dirtyRomObjects.Count} 筆待提交。";
+                    Debug.WriteLine($"[RomCacheDiag] STATUS UPDATED caller={caller}, status='{TxtStatus.Text}', isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
+
+                    return true;
+                }
+                finally
+                {
+                    if (lockTaken)
+                        _writeLock.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[RomCacheDiag] PARTIAL WRITE EXCEPTION caller={caller}: {ex}");
+                Debug.WriteLine($"[rom_cache.sqlite] 局部寫入失敗，保留待寫入清單：{ex}");
+                _isDataDirty = true;
+                return false;
+            }
+        }
+
         private async Task<bool> FlushRomCacheToDiskRealAsync(bool forceFullSave = false, string timingCaller = "direct")
         {
+            Debug.WriteLine($"[RomCacheDiag] FULL SYNC ENTER caller={timingCaller}, forceFullSave={forceFullSave}, isDataDirty={_isDataDirty}, romCount={_allScannedRoms.Count}");
             if (!_isDataDirty && !forceFullSave)
+            {
+                Debug.WriteLine($"[RomCacheDiag] FULL SYNC SKIPPED caller={timingCaller}, reason=not dirty and not forced");
                 return true;
+            }
 
             var saveTimer = Stopwatch.StartNew();
             long snapshotMs = 0;
@@ -13736,20 +14021,19 @@ namespace QuickPlayCSharp.UI
             long sqliteSyncMs = 0;
             int sourceRomCount = 0;
             int serializedRomCount = 0;
+            int sqliteChangedRows = 0;
             await _writeLock.WaitAsync();
 
             long saveGeneration =
                 Interlocked.Increment(ref _cacheSaveGeneration);
 
+            long fullSyncVersionAtStart = Interlocked.Read(ref _romCacheFullSyncVersion);
+            var trackedVersionsAtStart = new Dictionary<GameRom, long>(_romPropertyVersions);
+            var romReferencesAtStart = new HashSet<GameRom>(_allScannedRoms);
+
             try
             {
                 _isSavingToDisk = true;
-
-                string cachePath = GetRomCachePath();
-                string tempPath = cachePath + ".tmp";
-                string backupPath = cachePath + ".bak";
-
-                Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
 
                 // ================================================================
                 // 💾【完整寫入不卡 UI】
@@ -13766,7 +14050,7 @@ namespace QuickPlayCSharp.UI
                 snapshotMs = snapshotTimer.ElapsedMilliseconds;
                 var serializeTimer = Stopwatch.StartNew();
 
-                List<string> cacheJsonItems = await Task.Run(() =>
+                List<GameRom> cacheRomItems = await Task.Run(() =>
                 {
                     var romSnapshot = romReferences
                         .Select(rom => CloneRomForDiskSnapshot(rom))
@@ -13843,19 +14127,14 @@ namespace QuickPlayCSharp.UI
                         return rom;
                     }).ToList();
 
-                    // SQLite 模式逐筆序列化，避免先建立一個包含整份 ROM 清單的巨大 JSON Array 字串。
-                    // JSON 模式稍後仍會組回原本的完整 JSON Array，保留舊機制與檔案格式。
-                    var itemOptions = new System.Text.Json.JsonSerializerOptions
-                    {
-                        WriteIndented = false
-                    };
-                    return dataToSerialize
-                        .Select(rom => System.Text.Json.JsonSerializer.Serialize(rom, itemOptions))
-                        .ToList();
+                    // 保留物件快照，SQLite 完整同步直接接收 GameRom 集合。
+                    // 直接保留 GameRom 快照，供 SQLite 完整同步使用，避免 MainWindow
+                    // 同時持有完整 GameRom 集合與另一份整批 JSON 字串清單。
+                    return dataToSerialize;
                 });
 
                 serializeMs = serializeTimer.ElapsedMilliseconds;
-                serializedRomCount = cacheJsonItems?.Count ?? 0;
+                serializedRomCount = cacheRomItems?.Count ?? 0;
 
                 // 如果未來有新的完整儲存要求在此期間產生，
                 // 舊世代不能再覆蓋較新的儲存結果。
@@ -13867,109 +14146,77 @@ namespace QuickPlayCSharp.UI
                     return false;
                 }
 
-                if (cacheJsonItems == null || cacheJsonItems.Count == 0 && _allScannedRoms.Count > 0)
-                    throw new IOException("rom_cache 序列化結果為空。");
+                if (cacheRomItems == null || cacheRomItems.Count == 0 && _allScannedRoms.Count > 0)
+                    throw new IOException("rom_cache 快照結果為空。");
 
-                if (_useSqliteRomCache)
+
+                // SQLite 是唯一 ROM 主快取；以單一交易提交，不建立 JSON 鏡像。
+                var sqliteTimer = Stopwatch.StartNew();
+                sqliteChangedRows = await Task.Run(() => RomCacheSqliteStore.SyncFromItems(GetRomCacheSqlitePath(), cacheRomItems));
+                sqliteSyncMs = sqliteTimer.ElapsedMilliseconds;
+
+                // 完整同步後重新綁定目前的 GameRom 物件與 RowId。
+                // 同時保留同步期間新發生的變更，避免把較新的 RAM 狀態誤標成已提交。
+                RebindTrackedRomSubscriptionsPreservingDirtyState();
+                RefreshRomCacheRowMappingAfterFullSync();
+                foreach (GameRom dirtyRom in _dirtyRomObjects.ToList())
                 {
-                    // SQLite 是唯一 ROM 主快取；以單一交易提交，不建立 JSON 鏡像。
-                    var sqliteTimer = Stopwatch.StartNew();
-                    int sqliteChangedRows = await Task.Run(() => RomCacheSqliteStore.SyncFromJsonItems(GetRomCacheSqlitePath(), cacheJsonItems));
-                    sqliteSyncMs = sqliteTimer.ElapsedMilliseconds;
-                    // SyncFromJsonArray 以 SQLite transaction 原子提交；每次一般保存後再執行
-                    // PRAGMA integrity_check 會重新掃描整個資料庫，反而讓局部更新失去速度效益。
-                    // 完整性檢查保留在啟動 / 資料庫驗證流程，不在每次保存後重複執行。
-                }
-                else
-                {
-                    string cacheJson = "[\r\n" + string.Join(",\r\n", cacheJsonItems) + "\r\n]";
-                    await File.WriteAllTextAsync(tempPath, cacheJson, Encoding.UTF8);
-                    // JSON 模式維持既有原子提交；若轉換後尚未按 F5，順便同步已存在的 SQLite，
-                    // 避免本次工作階段的完整儲存使下次 F5 讀到過期資料。
-                    CommitRomCacheAtomically(tempPath, cachePath, backupPath);
-                    string sqlitePath = GetRomCacheSqlitePath();
-                    if (RomCacheSqliteStore.IsValidDatabase(sqlitePath))
-                        await Task.Run(() => RomCacheSqliteStore.ReplaceFromJsonArray(sqlitePath, cacheJson));
+                    if (trackedVersionsAtStart.TryGetValue(dirtyRom, out long savedVersion) &&
+                        _romPropertyVersions.TryGetValue(dirtyRom, out long currentVersion) &&
+                        savedVersion == currentVersion)
+                    {
+                        _dirtyRomObjects.Remove(dirtyRom);
+                    }
                 }
 
-                _isDataDirty = false;
-                if (_useSqliteRomCache)
-                    TxtStatus.Text = "💾 ROM 變更已直接提交至 SQLite。";
+                bool membershipChangedDuringSave =
+                    _allScannedRoms.Count != romReferencesAtStart.Count ||
+                    _allScannedRoms.Any(rom => !romReferencesAtStart.Contains(rom));
+                _romCacheRequiresFullSync =
+                    Interlocked.Read(ref _romCacheFullSyncVersion) != fullSyncVersionAtStart ||
+                    membershipChangedDuringSave ||
+                    !_romTrackingReady;
+                _isDataDirty = _dirtyRomObjects.Count > 0 || membershipChangedDuringSave ||
+                    Interlocked.Read(ref _romCacheFullSyncVersion) != fullSyncVersionAtStart;
+
+                // SyncFromItems 以 SQLite transaction 原子提交；每次一般保存後再執行
+                // PRAGMA integrity_check 會重新掃描整個資料庫，反而讓局部更新失去速度效益。
+                // 完整性檢查保留在啟動 / 資料庫驗證流程，不在每次保存後重複執行。
+                
+
+                if (!_isDataDirty)
+                    TxtStatus.Text = "💾 ROM 完整同步已提交至 SQLite。";
 
                 // ⭐ 只有正式 cache 已經安全提交、而且本次 Scan 沒有
                 // 未成功移植的 Delta，才可以清除 rom_changes.json。
                 // 若仍有無法定位的資料，必須保留 Delta，避免「Scan 一次
                 // 就把原有使用者資料永久清空」。
-                if (_useSqliteRomCache)
-                {
-                    // SQLite 已完整提交，JSON 鏡像也已同步；清除舊模式遺留的 Delta，
-                    // 避免日後切回 JSON 模式時重複套用過期修改。
-                    ClearRomChangesFile();
-                }
-                else if (_preserveRomChangesAfterFullSave)
-                {
-                    // DEBUG MARKED: Debug.WriteLine(
-                        // DEBUG MARKED: "[rom_cache] Preserve rom_changes.json because some Scan Delta was not migrated.");
-                }
-                else
-                {
-                    ClearRomChangesFile();
-                }
-
-                if (!_useSqliteRomCache)
-                    if (!_useSqliteRomCache)
-                    RebuildRomChangeBaseline();
+                // SQLite 已完整提交，清除舊模式遺留的 Delta 檔案。
+                ClearRomChangesFile();
 
                 // DEBUG MARKED: Debug.WriteLine(
                     // DEBUG MARKED: $"[rom_cache] Full save committed safely. Generation={saveGeneration}, Roms={romSnapshot.Count}");
 
+                saveTimer.Stop();
+                Debug.WriteLine($"[RomCacheDiag] FULL SYNC SUCCESS caller={timingCaller}, generation={saveGeneration}, sourceRoms={sourceRomCount}, serializedRoms={serializedRomCount}, sqliteChangedRows={sqliteChangedRows}, snapshotMs={snapshotMs}, serializeMs={serializeMs}, sqliteSyncMs={sqliteSyncMs}, elapsedMs={saveTimer.ElapsedMilliseconds}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}");
+                Debug.WriteLine($"[RomCacheDiag] FULL SYNC STATUS caller={timingCaller}, status='{TxtStatus.Text}'");
                 return true;
             }
             catch (Exception ex)
             {
+                saveTimer.Stop();
+                Debug.WriteLine($"[RomCacheDiag] FULL SYNC FAILED caller={timingCaller}, elapsedMs={saveTimer.ElapsedMilliseconds}, sourceRoms={sourceRomCount}, serializedRoms={serializedRomCount}, exception={ex}");
                 Debug.WriteLine(
                     $"[rom_cache] 完整寫入失敗，正式快取保持不變：{ex}");
 
-                try
-                {
-                    if (!_useSqliteRomCache)
-                    {
-                        string cachePath = GetRomCachePath();
-                        string backupPath = cachePath + ".bak";
-                        if ((!File.Exists(cachePath) || new FileInfo(cachePath).Length == 0) && IsValidRomCacheJson(backupPath))
-                        {
-                            File.Copy(backupPath, cachePath, true);
-                            Debug.WriteLine("[rom_cache] 已從 .bak 復原有效快取。");
-                        }
-                    }
-                }
-                catch (Exception restoreEx)
-                {
-                    Debug.WriteLine(
-                        $"[rom_cache] .bak 復原失敗：{restoreEx}");
-                }
-
-                // 注意：這裡故意不 ClearRomChangesFile()，
-                // 讓下一次啟動仍可從 delta 恢復。
+                // 注意：這裡故意不 ClearRomChangesFile()；
+                // SQLite 完整同步失敗時保留變更記錄，以利後續診斷與復原。
                 return false;
             }
             finally
             {
-                try
-                {
-                    string tempPath =
-                        GetRomCachePath() + ".tmp";
-
-                    if (File.Exists(tempPath))
-                        File.Delete(tempPath);
-                }
-                catch (Exception cleanupEx)
-                {
-                    Debug.WriteLine(
-                        $"[rom_cache] temp 清理失敗：{cleanupEx.Message}");
-                }
-
                 _isSavingToDisk = false;
+                Debug.WriteLine($"[RomCacheDiag] FULL SYNC EXIT caller={timingCaller}, elapsedMs={saveTimer.ElapsedMilliseconds}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}");
                 _writeLock.Release();
             }
         }
@@ -14765,11 +15012,11 @@ namespace QuickPlayCSharp.UI
                 //
                 // ⭐ 儲存策略：
                 //   1. 只有「檔案路徑 / 檔名」真的改變時，才需要 Full Save。
-                //      因為 RomPath 同時參與 GetRomChangeKey()，Key 改變後
-                //      不能只靠原本的 Delta Key 保存。
+                //      因為 RomPath 同時參與資料列識別鍵，Key 改變後
+                //      不能只靠原本的 RowId 對照保存。
                 //   2. 如果本次編輯只有譯名、遊戲名稱、公司、年份、類型等
-                //      一般資料變更，必須走 rom_changes.json Delta，不能直接
-                //      把整個 _allScannedRoms 寫進 rom_cache.json。
+                //      一般資料變更應走 SQLite 局部寫入，不能直接
+                //      把整個 _allScannedRoms 不必要地完整重寫。
                 //
                 // 注意：這行位於 _isEditingMode = false 之後；「放棄修改」流程不會執行。
                 bool editSessionHasPathChange = HasEditSessionPathChanges();
@@ -14780,12 +15027,12 @@ namespace QuickPlayCSharp.UI
 
                 if (editSessionHasPathChange)
                 {
-                    // 檔名 / 路徑變更：正式提交到 rom_cache.json。
+                    // 檔名 / 路徑變更：正式完整同步至 SQLite。
                     await SaveRomCacheToDiskAsync(fullSave: true);
                 }
                 else
                 {
-                    // 一般資料變更（例如譯名）：只寫 rom_changes.json Delta。
+                    // 一般資料變更（例如譯名）：優先執行 SQLite 局部寫入。
                     await SaveRomCacheToDiskAsync();
                 }
 
@@ -14913,9 +15160,8 @@ namespace QuickPlayCSharp.UI
         // ============================================================
         // 判斷本次「資料編輯」工作階段是否真的修改了檔案路徑 / 檔名。
         //
-        // 只有這兩個欄位改變時，資料鎖定才需要 Full Save 到
-        // rom_cache.json；純譯名 / 遊戲名稱 / 公司 / 年份等資料修改
-        // 則維持 rom_changes.json Delta。
+        // 只有這兩個欄位改變時，資料鎖定才需要 Full Save 到 SQLite；
+        // 其他一般欄位變更則優先使用 SQLite 局部寫入。
         //
         // Snapshot 使用同一個 GameRom 物件作為 Dictionary Key，
         // 因此可以精準比較編輯前與目前的 RomPath / RomFileName。
@@ -15185,7 +15431,6 @@ namespace QuickPlayCSharp.UI
 
                 // 清除本次編輯 Snapshot，避免下一次誤用。
                 _editBackupRoms.Clear();
-                _romsBackupJson = string.Empty;
 
                 await ExecuteActualRefresh();
 
@@ -15939,7 +16184,7 @@ namespace QuickPlayCSharp.UI
                         return;
                     }
 
-                    // F5 會把目前資料完整提交至 rom_cache.json；未鎖定的編輯工作階段不能被意外提交。
+                    // F5 會重新載入已提交的 SQLite；未鎖定的編輯工作階段不能被意外提交。
                     if (_isEditingMode || _isPreparingEditBackup)
                     {
                         TxtStatus.Text = "⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。";
@@ -17385,9 +17630,7 @@ namespace QuickPlayCSharp.UI
         //   1. 遊戲正常結束、GPC 顯示 UI 前
         //   2. 使用者從通知欄選擇「強制顯示 UI」時
         //
-        // 累計秒數寫入 GameRom.TotalPlayTimeSeconds，並沿用既有
-        // rom_changes.json Delta 機制；下一次 F5 / 重啟時再由既有
-        // Full Save 寫入 rom_cache.json。
+        // 累計秒數寫入 GameRom.TotalPlayTimeSeconds，並透過既有 SQLite 寫入流程保存。
         // ============================================================
         private GameRom ResolvePlayTimeRom(GameRom rom)
         {
@@ -25459,7 +25702,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 無法可靠記錄完整的 Group 結構。
                 //
                 // 因此這裡直接 Full Save，把「目前所有編輯內容 + 新群組」
-                // 一次寫入 rom_cache.json，並重新建立 Delta Baseline。
+                // 一次完整同步至 SQLite，更新資料列對照。
                 //
                 // ⭐ 即使使用者是在「資料編輯模式」中先修改資料、再建立群組，
                 // fullSave:true 也會直接保存目前 RAM 的最終狀態，避免：
@@ -25474,7 +25717,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         "⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。";
 
                     TopmostMessageBox.Show(
-                        "群組已建立，但 rom_cache.json 尚未安全寫入。\n\n" +
+                        "群組已建立，但 SQLite 尚未安全提交。\n\n" +
                         "請先確認磁碟 / 權限後再重試，避免重啟造成未儲存資料遺失。",
                         "群組儲存失敗",
                         MessageBoxButton.OK,
@@ -25483,7 +25726,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 // 群組展開狀態已在第一次 Full Save 前設定完成；不再進行第二次 Full Save。
-                // 後續只刷新畫面並定位，不再改動需要寫入 rom_cache.json 的群組資料。
+                // 後續只刷新畫面並定位，不再改動需要提交至 SQLite 的群組資料。
 
                 // 群組建立完成後，真正 Refresh 完成、排序完成，再定位到新的 Parent。
                 // 不使用 RefreshListKeepSearchMode()，避免 80ms debounce 在定位後
@@ -25591,7 +25834,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 手動解除群組後，Child → 一般 Game 是「實際快取狀態」的變更。
                     // 不能只寫 rom_changes.json：新的 Game Key 並不存在於舊 Baseline，
                     // F5 時無法靠 Delta 把舊 Child Key 轉成新的 Game Key。
-                    // 因此這裡必須做一次完整快取提交，讓 rom_cache.json 立即保存
+                    // 因此這裡必須做一次完整快取提交，讓 SQLite 立即保存
                     // IsGroupChild=false / GroupId=null 等最終狀態。
                     if (!_isModernCardView && _isEditingMode)
                         _suppressDataGridAutoScrollAfterBatch = true;
@@ -26151,17 +26394,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             using var writeUiLock = LockMainWindowForWrite();
 
             // ================================================================
-            // 🚀【清空優化】：先處理 RAM / UI，再寫大型 rom_cache.json
+            // 🚀【清空優化】：先處理 RAM / UI，再完整同步 SQLite
             //
             // 清空本身只是從 _allScannedRoms 移除資料，這個動作非常快。
             // 舊版在這裡先取得 _writeLock，再 Serialize 整個大庫並
-            // File.WriteAllText，導致畫面必須等 rom_cache.json 寫完才清空。
+            // 寫入整個 ROM 快取，導致畫面必須等待資料庫提交才清空。
             //
             // 現在改成：
             //   1. 先從記憶體移除指定範圍。
             //   2. 立即更新 DataGrid / TreeView / 卡片畫面。
             //   3. 再呼叫既有 SaveRomCacheToDiskAsync(fullSave:true)。
-            //      大型 JSON 序列化 / 寫檔在背景 Task 執行，UI 不被卡住。
+            //      SQLite 完整同步在背景 Task 執行，UI 不被卡住。
             //   4. SaveRomCacheToDiskAsync 仍使用 _writeLock，並且
             //      _isSavingToDisk 會阻止下一個寫入 / 掃描 / 平台切換撞車。
             //
@@ -26211,7 +26454,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // DEBUG MARKED: $"[ClearList] RAM clear complete. Tag={currentTag}, RemainingRoms={_allScannedRoms.Count}");
 
                 // ============================================================
-                // 2. 立即更新畫面，不等待 rom_cache.json
+                // 2. 立即更新畫面，不等待資料庫同步
                 // ============================================================
                 if (currentTag == "FAVORITE_GAMES")
                     RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent);
@@ -26250,18 +26493,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 UpdatePlatformTreeView();
                 ApplyDefaultSort();
 
-                // 不再為了 _romsBackupJson 在 UI 執行緒重新 Serialize 整個大庫。
-                // 進入編輯模式時會重新建立當下的 Backup，因此這裡不需要更新。
-                _romsBackupJson = string.Empty;
 
                 TxtStatus.Text =
-                    $"🗑️ {platformDisplayName} 已從記憶體清空，正在背景寫入 rom_cache.json…";
+                    $"🗑️ {platformDisplayName} 已從記憶體清空，正在背景同步至 SQLite…";
 
                 // DEBUG MARKED: Debug.WriteLine(
                     // DEBUG MARKED: $"[ClearList] UI clear complete. Start full cache save. Tag={currentTag}");
 
                 // ============================================================
-                // 3. UI 已先完成，再完整寫入 rom_cache.json
+                // 3. UI 已先完成，再完整同步至 SQLite
                 //
                 // await 不會阻塞 WPF UI；SaveRomCacheToDiskAsync 內部會把
                 // 大型 Serialize 放到 Task.Run，並透過 _writeLock 防止
@@ -26272,9 +26512,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!saved)
                 {
                     TxtStatus.Text =
-                        $"⚠️ {platformDisplayName} 已從畫面清空，但 rom_cache.json 寫入失敗，請稍後重試。";
+                        $"⚠️ {platformDisplayName} 已從畫面清空，但 SQLite 同步失敗，請稍後重試。";
                     TopmostMessageBox.Show(
-                        $"{platformDisplayName} 已先從畫面清空，但寫入 rom_cache.json 時發生錯誤。\n\n實體遊戲檔案不受影響。",
+                        $"{platformDisplayName} 已先從畫面清空，但同步至 SQLite 時發生錯誤。\n\n實體遊戲檔案不受影響。",
                         "快取寫入失敗",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -26282,7 +26522,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 TxtStatus.Text =
-                    $"🗑️ 已成功清空 {platformDisplayName}，並完成 rom_cache.json 寫入！";
+                    $"🗑️ 已成功清空 {platformDisplayName}，並完成 SQLite 同步！";
                 TopmostMessageBox.Show(
                     $"{platformDisplayName} 列表快取已成功清除完畢！",
                     "分流清除成功",
@@ -26429,7 +26669,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //
             // 這些修改只能存在於目前記憶體中的編輯工作階段，
             // 絕對不能在關閉時被 FlushRomCacheToDiskRealAsync()
-            // 寫進 rom_cache.json。
+            // 提交至 SQLite。
             //
             // 因此編輯模式下直接關閉 = 放棄尚未鎖定的修改。
             // 不做任何資料 Flush。
@@ -29439,8 +29679,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         //   2. Softlist：只有第四層「平台 - 裝置」掃描。
         //   3. Arcade / Softlist 總節點 / Softlist 第三層父平台不掃描。
         //   4. 掃描只記錄「是否存在」，不把實際圖片路徑寫入 GameRom。
-        //   5. 與原本 rom_cache 載入基準不同時，只寫 rom_changes.json；
-        //      不在一般平台進入時直接覆蓋 rom_cache.json。
+        //   5. ImageExists 變更先寫入 image_exists_delta.json，再由指定流程套用至 SQLite。
         // ============================================================================
         private sealed class ImageScanDefinition
         {
@@ -34375,28 +34614,35 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         // 卡片模式使用與資料模式相同的內嵌預設圖。
         // 沒有對應 PDF 時，不能因資料夾內殘留同名圖片而誤判為有說明書。
+
         private byte[]? LoadNoManualAvailableImageBytes()
         {
             try
             {
-                var bitmap = new System.Windows.Media.Imaging.BitmapImage();
-                bitmap.BeginInit();
-                bitmap.UriSource = new Uri(
+                var uri = new Uri(
                     "pack://application:,,,/UI/images/No_Manual_Available.png",
                     UriKind.Absolute);
-                bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bitmap.EndInit();
-                bitmap.Freeze();
 
-                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-                using var stream = new MemoryStream();
-                encoder.Save(stream);
-                return stream.ToArray();
+                var resourceInfo = Application.GetResourceStream(uri);
+
+                if (resourceInfo == null)
+                {
+                    Debug.WriteLine(
+                        "[ManualCard] 找不到 No_Manual_Available.png 資源。");
+                    return null;
+                }
+
+                using (resourceInfo.Stream)
+                using (var stream = new MemoryStream())
+                {
+                    resourceInfo.Stream.CopyTo(stream);
+                    return stream.ToArray();
+                }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[ManualCard] 讀取 No_Manual_Available.png 失敗：{ex.Message}");
+                Debug.WriteLine(
+                    $"[ManualCard] 讀取 No_Manual_Available.png 失敗：{ex.Message}");
                 return null;
             }
         }
@@ -34816,7 +35062,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 this.IsEnabled = false;
                 Application.Current.MainWindow = this;
 
-                // 3. 重用資料載入進度視窗，讓大型 rom_cache.json 寫入期間也有視覺提示。
+                // 3. 重用資料載入進度視窗，顯示 F5 重新載入期間的進度。
                 loader = Application.Current.Windows.OfType<LoadingWindow>().FirstOrDefault()
                     ?? new LoadingWindow();
                 loader.Owner = this;
@@ -34826,20 +35072,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     loader.Show();
                 loader.Activate();
 
-                // 暫停正在執行的遊玩時間 Timer。SQLite 模式下已提交的 ROM 資料不需在 F5 前整庫重寫。
+                // 暫停正在執行的遊玩時間 Timer。ROM 資料已直接提交 SQLite，F5 不再重寫 JSON。
                 playTimeState = SuspendGamePlayTimeForF5Refresh();
-                bool cacheCommitted = true;
-                if (!_useSqliteRomCache)
-                {
-                    TxtStatus.Text = "正在安全提交 rom_cache.json，請稍候……";
-                    cacheCommitted = await SaveRomCacheToDiskAsync(fullSave: true);
-                    if (!cacheCommitted)
-                        throw new IOException("rom_cache.json 安全提交失敗；已保留原快取與增量變更，未進行資料重載。");
-                }
-                else
-                {
-                    TxtStatus.Text = "SQLite 模式：直接重新載入已提交的 ROM 快取……";
-                }
+                TxtStatus.Text = "SQLite 模式：直接重新載入已提交的 ROM 快取……";
 
                 // 5. 模擬舊版新視窗的初始搜尋狀態，並淘汰所有可能覆蓋新資料的舊非同步工作。
                 ResetSearchStateForF5Refresh();
@@ -41484,7 +41719,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         //   1. 先由設定視窗詢問使用者。
         //   2. 掃描所有 _allScannedRoms 的所有圖片種類。
         //   3. 狀態視窗顯示「掃描中...」→「存檔中...」→「完成掃描」。
-        //   4. 完成後直接 Full Save 到 rom_cache.json，不等待 F5 / 重啟。
+        //   4. 完成後直接 Full Save 至 SQLite，不等待 F5 / 重啟。
         // ====================================================================
         private async void ImageEditorSettingsWindow_GameImageScanRequested(
             object? sender,
@@ -41504,7 +41739,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             MessageBoxResult confirm = TopmostMessageBox.Show(
-                "此完整掃描會記錄各類圖檔與說明書是否存在，並寫入 rom_cache.json，可能需要一段時間。啟動掃描請按確定，否則請按取消。",
+                "此完整掃描會記錄各類圖檔與說明書是否存在，並提交至 SQLite，可能需要一段時間。啟動掃描請按確定，否則請按取消。",
                 "遊戲圖檔與說明書掃描",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Information);
@@ -41545,7 +41780,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     statusText.Text = "掃描完成，但存檔失敗";
 
                     TopmostMessageBox.Show(
-                        "圖檔與說明書狀態掃描已完成，但 rom_cache.json 存檔失敗。\n\n" +
+                        "圖檔與說明書狀態掃描已完成，但 SQLite 同步失敗。\n\n" +
                         "原有正式快取不會被無效檔案覆蓋，請稍後再試。",
                         "遊戲圖檔與說明書掃描",
                         MessageBoxButton.OK,
@@ -41554,7 +41789,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 else
                 {
                     statusText.Text = "完成掃描";
-                    TxtStatus.Text = "🖼️ 遊戲圖檔與說明書掃描完成，圖片與 Manual 存在狀態已寫入 rom_cache.json。";
+                    TxtStatus.Text = "🖼️ 遊戲圖檔與說明書掃描完成，圖片與 Manual 存在狀態已寫入 SQLite。";
                     await Task.Delay(600);
                 }
             }

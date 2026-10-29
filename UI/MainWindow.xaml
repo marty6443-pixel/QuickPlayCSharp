@@ -145,8 +145,6 @@
                         <MenuItem x:Name="MenuOpenScreenshotTranslationFolder" Header="📂 開啟截圖翻譯資料夾" Click="MenuOpenTranslationFolder_Click"/>
                         <Separator x:Name="MenuDatagridSettingSeparator"/>
                         <MenuItem x:Name="MenuDatagridSetting" Header="📋 資料模式項目管理" Click="MenuDatagridSetting_Click"/>
-                        <Separator/>
-                        <MenuItem x:Name="MenuConvertRomCacheToSqlite" Header="🗃️ 轉換 ROM 快取至 SQLite" Click="MenuConvertRomCacheToSqlite_Click"/>
                     </MenuItem>
                 </Menu>
 
