@@ -5070,7 +5070,7 @@ namespace QuickPlayCSharp.UI
             string sqlitePath = GetRomCacheSqlitePath();
             string legacySqlitePath = GetLegacyRomCacheSqlitePath();
             _useSqliteRomCache = true;
-            List<GameRom>? loadedRomsSource = null;
+            List<RomCacheSqliteStore.LoadedRomCacheItem>? loadedRomRecords = null;
             bool sqliteValid = await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath));
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=ResolveAndValidateSqlite elapsedMs={phaseTimer.ElapsedMilliseconds}, sqliteValid={sqliteValid}, sqliteExists={File.Exists(sqlitePath)}, legacyExists={File.Exists(legacySqlitePath)}");
             phaseTimer.Restart();
@@ -5105,19 +5105,21 @@ namespace QuickPlayCSharp.UI
 
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=ValidateOrCreateOrMigrateSqlite elapsedMs={phaseTimer.ElapsedMilliseconds}, sqliteValidInitially={sqliteValid}");
             phaseTimer.Restart();
-            if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
+            // 正常啟動時，前面的 IsValidDatabase 已執行完整 integrity_check、SchemaVersion 與 RomCount 驗證。
+            // 只有資料庫原先不存在、需要建立或從舊版遷移的路徑，才在此再次驗證。
+            if (!sqliteValid && !await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath)))
                 throw new IOException("rom_data.sqlite3 驗證失敗，已停止載入，避免切換至不完整資料來源。");
-            Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=FinalSqliteValidation elapsedMs={phaseTimer.ElapsedMilliseconds}");
+            Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=FinalSqliteValidation elapsedMs={phaseTimer.ElapsedMilliseconds}, skipped={sqliteValid}");
 
             phaseTimer.Restart();
-            // 直接從 F_* 多欄位讀取 GameRom。
-            loadedRomsSource = await Task.Run(() => RomCacheSqliteStore.ReadItems(sqlitePath));
-            Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=SqliteReadItems elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={loadedRomsSource?.Count ?? 0}");
+            // 單次 SELECT 同時讀取 ROM 欄位與實際 RowId / SortOrder，避免啟動後再掃描資料庫建立映射。
+            loadedRomRecords = await Task.Run(() => RomCacheSqliteStore.ReadItemsWithRowIdentities(sqlitePath));
+            Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=SqliteReadItems elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={loadedRomRecords?.Count ?? 0}");
             phaseTimer.Restart();
 
             try
             {
-                _allScannedRoms = loadedRomsSource ?? new List<GameRom>();
+                _allScannedRoms = loadedRomRecords?.Select(item => item.Rom).ToList() ?? new List<GameRom>();
                 int romCount = _allScannedRoms.Count;
                 for (int i = 0; i < romCount; i++)
                 {
@@ -5238,7 +5240,7 @@ namespace QuickPlayCSharp.UI
             UpdatePlatformTreeView();
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=FinalUpdatePlatformTreeView elapsedMs={phaseTimer.ElapsedMilliseconds}");
             phaseTimer.Restart();
-            InitializeRomCacheTracking();
+            InitializeRomCacheTracking(loadedRomRecords);
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=InitializeRomCacheTracking elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
             _isInitializing = false;
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=ReloadApplicationDataAsyncTotal elapsedMs={reloadTimer.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
@@ -6143,6 +6145,74 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // ====================================================================
+                // ⚡【效能優化】單次掃描 ROM 清單，預先建立平台／系列計數索引。
+                // 原本每建立一個 TreeView 節點就重新掃描最多 90,000 筆 ROM；
+                // 改成一次掃描後 O(1) 查詢，保留原本排除 Group Child 的計數規則。
+                // ====================================================================
+                var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+
+                var platformGameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var seriesGameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                int indexedFavoriteCount = 0;
+                int indexedAllGamesCount = 0;
+
+                foreach (var rom in _allScannedRoms)
+                {
+                    if (rom.IsFavorite && !rom.IsGroupParent)
+                        indexedFavoriteCount++;
+
+                    if (rom.IsGroupChild)
+                        continue;
+
+                    indexedAllGamesCount++;
+
+                    string platformName = rom.Platform ?? string.Empty;
+                    if (platformGameCounts.TryGetValue(platformName, out int platformCount))
+                        platformGameCounts[platformName] = platformCount + 1;
+                    else
+                        platformGameCounts[platformName] = 1;
+
+                    string seriesName = rom.Series ?? string.Empty;
+                    if (!string.IsNullOrEmpty(seriesName))
+                    {
+                        if (seriesGameCounts.TryGetValue(seriesName, out int seriesCount))
+                            seriesGameCounts[seriesName] = seriesCount + 1;
+                        else
+                            seriesGameCounts[seriesName] = 1;
+                    }
+                }
+
+                int GetPlatformGameCount(string? platformName)
+                {
+                    return !string.IsNullOrEmpty(platformName) &&
+                           platformGameCounts.TryGetValue(platformName, out int count)
+                        ? count
+                        : 0;
+                }
+
+                int CountConfiguredPlatforms(IEnumerable<string> platformNames)
+                {
+                    int total = 0;
+                    var uniqueNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string name in platformNames)
+                    {
+                        if (!string.IsNullOrEmpty(name) && uniqueNames.Add(name))
+                            total += GetPlatformGameCount(name);
+                    }
+                    return total;
+                }
+
+                // Softlist 原本使用 Any 判斷平台設定，因此相同平台名稱只計算一次。
+                var configuredSoftlistNames = new HashSet<string>(
+                    safePlatforms
+                        .Where(p => !string.IsNullOrEmpty(p.PlatformName) &&
+                                    p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                        .Select(p => p.PlatformName),
+                    StringComparer.OrdinalIgnoreCase);
+
+                int indexedSoftlistTotalCount = CountConfiguredPlatforms(configuredSoftlistNames);
+
+                // ====================================================================
                 // ⬇️ 普通重繪邏輯
                 // ====================================================================
                 string? savedSelectedTag =
@@ -6159,8 +6229,7 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 // 1. 我的最愛
                 // ====================================================================
-                int normalFavoriteCount =
-                    _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
+                int normalFavoriteCount = indexedFavoriteCount;
 
                 var favoriteNode =
                     CreateIconicTreeViewItem(
@@ -6173,8 +6242,7 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 // 2. 全部遊戲
                 // ====================================================================
-                int normalAllGamesCount =
-                    _allScannedRoms.Count(r => !r.IsGroupChild);
+                int normalAllGamesCount = indexedAllGamesCount;
 
                 var allGamesNode =
                     CreateIconicTreeViewItem(
@@ -6202,9 +6270,6 @@ namespace QuickPlayCSharp.UI
             { "掌上型主機", "UI/icons/handheld.ico" },
             { "個人電腦", "UI/icons/pc.ico" }
         };
-
-                var safePlatforms =
-                    _customPlatforms ?? new List<CustomPlatformConfig>();
 
                 bool hasSoftlistContainer =
                     safePlatforms.Any(p =>
@@ -6256,27 +6321,10 @@ namespace QuickPlayCSharp.UI
                                 .ToList();
 
                         // 🎯【修正 1：大型電玩大類計數】
-                        int regularCatCount =
-                            _allScannedRoms.FindAll(rom =>
-                                platNamesInCat.Any(name =>
-                                    name.Equals(
-                                        rom.Platform ?? string.Empty,
-                                        StringComparison.OrdinalIgnoreCase)) &&
-                                !rom.IsGroupChild)
-                            .Count;
+                        int regularCatCount = CountConfiguredPlatforms(platNamesInCat);
 
-                        // 加上 Softlist 的總數
-                        int softlistTotalCount =
-                            _allScannedRoms.FindAll(rom =>
-                                !rom.IsGroupChild &&
-                                safePlatforms.Any(sp =>
-                                    sp.PlatformName.Equals(
-                                        rom.Platform,
-                                        StringComparison.OrdinalIgnoreCase) &&
-                                    sp.PlatformName.EndsWith(
-                                        "-SL",
-                                        StringComparison.OrdinalIgnoreCase)))
-                            .Count;
+                        // 加上 Softlist 的總數（依平台索引查詢，不再逐筆掃描 ROM）。
+                        int softlistTotalCount = indexedSoftlistTotalCount;
 
                         int catGameCount =
                             regularCatCount + softlistTotalCount;
@@ -6320,14 +6368,7 @@ namespace QuickPlayCSharp.UI
                                 p => p.PlatformName ?? string.Empty,
                                 StringComparer.OrdinalIgnoreCase))
                         {
-                            int platGameCount =
-                                _allScannedRoms.FindAll(r =>
-                                    (r.Platform ?? string.Empty)
-                                        .Equals(
-                                            plat.PlatformName ?? string.Empty,
-                                            StringComparison.OrdinalIgnoreCase) &&
-                                    !r.IsGroupChild)
-                                .Count;
+                            int platGameCount = GetPlatformGameCount(plat.PlatformName);
 
                             string localDiskPath =
                                 ResolvePlatformIconPath(plat.PlatformIcon);
@@ -6394,29 +6435,13 @@ namespace QuickPlayCSharp.UI
 
                                 if (!hasChildren)
                                 {
-                                    subPlatGameCount =
-                                        _allScannedRoms.FindAll(r =>
-                                            (r.Platform ?? string.Empty)
-                                                .Equals(
-                                                    softPlat.PlatformName ??
-                                                        string.Empty,
-                                                    StringComparison.OrdinalIgnoreCase) &&
-                                            !r.IsGroupChild)
-                                        .Count;
+                                    subPlatGameCount = GetPlatformGameCount(softPlat.PlatformName);
                                 }
                                 else
                                 {
                                     // 🎯【修正 2：第三層 Softlist 計數】
-                                    subPlatGameCount =
-                                        _allScannedRoms.FindAll(r =>
-                                            childDevicePlatforms.Any(dev =>
-                                                (r.Platform ?? string.Empty)
-                                                    .Equals(
-                                                        dev.PlatformName ??
-                                                            string.Empty,
-                                                        StringComparison.OrdinalIgnoreCase)) &&
-                                            !r.IsGroupChild)
-                                        .Count;
+                                    subPlatGameCount = CountConfiguredPlatforms(
+                                        childDevicePlatforms.Select(dev => dev.PlatformName ?? string.Empty));
                                 }
 
                                 string localDiskPath =
@@ -6439,15 +6464,7 @@ namespace QuickPlayCSharp.UI
                                         p => p.PlatformName ?? string.Empty,
                                         StringComparer.OrdinalIgnoreCase))
                                 {
-                                    int deviceGameCount =
-                                        _allScannedRoms.FindAll(r =>
-                                            (r.Platform ?? string.Empty)
-                                                .Equals(
-                                                    devicePlat.PlatformName ??
-                                                        string.Empty,
-                                                    StringComparison.OrdinalIgnoreCase) &&
-                                            !r.IsGroupChild)
-                                        .Count;
+                                    int deviceGameCount = GetPlatformGameCount(devicePlat.PlatformName);
 
                                     string devLocalPath =
                                         ResolvePlatformIconPath(devicePlat.PlatformIcon);
@@ -6506,14 +6523,7 @@ namespace QuickPlayCSharp.UI
                                 .Select(p => p.PlatformName ?? string.Empty)
                                 .ToList();
 
-                        int catGameCount =
-                            _allScannedRoms.FindAll(rom =>
-                                platNamesInCat.Any(name =>
-                                    name.Equals(
-                                        rom.Platform ?? string.Empty,
-                                        StringComparison.OrdinalIgnoreCase)) &&
-                                !rom.IsGroupChild)
-                            .Count;
+                        int catGameCount = CountConfiguredPlatforms(platNamesInCat);
 
                         string catIcon =
                             categoryIcons.ContainsKey(cat)
@@ -6533,14 +6543,7 @@ namespace QuickPlayCSharp.UI
                                 p => p.PlatformName ?? string.Empty,
                                 StringComparer.OrdinalIgnoreCase))
                         {
-                            int platGameCount =
-                                _allScannedRoms.FindAll(r =>
-                                    (r.Platform ?? string.Empty)
-                                        .Equals(
-                                            plat.PlatformName ?? string.Empty,
-                                            StringComparison.OrdinalIgnoreCase) &&
-                                    !r.IsGroupChild)
-                                .Count;
+                            int platGameCount = GetPlatformGameCount(plat.PlatformName);
 
                             string localDiskPath =
                                 ResolvePlatformIconPath(plat.PlatformIcon);
@@ -6600,12 +6603,10 @@ namespace QuickPlayCSharp.UI
                     // 系列節點顯示「遊戲數」：群組 Parent 代表整組遊戲，Child 不重複計數。
                     // 一般遊戲與 Parent 都計入；Group Child 一律排除。
                     int seriesGameCount =
-                        _allScannedRoms.Count(r =>
-                            !r.IsGroupChild &&
-                            !string.IsNullOrEmpty(r.Series) &&
-                            r.Series.Equals(
-                                series.SeriesName,
-                                StringComparison.OrdinalIgnoreCase));
+                        !string.IsNullOrEmpty(series.SeriesName) &&
+                        seriesGameCounts.TryGetValue(series.SeriesName, out int indexedSeriesCount)
+                            ? indexedSeriesCount
+                            : 0;
 
                     string localDiskPath =
                         ResolveSeriesIconPath(series.SeriesIcon);
@@ -12537,7 +12538,7 @@ namespace QuickPlayCSharp.UI
             return string.Concat(baseKey, "\u001FROLE\u001F", role);
         }
 
-        private void InitializeRomCacheTracking()
+        private void InitializeRomCacheTracking(IReadOnlyList<RomCacheSqliteStore.LoadedRomCacheItem>? loadedRows = null)
         {
             foreach (GameRom oldRom in _trackedRomObjects)
                 oldRom.PropertyChanged -= OnTrackedRomPropertyChanged;
@@ -12561,8 +12562,44 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                if (!_useSqliteRomCache)
+                    return;
+
+                // 啟動讀取已攜帶真實 RowId / SortOrder：直接依同一個 GameRom 物件建立對照，
+                // 不再重驗資料庫，也不再執行 ReadRowIdentities 的第二次全表掃描。
+                if (loadedRows != null)
+                {
+                    if (loadedRows.Count != _allScannedRoms.Count)
+                        throw new InvalidDataException($"ROM 讀取筆數與追蹤初始化不一致：loaded={loadedRows.Count}, current={_allScannedRoms.Count}");
+
+                    var seenRowIds = new HashSet<long>();
+                    foreach (var item in loadedRows)
+                    {
+                        if (item.Rom == null || item.RowId <= 0 || !seenRowIds.Add(item.RowId))
+                            throw new InvalidDataException("SQLite 載入結果含有空 ROM、無效或重複 RowId；已停用局部寫入追蹤。");
+                        // 啟動期間可能有檔名／群組正規化；若識別欄位已與讀取時不同，
+                        // 不沿用舊 RowId 做局部寫入，改保留原有完整同步保護。
+                        if (!string.Equals(GetRomCacheIdentityBaseKey(item.Rom), item.IdentityKey, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException($"ROM 身分欄位在啟動正規化期間發生變化，停用局部寫入追蹤：RowId={item.RowId}");
+                        _romCacheRowIds[item.Rom] = item.RowId;
+                        _romCacheSortOrders[item.Rom] = item.SortOrder;
+                    }
+
+                    _romTrackingReady = _romCacheRowIds.Count == _allScannedRoms.Count &&
+                        _allScannedRoms.All(rom => _romCacheRowIds.ContainsKey(rom) && _romCacheSortOrders.ContainsKey(rom));
+                    _romCacheRequiresFullSync = !_romTrackingReady;
+                    if (!_romTrackingReady)
+                    {
+                        _romCacheRowIds.Clear();
+                        _romCacheSortOrders.Clear();
+                    }
+                    Debug.WriteLine($"[GPC-PERF][RomCacheTracking] source=SqliteReadItems, rowCount={loadedRows.Count}, ready={_romTrackingReady}");
+                    return;
+                }
+
+                // 非啟動呼叫若未提供讀取快照，保留原有的防護式驗證與識別鍵映射流程。
                 string sqlitePath = GetRomCacheSqlitePath();
-                if (!_useSqliteRomCache || !RomCacheSqliteStore.IsValidDatabase(sqlitePath))
+                if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
                     return;
 
                 var currentByBaseKey = new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
@@ -12605,6 +12642,8 @@ namespace QuickPlayCSharp.UI
             {
                 _romTrackingReady = false;
                 _romCacheRequiresFullSync = true;
+                _romCacheRowIds.Clear();
+                _romCacheSortOrders.Clear();
                 Debug.WriteLine($"[rom_cache.sqlite] 局部寫入追蹤初始化失敗，將使用完整同步：{ex.Message}");
             }
         }

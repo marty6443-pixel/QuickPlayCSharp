@@ -34,42 +34,130 @@ internal static class RomCacheSqliteStore
 
     public static bool IsValidDatabase(string path)
     {
-        if (!File.Exists(path) || new FileInfo(path).Length < 100)
-            return false;
+        var validationTimer = Stopwatch.StartNew();
+        string validationStage = "Precheck";
+        long connectionOpenMs = 0;
+        long integrityCheckMs = 0;
+        long schemaVersionMs = 0;
+        long romCountMs = 0;
+        long metadataCountMs = 0;
+        int matchingFirstChanceExceptions = 0;
 
+        // 只在這次 SQLite 驗證期間監看這兩種已觀察到的 first-chance 例外，
+        // 用於記錄發生階段與時間；不攔截、不改變例外的原始處理流程。
+        EventHandler<System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs>? firstChanceHandler = null;
+        firstChanceHandler = (_, args) =>
+        {
+            Exception ex = args.Exception;
+            bool isTargetException =
+                (ex is InvalidOperationException &&
+                 string.Equals(ex.Message, "Operation is not valid due to the current state of the object.", StringComparison.Ordinal)) ||
+                (ex is System.Reflection.TargetInvocationException && ex.InnerException is InvalidOperationException inner &&
+                 string.Equals(inner.Message, "Operation is not valid due to the current state of the object.", StringComparison.Ordinal));
+
+            if (!isTargetException)
+                return;
+
+            int occurrence = System.Threading.Interlocked.Increment(ref matchingFirstChanceExceptions);
+            string topFrames = string.Join(" <- ", (ex.StackTrace ?? string.Empty)
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim())
+                .Take(4));
+            Exception? innerException = ex.InnerException;
+            string innerType = innerException?.GetType().FullName ?? string.Empty;
+            string innerMessage = innerException?.Message ?? string.Empty;
+            string innerFrames = string.Join(" <- ", (innerException?.StackTrace ?? string.Empty)
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim())
+                .Take(4));
+            Debug.WriteLine(
+                $"[GPC-PERF][SqliteValidationFirstChanceException] occurrence={occurrence}; stage={validationStage}; elapsedMs={validationTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}; stack={topFrames}; innerType={innerType}; innerMessage={innerMessage}; innerStack={innerFrames}");
+        };
+
+        AppDomain.CurrentDomain.FirstChanceException += firstChanceHandler;
         try
         {
-            using var connection = new SqliteConnection(ConnectionString(path, readOnly: true));
-            connection.Open();
-            using (var integrity = connection.CreateCommand())
+            validationStage = "Precheck";
+            if (!File.Exists(path) || new FileInfo(path).Length < 100)
+                return false;
+
+            try
             {
-                integrity.CommandText = "PRAGMA integrity_check;";
-                if (!string.Equals(Convert.ToString(integrity.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
-                    return false;
+                validationStage = "ConnectionOpen";
+                var stageTimer = Stopwatch.StartNew();
+                using var connection = new SqliteConnection(ConnectionString(path, readOnly: true));
+                connection.Open();
+                connectionOpenMs = stageTimer.ElapsedMilliseconds;
+
+                validationStage = "IntegrityCheck";
+                stageTimer.Restart();
+                using (var integrity = connection.CreateCommand())
+                {
+                    integrity.CommandText = "PRAGMA integrity_check;";
+                    if (!string.Equals(Convert.ToString(integrity.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
+                    {
+                        integrityCheckMs = stageTimer.ElapsedMilliseconds;
+                        return false;
+                    }
+                }
+                integrityCheckMs = stageTimer.ElapsedMilliseconds;
+
+                validationStage = "SchemaVersion";
+                stageTimer.Restart();
+                using (var schema = connection.CreateCommand())
+                {
+                    schema.CommandText = "SELECT Value FROM DatabaseInfo WHERE Key='SchemaVersion' LIMIT 1;";
+                    if (!int.TryParse(Convert.ToString(schema.ExecuteScalar()), out int version) || version < 1 || version > SchemaVersion)
+                    {
+                        schemaVersionMs = stageTimer.ElapsedMilliseconds;
+                        return false;
+                    }
+                }
+                schemaVersionMs = stageTimer.ElapsedMilliseconds;
+
+                validationStage = "RomCount";
+                stageTimer.Restart();
+                long actualCount;
+                using (var count = connection.CreateCommand())
+                {
+                    count.CommandText = "SELECT COUNT(*) FROM RomCache;";
+                    actualCount = Convert.ToInt64(count.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+                }
+                romCountMs = stageTimer.ElapsedMilliseconds;
+
+                validationStage = "MetadataRomCount";
+                stageTimer.Restart();
+                using (var metadataCount = connection.CreateCommand())
+                {
+                    metadataCount.CommandText = "SELECT Value FROM DatabaseInfo WHERE Key='RomCount' LIMIT 1;";
+                    if (!long.TryParse(Convert.ToString(metadataCount.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture), out long recordedCount) || recordedCount != actualCount)
+                    {
+                        metadataCountMs = stageTimer.ElapsedMilliseconds;
+                        return false;
+                    }
+                }
+                metadataCountMs = stageTimer.ElapsedMilliseconds;
+
+                validationStage = "Completed";
+                return true;
             }
-            using (var schema = connection.CreateCommand())
+            catch (Exception ex)
             {
-                schema.CommandText = "SELECT Value FROM DatabaseInfo WHERE Key='SchemaVersion' LIMIT 1;";
-                if (!int.TryParse(Convert.ToString(schema.ExecuteScalar()), out int version) || version < 1 || version > SchemaVersion)
-                    return false;
+                Debug.WriteLine($"[GPC-PERF][SqliteValidationFailure] stage={validationStage}; elapsedMs={validationTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}");
+                return false;
             }
-            long actualCount;
-            using (var count = connection.CreateCommand())
+            finally
             {
-                count.CommandText = "SELECT COUNT(*) FROM RomCache;";
-                actualCount = Convert.ToInt64(count.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+                long databaseFileBytes = 0;
+                try { if (File.Exists(path)) databaseFileBytes = new FileInfo(path).Length; } catch { }
+                Debug.WriteLine(
+                    $"[GPC-PERF][SqliteValidationDetail] totalMs={validationTimer.ElapsedMilliseconds}; databaseFileBytes={databaseFileBytes}; connectionOpenMs={connectionOpenMs}; integrityCheckMs={integrityCheckMs}; schemaVersionMs={schemaVersionMs}; romCountMs={romCountMs}; metadataCountMs={metadataCountMs}; matchingFirstChanceExceptions={matchingFirstChanceExceptions}; finalStage={validationStage}");
             }
-            using (var metadataCount = connection.CreateCommand())
-            {
-                metadataCount.CommandText = "SELECT Value FROM DatabaseInfo WHERE Key='RomCount' LIMIT 1;";
-                if (!long.TryParse(Convert.ToString(metadataCount.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture), out long recordedCount) || recordedCount != actualCount)
-                    return false;
-            }
-            return true;
         }
-        catch
+        finally
         {
-            return false;
+            if (firstChanceHandler != null)
+                AppDomain.CurrentDomain.FirstChanceException -= firstChanceHandler;
         }
     }
 
@@ -950,19 +1038,56 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
     }
 
     /// <summary>
-    /// 直接從 RomCache 的 F_* 欄位建立 GameRom 物件。
+    /// SQLite 讀取結果：GameRom 與其實際資料列 RowId / SortOrder 一起返回，
+    /// 避免載入完成後再完整掃描一次資料庫，透過識別鍵猜測物件與 RowId 的對應。
+    /// </summary>
+    public sealed class LoadedRomCacheItem
+    {
+        public GameRom Rom { get; init; } = null!;
+        public long RowId { get; init; }
+        public int SortOrder { get; init; }
+        public string IdentityKey { get; init; } = string.Empty;
+    }
+
+    /// <summary>維持舊呼叫介面；需要追蹤資料列身分的啟動流程應使用 ReadItemsWithRowIdentities。</summary>
+    public static List<GameRom> ReadItems(string sqlitePath) =>
+        ReadItemsWithRowIdentities(sqlitePath).Select(item => item.Rom).ToList();
+
+    /// <summary>
+    /// 直接從 RomCache 的 F_* 欄位建立 GameRom，並在同一次 SELECT 中保留 RowId / SortOrder。
     /// 每個欄位依 GameRom 屬性型別轉換；複合型別以欄位值反序列化。
     /// </summary>
-    public static List<GameRom> ReadItems(string sqlitePath)
+    public static List<LoadedRomCacheItem> ReadItemsWithRowIdentities(string sqlitePath)
     {
+        var totalTimer = Stopwatch.StartNew();
+        long connectionOpenMs = 0;
+        long reflectionMapMs = 0;
+        long schemaScanMs = 0;
+        long selectBuildMs = 0;
+        long executeReaderMs = 0;
+        long readRowMs = 0;
+        long createRomMs = 0;
+        long mapFieldsMs = 0;
+        long identityKeyMs = 0;
+        long addResultMs = 0;
+        long rowLoopMs = 0;
+        long rowCountCheckMs = 0;
+        int mappedColumnCount = 0;
+        int rowCount = 0;
+
+        var phaseTimer = Stopwatch.StartNew();
         using var connection = new SqliteConnection(ConnectionString(sqlitePath, readOnly: true));
         connection.Open();
+        connectionOpenMs = phaseTimer.ElapsedMilliseconds;
 
+        phaseTimer.Restart();
         var properties = typeof(GameRom)
             .GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)
             .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic && p.GetIndexParameters().Length == 0)
             .ToDictionary(p => p.Name, p => p, StringComparer.OrdinalIgnoreCase);
+        reflectionMapMs = phaseTimer.ElapsedMilliseconds;
 
+        phaseTimer.Restart();
         var mappedColumns = new List<(string ColumnName, System.Reflection.PropertyInfo Property)>();
         using (var schema = connection.CreateCommand())
         {
@@ -979,51 +1104,259 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
                     mappedColumns.Add((columnName, property));
             }
         }
+        schemaScanMs = phaseTimer.ElapsedMilliseconds;
+        mappedColumnCount = mappedColumns.Count;
 
         // 若資料庫有 ROM 資料卻沒有 F_* 欄位，代表資料庫結構不符合正式格式；
         // 不可靜默產生一批空白 GameRom。
         if (mappedColumns.Count == 0)
         {
+            phaseTimer.Restart();
             using var countCommand = connection.CreateCommand();
             countCommand.CommandText = "SELECT COUNT(*) FROM RomCache;";
-            long rowCount = Convert.ToInt64(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-            if (rowCount > 0)
+            long rowCountFromDatabase = Convert.ToInt64(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+            rowCountCheckMs = phaseTimer.ElapsedMilliseconds;
+            if (rowCountFromDatabase > 0)
                 throw new InvalidDataException("rom_data.sqlite3 缺少必要的 F_* 多欄位結構，已停止載入。");
-            return new List<GameRom>();
+
+            Debug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns=0; rowCountCheckMs={rowCountCheckMs}; rowCount=0");
+            return new List<LoadedRomCacheItem>();
         }
 
-        // 明確只 SELECT F_* 欄位，
+        phaseTimer.Restart();
         string selectedColumns = string.Join(", ", mappedColumns.Select(c => QuoteIdentifier(c.ColumnName)));
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {selectedColumns} FROM RomCache ORDER BY SortOrder, RowId;";
-        using var reader = command.ExecuteReader();
+        command.CommandText = $"SELECT RowId, SortOrder, {selectedColumns} FROM RomCache ORDER BY SortOrder, RowId;";
+        selectBuildMs = phaseTimer.ElapsedMilliseconds;
 
-        var result = new List<GameRom>();
-        while (reader.Read())
+        phaseTimer.Restart();
+        using var reader = command.ExecuteReader();
+        executeReaderMs = phaseTimer.ElapsedMilliseconds;
+
+        var result = new List<LoadedRomCacheItem>();
+        // 各子階段以累積 ticks 計時，避免對數百萬個欄位逐欄啟停 Stopwatch。
+        long readRowTicks = 0;
+        long createRomTicks = 0;
+        long mapFieldsTicks = 0;
+        long readFieldValueTicks = 0;
+        long isDbNullTicks = 0;
+        long getValueTicks = 0;
+        long convertToStringTicks = 0;
+        long convertColumnValueTicks = 0;
+        long setPropertyValueTicks = 0;
+        long identityKeyTicks = 0;
+        long addResultTicks = 0;
+        // 第三層診斷：同時統計輸入長度分布與單次最慢轉換；不輸出 ROM 欄位內容。
+        // perColumnStats: 0=count, 1=null, 2=IsDBNull ticks, 3=GetValue ticks,
+        // 4=ToString ticks, 5=ConvertColumnValue ticks, 6=SetValue ticks,
+        // 7=total input chars, 8=max input chars, 9=max conversion ticks,
+        // 10=input chars at max conversion, 11..14=length buckets (<64, 64-255, 256-1023, >=1024).
+        // perTypeStats: 0=count, 1=conversion ticks, 2=total chars, 3=max conversion ticks,
+        // 4=max input chars, 5..8=length buckets (<64, 64-255, 256-1023, >=1024).
+        var perColumnStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
+        var perTypeStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
+        // JSON 反序列化獨立計時；不記錄欄位內容，僅記型別、長度桶與耗時。
+        var jsonDeserializeStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
+        int gc0Before = GC.CollectionCount(0);
+        int gc1Before = GC.CollectionCount(1);
+        int gc2Before = GC.CollectionCount(2);
+        long gcPauseBeforeMs = 0;
+        try { gcPauseBeforeMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds; } catch { }
+        phaseTimer.Restart();
+        while (true)
         {
+            long rowStart = Stopwatch.GetTimestamp();
+            bool hasRow = reader.Read();
+            readRowTicks += Stopwatch.GetTimestamp() - rowStart;
+            if (!hasRow)
+                break;
+
+            rowCount++;
+            long phaseStart = Stopwatch.GetTimestamp();
+            long rowId = reader.GetInt64(0);
+            int sortOrder = reader.GetInt32(1);
             var rom = new GameRom();
+            createRomTicks += Stopwatch.GetTimestamp() - phaseStart;
+
+            phaseStart = Stopwatch.GetTimestamp();
             for (int i = 0; i < mappedColumns.Count; i++)
             {
+                int ordinal = i + 2;
+                string columnName = mappedColumns[i].ColumnName;
                 var property = mappedColumns[i].Property;
-                if (reader.IsDBNull(i))
+                if (!perColumnStats.TryGetValue(columnName, out long[]? columnStats))
+                {
+                    columnStats = new long[15];
+                    perColumnStats[columnName] = columnStats;
+                }
+                columnStats[0]++;
+
+                long fieldReadStart = Stopwatch.GetTimestamp();
+                long operationStart = Stopwatch.GetTimestamp();
+                bool isDbNull = reader.IsDBNull(ordinal);
+                long isDbNullElapsed = Stopwatch.GetTimestamp() - operationStart;
+                isDbNullTicks += isDbNullElapsed;
+                columnStats[2] += isDbNullElapsed;
+
+                string? value = null;
+                if (!isDbNull)
+                {
+                    operationStart = Stopwatch.GetTimestamp();
+                    object rawValue = reader.GetValue(ordinal);
+                    long getValueElapsed = Stopwatch.GetTimestamp() - operationStart;
+                    getValueTicks += getValueElapsed;
+                    columnStats[3] += getValueElapsed;
+
+                    operationStart = Stopwatch.GetTimestamp();
+                    value = Convert.ToString(rawValue, CultureInfo.InvariantCulture) ?? string.Empty;
+                    long toStringElapsed = Stopwatch.GetTimestamp() - operationStart;
+                    convertToStringTicks += toStringElapsed;
+                    columnStats[4] += toStringElapsed;
+                }
+                else
+                {
+                    columnStats[1]++;
+                }
+                readFieldValueTicks += Stopwatch.GetTimestamp() - fieldReadStart;
+
+                if (isDbNull)
                 {
                     Type propertyType = property.PropertyType;
                     if (!propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) != null)
+                    {
+                        operationStart = Stopwatch.GetTimestamp();
                         property.SetValue(rom, null);
+                        long setNullElapsed = Stopwatch.GetTimestamp() - operationStart;
+                        setPropertyValueTicks += setNullElapsed;
+                        columnStats[6] += setNullElapsed;
+                    }
                     continue;
                 }
 
-                string value = Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture) ?? string.Empty;
-                object? converted = ConvertColumnValue(value, property.PropertyType);
+                operationStart = Stopwatch.GetTimestamp();
+                object? converted = ConvertColumnValue(value!, property.PropertyType, jsonDeserializeStats);
+                long convertElapsed = Stopwatch.GetTimestamp() - operationStart;
+                convertColumnValueTicks += convertElapsed;
+                columnStats[5] += convertElapsed;
+                int inputChars = value!.Length;
+                columnStats[7] += inputChars;
+                if (inputChars > columnStats[8]) columnStats[8] = inputChars;
+                if (convertElapsed > columnStats[9])
+                {
+                    columnStats[9] = convertElapsed;
+                    columnStats[10] = inputChars;
+                }
+                columnStats[inputChars < 64 ? 11 : inputChars < 256 ? 12 : inputChars < 1024 ? 13 : 14]++;
+
+                string typeName = (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).FullName ?? property.PropertyType.Name;
+                if (!perTypeStats.TryGetValue(typeName, out long[]? typeStats))
+                {
+                    // 0..8 保留原統計；9..12 分別累積四種輸入長度桶的轉換 ticks。
+                    typeStats = new long[13];
+                    perTypeStats[typeName] = typeStats;
+                }
+                typeStats[0]++;
+                typeStats[1] += convertElapsed;
+                typeStats[2] += inputChars;
+                if (convertElapsed > typeStats[3])
+                {
+                    typeStats[3] = convertElapsed;
+                    typeStats[4] = inputChars;
+                }
+                int lengthBucket = inputChars < 64 ? 0 : inputChars < 256 ? 1 : inputChars < 1024 ? 2 : 3;
+                typeStats[5 + lengthBucket]++;
+                typeStats[9 + lengthBucket] += convertElapsed;
+
+                operationStart = Stopwatch.GetTimestamp();
                 property.SetValue(rom, converted);
+                long setValueElapsed = Stopwatch.GetTimestamp() - operationStart;
+                setPropertyValueTicks += setValueElapsed;
+                columnStats[6] += setValueElapsed;
             }
-            result.Add(rom);
+            mapFieldsTicks += Stopwatch.GetTimestamp() - phaseStart;
+
+            phaseStart = Stopwatch.GetTimestamp();
+            string identityKey = BuildLoadedRomIdentityKey(rom);
+            identityKeyTicks += Stopwatch.GetTimestamp() - phaseStart;
+
+            phaseStart = Stopwatch.GetTimestamp();
+            result.Add(new LoadedRomCacheItem
+            {
+                Rom = rom,
+                RowId = rowId,
+                SortOrder = sortOrder,
+                IdentityKey = identityKey
+            });
+            addResultTicks += Stopwatch.GetTimestamp() - phaseStart;
+        }
+
+        rowLoopMs = phaseTimer.ElapsedMilliseconds;
+        double ticksToMs = 1000.0 / Stopwatch.Frequency;
+        readRowMs = (long)Math.Round(readRowTicks * ticksToMs);
+        createRomMs = (long)Math.Round(createRomTicks * ticksToMs);
+        mapFieldsMs = (long)Math.Round(mapFieldsTicks * ticksToMs);
+        long readFieldValueMs = (long)Math.Round(readFieldValueTicks * ticksToMs);
+        long isDbNullMs = (long)Math.Round(isDbNullTicks * ticksToMs);
+        long getValueMs = (long)Math.Round(getValueTicks * ticksToMs);
+        long convertToStringMs = (long)Math.Round(convertToStringTicks * ticksToMs);
+        long convertColumnValueMs = (long)Math.Round(convertColumnValueTicks * ticksToMs);
+        long setPropertyValueMs = (long)Math.Round(setPropertyValueTicks * ticksToMs);
+        identityKeyMs = (long)Math.Round(identityKeyTicks * ticksToMs);
+        addResultMs = (long)Math.Round(addResultTicks * ticksToMs);
+
+        Debug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumnCount}; selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; createRomMs={createRomMs}; mapFieldsMs={mapFieldsMs}; readFieldValueMs={readFieldValueMs}; isDbNullMs={isDbNullMs}; getValueMs={getValueMs}; convertToStringMs={convertToStringMs}; convertColumnValueMs={convertColumnValueMs}; setPropertyValueMs={setPropertyValueMs}; identityKeyMs={identityKeyMs}; addResultMs={addResultMs}; rowLoopMs={rowLoopMs}; rowCount={rowCount}; mappedColumnsPerRow={mappedColumnCount}; rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
+        long gcPauseAfterMs = gcPauseBeforeMs;
+        try { gcPauseAfterMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds; } catch { }
+        Debug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}");
+
+        // 只輸出最耗時的前 12 個欄位，避免日誌過大；時間單位為 ms。
+        foreach (var entry in perColumnStats
+            .OrderByDescending(x => x.Value[5])
+            .Take(12))
+        {
+            long[] v = entry.Value;
+            Debug.WriteLine($"[GPC-PERF][SqliteColumnDetail] column={entry.Key}; propertyCount={v[0]}; nullCount={v[1]}; isDbNullMs={v[2] * ticksToMs:F2}; getValueMs={v[3] * ticksToMs:F2}; convertToStringMs={v[4] * ticksToMs:F2}; convertColumnValueMs={v[5] * ticksToMs:F2}; setPropertyValueMs={v[6] * ticksToMs:F2}; totalInputChars={v[7]}; maxInputChars={v[8]}; maxSingleConvertUs={v[9] * 1000000.0 / Stopwatch.Frequency:F2}; maxConvertInputChars={v[10]}; inputLt64={v[11]}; input64To255={v[12]}; input256To1023={v[13]}; inputGe1024={v[14]}");
+        }
+
+        // 依目標型別彙總轉換成本，協助判斷 JSON、日期、列舉或基本型別哪一類最耗時。
+        foreach (var entry in perTypeStats.OrderByDescending(x => x.Value[1]))
+        {
+            long[] v = entry.Value;
+            Debug.WriteLine($"[GPC-PERF][SqliteConversionTypeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? (v[1] * 1000000.0 / Stopwatch.Frequency / v[0]) : 0):F2}; totalInputChars={v[2]}; maxSingleConvertUs={v[3] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[4]}; inputLt64={v[5]}; input64To255={v[6]}; input256To1023={v[7]}; inputGe1024={v[8]}; lt64Ms={v[9] * ticksToMs:F2}; chars64To255Ms={v[10] * ticksToMs:F2}; chars256To1023Ms={v[11] * ticksToMs:F2}; ge1024Ms={v[12] * ticksToMs:F2}");
+        }
+
+        foreach (var entry in jsonDeserializeStats.OrderByDescending(x => x.Value[1]))
+        {
+            long[] v = entry.Value;
+            Debug.WriteLine($"[GPC-PERF][SqliteJsonDeserializeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? v[1] * 1000000.0 / Stopwatch.Frequency / v[0] : 0):F2}; maxSingleUs={v[2] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[3]}; lt64Count={v[4]}; chars64To255Count={v[5]}; chars256To1023Count={v[6]}; ge1024Count={v[7]}");
         }
 
         return result;
     }
 
-    private static object? ConvertColumnValue(string value, Type propertyType)
+    private static string BuildLoadedRomIdentityKey(GameRom rom)
+    {
+        string platform = rom.Platform ?? string.Empty;
+        string mameName = rom.MameName ?? string.Empty;
+        bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
+            platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
+        bool isSoftlistPlatform = rom.IsSoftlist ||
+            platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+            platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
+
+        string baseKey;
+        if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+            baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
+        else if (!string.IsNullOrWhiteSpace(rom.RomFileName))
+            baseKey = string.Concat("FILE\u001F", platform, "\u001F", rom.RomFileName, "\u001F", rom.RomPath ?? string.Empty);
+        else
+            baseKey = string.Concat("FALLBACK\u001F", platform, "\u001F", rom.RomPath ?? string.Empty, "\u001F", rom.RomName ?? string.Empty);
+
+        string role = rom.IsGroupParent ? "GROUP_PARENT" : rom.IsGroupChild ? "GROUP_CHILD" : "NORMAL";
+        return string.Concat(baseKey, "\u001FROLE\u001F", role);
+    }
+
+    private static object? ConvertColumnValue(string value, Type propertyType, Dictionary<string, long[]> jsonDeserializeStats)
     {
         Type targetType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
@@ -1053,12 +1386,35 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         {
             // object 型別（例如 CoverImagePath）在 SQLite 中以 TEXT 保存；
             // 依原有模型用途將欄位內容保留為字串型 JsonElement。
-            return JsonSerializer.Deserialize<object>(JsonSerializer.Serialize(value));
+            return DeserializeJsonWithDiagnostics(JsonSerializer.Serialize(value), typeof(object), value.Length, jsonDeserializeStats);
         }
 
         // 數值欄位在多欄位表內保存為 invariant JSON 數字；
         // Emulator、集合及其他複合型別保存為 JSON 物件/陣列文字。
-        return JsonSerializer.Deserialize(value, targetType);
+        return DeserializeJsonWithDiagnostics(value, targetType, value.Length, jsonDeserializeStats);
+    }
+
+    private static object? DeserializeJsonWithDiagnostics(string json, Type targetType, int inputChars, Dictionary<string, long[]> stats)
+    {
+        long start = Stopwatch.GetTimestamp();
+        object? result = JsonSerializer.Deserialize(json, targetType);
+        long elapsed = Stopwatch.GetTimestamp() - start;
+        string typeName = targetType.FullName ?? targetType.Name;
+        if (!stats.TryGetValue(typeName, out long[]? values))
+        {
+            // count, total ticks, max ticks, max input chars, and four length buckets
+            values = new long[8];
+            stats[typeName] = values;
+        }
+        values[0]++;
+        values[1] += elapsed;
+        if (elapsed > values[2])
+        {
+            values[2] = elapsed;
+            values[3] = inputChars;
+        }
+        values[inputChars < 64 ? 4 : inputChars < 256 ? 5 : inputChars < 1024 ? 6 : 7]++;
+        return result;
     }
 
 }
