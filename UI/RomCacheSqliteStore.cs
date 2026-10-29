@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 using QuickPlayCSharp.Models;
 
@@ -14,7 +13,7 @@ namespace QuickPlayCSharp.Data;
 
 /// <summary>
 /// ROM 快取 SQLite 唯一儲存層。
-/// 正式資料庫以 GameRom 與 F_* 多欄位為唯一資料來源，不再維護 RomJson 相容 payload。
+/// 正式資料庫以 GameRom 與 F_* 多欄位為唯一資料來源。
 /// 寫入採單一交易，讀取直接由多欄位重建 GameRom。
 /// </summary>
 internal static class RomCacheSqliteStore
@@ -106,7 +105,7 @@ internal static class RomCacheSqliteStore
                 {
                     var mapped = GetMappedFieldColumns(source);
                     if (mapped.Count == 0 && GetRowCount(sourcePath) > 0)
-                        throw new InvalidDataException("來源資料庫沒有可供轉換的 F_* 欄位；不再支援從 RomJson 舊結構升級。");
+                        throw new InvalidDataException("來源資料庫缺少可供轉換的 F_* 欄位；不支援非多欄位結構的資料庫轉換。");
 
                     string columns = string.Join(", ", new[] { "RowId", "SortOrder" }.Concat(mapped.Select(x => QuoteIdentifier(x.ColumnName))));
                     read.CommandText = $"SELECT {columns} FROM RomCache ORDER BY SortOrder, RowId;";
@@ -265,67 +264,6 @@ internal static class RomCacheSqliteStore
         return !destinationReader.Read();
     }
 
-    public static int ImportJsonFile(string jsonPath, string sqlitePath)
-    {
-        string json = File.ReadAllText(jsonPath, Encoding.UTF8);
-        return ReplaceFromJsonArray(sqlitePath, json);
-    }
-
-    public static int ReplaceFromJsonArray(string sqlitePath, string jsonArray)
-    {
-        using var document = JsonDocument.Parse(jsonArray);
-        if (document.RootElement.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("ROM 快取來源必須是 JSON Array。");
-
-        EnsureParentDirectory(sqlitePath);
-        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
-        connection.Open();
-        using (var pragmas = connection.CreateCommand())
-        {
-            pragmas.CommandText = "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;";
-            pragmas.ExecuteNonQuery();
-        }
-        EnsureCoreTables(connection);
-        using var transaction = connection.BeginTransaction();
-        using (var clear = connection.CreateCommand())
-        {
-            clear.Transaction = transaction;
-            clear.CommandText = "DELETE FROM RomCache; DELETE FROM DatabaseInfo;";
-            clear.ExecuteNonQuery();
-        }
-
-        using (var insert = connection.CreateCommand())
-        {
-            insert.Transaction = transaction;
-            insert.CommandText = "INSERT INTO RomCache (SortOrder) VALUES ($order);";
-            var orderParam = insert.Parameters.Add("$order", SqliteType.Integer);
-            int index = 0;
-            foreach (JsonElement item in document.RootElement.EnumerateArray())
-            {
-                if (item.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException($"ROM 快取第 {index + 1} 筆不是 JSON Object。");
-                string json = item.GetRawText();
-                orderParam.Value = index++;
-                insert.ExecuteNonQuery();
-                using var rowIdCommand = connection.CreateCommand();
-                rowIdCommand.Transaction = transaction;
-                rowIdCommand.CommandText = "SELECT last_insert_rowid();";
-                long rowId = Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-                SyncRomColumns(connection, transaction, rowId, json);
-            }
-
-            using var info = connection.CreateCommand();
-            info.Transaction = transaction;
-            info.CommandText = "INSERT INTO DatabaseInfo (Key, Value) VALUES ('SchemaVersion', $version), ('RomCount', $count), ('UpdatedUtc', $updated);";
-            info.Parameters.AddWithValue("$version", SchemaVersion.ToString(CultureInfo.InvariantCulture));
-            info.Parameters.AddWithValue("$count", index.ToString(CultureInfo.InvariantCulture));
-            info.Parameters.AddWithValue("$updated", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-            info.ExecuteNonQuery();
-            transaction.Commit();
-            return index;
-        }
-    }
-
     /// <summary>直接依 SQLite RowId 刪除單筆 ROM，不掃描或序列化其他資料列。</summary>
     public static bool DeleteItem(string sqlitePath, long rowId)
     {
@@ -440,19 +378,6 @@ internal static class RomCacheSqliteStore
         if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
     }
 
-    private static bool HasColumn(SqliteConnection connection, string tableName, string columnName)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA table_info({QuoteIdentifier(tableName)});";
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
-
     private static void EnsureCoreTables(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
@@ -464,14 +389,6 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
 
     // Schema v2 stores every top-level GameRom property in its own F_* SQLite column.
     // ROM 欄位一律保存於 F_* 多欄位；不再處理舊版單一 JSON 欄位。
-    private static void SyncRomColumns(SqliteConnection connection, SqliteTransaction transaction, long rowId, string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("ROM 快取資料必須是 JSON Object。");
-        SyncRomColumnsFromFields(connection, transaction, rowId, JsonElementToFields(document.RootElement));
-    }
-
     /// <summary>
     /// 原生多欄位寫入：直接從已轉換的屬性字典更新 F_* 欄位。
     /// </summary>
@@ -543,17 +460,9 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         return result;
     }
 
-    private static Dictionary<string, string?> JsonElementToFields(JsonElement item)
-    {
-        if (item.ValueKind != JsonValueKind.Object) throw new InvalidDataException("ROM 快取資料必須是 JSON Object。");
-        var fields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (JsonProperty property in item.EnumerateObject()) fields[property.Name] = JsonValueToColumnText(property.Value);
-        return fields;
-    }
-
     private static string GetSafeColumnName(string propertyName)
     {
-        // Prefix all JSON properties to avoid collisions with SQLite's internal columns and keywords.
+        // Prefix all mapped GameRom properties to avoid collisions with SQLite's internal columns and keywords.
         return "F_" + propertyName;
     }
 
@@ -613,7 +522,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         public Dictionary<string, string?> Fields { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>以 GameRom 集合同步。欄位比對與 F_* 寫入直接使用物件屬性，不維護 RomJson 相容 payload。</summary>
+    /// <summary>以 GameRom 集合同步，僅使用 F_* 欄位進行差異比對與寫入。</summary>
     public static int SyncFromItems(string sqlitePath, IReadOnlyList<GameRom> items)
     {
         if (items == null) throw new ArgumentNullException(nameof(items));
@@ -974,8 +883,8 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
     }
 
     /// <summary>
-    /// 直接從 RomCache 的 F_* 欄位建立 GameRom 物件；不讀取 RomJson。
-    /// 每個欄位依 GameRom 屬性型別轉換，複合型別則解析欄位內保存的 JSON。
+    /// 直接從 RomCache 的 F_* 欄位建立 GameRom 物件。
+    /// 每個欄位依 GameRom 屬性型別轉換；複合型別以欄位值反序列化。
     /// </summary>
     public static List<GameRom> ReadItems(string sqlitePath)
     {
@@ -1004,7 +913,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             }
         }
 
-        // 若資料庫有 ROM 資料卻沒有 F_* 欄位，代表它仍是舊版單一 RomJson 結構；
+        // 若資料庫有 ROM 資料卻沒有 F_* 欄位，代表資料庫結構不符合正式格式；
         // 不可靜默產生一批空白 GameRom。
         if (mappedColumns.Count == 0)
         {
@@ -1012,11 +921,11 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             countCommand.CommandText = "SELECT COUNT(*) FROM RomCache;";
             long rowCount = Convert.ToInt64(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
             if (rowCount > 0)
-                throw new InvalidDataException("rom_data.sqlite3 尚未具備多欄位 ROM 結構，請先重新執行資料庫轉換。");
+                throw new InvalidDataException("rom_data.sqlite3 缺少必要的 F_* 多欄位結構，已停止載入。");
             return new List<GameRom>();
         }
 
-        // 明確只 SELECT F_* 欄位，不把 RomJson 讀入 SQLite reader。
+        // 明確只 SELECT F_* 欄位，
         string selectedColumns = string.Join(", ", mappedColumns.Select(c => QuoteIdentifier(c.ColumnName)));
         using var command = connection.CreateCommand();
         command.CommandText = $"SELECT {selectedColumns} FROM RomCache ORDER BY SortOrder, RowId;";

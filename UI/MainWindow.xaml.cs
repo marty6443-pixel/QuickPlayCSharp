@@ -5368,7 +5368,7 @@ namespace QuickPlayCSharp.UI
             bool sqliteValid = await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath));
             phaseTimer.Restart();
 
-            // 正式資料庫已完成多欄位升級；啟動時不再執行舊版 RomJson 結構升級。
+            // 正式資料庫已完成多欄位升級；啟動時不再執行舊格式升級。
 
             if (!sqliteValid)
             {
@@ -5378,7 +5378,7 @@ namespace QuickPlayCSharp.UI
 
                 if (File.Exists(legacySqlitePath))
                 {
-                    // 若仍有舊 SQLite，僅接受已具備 F_* 多欄位的資料庫；不再從 RomJson 舊結構轉換。
+                    // 若仍有舊 SQLite，僅接受已具備 F_* 多欄位的資料庫；不轉換其他舊格式。
                     // 來源在驗證與切換前絕不刪除。
                     if (!RomCacheSqliteStore.IsValidDatabase(legacySqlitePath))
                         throw new IOException("舊版 dats\\rom_cache.sqlite3 存在但驗證失敗；已保留原檔並停止自動轉換。");
