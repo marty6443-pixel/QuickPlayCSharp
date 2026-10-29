@@ -283,6 +283,69 @@ internal static class RomCacheSqliteStore
     }
 
     /// <summary>
+    /// 僅更新既有 ROM 的 ImageExists 欄位；不序列化其他 GameRom 欄位，也不觸發完整同步。
+    /// 所有更新在同一個 SQLite Transaction 中提交。
+    /// </summary>
+    public static int UpdateImageExistsBatch(string sqlitePath, IReadOnlyList<ImageExistsUpdate> updates)
+    {
+        if (updates == null) throw new ArgumentNullException(nameof(updates));
+        if (updates.Count == 0) return 0;
+        foreach (var item in updates)
+        {
+            if (item.RowId <= 0) throw new ArgumentOutOfRangeException(nameof(updates), "ImageExists 更新必須提供有效 RowId。");
+            if (item.ImageExists == null) throw new ArgumentNullException(nameof(updates), "ImageExists 更新內容不可為 null。");
+        }
+
+        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        bool imageExistsColumnFound = false;
+        using (var schema = connection.CreateCommand())
+        {
+            schema.Transaction = transaction;
+            schema.CommandText = "PRAGMA table_info(RomCache);";
+            using var reader = schema.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), "F_ImageExists", StringComparison.OrdinalIgnoreCase))
+                {
+                    imageExistsColumnFound = true;
+                    break;
+                }
+            }
+        }
+        if (!imageExistsColumnFound)
+            throw new InvalidDataException("SQLite ROM 快取缺少 F_ImageExists 欄位；已停止圖片 Delta 局部寫入，避免改動資料庫結構。");
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE RomCache SET \"F_ImageExists\" = $imageExists WHERE RowId = $rowId;";
+        var imageExistsParameter = command.Parameters.Add("$imageExists", SqliteType.Text);
+        var rowIdParameter = command.Parameters.Add("$rowId", SqliteType.Integer);
+        int changed = 0;
+        foreach (var item in updates)
+        {
+            imageExistsParameter.Value = JsonSerializer.Serialize(item.ImageExists, RomPropertySerializationOptions);
+            rowIdParameter.Value = item.RowId;
+            int affected = command.ExecuteNonQuery();
+            if (affected != 1)
+                throw new InvalidDataException($"圖片 Delta 局部寫入筆數不符：RowId={item.RowId}, affected={affected}。");
+            changed += affected;
+        }
+
+        if (changed > 0) UpdateMetadataAfterRowMutation(connection, transaction);
+        transaction.Commit();
+        return changed;
+    }
+
+    public sealed class ImageExistsUpdate
+    {
+        public long RowId { get; init; }
+        public Dictionary<string, bool> ImageExists { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// 在單一 SQLite Transaction 中執行明確的新增、更新、刪除清單。
     /// Update/Delete 必須提供既有 RowId；Insert 的 RowId 會由 SQLite 配發。
     /// </summary>
@@ -648,6 +711,8 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         bool hasRowChanges = deleteCandidates > 0 || insertCandidates > 0 || updateCandidates > 0;
         if (!hasRowChanges && existing.Count == desired.Count)
         {
+            syncTimer.Stop();
+            Debug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=true; input={desired.Count}; existing={existing.Count}; insert=0; update=0; delete=0; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
             return 0;
         }
 
@@ -734,6 +799,8 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         var commitTimer = Stopwatch.StartNew();
         transaction.Commit();
         commitTimer.Stop();
+        syncTimer.Stop();
+        Debug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=false; input={desired.Count}; existing={existing.Count}; insert={insertCount}; update={updateCount}; delete={deleteCount}; changed={changedCount}; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; sqlWriteMs={sqlWriteTimer.ElapsedMilliseconds}; commitMs={commitTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
         return changedCount;
     }
 
