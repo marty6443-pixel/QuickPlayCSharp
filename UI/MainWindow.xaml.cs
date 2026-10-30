@@ -222,7 +222,7 @@ namespace QuickPlayCSharp.UI
         }
 
         private List<string> _gameTypes = new List<string>();
-        // ⭕ 存放從 language.txt 讀取出來的所有語言種類
+        // ⭕ 存放從 language.json 讀取出來的所有語言種類
         private List<string> _languages = new List<string>();
         // 🌟 改成靜態全域快取，這樣整個 App 都能共用這份記憶體資料
         private static Dictionary<string, List<GameRom>> _memoryCache = new Dictionary<string, List<GameRom>>(StringComparer.OrdinalIgnoreCase);
@@ -5219,7 +5219,6 @@ namespace QuickPlayCSharp.UI
             try
             {
                 string typeJsonPath = System.IO.Path.Combine(datsFolder, "type.json");
-                string typeLegacyPath = System.IO.Path.Combine(datsFolder, "type.txt");
                 List<GameTypeEntry> typeEntries;
 
                 if (System.IO.File.Exists(typeJsonPath))
@@ -5227,42 +5226,31 @@ namespace QuickPlayCSharp.UI
                     typeEntries = System.Text.Json.JsonSerializer.Deserialize<List<GameTypeEntry>>(
                         System.IO.File.ReadAllText(typeJsonPath)) ?? new List<GameTypeEntry>();
                 }
-                else if (System.IO.File.Exists(typeLegacyPath))
+                else
                 {
-                    // 首次轉換舊 TXT：只切割第一個「 / 」，保留後續內容。
-                    typeEntries = System.IO.File.ReadAllLines(typeLegacyPath)
-                        .Select(line => (line ?? string.Empty).Trim())
-                        .Where(line => line.Length > 0)
-                        .Select(line =>
-                        {
-                            int separatorIndex = line.IndexOf(" / ", StringComparison.Ordinal);
-                            return separatorIndex < 0
-                                ? new GameTypeEntry { FirstLevel = line, SecondLevel = string.Empty }
-                                : new GameTypeEntry
-                                {
-                                    FirstLevel = line.Substring(0, separatorIndex).Trim(),
-                                    SecondLevel = line.Substring(separatorIndex + 3).Trim()
-                                };
-                        })
-                        .Where(entry => !string.IsNullOrWhiteSpace(entry.FirstLevel))
-                        .ToList();
+                    // type.json 不存在時，建立僅包含第一階的預設遊戲類型。
+                    typeEntries = new List<GameTypeEntry>
+                    {
+                        new GameTypeEntry { FirstLevel = "Action" },
+                        new GameTypeEntry { FirstLevel = "Adventure" },
+                        new GameTypeEntry { FirstLevel = "Driving" },
+                        new GameTypeEntry { FirstLevel = "Fighter" },
+                        new GameTypeEntry { FirstLevel = "Platform" },
+                        new GameTypeEntry { FirstLevel = "Puzzle" },
+                        new GameTypeEntry { FirstLevel = "Quiz" },
+                        new GameTypeEntry { FirstLevel = "Role-Playing" },
+                        new GameTypeEntry { FirstLevel = "Shooter" },
+                        new GameTypeEntry { FirstLevel = "Simulation" },
+                        new GameTypeEntry { FirstLevel = "Sports" },
+                        new GameTypeEntry { FirstLevel = "Strategy" },
+                        new GameTypeEntry { FirstLevel = "Tabletop" }
+                    };
 
                     System.IO.File.WriteAllText(
                         typeJsonPath,
                         System.Text.Json.JsonSerializer.Serialize(
                             typeEntries,
                             new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                }
-                else
-                {
-                    typeEntries = new List<GameTypeEntry>
-                    {
-                        new GameTypeEntry { FirstLevel = "Action" },
-                        new GameTypeEntry { FirstLevel = "Adventure" },
-                        new GameTypeEntry { FirstLevel = "Platform" },
-                        new GameTypeEntry { FirstLevel = "RPG" },
-                        new GameTypeEntry { FirstLevel = "Shooter" }
-                    };
                 }
 
                 // 舊有 UI 仍使用字串；第二階空白時只顯示第一階。
@@ -5280,28 +5268,21 @@ namespace QuickPlayCSharp.UI
                 _gameTypes.Insert(0, "");
 
                 string languageJsonPath = System.IO.Path.Combine(datsFolder, "language.json");
-                string languageLegacyPath = System.IO.Path.Combine(datsFolder, "language.txt");
                 if (System.IO.File.Exists(languageJsonPath))
                 {
                     _languages = System.Text.Json.JsonSerializer.Deserialize<List<string>>(
                         System.IO.File.ReadAllText(languageJsonPath)) ?? new List<string>();
                 }
-                else if (System.IO.File.Exists(languageLegacyPath))
+                else
                 {
-                    _languages = System.IO.File.ReadAllLines(languageLegacyPath)
-                        .Select(line => line.Trim())
-                        .Where(line => !string.IsNullOrEmpty(line))
-                        .ToList();
+                    // language.json 不存在時，建立三種預設語言。
+                    _languages = new List<string> { "English", "Chinese", "Japanese" };
 
                     System.IO.File.WriteAllText(
                         languageJsonPath,
                         System.Text.Json.JsonSerializer.Serialize(
                             _languages,
                             new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                }
-                else
-                {
-                    _languages = new List<string> { "Chinese", "English", "Japanese", "Korean" };
                 }
 
                 _languages = _languages
@@ -42007,7 +41988,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                        requested.Contains("portugues brasileiro") ||
                                        requested == "pt-br" || requested.StartsWith("pt-br-");
 
-            // language.txt 可能使用英文或該語言的本地名稱；列出常見歐洲語言名稱，
+            // 遊戲語言資料可能使用英文或該語言的本地名稱；列出常見歐洲語言名稱，
             // 讓 French / Français、German / Deutsch 等都套用 Europe > World > North America > Japan。
             string[] europeanLanguageMarkers =
             {
