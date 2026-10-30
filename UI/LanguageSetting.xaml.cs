@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,7 +16,6 @@ namespace QuickPlayCSharp.UI
             AppDomain.CurrentDomain.BaseDirectory, "dats", "language.json");
         private readonly List<string> _languages = new List<string>();
         private bool _hasChanges;
-        private bool _isLoading;
 
         public LanguageSetting()
         {
@@ -27,7 +26,6 @@ namespace QuickPlayCSharp.UI
 
         private void LoadLanguageData()
         {
-            _isLoading = true;
             try
             {
                 if (File.Exists(_languageJsonPath))
@@ -57,7 +55,6 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
-                _isLoading = false;
             }
         }
 

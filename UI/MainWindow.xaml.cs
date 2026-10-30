@@ -57,11 +57,11 @@ namespace QuickPlayCSharp.UI
 
         private sealed class CompanyAutoCompleteState
         {
-            public System.Windows.Controls.Primitives.Popup Popup { get; set; }
-            public System.Windows.Controls.ListBox Suggestions { get; set; }
+            public System.Windows.Controls.Primitives.Popup Popup { get; set; } = null!;
+            public System.Windows.Controls.ListBox Suggestions { get; set; } = null!;
             public bool IsUpdating { get; set; }
             public bool IsMouseSelecting { get; set; }
-            public Action AcceptSelectedSuggestion { get; set; }
+            public Action AcceptSelectedSuggestion { get; set; } = null!;
         }
 
         private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
@@ -27252,8 +27252,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_allScannedRoms == null)
                 return;
 
-            foreach (var company in _allScannedRoms
+            foreach (string company in _allScannedRoms
                 .Select(rom => rom?.Company?.Trim())
+                .OfType<string>()
                 .Where(value => !string.IsNullOrWhiteSpace(value)))
             {
                 _companyDictionary.Add(company);
@@ -27262,9 +27263,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             GpcDebug.WriteLine($"[CompanyAutoComplete] Built company dictionary: {_companyDictionary.Count}");
         }
 
-        private void AddCompanyToDictionary(string company)
+        private void AddCompanyToDictionary(string? company)
         {
-            string value = company?.Trim();
+            string value = company?.Trim() ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(value))
                 _companyDictionary.Add(value);
         }
