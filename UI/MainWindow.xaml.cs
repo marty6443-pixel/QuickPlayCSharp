@@ -15,6 +15,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices; // 必須在檔案最上方引用
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics.Arm;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Xml;
@@ -48,6 +49,21 @@ namespace QuickPlayCSharp.UI
     {
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
+        // 啟動載入完成後建立的公司名稱索引，忽略大小寫並排除空值 / 重複值。
+        private readonly HashSet<string> _companyDictionary =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConditionalWeakTable<System.Windows.Controls.TextBox, CompanyAutoCompleteState>
+            _companyAutoCompleteStates = new ConditionalWeakTable<System.Windows.Controls.TextBox, CompanyAutoCompleteState>();
+
+        private sealed class CompanyAutoCompleteState
+        {
+            public System.Windows.Controls.Primitives.Popup Popup { get; set; }
+            public System.Windows.Controls.ListBox Suggestions { get; set; }
+            public bool IsUpdating { get; set; }
+            public bool IsMouseSelecting { get; set; }
+            public Action AcceptSelectedSuggestion { get; set; }
+        }
+
         private bool _isInitializing = true; // 🎯 預設為 true，代表程式正在開機初始化中
         // Loaded 事件中的視窗一次性初始化只執行一次；資料載入則獨立成可重複呼叫的流程。
         private bool _windowLoadedInitializationCompleted = false;
@@ -5435,7 +5451,8 @@ namespace QuickPlayCSharp.UI
                 progress.Report(80);
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight, y.SortWeight, StringComparison.CurrentCulture));
-                GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=SortAllRoms elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={romCount}");
+                BuildCompanyDictionary();
+                GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=SortAllRoms elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={romCount}, companyCount={_companyDictionary.Count}");
                 phaseTimer.Restart();
 
             }
@@ -8984,6 +9001,27 @@ namespace QuickPlayCSharp.UI
 
             // 只有真正的 DataGridCell 正在編輯時，方向鍵才交給文字編輯器。
             // _isEditingMode 代表「整體資料編輯模式」，不能拿來判斷目前 Cell 是否正在輸入。
+            // 公司自動完成的 Enter / Tab 必須先於 DataGrid 原生 CommitEdit 處理。
+            // PreviewKeyDown 是 Tunnel 路由，DataGrid 會比內層 TextBox 更早收到事件；
+            // 若只在 TextBox 上處理，DataGrid 可能先提交儲存格並關閉建議清單。
+            if (e.Key == System.Windows.Input.Key.Enter ||
+                e.Key == System.Windows.Input.Key.Tab)
+            {
+                DependencyObject? keySource = e.OriginalSource as DependencyObject;
+                System.Windows.Controls.TextBox? companyTextBox =
+                    keySource as System.Windows.Controls.TextBox ??
+                    FindVisualParent<System.Windows.Controls.TextBox>(keySource);
+
+                if (companyTextBox != null &&
+                    _companyAutoCompleteStates.TryGetValue(companyTextBox, out var companyState) &&
+                    companyState.Popup?.IsOpen == true)
+                {
+                    companyState.AcceptSelectedSuggestion?.Invoke();
+                    e.Handled = true;
+                    return;
+                }
+            }
+
             var editingCell = FindVisualParent<System.Windows.Controls.DataGridCell>(
                 e.OriginalSource as DependencyObject);
             bool isCellEditing = editingCell?.IsEditing == true;
@@ -12506,6 +12544,14 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = "↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！";
                 return;
+            }
+
+            // 公司欄位完成單筆編輯後，將新值加入索引，供後續輸入即時比對。
+            if (e.Column.Header?.ToString() == "公司")
+            {
+                var companyTextBox = e.EditingElement as System.Windows.Controls.TextBox
+                    ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
+                AddCompanyToDictionary(companyTextBox?.Text);
             }
 
             // 🎯【新增】精準攔截「遊戲名稱」欄位被清空時的邏輯
@@ -27200,14 +27246,299 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void BuildCompanyDictionary()
+        {
+            _companyDictionary.Clear();
+            if (_allScannedRoms == null)
+                return;
+
+            foreach (var company in _allScannedRoms
+                .Select(rom => rom?.Company?.Trim())
+                .Where(value => !string.IsNullOrWhiteSpace(value)))
+            {
+                _companyDictionary.Add(company);
+            }
+
+            GpcDebug.WriteLine($"[CompanyAutoComplete] Built company dictionary: {_companyDictionary.Count}");
+        }
+
+        private void AddCompanyToDictionary(string company)
+        {
+            string value = company?.Trim();
+            if (!string.IsNullOrWhiteSpace(value))
+                _companyDictionary.Add(value);
+        }
+
+        private void AttachCompanyAutoComplete(System.Windows.Controls.TextBox textBox)
+        {
+            if (textBox == null)
+            {
+                return;
+            }
+
+            if (_companyAutoCompleteStates.TryGetValue(textBox, out _))
+            {
+                return;
+            }
+
+
+            var listBox = new System.Windows.Controls.ListBox
+            {
+                MaxHeight = 180,
+                MinWidth = 180,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(2),
+                Background = System.Windows.Media.Brushes.White,
+                Foreground = System.Windows.Media.Brushes.Black
+            };
+
+            var popup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = textBox,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                StaysOpen = true,
+                AllowsTransparency = true,
+                PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade,
+                Child = listBox
+            };
+
+            var state = new CompanyAutoCompleteState
+            {
+                Popup = popup,
+                Suggestions = listBox
+            };
+            _companyAutoCompleteStates.Add(textBox, state);
+
+            void CloseSuggestions()
+            {
+                popup.IsOpen = false;
+                listBox.SelectedIndex = -1;
+                state.IsMouseSelecting = false;
+            }
+
+            void AcceptSuggestion()
+            {
+                string? candidate = listBox.SelectedItem as string;
+
+                if (string.IsNullOrWhiteSpace(candidate) && listBox.Items.Count > 0)
+                    candidate = listBox.Items[0] as string;
+
+                if (string.IsNullOrWhiteSpace(candidate))
+                {
+                    return;
+                }
+
+                state.IsUpdating = true;
+                try
+                {
+                    textBox.Text = candidate;
+                    textBox.CaretIndex = textBox.Text.Length;
+
+                    // DataGridTextColumn 的 Binding 可能在 Commit 前尚未更新；
+                    // 先明確寫回 GameRom.Company。
+                    var bindingExpression = textBox.GetBindingExpression(
+                        System.Windows.Controls.TextBox.TextProperty);
+                    bindingExpression?.UpdateSource();
+
+                }
+                finally
+                {
+                    state.IsUpdating = false;
+                }
+
+                CloseSuggestions();
+                textBox.Focus();
+                System.Windows.Input.Keyboard.Focus(textBox);
+            }
+
+            state.AcceptSelectedSuggestion = AcceptSuggestion;
+
+            void RefreshSuggestions()
+            {
+                if (state.IsUpdating)
+                    return;
+
+                string input = textBox.Text ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(input) || _companyDictionary.Count == 0)
+                {
+                    CloseSuggestions();
+                    return;
+                }
+
+                var matches = _companyDictionary
+                    .Where(company =>
+                        company.StartsWith(input.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(company, input.Trim(), StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(company => company, StringComparer.CurrentCultureIgnoreCase)
+                    .Take(8)
+                    .ToList();
+
+                listBox.ItemsSource = matches;
+                listBox.SelectedIndex = matches.Count > 0 ? 0 : -1;
+                popup.Width = Math.Max(textBox.ActualWidth, 180);
+                popup.IsOpen = matches.Count > 0;
+
+            }
+
+            textBox.TextChanged += (sender, args) => RefreshSuggestions();
+
+            listBox.ItemContainerGenerator.StatusChanged += (sender, args) =>
+            {
+                if (listBox.ItemContainerGenerator.Status !=
+                    System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated)
+                    return;
+
+                for (int i = 0; i < listBox.Items.Count; i++)
+                {
+                    if (listBox.ItemContainerGenerator.ContainerFromIndex(i)
+                        is System.Windows.Controls.ListBoxItem item)
+                    {
+                        item.PreviewMouseLeftButtonUp -= CompanySuggestionItem_MouseLeftButtonUp;
+                        item.PreviewMouseLeftButtonUp += CompanySuggestionItem_MouseLeftButtonUp;
+                    }
+                }
+            };
+
+            void CompanySuggestionItem_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs args)
+            {
+
+                if (sender is System.Windows.Controls.ListBoxItem item)
+                {
+                    object? itemValue = item.DataContext ?? item.Content;
+                    listBox.SelectedItem = itemValue;
+                    AcceptSuggestion();
+                    args.Handled = true;
+                }
+                else
+                {
+                }
+            }
+
+            textBox.AddHandler(
+                System.Windows.Input.Keyboard.PreviewKeyDownEvent,
+                new System.Windows.Input.KeyEventHandler((sender, args) =>
+                {
+                if (!popup.IsOpen || listBox.Items.Count == 0)
+                {
+                    if (args.Key == Key.Escape)
+                        CloseSuggestions();
+                    return;
+                }
+
+                switch (args.Key)
+                {
+                    case Key.Down:
+                        listBox.SelectedIndex = Math.Min(
+                            listBox.Items.Count - 1,
+                            Math.Max(0, listBox.SelectedIndex + 1));
+                        listBox.ScrollIntoView(listBox.SelectedItem);
+                        args.Handled = true;
+                        break;
+
+                    case Key.Up:
+                        listBox.SelectedIndex = Math.Max(0, listBox.SelectedIndex - 1);
+                        listBox.ScrollIntoView(listBox.SelectedItem);
+                        args.Handled = true;
+                        break;
+
+                    case Key.Enter:
+                    case Key.Tab:
+                        AcceptSuggestion();
+                        args.Handled = true;
+                        break;
+
+                    case Key.Escape:
+                        CloseSuggestions();
+                        args.Handled = true;
+                        break;
+                }
+                }),
+                true);
+
+            // Popup 是獨立 HWND。滑鼠點擊時，TextBox 可能先失去焦點，
+            // 因此失焦收合必須延後到滑鼠事件完成之後再判斷。
+            // 在 Popup 內層清單的 PreviewMouseLeftButtonDown 階段直接接受項目。
+            // 不等待 MouseUp / ListBox SelectionChanged，避免 Popup 獨立 HWND
+            // 造成 TextBox 先失焦、清單被關閉，導致滑鼠點擊無法完成選取。
+            listBox.AddHandler(
+                System.Windows.UIElement.PreviewMouseLeftButtonDownEvent,
+                new System.Windows.Input.MouseButtonEventHandler((sender, args) =>
+                {
+                    DependencyObject? clicked = args.OriginalSource as DependencyObject;
+                    var item = FindVisualParent<System.Windows.Controls.ListBoxItem>(clicked);
+
+
+                    if (item == null)
+                    {
+                        return;
+                    }
+
+                    object? selectedValue = item.DataContext ?? item.Content;
+
+                    if (selectedValue is string candidate &&
+                        !string.IsNullOrWhiteSpace(candidate))
+                    {
+                        listBox.SelectedItem = candidate;
+                        state.IsMouseSelecting = true;
+                        AcceptSuggestion();
+                        args.Handled = true;
+                    }
+                    else
+                    {
+                    }
+                }),
+                true);
+
+            textBox.LostKeyboardFocus += (sender, args) =>
+            {
+                // 不在 LostKeyboardFocus 當下關閉；Popup 的滑鼠 MouseUp
+                // 可能尚未發生，過早關閉會讓點擊項目失效。
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (state.IsMouseSelecting)
+                        return;
+
+                    bool focusInsideTextBox = textBox.IsKeyboardFocusWithin;
+                    bool focusInsideList = listBox.IsKeyboardFocusWithin;
+
+                    if (!focusInsideTextBox && !focusInsideList)
+                        CloseSuggestions();
+                }), DispatcherPriority.Background);
+            };
+
+            listBox.LostKeyboardFocus += (sender, args) =>
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (state.IsMouseSelecting)
+                        return;
+
+                    if (!textBox.IsKeyboardFocusWithin &&
+                        !listBox.IsKeyboardFocusWithin)
+                        CloseSuggestions();
+                }), DispatcherPriority.Background);
+            };
+
+            textBox.Unloaded += (sender, args) =>
+            {
+                CloseSuggestions();
+            };
+
+        }
+
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
+
             var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
                                 ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
 
             if (activeTextBox != null)
             {
                 _editingCellOriginalValue = activeTextBox.Text ?? string.Empty;
+            }
+            if (e.Column.Header?.ToString() == "公司" && activeTextBox != null)
+            {
+                AttachCompanyAutoComplete(activeTextBox);
             }
             if (e.Column.Header?.ToString() == "遊戲名稱")
             {
@@ -46969,6 +47300,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         if (companyTextBox != null)
                         {
+                            AttachCompanyAutoComplete(companyTextBox);
                             companyTextBox.Focus();
                             System.Windows.Input.Keyboard.Focus(companyTextBox);
                             companyTextBox.CaretIndex = companyTextBox.Text?.Length ?? 0;
@@ -47060,6 +47392,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     rom.Company = company;
                 }
+                AddCompanyToDictionary(company);
 
                 // GameRom 若有 INotifyPropertyChanged，Company 修改會
                 // 自動更新畫面；若目前版本需要完整 Refresh，則延到
