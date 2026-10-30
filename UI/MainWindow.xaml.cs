@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -146,22 +146,27 @@ namespace QuickPlayCSharp.UI
         private readonly HashSet<GameRom> _dirtyRomObjects = new HashSet<GameRom>();
         private readonly Dictionary<GameRom, long> _romPropertyVersions = new Dictionary<GameRom, long>();
         private bool _isApplyingNameExchange = false; // 純顯示名稱交換不觸發 Dirty
+        // 只在同步群組 Parent 的 Anchor 欄位時，允許該 Parent 以既有 RowId
+        // 更新 RomPath / RomFileName / MameName；其他路徑變更仍維持 Full Sync 防護。
+        private GameRom? _groupAnchorIdentityUpdateTarget = null;
+        // 僅在群組操作後刷新時啟用細部計時，避免一般操作產生大量診斷記錄。
+        private bool _isProfilingGroupRefresh = false;
         private bool _romTrackingReady = false;
         private bool _romCacheRequiresFullSync = true;
         private long _romCacheFullSyncVersion = 0;
         private long _romCachePartialWriteCount = 0;
         private long _romCachePartialSerializedCount = 0;
 
-        // 這些屬性會改變資料列身分、群組配對或持久化排序語意；
-        // 變更時不猜測 RowId，直接要求完整同步。
+        // 只有會使既有 ROM 與 SQLite RowId 對應失去可靠性的欄位，
+        // 才要求完整同步。群組角色 / GroupId 是可透過既有 RowId 更新的資料欄位，
+        // 不代表資料列本身被替換；群組新增、解除、移動等操作可安全走一般 Delta。
+        // ParentGroupName 是可由 Parent.RomName 重建的描述欄位，也不屬於 RowId 身分鍵。
         private static readonly HashSet<string> RomIdentityOrOrderProperties =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 nameof(GameRom.RomPath), nameof(GameRom.RomFileName),
                 nameof(GameRom.MameName), nameof(GameRom.Platform),
-                nameof(GameRom.IsSoftlist), nameof(GameRom.IsGroupParent),
-                nameof(GameRom.IsGroupChild), nameof(GameRom.GroupId),
-                nameof(GameRom.ParentGroupName)
+                nameof(GameRom.IsSoftlist)
             };
 
         // 純畫面狀態與 ImageExists 不混入一般 ROM SQLite 局部寫入佇列。
@@ -360,6 +365,87 @@ namespace QuickPlayCSharp.UI
         private bool _isRestoringScanLockedPlatformSelection = false;
         private string _scanLockedPlatformTag = string.Empty;
         private bool _isUpdatingRightPanelPreview = false;
+
+        // 傳統模式右側預覽的解碼後圖片快取。
+        // 快取鍵包含來源完整路徑、檔案大小與最後修改時間；
+        // 圖片被覆蓋或更新後會自然產生新鍵，不會沿用舊 BitmapSource。
+        private const int RightPreviewBitmapCacheLimit = 96;
+        private readonly Dictionary<string, System.Windows.Media.Imaging.BitmapSource> _rightPreviewBitmapCache =
+            new Dictionary<string, System.Windows.Media.Imaging.BitmapSource>(StringComparer.OrdinalIgnoreCase);
+        private readonly Queue<string> _rightPreviewBitmapCacheOrder = new Queue<string>();
+
+        private string BuildRightPreviewBitmapCacheKey(string sourcePath, string? entryName = null)
+        {
+            try
+            {
+                string fullPath = Path.GetFullPath(sourcePath);
+                var info = new FileInfo(fullPath);
+                if (!info.Exists)
+                    return string.Empty;
+
+                return string.Join("|",
+                    fullPath,
+                    info.Length.ToString(CultureInfo.InvariantCulture),
+                    info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture),
+                    entryName ?? string.Empty);
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        private System.Windows.Media.Imaging.BitmapSource? GetCachedRightPreviewBitmap(string cacheKey)
+        {
+            if (string.IsNullOrWhiteSpace(cacheKey))
+                return null;
+
+            return _rightPreviewBitmapCache.TryGetValue(cacheKey, out var bitmap)
+                ? bitmap
+                : null;
+        }
+
+        private System.Windows.Media.Imaging.BitmapSource CreateAndCacheRightPreviewBitmap(
+            string cacheKey,
+            byte[] imageBytes)
+        {
+            using (var ms = new MemoryStream(imageBytes))
+            using (var drawingBmp = new System.Drawing.Bitmap(ms))
+            {
+                IntPtr hBitmap = drawingBmp.GetHbitmap();
+                try
+                {
+                    var wpfBitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                        hBitmap,
+                        IntPtr.Zero,
+                        System.Windows.Int32Rect.Empty,
+                        System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+
+                    wpfBitmap.Freeze();
+
+                    if (!string.IsNullOrWhiteSpace(cacheKey))
+                    {
+                        if (!_rightPreviewBitmapCache.ContainsKey(cacheKey))
+                        {
+                            _rightPreviewBitmapCache[cacheKey] = wpfBitmap;
+                            _rightPreviewBitmapCacheOrder.Enqueue(cacheKey);
+
+                            while (_rightPreviewBitmapCacheOrder.Count > RightPreviewBitmapCacheLimit)
+                            {
+                                string oldestKey = _rightPreviewBitmapCacheOrder.Dequeue();
+                                _rightPreviewBitmapCache.Remove(oldestKey);
+                            }
+                        }
+                    }
+
+                    return wpfBitmap;
+                }
+                finally
+                {
+                    DeleteObject(hBitmap);
+                }
+            }
+        }
         private sealed class SelectionState
         {
             public string? RomPath { get; init; }
@@ -7909,6 +7995,8 @@ namespace QuickPlayCSharp.UI
             // 因此跨平台搜尋切到 ALL_GAMES 時，只使用既有 IsFileMissing，
             // 不會因為刷新大型集合再次全面讀取磁碟。
             // ====================================================================
+            Stopwatch? groupScopeTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
+
             foreach (var rom in filteredScope)
             {
                 if (isFlatView)
@@ -7945,7 +8033,13 @@ namespace QuickPlayCSharp.UI
             // 9. 排序：傳統 / 卡片模式共用同一套 WPF CollectionView 排序規則
             //    這樣中文字、英文字、數字的排列順序會完全一致。
             // ====================================================================
+            if (_isProfilingGroupRefresh)
+                Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=PrepareVisibleScope, elapsedMs={groupScopeTimer!.ElapsedMilliseconds}, scopeCount={filteredScope.Count}");
+
+            Stopwatch? groupSortTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
             filteredScope = ApplyActiveSort(filteredScope);
+            if (_isProfilingGroupRefresh)
+                Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=ApplyActiveSort, elapsedMs={groupSortTimer!.ElapsedMilliseconds}, scopeCount={filteredScope.Count}");
 
             // ====================================================================
             // 10. 根據目前模式更新清單
@@ -12538,6 +12632,16 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // 群組角色 / GroupId 變更本身不再要求 Full Sync；
+        // 群組操作仍透過此入口記錄用途，但共用一般 Delta 的安全檢查。
+        // 若同時存在真正的 RowId 對應風險，仍必須由一般路徑回退完整同步。
+        private Task<bool> SaveGroupChangesToDiskAsync([System.Runtime.CompilerServices.CallerMemberName] string callerMemberName = "")
+        {
+            _isDataDirty = true;
+            Debug.WriteLine($"[RomCacheDiag] ROUTE=GROUP-LOCAL caller={callerMemberName}, dirtyCount={_dirtyRomObjects.Count}, trackingReady={_romTrackingReady}, requiresFullSync={_romCacheRequiresFullSync}");
+            return FlushRomCacheChangesOrFullAsync(callerMemberName);
+        }
+
         private async Task<bool> SaveRomCacheToDiskAsync(bool fullSave = false, [System.Runtime.CompilerServices.CallerMemberName] string callerMemberName = "")
         {
             var perfTimer = Stopwatch.StartNew();
@@ -12775,7 +12879,14 @@ namespace QuickPlayCSharp.UI
             Debug.WriteLine($"[RomCacheDiag] PROPERTY CHANGED rom='{rom.RomName}', property='{propertyName}', wasAlreadyDirty={wasAlreadyDirty}, version={version + 1}, dirtyCount={_dirtyRomObjects.Count}");
             _romPropertyVersions[rom] = version + 1;
 
-            if (RomIdentityOrOrderProperties.Contains(propertyName))
+            bool isControlledGroupAnchorIdentityUpdate =
+                ReferenceEquals(rom, _groupAnchorIdentityUpdateTarget) &&
+                (propertyName == nameof(GameRom.RomPath) ||
+                 propertyName == nameof(GameRom.RomFileName) ||
+                 propertyName == nameof(GameRom.MameName));
+
+            if (RomIdentityOrOrderProperties.Contains(propertyName) &&
+                !isControlledGroupAnchorIdentityUpdate)
             {
                 Debug.WriteLine($"[RomCacheDiag] STRUCTURAL PROPERTY: rom='{rom.RomName}', property='{propertyName}' -> require full sync");
                 _romCacheRequiresFullSync = true;
@@ -13064,7 +13175,7 @@ namespace QuickPlayCSharp.UI
                 bool lockTaken = true;
                 try
                 {
-                    // 寫入鎖等待期間若有身分 / 排序結構變更，改走完整同步。
+                    // 寫入鎖等待期間若有真正的 RowId 身分風險，改走完整同步。
                     if (_romCacheRequiresFullSync)
                     {
                         _writeLock.Release();
@@ -13132,7 +13243,6 @@ namespace QuickPlayCSharp.UI
                         _romCacheRequiresFullSync = true;
                         _isDataDirty = true;
                     }
-
                     TxtStatus.Text = $"💾 SQLite 增量寫入完成：新增 {inserts.Count}、更新 {updates.Count}、刪除 {deleteRowIds.Count} 筆。";
                     Debug.WriteLine($"[RomCacheDiag] SQLITE DELTA APPLY END caller={caller}, trackingReady={_romTrackingReady}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
                     return _romTrackingReady;
@@ -24232,7 +24342,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             BuildGroupIndex();
             RebuildAllSortWeights();
 
-            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -24321,7 +24431,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 parentRom,
                 GetGroupChildren(parentRom));
 
-            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 加入群組後資料檔寫入失敗。";
@@ -24411,7 +24521,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         /// 將群組 Parent 指向新的 Anchor Child，並同步指定欄位。
         /// 名稱、譯名、平台及群組結構維持 Parent 原值；遊玩時間則使用目前仍在群組內的所有 Child 加總。
         /// </summary>
-        private static void SyncGroupParentAnchorFields(
+        private void SyncGroupParentAnchorFields(
             GameRom parentRom,
             GameRom newAnchor,
             IEnumerable<GameRom> groupChildren)
@@ -24419,26 +24529,38 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (parentRom == null || newAnchor == null)
                 return;
 
-            parentRom.RomPath = newAnchor.RomPath;
-            parentRom.RomFileName = newAnchor.RomFileName;
-            parentRom.MameName = newAnchor.MameName;
-            parentRom.GameType = newAnchor.GameType;
-            parentRom.Language = newAnchor.Language;
-            parentRom.PublishYear = newAnchor.PublishYear;
-            parentRom.Company = newAnchor.Company;
-            parentRom.MaxPlayers = newAnchor.MaxPlayers;
-            parentRom.Is18Plus = newAnchor.Is18Plus;
-            parentRom.Emulator = newAnchor.Emulator;
-            parentRom.Parameters = newAnchor.Parameters;
-            parentRom.IsCompleted = newAnchor.IsCompleted;
-            parentRom.Comment = newAnchor.Comment;
-            // 經典系列屬性必須跟隨新 Anchor Child，不能沿用舊 Parent 值。
-            parentRom.Series = newAnchor.Series ?? string.Empty;
+            // Parent 物件本身不會被替換，SQLite RowId 對照仍然有效。
+            // 因此只有這個明確的 Anchor 同步區段，可將 Parent 的 ROM 身分欄位
+            // 視為同一資料列的欄位更新；不改變其他操作的 Full Sync 安全規則。
+            GameRom? previousTarget = _groupAnchorIdentityUpdateTarget;
+            _groupAnchorIdentityUpdateTarget = parentRom;
+            try
+            {
+                parentRom.RomPath = newAnchor.RomPath;
+                parentRom.RomFileName = newAnchor.RomFileName;
+                parentRom.MameName = newAnchor.MameName;
+                parentRom.GameType = newAnchor.GameType;
+                parentRom.Language = newAnchor.Language;
+                parentRom.PublishYear = newAnchor.PublishYear;
+                parentRom.Company = newAnchor.Company;
+                parentRom.MaxPlayers = newAnchor.MaxPlayers;
+                parentRom.Is18Plus = newAnchor.Is18Plus;
+                parentRom.Emulator = newAnchor.Emulator;
+                parentRom.Parameters = newAnchor.Parameters;
+                parentRom.IsCompleted = newAnchor.IsCompleted;
+                parentRom.Comment = newAnchor.Comment;
+                // 經典系列屬性必須跟隨新 Anchor Child，不能沿用舊 Parent 值。
+                parentRom.Series = newAnchor.Series ?? string.Empty;
 
-            long groupTotalPlayTime = groupChildren
-                .Sum(r => Math.Max(0L, r.TotalPlayTimeSeconds));
-            parentRom.TotalPlayTimeSeconds = groupTotalPlayTime;
-            parentRom.SortTotalPlayTimeSeconds = groupTotalPlayTime;
+                long groupTotalPlayTime = groupChildren
+                    .Sum(r => Math.Max(0L, r.TotalPlayTimeSeconds));
+                parentRom.TotalPlayTimeSeconds = groupTotalPlayTime;
+                parentRom.SortTotalPlayTimeSeconds = groupTotalPlayTime;
+            }
+            finally
+            {
+                _groupAnchorIdentityUpdateTarget = previousTarget;
+            }
         }
 
         private async void MenuChangeGroupDefault_Click(object sender, RoutedEventArgs e)
@@ -24468,7 +24590,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RebuildAllSortWeights();
             SaveManualPlatformGroupRecovery(parentRom, GetGroupChildren(parentRom));
 
-            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -24590,7 +24712,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             BuildGroupIndex();
             RebuildAllSortWeights();
 
-            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -24707,7 +24829,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 BuildGroupIndex();
                 RebuildAllSortWeights();
 
-                bool savedDissolve = await SaveRomCacheToDiskAsync(fullSave: true);
+                bool savedDissolve = await SaveGroupChangesToDiskAsync();
                 if (!savedDissolve)
                 {
                     TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -24742,7 +24864,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 parentRom,
                 GetGroupChildren(parentRom));
 
-            bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+            bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
                 TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -24760,44 +24882,101 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async void MenuCreateGroup_Click(object sender, RoutedEventArgs e)
         {
             var perfTimer = Stopwatch.StartNew();
-            try
+            var phaseTimer = Stopwatch.StartNew();
+            void LogGroupCreatePhase(string phase)
             {
-            var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
-            if (selectedRoms.Count < 2)
-            {
-                TopmostMessageBox.Show(
-                    "建立群組至少需要選取 2 個遊戲。",
-                    "建立群組",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                return;
+                Debug.WriteLine(
+                    $"[GPC-PERF][GroupCreatePhase] phase={phase}, elapsedMs={phaseTimer.ElapsedMilliseconds}, totalMs={perfTimer.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
+                phaseTimer.Restart();
             }
 
-            GroupWindow diag = new GroupWindow(selectedRoms);
-            diag.Owner = this;
-
-            if (diag.ShowDialog() == true && diag.GroupResult != null)
+            try
             {
-                using var writeUiLock = LockMainWindowForGroupOperation();
-                GameRom groupParent = diag.GroupResult;
+                var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
+                LogGroupCreatePhase($"SelectedItemsSnapshot selectedCount={selectedRoms.Count}");
 
-                // 建立群組期間整個 Window Disable，狀態列持續顯示建立中的群組名稱。
-                TxtStatus.Text = $"建立{groupParent.RomName}群組中...";
-
-                // ============================================================
-                // 1. 新群組 Parent 的顯示 / 排序資料
-                // ============================================================
-                groupParent.SortWeight =
-                    BuildSortWeight(
-                        groupParent.RomName,
-                        groupParent.Platform);
-                groupParent.DisplayMargin = "0,0,0,0";
-
-                // ============================================================
-                // 2. 確保 GroupWindow 產生的 Child 具有正確排序資料
-                // ============================================================
-                if (!string.IsNullOrWhiteSpace(groupParent.GroupId))
+                if (selectedRoms.Count < 2)
                 {
+                    TopmostMessageBox.Show(
+                        "建立群組至少需要選取 2 個遊戲。",
+                        "建立群組",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    return;
+                }
+
+                GroupWindow diag = new GroupWindow(selectedRoms);
+                diag.Owner = this;
+                LogGroupCreatePhase("GroupWindowConstruct");
+
+                // ShowDialog 是模態等待，這段可能包含使用者自行設定群組的時間；
+                // 必須與程式實際運算分開觀察，不能把等待時間誤判成效能瓶頸。
+                bool? dialogResult = diag.ShowDialog();
+                LogGroupCreatePhase($"GroupWindowShowDialog result={dialogResult}");
+
+                if (dialogResult == true && diag.GroupResult != null)
+                {
+                    using var writeUiLock = LockMainWindowForGroupOperation();
+                    GameRom groupParent = diag.GroupResult;
+                    LogGroupCreatePhase("AcquireUiLockAndGetParent");
+
+                    // 建立群組期間整個 Window Disable，狀態列持續顯示建立中的群組名稱。
+                    TxtStatus.Text = $"建立{groupParent.RomName}群組中...";
+
+                    // ============================================================
+                    // 1. 新群組 Parent 的顯示 / 排序資料
+                    // ============================================================
+                    groupParent.SortWeight =
+                        BuildSortWeight(
+                            groupParent.RomName,
+                            groupParent.Platform);
+                    groupParent.DisplayMargin = "0,0,0,0";
+                    LogGroupCreatePhase("PrepareParentDisplayAndSort");
+
+                    // ============================================================
+                    // 2. 確保 GroupWindow 產生的 Child 具有正確排序資料
+                    // ============================================================
+                    int preparedChildCount = 0;
+                    if (!string.IsNullOrWhiteSpace(groupParent.GroupId))
+                    {
+                        foreach (var child in selectedRoms)
+                        {
+                            if (child.IsGroupChild &&
+                                string.Equals(
+                                    child.GroupId,
+                                    groupParent.GroupId,
+                                    StringComparison.OrdinalIgnoreCase))
+                            {
+                                child.SortWeight =
+                                    BuildSortWeight(
+                                        child.RomName,
+                                        child.Platform,
+                                        groupParent.RomName ?? string.Empty);
+                                child.DisplayMargin = "24,0,0,0";
+                                child.IsVisibleOnList = groupParent.IsGroupExpanded;
+                                child.ParentGroupName = groupParent.RomName ?? string.Empty;
+                                preparedChildCount++;
+                            }
+                        }
+                    }
+                    LogGroupCreatePhase($"PrepareSelectedChildren childCount={preparedChildCount}");
+
+                    // ============================================================
+                    // 3. 加入目前記憶體清單
+                    // ============================================================
+                    _allScannedRoms.Add(groupParent);
+                    LogGroupCreatePhase("AddParentToAllScannedRoms");
+
+                    BuildGroupIndex();
+                    LogGroupCreatePhase("BuildGroupIndex");
+
+                    RebuildAllSortWeights();
+                    LogGroupCreatePhase("RebuildAllSortWeights");
+
+                    // 建立群組完成後一律展開 Parent，並在唯一一次 Full Save 前
+                    // 完成展開狀態與 Child 可見狀態設定，避免為了展開而重複儲存。
+                    groupParent.IsGroupExpanded = true;
+                    int visibleChildCount = 0;
                     foreach (var child in selectedRoms)
                     {
                         if (child.IsGroupChild &&
@@ -24806,90 +24985,55 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 groupParent.GroupId,
                                 StringComparison.OrdinalIgnoreCase))
                         {
-                            child.SortWeight =
-                                BuildSortWeight(
-                                    child.RomName,
-                                    child.Platform,
-                                    groupParent.RomName ?? string.Empty);
-                            child.DisplayMargin = "24,0,0,0";
-                            child.IsVisibleOnList = groupParent.IsGroupExpanded;
-                            child.ParentGroupName = groupParent.RomName ?? string.Empty;
+                            child.IsVisibleOnList = true;
+                            visibleChildCount++;
                         }
                     }
-                }
+                    LogGroupCreatePhase($"ExpandGroupAndShowChildren childCount={visibleChildCount}");
 
-                // ============================================================
-                // 3. 加入目前記憶體清單
-                // ============================================================
-                _allScannedRoms.Add(groupParent);
+                    // Parent 是純容器：建立群組時立即以所有 Child 的累積遊玩時間總和覆寫，
+                    // 不沿用 GroupWindow 可能帶入的 Anchor / 舊 Parent 時間，也不將其重複相加。
+                    SyncAllGroupParentPlayTimes();
+                    LogGroupCreatePhase("SyncAllGroupParentPlayTimes");
 
-                BuildGroupIndex();
-                RebuildAllSortWeights();
+                    // ============================================================
+                    // 4. 群組建立採用明確的局部交易：
+                    //     - 已存在的 Child：以既有 RowId 更新
+                    //     - 新 Parent：新增一列並接收 SQLite 配發的 RowId
+                    //     - 同時提交此前尚未保存的 tracked dirty rows
+                    // ApplyBatch 會在單一 SQLite Transaction 中完成上述變更，
+                    // 不再為了少數群組列重建 / 比對整份 ROM 清單。
+                    // ============================================================
+                    bool saved =
+                        await SaveGroupChangesToDiskAsync();
+                    LogGroupCreatePhase($"SaveGroupChangesToDisk saved={saved}");
 
-                // 建立群組完成後一律展開 Parent，並在唯一一次 Full Save 前
-                // 完成展開狀態與 Child 可見狀態設定，避免為了展開而重複儲存。
-                groupParent.IsGroupExpanded = true;
-                foreach (var child in selectedRoms)
-                {
-                    if (child.IsGroupChild &&
-                        string.Equals(
-                            child.GroupId,
-                            groupParent.GroupId,
-                            StringComparison.OrdinalIgnoreCase))
+                    if (!saved)
                     {
-                        child.IsVisibleOnList = true;
+                        TxtStatus.Text =
+                            "⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。";
+
+                        TopmostMessageBox.Show(
+                            "群組已建立，但 SQLite 尚未安全提交。\n\n" +
+                            "請先確認磁碟 / 權限後再重試，避免重啟造成未儲存資料遺失。",
+                            "群組儲存失敗",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                        return;
                     }
-                }
 
-                // Parent 是純容器：建立群組時立即以所有 Child 的累積遊玩時間總和覆寫，
-                // 不沿用 GroupWindow 可能帶入的 Anchor / 舊 Parent 時間，也不將其重複相加。
-                SyncAllGroupParentPlayTimes();
+                    // 群組展開狀態已在第一次 Full Save 前設定完成；不再進行第二次 Full Save。
+                    // 後續只刷新畫面並定位，不再改動需要提交至 SQLite 的群組資料。
 
-                // ============================================================
-                // 4. ⭐⭐⭐ 關鍵修正：群組建立不是普通 Delta Update
-                //
-                // 建立群組會同時造成：
-                //     Game   → Child
-                //     新增   → Parent
-                //
-                // 這些新 Key 不存在舊 Baseline，單靠 SaveRomCacheToDiskAsync()
-                // 無法可靠記錄完整的 Group 結構。
-                //
-                // 因此這裡直接 Full Save，把「目前所有編輯內容 + 新群組」
-                // 一次完整同步至 SQLite，更新資料列對照。
-                //
-                // ⭐ 即使使用者是在「資料編輯模式」中先修改資料、再建立群組，
-                // fullSave:true 也會直接保存目前 RAM 的最終狀態，避免：
-                //     編輯資料 + 建立群組 → F5 後兩者一起消失。
-                // ============================================================
-                bool saved =
-                    await SaveRomCacheToDiskAsync(fullSave: true);
+                    // 群組建立完成後，真正 Refresh 完成、排序完成，再定位到新的 Parent。
+                    // 不使用 RefreshListKeepSearchMode()，避免 80ms debounce 在定位後
+                    // 又執行一次一般 ExecuteActualRefresh() 把選取改回 Child。
+                    await ExecuteActualRefreshForGroupTargetAsync(groupParent);
+                    LogGroupCreatePhase("ExecuteActualRefreshForGroupTarget");
 
-                if (!saved)
-                {
                     TxtStatus.Text =
-                        "⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。";
-
-                    TopmostMessageBox.Show(
-                        "群組已建立，但 SQLite 尚未安全提交。\n\n" +
-                        "請先確認磁碟 / 權限後再重試，避免重啟造成未儲存資料遺失。",
-                        "群組儲存失敗",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    return;
+                        $"🎉 成功建立群組【{groupParent.RomName}】，群組與目前編輯資料均已完整保存。";
                 }
-
-                // 群組展開狀態已在第一次 Full Save 前設定完成；不再進行第二次 Full Save。
-                // 後續只刷新畫面並定位，不再改動需要提交至 SQLite 的群組資料。
-
-                // 群組建立完成後，真正 Refresh 完成、排序完成，再定位到新的 Parent。
-                // 不使用 RefreshListKeepSearchMode()，避免 80ms debounce 在定位後
-                // 又執行一次一般 ExecuteActualRefresh() 把選取改回 Child。
-                await ExecuteActualRefreshForGroupTargetAsync(groupParent);
-
-                TxtStatus.Text =
-                    $"🎉 成功建立群組【{groupParent.RomName}】，群組與目前編輯資料均已完整保存。";
-            }
             }
             finally
             {
@@ -25000,7 +25144,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (!_isModernCardView && _isEditingMode)
                         _suppressDataGridAutoScrollAfterBatch = true;
 
-                    bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+                    bool saved = await SaveGroupChangesToDiskAsync();
                     if (!saved)
                     {
                         TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
@@ -27684,13 +27828,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private void RefreshCurrentList()
         {
+            Stopwatch? groupRefreshTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
+            Stopwatch? phaseTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
+
             BuildGroupIndex();
+
+            if (_isProfilingGroupRefresh)
+            {
+                Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=BuildGroupIndex, elapsedMs={phaseTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
+                phaseTimer!.Restart();
+            }
 
             if (_isSearching)
             {
                 FilterRomList(
                     _currentSearchCriteria,
                     _currentSearchKeyword);
+
+                if (_isProfilingGroupRefresh)
+                    Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=FilterRomList, elapsedMs={phaseTimer!.ElapsedMilliseconds}, totalMs={groupRefreshTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
 
                 return;
             }
@@ -27704,6 +27860,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // true = 保留目前遊戲選取狀態，
             //        不直接顯示平台預覽。
             RefreshCurrentListCore(true);
+
+            if (_isProfilingGroupRefresh)
+                Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RefreshCurrentListCore, elapsedMs={phaseTimer!.ElapsedMilliseconds}, totalMs={groupRefreshTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
 
         }
         private static GameRom? FindRomBySelectionState(
@@ -28045,18 +28204,42 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomDataGrid == null || targetRom == null)
                 return;
 
+            Stopwatch totalTimer = Stopwatch.StartNew();
+            Stopwatch phaseTimer = Stopwatch.StartNew();
+
+            void LogPhase(string phase)
+            {
+                Debug.WriteLine(
+                    $"[GPC-PERF][GroupRefreshDetail] phase={phase}, " +
+                    $"elapsedMs={phaseTimer.ElapsedMilliseconds}, totalMs={totalTimer.ElapsedMilliseconds}, " +
+                    $"gridItems={RomDataGrid?.Items.Count ?? 0}, filteredCount={_allFilteredGames?.Count ?? 0}");
+                phaseTimer.Restart();
+            }
+
             // 群組操作自己立即 Refresh，因此取消尚未執行的 debounce。
             _refreshDebounceTimer?.Stop();
+            LogPhase("StopRefreshDebounce");
 
             if (!_isModernCardView && _isEditingMode)
                 _suppressDataGridAutoScrollAfterBatch = true;
 
             // 任何先前排入的「操作完成後定位」都不能再覆蓋這次群組目標。
             ++_dataGridAutoRestoreGeneration;
+            LogPhase("PrepareSelectionRestoreGuard");
 
-            RefreshCurrentList();
+            _isProfilingGroupRefresh = true;
+            try
+            {
+                RefreshCurrentList();
+            }
+            finally
+            {
+                _isProfilingGroupRefresh = false;
+            }
+            LogPhase("RefreshCurrentListTotal");
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
+            LogPhase("SetDataGridReadOnly");
 
             string targetRomPath = targetRom.RomPath ?? string.Empty;
             string targetMameName = targetRom.MameName ?? string.Empty;
@@ -28064,6 +28247,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string targetGroupId = targetRom.GroupId ?? string.Empty;
             bool targetIsParent = targetRom.IsGroupParent;
             bool targetIsChild = targetRom.IsGroupChild;
+            LogPhase("CaptureTargetIdentity");
 
             GameRom? refreshedTarget = null;
 
@@ -28106,51 +28290,77 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_isModernCardView)
             {
+                phaseTimer.Restart();
                 refreshedTarget = (_allFilteredGames ?? new List<GameRom>())
                     .FirstOrDefault(IsSameTarget);
+                LogPhase("FindRefreshedTarget_Card");
 
                 if (refreshedTarget != null &&
                     RomCardListBox != null)
                 {
+                    phaseTimer.Restart();
                     _selectedGame = refreshedTarget;
                     RomCardListBox.SelectedItem = refreshedTarget;
+                    LogPhase("SetCardSelection");
+
+                    phaseTimer.Restart();
                     RomCardListBox.ScrollIntoView(refreshedTarget);
+                    LogPhase("CardScrollIntoView");
                 }
             }
             else
             {
+                phaseTimer.Restart();
                 refreshedTarget = RomDataGrid.Items
                     .OfType<GameRom>()
                     .FirstOrDefault(IsSameTarget);
+                LogPhase("FindRefreshedTarget_DataGrid");
 
                 if (refreshedTarget != null)
                 {
+                    phaseTimer.Restart();
                     RomDataGrid.UpdateLayout();
+                    LogPhase("DataGridUpdateLayout_BeforeSelection");
+
+                    phaseTimer.Restart();
                     RomDataGrid.SelectedItem = refreshedTarget;
                     RomDataGrid.SelectedIndex =
                         RomDataGrid.Items.IndexOf(refreshedTarget);
                     _selectedGame = refreshedTarget;
+                    LogPhase("SetDataGridSelection");
+
+                    phaseTimer.Restart();
                     UpdateRightPanelPreview();
+                    LogPhase("UpdateRightPanelPreview_BeforeScroll");
 
                     // RefreshCurrentList() 已完成資料與排序重建，
                     // 這裡才是這次群組操作真正安全的 ScrollIntoView 時機。
+                    phaseTimer.Restart();
                     RomDataGrid.ScrollIntoView(refreshedTarget);
+                    LogPhase("DataGridScrollIntoView_BeforeRender");
                 }
             }
 
             _pendingSearchClearSelection = null;
+
+            phaseTimer.Restart();
             UpdatePlatformTreeView();
+            LogPhase("UpdatePlatformTreeView");
 
             // TreeView 重建 / SelectionChanged 可能在本次操作期間產生延遲
             // 定位；再次提升 generation，確保它們不能把目標改回去。
             ++_dataGridAutoRestoreGeneration;
+            LogPhase("AdvanceAutoRestoreGeneration");
 
             if (refreshedTarget != null && !_isModernCardView)
             {
                 // Render 階段再做一次最後定位，確保排序後 Row 已經真正建立。
+                phaseTimer.Restart();
                 await Dispatcher.InvokeAsync(
                     () =>
                     {
+                        Stopwatch renderTimer = Stopwatch.StartNew();
+
                         if (RomDataGrid == null ||
                             !RomDataGrid.Items.Contains(refreshedTarget))
                             return;
@@ -28159,16 +28369,40 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             IsDataGridScrollBarBeingManipulated())
                             return;
 
+                        Stopwatch renderPhase = Stopwatch.StartNew();
                         RomDataGrid.SelectedItem = refreshedTarget;
                         _selectedGame = refreshedTarget;
+                        Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderSetSelection, elapsedMs={renderPhase.ElapsedMilliseconds}");
+
+                        renderPhase.Restart();
                         RomDataGrid.UpdateLayout();
+                        Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderUpdateLayout, elapsedMs={renderPhase.ElapsedMilliseconds}");
+
+                        renderPhase.Restart();
                         RomDataGrid.ScrollIntoView(refreshedTarget);
-                        UpdateRightPanelPreview();
+                        Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderScrollIntoView, elapsedMs={renderPhase.ElapsedMilliseconds}");
+
+                        // 右側預覽已在前面的 UpdateRightPanelPreview_BeforeScroll 階段
+                        // 依相同的 refreshedTarget 建立完成。Render 階段只負責最後選取、
+                        // Layout 與捲動定位；再次重建整組圖片分頁會造成相同圖片重複解碼/
+                        // 控制項建立，因此此處刻意不再呼叫 UpdateRightPanelPreview。
+                        Debug.WriteLine(
+                            $"[GPC-PERF][GroupRefreshDetail] phase=RenderUpdateRightPanelPreview, " +
+                            $"skipped=true, reason=PreviewAlreadyBuiltBeforeRender");
+
+                        Debug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderCallbackTotal, elapsedMs={renderTimer.ElapsedMilliseconds}");
                     },
                     DispatcherPriority.Render);
+                LogPhase("DispatcherRenderWaitAndCallback");
 
                 _suppressDataGridAutoScrollAfterBatch = true;
+                LogPhase("SetAutoScrollSuppression");
             }
+
+            Debug.WriteLine(
+                $"[GPC-PERF][GroupRefreshDetail] phase=TOTAL, elapsedMs={totalTimer.ElapsedMilliseconds}, " +
+                $"view={(_isModernCardView ? "Card" : "DataGrid")}, targetFound={refreshedTarget != null}, " +
+                $"romCount={_allScannedRoms?.Count ?? 0}, gridItems={RomDataGrid?.Items.Count ?? 0}");
         }
 
         private async Task ExecuteActualRefresh()
@@ -30062,6 +30296,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_customPlatforms == null) return;
 
+            Stopwatch previewTotalTimer = Stopwatch.StartNew();
+            Stopwatch previewPhaseTimer = Stopwatch.StartNew();
+            int previewImageTypeCount = 0;
+            int previewImageBytesCount = 0;
+            int previewZipOpenCount = 0;
+            int previewFileReadCount = 0;
+            int previewDecodedImageCount = 0;
+            int previewTabCount = 0;
+
+            void LogPreviewPhase(string phase, string? detail = null)
+            {
+                Debug.WriteLine(
+                    $"[GPC-PERF][RightPreviewDetail] phase={phase}, " +
+                    $"elapsedMs={previewPhaseTimer.ElapsedMilliseconds}, " +
+                    $"totalMs={previewTotalTimer.ElapsedMilliseconds}" +
+                    (string.IsNullOrWhiteSpace(detail) ? string.Empty : ", " + detail));
+                previewPhaseTimer.Restart();
+            }
+
             _isUpdatingRightPanelPreview = true;
 
             try
@@ -30164,6 +30417,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     platImageCfg = null;
                 }
 
+                LogPreviewPhase(
+                    "ResolvePlatformAndImageConfig",
+                    $"platform={currentPlatformName}, realPlatform={isRealPlatform}, imageTypes={platImageCfg?.ImageTypes?.Count ?? 0}");
+
                 GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
                 bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
@@ -30248,6 +30505,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
                     GrpPlatformDesc.Visibility = hasDesc ? Visibility.Visible : Visibility.Collapsed;
+                    LogPreviewPhase("BuildPlatformInfoPanel", $"hasImage={hasImage}, hasDescription={hasDesc}");
                 }
                 else
                 {
@@ -30301,7 +30559,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         foreach (var imgType in platImageCfg.ImageTypes)
                         {
+                            previewImageTypeCount++;
+                            Stopwatch imageLookupTimer = Stopwatch.StartNew();
                             byte[]? imageBytes = null;
+                            string imageCacheKey = string.Empty;
 
                             if (platImageCfg.TypeDetails != null)
                             {
@@ -30338,6 +30599,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         {
                                             try
                                             {
+                                                previewZipOpenCount++;
                                                 using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
                                                 {
                                                     foreach (var ext in priorityExtensions)
@@ -30349,6 +30611,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                                         if (entry != null)
                                                         {
+                                                            imageCacheKey = BuildRightPreviewBitmapCacheKey(zipFilePath, entry.FullName);
                                                             using (var stream = entry.Open())
                                                             using (var ms = new MemoryStream())
                                                             {
@@ -30371,6 +30634,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                                 {
                                                     try
                                                     {
+                                                        imageCacheKey = BuildRightPreviewBitmapCacheKey(candidatePath);
+                                                        previewFileReadCount++;
                                                         imageBytes = File.ReadAllBytes(candidatePath);
                                                         break;
                                                     }
@@ -30384,6 +30649,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     }
                                 }
                             }
+
+                            if (imageBytes != null && imageBytes.Length > 0)
+                                previewImageBytesCount += imageBytes.Length;
+
+                            Debug.WriteLine(
+                                $"[GPC-PERF][RightPreviewDetail] phase=ImageSourceLookup, " +
+                                $"imageType={imgType}, elapsedMs={imageLookupTimer.ElapsedMilliseconds}, " +
+                                $"found={(imageBytes != null && imageBytes.Length > 0)}, bytes={imageBytes?.Length ?? 0}");
 
                             var tabItem = new TabItem { Header = imgType };
 
@@ -30462,31 +30735,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             // 自己掛 Loaded，讓實際尺寸確定後再做 Anti-Moiré 預縮小。
                             imgBox.Loaded += CardImageLoadedForHighQualityScaling;
 
+                            Stopwatch imageDecodeTimer = Stopwatch.StartNew();
+                            bool imageCacheHit = false;
                             Dispatcher.Invoke(() =>
                             {
                                 try
                                 {
                                     if (imageBytes != null && imageBytes.Length > 0)
                                     {
-                                        using (var ms = new MemoryStream(imageBytes))
-                                        using (var drawingBmp = new System.Drawing.Bitmap(ms))
+                                        var cachedBitmap = GetCachedRightPreviewBitmap(imageCacheKey);
+                                        if (cachedBitmap != null)
                                         {
-                                            var hBitmap = drawingBmp.GetHbitmap();
-                                            try
-                                            {
-                                                var wpfBitmap = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                                                    hBitmap,
-                                                    IntPtr.Zero,
-                                                    System.Windows.Int32Rect.Empty,
-                                                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
-
-                                                wpfBitmap.Freeze();
-                                                imgBox.Source = wpfBitmap;
-                                            }
-                                            finally
-                                            {
-                                                DeleteObject(hBitmap);
-                                            }
+                                            imageCacheHit = true;
+                                            imgBox.Source = cachedBitmap;
+                                        }
+                                        else
+                                        {
+                                            imgBox.Source = CreateAndCacheRightPreviewBitmap(imageCacheKey, imageBytes);
                                         }
                                     }
                                     else
@@ -30518,21 +30783,54 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                             });
 
+                            previewDecodedImageCount++;
+                            Debug.WriteLine(
+                                $"[GPC-PERF][RightPreviewDetail] phase=ImageDecodeAndAssign, " +
+                                $"imageType={imgType}, elapsedMs={imageDecodeTimer.ElapsedMilliseconds}, " +
+                                $"cacheKeyValid={!string.IsNullOrWhiteSpace(imageCacheKey)}, " +
+                                $"cacheHit={imageCacheHit}, " +
+                                $"hasSource={imgBox.Source != null}");
+
                             tabItem.Content = imgBox;
                             GameImageTabControl.Items.Add(tabItem);
+                            previewTabCount++;
                         }
+                        LogPreviewPhase(
+                            "BuildImageTabs",
+                            $"imageTypes={previewImageTypeCount}, decoded={previewDecodedImageCount}, " +
+                            $"zipOpens={previewZipOpenCount}, fileReads={previewFileReadCount}, " +
+                            $"imageBytes={previewImageBytesCount}, tabs={previewTabCount}");
+
                         // =========================================================
                         // Manual：依平台規則尋找同名 PDF。
                         // 一般平台使用實際遊戲檔名；MAME / Softlist 使用 MameName。
                         string manualFolderPath = LoadManualPdfPath(currentPlatformName);
                         string manualPdfPath = GetManualPdfPathForRom(selectedGame!);
+                        LogPreviewPhase(
+                            "ResolveManualPath",
+                            $"folderConfigured={!string.IsNullOrWhiteSpace(manualFolderPath)}, " +
+                            $"pdfFound={!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath)}");
 
                         // 資料模式選取有 PDF 的遊戲時，若缺少 Manual 預覽圖，
                         // 在背景產生第一頁 PNG；不阻塞右側面板的正常顯示。
                         if (!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath))
                         {
                             string pdfForPreview = manualPdfPath;
-                            _ = Task.Run(() => EnsureManualPreviewImageForPdf(pdfForPreview));
+                            _ = Task.Run(() =>
+                            {
+                                Stopwatch manualPreviewTimer = Stopwatch.StartNew();
+                                try
+                                {
+                                    return EnsureManualPreviewImageForPdf(pdfForPreview);
+                                }
+                                finally
+                                {
+                                    Debug.WriteLine(
+                                        $"[GPC-PERF][RightPreviewDetail] phase=ManualPreviewBackgroundGeneration, " +
+                                        $"elapsedMs={manualPreviewTimer.ElapsedMilliseconds}, file={Path.GetFileName(pdfForPreview)}");
+                                }
+                            });
+                            Debug.WriteLine("[GPC-PERF][RightPreviewDetail] phase=QueueManualPreviewGeneration, background=true");
                         }
 
                         var manualTab = new TabItem { Header = "Manual", AllowDrop = true };
@@ -30681,6 +30979,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     Path.GetFullPath(manualPdfPath) + "|" + new FileInfo(manualPdfPath).Length + "|" + File.GetLastWriteTimeUtc(manualPdfPath).Ticks))).Substring(0, 24));
                             Directory.CreateDirectory(manualCacheFolder);
 
+                            Stopwatch manualOpenTimer = Stopwatch.StartNew();
                             try
                             {
                                 manualPdfSession = PdfiumRaster.PdfRenderSession.Open(Path.GetFullPath(manualPdfPath));
@@ -30690,6 +30989,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 // PDFium 開啟失敗時由既有的預覽錯誤流程處理，不輸出 Debug 訊息。
                             }
+                            Debug.WriteLine(
+                                $"[GPC-PERF][RightPreviewDetail] phase=OpenManualPdfSession, " +
+                                $"elapsedMs={manualOpenTimer.ElapsedMilliseconds}, " +
+                                $"success={manualPdfSession != null}, pages={manualPageCount}");
 
                             var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
@@ -31452,7 +31755,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             manualTabLayout.Children.Add(bottomControls);
                             manualTabLayout.Children.Add(manualContentHost);
                             manualTab.Content = manualTabLayout;
+                            Stopwatch manualInitialLayoutTimer = Stopwatch.StartNew();
                             ApplyManualMode();
+                            Debug.WriteLine(
+                                $"[GPC-PERF][RightPreviewDetail] phase=BuildInitialManualView, " +
+                                $"elapsedMs={manualInitialLayoutTimer.ElapsedMilliseconds}, " +
+                                $"mode={manualMode}, pages={manualPageCount}, " +
+                                $"contentWidth={manualContentHost.ActualWidth:0.##}");
                         }
                         else
                         {
@@ -31510,6 +31819,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             }
                         }
                     }
+
+                    LogPreviewPhase(
+                        "BuildManualTabAndRestoreSelection",
+                        $"tabs={GameImageTabControl.Items.Count}, selectedTab={selectedTabHeader}");
 
                     // 2. 🎯 MAME / History 結構化快取
                     var mameConfig = LoadMameTextConfig();
@@ -32437,9 +32750,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         }
                     }
                 }
+
+                LogPreviewPhase(
+                    "BuildMameHistoryTabs",
+                    $"elapsedMs={previewPhaseTimer.ElapsedMilliseconds}, totalTabs={GameImageTabControl.Items.Count}");
             }
             finally
             {
+                Debug.WriteLine(
+                    $"[GPC-PERF][RightPreviewDetail] phase=TOTAL, elapsedMs={previewTotalTimer.ElapsedMilliseconds}, " +
+                    $"imageTypes={previewImageTypeCount}, decoded={previewDecodedImageCount}, " +
+                    $"imageBytes={previewImageBytesCount}, tabs={previewTabCount}, " +
+                    $"selected={RomDataGrid?.SelectedItem is GameRom}, " +
+                    $"platform={((RomDataGrid?.SelectedItem as GameRom)?.Platform ?? string.Empty)}, " +
+                    $"rom={((RomDataGrid?.SelectedItem as GameRom)?.RomFileName ?? string.Empty)}");
                 _isUpdatingRightPanelPreview = false;
                 // 資料模式實際載入右側圖片後，只核對目前遊戲的 ImageExists，
                 // 有差異才直接持久化；不做全平台掃描。
