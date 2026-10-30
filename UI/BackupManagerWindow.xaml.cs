@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -77,22 +77,28 @@ namespace QuickPlayCSharp.UI
             if (_isBackupRunning)
                 return;
 
+            // 從顯示確認視窗前就鎖定產生備份按鈕，避免使用者重複啟動備份流程。
+            _isBackupRunning = true;
+            BtnCreate.IsEnabled = false;
+
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
-                "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
-                "選擇「是」會先建立平台基本遊戲資料，最後備份。\n" +
+                "是否要先建立平台基本遊戲資料，再進行備份？\\n\\n" +
+                "選擇「是」會先建立平台基本遊戲資料，最後備份。\\n" +
                 "選擇「否」則直接備份目前 dats 資料夾。",
                 "備份前設定",
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question);
 
-            // 按下「取消」時不執行任何備份前置作業，直接留在目前視窗。
+            // 按下「取消」時解除鎖定並恢復按鈕，其他備份前置作業都不執行。
             if (buildBasicDataResult == MessageBoxResult.Cancel)
+            {
+                _isBackupRunning = false;
+                BtnCreate.IsEnabled = true;
                 return;
+            }
 
             string? partialZipPath = null;
-            _isBackupRunning = true;
-            BtnCreate.IsEnabled = false;
             BtnRestore.IsEnabled = false;
             BtnDelete.IsEnabled = false;
             BackupListBox.IsEnabled = false;

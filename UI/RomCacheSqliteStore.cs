@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite;
+using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -70,7 +70,7 @@ internal static class RomCacheSqliteStore
                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => line.Trim())
                 .Take(4));
-            Debug.WriteLine(
+            QuickPlayCSharp.UI.GpcDebug.WriteLine(
                 $"[GPC-PERF][SqliteValidationFirstChanceException] occurrence={occurrence}; stage={validationStage}; elapsedMs={validationTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}; stack={topFrames}; innerType={innerType}; innerMessage={innerMessage}; innerStack={innerFrames}");
         };
 
@@ -143,14 +143,14 @@ internal static class RomCacheSqliteStore
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[GPC-PERF][SqliteValidationFailure] stage={validationStage}; elapsedMs={validationTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}");
+                QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteValidationFailure] stage={validationStage}; elapsedMs={validationTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}");
                 return false;
             }
             finally
             {
                 long databaseFileBytes = 0;
                 try { if (File.Exists(path)) databaseFileBytes = new FileInfo(path).Length; } catch { }
-                Debug.WriteLine(
+                QuickPlayCSharp.UI.GpcDebug.WriteLine(
                     $"[GPC-PERF][SqliteValidationDetail] totalMs={validationTimer.ElapsedMilliseconds}; databaseFileBytes={databaseFileBytes}; connectionOpenMs={connectionOpenMs}; integrityCheckMs={integrityCheckMs}; schemaVersionMs={schemaVersionMs}; romCountMs={romCountMs}; metadataCountMs={metadataCountMs}; matchingFirstChanceExceptions={matchingFirstChanceExceptions}; finalStage={validationStage}");
             }
         }
@@ -847,14 +847,14 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             UpdateMetadataAfterRowMutation(connection, transaction);
             transaction.Commit();
             replaceTimer.Stop();
-            Debug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, elapsedMs={replaceTimer.ElapsedMilliseconds}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, elapsedMs={replaceTimer.ElapsedMilliseconds}");
             return rowIds;
         }
         catch
         {
             transaction.Rollback();
             replaceTimer.Stop();
-            Debug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, rollback=true, elapsedMs={replaceTimer.ElapsedMilliseconds}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, rollback=true, elapsedMs={replaceTimer.ElapsedMilliseconds}");
             throw;
         }
     }
@@ -991,7 +991,7 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         if (!hasRowChanges && existing.Count == desired.Count)
         {
             syncTimer.Stop();
-            Debug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=true; input={desired.Count}; existing={existing.Count}; insert=0; update=0; delete=0; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=true; input={desired.Count}; existing={existing.Count}; insert=0; update=0; delete=0; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
             return 0;
         }
 
@@ -1059,7 +1059,7 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                         }
                     }
 
-                    Debug.WriteLine(
+                    QuickPlayCSharp.UI.GpcDebug.WriteLine(
                         $"[GPC-SQLITE-DIFF] key={item.Key}; " +
                         $"oldSortOrder={old.SortOrder}; newSortOrder={item.SortOrder}; " +
                         $"fields={string.Join(" || ", changedFields)}");
@@ -1114,7 +1114,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         transaction.Commit();
         commitTimer.Stop();
         syncTimer.Stop();
-        Debug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=false; input={desired.Count}; existing={existing.Count}; insert={insertCount}; update={updateCount}; delete={deleteCount}; changed={changedCount}; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; sqlWriteMs={sqlWriteTimer.ElapsedMilliseconds}; commitMs={commitTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
+        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=false; input={desired.Count}; existing={existing.Count}; insert={insertCount}; update={updateCount}; delete={deleteCount}; changed={changedCount}; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; sqlWriteMs={sqlWriteTimer.ElapsedMilliseconds}; commitMs={commitTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
         return changedCount;
     }
 
@@ -1345,7 +1345,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             if (rowCountFromDatabase > 0)
                 throw new InvalidDataException("rom_data.sqlite3 缺少必要的 F_* 多欄位結構，已停止載入。");
 
-            Debug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns=0; rowCountCheckMs={rowCountCheckMs}; rowCount=0");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns=0; rowCountCheckMs={rowCountCheckMs}; rowCount=0");
             return new List<LoadedRomCacheItem>();
         }
 
@@ -1530,10 +1530,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         identityKeyMs = (long)Math.Round(identityKeyTicks * ticksToMs);
         addResultMs = (long)Math.Round(addResultTicks * ticksToMs);
 
-        Debug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumnCount}; selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; createRomMs={createRomMs}; mapFieldsMs={mapFieldsMs}; readFieldValueMs={readFieldValueMs}; isDbNullMs={isDbNullMs}; getValueMs={getValueMs}; convertToStringMs={convertToStringMs}; convertColumnValueMs={convertColumnValueMs}; setPropertyValueMs={setPropertyValueMs}; identityKeyMs={identityKeyMs}; addResultMs={addResultMs}; rowLoopMs={rowLoopMs}; rowCount={rowCount}; mappedColumnsPerRow={mappedColumnCount}; rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
+        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumnCount}; selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; createRomMs={createRomMs}; mapFieldsMs={mapFieldsMs}; readFieldValueMs={readFieldValueMs}; isDbNullMs={isDbNullMs}; getValueMs={getValueMs}; convertToStringMs={convertToStringMs}; convertColumnValueMs={convertColumnValueMs}; setPropertyValueMs={setPropertyValueMs}; identityKeyMs={identityKeyMs}; addResultMs={addResultMs}; rowLoopMs={rowLoopMs}; rowCount={rowCount}; mappedColumnsPerRow={mappedColumnCount}; rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
         long gcPauseAfterMs = gcPauseBeforeMs;
         try { gcPauseAfterMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds; } catch { }
-        Debug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}");
+        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}");
 
         // 只輸出最耗時的前 12 個欄位，避免日誌過大；時間單位為 ms。
         foreach (var entry in perColumnStats
@@ -1541,20 +1541,20 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             .Take(12))
         {
             long[] v = entry.Value;
-            Debug.WriteLine($"[GPC-PERF][SqliteColumnDetail] column={entry.Key}; propertyCount={v[0]}; nullCount={v[1]}; isDbNullMs={v[2] * ticksToMs:F2}; getValueMs={v[3] * ticksToMs:F2}; convertToStringMs={v[4] * ticksToMs:F2}; convertColumnValueMs={v[5] * ticksToMs:F2}; setPropertyValueMs={v[6] * ticksToMs:F2}; totalInputChars={v[7]}; maxInputChars={v[8]}; maxSingleConvertUs={v[9] * 1000000.0 / Stopwatch.Frequency:F2}; maxConvertInputChars={v[10]}; inputLt64={v[11]}; input64To255={v[12]}; input256To1023={v[13]}; inputGe1024={v[14]}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteColumnDetail] column={entry.Key}; propertyCount={v[0]}; nullCount={v[1]}; isDbNullMs={v[2] * ticksToMs:F2}; getValueMs={v[3] * ticksToMs:F2}; convertToStringMs={v[4] * ticksToMs:F2}; convertColumnValueMs={v[5] * ticksToMs:F2}; setPropertyValueMs={v[6] * ticksToMs:F2}; totalInputChars={v[7]}; maxInputChars={v[8]}; maxSingleConvertUs={v[9] * 1000000.0 / Stopwatch.Frequency:F2}; maxConvertInputChars={v[10]}; inputLt64={v[11]}; input64To255={v[12]}; input256To1023={v[13]}; inputGe1024={v[14]}");
         }
 
         // 依目標型別彙總轉換成本，協助判斷 JSON、日期、列舉或基本型別哪一類最耗時。
         foreach (var entry in perTypeStats.OrderByDescending(x => x.Value[1]))
         {
             long[] v = entry.Value;
-            Debug.WriteLine($"[GPC-PERF][SqliteConversionTypeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? (v[1] * 1000000.0 / Stopwatch.Frequency / v[0]) : 0):F2}; totalInputChars={v[2]}; maxSingleConvertUs={v[3] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[4]}; inputLt64={v[5]}; input64To255={v[6]}; input256To1023={v[7]}; inputGe1024={v[8]}; lt64Ms={v[9] * ticksToMs:F2}; chars64To255Ms={v[10] * ticksToMs:F2}; chars256To1023Ms={v[11] * ticksToMs:F2}; ge1024Ms={v[12] * ticksToMs:F2}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteConversionTypeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? (v[1] * 1000000.0 / Stopwatch.Frequency / v[0]) : 0):F2}; totalInputChars={v[2]}; maxSingleConvertUs={v[3] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[4]}; inputLt64={v[5]}; input64To255={v[6]}; input256To1023={v[7]}; inputGe1024={v[8]}; lt64Ms={v[9] * ticksToMs:F2}; chars64To255Ms={v[10] * ticksToMs:F2}; chars256To1023Ms={v[11] * ticksToMs:F2}; ge1024Ms={v[12] * ticksToMs:F2}");
         }
 
         foreach (var entry in jsonDeserializeStats.OrderByDescending(x => x.Value[1]))
         {
             long[] v = entry.Value;
-            Debug.WriteLine($"[GPC-PERF][SqliteJsonDeserializeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? v[1] * 1000000.0 / Stopwatch.Frequency / v[0] : 0):F2}; maxSingleUs={v[2] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[3]}; lt64Count={v[4]}; chars64To255Count={v[5]}; chars256To1023Count={v[6]}; ge1024Count={v[7]}");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteJsonDeserializeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? v[1] * 1000000.0 / Stopwatch.Frequency / v[0] : 0):F2}; maxSingleUs={v[2] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[3]}; lt64Count={v[4]}; chars64To255Count={v[5]}; chars256To1023Count={v[6]}; ge1024Count={v[7]}");
         }
 
         return result;
