@@ -214,7 +214,13 @@ namespace QuickPlayCSharp.UI
         // 🚦 Startup Full Save 會在背景執行，但所有後續寫入仍必須經過
         // _writeLock；因此同一時間最多只有一個寫入者。
 
-        // ⭕ 存放從 type.txt 讀取出來的所有遊戲類型
+        // ⭕ type.json 的兩階遊戲類型資料；_gameTypes 則保留供既有下拉選單使用的顯示文字。
+        private sealed class GameTypeEntry
+        {
+            public string FirstLevel { get; set; } = string.Empty;
+            public string SecondLevel { get; set; } = string.Empty;
+        }
+
         private List<string> _gameTypes = new List<string>();
         // ⭕ 存放從 language.txt 讀取出來的所有語言種類
         private List<string> _languages = new List<string>();
@@ -5212,12 +5218,98 @@ namespace QuickPlayCSharp.UI
             // 1. 載入基本資料與配置
             try
             {
-                string typeFilePath = System.IO.Path.Combine(datsFolder, "type.txt");
-                _gameTypes = System.IO.File.Exists(typeFilePath) ? System.IO.File.ReadAllLines(typeFilePath).Select(l => l.Trim()).Where(l => !string.IsNullOrEmpty(l)).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList() : new List<string> { "Action", "Adventure", "Platform", "RPG", "Shooter" };
+                string typeJsonPath = System.IO.Path.Combine(datsFolder, "type.json");
+                string typeLegacyPath = System.IO.Path.Combine(datsFolder, "type.txt");
+                List<GameTypeEntry> typeEntries;
+
+                if (System.IO.File.Exists(typeJsonPath))
+                {
+                    typeEntries = System.Text.Json.JsonSerializer.Deserialize<List<GameTypeEntry>>(
+                        System.IO.File.ReadAllText(typeJsonPath)) ?? new List<GameTypeEntry>();
+                }
+                else if (System.IO.File.Exists(typeLegacyPath))
+                {
+                    // 首次轉換舊 TXT：只切割第一個「 / 」，保留後續內容。
+                    typeEntries = System.IO.File.ReadAllLines(typeLegacyPath)
+                        .Select(line => (line ?? string.Empty).Trim())
+                        .Where(line => line.Length > 0)
+                        .Select(line =>
+                        {
+                            int separatorIndex = line.IndexOf(" / ", StringComparison.Ordinal);
+                            return separatorIndex < 0
+                                ? new GameTypeEntry { FirstLevel = line, SecondLevel = string.Empty }
+                                : new GameTypeEntry
+                                {
+                                    FirstLevel = line.Substring(0, separatorIndex).Trim(),
+                                    SecondLevel = line.Substring(separatorIndex + 3).Trim()
+                                };
+                        })
+                        .Where(entry => !string.IsNullOrWhiteSpace(entry.FirstLevel))
+                        .ToList();
+
+                    System.IO.File.WriteAllText(
+                        typeJsonPath,
+                        System.Text.Json.JsonSerializer.Serialize(
+                            typeEntries,
+                            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                }
+                else
+                {
+                    typeEntries = new List<GameTypeEntry>
+                    {
+                        new GameTypeEntry { FirstLevel = "Action" },
+                        new GameTypeEntry { FirstLevel = "Adventure" },
+                        new GameTypeEntry { FirstLevel = "Platform" },
+                        new GameTypeEntry { FirstLevel = "RPG" },
+                        new GameTypeEntry { FirstLevel = "Shooter" }
+                    };
+                }
+
+                // 舊有 UI 仍使用字串；第二階空白時只顯示第一階。
+                _gameTypes = typeEntries
+                    .Where(entry => entry != null && !string.IsNullOrWhiteSpace(entry.FirstLevel))
+                    .Select(entry =>
+                    {
+                        string first = entry.FirstLevel.Trim();
+                        string second = (entry.SecondLevel ?? string.Empty).Trim();
+                        return second.Length == 0 ? first : $"{first} / {second}";
+                    })
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(type => type, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
                 _gameTypes.Insert(0, "");
 
-                string languageFilePath = System.IO.Path.Combine(datsFolder, "language.txt");
-                _languages = System.IO.File.Exists(languageFilePath) ? System.IO.File.ReadAllLines(languageFilePath).Select(l => l.Trim()).Where(l => !string.IsNullOrEmpty(l)).OrderBy(l => l, StringComparer.OrdinalIgnoreCase).ToList() : new List<string> { "Chinese", "English", "Japanese", "Korean" };
+                string languageJsonPath = System.IO.Path.Combine(datsFolder, "language.json");
+                string languageLegacyPath = System.IO.Path.Combine(datsFolder, "language.txt");
+                if (System.IO.File.Exists(languageJsonPath))
+                {
+                    _languages = System.Text.Json.JsonSerializer.Deserialize<List<string>>(
+                        System.IO.File.ReadAllText(languageJsonPath)) ?? new List<string>();
+                }
+                else if (System.IO.File.Exists(languageLegacyPath))
+                {
+                    _languages = System.IO.File.ReadAllLines(languageLegacyPath)
+                        .Select(line => line.Trim())
+                        .Where(line => !string.IsNullOrEmpty(line))
+                        .ToList();
+
+                    System.IO.File.WriteAllText(
+                        languageJsonPath,
+                        System.Text.Json.JsonSerializer.Serialize(
+                            _languages,
+                            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                }
+                else
+                {
+                    _languages = new List<string> { "Chinese", "English", "Japanese", "Korean" };
+                }
+
+                _languages = _languages
+                    .Where(language => !string.IsNullOrWhiteSpace(language))
+                    .Select(language => language.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(language => language, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
                 _languages.Insert(0, "");
 
                 string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
@@ -10500,7 +10592,11 @@ namespace QuickPlayCSharp.UI
                     int foundCount = 0;
                     int totalDbCount = softwareList.Count;
 
-                    string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist", $"{fileNameWithoutExt}_lost.txt");
+                    string platformLogFolder = Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory, "logs", "platforms");
+                    Directory.CreateDirectory(platformLogFolder);
+                    string lostFilePath = Path.Combine(
+                        platformLogFolder, $"{fileNameWithoutExt}_lost.log");
                     List<string> lostList = new List<string>();
 
                     // 2. 移除該平台舊的資料，避免重複累積。
@@ -10805,7 +10901,10 @@ namespace QuickPlayCSharp.UI
                     int foundCount = 0;
                     int totalDbCount = mameGames.Count(g => !g.IsBios && !g.IsDevice && g.IsRunnable);
 
-                    string lostFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_lost.txt");
+                    string platformLogFolder = Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory, "logs", "platforms");
+                    Directory.CreateDirectory(platformLogFolder);
+                    string lostFilePath = Path.Combine(platformLogFolder, "mame_lost.log");
                     List<string> lostlist = new List<string>();
 
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
@@ -11039,7 +11138,7 @@ namespace QuickPlayCSharp.UI
                                     $"平台類型：大型電玩 Arcade ({cleanPlatformName})\n" +
                                     $"- 資料庫總遊戲數：{totalDbCount} 筆\n" +
                                     $"- 實際成功配對並加入清單：{foundCount} 筆\n" +
-                                    $"- 未能找到檔案的遺漏清單已存至：dats/mame_lost.txt",
+                                    $"- 未能找到檔案的遺漏清單已存至：logs/platforms/mame_lost.log",
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 }
@@ -34989,6 +35088,120 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             BuildGroupIndex();
             RefreshListKeepSearchMode();
             TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+        }
+
+        // =========================================================
+        // 遊戲類型管理
+        // TypeSetting 視窗直接維護 dats/type.json；
+        // 關閉視窗後重新載入，讓主視窗後續的類型下拉選單立即使用最新資料。
+        // =========================================================
+        private void BtnTypeSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var settingsWindow = new QuickPlayCSharp.UI.TypeSetting
+            {
+                Owner = this
+            };
+
+            settingsWindow.ShowDialog();
+
+            ReloadGameTypesFromJson();
+        }
+
+        private void ReloadGameTypesFromJson()
+        {
+            try
+            {
+                string typeJsonPath = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "dats",
+                    "type.json");
+
+                if (!File.Exists(typeJsonPath))
+                    return;
+
+                List<GameTypeEntry> typeEntries =
+                    JsonSerializer.Deserialize<List<GameTypeEntry>>(
+                        File.ReadAllText(typeJsonPath, Encoding.UTF8))
+                    ?? new List<GameTypeEntry>();
+
+                _gameTypes = typeEntries
+                    .Where(entry =>
+                        entry != null &&
+                        !string.IsNullOrWhiteSpace(entry.FirstLevel))
+                    .Select(entry =>
+                    {
+                        string first = entry.FirstLevel.Trim();
+                        string second = (entry.SecondLevel ?? string.Empty).Trim();
+                        return second.Length == 0
+                            ? first
+                            : $"{first} / {second}";
+                    })
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                _gameTypes.Insert(0, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine(
+                    $"[GameTypeSettings] Reload type.json failed: {ex}");
+                TopmostMessageBox.Show(
+                    $"重新載入遊戲類型失敗：{ex.Message}",
+                    "遊戲類型管理",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        // =========================================================
+        // 遊戲語言管理
+        // LanguageSetting 視窗直接維護 dats/language.json；
+        // 關閉視窗後重新載入，讓主視窗後續的語言下拉選單立即使用最新資料。
+        // =========================================================
+        private void BtnLanguageSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var settingsWindow = new QuickPlayCSharp.UI.LanguageSetting
+            {
+                Owner = this
+            };
+
+            settingsWindow.ShowDialog();
+            ReloadLanguagesFromJson();
+        }
+
+        private void ReloadLanguagesFromJson()
+        {
+            try
+            {
+                string languageJsonPath = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "dats",
+                    "language.json");
+
+                if (!File.Exists(languageJsonPath))
+                    return;
+
+                List<string> languages = JsonSerializer.Deserialize<List<string>>(
+                    File.ReadAllText(languageJsonPath, Encoding.UTF8)) ?? new List<string>();
+
+                _languages = languages
+                    .Where(language => !string.IsNullOrWhiteSpace(language))
+                    .Select(language => language.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(language => language, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                _languages.Insert(0, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[LanguageSettings] Reload language.json failed: {ex}");
+                TopmostMessageBox.Show(
+                    $"重新載入遊戲語言失敗：{ex.Message}",
+                    "遊戲語言管理",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
         }
 
         private void RebuildSortWeightsAfterNameChange()

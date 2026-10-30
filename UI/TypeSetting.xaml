@@ -1,0 +1,168 @@
+<Window x:Class="QuickPlayCSharp.UI.TypeSetting"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="遊戲類型管理"
+        Width="760"
+        Height="590"
+        MinWidth="650"
+        MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="#F3F5F8"
+        FontFamily="Microsoft JhengHei UI"
+        FontSize="14">
+    <Window.Resources>
+        <Style x:Key="ActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="MinWidth" Value="82"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#CBD2DC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#263445"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+            <Setter Property="Background" Value="#2563EB"/>
+            <Setter Property="BorderBrush" Value="#2563EB"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style TargetType="ListBox">
+            <Setter Property="BorderBrush" Value="#CBD2DC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="2,0,2,14">
+            <TextBlock Text="遊戲類型管理"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="#1E293B"/>
+            <TextBlock Text="管理遊戲類型的第一階與第二階分類，變更會儲存至 dats\type.json。"
+                       Margin="0,5,0,0"
+                       Foreground="#64748B"/>
+        </StackPanel>
+
+        <TabControl x:Name="TabTypeSettings"
+                    Grid.Row="1"
+                    Background="Transparent"
+                    BorderBrush="#D7DEE8"
+                    SelectionChanged="TabTypeSettings_SelectionChanged">
+            <TabItem Header="第一階類型管理" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="第一階類型"
+                               FontWeight="SemiBold"
+                               Foreground="#334155"
+                               Margin="0,0,0,9"/>
+
+                    <ListBox x:Name="LstFirstLevel"
+                             Grid.Row="1"
+                             SelectionMode="Single"
+                             SelectionChanged="LstFirstLevel_SelectionChanged"
+                             MouseDoubleClick="LstFirstLevel_MouseDoubleClick"/>
+
+                    <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddFirst_Click"/>
+                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditFirst_Click"/>
+                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteFirst_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstUp_Click"/>
+                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstDown_Click"/>
+                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortFirst_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="第二階類型管理" Padding="14,8">
+                <Grid Margin="14">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="所屬第一階類型"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,12,0"
+                                   FontWeight="SemiBold"
+                                   Foreground="#334155"/>
+                        <ComboBox x:Name="CmbFirstLevel"
+                                  Grid.Column="1"
+                                  Height="34"
+                                  MinWidth="220"
+                                  VerticalContentAlignment="Center"
+                                  SelectionChanged="CmbFirstLevel_SelectionChanged"/>
+                    </Grid>
+
+                    <ListBox x:Name="LstSecondLevel"
+                             Grid.Row="1"
+                             SelectionMode="Single"
+                             MouseDoubleClick="LstSecondLevel_MouseDoubleClick"/>
+
+                    <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddSecond_Click"/>
+                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditSecond_Click"/>
+                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteSecond_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondUp_Click"/>
+                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondDown_Click"/>
+                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortSecond_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <DockPanel Grid.Row="2" Margin="0,16,0,0">
+            <TextBlock x:Name="TxtStatus"
+                       VerticalAlignment="Center"
+                       Foreground="#64748B"
+                       Text="修改完成後請按「儲存」。"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="取消"
+                        Style="{StaticResource ActionButtonStyle}"
+                        Margin="0,0,8,0"
+                        Click="BtnCancel_Click"/>
+                <Button Content="儲存"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Margin="0"
+                        MinWidth="100"
+                        Click="BtnSave_Click"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>
