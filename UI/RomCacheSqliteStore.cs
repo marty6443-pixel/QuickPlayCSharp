@@ -494,7 +494,7 @@ internal static class RomCacheSqliteStore
     /// 在單一 SQLite Transaction 中執行明確的新增、更新、刪除清單。
     /// Update/Delete 必須提供既有 RowId；Insert 的 RowId 會由 SQLite 配發。
     /// </summary>
-    public static int ApplyBatch(string sqlitePath, IReadOnlyList<RomCacheBatchInsert>? inserts,
+    public static RomCacheBatchApplyResult ApplyBatch(string sqlitePath, IReadOnlyList<RomCacheBatchInsert>? inserts,
         IReadOnlyList<RomCacheBatchUpdate>? updates, IReadOnlyList<long>? deleteRowIds)
     {
         EnsureParentDirectory(sqlitePath);
@@ -517,6 +517,7 @@ internal static class RomCacheSqliteStore
         EnsureCoreTables(connection);
         using var transaction = connection.BeginTransaction();
         int changed = 0;
+        var insertedRowIds = new List<long>();
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
@@ -554,13 +555,25 @@ internal static class RomCacheSqliteStore
                 rowIdCommand.Transaction = transaction;
                 rowIdCommand.CommandText = "SELECT last_insert_rowid();";
                 long insertedRowId = Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+                insertedRowIds.Add(insertedRowId);
                 SyncRomColumnsFromFields(connection, transaction, insertedRowId, BuildObjectFields(item.Rom));
             }
         }
         if (changed > 0) UpdateMetadataAfterRowMutation(connection, transaction);
         transaction.Commit();
-        return changed;
+        return new RomCacheBatchApplyResult
+        {
+            ChangedRows = changed,
+            InsertedRowIds = insertedRowIds
+        };
     }
+
+    public sealed class RomCacheBatchApplyResult
+    {
+        public int ChangedRows { get; init; }
+        public IReadOnlyList<long> InsertedRowIds { get; init; } = Array.Empty<long>();
+    }
+
     public sealed class RomCacheBatchInsert
     {
         public int SortOrder { get; init; }
@@ -722,6 +735,127 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             create.Transaction = transaction;
             create.CommandText = $"CREATE INDEX IF NOT EXISTS {QuoteIdentifier(index.Name)} ON RomCache ({QuoteIdentifier(index.Column)});";
             create.ExecuteNonQuery();
+        }
+    }
+
+    public sealed class RomCachePlatformReplaceItem
+    {
+        public int SortOrder { get; init; }
+        public GameRom Rom { get; init; } = null!;
+    }
+
+    /// <summary>
+    /// 以單一 SQLite transaction 完整替換指定平台；不讀取或比較其他平台的 ROM 欄位。
+    /// 回傳的 RowId 順序與 items 相同，供 MainWindow 直接重建物件追蹤映射。
+    /// </summary>
+    public static List<long> ReplacePlatformItems(
+        string sqlitePath,
+        string platform,
+        IReadOnlyList<RomCachePlatformReplaceItem> items)
+    {
+        if (string.IsNullOrWhiteSpace(platform))
+            throw new ArgumentException("平台名稱不可為空。", nameof(platform));
+        if (items == null) throw new ArgumentNullException(nameof(items));
+        if (items.Any(x => x == null || x.Rom == null ||
+            !string.Equals(x.Rom.Platform, platform, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("平台替換清單包含空項目或不同平台的 ROM。");
+
+        EnsureParentDirectory(sqlitePath);
+        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
+        connection.Open();
+        EnsureCoreTables(connection);
+
+        var replaceTimer = Stopwatch.StartNew();
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            // 只讀取一次資料表結構，確保 GameRom 的 F_* 欄位已存在。
+            var fieldsByItem = new List<Dictionary<string, string?>>(items.Count);
+            var allFields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in items)
+            {
+                var fields = BuildObjectFields(item.Rom);
+                fieldsByItem.Add(fields);
+                foreach (string propertyName in fields.Keys)
+                    allFields[propertyName] = GetSafeColumnName(propertyName);
+            }
+
+            var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var schema = connection.CreateCommand())
+            {
+                schema.Transaction = transaction;
+                schema.CommandText = "PRAGMA table_info(RomCache);";
+                using var reader = schema.ExecuteReader();
+                while (reader.Read()) existingColumns.Add(reader.GetString(1));
+            }
+            foreach (string column in allFields.Values)
+            {
+                if (existingColumns.Contains(column)) continue;
+                using var alter = connection.CreateCommand();
+                alter.Transaction = transaction;
+                alter.CommandText = $"ALTER TABLE RomCache ADD COLUMN {QuoteIdentifier(column)} TEXT NULL;";
+                alter.ExecuteNonQuery();
+                existingColumns.Add(column);
+            }
+
+            if (!existingColumns.Contains("F_Platform"))
+                throw new InvalidDataException("SQLite ROM 快取缺少 F_Platform 欄位，無法安全替換指定平台。");
+
+            using (var delete = connection.CreateCommand())
+            {
+                delete.Transaction = transaction;
+                delete.CommandText = "DELETE FROM RomCache WHERE F_Platform = $platform;";
+                delete.Parameters.AddWithValue("$platform", platform);
+                delete.ExecuteNonQuery();
+            }
+
+            string[] fieldColumns = existingColumns
+                .Where(c => c.StartsWith("F_", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            string columnList = string.Join(", ", new[] { "SortOrder" }.Concat(fieldColumns.Select(QuoteIdentifier)));
+            string parameterList = string.Join(", ", new[] { "$order" }.Concat(
+                fieldColumns.Select((_, i) => "$f" + i.ToString(CultureInfo.InvariantCulture))));
+            using var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = $"INSERT INTO RomCache ({columnList}) VALUES ({parameterList});";
+            var orderParameter = insert.Parameters.Add("$order", SqliteType.Integer);
+            var fieldParameters = fieldColumns.Select((_, i) =>
+                insert.Parameters.Add("$f" + i.ToString(CultureInfo.InvariantCulture), SqliteType.Text)).ToArray();
+            insert.Prepare();
+            using var rowIdCommand = connection.CreateCommand();
+            rowIdCommand.Transaction = transaction;
+            rowIdCommand.CommandText = "SELECT last_insert_rowid();";
+            rowIdCommand.Prepare();
+
+            var rowIds = new List<long>(items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                orderParameter.Value = items[i].SortOrder;
+                Dictionary<string, string?> fields = fieldsByItem[i];
+                for (int columnIndex = 0; columnIndex < fieldColumns.Length; columnIndex++)
+                {
+                    string propertyName = fieldColumns[columnIndex].Substring(2);
+                    fieldParameters[columnIndex].Value =
+                        fields.TryGetValue(propertyName, out string? value) && value != null
+                            ? value : DBNull.Value;
+                }
+                insert.ExecuteNonQuery();
+                rowIds.Add(Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture));
+            }
+
+            UpdateMetadataAfterRowMutation(connection, transaction);
+            transaction.Commit();
+            replaceTimer.Stop();
+            Debug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, elapsedMs={replaceTimer.ElapsedMilliseconds}");
+            return rowIds;
+        }
+        catch
+        {
+            transaction.Rollback();
+            replaceTimer.Stop();
+            Debug.WriteLine($"[GPC-PERF][SQLitePlatformReplace] platform={platform}, inserted={items.Count}, rollback=true, elapsedMs={replaceTimer.ElapsedMilliseconds}");
+            throw;
         }
     }
 
