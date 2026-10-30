@@ -145,6 +145,7 @@ namespace QuickPlayCSharp.UI
         private readonly HashSet<GameRom> _trackedRomObjects = new HashSet<GameRom>();
         private readonly HashSet<GameRom> _dirtyRomObjects = new HashSet<GameRom>();
         private readonly Dictionary<GameRom, long> _romPropertyVersions = new Dictionary<GameRom, long>();
+        private bool _isApplyingNameExchange = false; // 純顯示名稱交換不觸發 Dirty
         private bool _romTrackingReady = false;
         private bool _romCacheRequiresFullSync = true;
         private long _romCacheFullSyncVersion = 0;
@@ -3102,36 +3103,69 @@ namespace QuickPlayCSharp.UI
 
         // 一般平台 Scan 的名稱交換統一在資料配置完成後執行。
         // 呼叫前先解除既有交換狀態，再依目前設定交換一次，確保此方法可重複呼叫。
-        private void ApplyGeneralPlatformNameExchangePolicy(IEnumerable<GameRom> roms)
+        private void ApplyNameExchangePolicy(IEnumerable<GameRom> roms)
         {
-            if (roms == null)
-                return;
-
-            string targetLanguage = _cachedGameAISettings?.TargetLanguage ?? string.Empty;
-            bool shouldExchange =
-                _cachedGameAISettings != null &&
-                _cachedGameAISettings.RenameAction == "ChangeToLangName";
-
-            foreach (var rom in roms)
+            if (roms == null) return;
+            bool previousGuard = _isApplyingNameExchange;
+            _isApplyingNameExchange = true;
+            try
             {
-                if (rom == null)
-                    continue;
-
-                NormalizeGameRomNameSemantics(rom);
-
-                bool hasLanguageDifference =
-                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                    !string.IsNullOrWhiteSpace(rom.Language) &&
-                    !string.Equals(rom.Language, targetLanguage, StringComparison.OrdinalIgnoreCase);
-
-                if (shouldExchange && hasLanguageDifference)
+                string targetLanguage = _cachedGameAISettings?.TargetLanguage ?? string.Empty;
+                bool shouldExchange = _cachedGameAISettings?.RenameAction == "ChangeToLangName";
+                foreach (GameRom rom in roms)
                 {
-                    string temp = rom.RomName ?? string.Empty;
-                    rom.RomName = rom.AlternativeName;
-                    rom.AlternativeName = temp;
-                    rom.IsNameExchanged = true;
+                    if (rom == null) continue;
+                    NormalizeGameRomNameSemantics(rom);
+                    bool hasLanguageDifference =
+                        !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
+                        !string.IsNullOrWhiteSpace(rom.Language) &&
+                        !string.Equals(rom.Language, targetLanguage, StringComparison.OrdinalIgnoreCase);
+                    if (shouldExchange && hasLanguageDifference)
+                    {
+                        string temp = rom.RomName ?? string.Empty;
+                        rom.RomName = rom.AlternativeName;
+                        rom.AlternativeName = temp;
+                        rom.IsNameExchanged = true;
+                    }
                 }
             }
+            finally { _isApplyingNameExchange = previousGuard; }
+        }
+
+        private void ApplyGeneralPlatformNameExchangePolicy(IEnumerable<GameRom> roms) =>
+            ApplyNameExchangePolicy(roms);
+
+        private bool TryPersistAiAlternativeName(GameRom source, string translatedName)
+        {
+            if (source == null || string.IsNullOrWhiteSpace(translatedName)) return false;
+            GameRom target = FindSameRomInAllScannedRoms(source) ?? source;
+            if (!_romCacheRowIds.TryGetValue(target, out long rowId) || rowId <= 0)
+            {
+                Debug.WriteLine($"[AI Name Update] Missing safe SQLite RowId mapping; platform={source.Platform}; path={source.RomPath}; group={source.GroupId}");
+                return false;
+            }
+            RomCacheSqliteStore.NameFields? stored = RomCacheSqliteStore.UpdateAlternativeNameAndReadNames(
+                GetRomCacheSqlitePath(), rowId, translatedName);
+            if (stored == null) return false;
+
+            bool previousGuard = _isApplyingNameExchange;
+            _isApplyingNameExchange = true;
+            try
+            {
+                target.RomName = stored.RomName;
+                target.AlternativeName = stored.AlternativeName;
+                target.IsNameExchanged = false;
+                if (!ReferenceEquals(source, target))
+                {
+                    source.RomName = stored.RomName;
+                    source.AlternativeName = stored.AlternativeName;
+                    source.IsNameExchanged = false;
+                }
+            }
+            finally { _isApplyingNameExchange = previousGuard; }
+
+            ApplyNameExchangePolicy(ReferenceEquals(source, target) ? new[] { target } : new[] { target, source });
+            return true;
         }
 
         private static void ApplyPlatformBasicGameRecord(GameRom rom, PlatformBasicGameRecord record)
@@ -4515,12 +4549,93 @@ namespace QuickPlayCSharp.UI
                     return reportText;
                 }
 
-                // 先產生初始報告，依固定順序處理兩種可修復問題：
-                // 1. DisplayMargin 格式異常；2. 重複 Child PathName。
-                // 不論使用者選擇修正或略過，最後都重新診斷一次並輸出同一份最終報告。
+                // Phase 1：將目前記憶體中的名稱互換狀態還原成固定欄位語意。
+                // RomName = 英文遊戲名稱；AlternativeName = 其他語言名稱。
+                // 只有 IsNameExchanged=true 的紀錄需要交換回來；接著一律設為 false，
+                // 並立即完整寫入 SQLite。此階段成功前，不繼續後續診斷，避免把未正規化資料當成基準。
                 var repairHistory = new List<string>();
+                _allScannedRoms ??= new List<GameRom>();
+                var nameExchangeSnapshots = _allScannedRoms
+                    .Where(rom => rom != null && rom.IsNameExchanged)
+                    .Select(rom => new
+                    {
+                        Rom = rom,
+                        RomName = rom.RomName,
+                        AlternativeName = rom.AlternativeName,
+                        IsNameExchanged = rom.IsNameExchanged
+                    })
+                    .ToList();
+                int restoredNameExchangeRows = nameExchangeSnapshots.Count;
+                var phase1Stopwatch = Stopwatch.StartNew();
+                bool phase1SqliteWriteSucceeded = false;
+                try
+                {
+                    foreach (var snapshot in nameExchangeSnapshots)
+                    {
+                        string currentRomName = snapshot.Rom.RomName ?? string.Empty;
+                        snapshot.Rom.RomName = snapshot.Rom.AlternativeName ?? string.Empty;
+                        snapshot.Rom.AlternativeName = currentRomName;
+                        snapshot.Rom.IsNameExchanged = false;
+                    }
+
+                    // 驗證記憶體中已沒有任何互換旗標，再完整提交 SQLite。
+                    int remainingExchangedRows = _allScannedRoms.Count(rom => rom != null && rom.IsNameExchanged);
+                    if (remainingExchangedRows != 0)
+                        throw new InvalidDataException($"Phase 1 正規化後仍有 {remainingExchangedRows} 筆 IsNameExchanged=true。");
+
+                    // 無論本次有沒有需要交換的紀錄，都完整提交一次，確保 SQLite
+                    // 與目前 AllScannedRoms 一致，並將所有紀錄的旗標保存為 false。
+                    _isDataDirty = true;
+                    phase1SqliteWriteSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
+                    if (!phase1SqliteWriteSucceeded)
+                        throw new IOException("SQLite 完整寫入回報失敗；Phase 1 不視為完成。");
+
+                    // 寫入後重新讀取 SQLite，確認資料筆數一致且資料庫中已沒有 true 旗標。
+                    List<GameRom>? sqliteVerificationRows =
+                        RomCacheSqliteStore.ReadItems(GetRomCacheSqlitePath());
+                    if (sqliteVerificationRows == null)
+                        throw new IOException("SQLite 寫入後驗證失敗：ReadItems 回傳 null。");
+                    if (sqliteVerificationRows.Count != _allScannedRoms.Count)
+                        throw new InvalidDataException(
+                            $"SQLite 寫入後筆數不一致：記憶體={_allScannedRoms.Count}，SQLite={sqliteVerificationRows.Count}。");
+                    int sqliteExchangedRows = sqliteVerificationRows.Count(rom => rom != null && rom.IsNameExchanged);
+                    if (sqliteExchangedRows != 0)
+                        throw new InvalidDataException(
+                            $"SQLite 寫入後仍有 {sqliteExchangedRows} 筆 IsNameExchanged=true。");
+
+                    repairHistory.Add(
+                        $"Phase 1－名稱互換狀態正規化：成功；還原名稱筆數={restoredNameExchangeRows}；IsNameExchanged=true 剩餘筆數=0；SQLite 完整寫入=成功；耗時={phase1Stopwatch.ElapsedMilliseconds} ms");
+                }
+                catch (Exception phase1Ex)
+                {
+                    // 若提交失敗，將記憶體中已交換的項目還原到執行前狀態；不繼續後續診斷。
+                    // SQLite 尚未回報成功時才還原記憶體；若寫入已成功但讀回驗證失敗，
+                    // 保留已正規化狀態，讓使用者可安全重跑 Phase 1，不會把名稱再交換一次。
+                    if (!phase1SqliteWriteSucceeded)
+                    {
+                        foreach (var snapshot in nameExchangeSnapshots)
+                        {
+                            snapshot.Rom.RomName = snapshot.RomName;
+                            snapshot.Rom.AlternativeName = snapshot.AlternativeName;
+                            snapshot.Rom.IsNameExchanged = snapshot.IsNameExchanged;
+                        }
+                    }
+                    _isDataDirty = true;
+                    Debug.WriteLine($"[GameDataDiagnostic][Full][Phase1NameNormalization][Failed] RestoredRows={restoredNameExchangeRows}; {phase1Ex}");
+                    TopmostMessageBox.Show(
+                        $"完整遊戲資料診斷的 Phase 1（名稱互換狀態正規化）未能完成，因此已停止後續診斷。\n\n已還原記憶體中的名稱與旗標；請檢查 SQLite 寫入 log 後再重新執行。\n\n錯誤：{phase1Ex.Message}",
+                        "完整遊戲資料診斷－Phase 1 失敗",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                    return;
+                }
+
+                // Phase 1 成功後才產生初始報告，依固定順序處理兩種可修復問題：
+                // 2. DisplayMargin 格式異常；3. 重複 Child PathName；最後掃描圖檔與說明書。
+                // 不論使用者選擇修正或略過，最後都重新診斷一次並輸出同一份最終報告。
                 string report = await BuildAndWriteReportAsync();
 
+                // Phase 2：檢查並依使用者選擇修正 DisplayMargin。
                 int marginMismatchCount = GetDiagnosticReportCount(report, "記憶體 DisplayMargin 格式異常筆數：");
                 //Debug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairCheck] MismatchRows={marginMismatchCount}; ReportPath={reportPath}");
                 if (marginMismatchCount > 0)
@@ -4595,7 +4710,7 @@ namespace QuickPlayCSharp.UI
                     //Debug.WriteLine("[GameDataDiagnostic][Full][DisplayMarginRepairCheck] MismatchRows=0; PromptSkipped=True");
                 }
 
-                // 第二種問題一定在 DisplayMargin 問答與處理結束後才檢查、詢問。
+                // Phase 3：第二種問題一定在 DisplayMargin 問答與處理結束後才檢查、詢問。
                 List<GameRom> duplicateChildren = FindDuplicateChildRoms();
                 int duplicateGroups = (_allScannedRoms ?? new List<GameRom>())
                     .Where(r => r != null && r.IsGroupChild &&
@@ -4655,7 +4770,7 @@ namespace QuickPlayCSharp.UI
                     //Debug.WriteLine("[GameDataDiagnostic][Full][DuplicateChildCheck] DuplicateRows=0; PromptSkipped=True");
                 }
 
-                // 第三階段：完整掃描所有平台的遊戲圖檔與說明書。
+                // Phase 4：完整掃描所有平台的遊戲圖檔與說明書。
                 // 平常啟動、F5、切換平台不再觸發完整圖檔掃描；由使用者主動執行完整診斷時才核對 ImageExists。
                 var imageScanStopwatch = Stopwatch.StartNew();
                 await _imageScanGate.WaitAsync();
@@ -4666,16 +4781,16 @@ namespace QuickPlayCSharp.UI
                     int imageScanChangedRows = await ScanImageExistenceForRomsAsync(allImageScanRoms);
                     bool imageScanSaved = imageScanChangedRows == 0 || await SaveRomCacheToDiskAsync(fullSave: true);
                     string imageScanSummary =
-                        $"第三階段－遊戲圖檔與說明書掃描：ROM 筆數={allImageScanRoms.Count}；ImageExists 變更筆數={imageScanChangedRows}；" +
+                        $"Phase 4－遊戲圖檔與說明書掃描：ROM 筆數={allImageScanRoms.Count}；ImageExists 變更筆數={imageScanChangedRows}；" +
                         $"快取提交={(imageScanChangedRows == 0 ? "不需要" : imageScanSaved ? "成功" : "失敗")}；耗時={imageScanStopwatch.ElapsedMilliseconds} ms";
-                    repairHistory.Add(imageScanSummary);
+                    repairHistory.Add(imageScanSummary.Replace("第三階段", "Phase 4", StringComparison.Ordinal));
                     //Debug.WriteLine($"[GameDataDiagnostic][Full][Phase3ImageScan] RomCount={allImageScanRoms.Count}; ChangedRomCount={imageScanChangedRows}; Saved={imageScanSaved}; ElapsedMs={imageScanStopwatch.ElapsedMilliseconds}");
                     if (!imageScanSaved)
-                        repairHistory.Add("第三階段－遊戲圖檔與說明書掃描：掃描已完成，但 SQLite 快取提交失敗；請檢查寫入 log 後重新執行完整診斷。");
+                        repairHistory.Add("Phase 4－遊戲圖檔與說明書掃描：掃描已完成，但 SQLite 快取提交失敗；請檢查寫入 log 後重新執行完整診斷。");
                 }
                 catch (Exception imageScanEx)
                 {
-                    repairHistory.Add($"第三階段－遊戲圖檔與說明書掃描：失敗；錯誤={imageScanEx.Message}");
+                    repairHistory.Add($"Phase 4－遊戲圖檔與說明書掃描：失敗；錯誤={imageScanEx.Message}");
                     //Debug.WriteLine($"[GameDataDiagnostic][Full][Phase3ImageScanException] {imageScanEx}");
                 }
                 finally
@@ -4683,7 +4798,7 @@ namespace QuickPlayCSharp.UI
                     _imageScanGate.Release();
                 }
 
-                // 三個階段都處理完（或使用者選擇略過/掃描失敗）後，統一重新診斷並寫入最終報告。
+                // 所有階段都處理完（或使用者選擇略過/掃描失敗）後，統一重新診斷並寫入最終報告。
                 report = await BuildAndWriteReportAsync();
                 var finalReportDetails = new StringBuilder();
                 finalReportDetails.AppendLine();
@@ -5191,27 +5306,10 @@ namespace QuickPlayCSharp.UI
             bool romFileNameChanged = SynchronizeRomFileNamesFromRomPath();
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=SynchronizeRomFileNamesFromRomPath elapsedMs={normalizeStepTimer.ElapsedMilliseconds}, changed={romFileNameChanged}");
 
-            // 名稱互換完成後，統一重新建立 SortWeight。
+            // SQLite 讀入標準名稱順序；只有顯示設定要求時才交換記憶體欄位。
             normalizeStepTimer.Restart();
-            if (_cachedGameAISettings != null &&
-                _cachedGameAISettings.RenameAction == "ChangeToLangName")
-            {
-                string targetNameLang = _cachedGameAISettings.TargetLanguage;
-                foreach (var rom in (_allScannedRoms ?? new List<GameRom>()))
-                {
-                    bool hasLangDiff =
-                        !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                        !string.IsNullOrWhiteSpace(rom.Language) &&
-                        !string.Equals(rom.Language, targetNameLang, StringComparison.OrdinalIgnoreCase);
-                    if (hasLangDiff && !rom.IsNameExchanged)
-                    {
-                        string temp = rom.RomName ?? string.Empty;
-                        rom.RomName = rom.AlternativeName;
-                        rom.AlternativeName = temp;
-                        rom.IsNameExchanged = true;
-                    }
-                }
-            }
+            if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                ApplyNameExchangePolicy(_allScannedRoms);
             Debug.WriteLine($"[GPC-PERF][StartupDetail] phase=ApplyStartupNameExchange elapsedMs={normalizeStepTimer.ElapsedMilliseconds}, renameAction={_cachedGameAISettings?.RenameAction ?? "(none)"}");
 
             normalizeStepTimer.Restart();
@@ -7195,6 +7293,15 @@ namespace QuickPlayCSharp.UI
             RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
             // 圖檔存在性不再於切換平台時額外掃描；完整核對由「遊戲資料完整診斷」第三階段
             // 或設定視窗中的「遊戲圖檔與說明書掃描」手動執行。
+
+            // 平台切換時，僅對目前平台套用名稱顯示政策；SQLite 不保存交換後順序。
+            if (_cachedGameAISettings?.RenameAction == "ChangeToLangName" &&
+                tagStr.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                string selectedPlatformName = tagStr.Substring("PLAT_".Length).Trim();
+                ApplyNameExchangePolicy(_allScannedRoms.Where(r =>
+                    string.Equals((r.Platform ?? string.Empty).Trim(), selectedPlatformName, StringComparison.OrdinalIgnoreCase)));
+            }
 
             // =========================================================
             // 更新目前遊戲清單
@@ -10414,32 +10521,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 4. 掃描完成後立即依目前「遊戲名稱管理」設定套用名稱互換。
-                    //    Window_Loaded 時才套用會造成：F5/重啟前看起來沒有互換。
-                    //    Softlist 新建立的 GameRom 預設 IsNameExchanged=false，
-                    //    因此這裡必須在加入總資料庫前直接套用。
-                    if (_cachedGameAISettings != null &&
-                        _cachedGameAISettings.RenameAction == "ChangeToLangName")
-                    {
-                        foreach (var rom in platformRoms)
-                        {
-                            bool hasLangDiff =
-                                !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                                !string.IsNullOrWhiteSpace(rom.Language) &&
-                                !string.Equals(
-                                    rom.Language,
-                                    _cachedGameAISettings.TargetLanguage,
-                                    StringComparison.OrdinalIgnoreCase);
-
-                            if (hasLangDiff && !rom.IsNameExchanged)
-                            {
-                                string temp = rom.RomName ?? string.Empty;
-                                rom.RomName = rom.AlternativeName;
-                                rom.AlternativeName = temp;
-                                rom.IsNameExchanged = true;
-                            }
-                        }
-                    }
+                    // Softlist 新資料使用標準名稱順序；依目前顯示設定套用統一政策。
+                    if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                        ApplyNameExchangePolicy(platformRoms);
 
                     // 5. 輸出遺漏清單
                     try
@@ -12680,6 +12764,12 @@ namespace QuickPlayCSharp.UI
 
             string propertyName = e.PropertyName ?? string.Empty;
             if (string.IsNullOrWhiteSpace(propertyName) || RomUiOnlyProperties.Contains(propertyName))
+                return;
+
+            if (_isApplyingNameExchange &&
+                (propertyName == nameof(GameRom.RomName) ||
+                 propertyName == nameof(GameRom.AlternativeName) ||
+                 propertyName == nameof(GameRom.IsNameExchanged)))
                 return;
 
             _isDataDirty = true;
@@ -34416,104 +34506,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
 
             // =========================================================
-            // 5. 在記憶體中套用名稱互換
-            // =========================================================
-
-            foreach (var rom in _allScannedRoms)
-            {
-                // ⭐ 名稱互換條件：
-                //
-                // 只有 Language 有值、且與 TargetLanguage 不同時才交換。
-                // Language 未設定 / 空白時，不把它視為語言不同，避免誤觸名稱互換。
-                bool hasLangDiff =
-                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                    !string.IsNullOrWhiteSpace(rom.Language) &&
-                    !string.Equals(
-                        rom.Language,
-                        newTargetLang,
-                        StringComparison.OrdinalIgnoreCase);
-
-                if (newRenameAction == "ChangeToLangName" &&
-                    hasLangDiff)
-                {
-                    // 如果要求互換且符合條件，
-                    // 但目前還沒換過 → 互換
-                    if (!rom.IsNameExchanged)
-                    {
-                        string temp =
-                            rom.RomName ?? string.Empty;
-
-                        rom.RomName =
-                            rom.AlternativeName;
-
-                        rom.AlternativeName =
-                            temp;
-
-                        rom.IsNameExchanged = true;
-                    }
-                }
-                else
-                {
-                    // 如果改回維持原名，
-                    // 但之前被互換過 → 換回來
-                    if (rom.IsNameExchanged)
-                    {
-                        string temp =
-                            rom.RomName ?? string.Empty;
-
-                        rom.RomName =
-                            rom.AlternativeName;
-
-                        rom.AlternativeName =
-                            temp;
-
-                        rom.IsNameExchanged = false;
-                    }
-                }
-            }
-
-
-            // =========================================================
-            // 6. ⭐ 關鍵：
-            //    名稱改變後，立即同步重新建立 SortWeight
-            //
-            //    這就是以前必須 Reboot 的真正原因。
-            // =========================================================
-
+            // 5. 統一套用政策；切回 KeepName 時也會還原先前交換狀態。
+            ApplyNameExchangePolicy(_allScannedRoms);
             RebuildSortWeightsAfterNameChange();
-
-
-            // =========================================================
-            // 7. 群組索引保持同步
-            // =========================================================
-
             BuildGroupIndex();
-
-
-            // =========================================================
-            // 8. ⭐ 不再 Reboot
-            //
-            //    使用目前已經驗證成功的 Refresh 管線。
-            //    它會依目前：
-            //      - 平台
-            //      - 搜尋狀態
-            //      - 群組狀態
-            //      - 排序
-            //      - 傳統 / 卡片模式
-            //
-            //    重新建立畫面。
-            // =========================================================
-
             RefreshListKeepSearchMode();
-
-
-            // =========================================================
-            // 9. 狀態訊息
-            // =========================================================
-
-            TxtStatus.Text =
-                "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+            TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
         }
+
         private void RebuildSortWeightsAfterNameChange()
         {
             // ⭐ 名稱變更後，所有 SortWeight 統一依照：
@@ -34530,61 +34530,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // =========================================================
         private void ApplyNameExchangeSettingNow()
         {
-            string targetNameLang =
-                _cachedGameAISettings?.TargetLanguage ?? string.Empty;
-
-            bool shouldExchange =
-                _cachedGameAISettings != null &&
-                _cachedGameAISettings.RenameAction == "ChangeToLangName";
-
-            int exchangedCount = 0;
-
-            foreach (var rom in _allScannedRoms)
-            {
-                bool hasLangDiff =
-                    !string.IsNullOrWhiteSpace(rom.AlternativeName) &&
-                    !string.IsNullOrWhiteSpace(rom.Language) &&
-                    !string.Equals(
-                        rom.Language,
-                        targetNameLang,
-                        StringComparison.OrdinalIgnoreCase);
-
-                if (shouldExchange)
-                {
-                    // ChangeToLangName 模式下，是否需要交換取決於「目前 Language
-                    // 是否與 TargetLanguage 不同」。因此即使目前已經交換過，
-                    // 當使用者把 Language 改回 TargetLanguage 時，也必須立即換回。
-                    if (hasLangDiff && !rom.IsNameExchanged)
-                    {
-                        string temp = rom.RomName ?? string.Empty;
-                        rom.RomName = rom.AlternativeName;
-                        rom.AlternativeName = temp;
-                        rom.IsNameExchanged = true;
-                        exchangedCount++;
-                    }
-                    else if (!hasLangDiff && rom.IsNameExchanged)
-                    {
-                        string temp = rom.RomName ?? string.Empty;
-                        rom.RomName = rom.AlternativeName;
-                        rom.AlternativeName = temp;
-                        rom.IsNameExchanged = false;
-                        exchangedCount++;
-                    }
-                }
-                else if (rom.IsNameExchanged)
-                {
-                    // 關閉名稱互換功能時，無論 Language 為何，只要目前仍處於
-                    // UI 交換狀態，就恢復固定的「原名 / 譯名」順序。
-                    string temp = rom.RomName ?? string.Empty;
-                    rom.RomName = rom.AlternativeName;
-                    rom.AlternativeName = temp;
-                    rom.IsNameExchanged = false;
-                    exchangedCount++;
-                }
-            }
-
-            // DEBUG MARKED: Debug.WriteLine(
-                // DEBUG MARKED: $"[NameExchange][Commit] Applied={exchangedCount}, ShouldExchange={shouldExchange}, TargetLanguage={targetNameLang}");
+            ApplyNameExchangePolicy(_allScannedRoms);
         }
         // =========================================================
         // ⭐ AI 名稱同步：一定要以「同一物件 / 群組角色」辨識 ROM。
@@ -35043,67 +34989,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             _cachedGameAISettings.SelectedService = originalAIService;
 
 
-            // =========================================================
-            // 10. 根據設定決定名稱是否交換
-            // =========================================================
-
-            if (_cachedGameAISettings.RenameAction == "ChangeToLangName")
-            {
-                // AI 譯名 → RomName
-                // 原始名稱 → AlternativeName
-
-                selectedRom.RomName =
-                    aiResultName;
-
-                selectedRom.AlternativeName =
-                    originalName;
-
-                selectedRom.IsNameExchanged =
-                    true;
-            }
-            else
-            {
-                // 原始名稱 → RomName
-                // AI 譯名 → AlternativeName
-
-                selectedRom.RomName =
-                    originalName;
-
-                selectedRom.AlternativeName =
-                    aiResultName;
-
-                selectedRom.IsNameExchanged =
-                    false;
-            }
-
-
-            // =========================================================
-            // 11. 同步更新 _allScannedRoms
-            // =========================================================
-
-            // Group Parent 與 Anchor Child 可能共用 RomPath，
-            // 因此同步 _allScannedRoms 時絕對不能只用 RomPath。
+            // AI 僅提供譯名；標準欄位一律由 SQLite 更新 AlternativeName 後讀回。
             var targetInAll = FindSameRomInAllScannedRoms(selectedRom);
-
-            if (targetInAll != null)
-            {
-                targetInAll.RomName =
-                    selectedRom.RomName;
-
-                targetInAll.AlternativeName =
-                    selectedRom.AlternativeName;
-
-                targetInAll.IsNameExchanged =
-                    selectedRom.IsNameExchanged;
-            }
-
-
-            // =========================================================
-            // 12. 儲存硬碟快取
-            // =========================================================
-
-            await SaveRomCacheToDiskAsync();
-
+            if (targetInAll == null || !TryPersistAiAlternativeName(selectedRom, aiResultName))
+                throw new InvalidOperationException("AI 譯名已取得，但 SQLite RowId 對照或資料列更新失敗；已停止更新，避免記憶體與資料庫不一致。");
 
             // =========================================================
             // 13. ⭐ 關鍵修正
@@ -35634,26 +35523,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                        if (!TryPersistAiAlternativeName(rom, aiResultName))
                         {
-                            rom.RomName = aiResultName;
-                            rom.AlternativeName = originalName;
-                            rom.IsNameExchanged = true;
-                        }
-                        else
-                        {
-                            rom.RomName = originalName;
-                            rom.AlternativeName = aiResultName;
-                            rom.IsNameExchanged = false;
-                        }
-
-                        // 同步更新全域清單
-                        var targetInAll = FindSameRomInAllScannedRoms(rom);
-                        if (targetInAll != null)
-                        {
-                            targetInAll.RomName = rom.RomName;
-                            targetInAll.AlternativeName = rom.AlternativeName;
-                            targetInAll.IsNameExchanged = rom.IsNameExchanged;
+                            TopmostMessageBox.Show($"❌ 無法安全更新 SQLite 名稱資料（遊戲：{originalName}），批次作業已立即終止。", "SQLite 更新錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                            break;
                         }
                         successCount++;
                     }
@@ -35662,14 +35535,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     await Task.Delay(500, token);
                 }
 
-                // 批次完成後寫入硬碟快取並刷新畫面
+                // AI 譯名已逐筆提交 SQLite；此處只刷新畫面
                 // ⭐ 先啟動 ScrollBar 保護，再進入 Refresh / Selection 還原。
                 // ReleaseDataGridAfterBatchEdit() 放在最後會太晚，因為中間
                 // 的 RestoreSelectionAfterNameRefreshAsync 可能已經 ScrollIntoView。
                 if (!_isModernCardView && _isEditingMode)
                     _suppressDataGridAutoScrollAfterBatch = true;
 
-                await SaveRomCacheToDiskAsync();
                 await ExecuteActualRefresh();
                 if (!_isModernCardView)
                     RestoreSelection(batchSelectionBeforeAI);
@@ -35680,11 +35552,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (OperationCanceledException)
             {
-                // 確保中斷時也把已完成的部分存檔
+                // 已完成的 AI 譯名逐筆直接提交 SQLite；中斷時只刷新，不做全庫覆寫。
                 if (!_isModernCardView && _isEditingMode)
                     _suppressDataGridAutoScrollAfterBatch = true;
 
-                await SaveRomCacheToDiskAsync();
                 await ExecuteActualRefresh();
                 if (!_isModernCardView)
                     RestoreSelection(batchSelectionBeforeAI);
@@ -36294,26 +36165,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        if (_cachedGameAISettings?.RenameAction == "ChangeToLangName")
+                        if (!TryPersistAiAlternativeName(rom, aiResultName))
                         {
-                            rom.RomName = aiResultName;
-                            rom.AlternativeName = originalName;
-                            rom.IsNameExchanged = true;
-                        }
-                        else
-                        {
-                            rom.RomName = originalName;
-                            rom.AlternativeName = aiResultName;
-                            rom.IsNameExchanged = false;
-                        }
-
-                        // 同步更新全域清單
-                        var targetInAll = FindSameRomInAllScannedRoms(rom);
-                        if (targetInAll != null)
-                        {
-                            targetInAll.RomName = rom.RomName;
-                            targetInAll.AlternativeName = rom.AlternativeName;
-                            targetInAll.IsNameExchanged = rom.IsNameExchanged;
+                            TopmostMessageBox.Show($"❌ 無法安全更新 SQLite 名稱資料（平台遊戲：{originalName}），批次作業已立即終止。", "SQLite 更新錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                            break;
                         }
                         successCount++;
                     }
@@ -36322,14 +36177,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     await Task.Delay(500, token);
                 }
 
-                await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
 
                 TopmostMessageBox.Show($"平台批次搜尋圓滿完成！\n- 處理進度：{searchedCount}/{totalCount}\n- 成功取得譯名：{successCount} 款", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (OperationCanceledException)
             {
-                await SaveRomCacheToDiskAsync();
                 RefreshListKeepSearchMode();
 
                 TopmostMessageBox.Show($"平台搜尋已透過 Ctrl+C 安全中斷。\n已完成搜尋：{searchedCount}/{totalCount} 款遊戲。", "中斷", MessageBoxButton.OK, MessageBoxImage.Information);

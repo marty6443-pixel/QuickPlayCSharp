@@ -352,6 +352,63 @@ internal static class RomCacheSqliteStore
         return !destinationReader.Read();
     }
 
+    /// <summary>AI 名稱更新結果；欄位永遠維持標準語意順序。</summary>
+    public sealed class NameFields
+    {
+        public string RomName { get; init; } = string.Empty;
+        public string AlternativeName { get; init; } = string.Empty;
+    }
+
+    /// <summary>僅依 RowId 更新 F_AlternativeName，並讀回同一列的兩個標準名稱欄位。</summary>
+    public static NameFields? UpdateAlternativeNameAndReadNames(string sqlitePath, long rowId, string alternativeName)
+    {
+        if (rowId <= 0) throw new ArgumentOutOfRangeException(nameof(rowId));
+        if (alternativeName == null) throw new ArgumentNullException(nameof(alternativeName));
+        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var schema = connection.CreateCommand())
+        {
+            schema.Transaction = transaction;
+            schema.CommandText = "PRAGMA table_info(RomCache);";
+            using var reader = schema.ExecuteReader();
+            while (reader.Read()) columns.Add(reader.GetString(1));
+        }
+        if (!columns.Contains("F_RomName") || !columns.Contains("F_AlternativeName"))
+            throw new InvalidDataException("SQLite ROM 快取缺少 F_RomName 或 F_AlternativeName 欄位；已停止 AI 名稱更新。");
+
+        using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE RomCache SET \"F_AlternativeName\" = $name WHERE RowId = $rowId;";
+            update.Parameters.AddWithValue("$name", alternativeName);
+            update.Parameters.AddWithValue("$rowId", rowId);
+            if (update.ExecuteNonQuery() != 1)
+                throw new InvalidDataException($"AI 名稱更新資料列不存在或筆數不符：RowId={rowId}。");
+        }
+
+        NameFields? result = null;
+        using (var read = connection.CreateCommand())
+        {
+            read.Transaction = transaction;
+            read.CommandText = "SELECT \"F_RomName\", \"F_AlternativeName\" FROM RomCache WHERE RowId = $rowId;";
+            read.Parameters.AddWithValue("$rowId", rowId);
+            using var reader = read.ExecuteReader();
+            if (reader.Read())
+                result = new NameFields
+                {
+                    RomName = reader.IsDBNull(0) ? string.Empty : Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture) ?? string.Empty,
+                    AlternativeName = reader.IsDBNull(1) ? string.Empty : Convert.ToString(reader.GetValue(1), CultureInfo.InvariantCulture) ?? string.Empty
+                };
+        }
+        if (result == null) throw new InvalidDataException($"AI 名稱更新後無法讀回資料列：RowId={rowId}。");
+        UpdateMetadataAfterRowMutation(connection, transaction);
+        transaction.Commit();
+        return result;
+    }
+
     /// <summary>直接依 SQLite RowId 刪除單筆 ROM，不掃描或序列化其他資料列。</summary>
     public static bool DeleteItem(string sqlitePath, long rowId)
     {
@@ -835,10 +892,45 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                 if (!existingByKey.TryGetValue(item.Key, out var old)) continue;
                 // 不因清單位置的小幅變動而重寫未變更的 ROM；欄位差異以 F_* 為準。
                 if (AreFieldsEqual(old.Fields, item.Fields)) continue;
-                if (updateDiffSamples < 20)
+
+                if (updateDiffSamples < 120)
                 {
                     updateDiffSamples++;
+
+                    var changedFields = new List<string>();
+
+                    foreach (var field in item.Fields)
+                    {
+                        old.Fields.TryGetValue(field.Key, out var oldValue);
+
+                        if (!string.Equals(
+                                oldValue ?? string.Empty,
+                                field.Value ?? string.Empty,
+                                StringComparison.Ordinal))
+                        {
+                            changedFields.Add(
+                                $"{field.Key}: [{oldValue ?? "<null>"}] -> [{field.Value ?? "<null>"}]");
+                        }
+                    }
+
+                    foreach (var field in old.Fields)
+                    {
+                        if (item.Fields.ContainsKey(field.Key))
+                            continue;
+
+                        if (!string.IsNullOrEmpty(field.Value))
+                        {
+                            changedFields.Add(
+                                $"{field.Key}: [{field.Value}] -> <missing>");
+                        }
+                    }
+
+                    Debug.WriteLine(
+                        $"[GPC-SQLITE-DIFF] key={item.Key}; " +
+                        $"oldSortOrder={old.SortOrder}; newSortOrder={item.SortOrder}; " +
+                        $"fields={string.Join(" || ", changedFields)}");
                 }
+
                 orderParam.Value = item.SortOrder;
                 rowParam.Value = old.RowId;
                 update.ExecuteNonQuery();
