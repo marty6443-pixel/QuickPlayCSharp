@@ -11,7 +11,7 @@
         </Grid.RowDefinitions>
 
         <!-- 提示標題 -->
-        <TextBlock Grid.Row="0" Text="📦 現有的設定檔備份清單 (ZIP 格式)：" FontWeight="Bold" Margin="0,0,0,8"/>
+        <TextBlock Grid.Row="0" Text="📦 現有的設定檔備份清單 (ZIP 格式)：" FontWeight="Bold" Margin="0,0,0,8" VerticalAlignment="Center"/>
 
         <!-- 備份列表 ListBox -->
         <ListBox x:Name="BackupListBox" Grid.Row="1" Margin="0,0,0,12" 
@@ -20,10 +20,10 @@
 
         <!-- 下方按鈕列 -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button x:Name="BtnCreate" Content="➕ 產生備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnCreate_Click"/>
-            <Button x:Name="BtnRestore" Content="🔄 還原備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False"/>
-            <Button x:Name="BtnDelete" Content="🗑️ 移除備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False"/>
-            <Button x:Name="BtnClose" Content="關閉" Width="70" Height="28" IsDefault="True" Click="BtnClose_Click"/>
+            <Button x:Name="BtnCreate" Content="➕ 產生備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnCreate_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnRestore" Content="🔄 還原備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnDelete" Content="🗑️ 移除備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnClose" Content="關閉" Width="70" Height="28" IsDefault="True" Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

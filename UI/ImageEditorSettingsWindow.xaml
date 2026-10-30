@@ -46,7 +46,7 @@
                  Grid.Column="1"
                  Height="28"
                  VerticalContentAlignment="Center"
-                 Margin="0,0,8,10"/>
+                 Margin="0,0,8,10" VerticalAlignment="Center"/>
 
         <Button x:Name="BtnBrowsePreview"
                 Grid.Row="0"
@@ -54,13 +54,13 @@
                 Content="瀏覽"
                 Height="28"
                 Margin="0,0,0,10"
-                Click="BtnBrowsePreview_Click"/>
+                Click="BtnBrowsePreview_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
 
         <!-- 說明書預覽程式 -->
         <TextBlock Grid.Row="1" Grid.Column="0" Text="說明書預覽程式：" VerticalAlignment="Center" Margin="0,0,10,10"/>
-        <TextBox x:Name="TxtManualPreviewPath" Grid.Row="1" Grid.Column="1" Height="28" VerticalContentAlignment="Center" Margin="0,0,8,10"/>
-        <Button x:Name="BtnBrowseManualPreview" Grid.Row="1" Grid.Column="2" Content="瀏覽" Height="28" Margin="0,0,0,10" Click="BtnBrowseManualPreview_Click"/>
+        <TextBox x:Name="TxtManualPreviewPath" Grid.Row="1" Grid.Column="1" Height="28" VerticalContentAlignment="Center" Margin="0,0,8,10" VerticalAlignment="Center"/>
+        <Button x:Name="BtnBrowseManualPreview" Grid.Row="1" Grid.Column="2" Content="瀏覽" Height="28" Margin="0,0,0,10" Click="BtnBrowseManualPreview_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         <!-- 圖檔編輯程式 -->
         <TextBlock Grid.Row="2"
@@ -74,7 +74,7 @@
                  Grid.Column="1"
                  Height="28"
                  VerticalContentAlignment="Center"
-                 Margin="0,0,8,10"/>
+                 Margin="0,0,8,10" VerticalAlignment="Center"/>
 
         <Button x:Name="BtnBrowse"
                 Grid.Row="2"
@@ -82,7 +82,7 @@
                 Content="瀏覽"
                 Height="28"
                 Margin="0,0,0,10"
-                Click="BtnBrowse_Click"/>
+                Click="BtnBrowse_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
 
         <!-- 圖檔編輯程式參數 -->
@@ -98,7 +98,7 @@
                  Grid.ColumnSpan="2"
                  Height="28"
                  VerticalContentAlignment="Center"
-                 Margin="0,0,0,10"/>
+                 Margin="0,0,0,10" VerticalAlignment="Center"/>
 
 
         <!-- 圖檔檔案瀏覽器 -->
@@ -120,18 +120,18 @@
                          GroupName="BrowserMode"
                          VerticalAlignment="Center"
                          Margin="0,0,18,0"
-                         Checked="BrowserMode_Checked"/>
+                         Checked="BrowserMode_Checked" VerticalContentAlignment="Center"/>
 
             <RadioButton x:Name="RdoCustomBrowser"
                          Content="自訂檔案瀏覽器"
                          GroupName="BrowserMode"
                          VerticalAlignment="Center"
                          Margin="0,0,18,0"
-                         Checked="BrowserMode_Checked"/>
+                         Checked="BrowserMode_Checked" VerticalContentAlignment="Center"/>
             
             <CheckBox x:Name="ChkBrowserOpenFolder"
                   Content="用資料夾開啟" 
-                      VerticalAlignment="Center"/>
+                      VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <!-- 用資料夾開啟 -->
 
@@ -160,13 +160,13 @@
                      Grid.Column="1"
                      Height="28"
                      VerticalContentAlignment="Center"
-                     Margin="0,0,8,0"/>
+                     Margin="0,0,8,0" VerticalAlignment="Center"/>
 
             <Button x:Name="BtnBrowseBrowser"
                     Grid.Column="2"
                     Content="瀏覽"
                     Height="28"
-                    Click="BtnBrowseBrowser_Click"/>
+                    Click="BtnBrowseBrowser_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         </Grid>
 
@@ -193,7 +193,7 @@
                      Grid.Column="1"
                      Grid.ColumnSpan="2"
                      Height="28"
-                     VerticalContentAlignment="Center"/>
+                     VerticalContentAlignment="Center" VerticalAlignment="Center"/>
 
         </Grid>
 
@@ -217,7 +217,7 @@
                   VerticalContentAlignment="Center"
                   Margin="0,0,0,10"
                   ToolTip="付費模式使用 Gemini 3.1 Flash Image + Google Image Search；免費模式使用 Gemini 3.1 Flash-Lite 產生搜尋詞，再由 DuckDuckGo Images 搜尋實際圖片。"
-                  Visibility="Collapsed"/>
+                  Visibility="Collapsed" VerticalAlignment="Center"/>
 
         <!-- AI 網路圖片搜尋模型 -->
         <TextBlock Grid.Row="8"
@@ -237,7 +237,7 @@
                   VerticalContentAlignment="Center"
                   Margin="0,0,0,10"
                   ToolTip="可直接輸入新的 Gemini 模型名稱，儲存後會自動加入下拉清單。"
-                  Visibility="Collapsed"/>
+                  Visibility="Collapsed" VerticalAlignment="Center"/>
 
         <!-- 遊戲截圖儲存格式 -->
         <TextBlock Grid.Row="9"
@@ -257,12 +257,12 @@
                          GroupName="ScreenshotFormat"
                          VerticalAlignment="Center"
                          IsChecked="True"
-                         Margin="0,0,25,0"/>
+                         Margin="0,0,25,0" VerticalContentAlignment="Center"/>
 
             <RadioButton x:Name="RdoScreenshotJpg"
                          Content="JPG"
                          GroupName="ScreenshotFormat"
-                         VerticalAlignment="Center"/>
+                         VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
 
 
@@ -279,20 +279,20 @@
                     Width="159"
                     Height="30"
                     Margin="0,0,8,0"
-                    Click="BtnGameImageScan_Click"/>
+                    Click="BtnGameImageScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnOpenImageTempFolder"
                     Content="開啟圖檔暫存資料夾"
                     MinWidth="155"
                     Height="30"
                     Margin="0,0,8,0"
-                    Click="BtnOpenImageTempFolder_Click"/>
+                    Click="BtnOpenImageTempFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnClearImageTempFolder"
                     Content="清空圖檔暫存資料夾"
                     MinWidth="155"
                     Height="30"
-                    Click="BtnClearImageTempFolder_Click"/>
+                    Click="BtnClearImageTempFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         </StackPanel>
 
@@ -309,7 +309,7 @@
                        Margin="0,0,10,0"/>
 
             <CheckBox x:Name="ChkAskReplaceImageLibraryAfterScreenshot"
-                      VerticalAlignment="Center"/>
+                      VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         </StackPanel>
 
@@ -326,14 +326,14 @@
                     Height="30"
                     Margin="0,0,8,0"
                     IsDefault="True"
-                    Click="BtnSave_Click"/>
+                    Click="BtnSave_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnCancel"
                     Content="取消"
                     Width="80"
                     Height="30"
                     IsCancel="True"
-                    Click="BtnCancel_Click"/>
+                    Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         </StackPanel>
 

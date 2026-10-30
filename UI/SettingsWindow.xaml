@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.SettingsWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="全平台模擬器管理中心" Height="650" Width="750"
@@ -23,8 +23,8 @@
 
             <!-- 1. 選取平台 -->
             <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                <TextBlock Text="1. 選取平台類型:" FontWeight="Bold" Margin="0,0,0,5"/>
-                <ComboBox x:Name="CboPlatformSelect" SelectionChanged="CboPlatformSelect_SelectionChanged"/>
+                <TextBlock Text="1. 選取平台類型:" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
+                <ComboBox x:Name="CboPlatformSelect" SelectionChanged="CboPlatformSelect_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
             </StackPanel>
 
             <!-- 2. 模擬器清單區塊 (內部切割，防重疊死穴) -->
@@ -38,12 +38,12 @@
                     <!-- ListBox -->
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Text="2. 模擬器清單:" FontWeight="Bold" Margin="0,0,0,5"/>
+                <TextBlock Grid.Row="0" Text="2. 模擬器清單:" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
 
                 <!-- 🎯【排版防線】：上移下移橫排並列，擁有獨立的 Row 行，絕不壓字、不亂飄 -->
                 <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,5">
-                    <Button x:Name="BtnMoveUp" Content="🔼 上移" Margin="0,0,3,0" Height="24" Click="BtnMoveUp_Click"/>
-                    <Button x:Name="BtnMoveDown" Content="🔽 下移" Margin="3,0,0,0" Height="24" Click="BtnMoveDown_Click"/>
+                    <Button x:Name="BtnMoveUp" Content="🔼 上移" Margin="0,0,3,0" Height="24" Click="BtnMoveUp_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button x:Name="BtnMoveDown" Content="🔽 下移" Margin="3,0,0,0" Height="24" Click="BtnMoveDown_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </UniformGrid>
 
                 <ListBox x:Name="LstEmulators" Grid.Row="2" DisplayMemberPath="EmulatorName" SelectionChanged="LstEmulators_SelectionChanged"/>
@@ -51,8 +51,8 @@
 
             <!-- 按鈕區域 -->
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
-                <Button Content="➕ 增加模擬器" Width="100" Height="26" Margin="0,0,10,0" Click="BtnAddEmu_Click"/>
-                <Button Content="❌ 移除" Width="80" Height="26" Click="BtnDeleteEmu_Click"/>
+                <Button Content="➕ 增加模擬器" Width="100" Height="26" Margin="0,0,10,0" Click="BtnAddEmu_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button Content="❌ 移除" Width="80" Height="26" Click="BtnDeleteEmu_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </StackPanel>
         </Grid>
 
@@ -67,33 +67,33 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <TextBlock Grid.Row="0" Text="3. 模擬器詳細參數設定" FontSize="14" FontWeight="Bold" Foreground="#FF111111" Margin="0,0,0,15"/>
+            <TextBlock Grid.Row="0" Text="3. 模擬器詳細參數設定" FontSize="14" FontWeight="Bold" Foreground="#FF111111" Margin="0,0,0,15" VerticalAlignment="Center"/>
 
             <StackPanel Grid.Row="1">
-                <TextBlock Text="模擬器名稱:" Margin="0,0,0,3"/>
-                <TextBox x:Name="TxtEmuName" Padding="5,4" Margin="0,0,0,12"/>
+                <TextBlock Text="模擬器名稱:" Margin="0,0,0,3" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtEmuName" Padding="5,4" Margin="0,0,0,12" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
 
-                <TextBlock Text="模擬器執行檔路徑:" Margin="0,0,0,3"/>
+                <TextBlock Text="模擬器執行檔路徑:" Margin="0,0,0,3" VerticalAlignment="Center"/>
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="70"/>
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="TxtEmuPath" Padding="5,4" Grid.Column="0"/>
-                    <Button x:Name="BtnBrowse" Content="瀏覽..." Grid.Column="1" Margin="5,0,0,0" Click="BtnBrowse_Click"/>
+                    <TextBox x:Name="TxtEmuPath" Padding="5,4" Grid.Column="0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                    <Button x:Name="BtnBrowse" Content="瀏覽..." Grid.Column="1" Margin="5,0,0,0" Click="BtnBrowse_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </Grid>
                 <!-- 🎯【新增設定：捷徑模式】 -->
                 <CheckBox x:Name="ChkUseShortcut" 
                   Content="使用捷徑執行 (PC Game 模式)" 
                   Margin="0,0,0,12"
                   Checked="ChkUseShortcut_Changed" 
-                  Unchecked="ChkUseShortcut_Changed"/>
+                  Unchecked="ChkUseShortcut_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 
-                <TextBlock Text="預設啟動參數 (Arguments):" Margin="0,0,0,3"/>
-                <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15" Text="%ROM%"/>
+                <TextBlock Text="預設啟動參數 (Arguments):" Margin="0,0,0,3" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15" Text="%ROM%" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
 
                 <!-- 🎯 將提示文字改為預設關閉 -->
-                <CheckBox x:Name="ChkUseShell" Content="使用 shell 呼叫命令列" Margin="0,0,0,8"/>
+                <CheckBox x:Name="ChkUseShell" Content="使用 shell 呼叫命令列" Margin="0,0,0,8" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                 <!-- 🎯 前導介面設定：
                      勾選後，代表「模擬器執行檔」本身只是前導介面，
@@ -102,7 +102,7 @@
                           Content="模擬器執行檔為前導介面"
                           Margin="0,0,0,4"
                           Checked="ChkEmulatorIsLauncher_Changed"
-                          Unchecked="ChkEmulatorIsLauncher_Changed"/>
+                          Unchecked="ChkEmulatorIsLauncher_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                 <Grid Margin="20,0,0,10">
                     <Grid.ColumnDefinitions>
@@ -117,7 +117,7 @@
                              Grid.Column="1"
                              Padding="4"
                              IsEnabled="False"
-                             ToolTip="從視窗標題開頭開始比對，不需要輸入完整標題。"/>
+                             ToolTip="從視窗標題開頭開始比對，不需要輸入完整標題。" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
 
                 <Border BorderBrush="#FFE0E0E0" BorderThickness="0,1,0,0" Padding="0,10,0,0">
@@ -128,7 +128,7 @@
                         <CheckBox x:Name="ChkMount" 
               Content="執行模擬器前掛載光碟" 
               FontWeight="Bold" 
-              Margin="0,5,0,0" />
+              Margin="0,5,0,0"  VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Grid Margin="20,5,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -140,14 +140,14 @@
                  Grid.Column="1" 
                  Padding="4"
                  IsEnabled="{Binding IsChecked, ElementName=ChkMountDisc}"
-                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -mount M, &quot;{rom_path}&quot;"/>
+                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -mount M, &quot;{rom_path}&quot;" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
 
                         <!-- 💿 2. 執行模擬器後卸載光碟 -->
                         <CheckBox x:Name="ChkUnmount" 
               Content="執行模擬器後卸載光碟" 
               FontWeight="Bold" 
-              Margin="0,5,0,0" />
+              Margin="0,5,0,0"  VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Grid Margin="20,5,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -158,14 +158,14 @@
                  Grid.Column="1" 
                  Padding="4"
                  IsEnabled="{Binding IsChecked, ElementName=ChkUnmountDisc}"
-                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -unmount M"/>
+                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -unmount M" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
 
                         <!-- 🕹️ 3. 啟動遊戲同步開啟 JoyToKey -->
                         <CheckBox x:Name="ChkJoy2Key" 
               Content="啟動遊戲同步開啟搖桿鍵盤對照軟體" 
               FontWeight="Bold" 
-              Margin="0,5,0,0" />
+              Margin="0,5,0,0"  VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Grid Margin="20,5,0,5">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -176,7 +176,7 @@
                  Grid.Column="1" 
                  Padding="4"
                  IsEnabled="{Binding IsChecked, ElementName=ChkEnableJoyToKey}"
-                 ToolTip="例如: C:\Tools\JoyToKey\JoyToKey.exe -r &quot;PC98_Config&quot;"/>
+                 ToolTip="例如: C:\Tools\JoyToKey\JoyToKey.exe -r &quot;PC98_Config&quot;" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
 
                     </StackPanel>
@@ -190,12 +190,12 @@
                     <CheckBox x:Name="ChkMergeMultipleWindowsForScreenshot"
                               Content="若有雙視窗, 截圖就合併"
                               FontWeight="Bold"
-                              ToolTip="只有勾選此項目的模擬器，擷取遊戲畫面時才會將同一 Process 的多個遊戲視窗合併成一張圖片。"/>
+                              ToolTip="只有勾選此項目的模擬器，擷取遊戲畫面時才會將同一 Process 的多個遊戲視窗合併成一張圖片。" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </Border>
             </StackPanel>
 
             <!-- 🎯 儲存按鈕 -->
-            <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" IsDefault="True" VerticalAlignment="Bottom"/>
+            <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" IsDefault="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </Grid>
     </Grid>
 </Window>

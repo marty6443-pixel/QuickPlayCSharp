@@ -18,15 +18,15 @@
                Source="pack://application:,,,/UI/icons/QuickPlayCSharp.ico" Stretch="Uniform"/>
 
         <!-- 2. 第一行：程式名稱與版本號 -->
-        <TextBlock x:Name="TxtTitleVersion" Grid.Row="1" HorizontalAlignment="Center" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
+        <TextBlock x:Name="TxtTitleVersion" Grid.Row="1" HorizontalAlignment="Center" FontWeight="Bold" FontSize="14" Margin="0,0,0,4" VerticalAlignment="Center"/>
 
         <!-- 3. 第二行：作者 -->
-        <TextBlock Grid.Row="2" Text="作者：Marty Chen" HorizontalAlignment="Center" FontSize="12" Foreground="#666" Margin="0,0,0,4"/>
+        <TextBlock Grid.Row="2" Text="作者：Marty Chen" HorizontalAlignment="Center" FontSize="12" Foreground="#666" Margin="0,0,0,4" VerticalAlignment="Center"/>
 
         <!-- 4. 第三行：授權條款 -->
-        <TextBlock Grid.Row="3" Text="本軟體是以 GPL v3 授權條款開放原始碼" HorizontalAlignment="Center" FontSize="12" Foreground="#666" Margin="0,0,0,16"/>
+        <TextBlock Grid.Row="3" Text="本軟體是以 GPL v3 授權條款開放原始碼" HorizontalAlignment="Center" FontSize="12" Foreground="#666" Margin="0,0,0,16" VerticalAlignment="Center"/>
 
         <!-- 5. 關閉按鈕 -->
-        <Button Grid.Row="5" Content="確定" Width="80" Height="26" IsDefault="True" HorizontalAlignment="Center" Click="BtnClose_Click"/>
+        <Button Grid.Row="5" Content="確定" Width="80" Height="26" IsDefault="True" HorizontalAlignment="Center" Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
     </Grid>
 </Window>

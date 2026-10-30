@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.TypeSetting"
+﻿<Window x:Class="QuickPlayCSharp.UI.TypeSetting"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="遊戲類型管理"
@@ -54,10 +54,10 @@
             <TextBlock Text="遊戲類型管理"
                        FontSize="22"
                        FontWeight="Bold"
-                       Foreground="#1E293B"/>
+                       Foreground="#1E293B" VerticalAlignment="Center"/>
             <TextBlock Text="管理遊戲類型的第一階與第二階分類，變更會儲存至 dats\type.json。"
                        Margin="0,5,0,0"
-                       Foreground="#64748B"/>
+                       Foreground="#64748B" VerticalAlignment="Center"/>
         </StackPanel>
 
         <TabControl x:Name="TabTypeSettings"
@@ -77,7 +77,7 @@
                                Text="第一階類型"
                                FontWeight="SemiBold"
                                Foreground="#334155"
-                               Margin="0,0,0,9"/>
+                               Margin="0,0,0,9" VerticalAlignment="Center"/>
 
                     <ListBox x:Name="LstFirstLevel"
                              Grid.Row="1"
@@ -87,14 +87,14 @@
 
                     <DockPanel Grid.Row="2" Margin="0,12,0,0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddFirst_Click"/>
-                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditFirst_Click"/>
-                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteFirst_Click"/>
+                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddFirst_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditFirst_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteFirst_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstUp_Click"/>
-                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstDown_Click"/>
-                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortFirst_Click"/>
+                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstUp_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveFirstDown_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortFirst_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </DockPanel>
                 </Grid>
@@ -123,7 +123,7 @@
                                   Height="34"
                                   MinWidth="220"
                                   VerticalContentAlignment="Center"
-                                  SelectionChanged="CmbFirstLevel_SelectionChanged"/>
+                                  SelectionChanged="CmbFirstLevel_SelectionChanged" VerticalAlignment="Center"/>
                     </Grid>
 
                     <ListBox x:Name="LstSecondLevel"
@@ -133,14 +133,14 @@
 
                     <DockPanel Grid.Row="2" Margin="0,12,0,0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddSecond_Click"/>
-                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditSecond_Click"/>
-                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteSecond_Click"/>
+                            <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAddSecond_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEditSecond_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDeleteSecond_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondUp_Click"/>
-                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondDown_Click"/>
-                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortSecond_Click"/>
+                            <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondUp_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveSecondDown_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSortSecond_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </DockPanel>
                 </Grid>
@@ -156,12 +156,12 @@
                 <Button Content="取消"
                         Style="{StaticResource ActionButtonStyle}"
                         Margin="0,0,8,0"
-                        Click="BtnCancel_Click"/>
+                        Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Button Content="儲存"
                         Style="{StaticResource PrimaryButtonStyle}"
                         Margin="0"
                         MinWidth="100"
-                        Click="BtnSave_Click"/>
+                        Click="BtnSave_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </StackPanel>
         </DockPanel>
     </Grid>

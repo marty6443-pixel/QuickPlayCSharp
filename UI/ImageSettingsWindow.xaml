@@ -16,7 +16,7 @@
         <!-- 1. 平台類型選擇 -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
             <TextBlock Text="選擇平台類型：" VerticalAlignment="Center" FontWeight="Bold" Width="100"/>
-            <ComboBox x:Name="CmbPlatforms" Width="350" Height="28" SelectionChanged="CmbPlatforms_SelectionChanged"/>
+            <ComboBox x:Name="CmbPlatforms" Width="350" Height="28" SelectionChanged="CmbPlatforms_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
         </StackPanel>
 
         <!-- 2. 中間：左側圖檔類型清單，右側該類型的獨立讀取來源設定 -->
@@ -39,12 +39,12 @@
 
                     <StackPanel Grid.Row="1">
                         <UniformGrid Columns="2" Margin="0,0,0,5">
-                            <Button x:Name="BtnMoveUp" Content="▲ 上移" Click="BtnMoveUp_Click" Margin="0,0,3,0"/>
-                            <Button x:Name="BtnMoveDown" Content="▼ 下移" Click="BtnMoveDown_Click" Margin="3,0,0,0"/>
+                            <Button x:Name="BtnMoveUp" Content="▲ 上移" Click="BtnMoveUp_Click" Margin="0,0,3,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button x:Name="BtnMoveDown" Content="▼ 下移" Click="BtnMoveDown_Click" Margin="3,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </UniformGrid>
                         <UniformGrid Columns="2">
-                            <Button x:Name="BtnAddType" Content="＋ 增加" Click="BtnAddType_Click" Margin="0,0,3,0"/>
-                            <Button x:Name="BtnRemoveType" Content="－ 移除" Click="BtnRemoveType_Click" Margin="3,0,0,0"/>
+                            <Button x:Name="BtnAddType" Content="＋ 增加" Click="BtnAddType_Click" Margin="0,0,3,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button x:Name="BtnRemoveType" Content="－ 移除" Click="BtnRemoveType_Click" Margin="3,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </UniformGrid>
                     </StackPanel>
                 </Grid>
@@ -53,28 +53,28 @@
             <!-- 右側：當前選中圖檔類型的讀取來源 (一對一設定) -->
             <GroupBox Grid.Column="2" Header=" 當前圖檔類型的讀取來源設定 " Padding="15" Margin="0,0,0,139">
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="LblCurrentTypeHint" Text="目前設定類型：-" FontWeight="Bold" Foreground="#FF007ACC" Margin="0,0,0,15"/>
+                    <TextBlock x:Name="LblCurrentTypeHint" Text="目前設定類型：-" FontWeight="Bold" Foreground="#FF007ACC" Margin="0,0,0,15" VerticalAlignment="Center"/>
 
                     <!-- 選項 A：從資料夾讀取 -->
-                    <RadioButton x:Name="RbFolder" Content="從資料夾讀取" GroupName="SourceType" IsChecked="True" Margin="0,0,0,8" Checked="SourceType_Changed"/>
+                    <RadioButton x:Name="RbFolder" Content="從資料夾讀取" GroupName="SourceType" IsChecked="True" Margin="0,0,0,8" Checked="SourceType_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     <Grid Margin="20,0,0,15">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="75"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtFolderPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
-                        <Button x:Name="BtnBrowseFolder" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseFolder_Click"/>
+                        <TextBox x:Name="TxtFolderPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnBrowseFolder" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 選項 B：從 ZIP 檔案讀取 -->
-                    <RadioButton x:Name="RbZip" Content="從 ZIP 檔案讀取" GroupName="SourceType" Margin="0,0,0,8" Checked="SourceType_Changed"/>
+                    <RadioButton x:Name="RbZip" Content="從 ZIP 檔案讀取" GroupName="SourceType" Margin="0,0,0,8" Checked="SourceType_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     <Grid Margin="20,0,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="75"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtZipPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
-                        <Button x:Name="BtnBrowseZip" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseZip_Click"/>
+                        <TextBox x:Name="TxtZipPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnBrowseZip" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseZip_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
                 </StackPanel>
             </GroupBox>
@@ -87,8 +87,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="75"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtPlatformRootPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
-                <Button x:Name="BtnBrowseRootFolder" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseRootFile_Click"/>
+                <TextBox x:Name="TxtPlatformRootPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <Button x:Name="BtnBrowseRootFolder" Grid.Column="1" Content="瀏覽..." Click="BtnBrowseRootFile_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </Grid>
         </GroupBox>
 
@@ -101,17 +101,17 @@
                     <ColumnDefinition Width="185*"/>
                     <ColumnDefinition Width="75"/>
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TxtManualPdfPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,20,8,20" ToolTip="選擇此平台的 PDF 說明書" Grid.ColumnSpan="3"/>
-                <Button x:Name="BtnBrowseManualPdf" Grid.Column="3" Content="瀏覽..." Click="BtnBrowseManualPdf_Click" Margin="0,39,0,39"/>
+                <TextBox x:Name="TxtManualPdfPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,20,8,20" ToolTip="選擇此平台的 PDF 說明書" Grid.ColumnSpan="3" VerticalAlignment="Center"/>
+                <Button x:Name="BtnBrowseManualPdf" Grid.Column="3" Content="瀏覽..." Click="BtnBrowseManualPdf_Click" Margin="0,39,0,39" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </Grid>
         </GroupBox>
 
         <!-- 5. 下方：平台說明 (支援換行與 ScrollBar) -->
         <GroupBox Grid.Row="4" Header=" 平台說明 " Padding="10" Margin="0,0,0,10">
-            <TextBox x:Name="TxtPlatformDescription" Height="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            <TextBox x:Name="TxtPlatformDescription" Height="70" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
         </GroupBox>
 
         <!-- 5. 底部：儲存按鈕 -->
-        <Button x:Name="BtnSave" Grid.Row="5" Content="儲存此平台圖檔與說明書位置設定" Height="40" Background="#FF007ACC" IsDefault="True" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click"/>
+        <Button x:Name="BtnSave" Grid.Row="5" Content="儲存此平台圖檔與說明書位置設定" Height="40" Background="#FF007ACC" IsDefault="True" Foreground="White" FontWeight="Bold" FontSize="14" Click="BtnSave_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
     </Grid>
 </Window>

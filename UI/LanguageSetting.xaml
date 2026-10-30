@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.LanguageSetting"
+﻿<Window x:Class="QuickPlayCSharp.UI.LanguageSetting"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="遊戲語言管理"
@@ -51,9 +51,9 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="2,0,2,14">
-            <TextBlock Text="遊戲語言管理" FontSize="22" FontWeight="Bold" Foreground="#1E293B"/>
+            <TextBlock Text="遊戲語言管理" FontSize="22" FontWeight="Bold" Foreground="#1E293B" VerticalAlignment="Center"/>
             <TextBlock Text="管理遊戲可使用的語言，變更會儲存至 dats\language.json。"
-                       Margin="0,5,0,0" Foreground="#64748B"/>
+                       Margin="0,5,0,0" Foreground="#64748B" VerticalAlignment="Center"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="14">
@@ -62,19 +62,19 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Text="語言清單" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,9"/>
+            <TextBlock Grid.Row="0" Text="語言清單" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,9" VerticalAlignment="Center"/>
             <ListBox x:Name="LstLanguages" Grid.Row="1" SelectionMode="Single"
                      MouseDoubleClick="LstLanguages_MouseDoubleClick"/>
             <DockPanel Grid.Row="2" Margin="0,12,0,0">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAdd_Click"/>
-                    <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEdit_Click"/>
-                    <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDelete_Click"/>
+                    <Button Content="新增" Style="{StaticResource ActionButtonStyle}" Click="BtnAdd_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button Content="修改" Style="{StaticResource ActionButtonStyle}" Click="BtnEdit_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button Content="刪除" Style="{StaticResource ActionButtonStyle}" Click="BtnDelete_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                    <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveUp_Click"/>
-                    <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveDown_Click"/>
-                    <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSort_Click"/>
+                    <Button Content="上移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveUp_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button Content="下移" Style="{StaticResource ActionButtonStyle}" Click="BtnMoveDown_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button Content="按照字母順序排序" Style="{StaticResource ActionButtonStyle}" Margin="0" Click="BtnSort_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </StackPanel>
             </DockPanel>
         </Grid>
@@ -82,8 +82,8 @@
         <DockPanel Grid.Row="2" Margin="0,16,0,0">
             <TextBlock x:Name="TxtStatus" VerticalAlignment="Center" Foreground="#64748B" Text="修改完成後請按「儲存」。"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Content="取消" Style="{StaticResource ActionButtonStyle}" Click="BtnCancel_Click"/>
-                <Button Content="儲存" Style="{StaticResource PrimaryButtonStyle}" Margin="0" MinWidth="100" Click="BtnSave_Click"/>
+                <Button Content="取消" Style="{StaticResource ActionButtonStyle}" Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button Content="儲存" Style="{StaticResource PrimaryButtonStyle}" Margin="0" MinWidth="100" Click="BtnSave_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </StackPanel>
         </DockPanel>
     </Grid>

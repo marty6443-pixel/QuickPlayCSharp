@@ -24,14 +24,14 @@
                    Text="批次修改類型"
                    FontSize="20"
                    FontWeight="Bold"
-                   Margin="0,0,0,14"/>
+                   Margin="0,0,0,14" VerticalAlignment="Center"/>
 
         <!-- 已選取數量 -->
         <TextBlock x:Name="TxtSelectedCount"
                    Grid.Row="1"
                    Text="已選取 2 款遊戲"
                    FontSize="14"
-                   Margin="0,0,0,4"/>
+                   Margin="0,0,0,4" VerticalAlignment="Center"/>
 
         <!-- 修改值 -->
         <ComboBox x:Name="CmbValue"
@@ -39,7 +39,7 @@
           Height="30"
           FontSize="14"
           IsEditable="True"
-          IsTextSearchEnabled="True"/>
+          IsTextSearchEnabled="True" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
 
         <!-- 按鈕 -->
         <StackPanel Grid.Row="5"
@@ -52,14 +52,14 @@
                     Height="32"
                     Margin="0,0,10,0"
                     IsCancel="True"
-                    Click="BtnCancel_Click"/>
+                    Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnApply"
                     Content="套用"
                     Width="80"
                     Height="32"
                     IsDefault="True"
-                    Click="BtnApply_Click"/>
+                    Click="BtnApply_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
 
     </Grid>

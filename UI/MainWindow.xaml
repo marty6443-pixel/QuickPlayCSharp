@@ -45,12 +45,12 @@
             <ToolBar Band="0" BandIndex="0" Background="Transparent">
 
                 <!-- 1. 最核心動作 -->
-                <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold"/>
-                <Button x:Name="BtnScan" Content="🔎 掃描 ROM" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click"/>
+                <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnScan" Content="🔎 掃描 ROM" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 2. 搜尋與篩選 -->
-                <Button Content="🔍 關鍵字:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="點擊這裡全選搜尋框文字"/>
+                <Button Content="🔍 關鍵字:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="點擊這裡全選搜尋框文字" VerticalContentAlignment="Center"/>
                 <Grid Margin="0,0,4,0">
                     <ComboBox x:Name="CmbSearchKey"
                               Width="140"
@@ -69,7 +69,7 @@
                               SelectionChanged="CmbSearchKey_SelectionChanged"
                               KeyDown="CmbSearchKey_KeyDown"
                               PreviewMouseLeftButtonDown="CmbSearchKey_PreviewMouseLeftButtonDown"
-                              ToolTip="空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋">
+                              ToolTip="空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋" VerticalAlignment="Center">
 
                         <!--
                             ⭐ 搜尋歷史 ComboBox 專用 Template
@@ -97,7 +97,7 @@
                                                  Text="{Binding Text,
                                                         RelativeSource={RelativeSource TemplatedParent},
                                                         Mode=TwoWay,
-                                                        UpdateSourceTrigger=PropertyChanged}"/>
+                                                        UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
                                     </Border>
 
                                 </Grid>
@@ -105,15 +105,15 @@
                         </ComboBox.Template>
                     </ComboBox>
 
-                    <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單"/>
+                    <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </Grid>
-                <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click"/>
+                <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 3. 狀態切換 -->
-                <Button x:Name="BtnToggleEdit" Content="🔒 編輯模式" Margin="0,0,6,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0"/>
-                <Button x:Name="BtnCancelEdit" Content="🔄 放棄" Margin="0,0,6,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2"/>
-                <Button x:Name="BtnClearList" Content="🗑️ 清空" Margin="0,0,12,0" Padding="8,4" Click="BtnClearList_Click"/>
+                <Button x:Name="BtnToggleEdit" Content="🔒 編輯模式" Margin="0,0,6,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnCancelEdit" Content="🔄 放棄" Margin="0,0,6,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnClearList" Content="🗑️ 清空" Margin="0,0,12,0" Padding="8,4" Click="BtnClearList_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 4. 進階設定與管理下拉選單 (把繁雜按鈕全部收納在這裡) -->
@@ -156,15 +156,15 @@
                 <StackPanel Orientation="Horizontal" Margin="0" VerticalAlignment="Center">
                     <!-- 切換顯示模式按鈕 -->
                     <Button x:Name="BtnToggleViewMode" Content="🔄 切換為：卡片模式" 
-                            Padding="10,5" Margin="0,0,10,0" Click="BtnToggleViewMode_Click"/>
+                            Padding="10,5" Margin="0,0,10,0" Click="BtnToggleViewMode_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                     <!-- 僅在「現代模式」才出現的圖片種類與分頁導航容器 -->
                     <StackPanel x:Name="ModernModeOptionsPanel" Orientation="Horizontal" Visibility="Collapsed">
                         <TextBlock Text="卡片圖片種類：" VerticalAlignment="Center" Foreground="Black" Margin="0,0,6,0"/>
                         <ComboBox x:Name="CmbCardImageType" Width="110" Height="26" VerticalContentAlignment="Center"
-                                  SelectionChanged="CmbCardImageType_SelectionChanged">
-                            <ComboBoxItem Content="Title" IsSelected="True"/>
-                            <ComboBoxItem Content="ScreenShot"/>
+                                  SelectionChanged="CmbCardImageType_SelectionChanged" VerticalAlignment="Center">
+                            <ComboBoxItem Content="Title" IsSelected="True" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="ScreenShot" VerticalContentAlignment="Center"/>
                         </ComboBox>
 
 
@@ -247,6 +247,16 @@
                                   CanUserReorderColumns="True"
                                   PreviewMouseDown="RomDataGrid_PreviewMouseDown"
                                   SelectionChanged="RomDataGrid_SelectionChanged">
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.CellStyle>
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
 
                             <DataGrid.Resources>
                                 <Style TargetType="{x:Type ScrollViewer}">
@@ -420,7 +430,7 @@
                                         <DataTemplate>
                                             <TextBox Text="{Binding RomName, UpdateSourceTrigger=PropertyChanged}" 
                                                      FocusManager.FocusedElement="{Binding RelativeSource={RelativeSource Self}}"
-                                                     VerticalAlignment="Center" BorderThickness="0" Padding="2,0" FontSize="12"/>
+                                                     VerticalAlignment="Center" BorderThickness="0" Padding="2,0" FontSize="12" VerticalContentAlignment="Center"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -541,7 +551,7 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
-                                            <CheckBox IsChecked="{Binding Path=Is18Plus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <CheckBox IsChecked="{Binding Path=Is18Plus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -611,7 +621,7 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <CheckBox IsChecked="{Binding IsCompleted, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
@@ -705,7 +715,7 @@
                                 <Image x:Name="ImgPlatformLogo" Grid.Row="0" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                                 <GroupBox x:Name="GrpPlatformDesc" Grid.Row="1" Header=" 平台說明 " Margin="0,5,0,0" Padding="5">
-                                    <TextBox x:Name="TxtPlatformDescriptionView" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent"/>
+                                    <TextBox x:Name="TxtPlatformDescriptionView" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                                 </GroupBox>
                             </Grid>
                         </Border>
@@ -966,7 +976,7 @@
                                        FontWeight="Bold"
                                        FontSize="14"
                                        TextTrimming="CharacterEllipsis"
-                                       ToolTip="{Binding RomName}">
+                                       ToolTip="{Binding RomName}" VerticalAlignment="Center">
 
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -1013,7 +1023,7 @@
 
                                     </TextBlock>
                                     <TextBlock Text="{Binding AlternativeName}" FontSize="10" Margin="0,1,0,0"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}">
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding AlternativeName}" VerticalAlignment="Center">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#334155"/><Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
@@ -1021,7 +1031,7 @@
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding DisplayPlatform}" FontSize="11" Margin="0,5,0,0"
-                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}">
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Platform}" VerticalAlignment="Center">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#475569"/><Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
@@ -1029,7 +1039,7 @@
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding Company}" FontSize="10" Margin="0,1,0,0"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}">
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Company}" VerticalAlignment="Center">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#475569"/><Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
@@ -1037,7 +1047,7 @@
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding PublishYear}" FontSize="10" Margin="0,1,0,0"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding PublishYear}">
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding PublishYear}" VerticalAlignment="Center">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#64748B"/><Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
@@ -1045,7 +1055,7 @@
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Text="{Binding Language}" FontSize="10" Margin="0,1,0,0"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}">
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Language}" VerticalAlignment="Center">
                                         <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="#64748B"/><Style.Triggers>
                                             <DataTrigger Binding="{Binding IsExecutable}" Value="False"><Setter Property="Foreground" Value="#D32F2F"/></DataTrigger>
                                             <DataTrigger Binding="{Binding IsFileMissing}" Value="True"><Setter Property="Foreground" Value="#E0E0E0"/></DataTrigger>
@@ -1080,27 +1090,27 @@
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="排序：" VerticalAlignment="Center" Foreground="Black" Margin="2,0,5,0"/>
                             <ComboBox x:Name="CmbCardSort" Width="105" Height="26" VerticalContentAlignment="Center"
-                                      SelectionChanged="CmbCardSort_SelectionChanged">
-                                <ComboBoxItem Content="遊戲名稱" Tag="SortWeight"/>
-                                <ComboBoxItem Content="類型" Tag="SortGameType"/>
-                                <ComboBoxItem Content="語言" Tag="SortLanguage"/>
-                                <ComboBoxItem Content="發行年份" Tag="SortPublishYear"/>
-                                <ComboBoxItem Content="公司" Tag="SortCompany"/>
-                                <ComboBoxItem Content="運行平台" Tag="SortPlatform"/>
-                                <ComboBoxItem Content="玩家" Tag="SortMaxPlayers"/>
-                                <ComboBoxItem Content="檔案路徑" Tag="SortRomPath"/>
-                                <ComboBoxItem Content="18+" Tag="SortIs18Plus"/>
-                                <ComboBoxItem Content="執行模擬器" Tag="SortEmulator"/>
-                                <ComboBoxItem Content="專屬參數" Tag="SortParameters"/>
-                                <ComboBoxItem Content="累計遊玩時間" Tag="SortTotalPlayTimeSeconds"/>
-                                <ComboBoxItem Content="已通關" Tag="SortIsCompleted"/>
-                                <ComboBoxItem Content="備註說明" Tag="SortComment"/>
-                                <ComboBoxItem Content="經典系列" Tag="Series"/>
-                                <ComboBoxItem Content="譯名" Tag="SortAlternativeName"/>
+                                      SelectionChanged="CmbCardSort_SelectionChanged" VerticalAlignment="Center">
+                                <ComboBoxItem Content="遊戲名稱" Tag="SortWeight" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="類型" Tag="SortGameType" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="語言" Tag="SortLanguage" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="發行年份" Tag="SortPublishYear" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="公司" Tag="SortCompany" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="運行平台" Tag="SortPlatform" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="玩家" Tag="SortMaxPlayers" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="檔案路徑" Tag="SortRomPath" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="18+" Tag="SortIs18Plus" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="執行模擬器" Tag="SortEmulator" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="專屬參數" Tag="SortParameters" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="累計遊玩時間" Tag="SortTotalPlayTimeSeconds" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="已通關" Tag="SortIsCompleted" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="備註說明" Tag="SortComment" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="經典系列" Tag="Series" VerticalContentAlignment="Center"/>
+                                <ComboBoxItem Content="譯名" Tag="SortAlternativeName" VerticalContentAlignment="Center"/>
                             </ComboBox>
                             <Button x:Name="BtnCardSortDirection" Width="30" Height="26" Margin="3,0,0,0"
                                     Content="↑" FontSize="14" FontWeight="Bold" Padding="0"
-                                    Click="BtnCardSortDirection_Click" ToolTip="目前：遞增，點擊切換為遞減"/>
+                                    Click="BtnCardSortDirection_Click" ToolTip="目前：遞增，點擊切換為遞減" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1111,7 +1121,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnFirstPage_Click"
-                ToolTip="第一頁">
+                ToolTip="第一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="⏮"
                        FontSize="11"
@@ -1126,7 +1136,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnPrevPage_Click"
-                ToolTip="上一頁">
+                ToolTip="上一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="◀"
                        FontSize="9"
@@ -1157,7 +1167,7 @@
                      TextAlignment="Center"
                      VerticalContentAlignment="Center"
                      KeyDown="TxtCurrentPageInput_KeyDown"
-                     ToolTip="輸入頁面後按 Enter 換頁"/>
+                     ToolTip="輸入頁面後按 Enter 換頁" VerticalAlignment="Center"/>
 
                             <TextBlock x:Name="TxtTotalPages"
                        Text=" / 1 頁"
@@ -1173,7 +1183,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnNextPage_Click"
-                ToolTip="下一頁">
+                ToolTip="下一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="▶"
                        FontSize="9"
@@ -1188,7 +1198,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnLastPage_Click"
-                ToolTip="最後一頁">
+                ToolTip="最後一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="⏭"
                        FontSize="11"
@@ -1209,7 +1219,7 @@
         <!-- ==================================================================== -->
         <StatusBar Grid.Row="2" Background="#FFF0F0F0" Padding="5,3">
             <StatusBarItem>
-                <TextBlock x:Name="TxtStatus" Text="Ready" Foreground="#FF333333"/>
+                <TextBlock x:Name="TxtStatus" Text="Ready" Foreground="#FF333333" VerticalAlignment="Center"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <ProgressBar x:Name="ScanProgressBar" Width="100" Height="12" Visibility="Collapsed"/>

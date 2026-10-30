@@ -8,8 +8,8 @@
         <!-- 底部共通按鈕區 -->
         <Border DockPanel.Dock="Bottom" BorderBrush="#D1D1D1" BorderThickness="0,1,0,0" Margin="0,10,0,0" Padding="0,15,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="BtnGenerate" Content="產生資料庫" Width="100" Margin="0,0,8,0" IsDefault="True" Click="BtnGenerate_Click"/>
-                <Button Content="取消" Width="80" Click="BtnCancel_Click"/>
+                <Button x:Name="BtnGenerate" Content="產生資料庫" Width="100" Margin="0,0,8,0" IsDefault="True" Click="BtnGenerate_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button Content="取消" Width="80" Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             </StackPanel>
         </Border>
 
@@ -20,55 +20,55 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="15">
                         <!-- MAME XML 選取 -->
-                        <TextBlock x:Name="LblXmlPath" Text="MAME.xml 檔案：" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                        <TextBlock x:Name="LblXmlPath" Text="MAME.xml 檔案：" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
                         <Grid Height="30" Margin="0,0,0,15">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtXmlPath" VerticalContentAlignment="Center" Padding="4,0"/>
-                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseFile_Click"/>
+                            <TextBox x:Name="TxtXmlPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseFile_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
 
                         <!-- 使用 MAME 執行檔產生 XML -->
                         <CheckBox x:Name="ChkUseMameExe" Content="使用 MAME 執行檔產生" Margin="0,0,0,8"
-                                  Checked="ChkUseMameExe_Changed" Unchecked="ChkUseMameExe_Changed"/>
+                                  Checked="ChkUseMameExe_Changed" Unchecked="ChkUseMameExe_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                         <!-- ini 檔案選取 -->
-                        <TextBlock Text="Language.ini 檔案：" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                        <TextBlock Text="Language.ini 檔案：" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
                         <Grid Height="30" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtLangIniPath" VerticalContentAlignment="Center" Padding="4,0"/>
-                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseLangIni_Click"/>
+                            <TextBox x:Name="TxtLangIniPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseLangIni_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
 
-                        <TextBlock Text="Category.ini 檔案：" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                        <TextBlock Text="Category.ini 檔案：" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
                         <Grid Height="30" Margin="0,0,0,15">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="TxtCatIniPath" VerticalContentAlignment="Center" Padding="4,0"/>
-                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseCatIni_Click"/>
+                            <TextBox x:Name="TxtCatIniPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseCatIni_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
 
                         <!-- 版本狀態區 -->
                         <!-- 版本狀態區 -->
                         <StackPanel Margin="0,15,0,15">
                             <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="MAME 版本：" Foreground="#666" Width="100"/>
-                                <TextBlock x:Name="TxtDbVersionMame" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC"/>
+                                <TextBlock Text="MAME 版本：" Foreground="#666" Width="100" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtDbVersionMame" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="Language 版本：" Foreground="#666" Width="100"/>
-                                <TextBlock x:Name="TxtDbVersionLang" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC"/>
+                                <TextBlock Text="Language 版本：" Foreground="#666" Width="100" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtDbVersionLang" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="Category 版本：" Foreground="#666" Width="100"/>
-                                <TextBlock x:Name="TxtDbVersionCat" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC"/>
+                                <TextBlock Text="Category 版本：" Foreground="#666" Width="100" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtDbVersionCat" Text="尚未建立" FontWeight="Bold" Foreground="#007ACC" VerticalAlignment="Center"/>
                             </StackPanel>
                         </StackPanel>
 
@@ -79,7 +79,7 @@
                              Visibility="Collapsed" 
                              Minimum="0" 
                              Maximum="100"/>
-                        <TextBlock x:Name="TxtParserStatus" Text="等待作業..." Foreground="#555" FontSize="11" Margin="0,5,0,0"/>
+                        <TextBlock x:Name="TxtParserStatus" Text="等待作業..." Foreground="#555" FontSize="11" Margin="0,5,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

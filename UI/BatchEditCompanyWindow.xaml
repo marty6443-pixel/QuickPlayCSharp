@@ -17,16 +17,16 @@
 
         <TextBlock x:Name="TxtCount"
                    FontSize="16"
-                   FontWeight="Bold"/>
+                   FontWeight="Bold" VerticalAlignment="Center"/>
 
         <TextBlock Grid.Row="1"
                    Text="公司："
-                   Margin="0,20,0,5"/>
+                   Margin="0,20,0,5" VerticalAlignment="Center"/>
 
         <TextBox x:Name="TxtCompany"
                  Grid.Row="2"
                  Height="28"
-                 VerticalAlignment="Top"/>
+                 VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
@@ -36,12 +36,12 @@
             <Button Content="取消"
                     Width="80"
                     Margin="0,0,8,0"
-                    IsCancel="True"/>
+                    IsCancel="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button Content="套用"
                     Width="80"
                     IsDefault="True"
-                    Click="BtnApply_Click"/>
+                    Click="BtnApply_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

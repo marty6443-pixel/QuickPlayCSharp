@@ -42,7 +42,7 @@
                    Text="📊 GPC遊戲統計"
                    FontSize="22"
                    FontWeight="Bold"
-                   Margin="4,0,0,10"/>
+                   Margin="4,0,0,10" VerticalAlignment="Center"/>
 
         <!-- ===================================================== -->
         <!-- 遊戲統計 -->
@@ -280,7 +280,7 @@
                    Text="遊玩最長時間遊戲 Top 10:"
                    FontSize="18"
                    FontWeight="Bold"
-                   Margin="4,0,0,8"/>
+                   Margin="4,0,0,8" VerticalAlignment="Center"/>
 
         <!-- ===================================================== -->
         <!-- Top 10 -->
@@ -394,7 +394,7 @@
             <Button Content="關閉"
                     Width="90"
                     Height="32"
-                    Click="BtnClose_Click"/>
+                    Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         </StackPanel>
 

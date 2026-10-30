@@ -10,7 +10,7 @@
         BorderThickness="1"
         ResizeMode="NoResize">
     <StackPanel VerticalAlignment="Center">
-        <TextBlock Name="TxtLoading" Text="正在初始化系統..." HorizontalAlignment="Center" Margin="0,0,0,15" FontSize="14" FontWeight="Bold"/>
+        <TextBlock Name="TxtLoading" Text="正在初始化系統..." HorizontalAlignment="Center" Margin="0,0,0,15" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
         <!-- 這裡增加了一點邊框顏色讓視窗不至於白到邊緣消失 -->
         <ProgressBar Name="PbLoading" Width="300" Height="20" Minimum="0" Maximum="100"/>
     </StackPanel>

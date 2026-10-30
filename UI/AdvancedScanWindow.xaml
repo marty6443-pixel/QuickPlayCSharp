@@ -20,8 +20,8 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-                        <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="CboEmulator" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- 📂 🎯【終極進化】：多目錄增刪動態列表區（物理防禦：完美融入 520 高度不跑位） -->
@@ -38,7 +38,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- 標題提示 -->
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="2. 確認掃描目標目錄列表 (支援複選多目錄)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="2. 確認掃描目標目錄列表 (支援複選多目錄)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
 
                         <!-- 📂 實體多目錄清單容器 -->
                         <ListBox x:Name="LstTargetFolders" 
@@ -63,7 +63,7 @@
                                     Background="#FFF0F0F0"
                                     BorderBrush="#CCCCCC"
                                     Click="BtnAddFolder_Click"
-                                    ToolTip="點擊加入新掃描目錄"/>
+                                    ToolTip="點擊加入新掃描目錄" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                             <!-- 刪除目錄按鈕 -->
                             <Button x:Name="BtnRemoveFolder" 
@@ -74,7 +74,7 @@
                                     Background="#FFF0F0F0"
                                     BorderBrush="#CCCCCC"
                                     Click="BtnRemoveFolder_Click"
-                                    ToolTip="將選中目錄從清單移出"/>
+                                    ToolTip="將選中目錄從清單移出" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </Grid>
 
@@ -83,12 +83,12 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="3. 勾選要納入掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Text="3. 勾選要納入掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
                             <ListBox x:Name="LstExtensions" BorderThickness="0" Padding="5">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Extension}" Click="CheckBoxExt_Click" Margin="3" FontSize="13"/>
+                                        <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Extension}" Click="CheckBoxExt_Click" Margin="3" FontSize="13" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -112,7 +112,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="核心指派：" FontWeight="Bold" VerticalAlignment="Center" Width="70"/>
-                        <ComboBox Grid.Column="1" x:Name="CboEmulatorManual" DisplayMemberPath="EmulatorName" Height="26" VerticalContentAlignment="Center"/>
+                        <ComboBox Grid.Column="1" x:Name="CboEmulatorManual" DisplayMemberPath="EmulatorName" Height="26" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
 
                     <Grid Grid.Row="1" Margin="0,0,0,8">
@@ -122,8 +122,8 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="目標目錄：" FontWeight="Bold" VerticalAlignment="Center" Width="70"/>
-                        <TextBox Grid.Column="1" x:Name="TxtScanPathManual" Height="26" VerticalContentAlignment="Center" Background="White" Padding="5,0" TextChanged="TxtScanPath_TextChanged"/>
-                        <Button Grid.Column="2" Content=" 瀏覽... " Width="65" Margin="5,0,0,0" Click="BtnBrowseManual_Click"/>
+                        <TextBox Grid.Column="1" x:Name="TxtScanPathManual" Height="26" VerticalContentAlignment="Center" Background="White" Padding="5,0" TextChanged="TxtScanPath_TextChanged" VerticalAlignment="Center"/>
+                        <Button Grid.Column="2" Content=" 瀏覽... " Width="65" Margin="5,0,0,0" Click="BtnBrowseManual_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <Grid Grid.Row="2" Margin="0,0,0,8">
@@ -141,7 +141,7 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="4. 請選取欲手動加入的 ROM 檔案：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF005BB7"/>
+                        <TextBlock Text="4. 請選取欲手動加入的 ROM 檔案：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF005BB7" VerticalAlignment="Center"/>
                         <Border Grid.Row="1" BorderBrush="#CCCCCC" BorderThickness="1" Background="White">
                             <ListBox x:Name="TxtManualSelectedFiles"
                                      SelectionMode="Extended"
@@ -164,13 +164,13 @@
                                     Content="＋ 增加"
                                     Height="30"
                                     Margin="0,0,4,0"
-                                    Click="BtnAddManualFiles_Click"/>
+                                    Click="BtnAddManualFiles_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                             <Button Grid.Column="1"
                                     x:Name="BtnRemoveManualFiles"
                                     Content="－ 移除"
                                     Height="30"
                                     Margin="4,0,0,0"
-                                    Click="BtnRemoveManualFiles_Click"/>
+                                    Click="BtnRemoveManualFiles_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -190,64 +190,64 @@
 
                     <!-- 1. 模擬器核心選擇 -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,15">
-                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-                        <ComboBox x:Name="CboEmulatorArcade" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="1. 指定本次啟動之模擬器核心：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="CboEmulatorArcade" DisplayMemberPath="EmulatorName" Height="28" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- 2. 確認掃描目標目錄 -->
                     <StackPanel Grid.Row="1" Margin="0,0,0,15">
-                        <TextBlock Text="2. 確認掃描目標目錄(如有誤請至修改平台處修改)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Text="2. 確認掃描目標目錄(如有誤請至修改平台處修改)：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,2">
-                            <TextBlock Text="ROM路徑：" FontWeight="Bold"/>
-                            <TextBlock x:Name="TxtRomPathDisplay" Foreground="Blue" TextWrapping="Wrap"/>
+                            <TextBlock Text="ROM路徑：" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtRomPathDisplay" Foreground="Blue" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
-                            <TextBlock Text="CHD路徑：" FontWeight="Bold"/>
-                            <TextBlock x:Name="TxtChdPathDisplay" Foreground="Blue" TextWrapping="Wrap"/>
+                            <TextBlock Text="CHD路徑：" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtChdPathDisplay" Foreground="Blue" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
 
                     <!-- 3. 副檔名格式 -->
                     <StackPanel Grid.Row="2" Margin="0,0,0,15">
-                        <TextBlock Text="3. 掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Text="3. 掃描的副檔名格式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,2">
-                            <TextBlock Text="ROM的副檔名：" FontWeight="Bold"/>
-                            <TextBlock x:Name="TxtRomExtDisplay" Text=".zip" Foreground="Blue"/>
+                            <TextBlock Text="ROM的副檔名：" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtRomExtDisplay" Text=".zip" Foreground="Blue" VerticalAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
-                            <TextBlock Text="CHD的副檔名：" FontWeight="Bold"/>
-                            <TextBlock x:Name="TxtChdExtDisplay" Text=".chd" Foreground="Blue"/>
+                            <TextBlock Text="CHD的副檔名：" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtChdExtDisplay" Text=".chd" Foreground="Blue" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
 
                     <!-- 4. ROM 模式選擇 -->
                     <StackPanel Grid.Row="3">
-                        <TextBlock Text="4. ROM 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Text="4. ROM 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
-                            <RadioButton x:Name="RadMerge" Content="Merge Type" GroupName="RomMode" Margin="0,0,15,0" IsChecked="True"/>
-                            <RadioButton x:Name="RadNonMerge" Content="Non-Merge Type" GroupName="RomMode"/>
+                            <RadioButton x:Name="RadMerge" Content="Merge Type" GroupName="RomMode" Margin="0,0,15,0" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <RadioButton x:Name="RadNonMerge" Content="Non-Merge Type" GroupName="RomMode" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                     <!-- 在大型電玩分頁的 Grid 內，第 4 項下方 -->
                     <StackPanel Grid.Row="4" Margin="0,15,0,0">
-                        <TextBlock Text="5. CHD 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
+                        <TextBlock Text="5. CHD 模式：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
-                            <RadioButton x:Name="RadChdMerge" Content="Merge Type" GroupName="ChdMode" Margin="0,0,15,0" IsChecked="True"/>
-                            <RadioButton x:Name="RadChdNonMerge" Content="Non-Merge Type" GroupName="ChdMode"/>
+                            <RadioButton x:Name="RadChdMerge" Content="Merge Type" GroupName="ChdMode" Margin="0,0,15,0" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <RadioButton x:Name="RadChdNonMerge" Content="Non-Merge Type" GroupName="ChdMode" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                     <!-- 在大型電玩分頁 Grid 的 Row="5" (依據之前的結構) -->
                     <StackPanel Grid.Row="5" Margin="0,15,0,0">
-                        <TextBlock Text="6. ROM 整理：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333"/>
-                        <CheckBox x:Name="ChkAutoGroup" Content="自動群組化 (依據 MAME 代號)" Margin="5,0,0,0" IsChecked="True"/>
+                        <TextBlock Text="6. ROM 整理：" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="ChkAutoGroup" Content="自動群組化 (依據 MAME 代號)" Margin="5,0,0,0" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </TabItem>
         </TabControl>
         
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button x:Name="BtnConfirm" Content=" 確定新增 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True"/>
-            <Button Content=" 取消 " Width="80" Height="30" IsCancel="True" Background="#E0E0E0" BorderThickness="0"/>
+            <Button x:Name="BtnConfirm" Content=" 確定新增 " Width="95" Height="30" FontWeight="Bold" Background="#FF007ACC" Foreground="White" BorderThickness="0" Margin="0,0,10,0" Click="BtnConfirm_Click" IsDefault="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button Content=" 取消 " Width="80" Height="30" IsCancel="True" Background="#E0E0E0" BorderThickness="0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

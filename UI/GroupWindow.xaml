@@ -8,13 +8,13 @@
         WindowStartupLocation="CenterOwner"
         FocusManager.FocusedElement="{Binding ElementName=TxtGroupName}">
     <StackPanel Margin="15">
-        <TextBlock x:Name="TxtGroupNameLabel" Text="群組名稱 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold"/>
-        <TextBox x:Name="TxtGroupName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+        <TextBlock x:Name="TxtGroupNameLabel" Text="群組名稱 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold" VerticalAlignment="Center"/>
+        <TextBox x:Name="TxtGroupName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,12" VerticalAlignment="Center"/>
 
-        <TextBlock Text="群組譯名 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold"/>
-        <TextBox x:Name="TxtGroupAlternativeName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,15"/>
+        <TextBlock Text="群組譯名 (預設為選取的首款遊戲):" Margin="0,0,0,5" FontWeight="Bold" VerticalAlignment="Center"/>
+        <TextBox x:Name="TxtGroupAlternativeName" Height="26" VerticalContentAlignment="Center" Margin="0,0,0,15" VerticalAlignment="Center"/>
 
-        <TextBlock Text="群組預設啟動遊戲:" Margin="0,0,0,5" FontWeight="Bold"/>
+        <TextBlock Text="群組預設啟動遊戲:" Margin="0,0,0,5" FontWeight="Bold" VerticalAlignment="Center"/>
         <ComboBox x:Name="CboDefaultRom"
                   DisplayMemberPath="RomName"
                   SelectedValuePath="RomPath"
@@ -22,7 +22,7 @@
                   Margin="0,0,0,20"
                   ToolTip="{Binding SelectedItem.RomName, ElementName=CboDefaultRom}"
                   ToolTipService.InitialShowDelay="0"
-                  ToolTipService.ShowDuration="60000">
+                  ToolTipService.ShowDuration="60000" VerticalContentAlignment="Center" VerticalAlignment="Center">
             <ComboBox.ItemContainerStyle>
                 <Style TargetType="ComboBoxItem">
                     <!-- 遊戲名稱太長時，滑鼠停在該項目上顯示完整名稱，
@@ -37,12 +37,12 @@
                         Click="BtnConfirm_Click" 
                         IsDefault="True" 
                         Margin="0,0,10,0" 
-                        Padding="5"/>
+                        Padding="5" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button Content="取消" 
                         Click="BtnCancel_Click" 
                         IsCancel="True" 
-                        Padding="5"/>
+                        Padding="5" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </UniformGrid>
     </StackPanel>
 </Window>
