@@ -46051,7 +46051,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     (previewCreated ? $"已產生第一頁圖片：\n{destinationPng}" :
                         $"已更新或保留第一頁圖片：\n{destinationPng}") +
                     "\n\n是否要立即使用預設圖檔編輯程式開啟這張圖片？",
-                    "說明書匯入完成", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    "說明書匯入完成", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                    MessageBoxResult.No);
 
                 // 選擇「要」時，使用「圖檔與說明書相關程式設定」中的編輯程式，
                 // 並沿用既有的 {image} 參數替換規則；選擇「不要」則等同原本按下確定。
@@ -46084,12 +46085,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         try
                         {
+                            // 啟動編輯器前先記錄 PNG 的內容雜湊，避免只靠檔案時間或大小，
+                            // 漏掉「內容已變更但檔案大小相同」的情況。
+                            string originalImageHash;
+                            using (var originalImageStream = new FileStream(
+                                destinationPng, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                            using (var sha256 = System.Security.Cryptography.SHA256.Create())
+                            {
+                                originalImageHash = Convert.ToHexString(
+                                    sha256.ComputeHash(originalImageStream));
+                            }
+
                             Process.Start(new ProcessStartInfo
                             {
                                 FileName = manualEditorPath,
                                 Arguments = manualArguments,
                                 UseShellExecute = false
                             });
+
+                            // 編輯器啟動後持續監控 PNG；確認內容真的改變、寫入完成且可解碼，
+                            // 再刷新 Manual 卡片，避免卡片仍顯示舊的快取縮圖。
+                            _ = MonitorDroppedManualImageEditAsync(
+                                game, destinationPng, originalImageHash);
                         }
                         catch (Exception editorEx)
                         {
@@ -46104,6 +46121,187 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show("匯入說明書或產生第一頁圖片失敗：\n\n" + ex.Message,
                     "說明書匯入失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 監控由「說明書匯入完成」訊息啟動的外部圖檔編輯器，
+        /// 當 Manual PNG 的實際內容變更並完成寫入後，重新載入卡片縮圖。
+        /// </summary>
+        private async Task MonitorDroppedManualImageEditAsync(
+            GameRom selectedGame, string imagePath, string originalImageHash)
+        {
+            FileSystemWatcher? watcher = null;
+            try
+            {
+                string fullPath = Path.GetFullPath(imagePath);
+                string directory = Path.GetDirectoryName(fullPath) ?? string.Empty;
+                string fileName = Path.GetFileName(fullPath);
+                if (string.IsNullOrWhiteSpace(directory) ||
+                    string.IsNullOrWhiteSpace(fileName) ||
+                    !Directory.Exists(directory))
+                    return;
+
+                long lastChangeTicks = DateTime.UtcNow.Ticks;
+                var changedSignal = new TaskCompletionSource<bool>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+
+                void MarkImageChanged(string changedPath)
+                {
+                    try
+                    {
+                        if (string.Equals(Path.GetFullPath(changedPath), fullPath,
+                            StringComparison.OrdinalIgnoreCase))
+                        {
+                            System.Threading.Interlocked.Exchange(
+                                ref lastChangeTicks, DateTime.UtcNow.Ticks);
+                            changedSignal.TrySetResult(true);
+                        }
+                    }
+                    catch { }
+                }
+
+                watcher = new FileSystemWatcher(directory, fileName)
+                {
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+                    EnableRaisingEvents = false
+                };
+
+                FileSystemEventHandler onChanged = (sender, args) => MarkImageChanged(args.FullPath);
+                RenamedEventHandler onRenamed = (sender, args) => MarkImageChanged(args.FullPath);
+                watcher.Changed += onChanged;
+                watcher.Created += onChanged;
+                watcher.Deleted += onChanged;
+                watcher.Renamed += onRenamed;
+                watcher.EnableRaisingEvents = true;
+
+                // 編輯器可能開啟後過一段時間才儲存；最多監控 30 分鐘，
+                // 透過 FileSystemWatcher 等待事件，避免固定頻率反覆讀取整張 PNG。
+                Task timeoutTask = Task.Delay(TimeSpan.FromMinutes(30));
+                if (await Task.WhenAny(changedSignal.Task, timeoutTask).ConfigureAwait(false) !=
+                    changedSignal.Task)
+                {
+                    GpcDebug.WriteLine(
+                        $"[說明書圖片編輯監控] 30 分鐘內未偵測到檔案事件：{fullPath}");
+                    return;
+                }
+
+                bool imageChangedAndReady = false;
+                long previousLength = -1;
+                DateTime previousWriteTime = DateTime.MinValue;
+                int stableSamples = 0;
+
+                // 編輯器可能先寫暫存檔再替換正式 PNG，因此事件後持續確認：
+                // 內容雜湊確實改變、圖片可解碼、檔案狀態穩定且最後寫入已安靜一段時間。
+                for (int retry = 0; retry < 100; retry++)
+                {
+                    try
+                    {
+                        if (!File.Exists(fullPath))
+                        {
+                            stableSamples = 0;
+                            await Task.Delay(300).ConfigureAwait(false);
+                            continue;
+                        }
+
+                        byte[] imageBytes;
+                        using (var stream = new FileStream(
+                            fullPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                        using (var memory = new MemoryStream())
+                        {
+                            stream.CopyTo(memory);
+                            imageBytes = memory.ToArray();
+                        }
+
+                        long currentLength = imageBytes.LongLength;
+                        DateTime currentWriteTime = File.GetLastWriteTimeUtc(fullPath);
+                        string currentHash;
+                        using (var sha256 = System.Security.Cryptography.SHA256.Create())
+                        {
+                            currentHash = Convert.ToHexString(sha256.ComputeHash(imageBytes));
+                        }
+
+                        bool decodesAsImage = false;
+                        try
+                        {
+                            using var imageStream = new MemoryStream(imageBytes, writable: false);
+                            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                                imageStream,
+                                System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                            decodesAsImage = decoder.Frames.Count > 0;
+                        }
+                        catch { decodesAsImage = false; }
+
+                        bool contentChanged = !string.Equals(
+                            currentHash, originalImageHash, StringComparison.Ordinal);
+
+                        if (contentChanged && decodesAsImage && currentLength > 0 &&
+                            currentLength == previousLength && currentWriteTime == previousWriteTime)
+                            stableSamples++;
+                        else
+                            stableSamples = 0;
+
+                        previousLength = currentLength;
+                        previousWriteTime = currentWriteTime;
+
+                        long quietMilliseconds =
+                            (DateTime.UtcNow.Ticks -
+                             System.Threading.Interlocked.Read(ref lastChangeTicks)) /
+                            TimeSpan.TicksPerMillisecond;
+
+                        if (contentChanged && decodesAsImage && stableSamples >= 5 &&
+                            quietMilliseconds >= 1800)
+                        {
+                            imageChangedAndReady = true;
+                            break;
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        stableSamples = 0;
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        stableSamples = 0;
+                    }
+
+                    await Task.Delay(300).ConfigureAwait(false);
+                }
+
+                if (!imageChangedAndReady)
+                {
+                    GpcDebug.WriteLine(
+                        $"[說明書圖片編輯監控] 偵測到檔案事件，但 PNG 未在期限內達到穩定且可解碼狀態：{fullPath}");
+                    return;
+                }
+
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (!_isModernCardView ||
+                        RomCardListBox == null ||
+                        _selectedGame != selectedGame)
+                        return;
+
+                    await LoadPagedGamesAsync(_allFilteredGames, "Manual");
+                    if (RomCardListBox.Items.Contains(selectedGame))
+                    {
+                        RomCardListBox.SelectedItem = selectedGame;
+                        RomCardListBox.ScrollIntoView(selectedGame);
+                    }
+
+                    TxtStatus.Text =
+                        $"「{selectedGame.RomName}」的 Manual 預覽圖片已更新。";
+                }, System.Windows.Threading.DispatcherPriority.Background).Task.Unwrap();
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine(
+                    $"[說明書圖片編輯後刷新] {ex.Message}");
+            }
+            finally
+            {
+                watcher?.Dispose();
             }
         }
 
