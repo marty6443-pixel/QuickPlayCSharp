@@ -46046,11 +46046,59 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _selectedGame = game;
                 await LoadPagedGamesAsync(_allFilteredGames, "Manual");
 
-                TopmostMessageBox.Show(
+                MessageBoxResult editImageResult = TopmostMessageBox.Show(
                     $"已將說明書匯入對應遊戲：\n{destinationPdf}\n\n" +
                     (previewCreated ? $"已產生第一頁圖片：\n{destinationPng}" :
-                        $"已更新或保留第一頁圖片：\n{destinationPng}"),
-                    "說明書匯入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                        $"已更新或保留第一頁圖片：\n{destinationPng}") +
+                    "\n\n是否要立即使用預設圖檔編輯程式開啟這張圖片？",
+                    "說明書匯入完成", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+                // 選擇「要」時，使用「圖檔與說明書相關程式設定」中的編輯程式，
+                // 並沿用既有的 {image} 參數替換規則；選擇「不要」則等同原本按下確定。
+                if (editImageResult == MessageBoxResult.Yes)
+                {
+                    string manualEditorPath = _imageEditorConfig?.EditorPath?.Trim() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(manualEditorPath) || !File.Exists(manualEditorPath))
+                    {
+                        TopmostMessageBox.Show(
+                            "尚未設定有效的圖檔編輯程式。\n\n請至「系統與管理 → 圖檔與說明書相關程式設定」設定編輯程式。",
+                            "無法開啟圖檔編輯程式", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                    else if (!File.Exists(destinationPng))
+                    {
+                        TopmostMessageBox.Show(
+                            $"找不到說明書第一頁圖片：\n\n{destinationPng}",
+                            "找不到圖檔", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                    else
+                    {
+                        string manualArguments = _imageEditorConfig?.Arguments ?? string.Empty;
+                        string quotedManualImage = $"\"{destinationPng}\"";
+                        if (manualArguments.Contains("{image}", StringComparison.OrdinalIgnoreCase))
+                            manualArguments = manualArguments.Replace(
+                                "{image}", quotedManualImage, StringComparison.OrdinalIgnoreCase);
+                        else
+                            manualArguments = string.IsNullOrWhiteSpace(manualArguments)
+                                ? quotedManualImage
+                                : manualArguments + " " + quotedManualImage;
+
+                        try
+                        {
+                            Process.Start(new ProcessStartInfo
+                            {
+                                FileName = manualEditorPath,
+                                Arguments = manualArguments,
+                                UseShellExecute = false
+                            });
+                        }
+                        catch (Exception editorEx)
+                        {
+                            TopmostMessageBox.Show(
+                                "無法啟動圖檔編輯程式：\n\n" + editorEx.Message,
+                                "圖檔編輯失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
