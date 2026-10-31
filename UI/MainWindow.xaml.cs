@@ -187,16 +187,13 @@ namespace QuickPlayCSharp.UI
 
         // 純畫面狀態與 ImageExists 不混入一般 ROM SQLite 局部寫入佇列。
         // ImageExists 由獨立的批次欄位更新持久化；測試開關可切換直接寫 SQLite 或 SQLite 直接寫入。
-        // ForceShowChildIcon 只控制目前檢視中的 Child 圖示顯示，
-        // RefreshCurrentListCore 與群組展開／收合會反覆重設它，不應因此標記 ROM 資料為 dirty。
         private static readonly HashSet<string> RomUiOnlyProperties =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 nameof(GameRom.IsGroupExpanded), nameof(GameRom.IsVisibleOnList),
                 nameof(GameRom.DisplayMargin), nameof(GameRom.IconPath),
                 nameof(GameRom.TotalPlayTimeDisplay),
-                nameof(GameRom.ImageExists),
-                nameof(GameRom.ForceShowChildIcon)
+                nameof(GameRom.ImageExists)
             };
 
         // 開機 / F5 時依全域模式開關決定儲存來源；SQLite 模式仍會驗證資料庫有效性。
@@ -1474,7 +1471,6 @@ namespace QuickPlayCSharp.UI
             public string ParentRomName { get; set; } = string.Empty;
             public string ParentAlternativeName { get; set; } = string.Empty;
             public bool ParentIsGroupExpanded { get; set; }
-            public bool ParentForceShowChildIcon { get; set; }
             public List<string> MemberRomFileNames { get; set; } = new List<string>();
         }
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
@@ -3356,7 +3352,6 @@ namespace QuickPlayCSharp.UI
             target.IsGroupExpanded = old.IsGroupExpanded;
             target.IsVisibleOnList = old.IsVisibleOnList;
             target.DisplayMargin = old.DisplayMargin;
-            target.ForceShowChildIcon = old.ForceShowChildIcon;
             target.IsFileMissing = false;
             target.IsSoftlist = old.IsSoftlist;
             target.SoftlistPlatform = old.SoftlistPlatform;
@@ -3395,7 +3390,6 @@ namespace QuickPlayCSharp.UI
             // V88：IsNameExchanged 是 UI 顯示狀態，不隨一般平台資料移植。
             // Scan 完成後再依目前「遊戲名稱管理」設定重新套用。
             target.IsNameExchanged = false;
-            target.ForceShowChildIcon = old.ForceShowChildIcon;
 
             // 使用者可能已經指定過該平台的實際 Emulator；搬家不應把它洗掉。
             if (old.Emulator != null)
@@ -3409,7 +3403,6 @@ namespace QuickPlayCSharp.UI
             public string ParentRomName { get; set; } = string.Empty;
             public string ParentAlternativeName { get; set; } = string.Empty;
             public bool ParentIsGroupExpanded { get; set; }
-            public bool ParentForceShowChildIcon { get; set; }
             public List<string> MemberRomFileNames { get; set; } = new List<string>();
         }
 
@@ -3464,7 +3457,6 @@ namespace QuickPlayCSharp.UI
                     ParentRomName = parentForSnapshot.RomName ?? string.Empty,
                     ParentAlternativeName = parentForSnapshot.AlternativeName ?? string.Empty,
                     ParentIsGroupExpanded = parent.IsGroupExpanded,
-                    ParentForceShowChildIcon = parent.ForceShowChildIcon,
                     MemberRomFileNames = memberKeys
                 });
             }
@@ -3515,7 +3507,6 @@ namespace QuickPlayCSharp.UI
                 Parameters = anchor.Parameters ?? string.Empty,
                 Platform = anchor.Platform ?? string.Empty,
                 Emulator = anchor.Emulator,
-                ForceShowChildIcon = definition.ParentForceShowChildIcon,
                 IsFileMissing = false,
                 IsSoftlist = false,
                 SoftlistPlatform = string.Empty,
@@ -3571,7 +3562,6 @@ namespace QuickPlayCSharp.UI
                         ParentRomName = saved.ParentRomName ?? string.Empty,
                         ParentAlternativeName = saved.ParentAlternativeName ?? string.Empty,
                         ParentIsGroupExpanded = saved.ParentIsGroupExpanded,
-                        ParentForceShowChildIcon = saved.ParentForceShowChildIcon,
                         MemberRomFileNames = saved.MemberRomFileNames
                             .Select(NormalizePlatformGameFileName)
                             .Where(k => !string.IsNullOrWhiteSpace(k))
@@ -3599,7 +3589,6 @@ namespace QuickPlayCSharp.UI
                     ParentRomName = definition.ParentRomName ?? string.Empty,
                     ParentAlternativeName = definition.ParentAlternativeName ?? string.Empty,
                     ParentIsGroupExpanded = definition.ParentIsGroupExpanded,
-                    ParentForceShowChildIcon = definition.ParentForceShowChildIcon,
                     MemberRomFileNames = definition.MemberRomFileNames
                         .Select(NormalizePlatformGameFileName)
                         .Where(k => !string.IsNullOrWhiteSpace(k))
@@ -3672,7 +3661,6 @@ namespace QuickPlayCSharp.UI
                         preserved.ParentRomName = parent.RomName ?? preserved.ParentRomName;
                         preserved.ParentAlternativeName = parent.AlternativeName ?? preserved.ParentAlternativeName;
                         preserved.ParentIsGroupExpanded = parent.IsGroupExpanded;
-                        preserved.ParentForceShowChildIcon = parent.ForceShowChildIcon;
                     }
                 }
             }
@@ -3707,7 +3695,6 @@ namespace QuickPlayCSharp.UI
                             ParentRomName = parent.RomName ?? string.Empty,
                             ParentAlternativeName = parent.AlternativeName ?? string.Empty,
                             ParentIsGroupExpanded = parent.IsGroupExpanded,
-                            ParentForceShowChildIcon = parent.ForceShowChildIcon,
                             MemberRomFileNames = sameGroupChildren
                         });
                     }
@@ -3899,7 +3886,6 @@ namespace QuickPlayCSharp.UI
                             rom.IsGroupExpanded = orphan.IsGroupExpanded;
                             rom.IsVisibleOnList = orphan.IsVisibleOnList;
                             rom.DisplayMargin = orphan.DisplayMargin;
-                            rom.ForceShowChildIcon = orphan.ForceShowChildIcon;
                             rom.IsFileMissing = false;
                             rom.IsSoftlist = orphan.IsSoftlist;
                             rom.SoftlistPlatform = orphan.SoftlistPlatform;
@@ -4295,7 +4281,6 @@ namespace QuickPlayCSharp.UI
                             ParentRomName = oldGroup.ParentRomName,
                             ParentAlternativeName = oldGroup.ParentAlternativeName,
                             ParentIsGroupExpanded = oldGroup.ParentIsGroupExpanded,
-                            ParentForceShowChildIcon = oldGroup.ParentForceShowChildIcon,
                             MemberRomFileNames = oldGroup.MemberRomFileNames
                                 .Select(NormalizePlatformGameFileName)
                                 .Where(k => !string.IsNullOrWhiteSpace(k))
@@ -8091,8 +8076,6 @@ namespace QuickPlayCSharp.UI
             {
                 if (isFlatView)
                 {
-                    rom.ForceShowChildIcon = true;
-
                     // 經典系列中若 Child 隸屬於目前顯示的 Parent 群組，保留子項目縮排；
                     // 沒有以群組方式呈現的 Child 則維持一般遊戲的零縮排。
                     bool isChildInsideSeriesGroup =
@@ -8106,8 +8089,6 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    rom.ForceShowChildIcon = true;
-
                     if (rom.IsGroupChild)
                     {
                         rom.DisplayMargin = "24,0,0,0";
@@ -13641,7 +13622,6 @@ namespace QuickPlayCSharp.UI
                 IsGroupExpanded = rom.IsGroupExpanded,
                 IsVisibleOnList = rom.IsVisibleOnList,
                 DisplayMargin = rom.DisplayMargin,
-                ForceShowChildIcon = rom.ForceShowChildIcon,
                 IsFileMissing = rom.IsFileMissing,
                 IsSoftlist = rom.IsSoftlist,
                 SoftlistPlatform = rom.SoftlistPlatform,
@@ -16029,8 +16009,7 @@ namespace QuickPlayCSharp.UI
                     {
                         child.IsVisibleOnList = true;
 
-                        // ⭐ 保持 Child 原本的圖示狀態
-                        child.ForceShowChildIcon = true;
+                        // 設定 Child 項目的顯示縮排。
                         child.DisplayMargin = "24,0,0,0";
                     }
                 }
@@ -24194,7 +24173,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             lastChild.DisplayMargin = "0,0,0,0";
                             lastChild.SortWeight =
                                 BuildSortWeight(lastChild.RomName, lastChild.Platform);
-                            lastChild.ForceShowChildIcon = false;
                         }
                     }
 
@@ -24264,7 +24242,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         child.IsVisibleOnList =
                             parent.IsGroupExpanded;
 
-                        child.ForceShowChildIcon = true;
                         child.DisplayMargin = "24,0,0,0";
                     }
                 }
@@ -24382,7 +24359,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         ParentRomName = groupParent.RomName ?? string.Empty,
                         ParentAlternativeName = groupParent.AlternativeName ?? string.Empty,
                         ParentIsGroupExpanded = groupParent.IsGroupExpanded,
-                        ParentForceShowChildIcon = groupParent.ForceShowChildIcon,
                         MemberRomFileNames = memberKeys
                     });
 
@@ -24466,7 +24442,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     child.IsVisibleOnList = true;
                     child.IsGroupExpanded = false;
                     child.DisplayMargin = "0,0,0,0";
-                    child.ForceShowChildIcon = false;
                     child.SortWeight = BuildSortWeight(child.RomName, child.Platform);
                 }
 
@@ -24540,7 +24515,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 rom.ParentGroupName = parentRom.RomName ?? string.Empty;
                 rom.IsVisibleOnList = true;
                 rom.DisplayMargin = "24,0,0,0";
-                rom.ForceShowChildIcon = true;
                 rom.SortWeight =
                     BuildSortWeight(
                         rom.RomName,
@@ -24555,7 +24529,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 existingChild.IsVisibleOnList = true;
                 existingChild.DisplayMargin = "24,0,0,0";
-                existingChild.ForceShowChildIcon = true;
             }
 
             BuildGroupIndex();
@@ -24810,7 +24783,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 child.IsVisibleOnList = true;
                 child.IsGroupExpanded = false;
                 child.DisplayMargin = "0,0,0,0";
-                child.ForceShowChildIcon = false;
                 child.SortWeight = BuildSortWeight(child.RomName, child.Platform);
             }
 
@@ -24826,7 +24798,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     lastChild.IsVisibleOnList = true;
                     lastChild.IsGroupExpanded = false;
                     lastChild.DisplayMargin = "0,0,0,0";
-                    lastChild.ForceShowChildIcon = false;
                     lastChild.SortWeight = BuildSortWeight(lastChild.RomName, lastChild.Platform);
                 }
 
@@ -24944,7 +24915,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 lastChild.IsVisibleOnList = true;
                 lastChild.IsGroupExpanded = false;
                 lastChild.DisplayMargin = "0,0,0,0";
-                lastChild.ForceShowChildIcon = false;
                 lastChild.SortWeight =
                     BuildSortWeight(lastChild.RomName, lastChild.Platform);
 
@@ -24954,7 +24924,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 selectedChild.IsVisibleOnList = true;
                 selectedChild.IsGroupExpanded = false;
                 selectedChild.DisplayMargin = "0,0,0,0";
-                selectedChild.ForceShowChildIcon = false;
                 selectedChild.SortWeight =
                     BuildSortWeight(selectedChild.RomName, selectedChild.Platform);
 
@@ -24982,7 +24951,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             selectedChild.ParentGroupName = null;
             selectedChild.IsVisibleOnList = true;
             selectedChild.DisplayMargin = "0,0,0,0";
-            selectedChild.ForceShowChildIcon = false;
             selectedChild.SortWeight =
                 BuildSortWeight(selectedChild.RomName, selectedChild.Platform);
 
@@ -25346,7 +25314,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         child.IsVisibleOnList = expand;
                         if (child.IsGroupChild)
                         {
-                            child.ForceShowChildIcon = true;
                             child.DisplayMargin = "24,0,0,0";
                         }
                     }
@@ -25398,7 +25365,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (child.IsGroupChild)
                     {
-                        child.ForceShowChildIcon = true;
                         child.DisplayMargin = "24,0,0,0";
                     }
                 }

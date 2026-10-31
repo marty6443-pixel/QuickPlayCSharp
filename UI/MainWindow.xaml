@@ -410,13 +410,6 @@
                                                                 <DataTrigger Binding="{Binding IsGroupParent}" Value="True">
                                                                     <Setter Property="Source" Value="pack://application:,,,/UI/icons/507.ico"/>
                                                                 </DataTrigger>
-                                                                <MultiDataTrigger>
-                                                                    <MultiDataTrigger.Conditions>
-                                                                        <Condition Binding="{Binding IsGroupChild}" Value="True"/>
-                                                                        <Condition Binding="{Binding ForceShowChildIcon}" Value="False"/>
-                                                                    </MultiDataTrigger.Conditions>
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                </MultiDataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Image.Style>
