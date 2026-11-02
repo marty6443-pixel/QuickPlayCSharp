@@ -31303,6 +31303,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             // PDFiumRaster 只負責以 PDFium 將指定頁面渲染成高解析度影像；
                             // 頁面排列、實際顯示尺寸、置中及縮放完全由 GPC/WPF 控制。
                             string manualMode = LoadManualReaderMode();
+                            bool manualDoubleStartsAtSecondPage = LoadManualDoubleStartPage();
+                            bool manualRightToLeft = LoadManualDoubleReadingOrder();
+                            // 將舊版 double2 設定轉存為新的獨立起始頁選項，避免下次啟動遺失。
+                            SaveManualDoubleStartPage(manualDoubleStartsAtSecondPage);
                             var manualTabLayout = new DockPanel();
                             var manualContentHost = new Grid { ClipToBounds = true, MinWidth = 1, MinHeight = 1 };
                             int manualCurrentPage = 1;
@@ -31350,12 +31354,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
                             modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式（第 1 頁起）", Tag = "double" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式（第 2 頁起）", Tag = "double2" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式", Tag = "double" });
                             modeCombo.Items.Add(new ComboBoxItem { Content = "全覽模式", Tag = "flip" });
                             modeCombo.SelectedValuePath = "Tag";
                             modeCombo.SelectedValue = manualMode;
                             if (modeCombo.SelectedIndex < 0) modeCombo.SelectedIndex = 0;
+
+                            var doubleStartLabel = new TextBlock { Text = "雙頁起始：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
+                            var doubleStartCombo = new ComboBox { Width = 112, MinWidth = 100, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
+                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = "第一頁起", Tag = "first" });
+                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = "第二頁起", Tag = "second" });
+                            doubleStartCombo.SelectedValuePath = "Tag";
+                            doubleStartCombo.SelectedValue = manualDoubleStartsAtSecondPage ? "second" : "first";
+
+                            var doubleOrderLabel = new TextBlock { Text = "閱讀順序：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
+                            var doubleOrderCombo = new ComboBox { Width = 112, MinWidth = 100, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 6, 2) };
+                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = "先左後右", Tag = "leftToRight" });
+                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = "先右後左", Tag = "rightToLeft" });
+                            doubleOrderCombo.SelectedValuePath = "Tag";
+                            doubleOrderCombo.SelectedValue = manualRightToLeft ? "rightToLeft" : "leftToRight";
                             var previewManualButton = new Button { Content = "預覽說明書", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = "使用設定的 PDF 閱讀器開啟目前遊戲說明書" };
                             previewManualButton.Click += (sender, args) =>
                             {
@@ -31507,33 +31524,32 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             bool IsManualDoubleMode()
                             {
-                                return manualMode == "double" || manualMode == "double2";
+                                return manualMode == "double";
                             }
 
                             int GetManualSpreadLastPage()
                             {
                                 if (!IsManualDoubleMode()) return manualCurrentPage;
-                                bool hasSecondPage = manualMode == "double" || manualCurrentPage > 1;
+                                bool hasSecondPage = !manualDoubleStartsAtSecondPage || manualCurrentPage > 1;
                                 return hasSecondPage ? Math.Min(manualPageCount, manualCurrentPage + 1) : manualCurrentPage;
                             }
 
                             int NormalizeManualPageStart(int requestedPage)
                             {
                                 int page = Math.Clamp(requestedPage, 1, Math.Max(1, manualPageCount));
-                                if (manualMode == "double")
-                                    return page % 2 == 0 ? Math.Max(1, page - 1) : page;
-                                if (manualMode == "double2")
+                                if (!IsManualDoubleMode()) return page;
+                                if (manualDoubleStartsAtSecondPage)
                                 {
                                     if (page == 1) return 1;
                                     return page % 2 == 1 ? page - 1 : page;
                                 }
-                                return page;
+                                return page % 2 == 0 ? Math.Max(1, page - 1) : page;
                             }
 
                             int GetManualPreviousPage()
                             {
                                 if (manualCurrentPage <= 1) return 1;
-                                if (manualMode == "double2" && manualCurrentPage == 2) return 1;
+                                if (IsManualDoubleMode() && manualDoubleStartsAtSecondPage && manualCurrentPage == 2) return 1;
                                 return IsManualDoubleMode()
                                     ? Math.Max(1, manualCurrentPage - 2)
                                     : manualCurrentPage - 1;
@@ -31543,7 +31559,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 if (manualCurrentPage >= manualPageCount) return manualCurrentPage;
 
-                                if (manualMode == "double2" && manualCurrentPage == 1)
+                                if (IsManualDoubleMode() && manualDoubleStartsAtSecondPage && manualCurrentPage == 1)
                                     return manualPageCount >= 2 ? 2 : manualCurrentPage;
 
                                 if (IsManualDoubleMode())
@@ -31606,7 +31622,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     {
                                         double pageWidth = GetManualPageBaseWidthDip(manualCurrentPage);
                                         bool hasSecondPage = IsManualDoubleMode()
-                                            && (manualMode == "double" || manualCurrentPage > 1)
+                                            && (!manualDoubleStartsAtSecondPage || manualCurrentPage > 1)
                                             && manualCurrentPage < manualPageCount;
                                         totalWidth = hasSecondPage
                                             ? pageWidth + GetManualPageBaseWidthDip(manualCurrentPage + 1) + manualPageGap
@@ -31716,8 +31732,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         Margin = new Thickness(4),
                                     };
                                     int lastPage = GetManualSpreadLastPage();
-                                    for (int page = manualCurrentPage; page <= lastPage; page++)
+                                    var spreadPages = Enumerable.Range(manualCurrentPage, lastPage - manualCurrentPage + 1).ToList();
+                                    if (manualRightToLeft) spreadPages.Reverse();
+                                    for (int pageIndex = 0; pageIndex < spreadPages.Count; pageIndex++)
                                     {
+                                        int page = spreadPages[pageIndex];
                                         var bitmap = GetManualPageBitmap(page);
                                         double imageWidth = bitmap.PixelWidth * 96.0 / manualRenderDpi * manualZoom;
                                         double imageHeight = bitmap.PixelHeight * 96.0 / manualRenderDpi * manualZoom;
@@ -31728,7 +31747,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                             Height = imageHeight,
                                             Stretch = Stretch.Fill,
                                             SnapsToDevicePixels = true,
-                                            Margin = new Thickness(page == manualCurrentPage ? 0 : manualPageGap, 0, 0, 0),
+                                            Margin = new Thickness(pageIndex == 0 ? 0 : manualPageGap, 0, 0, 0),
                                             HorizontalAlignment = HorizontalAlignment.Center,
                                             VerticalAlignment = VerticalAlignment.Top
                                         };
@@ -31790,6 +31809,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     FitManualViewerToWidth();
                                     UpdateManualPageVisuals();
                                 }
+                                UpdateManualPageLabel();
+                            }
+
+                            void ApplyManualDoubleOptions()
+                            {
+                                manualDoubleStartsAtSecondPage = doubleStartCombo.SelectedValue?.ToString() == "second";
+                                manualRightToLeft = doubleOrderCombo.SelectedValue?.ToString() == "rightToLeft";
+                                SaveManualDoubleStartPage(manualDoubleStartsAtSecondPage);
+                                SaveManualDoubleReadingOrder(manualRightToLeft);
+                                manualCurrentPage = NormalizeManualPageStart(manualCurrentPage);
+                                if (manualZoomWasAutoFit) FitManualViewerToWidth();
+                                else UpdateManualPageVisuals();
                                 UpdateManualPageLabel();
                             }
 
@@ -31907,7 +31938,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     }
                                     return false;
                                 }
-                                if (focusedElement != null && (IsInside(focusedElement, zoomInput) || IsInside(focusedElement, pageInput) || IsInside(focusedElement, modeCombo)))
+                                if (focusedElement != null && (IsInside(focusedElement, zoomInput) || IsInside(focusedElement, pageInput) || IsInside(focusedElement, modeCombo) || IsInside(focusedElement, doubleStartCombo) || IsInside(focusedElement, doubleOrderCombo)))
                                     return;
 
                                 Key key = args.Key == Key.System ? args.SystemKey : args.Key;
@@ -32067,6 +32098,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             modeToolbar.Children.Add(previewManualButton);
                             modeToolbar.Children.Add(manualFolderButton);
 
+                            var doubleOptionsToolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+                            doubleOptionsToolbar.Children.Add(doubleStartLabel);
+                            doubleOptionsToolbar.Children.Add(doubleStartCombo);
+                            doubleOptionsToolbar.Children.Add(doubleOrderLabel);
+                            doubleOptionsToolbar.Children.Add(doubleOrderCombo);
+
                             var pageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
                             pageControls.Children.Add(previousPageButton);
                             pageControls.Children.Add(pageLabel);
@@ -32091,8 +32128,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 // PDFium 翻書模式同樣支援頁碼與縮放，保留原本兩行控制列。
                                 pageControls.Visibility = Visibility.Visible;
                                 zoomControls.Visibility = Visibility.Visible;
+                                doubleOptionsToolbar.Visibility = IsManualDoubleMode() ? Visibility.Visible : Visibility.Collapsed;
                             }
                             UpdateManualToolbarVisibility();
+                            doubleStartCombo.SelectionChanged += (sender, args) =>
+                            {
+                                if (doubleStartCombo.IsLoaded && IsManualDoubleMode()) ApplyManualDoubleOptions();
+                            };
+                            doubleOrderCombo.SelectionChanged += (sender, args) =>
+                            {
+                                if (doubleOrderCombo.IsLoaded && IsManualDoubleMode()) ApplyManualDoubleOptions();
+                            };
                             modeCombo.SelectionChanged += (sender, args) =>
                             {
                                 if (modeCombo.SelectedItem is ComboBoxItem selectedMode && selectedMode.Tag is string selectedModeName)
@@ -32100,11 +32146,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     manualMode = selectedModeName;
                                     UpdateManualToolbarVisibility();
                                     ApplyManualMode();
+                                    UpdateManualToolbarVisibility();
                                 }
                             };
                             DockPanel.SetDock(modeToolbar, Dock.Top);
+                            DockPanel.SetDock(doubleOptionsToolbar, Dock.Top);
                             DockPanel.SetDock(bottomControls, Dock.Bottom);
                             manualTabLayout.Children.Add(modeToolbar);
+                            manualTabLayout.Children.Add(doubleOptionsToolbar);
                             manualTabLayout.Children.Add(bottomControls);
                             manualTabLayout.Children.Add(manualContentHost);
                             manualTab.Content = manualTabLayout;
@@ -34095,7 +34144,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (doc.RootElement.TryGetProperty("ManualReaderMode", out var value) && value.ValueKind == JsonValueKind.String)
                 {
                     string mode = value.GetString() ?? "single";
-                    return mode is "single" or "double" or "double2" or "flip" ? mode : "single";
+                    // 舊版「雙頁模式（第 2 頁起）」改由雙頁模式的起始頁選項承接。
+                    return mode == "double2" ? "double" : mode is "single" or "double" or "flip" ? mode : "single";
                 }
             }
             catch (Exception ex) { GpcDebug.WriteLine("讀取 Manual 閱讀模式設定失敗：" + ex.Message); }
@@ -34117,6 +34167,77 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
             }
             catch (Exception ex) { GpcDebug.WriteLine("儲存 Manual 閱讀模式設定失敗：" + ex.Message); }
+        }
+
+        private bool LoadManualDoubleStartPage()
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                if (!File.Exists(path)) return false;
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("ManualDoubleStartPage", out var value))
+                {
+                    if (value.ValueKind == JsonValueKind.True) return true;
+                    if (value.ValueKind == JsonValueKind.String) return string.Equals(value.GetString(), "second", StringComparison.OrdinalIgnoreCase);
+                    return false;
+                }
+                // 相容舊版雙頁模式（第 2 頁起）的既有設定。
+                return doc.RootElement.TryGetProperty("ManualReaderMode", out var oldMode)
+                    && oldMode.ValueKind == JsonValueKind.String
+                    && string.Equals(oldMode.GetString(), "double2", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) { GpcDebug.WriteLine("讀取 Manual 雙頁起始頁設定失敗：" + ex.Message); }
+            return false;
+        }
+
+        private void SaveManualDoubleStartPage(bool startsAtSecondPage)
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                Dictionary<string, object?> settings = new Dictionary<string, object?>();
+                if (File.Exists(path))
+                {
+                    try { settings = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(path)) ?? new Dictionary<string, object?>(); }
+                    catch { }
+                }
+                settings["ManualDoubleStartPage"] = startsAtSecondPage ? "second" : "first";
+                File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex) { GpcDebug.WriteLine("儲存 Manual 雙頁起始頁設定失敗：" + ex.Message); }
+        }
+
+        private bool LoadManualDoubleReadingOrder()
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                if (!File.Exists(path)) return false;
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                return doc.RootElement.TryGetProperty("ManualDoubleReadingOrder", out var value)
+                    && value.ValueKind == JsonValueKind.String
+                    && string.Equals(value.GetString(), "rightToLeft", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) { GpcDebug.WriteLine("讀取 Manual 雙頁閱讀順序設定失敗：" + ex.Message); }
+            return false;
+        }
+
+        private void SaveManualDoubleReadingOrder(bool rightToLeft)
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                Dictionary<string, object?> settings = new Dictionary<string, object?>();
+                if (File.Exists(path))
+                {
+                    try { settings = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(path)) ?? new Dictionary<string, object?>(); }
+                    catch { }
+                }
+                settings["ManualDoubleReadingOrder"] = rightToLeft ? "rightToLeft" : "leftToRight";
+                File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex) { GpcDebug.WriteLine("儲存 Manual 雙頁閱讀順序設定失敗：" + ex.Message); }
         }
 
         private static bool IsMameOrSoftlistManualPlatform(string? platformName)
