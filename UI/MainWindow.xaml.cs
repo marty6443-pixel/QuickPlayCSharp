@@ -1522,6 +1522,9 @@ namespace QuickPlayCSharp.UI
             // 截圖完成後，是否詢問使用者直接置換 Title / ScreenShot 圖庫
             public bool AskReplaceImageLibraryAfterScreenshot { get; set; } = false;
 
+            // 是否在資料模式與卡片模式顯示素材完整徽章
+            public bool ShowImageCompletenessMark { get; set; } = false;
+
             // AI 網路圖片搜尋模式：GeminiImageSearch / FreeLiteDuckDuckGo
             public string AIImageSearchMode { get; set; } = "GeminiImageSearch";
 
@@ -17412,7 +17415,6 @@ namespace QuickPlayCSharp.UI
                         string j2kCmd = emu.JoyToKeyCommand
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
-                            .Replace("{rom_path}", fullRomPath)
                             .Trim();
 
                         ExecuteCommandHidden(j2kCmd);
@@ -17433,7 +17435,6 @@ namespace QuickPlayCSharp.UI
                             .Replace("%ROMNOEXT%", romNoExtPath)
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
-                            .Replace("{rom_path}", fullRomPath)
                             .Trim();
 
                         ExecuteCommandHidden(mountCmd);
@@ -17943,7 +17944,6 @@ namespace QuickPlayCSharp.UI
                             .Replace("%ROMNOEXT%", romNoExtPath)
                             .Replace("%ROM%", fullRomPath)
                             .Replace("%ROMNAME%", pureRomName)
-                            .Replace("{rom_path}", fullRomPath)
                             .Trim();
 
                         ExecuteCommandHidden(unmountCmd);
@@ -22551,8 +22551,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .Replace("%ROMNOEXT%", romNoExtPath)
                     .Replace("%ROM%", fullRomPath)
                     .Replace("%ROMNAME%", pureRomName)
-                    .Replace("%ROMMAMENAME%", romMame)
-                    .Replace("{rom_path}", fullRomPath);
+                    .Replace("%ROMMAMENAME%", romMame);
             }
             else
             {
@@ -29905,6 +29904,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             long applyResultsMs = phaseTimer.ElapsedMilliseconds;
 
+            if (changedCount > 0 && ImageCompletenessMarkHelper.Enabled)
+            {
+                if (Dispatcher.CheckAccess())
+                {
+                    RefreshImageCompletenessMarkDisplay();
+                }
+                else
+                {
+                    await Dispatcher.InvokeAsync(
+                        RefreshImageCompletenessMarkDisplay,
+                        DispatcherPriority.DataBind);
+                }
+            }
 
             return changedCount;
         }
@@ -39733,6 +39745,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 不修改 GameRom.RomName，也不寫入任何資料 / Cache / Delta。
         // Parent / Child 各自依自己的 Is18Plus 狀態顯示。
         // =========================================================
+        private void RefreshImageCompletenessMarkDisplay()
+        {
+            // Group Parent 的完整度徽章依照目前指向的 Anchor Child 判斷。
+            // 沿用 GPC 既有的 Anchor 辨識規則，不修改 Parent 自己的素材資料。
+            ImageCompletenessMarkHelper.AnchorResolver = parent =>
+                GetGroupChildren(parent).FirstOrDefault(child => IsAnchorChildOfGroup(parent, child));
+
+            if (RomDataGrid?.ItemsSource != null)
+                RomDataGrid.Items.Refresh();
+
+            if (_isModernCardView)
+                ApplyCard18PlusMarkers();
+        }
+
         private void ApplyCard18PlusMarkers()
         {
             if (!_isModernCardView || RomCardListBox == null)
@@ -39767,6 +39793,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // v39：不再把「🔞」直接塞進 TextBlock.Text，
                     // 改用 Inline Run，讓 18+ 符號可以單獨使用紅色。
                     // 這樣遊戲名稱本身仍維持原本的文字與樣式。
+                    // 徽章使用 InlineUIContainer，旁邊的空白 Run 會出現在 Text 內容中；
+                    // 重建 Inline 前先移除舊徽章留下的空白，再移除既有 18+ 前綴。
+                    if (currentText.StartsWith(" ", StringComparison.Ordinal))
+                    {
+                        currentText = currentText.Substring(1);
+                    }
+
                     if (currentText.StartsWith("🔞 ", StringComparison.Ordinal))
                     {
                         currentText = currentText.Substring(2);
@@ -39775,6 +39808,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     nameTextBlock.ClearValue(TextBlock.TextProperty);
                     nameTextBlock.Inlines.Clear();
 
+                    // 18+ 標記維持在遊戲名稱前方；完整性徽章由 XAML 獨立欄位顯示。
+                    // 只處理 RomName 綁定的 TextBlock，不會放到 AlternativeName（譯名）欄位。
                     if (game.Is18Plus)
                     {
                         var markerRun = new System.Windows.Documents.Run("🔞 ")
@@ -39784,6 +39819,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         nameTextBlock.Inlines.Add(markerRun);
                     }
 
+                    // 完整性旗標改由卡片 XAML 的獨立欄位顯示，
+                    // 與資料模式一致固定在名稱欄位最右側，不再接在文字 Inline 後方。
+                    // 因此名稱過長時只會省略文字，不會把旗標推到卡片外。
                     nameTextBlock.Inlines.Add(new System.Windows.Documents.Run(currentText));
                 }
             }), DispatcherPriority.Loaded);
@@ -39828,10 +39866,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 string text = tb.Text ?? string.Empty;
+                string textForMatch = text.StartsWith("🔞 ", StringComparison.Ordinal)
+                    ? text.Substring(2)
+                    : text;
 
-                if (string.Equals(text, romName,
+                if (string.Equals(textForMatch, romName,
                     StringComparison.Ordinal))
                 {
+                    // Inline 18+ 標記會移除原本 Text Binding；以文字比對確保重複刷新仍能找到 RomName。
                     score = Math.Max(score, 90);
                 }
                 else if (!string.IsNullOrEmpty(alternativeName) &&
@@ -41276,6 +41318,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AIImageSearchModels.Add(
                     _imageEditorConfig.AIImageSearchModel);
             }
+
+            ImageCompletenessMarkHelper.Enabled =
+                _imageEditorConfig.ShowImageCompletenessMark;
+            RefreshImageCompletenessMarkDisplay();
         }
 
         private void SaveImageEditorConfig(ImageEditorConfig config)
@@ -41393,7 +41439,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AIImageSearchMode,
                 _imageEditorConfig.AIImageSearchModel,
                 _imageEditorConfig.AIImageSearchModels,
-                _imageEditorConfig.ManualPreviewPath);
+                _imageEditorConfig.ManualPreviewPath,
+                _imageEditorConfig.ShowImageCompletenessMark);
 
             win.Owner = this;
             win.GameImageScanRequested += ImageEditorSettingsWindow_GameImageScanRequested;
@@ -41435,6 +41482,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AskReplaceImageLibraryAfterScreenshot =
                     win.AskReplaceImageLibraryAfterScreenshot;
 
+                _imageEditorConfig.ShowImageCompletenessMark =
+                    win.ShowImageCompletenessMark;
+                ImageCompletenessMarkHelper.Enabled =
+                    _imageEditorConfig.ShowImageCompletenessMark;
+
                 _imageEditorConfig.AIImageSearchMode =
                     string.Equals(win.AIImageSearchMode, "FreeLiteDuckDuckGo", StringComparison.OrdinalIgnoreCase)
                         ? "FreeLiteDuckDuckGo"
@@ -41458,6 +41510,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 SaveImageEditorConfig(
                     _imageEditorConfig);
+
+                RefreshImageCompletenessMarkDisplay();
 
                 TxtStatus.Text =
                     "✅ 圖檔與說明書相關程式設定已成功儲存！";
@@ -48710,4 +48764,67 @@ internal static class GpcDebug
     }
 }
 
+
+
+    internal static class ImageCompletenessMarkHelper
+    {
+        public static bool Enabled { get; set; }
+
+        // 由 MainWindow 提供既有的 Anchor Child 解析方式，避免在 Helper 中
+        // 另寫一套可能與群組管理邏輯不一致的辨識規則。
+        public static Func<GameRom, GameRom?>? AnchorResolver { get; set; }
+
+        public static bool IsComplete(GameRom? rom)
+        {
+            if (!Enabled || rom == null)
+                return false;
+
+            // Group Parent 的徽章完全跟隨 Anchor Child；找不到 Anchor 時不顯示。
+            if (rom.IsGroupParent)
+                return IsChildComplete(AnchorResolver?.Invoke(rom));
+
+            return IsChildComplete(rom);
+        }
+
+        private static bool IsChildComplete(GameRom? rom)
+        {
+            if (rom == null || rom.IsGroupParent)
+                return false;
+
+            Dictionary<string, bool>? values = rom.ImageExists;
+            if (values == null || values.Count < 2)
+                return false;
+
+            if (!values.TryGetValue("Manual", out bool manualExists) || !manualExists)
+                return false;
+
+            bool hasImageType = false;
+            foreach (KeyValuePair<string, bool> entry in values)
+            {
+                if (string.Equals(entry.Key, "Manual", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                hasImageType = true;
+                if (!entry.Value)
+                    return false;
+            }
+
+            return hasImageType;
+        }
+    }
+
+    public sealed class ImageCompletenessVisibilityConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return ImageCompletenessMarkHelper.IsComplete(value as GameRom)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
 }

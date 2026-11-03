@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔與說明書相關程式設定"
         Width="650"
-        Height="390"
+        Height="425"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -266,8 +267,25 @@
         </StackPanel>
 
 
-        <!-- 遊戲圖檔掃描 -->
+        <!-- 顯示圖檔完整旗標 -->
         <StackPanel Grid.Row="11"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="3"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,10">
+
+            <TextBlock Text="顯示圖檔完整旗標?"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
+
+            <CheckBox x:Name="ChkShowImageCompletenessMark"
+                      VerticalAlignment="Center"
+                      VerticalContentAlignment="Center"/>
+
+        </StackPanel>
+
+        <!-- 遊戲圖檔掃描 -->
+        <StackPanel Grid.Row="12"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
@@ -314,7 +332,7 @@
         </StackPanel>
 
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="12"
+        <StackPanel Grid.Row="13"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

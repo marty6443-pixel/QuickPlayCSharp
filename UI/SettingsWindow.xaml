@@ -90,7 +90,14 @@
                   Unchecked="ChkUseShortcut_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 
                 <TextBlock Text="預設啟動參數 (Arguments):" Margin="0,0,0,3" VerticalAlignment="Center"/>
-                <TextBox x:Name="TxtEmuArgs" Padding="5,4" Margin="0,0,0,15" Text="%ROM%" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                <TextBox x:Name="TxtEmuArgs"
+                         Padding="5,4"
+                         Margin="0,0,0,15"
+                         Text="%ROM%"
+                         VerticalContentAlignment="Center"
+                         VerticalAlignment="Center"
+                         GotFocus="TxtEmuArgs_GotFocus"
+                         LostFocus="TxtEmuArgs_LostFocus"/>
 
                 <!-- 🎯 將提示文字改為預設關閉 -->
                 <CheckBox x:Name="ChkUseShell" Content="使用 shell 呼叫命令列" Margin="0,0,0,8" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
@@ -140,7 +147,7 @@
                  Grid.Column="1" 
                  Padding="4"
                  IsEnabled="{Binding IsChecked, ElementName=ChkMountDisc}"
-                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -mount M, &quot;{rom_path}&quot;" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                 ToolTip="例如: &quot;C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe&quot; -mount M, &quot;%ROM%&quot;" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
 
                         <!-- 💿 2. 執行模擬器後卸載光碟 -->
@@ -197,5 +204,96 @@
             <!-- 🎯 儲存按鈕 -->
             <Button Grid.Row="2" Content="💾 儲存此模擬器設定" Height="30" FontWeight="Bold" Click="BtnSaveDetails_Click" IsDefault="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </Grid>
+
+        <!-- 預設啟動參數參考表：取得焦點時顯示，離開輸入欄位時自動隱藏 -->
+        <Popup x:Name="PopupEmuArgsReference"
+               PlacementTarget="{Binding ElementName=TxtEmuArgs}"
+               Placement="Right"
+               HorizontalOffset="8"
+               VerticalOffset="-2"
+               AllowsTransparency="True"
+               StaysOpen="True"
+               IsOpen="False">
+            <Border Background="White"
+                    BorderBrush="#FFB8C5D1"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12"
+                    Width="270">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="10"
+                                      ShadowDepth="2"
+                                      Opacity="0.22"/>
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock Text="命令列參數參考"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               Foreground="#FF263746"
+                               Margin="0,0,0,8"/>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROM%"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="ROM 完整路徑（含副檔名）"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROMNOEXT%"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="ROM 完整路徑（不含副檔名）"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROMNAME%"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="ROM 檔名（不含副檔名）"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROMMAMENAME%"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="MAME 使用的 ROM 內部名稱"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                    <TextBlock Text="將參數輸入此欄位即可自動替換。"
+                               FontSize="10"
+                               Foreground="#FF777777"
+                               Margin="0,9,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Popup>
     </Grid>
 </Window>

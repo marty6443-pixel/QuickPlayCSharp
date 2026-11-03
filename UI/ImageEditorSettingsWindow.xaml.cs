@@ -23,6 +23,7 @@ namespace QuickPlayCSharp.UI
         public bool BrowserOpenFolder { get; private set; } = false;
         public string ScreenshotFormat { get; private set; } = "png";
         public bool AskReplaceImageLibraryAfterScreenshot { get; private set; } = false;
+        public bool ShowImageCompletenessMark { get; private set; } = false;
         public string AIImageSearchMode { get; private set; } = "GeminiImageSearch";
         public string AIImageSearchModel { get; private set; } = "gemini-3.1-flash-image";
         public List<string> AIImageSearchModels { get; private set; } = new List<string>();
@@ -44,7 +45,8 @@ namespace QuickPlayCSharp.UI
             string aiImageSearchMode = "GeminiImageSearch",
             string aiImageSearchModel = "gemini-3.1-flash-image",
             List<string>? aiImageSearchModels = null,
-            string manualPreviewPath = "")
+            string manualPreviewPath = "",
+            bool showImageCompletenessMark = false)
         {
             InitializeComponent();
 
@@ -73,6 +75,9 @@ namespace QuickPlayCSharp.UI
 
             ChkAskReplaceImageLibraryAfterScreenshot.IsChecked =
                 askReplaceImageLibraryAfterScreenshot;
+
+            ChkShowImageCompletenessMark.IsChecked =
+                showImageCompletenessMark;
 
             CbAIImageSearchMode.Items.Clear();
             CbAIImageSearchMode.Items.Add("Gemini Image Search（付費 API）");
@@ -611,6 +616,9 @@ namespace QuickPlayCSharp.UI
             bool askReplaceImageLibraryAfterScreenshot =
                 ChkAskReplaceImageLibraryAfterScreenshot.IsChecked == true;
 
+            bool showImageCompletenessMark =
+                ChkShowImageCompletenessMark.IsChecked == true;
+
             string aiImageSearchMode =
                 CbAIImageSearchMode.SelectedIndex == 1
                     ? "FreeLiteDuckDuckGo"
@@ -711,6 +719,8 @@ namespace QuickPlayCSharp.UI
             ScreenshotFormat = screenshotFormat;
             AskReplaceImageLibraryAfterScreenshot =
                 askReplaceImageLibraryAfterScreenshot;
+            ShowImageCompletenessMark =
+                showImageCompletenessMark;
             AIImageSearchMode = aiImageSearchMode;
             AIImageSearchModel = aiImageSearchModel;
 

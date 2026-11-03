@@ -375,6 +375,18 @@ namespace QuickPlayCSharp.UI
 
         private string TmuArgsFix() => TxtEmuArgs.Text.Trim();
 
+        // 預設啟動參數欄位取得焦點時，顯示可用參數參考表。
+        private void TxtEmuArgs_GotFocus(object sender, RoutedEventArgs e)
+        {
+            PopupEmuArgsReference.IsOpen = true;
+        }
+
+        // 焦點離開預設啟動參數欄位時，自動收起參考表。
+        private void TxtEmuArgs_LostFocus(object sender, RoutedEventArgs e)
+        {
+            PopupEmuArgsReference.IsOpen = false;
+        }
+
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
