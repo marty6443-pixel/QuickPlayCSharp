@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 
@@ -99,6 +99,15 @@ namespace QuickPlayCSharp.Models
         {
             get => _isCompleted;
             set => SetProperty(ref _isCompleted, value, nameof(IsCompleted));
+        }
+
+        // 遊戲媒體種類：Default、PhysicalWithManual、PhysicalNoManual、
+        // DigitalWithManual、DigitalNoManual。舊資料未包含此欄位時一律視為 Default。
+        private string _gameMediaType = "Default";
+        public string GameMediaType
+        {
+            get => _gameMediaType;
+            set => SetProperty(ref _gameMediaType, string.IsNullOrWhiteSpace(value) ? "Default" : value, nameof(GameMediaType));
         }
         // 🎮 累計遊玩時間（單位：秒）。遊戲執行時由 MainWindow 自動累計。
         // 這個欄位不提供 DataGrid 直接編輯，只能透過遊戲計時或右鍵「重置累積時間」變更。

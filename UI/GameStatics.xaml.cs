@@ -14,11 +14,13 @@ namespace QuickPlayCSharp.UI
         private readonly List<GameRom> _allRoms;
 
         private readonly HashSet<string> _classicSeriesNames;
+        private readonly Func<GameRom, string, bool>? _isImageTypeApplicable;
 
         public GameStatics(
             IEnumerable<GameRom> allRoms,
             IEnumerable<string>? classicSeriesNames = null,
-            Func<GameRom, bool>? hasManualPdf = null)
+            Func<GameRom, bool>? hasManualPdf = null,
+            Func<GameRom, string, bool>? isImageTypeApplicable = null)
         {
             InitializeComponent();
 
@@ -26,6 +28,8 @@ namespace QuickPlayCSharp.UI
                 .Where(r => r != null)
                 .ToList()
                 ?? new List<GameRom>();
+
+            _isImageTypeApplicable = isImageTypeApplicable;
 
             _classicSeriesNames = new HashSet<string>(
                 classicSeriesNames?
@@ -275,8 +279,8 @@ namespace QuickPlayCSharp.UI
                 // 全部遊戲檔案數（不含 Group Parent）。
                 // 即使某遊戲尚未掃描該圖片種類，也仍以同一母數計算百分比。
                 string percentage =
-                    allGameFiles > 0
-                        ? $"{imageStat.Value.ExistsCount * 100.0 / allGameFiles:0.##}%"
+                    imageStat.Value.ScannedCount > 0
+                        ? $"{imageStat.Value.ExistsCount * 100.0 / imageStat.Value.ScannedCount:0.##}%"
                         : "0%";
 
                 statistics.Add(
@@ -292,13 +296,15 @@ namespace QuickPlayCSharp.UI
             RefreshPlatformImageStatistics();
 
             // 說明書數固定放在統計清單最下方，狀態取自 rom_cache.json 的 ImageExists["Manual"]。
-            int manualsAvailable = actualGames.Count(rom =>
-                rom.ImageExists != null &&
-                rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
+            var manualApplicableGames = actualGames
+                .Where(rom => _isImageTypeApplicable?.Invoke(rom, "Manual") ?? true)
+                .ToList();
+            int manualsAvailable = manualApplicableGames.Count(rom =>
+                rom.ImageExists != null && rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
             statistics.Add(CreateStatisticWithPercentage(
                 "說明書數：Manual",
                 manualsAvailable,
-                allGameFiles > 0 ? $"{manualsAvailable * 100.0 / allGameFiles:0.##}%" : "0%"));
+                manualApplicableGames.Count > 0 ? $"{manualsAvailable * 100.0 / manualApplicableGames.Count:0.##}%" : "0%"));
 
             StatisticsDataGrid.ItemsSource =
                 statistics;
@@ -385,37 +391,29 @@ namespace QuickPlayCSharp.UI
 
         private Dictionary<string, ImageStatistic> CountImageFilesByType()
         {
-            var result = new Dictionary<string, ImageStatistic>(
-                StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, ImageStatistic>(StringComparer.OrdinalIgnoreCase);
+            var actualGames = _allRoms.Where(r => !r.IsGroupParent).ToList();
+            var imageTypes = actualGames
+                .Where(r => r.ImageExists != null)
+                .SelectMany(r => r.ImageExists!.Keys)
+                .Where(k => !string.IsNullOrWhiteSpace(k) && !k.Equals("Manual", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            imageTypes.Add("Manual");
 
-            foreach (GameRom rom in _allRoms.Where(r => !r.IsGroupParent))
+            foreach (string imageType in imageTypes)
             {
-                if (rom.ImageExists == null || rom.ImageExists.Count == 0)
-                    continue;
-
-                foreach (var pair in rom.ImageExists)
+                var applicableGames = actualGames
+                    .Where(r => _isImageTypeApplicable?.Invoke(r, imageType) ?? true)
+                    .ToList();
+                int existsCount = applicableGames.Count(r =>
+                    r.ImageExists != null && r.ImageExists.TryGetValue(imageType, out bool exists) && exists);
+                result[imageType] = new ImageStatistic
                 {
-                    if (string.IsNullOrWhiteSpace(pair.Key) ||
-                        string.Equals(pair.Key, "Manual", StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    if (!result.TryGetValue(
-                            pair.Key,
-                            out ImageStatistic? stat))
-                    {
-                        stat = new ImageStatistic();
-                        result[pair.Key] = stat;
-                    }
-
-                    // 有 Key 就代表該圖片種類已被掃描。
-                    // false 也要計入 ScannedCount。
-                    stat.ScannedCount++;
-
-                    if (pair.Value)
-                        stat.ExistsCount++;
-                }
+                    ExistsCount = existsCount,
+                    ScannedCount = applicableGames.Count
+                };
             }
-
             return result;
         }
 
@@ -519,45 +517,26 @@ namespace QuickPlayCSharp.UI
                     new Dictionary<string, ImageStatistic>(
                         StringComparer.OrdinalIgnoreCase);
 
-                foreach (GameRom rom in platformGroup)
+                var platformImageTypes = platformGroup
+                    .Where(r => r.ImageExists != null)
+                    .SelectMany(r => r.ImageExists!.Keys)
+                    .Where(k => !string.IsNullOrWhiteSpace(k) && !k.Equals("Manual", StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                platformImageTypes.Add("Manual");
+
+                foreach (string imageType in platformImageTypes)
                 {
-                    if (rom.ImageExists == null ||
-                        rom.ImageExists.Count == 0)
+                    var applicableGames = platformGroup
+                        .Where(r => _isImageTypeApplicable?.Invoke(r, imageType) ?? true)
+                        .ToList();
+                    byType[imageType] = new ImageStatistic
                     {
-                        continue;
-                    }
-
-                    foreach (var pair in rom.ImageExists)
-                    {
-                        if (string.IsNullOrWhiteSpace(pair.Key) ||
-                            string.Equals(pair.Key, "Manual", StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        if (!byType.TryGetValue(
-                                pair.Key,
-                                out ImageStatistic? stat))
-                        {
-                            stat = new ImageStatistic();
-                            byType[pair.Key] = stat;
-                        }
-
-                        stat.ScannedCount++;
-
-                        if (pair.Value)
-                            stat.ExistsCount++;
-                    }
+                        ExistsCount = applicableGames.Count(r => r.ImageExists != null &&
+                            r.ImageExists.TryGetValue(imageType, out bool exists) && exists),
+                        ScannedCount = applicableGames.Count
+                    };
                 }
-
-                // Manual 永遠顯示一列。若舊版快取尚未包含 Manual key，仍以平台遊戲總數作為分母，
-                // 讓使用者能看見該平台的說明書數量與完成率，而不是整列消失。
-                int manualsAvailable = platformGroup.Count(rom =>
-                    rom.ImageExists != null &&
-                    rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
-                byType["Manual"] = new ImageStatistic
-                {
-                    ExistsCount = manualsAvailable,
-                    ScannedCount = platformGroup.Count()
-                };
 
                 foreach (var type in byType
                     .OrderBy(

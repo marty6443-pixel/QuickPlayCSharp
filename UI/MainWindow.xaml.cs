@@ -1447,6 +1447,7 @@ namespace QuickPlayCSharp.UI
             public bool Is18Plus { get; set; }
             public string Comment { get; set; } = string.Empty;
             public string Parameters { get; set; } = string.Empty;
+            public string GameMediaType { get; set; } = "Default";
 
             // 使用者狀態：一般平台換資料夾後也必須保留。
             // 這兩項不是 ROM 基本資料，但 Platform Database 需要保存，
@@ -1562,7 +1563,17 @@ namespace QuickPlayCSharp.UI
         private string GetComboHeaderV20(ComboBox comboBox)
         {
             DataGridCell? cell = FindVisualParent<DataGridCell>(comboBox);
-            return cell?.Column?.Header?.ToString()?.Trim() ?? "?";
+            string? header = cell?.Column?.Header?.ToString()?.Trim();
+            if (!string.IsNullOrWhiteSpace(header))
+                return header;
+
+            // Popup / DataTemplate 重建期間可能暫時無法從視覺樹找到 Cell。
+            // ComboBox 的 DataContext 與 CurrentCell 同筆時，以 CurrentCell 欄名補足。
+            if (RomDataGrid?.CurrentCell.Item is GameRom currentRom &&
+                ReferenceEquals(comboBox.DataContext, currentRom))
+                return RomDataGrid.CurrentCell.Column?.Header?.ToString()?.Trim() ?? "?";
+
+            return "?";
         }
 
         private void InstallV20ComboItemHooks(ComboBox comboBox)
@@ -1575,11 +1586,10 @@ namespace QuickPlayCSharp.UI
             int hooked = 0;
             for (int i = 0; i < comboBox.Items.Count; i++)
             {
-                if (comboBox.ItemContainerGenerator.ContainerFromIndex(i)
-                    is not ComboBoxItem item)
-                {
+                ComboBoxItem? item = comboBox.Items[i] as ComboBoxItem
+                    ?? comboBox.ItemContainerGenerator.ContainerFromIndex(i) as ComboBoxItem;
+                if (item == null)
                     continue;
-                }
 
                 if (_v20HookedComboItems.Add(item))
                 {
@@ -1674,9 +1684,11 @@ namespace QuickPlayCSharp.UI
             if (comboBox == null)
                 return null;
 
-            // 不再相信 ComboBox.DataContext。
-            // DataGridTemplateColumn 的 Popup / Template 視覺樹在 WPF 中可能讓
-            // DataContext 看起來不是 GameRom；真正的編輯資料來源是 DataGridRow.Item。
+            // CellEditingTemplate 中 ComboBox 的 DataContext 就是該列的 GameRom。
+            // 優先直接使用它，避免 Popup 獨立視覺樹導致 ContainerFromElement 找不到列。
+            if (comboBox.DataContext is GameRom dataContextRom)
+                return dataContextRom;
+
             DataGridRow? row =
                 ItemsControl.ContainerFromElement(RomDataGrid, comboBox) as DataGridRow;
 
@@ -1908,6 +1920,13 @@ namespace QuickPlayCSharp.UI
             if (!_isEditingMode)
                 return;
 
+            // Popup 位於獨立視覺樹，媒體種類在此明確完成選取與資料寫回。
+            if (string.Equals(header, "遊戲媒體種類", StringComparison.Ordinal))
+            {
+                ApplyGameMediaTypeMouseSelection(comboBox, item, e);
+                return;
+            }
+
             // ⭐ V26：
             // 「執行模擬器」是 DataGridComboBoxColumn，Item.Content 是 Emulator 物件。
             // 這裡不能再走 V23 的字串 ComboBox 處理，否則第一次點擊時會先把
@@ -1947,6 +1966,34 @@ namespace QuickPlayCSharp.UI
             {
                 // 避免 ComboBox Popup 事件例外影響編輯流程。
             }
+        }
+
+        private void ApplyGameMediaTypeMouseSelection(
+            ComboBox comboBox, ComboBoxItem item, MouseButtonEventArgs e)
+        {
+            if (!_isEditingMode || e.Handled) return;
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            string? value = item.Tag?.ToString();
+            string[] validValues = { "Default", "PhysicalWithManual", "PhysicalNoManual", "DigitalWithManual", "DigitalNoManual" };
+            GpcDebug.WriteComboTrace($"[Media][MouseDown] game={rom?.RomName ?? "<null>"}; item={item.Content}; tag={value ?? "<null>"}; owner={comboBox.GetHashCode()}; popup={comboBox.IsDropDownOpen}");
+            if (rom == null || value == null || !validValues.Contains(value, StringComparer.Ordinal)) return;
+
+            int index = comboBox.Items.IndexOf(item);
+            if (index >= 0) comboBox.SelectedIndex = index;
+            comboBox.SelectedValuePath = "Tag";
+            comboBox.SetCurrentValue(ComboBox.SelectedValueProperty, value);
+            rom.GameMediaType = IsMameOrSoftlistRom(rom) ? "Default" : value;
+            comboBox.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateSource();
+            EnsureGameMediaTypeDirtyTracked(rom, "MouseSelection");
+            e.Handled = true;
+
+            comboBox.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                comboBox.IsDropDownOpen = false;
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+                RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                GpcDebug.WriteComboTrace($"[Media][MouseCommit] game={rom.RomName}; value={rom.GameMediaType}; selected={comboBox.SelectedValue}; dirty={_dirtyRomObjects.Contains(rom)}");
+            }), DispatcherPriority.Input);
         }
 
         private void V21Popup_PreviewMouseLeftButtonUp(
@@ -1996,15 +2043,15 @@ namespace QuickPlayCSharp.UI
             // Popup 開啟後才會真正產生可點擊的 ComboBoxItem。
             // 分兩個 Dispatcher 階段嘗試，避免只抓到尚未建立的容器。
             Dispatcher.BeginInvoke(
-                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                new Action(() => { InstallV20ComboItemHooks(comboBox); InstallV21PopupMouseHook(comboBox); }),
                 System.Windows.Threading.DispatcherPriority.Loaded);
 
             Dispatcher.BeginInvoke(
-                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                new Action(() => { InstallV20ComboItemHooks(comboBox); InstallV21PopupMouseHook(comboBox); }),
                 System.Windows.Threading.DispatcherPriority.Render);
 
             Dispatcher.BeginInvoke(
-                new Action(() => InstallV20ComboItemHooks(comboBox)),
+                new Action(() => { InstallV20ComboItemHooks(comboBox); InstallV21PopupMouseHook(comboBox); }),
                 System.Windows.Threading.DispatcherPriority.Background);
         }
 
@@ -2030,6 +2077,14 @@ namespace QuickPlayCSharp.UI
 
             if (!_isEditingMode)
                 return;
+
+            // 媒體種類的 Popup 滑鼠事件由這裡明確寫回，避免獨立 Popup
+            // 的原生選取事件沒有回到 DataGrid 編輯器。
+            if (string.Equals(header, "遊戲媒體種類", StringComparison.Ordinal))
+            {
+                ApplyGameMediaTypeMouseSelection(comboBox, item, e);
+                return;
+            }
 
             // ⭐ V25：依欄位分流。
             // 類型／語言是字串；執行模擬器的 item.Content 則是 Emulator 物件。
@@ -3183,6 +3238,7 @@ namespace QuickPlayCSharp.UI
                 Is18Plus = rom.Is18Plus,
                 Comment = rom.Comment ?? string.Empty,
                 Parameters = rom.Parameters ?? string.Empty,
+                GameMediaType = string.IsNullOrWhiteSpace(rom.GameMediaType) ? "Default" : rom.GameMediaType,
 
                 // ★ 一般平台搬家時也要保留使用者狀態。
                 // 「我的最愛」與「經典系列」都是跟著實際遊戲走，不應因 RomPath 改變而遺失。
@@ -3297,6 +3353,7 @@ namespace QuickPlayCSharp.UI
             rom.Is18Plus = record.Is18Plus;
             rom.Comment = record.Comment ?? string.Empty;
             rom.Parameters = record.Parameters ?? string.Empty;
+            rom.GameMediaType = string.IsNullOrWhiteSpace(record.GameMediaType) ? "Default" : record.GameMediaType;
 
             // ★ Platform Database 也保存一般平台的使用者狀態。
             // 如果舊 cache 找不到（例如整個遊戲資料夾已搬家），
@@ -3815,8 +3872,17 @@ namespace QuickPlayCSharp.UI
                     // 覆蓋 AI 翻譯、使用者修改內容及其他已保存欄位。
                     // 名稱填入仍一律使用「原始遊戲名 / 譯名」的標準語意順序。
                     NormalizeGameRomNameSemantics(rom);
-                    if (!isExistingRom && databaseLookup.TryGetValue(key, out var basic))
-                        ApplyPlatformBasicGameRecord(rom, basic);
+                    if (!isExistingRom)
+                    {
+                        if (databaseLookup.TryGetValue(key, out var basic))
+                            ApplyPlatformBasicGameRecord(rom, basic);
+                        else
+                        {
+                            PlatformImageConfig? platformImageConfig = LoadSinglePlatformConfig(currentPlatform);
+                            rom.GameMediaType = string.IsNullOrWhiteSpace(platformImageConfig?.DefaultGameMediaType)
+                                ? "Default" : platformImageConfig!.DefaultGameMediaType;
+                        }
+                    }
 
                     // ② 再套舊 cache。
                     //
@@ -4133,7 +4199,7 @@ namespace QuickPlayCSharp.UI
 
         private static bool PlatformBasicRecordsEqual(PlatformBasicGameRecord a, PlatformBasicGameRecord b)
         {
-            // RomFileName 是分組識別鍵，不參與內容比較；其餘 13 欄位任何一項不同即視為衝突。
+            // RomFileName 是分組識別鍵，不參與內容比較；其餘 14 欄位任何一項不同即視為衝突。
             return string.Equals(a.RomName ?? string.Empty, b.RomName ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.AlternativeName ?? string.Empty, b.AlternativeName ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.GameType ?? string.Empty, b.GameType ?? string.Empty, StringComparison.Ordinal) &&
@@ -4143,6 +4209,7 @@ namespace QuickPlayCSharp.UI
                    a.MaxPlayers == b.MaxPlayers && a.Is18Plus == b.Is18Plus &&
                    string.Equals(a.Comment ?? string.Empty, b.Comment ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.Parameters ?? string.Empty, b.Parameters ?? string.Empty, StringComparison.Ordinal) &&
+                   string.Equals(a.GameMediaType ?? "Default", b.GameMediaType ?? "Default", StringComparison.Ordinal) &&
                    a.IsFavorite == b.IsFavorite &&
                    string.Equals(a.Series ?? string.Empty, b.Series ?? string.Empty, StringComparison.Ordinal);
         }
@@ -4162,7 +4229,7 @@ namespace QuickPlayCSharp.UI
                 foreach (var platform in _customPlatforms.Where(IsGeneralPlatformForBasicDatabase))
                 {
                     // 同一平台、同一 RomFileName 的平台基本資料只允許一組。
-                    // 若其餘 13 個欄位任一不同，保留第一筆並記錄警告；
+                    // 若其餘 14 個欄位任一不同，保留第一筆並記錄警告；
                     // 清單中的重複 ROM 本身不會因此被刪除或合併。
                     var rawPlatformGames = _allScannedRoms
                         .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
@@ -5401,6 +5468,8 @@ namespace QuickPlayCSharp.UI
                 for (int i = 0; i < romCount; i++)
                 {
                     var rom = _allScannedRoms[i];
+                    if (IsMameOrSoftlistRom(rom))
+                        rom.GameMediaType = "Default";
 
                     // 檔名補正
                     if (string.IsNullOrEmpty(rom.RomFileName))
@@ -8972,6 +9041,129 @@ namespace QuickPlayCSharp.UI
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
                 return;
 
+            // Popup 中的 Enter 由 DataGrid PreviewKeyDown 優先接手：
+            // 明確提交目前 ComboBox 選項，避免 Enter 僅被 Popup 關閉而未提交 Cell。
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                string enterHeader = RomDataGrid.CurrentCell.Column?.Header?.ToString() ?? string.Empty;
+                if ((enterHeader is "執行模擬器" or "遊戲媒體種類") &&
+                    RomDataGrid.CurrentCell.Item is GameRom enterRom &&
+                    RomDataGrid.ItemContainerGenerator.ContainerFromItem(enterRom) is DataGridRow enterRow)
+                {
+                    ComboBox? enterCombo = null;
+                    try
+                    {
+                        FrameworkElement? enterContent = RomDataGrid.CurrentCell.Column.GetCellContent(enterRow);
+                        enterCombo = enterContent as ComboBox ??
+                            (enterContent != null ? FindVisualChild<ComboBox>(enterContent) : null);
+                    }
+                    catch { }
+                    enterCombo ??= FindVisualChild<ComboBox>(enterRow);
+
+                    bool enterFromPopup = e.OriginalSource is ComboBoxItem;
+                    if (enterCombo != null && (enterCombo.IsDropDownOpen || enterFromPopup))
+                    {
+                        if (enterHeader == "遊戲媒體種類")
+                        {
+                            string? selectedMedia = (enterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
+                                ?? enterCombo.SelectedValue?.ToString();
+                            if (IsMameOrSoftlistRom(enterRom))
+                                enterRom.GameMediaType = "Default";
+                            else if (selectedMedia is "Default" or "PhysicalWithManual" or
+                                     "PhysicalNoManual" or "DigitalWithManual" or "DigitalNoManual")
+                                enterRom.GameMediaType = selectedMedia;
+                            EnsureGameMediaTypeDirtyTracked(enterRom, "EnterCommit");
+                            enterCombo.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateSource();
+                        }
+                        else if (enterCombo.SelectedItem is QuickPlayCSharp.Models.Emulator selectedEmulator)
+                        {
+                            enterRom.Emulator = selectedEmulator;
+                            enterCombo.GetBindingExpression(ComboBox.SelectedItemProperty)?.UpdateSource();
+                        }
+
+                        GpcDebug.WriteComboTrace($"[DataGrid][ComboEnterCommit] column={enterHeader}; game={enterRom.RomName}; media={enterRom.GameMediaType}; emulator={enterRom.Emulator?.EmulatorName}; selected={enterCombo.SelectedItem}");
+                        e.Handled = true;
+                        enterCombo.IsDropDownOpen = false;
+                        RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+                        RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                        SyncSelectionToCurrentCell();
+                        return;
+                    }
+                }
+            }
+
+            if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
+            {
+                var traceCell = FindVisualParent<DataGridCell>(e.OriginalSource as DependencyObject);
+                string traceHeader = traceCell?.Column?.Header?.ToString() ?? RomDataGrid.CurrentCell.Column?.Header?.ToString() ?? "?";
+                if (traceHeader is "類型" or "語言" or "執行模擬器" or "遊戲媒體種類")
+                    GpcDebug.WriteComboTrace($"[DataGrid][PreviewKey] column={traceHeader}; key={e.Key}; handled={e.Handled}; source={e.OriginalSource?.GetType().Name}; editing={traceCell?.IsEditing}; currentCell={RomDataGrid.CurrentCell.Column?.Header}; game={(RomDataGrid.CurrentCell.Item as GameRom)?.RomName}");
+            }
+
+            // ComboBox 展開時，鍵盤焦點會移到獨立 Popup 的 ComboBoxItem。
+            // 此時 DataGrid 的 PreviewKeyDown 先收到方向鍵，但 OriginalSource
+            // 不在 DataGridCell 視覺樹內，不能依賴 FindVisualParent / IsEditing 判斷。
+            // 改由 CurrentCell 找回該列真正的編輯 ComboBox，並在 DataGrid 階段統一處理。
+            if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
+            {
+                string activeHeader = RomDataGrid.CurrentCell.Column?.Header?.ToString() ?? string.Empty;
+                if ((activeHeader is "執行模擬器" or "遊戲媒體種類") &&
+                    RomDataGrid.CurrentCell.Item is GameRom activeRom &&
+                    RomDataGrid.ItemContainerGenerator.ContainerFromItem(activeRom) is DataGridRow activeRow)
+                {
+                    ComboBox? activeCombo = null;
+                    try
+                    {
+                        FrameworkElement? cellContent = RomDataGrid.CurrentCell.Column.GetCellContent(activeRow);
+                        activeCombo = cellContent as ComboBox ??
+                            (cellContent != null ? FindVisualChild<ComboBox>(cellContent) : null);
+                    }
+                    catch { /* 虛擬化或編輯器尚未建立時，改用 Row fallback。 */ }
+
+                    activeCombo ??= FindVisualChild<ComboBox>(activeRow);
+
+                    bool popupItemKey = e.OriginalSource is ComboBoxItem;
+                    if (activeCombo != null && activeCombo.IsDropDownOpen &&
+                        (popupItemKey || activeCombo.IsKeyboardFocusWithin ||
+                         e.OriginalSource is ComboBox))
+                    {
+                        int itemCount = activeCombo.Items.Count;
+                        if (itemCount > 0)
+                        {
+                            int oldIndex = activeCombo.SelectedIndex;
+                            int newIndex = e.Key == System.Windows.Input.Key.Down
+                                ? Math.Min(itemCount - 1, Math.Max(0, oldIndex + 1))
+                                : Math.Max(0, oldIndex < 0 ? 0 : oldIndex - 1);
+
+                            if (newIndex != oldIndex)
+                                activeCombo.SelectedIndex = newIndex;
+
+                            if (activeHeader == "遊戲媒體種類")
+                            {
+                                string? mediaValue = (activeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+                                if (IsMameOrSoftlistRom(activeRom))
+                                    activeRom.GameMediaType = "Default";
+                                else if (mediaValue is "Default" or "PhysicalWithManual" or
+                                         "PhysicalNoManual" or "DigitalWithManual" or "DigitalNoManual")
+                                    activeRom.GameMediaType = mediaValue;
+                                EnsureGameMediaTypeDirtyTracked(activeRom, "ArrowKey");
+
+                                activeCombo.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateSource();
+                            }
+                            else
+                            {
+                                activeCombo.GetBindingExpression(ComboBox.SelectedItemProperty)?.UpdateSource();
+                            }
+
+                            GpcDebug.WriteComboTrace(
+                                $"[DataGrid][ComboArrowHandled] column={activeHeader}; key={e.Key}; game={activeRom.RomName}; oldIndex={oldIndex}; newIndex={newIndex}; selected={activeCombo.SelectedItem}; media={activeRom.GameMediaType}; emulator={activeRom.Emulator?.EmulatorName}; handledBefore={e.Handled}");
+                            e.Handled = true;
+                            return;
+                        }
+                    }
+                }
+            }
+
             // 批次修改後，真正的鍵盤導航代表使用者主動操作資料列；
             // ScrollBar 本身不會經過這條路徑，因此不會解除抑制。
             if (_suppressDataGridAutoScrollAfterBatch &&
@@ -12519,6 +12711,140 @@ namespace QuickPlayCSharp.UI
             return true;
         }
 
+        // 媒體種類選單沿用「執行模擬器」欄位的方式，直接由 DataGridRow.Item 取得資料，
+        // 不依賴 ComboBox.DataContext（Template / Popup 視覺樹可能不是 GameRom）。
+        private void GameMediaTypeComboBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is not System.Windows.Controls.ComboBox comboBox)
+                return;
+
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            GpcDebug.WriteComboTrace($"[Media][Loaded] combo={comboBox.GetHashCode()}; dataContext={comboBox.DataContext?.GetType().Name}; game={rom?.RomName ?? "<null>"}; platform={rom?.Platform ?? "<null>"}; items={comboBox.Items.Count}; selectedIndex={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; selectedItem={comboBox.SelectedItem}; currentCell={RomDataGrid.CurrentCell.Column?.Header}/{(RomDataGrid.CurrentCell.Item as GameRom)?.RomName}");
+            if (rom == null)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                InstallV20ComboItemHooks(comboBox);
+                InstallV21PopupMouseHook(comboBox);
+            }), DispatcherPriority.Loaded);
+
+            // MAME 與 Softlist 的選單只保留「預設」一項。
+            if (IsMameOrSoftlistRom(rom))
+            {
+                comboBox.Items.Clear();
+                comboBox.Items.Add(new System.Windows.Controls.ComboBoxItem
+                {
+                    Content = "預設",
+                    Tag = "Default"
+                });
+                comboBox.SelectedValuePath = "Tag";
+                comboBox.SelectedValue = "Default";
+                rom.GameMediaType = "Default";
+            }
+        }
+
+        // 媒體種類下拉選單開啟時，方向鍵只操作 ComboBox 選項，不讓 DataGrid 切換遊戲列。
+        private void GameMediaTypeComboBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+
+            GpcDebug.WriteComboTrace($"[Media][PreviewKeyDown] key={e.Key}; handled={e.Handled}; dropDown={comboBox.IsDropDownOpen}; selectedIndex={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; items={comboBox.Items.Count}; focus={comboBox.IsKeyboardFocusWithin}; game={GetEditingGameRomForComboV23(comboBox)?.RomName ?? "<null>"}");
+            if (!comboBox.IsDropDownOpen || e.Key is not (Key.Up or Key.Down))
+                return;
+
+            int count = comboBox.Items.Count;
+            if (count == 0) return;
+
+            int index = comboBox.SelectedIndex;
+            index = e.Key == Key.Down
+                ? Math.Min(count - 1, index + 1)
+                : Math.Max(0, index < 0 ? 0 : index - 1);
+
+            comboBox.SelectedIndex = index;
+            GpcDebug.WriteComboTrace($"[Media][KeySelect] key={e.Key}; index={index}; item={comboBox.SelectedItem}; handledBefore={e.Handled}");
+            comboBox.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+                string? value = (comboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+                if (rom == null || value == null)
+                {
+                    GpcDebug.WriteComboTrace($"[Media][KeyWriteBackSkipped] romNull={rom == null}; value={value ?? "<null>"}");
+                    return;
+                }
+                rom.GameMediaType = IsMameOrSoftlistRom(rom) ? "Default" : value;
+                comboBox.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateSource();
+                GpcDebug.WriteComboTrace($"[Media][KeyWriteBack] game={rom.RomName}; value={value}; actual={rom.GameMediaType}; selectedValue={comboBox.SelectedValue}");
+            }), DispatcherPriority.DataBind);
+
+            e.Handled = true;
+            GpcDebug.WriteComboTrace($"[Media][KeyHandled] handled={e.Handled}; index={comboBox.SelectedIndex}");
+        }
+
+        // 媒體種類變更必須進入 SQLite Delta 追蹤。
+        // 一般情況由 GameRom.PropertyChanged 自動追蹤；這裡補一道明確保護，
+        // 避免編輯控制項重建 / 特殊資料載入時漏掉 dirty 標記。
+        private void EnsureGameMediaTypeDirtyTracked(GameRom rom, string reason)
+        {
+            if (rom == null)
+                return;
+
+            _isDataDirty = true;
+            if (_trackedRomObjects.Contains(rom) &&
+                _romCacheRowIds.ContainsKey(rom) &&
+                _romCacheSortOrders.ContainsKey(rom))
+            {
+                if (_dirtyRomObjects.Add(rom))
+                {
+                    _romPropertyVersions.TryGetValue(rom, out long version);
+                    _romPropertyVersions[rom] = version + 1;
+                }
+                GpcDebug.WriteLine($"[GameMediaType][DirtyMark] reason={reason}; game={rom.RomName}; value={rom.GameMediaType}; dirty={_dirtyRomObjects.Contains(rom)}; rowId={_romCacheRowIds[rom]}");
+            }
+            else
+            {
+                // 無法確認 RowId 對應時，安全回退完整同步，不可靜默略過媒體種類。
+                _romCacheRequiresFullSync = true;
+                Interlocked.Increment(ref _romCacheFullSyncVersion);
+                GpcDebug.WriteLine($"[GameMediaType][DirtyMarkFullSync] reason={reason}; game={rom.RomName}; tracked={_trackedRomObjects.Contains(rom)}; hasRowId={_romCacheRowIds.ContainsKey(rom)}");
+            }
+        }
+
+        // 媒體種類在選取當下立即寫回，使用與執行模擬器相同的 DataGridRow 定位方式。
+        private void GameMediaTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not System.Windows.Controls.ComboBox comboBox || e.AddedItems.Count == 0)
+                return;
+
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            GpcDebug.WriteComboTrace($"[Media][SelectionChanged] game={rom?.RomName ?? "<null>"}; added={string.Join(",", e.AddedItems.Cast<object>().Select(x => x?.ToString()))}; index={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; selectedItem={comboBox.SelectedItem}; actual={rom?.GameMediaType ?? "<null>"}");
+            if (rom == null)
+                return;
+
+            if (IsMameOrSoftlistRom(rom))
+            {
+                if (!string.Equals(rom.GameMediaType, "Default", StringComparison.Ordinal))
+                    rom.GameMediaType = "Default";
+                return;
+            }
+
+            string? selectedMediaType =
+                (comboBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()
+                ?? comboBox.SelectedValue?.ToString();
+
+            if (selectedMediaType is "Default" or "PhysicalWithManual" or "PhysicalNoManual" or
+                "DigitalWithManual" or "DigitalNoManual")
+            {
+                if (!string.Equals(rom.GameMediaType, selectedMediaType, StringComparison.Ordinal))
+                {
+                    rom.GameMediaType = selectedMediaType;
+                    EnsureGameMediaTypeDirtyTracked(rom, "SelectionChanged");
+                    GpcDebug.WriteLine($"[GameMediaType] SelectionChanged platform={rom.Platform}, game={rom.RomName}, value={selectedMediaType}");
+                }
+            }
+        }
+
         private async void RomDataGrid_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
         {
             var perfTimer = Stopwatch.StartNew();
@@ -12533,6 +12859,49 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text = "↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！";
                 return;
+            }
+
+            if ((e.Column.Header?.ToString() is "遊戲媒體種類" or "執行模擬器") &&
+                e.EditingElement is ComboBox traceCombo && e.Row.Item is GameRom traceRom)
+                GpcDebug.WriteComboTrace($"[DataGrid][CellEditEnding] column={e.Column.Header}; game={traceRom.RomName}; media={traceRom.GameMediaType}; emulator={traceRom.Emulator?.EmulatorName}; index={traceCombo.SelectedIndex}; selectedValue={traceCombo.SelectedValue}; item={traceCombo.SelectedItem}; dropDown={traceCombo.IsDropDownOpen}; cancel={e.Cancel}");
+
+            // 遊戲媒體種類使用 DataGridTemplateColumn 的 ComboBox 編輯。
+            // 在 CellEditEnding 再明確將選取的 Tag 寫回 GameRom，避免 WPF
+            // 在 DataGrid 結束編輯時尚未完成 SelectedValue Binding 更新，
+            // 導致畫面選取了新項目，資料物件卻仍保留 Default。
+            if (string.Equals(e.Column.Header?.ToString(), "遊戲媒體種類", StringComparison.Ordinal) &&
+                e.Row.Item is GameRom mediaEditingRom &&
+                e.EditingElement is System.Windows.Controls.ComboBox mediaEditingCombo)
+            {
+                if (IsMameOrSoftlistRom(mediaEditingRom))
+                {
+                    mediaEditingRom.GameMediaType = "Default";
+                }
+                else
+                {
+                    string? selectedMediaType = mediaEditingCombo.SelectedValue?.ToString();
+                    if (string.IsNullOrWhiteSpace(selectedMediaType) &&
+                        mediaEditingCombo.SelectedItem is System.Windows.Controls.ComboBoxItem selectedMediaItem)
+                    {
+                        selectedMediaType = selectedMediaItem.Tag?.ToString();
+                    }
+
+                    string[] validMediaTypes =
+                    {
+                        "Default",
+                        "PhysicalWithManual",
+                        "PhysicalNoManual",
+                        "DigitalWithManual",
+                        "DigitalNoManual"
+                    };
+
+                    if (selectedMediaType != null &&
+                        validMediaTypes.Contains(selectedMediaType, StringComparer.Ordinal))
+                    {
+                        mediaEditingRom.GameMediaType = selectedMediaType;
+                        EnsureGameMediaTypeDirtyTracked(mediaEditingRom, "CellEditEnding");
+                    }
+                }
             }
 
             // 公司欄位完成單筆編輯後，將新值加入索引，供後續輸入即時比對。
@@ -12658,6 +13027,13 @@ namespace QuickPlayCSharp.UI
 
                     // 編輯資料後維持目前使用者的排序方式，不再強制跳回「遊戲名稱」。
                     ApplyDefaultSort();
+
+                    if (string.Equals(e.Column.Header?.ToString(), "遊戲媒體種類", StringComparison.Ordinal))
+                    {
+                        RefreshImageCompletenessMarkDisplay();
+                        if (RomDataGrid.SelectedItem is GameRom selectedMediaRom && ReferenceEquals(selectedMediaRom, e.Row.Item))
+                            UpdateRightPanelPreview();
+                    }
                 }
             });
             }
@@ -14393,22 +14769,43 @@ namespace QuickPlayCSharp.UI
                 //      把整個 _allScannedRoms 不必要地完整重寫。
                 //
                 // 注意：這行位於 _isEditingMode = false 之後；「放棄修改」流程不會執行。
+                // 媒體種類屬於正式 ROM 欄位。資料鎖定時依編輯前 Snapshot
+                // 再比對一次，確保即使 UI 事件未觸發 PropertyChanged，仍會寫入 SQLite。
+                foreach (var editPair in _editBackupRoms)
+                {
+                    GameRom editedRom = editPair.Key;
+                    string originalMediaType = editPair.Value.Values
+                        .FirstOrDefault(v => string.Equals(v.Key.Name, nameof(GameRom.GameMediaType), StringComparison.Ordinal))
+                        .Value as string ?? "Default";
+                    string currentMediaType = string.IsNullOrWhiteSpace(editedRom.GameMediaType)
+                        ? "Default" : editedRom.GameMediaType;
+                    if (!string.Equals(originalMediaType, currentMediaType, StringComparison.Ordinal))
+                        EnsureGameMediaTypeDirtyTracked(editedRom, "EditSessionCommit");
+                }
+
                 bool editSessionHasPathChange = HasEditSessionPathChanges();
 
                 // DEBUG MARKED: GpcDebug.WriteLine(
                     // DEBUG MARKED: $"[EditSession][Commit] PathChange={editSessionHasPathChange}, " +
                     // DEBUG MARKED: $"PhysicalRenameCount={_editPhysicalFileRenames.Count}");
 
+                bool primaryRomSaveSucceeded;
                 if (editSessionHasPathChange)
                 {
                     // 檔名 / 路徑變更：正式完整同步至 SQLite。
-                    await SaveRomCacheToDiskAsync(fullSave: true);
+                    primaryRomSaveSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
                 }
                 else
                 {
                     // 一般資料變更（例如譯名）：優先執行 SQLite 局部寫入。
-                    await SaveRomCacheToDiskAsync();
+                    primaryRomSaveSucceeded = await SaveRomCacheToDiskAsync();
                 }
+                if (!primaryRomSaveSucceeded)
+                    throw new InvalidOperationException("ROM SQLite 儲存流程回報失敗，已停止媒體種類的後續寫入。");
+
+                // 媒體種類使用 RowId 專用寫入並立即讀回驗證，避免一般 Delta
+                // 追蹤未涵蓋新增欄位時只保留在記憶體。
+                await PersistEditedGameMediaTypesToSqliteAsync();
 
 
                 // =====================================================
@@ -14442,6 +14839,33 @@ namespace QuickPlayCSharp.UI
         }        // ⭐ 編輯模式期間鎖定搜尋關鍵字。
         // 不只禁止直接輸入 / Backspace / Delete，也禁止透過搜尋歷史下拉選擇
         // 或清除搜尋按鈕間接改變關鍵字。離開編輯模式後完整恢復。
+        private async Task PersistEditedGameMediaTypesToSqliteAsync()
+        {
+            if (!_useSqliteRomCache) return;
+            var changed = new List<(GameRom Rom, string Value)>();
+            foreach (var pair in _editBackupRoms)
+            {
+                string original = pair.Value.Values.FirstOrDefault(v =>
+                    string.Equals(v.Key.Name, nameof(GameRom.GameMediaType), StringComparison.Ordinal)).Value as string ?? "Default";
+                string current = string.IsNullOrWhiteSpace(pair.Key.GameMediaType) ? "Default" : pair.Key.GameMediaType;
+                if (!string.Equals(original, current, StringComparison.Ordinal)) changed.Add((pair.Key, current));
+            }
+            GpcDebug.WriteLine($"[GameMediaType][PersistBegin] changed={changed.Count}; rowMap={_romCacheRowIds.Count}; trackingReady={_romTrackingReady}");
+            foreach (var item in changed)
+            {
+                if (!_romCacheRowIds.TryGetValue(item.Rom, out long rowId) || rowId <= 0)
+                {
+                    bool fullSaved = await SaveRomCacheToDiskAsync(fullSave: true);
+                    if (!fullSaved || !_romCacheRowIds.TryGetValue(item.Rom, out rowId) || rowId <= 0)
+                        throw new InvalidOperationException($"找不到遊戲媒體種類對應的 SQLite RowId：{item.Rom.RomName}");
+                }
+                string verified = await Task.Run(() => RomCacheSqliteStore.UpdateGameMediaType(GetRomCacheSqlitePath(), rowId, item.Value));
+                GpcDebug.WriteLine($"[GameMediaType][PersistVerified] game={item.Rom.RomName}; rowId={rowId}; expected={item.Value}; actual={verified}");
+                if (!string.Equals(verified, item.Value, StringComparison.Ordinal))
+                    throw new InvalidDataException($"SQLite 媒體種類讀回不一致：{item.Rom.RomName}");
+            }
+        }
+
         private void SetSearchKeywordEditLock(bool locked)
         {
             try
@@ -27510,6 +27934,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
+            if (string.Equals(e.Column.Header?.ToString(), "遊戲媒體種類", StringComparison.Ordinal) && e.Row.Item is GameRom mediaRom && e.EditingElement is System.Windows.Controls.ComboBox mediaCombo)
+            {
+                bool locked = IsMameOrSoftlistRom(mediaRom);
+                mediaCombo.IsEnabled = !locked;
+                if (locked) mediaRom.GameMediaType = "Default";
+            }
 
             var activeTextBox = e.EditingElement as System.Windows.Controls.TextBox
                                 ?? FindVisualChild<System.Windows.Controls.TextBox>(e.EditingElement);
@@ -27554,6 +27984,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
                         comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
+                        comboBox.SelectionChanged -= EmulatorComboBox_SelectionChanged_Debug;
+                        comboBox.SelectionChanged += EmulatorComboBox_SelectionChanged_Debug;
+                        GpcDebug.WriteComboTrace($"[Emulator][EditingElement] game={currentRom.RomName}; combo={comboBox.GetHashCode()}; items={comboBox.Items.Count}; selectedIndex={comboBox.SelectedIndex}; selected={comboBox.SelectedItem}; dropDown={comboBox.IsDropDownOpen}; focus={comboBox.IsKeyboardFocusWithin}");
 
                         // ⭐ V25：執行模擬器也是 DataGridComboBoxColumn，
                         //    與「類型／語言」一樣，Popup 的 MouseDown 可能被上層攔截。
@@ -27634,8 +28067,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void EmulatorComboBox_SelectionChanged_Debug(object sender, SelectionChangedEventArgs e)
+        {
+            if (sender is not ComboBox comboBox)
+                return;
+            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
+            GpcDebug.WriteComboTrace($"[Emulator][SelectionChanged] game={rom?.RomName ?? "<null>"}; added={string.Join(",", e.AddedItems.Cast<object>().Select(x => x?.ToString()))}; index={comboBox.SelectedIndex}; item={comboBox.SelectedItem}; actual={rom?.Emulator?.EmulatorName ?? "<null>"}; dropDown={comboBox.IsDropDownOpen}");
+        }
+
         private void ComboBox_ManualSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
+            if (sender is ComboBox traceCombo &&
+                (GetComboHeaderV20(traceCombo) is "類型" or "語言" or "執行模擬器" or "遊戲媒體種類"))
+                GpcDebug.WriteComboTrace($"[Combo][ManualSearchKey] column={GetComboHeaderV20(traceCombo)}; key={e.Key}; handled={e.Handled}; dropDown={traceCombo.IsDropDownOpen}; index={traceCombo.SelectedIndex}; selectedValue={traceCombo.SelectedValue}; selectedItem={traceCombo.SelectedItem}; items={traceCombo.Items.Count}; focus={traceCombo.IsKeyboardFocusWithin}; source={e.OriginalSource?.GetType().Name}");
             if (sender is System.Windows.Controls.ComboBox comboBox && comboBox.IsDropDownOpen)
             {
                 if (e.Key == System.Windows.Input.Key.Enter ||
@@ -30445,7 +30889,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isModernCardView)
             {
                 anchor = menu.Items.OfType<MenuItem>().FirstOrDefault(i =>
-                    i.Name == "CardMenuPreviewImage" || i.Name == "CardMenuEditImage" ||
+                    i.Name == "CardMenuImagePreview" || i.Name == "CardMenuImageEdit" ||
                     i.Name == "CardMenuOpenImageFolder" || i.Name == "CardMenuAISearchImage" ||
                     (i.Header?.ToString()?.Contains("圖片處理", StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (i.Header?.ToString()?.Contains("圖檔預覽", StringComparison.OrdinalIgnoreCase) ?? false) ||
@@ -30658,6 +31102,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             return null;
         }
+        private void ResetPlatformGameMediaTypesToDefault(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return;
+
+            // 目前記憶體中的遊戲立即回到 Default，並透過既有 SQLite 儲存流程保存。
+            foreach (var game in _allScannedRoms.Where(r =>
+                string.Equals(r.Platform, platformName, StringComparison.OrdinalIgnoreCase)))
+            {
+                game.GameMediaType = "Default";
+            }
+
+            _isDataDirty = true;
+            _ = SaveRomCacheToDiskAsync(fullSave: true);
+
+            // 已存在的平台基本資料也要同步重設；保留資料庫內其他欄位與舊遊戲紀錄。
+            try
+            {
+                string databasePath = GetPlatformBasicDatabasePath(platformName);
+                if (File.Exists(databasePath))
+                {
+                    var database = JsonSerializer.Deserialize<PlatformBasicGameDatabase>(File.ReadAllText(databasePath));
+                    if (database?.Games != null)
+                    {
+                        foreach (var record in database.Games)
+                            record.GameMediaType = "Default";
+
+                        string tempPath = databasePath + ".tmp";
+                        File.WriteAllText(tempPath, JsonSerializer.Serialize(database, new JsonSerializerOptions { WriteIndented = true }));
+                        if (File.Exists(databasePath)) File.Replace(tempPath, databasePath, null);
+                        else File.Move(tempPath, databasePath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(
+                    $"遊戲媒體種類已重設，但更新平台基本遊戲資料時發生錯誤：{ex.Message}",
+                    "平台基本資料更新警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void BtnImageSettings_Click(object sender, RoutedEventArgs e)
         {
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
@@ -30691,7 +31176,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
 
                     // 3. 通過檢驗，開啟設定視窗（💡 確保傳入非 Null 的清單）
-                    var imageSettingsWin = new ImageSettingsWindow(safePlatforms, currentPlatform);
+                    var imageSettingsWin = new ImageSettingsWindow(
+                        safePlatforms,
+                        currentPlatform,
+                        ResetPlatformGameMediaTypesToDefault);
                     imageSettingsWin.Owner = this;
 
                     // 設定視窗只有在儲存成功時才回傳 true。
@@ -30981,6 +31469,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         foreach (var imgType in platImageCfg.ImageTypes)
                         {
+                            if (!IsImageTypeApplicable(selectedGame!, imgType)) continue;
                             previewImageTypeCount++;
                             Stopwatch imageLookupTimer = Stopwatch.StartNew();
                             byte[]? imageBytes = null;
@@ -32191,7 +32680,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             manualDropRoot.Drop += ManualTab_Drop;
                         }
 
-                        GameImageTabControl.Items.Add(manualTab);
+                        if (IsManualApplicable(selectedGame!)) GameImageTabControl.Items.Add(manualTab);
 
                         // =========================================================
                         // ⭐⭐⭐ Traditional 模式：重新建立 Tab 後恢復原本選擇
@@ -34488,6 +34977,87 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return null;
             }
         }
+
+        private byte[]? LoadNoPhotoAvailableImageBytes()
+        {
+            try
+            {
+                var uri = new Uri("pack://application:,,,/UI/images/No_Photo_Available.png", UriKind.Absolute);
+                var resourceInfo = Application.GetResourceStream(uri);
+                if (resourceInfo == null) return null;
+                using (resourceInfo.Stream)
+                using (var stream = new MemoryStream())
+                {
+                    resourceInfo.Stream.CopyTo(stream);
+                    return stream.ToArray();
+                }
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[CardImage] 讀取 No_Photo_Available.png 失敗：{ex.Message}");
+                return null;
+            }
+        }
+
+        private static readonly string[] StandardGameImageTypes =
+            { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" };
+        private readonly Dictionary<string, (DateTime LastWriteUtc, PlatformImageConfig? Config)> _mediaApplicabilityConfigCache =
+            new Dictionary<string, (DateTime, PlatformImageConfig?)>(StringComparer.OrdinalIgnoreCase);
+
+        private PlatformImageConfig? GetMediaApplicabilityConfig(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return null;
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            DateTime lastWrite = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            lock (_mediaApplicabilityConfigCache)
+            {
+                if (_mediaApplicabilityConfigCache.TryGetValue(platformName, out var cached) && cached.LastWriteUtc == lastWrite)
+                    return cached.Config;
+                PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+                if (config == null && platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                    config = LoadSinglePlatformConfig(platformName.Substring(0, platformName.Length - 3));
+                _mediaApplicabilityConfigCache[platformName] = (lastWrite, config);
+                return config;
+            }
+        }
+
+        private bool IsMameOrSoftlistRom(GameRom rom)
+        {
+            if (rom == null) return false;
+            if (rom.IsSoftlist || (rom.Platform?.Contains("-SL", StringComparison.OrdinalIgnoreCase) ?? false)) return true;
+            var platform = _customPlatforms?.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, rom.Platform, StringComparison.OrdinalIgnoreCase));
+            return platform != null && string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string GetEffectiveGameMediaType(GameRom rom)
+        {
+            if (rom == null || IsMameOrSoftlistRom(rom)) return "Default";
+            return string.IsNullOrWhiteSpace(rom.GameMediaType) ? "Default" : rom.GameMediaType.Trim();
+        }
+
+        private bool IsImageTypeApplicable(GameRom rom, string imageType)
+        {
+            if (rom == null || string.IsNullOrWhiteSpace(imageType)) return false;
+            string type = imageType.Trim();
+            string mediaType = GetEffectiveGameMediaType(rom);
+            bool isManual = type.Equals("Manual", StringComparison.OrdinalIgnoreCase);
+            if (mediaType.Equals("Default", StringComparison.OrdinalIgnoreCase))
+            {
+                PlatformImageConfig? config = GetMediaApplicabilityConfig(rom.Platform ?? string.Empty);
+                return isManual || (config?.ImageTypes?.Any(x => string.Equals(x?.Trim(), type, StringComparison.OrdinalIgnoreCase)) ?? false);
+            }
+            bool standard = StandardGameImageTypes.Any(x => x.Equals(type, StringComparison.OrdinalIgnoreCase));
+            if (mediaType.Equals("PhysicalWithManual", StringComparison.OrdinalIgnoreCase)) return standard || isManual;
+            if (mediaType.Equals("PhysicalNoManual", StringComparison.OrdinalIgnoreCase)) return standard && !isManual;
+            bool digitalImage = type.Equals("Title", StringComparison.OrdinalIgnoreCase) || type.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
+                type.Equals("Front", StringComparison.OrdinalIgnoreCase) || type.Equals("Flyer", StringComparison.OrdinalIgnoreCase);
+            if (mediaType.Equals("DigitalWithManual", StringComparison.OrdinalIgnoreCase)) return digitalImage || isManual;
+            if (mediaType.Equals("DigitalNoManual", StringComparison.OrdinalIgnoreCase)) return digitalImage && !isManual;
+            return isManual || (GetMediaApplicabilityConfig(rom.Platform ?? string.Empty)?.ImageTypes?.Any(x => string.Equals(x?.Trim(), type, StringComparison.OrdinalIgnoreCase)) ?? false);
+        }
+
+        private bool IsManualApplicable(GameRom rom) => IsImageTypeApplicable(rom, "Manual");
 
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
@@ -38297,182 +38867,114 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (CmbCardImageType == null)
                 return;
 
-            // =========================================================
-            // 1. 找出目前範圍有哪些平台
-            // =========================================================
+            // 平台切換時，遊戲清單可能包含數千筆資料。
+            // 圖片種類只取決於「平台設定」及「媒體種類」，不需要逐筆遊戲讀取設定檔。
+            // 先依平台分組，再為每個平台只載入一次設定，避免原本每筆遊戲都呼叫
+            // LoadSinglePlatformConfig() 而反覆讀取整份 platform_image_configs.json。
+            var allImageTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var platforms = currentGames
-                .Select(g => g.Platform)
-                .Where(p => !string.IsNullOrEmpty(p))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var platformGroups = (currentGames ?? Enumerable.Empty<GameRom>())
+                .Where(game => game != null)
+                .GroupBy(game => game.Platform ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
-
-            // =========================================================
-            // 2. 收集所有圖片種類
-            // =========================================================
-
-            var allImageTypes =
-                new HashSet<string>(
-                    StringComparer.OrdinalIgnoreCase);
-
-            foreach (var plat in platforms)
+            foreach (var platformGroup in platformGroups)
             {
-                var platImageCfg =
-                    LoadSinglePlatformConfig(plat);
+                string platformName = platformGroup.Key;
+                PlatformImageConfig? config = GetMediaApplicabilityConfig(platformName);
 
-                if (platImageCfg == null &&
-                    plat.EndsWith(
-                        "-SL",
-                        StringComparison.OrdinalIgnoreCase))
+                // 同一平台可能有不同遊戲媒體種類；每種只處理一次即可。
+                var mediaTypes = platformGroup
+                    .Select(GetEffectiveGameMediaType)
+                    .Where(type => !string.IsNullOrWhiteSpace(type))
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string mediaType in mediaTypes)
                 {
-                    string cleanName =
-                        plat.Substring(
-                            0,
-                            plat.Length - 3);
+                    IEnumerable<string> candidates;
 
-                    platImageCfg =
-                        LoadSinglePlatformConfig(cleanName);
-                }
-
-                if (platImageCfg?.ImageTypes != null)
-                {
-                    foreach (var imgType in platImageCfg.ImageTypes)
+                    if (mediaType.Equals("Default", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (!string.IsNullOrEmpty(imgType))
-                        {
-                            allImageTypes.Add(
-                                imgType.Trim());
-                        }
+                        // Default 完全沿用該平台實際設定的圖種；Manual 仍是獨立素材類型。
+                        candidates = (config?.ImageTypes ?? new List<string>())
+                            .Concat(new[] { "Manual" });
+                    }
+                    else if (mediaType.Equals("PhysicalWithManual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidates = StandardGameImageTypes.Concat(new[] { "Manual" });
+                    }
+                    else if (mediaType.Equals("PhysicalNoManual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidates = StandardGameImageTypes;
+                    }
+                    else if (mediaType.Equals("DigitalWithManual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidates = new[] { "Title", "ScreenShot", "Front", "Flyer", "Manual" };
+                    }
+                    else if (mediaType.Equals("DigitalNoManual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidates = new[] { "Title", "ScreenShot", "Front", "Flyer" };
+                    }
+                    else
+                    {
+                        // 未知或舊資料值採用 Default 的相容行為。
+                        candidates = (config?.ImageTypes ?? new List<string>())
+                            .Concat(new[] { "Manual" });
+                    }
+
+                    foreach (string candidate in candidates)
+                    {
+                        if (!string.IsNullOrWhiteSpace(candidate))
+                            allImageTypes.Add(candidate.Trim());
                     }
                 }
             }
 
-
-            // Manual 是獨立的說明書圖庫，不依賴一般平台的 TypeDetails 設定；
-            // 所有平台都提供此選項，實際有無圖片由說明書資料夾決定。
-            allImageTypes.Add("Manual");
-
-            // =========================================================
-            // 3. 記住目前 ComboBox 選擇
-            // =========================================================
-
+            // 記住目前 ComboBox 選擇。
             string previousSelected = string.Empty;
-
-            if (CmbCardImageType.SelectedItem
-                is ComboBoxItem selectedCombo)
+            if (CmbCardImageType.SelectedItem is ComboBoxItem selectedCombo)
             {
-                previousSelected =
-                    selectedCombo.Content?
-                        .ToString()?
-                        .Trim() ?? string.Empty;
+                previousSelected = selectedCombo.Content?.ToString()?.Trim() ?? string.Empty;
             }
 
-            // 清除搜尋時優先還原搜尋前的圖種，而不是沿用搜尋結果範圍
-            // 曾經造成的暫時選擇（例如 Manual）。
-            if (!_isSearching &&
-                !string.IsNullOrWhiteSpace(_searchOriginalCardImageType))
-            {
+            // 清除搜尋時優先還原搜尋前的圖種，而不是沿用搜尋結果範圍。
+            if (!_isSearching && !string.IsNullOrWhiteSpace(_searchOriginalCardImageType))
                 previousSelected = _searchOriginalCardImageType;
-            }
-
-
-            // =========================================================
-            // 4. ⭐⭐⭐ 關鍵修正
-            //
-            // 整個 ComboBox 重建期間，
-            // 禁止 SelectionChanged 觸發圖片載入。
-            //
-            // 因為 Items.Clear()
-            // SelectedItem
-            // SelectedIndex
-            //
-            // 都可能觸發 CmbCardImageType_SelectionChanged。
-            // =========================================================
 
             _isSyncingCardImageType = true;
-
             try
             {
-                // -----------------------------------------------------
-                // 清空原本項目
-                // -----------------------------------------------------
-
                 CmbCardImageType.Items.Clear();
-
-
-                // -----------------------------------------------------
-                // 建立新的圖片種類
-                // -----------------------------------------------------
 
                 if (allImageTypes.Count > 0)
                 {
                     foreach (var typeName in allImageTypes)
-                    {
-                        CmbCardImageType.Items.Add(
-                            new ComboBoxItem
-                            {
-                                Content = typeName
-                            });
-                    }
+                        CmbCardImageType.Items.Add(new ComboBoxItem { Content = typeName });
                 }
                 else
                 {
-                    CmbCardImageType.Items.Add(
-                        new ComboBoxItem
-                        {
-                            Content = "Title"
-                        });
+                    CmbCardImageType.Items.Add(new ComboBoxItem { Content = "Title" });
                 }
 
-
-                // -----------------------------------------------------
-                // 嘗試恢復原本選擇
-                // -----------------------------------------------------
-
                 bool restored = false;
-
                 if (!string.IsNullOrEmpty(previousSelected))
                 {
-                    foreach (ComboBoxItem item
-                             in CmbCardImageType.Items)
+                    foreach (ComboBoxItem item in CmbCardImageType.Items)
                     {
-                        string itemText =
-                            item.Content?
-                                .ToString()?
-                                .Trim() ?? string.Empty;
-
-                        if (string.Equals(
-                                itemText,
-                                previousSelected,
-                                StringComparison.OrdinalIgnoreCase))
+                        string itemText = item.Content?.ToString()?.Trim() ?? string.Empty;
+                        if (string.Equals(itemText, previousSelected, StringComparison.OrdinalIgnoreCase))
                         {
-                            CmbCardImageType.SelectedItem =
-                                item;
-
+                            CmbCardImageType.SelectedItem = item;
                             restored = true;
                             break;
                         }
                     }
                 }
 
-
-                // -----------------------------------------------------
-                // 如果原本選擇不存在，
-                // 才選第一個
-                // -----------------------------------------------------
-
-                if (!restored &&
-                    CmbCardImageType.Items.Count > 0)
-                {
+                if (!restored && CmbCardImageType.Items.Count > 0)
                     CmbCardImageType.SelectedIndex = 0;
-                }
             }
             finally
             {
-                // ⭐⭐⭐ ComboBox 重建完成
-                // 現在才恢復正常 SelectionChanged 行為
-
                 _isSyncingCardImageType = false;
             }
         }
@@ -38495,6 +38997,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
             string defaultNoPhoto = "pack://application:,,,/UI/images/No_Photo_Available.png";
+            string defaultNoManual = "pack://application:,,,/UI/images/No_Manual_Available.png";
 
             // 1. 在背景執行緒批次運算，不卡住 UI
             await Task.Run(() =>
@@ -38503,6 +39006,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 foreach (var game in games)
                 {
+                    if (!IsImageTypeApplicable(game, selectedImageType))
+                    {
+                        game.CoverImagePath = string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase)
+                            ? defaultNoManual : defaultNoPhoto;
+                        continue;
+                    }
                     string? coverPathStr = game.CoverImagePath as string;
                     // 如果已經載入過真實圖片（非預設圖），則跳過不重複讀取，省下大量 IO
                     if (!string.IsNullOrEmpty(coverPathStr) && coverPathStr != defaultNoPhoto)
@@ -38686,8 +39195,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 });
             }
 
+            // Manual 圖片由 LoadPagedGamesAsync 依 PDF 產生預覽；
+            // 可視範圍的舊式資料夾載入器不可再用同名 PNG/JPG 覆蓋 PDF 預覽。
+            if (string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase))
+                return;
+
             string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
             string defaultNoPhoto = "pack://application:,,,/UI/images/No_Photo_Available.png";
+            string defaultNoManual = "pack://application:,,,/UI/images/No_Manual_Available.png";
 
             // 取得當前 ScrollViewer 的可視範圍索引（省去耗時的 ContainerFromItem 迴圈）
             var scrollViewer = GetDescendantByType<ScrollViewer>(RomCardListBox);
@@ -38720,7 +39235,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         // 統計比對涵蓋所有可視遊戲；圖片載入工作仍只處理尚未載入的卡片。
                         visibleGamesForImageExists.Add(game);
                         string? coverPathStr = game.CoverImagePath as string;
-                        if (string.IsNullOrEmpty(coverPathStr) || coverPathStr == defaultNoPhoto)
+                        // 不適用圖種必須優先覆蓋先前快取的真實圖片；不能只把
+                        // 尚未載入圖片的卡片加入佇列，否則舊圖會一直留在畫面上。
+                        if (!IsImageTypeApplicable(game, selectedImageType) ||
+                            string.IsNullOrEmpty(coverPathStr) || coverPathStr == defaultNoPhoto)
                         {
                             visibleGames.Add(game);
                         }
@@ -38741,6 +39259,34 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 foreach (var game in visibleGames)
                 {
+                    if (!IsImageTypeApplicable(game, selectedImageType))
+                    {
+                        game.CoverImagePath = string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase)
+                            ? defaultNoManual : defaultNoPhoto;
+                        continue;
+                    }
+                    if (string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            string manualPdfPath = GetManualPdfPathForRom(game);
+                            if (!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath))
+                            {
+                                EnsureManualPreviewImageForPdf(manualPdfPath);
+                                string manualPreviewPath = GetManualPreviewImagePathForRom(game);
+                                game.CoverImagePath = File.Exists(manualPreviewPath) ? manualPreviewPath : defaultNoManual;
+                            }
+                            else
+                            {
+                                game.CoverImagePath = defaultNoManual;
+                            }
+                        }
+                        catch
+                        {
+                            game.CoverImagePath = defaultNoManual;
+                        }
+                        continue;
+                    }
                     string? coverPathStr = game.CoverImagePath as string;
                     if (!string.IsNullOrEmpty(coverPathStr) && coverPathStr != defaultNoPhoto)
                         continue;
@@ -39499,6 +40045,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     string currentPlatformName = game.Platform ?? string.Empty;
                     byte[]? imageBytes = null;
 
+                    // 媒體種類不適用的圖種一律使用預設圖，不能讀取舊圖庫中的殘留圖片。
+                    if (!IsImageTypeApplicable(game, selectedImageType))
+                    {
+                        imageBytes = string.Equals(selectedImageType, "Manual", StringComparison.OrdinalIgnoreCase)
+                            ? LoadNoManualAvailableImageBytes()
+                            : LoadNoPhotoAvailableImageBytes();
+                        if (imageBytes != null && imageBytes.Length > 0)
+                            results[game] = imageBytes;
+                        continue;
+                    }
+
                     // Manual 卡片以 PDF 是否存在作為唯一判斷依據。
                     // 沒有對應 PDF 時，一律顯示 No_Manual_Available.png，
                     // 即使說明書資料夾內仍有同名 PNG/JPG，也不可拿來替代。
@@ -39751,6 +40308,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 沿用 GPC 既有的 Anchor 辨識規則，不修改 Parent 自己的素材資料。
             ImageCompletenessMarkHelper.AnchorResolver = parent =>
                 GetGroupChildren(parent).FirstOrDefault(child => IsAnchorChildOfGroup(parent, child));
+            ImageCompletenessMarkHelper.ApplicabilityResolver = IsImageTypeApplicable;
+            ImageCompletenessMarkHelper.DefaultImageTypesResolver = rom =>
+                GetMediaApplicabilityConfig(rom.Platform ?? string.Empty)?.ImageTypes ?? new List<string>();
 
             if (RomDataGrid?.ItemsSource != null)
                 RomDataGrid.Items.Refresh();
@@ -40387,14 +40947,32 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 .FirstOrDefault(i => i.Name == "CardMenuAISearchImage");
 
             string selectedCardImageType = GetCurrentCardImageTypeNameInternal();
+            bool selectedImageTypeApplicable = IsImageTypeApplicable(selectedRom, selectedCardImageType);
             bool isManualCardImage =
                 string.Equals(selectedCardImageType, "Manual", StringComparison.OrdinalIgnoreCase);
             bool hasManualPdf = HasManualPdfForRom(selectedRom);
+
+            // 媒體種類不適用時，圖片相關右鍵選單只保留「開啟圖片資料夾」。
+            // 注意 XAML 實際名稱是 CardMenuImagePreview（不是 CardMenuPreviewImage）。
+            var imagePreviewMenuItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuImagePreview");
+            var imageEditMenuItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuImageEdit");
+            var openImageFolderMenuItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuOpenImageFolder");
+
+            if (imagePreviewMenuItem != null)
+                imagePreviewMenuItem.Visibility = selectedImageTypeApplicable ? Visibility.Visible : Visibility.Collapsed;
+            if (imageEditMenuItem != null)
+                imageEditMenuItem.Visibility = selectedImageTypeApplicable ? Visibility.Visible : Visibility.Collapsed;
+            if (openImageFolderMenuItem != null)
+                openImageFolderMenuItem.Visibility = Visibility.Visible;
 
             if (itemAISearchImage != null)
             {
                 // Manual 圖片是由 PDF 第一頁產生，不提供線上搜尋圖片。
                 itemAISearchImage.Visibility =
+                    !selectedImageTypeApplicable ||
                     isManualCardImage ||
                     string.IsNullOrWhiteSpace(selectedCardImageType) ||
                     IsImageTypeStoredInZip(selectedRom, selectedCardImageType)
@@ -40407,7 +40985,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 .FirstOrDefault(i => i.Name == "CardMenuPreviewManual");
             if (itemPreviewManual != null)
                 itemPreviewManual.Visibility =
-                    isManualCardImage && hasManualPdf
+                    isManualCardImage && selectedImageTypeApplicable && hasManualPdf
                         ? Visibility.Visible
                         : Visibility.Collapsed;
 
@@ -40457,10 +41035,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     FindCardMenuItem("MenuReturnToRunPlatform", "回到");
 
                 MenuItem? missingPreview =
-                    FindCardMenuItem("CardMenuPreviewImage", "圖檔預覽");
+                    FindCardMenuItem("CardMenuImagePreview", "圖檔預覽");
 
                 MenuItem? missingEdit =
-                    FindCardMenuItem("CardMenuEditImage", "圖檔編輯");
+                    FindCardMenuItem("CardMenuImageEdit", "圖檔編輯");
 
                 // 若 XAML 中的「圖檔編輯」沒有出現在 ContextMenu.Items 頂層，
                 // 只在「找不到遊戲檔案」的特殊選單中補回這一項。
@@ -40497,16 +41075,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     missingCrossPlatform.Visibility = Visibility.Visible;
 
                 if (missingPreview != null)
-                    missingPreview.Visibility = Visibility.Visible;
+                    missingPreview.Visibility = selectedImageTypeApplicable ? Visibility.Visible : Visibility.Collapsed;
 
                 if (missingEdit != null)
-                    missingEdit.Visibility = Visibility.Visible;
+                    missingEdit.Visibility = selectedImageTypeApplicable ? Visibility.Visible : Visibility.Collapsed;
 
                 if (missingOpenFolder != null)
                     missingOpenFolder.Visibility = Visibility.Visible;
 
                 if (missingAISearch != null)
-                    missingAISearch.Visibility = isManualCardImage
+                    missingAISearch.Visibility = !selectedImageTypeApplicable || isManualCardImage
                         ? Visibility.Collapsed
                         : Visibility.Visible;
 
@@ -45868,6 +46446,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 e.Handled = true;
 
                 GameRom? manualGame = GetCurrentSelectedGame();
+                if (manualGame != null && !IsManualApplicable(manualGame))
+                {
+                    MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
                 TabItem? manualTab = imageTabControl?.Items
                     .OfType<TabItem>()
                     .FirstOrDefault(tab => string.Equals(
@@ -45908,6 +46491,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             GameRom? game = GetCurrentSelectedGame();
             string imageType = targetHeader;
+            if (game != null && !IsImageTypeApplicable(game, imageType))
+            {
+                MessageBox.Show($"此遊戲設定為沒有「{imageType}」圖種，請確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                e.Handled = true;
+                return;
+            }
             await ImportDroppedGameImageAsync(game, imageType, files[0]);
             e.Handled = true;
         }
@@ -45935,6 +46524,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string droppedPath = files.FirstOrDefault(f => File.Exists(f)) ?? files[0];
             if (string.Equals(Path.GetExtension(droppedPath), ".pdf", StringComparison.OrdinalIgnoreCase))
             {
+                if (game != null && !IsManualApplicable(game))
+                {
+                    MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    e.Handled = true;
+                    return;
+                }
                 await ImportDroppedManualPdfAsync(game, droppedPath, isCardMode: true);
                 e.Handled = true;
                 return;
@@ -45942,6 +46537,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             // 防止圖片類型在執行期為 null，避免傳入非 nullable 參數時產生 CS8604。
             string imageType = GetCurrentCardImageTypeNameInternal() ?? string.Empty;
+            if (game != null && !IsImageTypeApplicable(game, imageType))
+            {
+                MessageBox.Show($"此遊戲設定為沒有「{imageType}」圖種，請確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                e.Handled = true;
+                return;
+            }
 
             // 卡片目前顯示 Manual 時，圖片應寫入說明書資料夾，
             // 並使用該遊戲的 Manual 檔名，而不是一般圖片類別的設定。
@@ -45962,6 +46563,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         /// </summary>
         private async Task ImportDroppedManualImageToCardAsync(GameRom? game, string sourceImage)
         {
+            if (game != null && !IsManualApplicable(game))
+            {
+                MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
                 string.IsNullOrWhiteSpace(game.RomPath))
             {
@@ -46127,6 +46733,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool isCardMode,
             Action? beforeOverwriteAction = null)
         {
+            if (game != null && !IsManualApplicable(game))
+            {
+                MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
                 string.IsNullOrWhiteSpace(game.RomPath))
             {
@@ -46550,6 +47161,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private async Task ImportDroppedGameImageAsync(GameRom? game, string imageType, string sourcePath, bool retryAfterFileLock = false)
         {
+            if (game != null && !IsImageTypeApplicable(game, imageType))
+            {
+                MessageBox.Show($"此遊戲設定為沒有「{imageType}」圖種，請確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) || string.IsNullOrWhiteSpace(game.RomPath))
             {
                 TopmostMessageBox.Show("請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。",
@@ -48741,7 +49357,8 @@ RoutedEventArgs e)
             var statWin = new GameStatics(
                 _allScannedRoms,
                 ClassicSeriesNames,
-                HasManualPdfForRom);
+                HasManualPdfForRom,
+                IsImageTypeApplicable);
 
             statWin.Owner = this;
             statWin.ShowDialog();
@@ -48754,13 +49371,38 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // false：停止輸出所有經由 GpcDebug 的 Debug 訊息。
+    // 一般效能診斷仍維持關閉；本次 ComboBox 診斷獨立寫入檔案。
     public static readonly bool Enabled = false;
+    private static readonly object ComboTraceLock = new();
+    private static readonly string ComboTracePath = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "GamePowerCenter", "GpcComboDebug.log");
 
     public static void WriteLine(string? message)
     {
         if (Enabled)
             Debug.WriteLine(message);
+    }
+
+    public static void WriteComboTrace(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        try
+        {
+            lock (ComboTraceLock)
+            {
+                string? directory = System.IO.Path.GetDirectoryName(ComboTracePath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    System.IO.Directory.CreateDirectory(directory);
+                System.IO.File.AppendAllText(ComboTracePath,
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}",
+                    System.Text.Encoding.UTF8);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[GpcComboDebug] Log write failed: {ex.Message}; {message}");
+        }
     }
 }
 
@@ -48773,6 +49415,8 @@ internal static class GpcDebug
         // 由 MainWindow 提供既有的 Anchor Child 解析方式，避免在 Helper 中
         // 另寫一套可能與群組管理邏輯不一致的辨識規則。
         public static Func<GameRom, GameRom?>? AnchorResolver { get; set; }
+        public static Func<GameRom, string, bool>? ApplicabilityResolver { get; set; }
+        public static Func<GameRom, IEnumerable<string>>? DefaultImageTypesResolver { get; set; }
 
         public static bool IsComplete(GameRom? rom)
         {
@@ -48792,25 +49436,57 @@ internal static class GpcDebug
                 return false;
 
             Dictionary<string, bool>? values = rom.ImageExists;
-            if (values == null || values.Count < 2)
+            if (values == null)
                 return false;
 
-            if (!values.TryGetValue("Manual", out bool manualExists) || !manualExists)
-                return false;
-
-            bool hasImageType = false;
-            foreach (KeyValuePair<string, bool> entry in values)
+            string mediaType = string.IsNullOrWhiteSpace(rom.GameMediaType) ? "Default" : rom.GameMediaType;
+            var requiredTypes = new List<string>();
+            if (mediaType.Equals("PhysicalWithManual", StringComparison.OrdinalIgnoreCase))
+                requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer", "Manual" });
+            else if (mediaType.Equals("PhysicalNoManual", StringComparison.OrdinalIgnoreCase))
+                requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" });
+            else if (mediaType.Equals("DigitalWithManual", StringComparison.OrdinalIgnoreCase))
+                requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Flyer", "Manual" });
+            else if (mediaType.Equals("DigitalNoManual", StringComparison.OrdinalIgnoreCase))
+                requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Flyer" });
+            else
             {
-                if (string.Equals(entry.Key, "Manual", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                hasImageType = true;
-                if (!entry.Value)
-                    return false;
+                IEnumerable<string> configuredTypes = DefaultImageTypesResolver?.Invoke(rom)
+                    ?? values.Keys.Where(k => !k.Equals("Manual", StringComparison.OrdinalIgnoreCase));
+                requiredTypes.AddRange(configuredTypes.Where(k => !string.IsNullOrWhiteSpace(k)));
+                requiredTypes.Add("Manual");
             }
 
-            return hasImageType;
+            if (requiredTypes.Count == 0)
+                return false;
+
+            foreach (string type in requiredTypes)
+            {
+                if (ApplicabilityResolver != null && !ApplicabilityResolver(rom, type))
+                    continue;
+                if (!values.TryGetValue(type, out bool exists) || !exists)
+                    return false;
+            }
+            return true;
         }
+
+    }
+
+    public sealed class GameMediaTypeDisplayConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            return value?.ToString() switch
+            {
+                "PhysicalWithManual" => "實體版，有說明書",
+                "PhysicalNoManual" => "實體版，無說明書",
+                "DigitalWithManual" => "網路下載版，有說明書",
+                "DigitalNoManual" => "網路下載版，無說明書",
+                _ => "預設"
+            };
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
     public sealed class ImageCompletenessVisibilityConverter : IValueConverter

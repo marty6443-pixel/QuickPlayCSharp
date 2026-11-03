@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -407,6 +407,54 @@ internal static class RomCacheSqliteStore
         UpdateMetadataAfterRowMutation(connection, transaction);
         transaction.Commit();
         return result;
+    }
+
+    /// <summary>依 RowId 更新遊戲媒體種類，並在交易內讀回驗證。</summary>
+    public static string UpdateGameMediaType(string sqlitePath, long rowId, string mediaType)
+    {
+        if (rowId <= 0) throw new ArgumentOutOfRangeException(nameof(rowId));
+        if (string.IsNullOrWhiteSpace(mediaType)) mediaType = "Default";
+        string[] valid = { "Default", "PhysicalWithManual", "PhysicalNoManual", "DigitalWithManual", "DigitalNoManual" };
+        if (!valid.Contains(mediaType, StringComparer.Ordinal)) throw new ArgumentException("不支援的遊戲媒體種類。", nameof(mediaType));
+
+        using var connection = new SqliteConnection(ConnectionString(sqlitePath));
+        connection.Open();
+        EnsureCoreTables(connection);
+        using var transaction = connection.BeginTransaction();
+        using (var schema = connection.CreateCommand())
+        {
+            schema.Transaction = transaction;
+            schema.CommandText = "SELECT 1 FROM pragma_table_info('RomCache') WHERE name='F_GameMediaType' LIMIT 1;";
+            if (schema.ExecuteScalar() == null)
+            {
+                using var alter = connection.CreateCommand();
+                alter.Transaction = transaction;
+                alter.CommandText = "ALTER TABLE RomCache ADD COLUMN F_GameMediaType TEXT NULL;";
+                alter.ExecuteNonQuery();
+            }
+        }
+        using (var update = connection.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE RomCache SET F_GameMediaType=$value WHERE RowId=$rowId;";
+            // GameRom 的 string 欄位在 F_* 欄位中保存原始字串，不是 JSON 字串。
+            update.Parameters.AddWithValue("$value", mediaType);
+            update.Parameters.AddWithValue("$rowId", rowId);
+            if (update.ExecuteNonQuery() != 1) throw new InvalidDataException($"SQLite 媒體種類更新筆數不符：RowId={rowId}。");
+        }
+        string verified;
+        using (var read = connection.CreateCommand())
+        {
+            read.Transaction = transaction;
+            read.CommandText = "SELECT F_GameMediaType FROM RomCache WHERE RowId=$rowId;";
+            read.Parameters.AddWithValue("$rowId", rowId);
+            object? raw = read.ExecuteScalar();
+            if (raw == null || raw == DBNull.Value) throw new InvalidDataException($"SQLite 媒體種類讀回失敗：RowId={rowId}。");
+            verified = Convert.ToString(raw, CultureInfo.InvariantCulture) ?? "Default";
+        }
+        UpdateMetadataAfterRowMutation(connection, transaction);
+        transaction.Commit();
+        return verified;
     }
 
     /// <summary>直接依 SQLite RowId 刪除單筆 ROM，不掃描或序列化其他資料列。</summary>

@@ -11,6 +11,7 @@
     <Window.Resources>
 
         <local:ImageCompletenessVisibilityConverter x:Key="ImageCompletenessVisibilityConverter"/>
+        <local:GameMediaTypeDisplayConverter x:Key="GameMediaTypeDisplayConverter"/>
 
         <!-- 🎯 強制指定系統選取時的背景色為深藍色 -->
         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#0078D7"/>
@@ -615,6 +616,25 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
+
+                                <DataGridTemplateColumn Header="遊戲媒體種類" Width="180" SortMemberPath="GameMediaType" CanUserResize="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding GameMediaType, Converter={StaticResource GameMediaTypeDisplayConverter}}" VerticalAlignment="Center" Margin="5,0"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                    <DataGridTemplateColumn.CellEditingTemplate>
+                                        <DataTemplate>
+                                            <ComboBox SelectedValue="{Binding GameMediaType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag" Loaded="GameMediaTypeComboBox_Loaded" DropDownOpened="V20ComboBox_DropDownOpened" SelectionChanged="GameMediaTypeComboBox_SelectionChanged" PreviewKeyDown="GameMediaTypeComboBox_PreviewKeyDown" VerticalContentAlignment="Center">
+                                                <ComboBoxItem Content="預設" Tag="Default"/>
+                                                <ComboBoxItem Content="實體版，有說明書" Tag="PhysicalWithManual"/>
+                                                <ComboBoxItem Content="實體版，無說明書" Tag="PhysicalNoManual"/>
+                                                <ComboBoxItem Content="網路下載版，有說明書" Tag="DigitalWithManual"/>
+                                                <ComboBoxItem Content="網路下載版，無說明書" Tag="DigitalNoManual"/>
+                                            </ComboBox>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellEditingTemplate>
+                                </DataGridTemplateColumn>
 
                                 <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="SortIsCompleted" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>

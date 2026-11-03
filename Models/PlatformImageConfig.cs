@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace QuickPlayCSharp
 {
@@ -15,6 +15,9 @@ namespace QuickPlayCSharp
     public class PlatformImageConfig
     {
         public string PlatformName { get; set; } = string.Empty;
+
+        // ROM Scan 新增遊戲時套用的平台預設媒體種類；既有遊戲不因平台設定變更而覆蓋。
+        public string DefaultGameMediaType { get; set; } = "Default";
 
         // 舊的清單相容保留，或者改用明細對應
         public List<string> ImageTypes { get; set; } = new List<string>();

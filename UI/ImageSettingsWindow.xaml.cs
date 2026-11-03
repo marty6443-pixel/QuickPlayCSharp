@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
@@ -21,11 +21,29 @@ namespace QuickPlayCSharp
         private readonly Dictionary<string, string> _manualPdfPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string? _currentSelectedType = null;
         private bool _isInitializing = true;
+        private readonly Action<string>? _resetPlatformGamesToDefault;
+        private readonly Dictionary<string, bool> _originalStandardTypesComplete = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
-        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null)
+        private static readonly string[] StandardImageTypes =
+        { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" };
+
+        private static readonly (string Value, string Display)[] GameMediaTypeOptions =
+        {
+            ("Default", "預設"),
+            ("PhysicalWithManual", "實體版，有說明書"),
+            ("PhysicalNoManual", "實體版，無說明書"),
+            ("DigitalWithManual", "網路下載版，有說明書"),
+            ("DigitalNoManual", "網路下載版，無說明書")
+        };
+
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null)
         {
             InitializeComponent();
             _platforms = platforms ?? new List<CustomPlatformConfig>();
+            _resetPlatformGamesToDefault = resetPlatformGamesToDefault;
+
+            foreach (var option in GameMediaTypeOptions)
+                CmbDefaultGameMediaType.Items.Add(new ComboBoxItem { Content = option.Display, Tag = option.Value });
 
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string datDir = Path.Combine(baseDir, "dats");
@@ -250,32 +268,108 @@ namespace QuickPlayCSharp
             }
         }
 
+        private bool IsMameOrSoftlistPlatform(string platformName)
+        {
+            var platform = _platforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+
+            return platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                   (platform != null &&
+                    (string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) ||
+                     !string.IsNullOrWhiteSpace(platform.DeviceXmlPath)));
+        }
+
+        private bool HasAllStandardImageTypes(PlatformImageConfig config)
+        {
+            var types = config.ImageTypes ?? new List<string>();
+            return StandardImageTypes.All(required =>
+                types.Any(actual => string.Equals(actual?.Trim(), required, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        private bool ShouldResetGamesDueToMissingStandardTypes(PlatformImageConfig config)
+        {
+            bool originallyComplete = _originalStandardTypesComplete.TryGetValue(config.PlatformName, out bool complete) && complete;
+            return originallyComplete && !HasAllStandardImageTypes(config);
+        }
+
+        private void UpdateGameMediaTypeControls()
+        {
+            if (_currentConfig == null) return;
+
+            bool lockedPlatform = IsMameOrSoftlistPlatform(_currentConfig.PlatformName);
+            bool hasStandardTypes = HasAllStandardImageTypes(_currentConfig);
+            bool canChooseMediaType = !lockedPlatform && hasStandardTypes;
+
+            string selectedValue = _currentConfig.DefaultGameMediaType;
+            if (!canChooseMediaType || !GameMediaTypeOptions.Any(x => x.Value.Equals(selectedValue, StringComparison.OrdinalIgnoreCase)))
+                selectedValue = "Default";
+
+            CmbDefaultGameMediaType.Items.Clear();
+            var availableOptions = canChooseMediaType ? GameMediaTypeOptions : GameMediaTypeOptions.Take(1);
+            foreach (var option in availableOptions)
+                CmbDefaultGameMediaType.Items.Add(new ComboBoxItem { Content = option.Display, Tag = option.Value });
+            CmbDefaultGameMediaType.SelectedItem = CmbDefaultGameMediaType.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(x => string.Equals(x.Tag?.ToString(), selectedValue, StringComparison.OrdinalIgnoreCase));
+            CmbDefaultGameMediaType.IsEnabled = canChooseMediaType;
+
+            LblMediaTypeHint.Text = lockedPlatform
+                ? "MAME／Softlist 固定使用預設"
+                : !hasStandardTypes
+                    ? "七種標準圖片種類不完整，僅能使用預設"
+                    : "平台預設值僅套用於 ROM Scan 新增遊戲";
+        }
+
+        private List<string> GetDefaultImageTypesForPlatform(string platformName)
+        {
+            bool isSoftlist = platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
+                _platforms.Any(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase) &&
+                                    !string.IsNullOrWhiteSpace(p.DeviceXmlPath));
+            var parentPlatform = _platforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            bool isArcade = parentPlatform != null &&
+                string.Equals(parentPlatform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
+                string.IsNullOrWhiteSpace(parentPlatform.DeviceXmlPath);
+
+            if (isSoftlist)
+                return new List<string> { "Title", "ScreenShot", "Front" };
+            if (isArcade || platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
+                return new List<string> { "Title", "ScreenShot", "How to", "Select", "Versus", "Boss", "End", "Game Over", "Score", "Artwork", "Cabinet", "Control Panel", "Marquee", "PCB", "Flyer" };
+            return StandardImageTypes.ToList();
+        }
+
+        private void BtnRestoreDefaultTypes_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentConfig == null) return;
+            SaveCurrentTypeValues();
+
+            var defaults = GetDefaultImageTypesForPlatform(_currentConfig.PlatformName);
+            var restored = new List<string>(defaults);
+
+            // 自訂圖種及改名後的標準圖種均保留，並沿用原本 TypeDetails。
+            foreach (var existing in _currentConfig.ImageTypes ?? new List<string>())
+            {
+                if (string.IsNullOrWhiteSpace(existing)) continue;
+                if (!restored.Any(x => x.Equals(existing, StringComparison.OrdinalIgnoreCase)))
+                    restored.Add(existing);
+            }
+
+            foreach (var typeName in restored)
+            {
+                if (!_currentConfig.TypeDetails.ContainsKey(typeName))
+                    _currentConfig.TypeDetails[typeName] = new ImageTypeDetail { TypeName = typeName, ReadSourceType = 0 };
+            }
+
+            _currentConfig.ImageTypes = restored;
+            RefreshTypeListUI();
+            UpdateGameMediaTypeControls();
+        }
+
         private void SwitchPlatform(string platformName)
         {
             if (!_imageConfigs.TryGetValue(platformName, out var config))
             {
-                List<string> defaultTypes;
-                bool isSoftlist = platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
-                var parentPlatform = _platforms.FirstOrDefault(p => p.PlatformName.Equals(platformName, StringComparison.OrdinalIgnoreCase));
-                bool isArcade = parentPlatform != null && parentPlatform.Category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase);
-
-                if (isSoftlist)
-                {
-                    defaultTypes = new List<string> { "Title", "ScreenShot", "Front" };
-                }
-                else if (isArcade || platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
-                {
-                    defaultTypes = new List<string>
-                    {
-                        "Title", "ScreenShot", "How to", "Select", "Versus",
-                        "Boss", "End", "Game Over", "Score", "Artwork",
-                        "Cabinet", "Control Panel", "Marquee", "PCB", "Flyer"
-                    };
-                }
-                else
-                {
-                    defaultTypes = new List<string> { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" };
-                }
+                List<string> defaultTypes = GetDefaultImageTypesForPlatform(platformName);
 
                 config = new PlatformImageConfig
                 {
@@ -294,6 +388,9 @@ namespace QuickPlayCSharp
                 _imageConfigs[platformName] = config;
             }
 
+            if (!_originalStandardTypesComplete.ContainsKey(platformName))
+                _originalStandardTypesComplete[platformName] = HasAllStandardImageTypes(config);
+
             _currentConfig = config;
 
             // 確保清單與明細同步
@@ -308,6 +405,7 @@ namespace QuickPlayCSharp
             TxtPlatformRootPath.Text = _currentConfig.PlatformImageRootPath ?? string.Empty;
             TxtPlatformDescription.Text = _currentConfig.PlatformDescription ?? string.Empty;
             TxtManualPdfPath.Text = _manualPdfPaths.TryGetValue(platformName, out var manualPdf) ? manualPdf : string.Empty;
+            UpdateGameMediaTypeControls();
 
             if (LstImageTypes.Items.Count > 0)
             {
@@ -451,6 +549,7 @@ namespace QuickPlayCSharp
                         _currentConfig.TypeDetails[newType] = new ImageTypeDetail { TypeName = newType, ReadSourceType = 0 };
                     }
                     RefreshTypeListUI(newType);
+                    UpdateGameMediaTypeControls();
                 }
                 else
                 {
@@ -472,6 +571,7 @@ namespace QuickPlayCSharp
                 _currentConfig.ImageTypes.Remove(selectedType);
                 _currentConfig.TypeDetails.Remove(selectedType);
                 RefreshTypeListUI();
+                UpdateGameMediaTypeControls();
             }
         }
 
@@ -522,6 +622,28 @@ namespace QuickPlayCSharp
 
             if (_currentConfig != null && CmbPlatforms.SelectedItem != null)
             {
+                bool resetGamesToDefault =
+                    !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
+                    ShouldResetGamesDueToMissingStandardTypes(_currentConfig);
+
+                if (resetGamesToDefault)
+                {
+                    var result = TopmostMessageBox.Show(
+                        "此平台的七種標準圖片種類並不完整（可能有標準圖種遭到改名或刪除）。\n\n" +
+                        "若繼續儲存，該平台所有現存遊戲及已存在的平台基本遊戲資料，其「遊戲媒體種類」都會重設為「預設」。\n\n" +
+                        "若要先回復標準圖種，請按「否」取消本次儲存，再按「回復預設圖片種類」。\n\n是否仍要繼續儲存？",
+                        "標準圖片種類不完整", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (result != MessageBoxResult.Yes) return;
+                }
+
+                if (CmbDefaultGameMediaType.SelectedItem is ComboBoxItem mediaItem)
+                    _currentConfig.DefaultGameMediaType = mediaItem.Tag?.ToString() ?? "Default";
+                if (IsMameOrSoftlistPlatform(_currentConfig.PlatformName) || !HasAllStandardImageTypes(_currentConfig))
+                    _currentConfig.DefaultGameMediaType = "Default";
+            }
+
+            if (_currentConfig != null && CmbPlatforms.SelectedItem != null)
+            {
                 var selectedItem = CmbPlatforms.SelectedItem;
                 string? actualName = selectedItem.GetType().GetProperty("ActualName")?.GetValue(selectedItem) as string;
                 if (!string.IsNullOrEmpty(actualName))
@@ -547,6 +669,13 @@ namespace QuickPlayCSharp
                         obj["ManualPdfPath"] = _manualPdfPaths.TryGetValue(platformName, out var manualPath) ? manualPath : string.Empty;
                 }
                 File.WriteAllText(_configFilePath, jsonArray.ToJsonString(options));
+
+                if (_currentConfig != null &&
+                    !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
+                    ShouldResetGamesDueToMissingStandardTypes(_currentConfig))
+                {
+                    _resetPlatformGamesToDefault?.Invoke(_currentConfig.PlatformName);
+                }
 
                 TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;

@@ -1,7 +1,7 @@
-﻿<Window x:Class="QuickPlayCSharp.ImageSettingsWindow"
+<Window x:Class="QuickPlayCSharp.ImageSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="設定圖檔與說明書位置" Height="700" Width="750"
+        Title="設定圖檔與說明書位置" Height="730" Width="750"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
     <Grid Margin="15">
         <Grid.RowDefinitions>
@@ -14,9 +14,16 @@
         </Grid.RowDefinitions>
 
         <!-- 1. 平台類型選擇 -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
-            <TextBlock Text="選擇平台類型：" VerticalAlignment="Center" FontWeight="Bold" Width="100"/>
-            <ComboBox x:Name="CmbPlatforms" Width="350" Height="28" SelectionChanged="CmbPlatforms_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="選擇平台類型：" VerticalAlignment="Center" FontWeight="Bold" Width="100"/>
+                <ComboBox x:Name="CmbPlatforms" Width="350" Height="28" SelectionChanged="CmbPlatforms_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="遊戲媒體種類：" VerticalAlignment="Center" FontWeight="Bold" Width="100"/>
+                <ComboBox x:Name="CmbDefaultGameMediaType" Width="350" Height="28" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="LblMediaTypeHint" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="Gray" Text="平台預設值僅套用於 ROM Scan 新增遊戲"/>
+            </StackPanel>
         </StackPanel>
 
         <!-- 2. 中間：左側圖檔類型清單，右側該類型的獨立讀取來源設定 -->
@@ -42,10 +49,11 @@
                             <Button x:Name="BtnMoveUp" Content="▲ 上移" Click="BtnMoveUp_Click" Margin="0,0,3,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                             <Button x:Name="BtnMoveDown" Content="▼ 下移" Click="BtnMoveDown_Click" Margin="3,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </UniformGrid>
-                        <UniformGrid Columns="2">
+                        <UniformGrid Columns="2" Margin="0,0,0,5">
                             <Button x:Name="BtnAddType" Content="＋ 增加" Click="BtnAddType_Click" Margin="0,0,3,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                             <Button x:Name="BtnRemoveType" Content="－ 移除" Click="BtnRemoveType_Click" Margin="3,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </UniformGrid>
+                        <Button x:Name="BtnRestoreDefaultTypes" Content="回復預設圖片種類" Click="BtnRestoreDefaultTypes_Click" Height="28"/>
                     </StackPanel>
                 </Grid>
             </GroupBox>
