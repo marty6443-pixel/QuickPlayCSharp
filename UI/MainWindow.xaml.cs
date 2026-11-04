@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -22297,33 +22297,31 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
                 return true;
 
-            // 不需要掃描全部像素；抽樣即可判斷 PrintWindow / GDI 擷取
-            // 是否只得到一張幾乎全黑的畫面。
-            int[] xs =
-            {
-                0,
-                bitmap.Width / 4,
-                bitmap.Width / 2,
-                Math.Max(0, bitmap.Width * 3 / 4),
-                Math.Max(0, bitmap.Width - 1)
-            };
-
-            int[] ys =
-            {
-                0,
-                bitmap.Height / 4,
-                bitmap.Height / 2,
-                Math.Max(0, bitmap.Height * 3 / 4),
-                Math.Max(0, bitmap.Height - 1)
-            };
+            // 舊版只檢查 5 x 5 共 25 個固定位置。
+            // 老遊戲的 Title 畫面常以黑色為背景，文字或 Logo 又可能很小，
+            // 固定位置容易全部落在黑色區域，因而把有效畫面誤判成全黑。
+            //
+            // 改用覆蓋整張畫面的均勻網格抽樣，並允許少量非黑色像素即可通過。
+            // 真正全黑畫面仍會被拒絕；極少數擷取雜訊也不會輕易讓黑屏通過。
+            const int sampleColumns = 96;
+            const int sampleRows = 72;
+            const double minimumNonBlackRatio = 0.0005; // 0.05%
 
             int nonBlackSamples = 0;
             int totalSamples = 0;
 
-            foreach (int y in ys)
+            for (int row = 0; row < sampleRows; row++)
             {
-                foreach (int x in xs)
+                int y = sampleRows == 1
+                    ? 0
+                    : (int)Math.Round(row * (bitmap.Height - 1.0) / (sampleRows - 1));
+
+                for (int column = 0; column < sampleColumns; column++)
                 {
+                    int x = sampleColumns == 1
+                        ? 0
+                        : (int)Math.Round(column * (bitmap.Width - 1.0) / (sampleColumns - 1));
+
                     System.Drawing.Color pixel = bitmap.GetPixel(x, y);
                     totalSamples++;
 
@@ -22332,7 +22330,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            return totalSamples == 0 || nonBlackSamples == 0;
+            int minimumNonBlackSamples =
+                Math.Max(3, (int)Math.Ceiling(totalSamples * minimumNonBlackRatio));
+
+            return totalSamples == 0 ||
+                   nonBlackSamples < minimumNonBlackSamples;
         }
 
         private static string SanitizeScreenshotFileName(string fileName)
