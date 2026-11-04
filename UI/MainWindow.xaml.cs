@@ -15432,6 +15432,243 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private bool IsKeyboardFocusWithinCardList()
+        {
+            if (RomCardListBox == null)
+                return false;
+
+            DependencyObject? focused = Keyboard.FocusedElement as DependencyObject;
+            if (focused == null)
+                return false;
+
+            return ReferenceEquals(focused, RomCardListBox) ||
+                   IsWithin(focused, RomCardListBox);
+        }
+
+        private static bool IsWithin(DependencyObject child, DependencyObject ancestor)
+        {
+            DependencyObject? current = child;
+            while (current != null)
+            {
+                if (ReferenceEquals(current, ancestor))
+                    return true;
+
+                current = current is ContentElement contentElement
+                    ? System.Windows.ContentOperations.GetParent(contentElement)
+                    : VisualTreeHelper.GetParent(current);
+            }
+
+            return false;
+        }
+
+        private async Task<bool> TryHandleCardHorizontalPageNavigationAsync(
+            System.Windows.Input.Key key)
+        {
+            if (RomCardListBox == null ||
+                RomCardListBox.SelectedItem is not GameRom selectedGame ||
+                _allFilteredGames == null || _allFilteredGames.Count == 0)
+                return false;
+
+            int selectedGlobalIndex = _allFilteredGames.FindIndex(
+                game => ReferenceEquals(game, selectedGame));
+            if (selectedGlobalIndex < 0)
+                return false;
+
+            int currentPageStart = (_currentPage - 1) * _pageSize;
+            int currentPageEnd = Math.Min(
+                currentPageStart + RomCardListBox.Items.Count - 1,
+                _allFilteredGames.Count - 1);
+            if (currentPageEnd < currentPageStart)
+                return false;
+
+            // 取得目前頁面實際排列位置，避免假設卡片欄數固定。
+            var currentPositions = GetRealizedCardPositions();
+            var selectedPosition = currentPositions.FirstOrDefault(
+                item => ReferenceEquals(item.Game, selectedGame));
+            if (selectedPosition.Game == null)
+                return false;
+
+            const double rowTolerance = 8.0;
+            var sameRow = currentPositions
+                .Where(item => Math.Abs(item.Y - selectedPosition.Y) <= rowTolerance)
+                .OrderBy(item => item.X)
+                .ToList();
+            if (sameRow.Count == 0)
+                return false;
+
+            int selectedColumnIndex = sameRow.FindIndex(
+                item => ReferenceEquals(item.Game, selectedGame));
+            if (selectedColumnIndex < 0)
+                return false;
+
+            bool moveRight = key == System.Windows.Input.Key.Right;
+            int adjacentColumnIndex = moveRight
+                ? selectedColumnIndex + 1
+                : selectedColumnIndex - 1;
+
+            // 頁面內的左右移動也由這裡統一處理，不再交給 ListBox 原生
+            // WrapPanel 導覽。跨頁後 ListBox 的焦點可能仍停留在清單本身，
+            // 原生導覽會因此重新從第一張卡片開始，造成選取突然跳回頁首。
+            if (adjacentColumnIndex >= 0 && adjacentColumnIndex < sameRow.Count)
+            {
+                GameRom adjacentGame = sameRow[adjacentColumnIndex].Game;
+                RomCardListBox.SelectedItem = adjacentGame;
+                RomCardListBox.ScrollIntoView(adjacentGame);
+                _selectedGame = adjacentGame;
+                RomCardListBox.Focus();
+                return true;
+            }
+
+            // 已到達目前視覺列的左右邊界，才嘗試跨頁。
+            int targetPage = moveRight
+                ? _currentPage + 1
+                : _currentPage - 1;
+            if (targetPage < 1 || targetPage > _totalPages)
+                return true; // 已在最左／最右頁邊界，攔截按鍵但不改變選取。
+
+            // 計算目前卡片所在的視覺列序號；新頁面以相同列序號定位。
+            var currentRows = currentPositions
+                .OrderBy(item => item.Y)
+                .Aggregate(new List<List<CardVisualPosition>>(), (rows, item) =>
+                {
+                    if (rows.Count == 0 || Math.Abs(rows[^1][0].Y - item.Y) > rowTolerance)
+                        rows.Add(new List<CardVisualPosition>());
+                    rows[^1].Add(item);
+                    return rows;
+                });
+            int rowIndex = currentRows.FindIndex(row =>
+                row.Any(item => ReferenceEquals(item.Game, selectedGame)));
+            if (rowIndex < 0)
+                return false;
+
+            _currentPage = targetPage;
+            await LoadPagedGamesAsync(_allFilteredGames);
+
+            // 等待 WrapPanel 重新排列並建立新頁的 ListBoxItem 容器。
+            await Dispatcher.InvokeAsync(
+                () => { },
+                System.Windows.Threading.DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(
+                () => { },
+                System.Windows.Threading.DispatcherPriority.Render);
+
+            var targetPositions = GetRealizedCardPositions();
+            if (targetPositions.Count == 0)
+                return true;
+
+            var targetRows = targetPositions
+                .OrderBy(item => item.Y)
+                .Aggregate(new List<List<CardVisualPosition>>(), (rows, item) =>
+                {
+                    if (rows.Count == 0 || Math.Abs(rows[^1][0].Y - item.Y) > rowTolerance)
+                        rows.Add(new List<CardVisualPosition>());
+                    rows[^1].Add(item);
+                    return rows;
+                });
+
+            int targetRowIndex = Math.Min(rowIndex, targetRows.Count - 1);
+            var targetRow = targetRows[targetRowIndex];
+            var target = key == System.Windows.Input.Key.Right
+                ? targetRow.OrderBy(item => item.X).First()
+                : targetRow.OrderBy(item => item.X).Last();
+
+            RomCardListBox.SelectedItem = target.Game;
+            RomCardListBox.ScrollIntoView(target.Game);
+            _selectedGame = target.Game;
+            RomCardListBox.Focus();
+            return true;
+        }
+
+        private bool TryHandleCardVerticalNavigation(System.Windows.Input.Key key)
+        {
+            if (RomCardListBox == null ||
+                RomCardListBox.SelectedItem is not GameRom selectedGame)
+                return false;
+
+            var positions = GetRealizedCardPositions();
+            var selected = positions.FirstOrDefault(item =>
+                ReferenceEquals(item.Game, selectedGame));
+            if (selected.Game == null)
+                return false;
+
+            const double rowTolerance = 8.0;
+            var rows = positions
+                .OrderBy(item => item.Y)
+                .Aggregate(new List<List<CardVisualPosition>>(), (result, item) =>
+                {
+                    if (result.Count == 0 ||
+                        Math.Abs(result[^1][0].Y - item.Y) > rowTolerance)
+                        result.Add(new List<CardVisualPosition>());
+                    result[^1].Add(item);
+                    return result;
+                });
+
+            int currentRow = rows.FindIndex(row =>
+                row.Any(item => ReferenceEquals(item.Game, selectedGame)));
+            if (currentRow < 0)
+                return false;
+
+            int targetRowIndex = key == System.Windows.Input.Key.Down
+                ? currentRow + 1
+                : currentRow - 1;
+            if (targetRowIndex < 0 || targetRowIndex >= rows.Count)
+                return true;
+
+            // 垂直移動時，優先選擇 X 座標最接近目前卡片的項目，
+            // 讓跨頁後仍維持目前欄位，不會因 ListBox 原生導覽而跳回第一張。
+            var target = rows[targetRowIndex]
+                .OrderBy(item => Math.Abs(item.X - selected.X))
+                .ThenBy(item => item.X)
+                .FirstOrDefault();
+            if (target.Game == null)
+                return true;
+
+            RomCardListBox.SelectedItem = target.Game;
+            _selectedGame = target.Game;
+            RomCardListBox.ScrollIntoView(target.Game);
+            RomCardListBox.Focus();
+            return true;
+        }
+
+        private sealed class CardVisualPosition
+        {
+            public GameRom Game { get; init; } = null!;
+            public double X { get; init; }
+            public double Y { get; init; }
+        }
+
+        private List<CardVisualPosition> GetRealizedCardPositions()
+        {
+            var result = new List<CardVisualPosition>();
+            if (RomCardListBox == null)
+                return result;
+
+            foreach (GameRom game in RomCardListBox.Items.OfType<GameRom>())
+            {
+                if (RomCardListBox.ItemContainerGenerator.ContainerFromItem(game)
+                    is not ListBoxItem container)
+                    continue;
+
+                try
+                {
+                    System.Windows.Point point = container.TransformToAncestor(RomCardListBox)
+                        .Transform(new System.Windows.Point(0, 0));
+                    result.Add(new CardVisualPosition
+                    {
+                        Game = game,
+                        X = point.X,
+                        Y = point.Y
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // 尚未完成視覺樹配置的卡片略過；下一次 Layout 後會重新取得。
+                }
+            }
+
+            return result;
+        }
+
         private async void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             // ⭐ F10 在部分 Windows / WPF 情況下可能以 Key.System 傳遞，
@@ -15441,6 +15678,34 @@ namespace QuickPlayCSharp.UI
                 e.Key == System.Windows.Input.Key.System
                     ? e.SystemKey
                     : e.Key;
+
+            // =========================================================
+            // ⭐ 卡片模式左右鍵導覽
+            // 卡片模式下，焦點位於卡片清單內時，左右鍵一律由自訂導覽接管。
+            // 即使某次 WPF Layout 尚未完成、暫時取不到卡片視覺座標，也不可
+            // 放行給 ListBox / WrapPanel 原生導覽；否則原生導覽可能直接跳到
+            // 該頁第一張卡片，造成「跨頁前先跳回頁首」的現象。
+            // =========================================================
+            if (_isModernCardView &&
+                Keyboard.Modifiers == ModifierKeys.None &&
+                (actualKey == System.Windows.Input.Key.Left ||
+                 actualKey == System.Windows.Input.Key.Right ||
+                 actualKey == System.Windows.Input.Key.Up ||
+                 actualKey == System.Windows.Input.Key.Down) &&
+                IsKeyboardFocusWithinCardList())
+            {
+                e.Handled = true;
+                if (actualKey == System.Windows.Input.Key.Left ||
+                    actualKey == System.Windows.Input.Key.Right)
+                {
+                    await TryHandleCardHorizontalPageNavigationAsync(actualKey);
+                }
+                else
+                {
+                    TryHandleCardVerticalNavigation(actualKey);
+                }
+                return;
+            }
 
             // =========================================================
             // ⭐ 搜尋歷史鍵盤導覽（必須放在 F1~F12 / Enter 全域處理之前）
