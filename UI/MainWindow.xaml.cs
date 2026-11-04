@@ -47573,50 +47573,123 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void MainWindow_GraphicsTabArrowNavigation(object sender, KeyEventArgs e)
         {
-            if (e.Handled || GameImageTabControl == null || GameImageTabControl.Items.Count == 0)
+            if (e.Handled || _isModernCardView || _isEditingMode ||
+                RomDataGrid == null || GameImageTabControl == null)
                 return;
 
             Key key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key != Key.Left && key != Key.Right)
+            if (key != Key.Left && key != Key.Right && key != Key.Up && key != Key.Down)
                 return;
 
-            // 不干擾輸入框、下拉選單、文字編輯器的左右鍵；只在焦點位於遊戲清單、
-            // 右側圖像頁籤或其內容時，將左右鍵視為切換圖像種類。
+            // 不干擾文字輸入框及下拉選單的原生方向鍵行為。
             DependencyObject? focused = Keyboard.FocusedElement as DependencyObject;
+            if (focused is System.Windows.Controls.Primitives.TextBoxBase ||
+                focused is System.Windows.Controls.ComboBox ||
+                FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(focused) != null ||
+                FindVisualParent<ComboBox>(focused) != null)
+                return;
+
+            // 焦點可能位於 DataGrid / TabControl 的視覺樹或邏輯樹內。
+            // 同時檢查 IsKeyboardFocusWithin，避免圖片內容使用獨立視覺節點時漏判。
             bool IsWithin(DependencyObject? child, DependencyObject parent)
             {
-                while (child != null)
+                var visited = new HashSet<DependencyObject>();
+                while (child != null && visited.Add(child))
                 {
-                    if (ReferenceEquals(child, parent)) return true;
-                    child = System.Windows.Media.VisualTreeHelper.GetParent(child);
+                    if (ReferenceEquals(child, parent))
+                        return true;
+
+                    DependencyObject? next = null;
+                    try { next = System.Windows.Media.VisualTreeHelper.GetParent(child); }
+                    catch { /* ContentElement 不一定屬於 Visual Tree。 */ }
+
+                    if (next == null)
+                    {
+                        try { next = LogicalTreeHelper.GetParent(child); }
+                        catch { /* 某些 WPF 內容節點沒有 Logical Parent。 */ }
+                    }
+
+                    if (next == null && child is ContentElement contentElement)
+                    {
+                        try { next = System.Windows.ContentOperations.GetParent(contentElement); }
+                        catch { /* 非文件內容節點忽略。 */ }
+                    }
+
+                    child = next;
                 }
                 return false;
             }
 
-            if (focused is System.Windows.Controls.Primitives.TextBoxBase || focused is System.Windows.Controls.ComboBox)
-                return;
-
-            bool focusInGrid = focused != null && IsWithin(focused, RomDataGrid);
-            bool focusInImageTabs = focused != null && IsWithin(focused, GameImageTabControl);
+            bool focusInGrid = RomDataGrid.IsKeyboardFocusWithin ||
+                               (focused != null && IsWithin(focused, RomDataGrid));
+            bool focusInImageTabs = GameImageTabControl.IsKeyboardFocusWithin ||
+                                    (focused != null && IsWithin(focused, GameImageTabControl));
             if (!focusInGrid && !focusInImageTabs)
                 return;
 
-            int current = GameImageTabControl.SelectedIndex;
-            if (current < 0) current = 0;
-            int next = key == Key.Right
-                ? Math.Min(GameImageTabControl.Items.Count - 1, current + 1)
-                : Math.Max(0, current - 1);
-            if (next == current)
+            // ↑ / ↓：不論焦點在 DataGrid 或右側圖片檢視區，都切換遊戲。
+            if (key == Key.Up || key == Key.Down)
             {
-                // 邊界也攔截，避免 WPF 將焦點導回 DataGrid 或其他控制項。
+                var visibleGames = RomDataGrid.Items
+                    .Cast<object>()
+                    .OfType<GameRom>()
+                    .ToList();
+                if (visibleGames.Count == 0)
+                    return;
+
+                GameRom? currentGame = GetCurrentSelectedGame() ?? _selectedGame;
+                int currentIndex = currentGame == null
+                    ? -1
+                    : visibleGames.FindIndex(game => ReferenceEquals(game, currentGame));
+
+                int nextIndex;
+                if (currentIndex < 0)
+                    nextIndex = key == Key.Down ? 0 : visibleGames.Count - 1;
+                else
+                    nextIndex = key == Key.Down
+                        ? Math.Min(visibleGames.Count - 1, currentIndex + 1)
+                        : Math.Max(0, currentIndex - 1);
+
+                GameRom nextGame = visibleGames[nextIndex];
+                RomDataGrid.SelectedItem = nextGame;
+                RomDataGrid.SelectedIndex = nextIndex;
+                _selectedGame = nextGame;
+
+                if (RomDataGrid.CurrentColumn != null)
+                    RomDataGrid.CurrentCell = new DataGridCellInfo(nextGame, RomDataGrid.CurrentColumn);
+
+                RomDataGrid.ScrollIntoView(nextGame);
+                RomDataGrid.UpdateLayout();
+                UpdateRightPanelPreview();
+
+                // 不將焦點放到 DataGridRow（避免列焦點與 DataGrid 鍵盤狀態脫節），
+                // 統一交回 DataGrid 本身，下一次方向鍵仍由本視窗接手。
+                RomDataGrid.Focus();
+                Keyboard.Focus(RomDataGrid);
                 e.Handled = true;
-                FocusSelectedGraphicsTab();
                 return;
             }
 
-            GameImageTabControl.SelectedIndex = next;
+            // ← / →：切換右側圖檔分頁。
+            if (GameImageTabControl.Items.Count == 0)
+                return;
+
+            int current = GameImageTabControl.SelectedIndex;
+            if (current < 0)
+                current = 0;
+
+            int next = key == Key.Right
+                ? Math.Min(GameImageTabControl.Items.Count - 1, current + 1)
+                : Math.Max(0, current - 1);
+
+            // 邊界也攔截，避免 WPF 原生導覽把焦點移出目前操作區。
             e.Handled = true;
-            Dispatcher.BeginInvoke(new Action(FocusSelectedGraphicsTab), System.Windows.Threading.DispatcherPriority.Input);
+            if (next != current)
+                GameImageTabControl.SelectedIndex = next;
+
+            Dispatcher.BeginInvoke(
+                new Action(FocusSelectedGraphicsTab),
+                System.Windows.Threading.DispatcherPriority.Input);
         }
 
         private void FocusSelectedGraphicsTab()
