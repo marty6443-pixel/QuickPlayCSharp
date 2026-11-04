@@ -11635,9 +11635,16 @@ namespace QuickPlayCSharp.UI
                     GpcDebug.WriteLine($"[GPC-PERF][ScanMergeSummary] kind={(isArcade ? "MAME" : "GeneralOrSoftlist")}, platform={currentPlatform}, platformBefore={scanDiagPlatformBefore}, platformAfter={scanDiagPlatformAfter}, totalBefore={scanDiagTotalBefore}, totalAfter={scanDiagTotalAfter}, newCount={newCount}, skipped={skipCount}");
                     if (newCount > 0)
                     {
-                        // 只有實際新增 ROM 才需要在本次 Scan 後提交 SQLite.
-                        // 無新增時不觸發全庫 Snapshot / JSON 序列化 / SQLite 同步。
-                        await SaveRomCacheToDiskAsync();
+                        // 掃描結果已完成合併、群組整理及排序，現在才解除 Delta 保護。
+                        // 先前在 _isRomScanningForDeltaProtection=true 時呼叫 Save，
+                        // 會被 SaveRomCacheToDiskAsync 當成掃描中途寫入而直接略過，
+                        // 導致新增遊戲只留在記憶體，直到編輯模式鎖定才被其他流程提交。
+                        _isRomScanningForDeltaProtection = false;
+
+                        // 以 SQLite Delta 寫入新增遊戲，不需要為一般平台掃描強制 Full Sync。
+                        bool scanSaveSucceeded = await SaveRomCacheToDiskAsync();
+                        if (!scanSaveSucceeded)
+                            throw new InvalidOperationException("ROM 掃描完成，但新增遊戲未能成功寫入 SQLite。");
                     }
                     else
                     {
