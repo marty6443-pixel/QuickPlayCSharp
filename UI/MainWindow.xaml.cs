@@ -23781,6 +23781,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         .OfType<MenuItem>()
                         .FirstOrDefault(i => i.Name == "MenuBatchEditEmulator");
 
+                var itemBatchEditGameMediaType =
+                    menu.Items
+                        .OfType<MenuItem>()
+                        .FirstOrDefault(i => i.Name == "MenuBatchEditGameMediaType");
+
                 if (itemBatchEdit != null && itemBatchEditSeparator != null)
                 {
                     // 預設隱藏
@@ -23812,6 +23817,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             itemBatchEditEmulator.Visibility =
                                 isSinglePlatform
+                                    ? Visibility.Visible
+                                    : Visibility.Collapsed;
+                        }
+
+                        // 遊戲媒體種類可跨一般平台批次套用；但 MAME / Softlist
+                        // 的媒體種類固定為 Default，不允許混合選取時被改成其他值。
+                        if (itemBatchEditGameMediaType != null)
+                        {
+                            bool allMediaTypeEditable =
+                                selectedItems.All(r => !IsMameOrSoftlistRom(r));
+
+                            itemBatchEditGameMediaType.Visibility =
+                                allMediaTypeEditable
                                     ? Visibility.Visible
                                     : Visibility.Collapsed;
                         }
@@ -48684,6 +48702,87 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     $"✅ 已將【{selectedRoms.Count}】款遊戲的「已通關」設定修改完成。";
             }
         }
+        private async void MenuBatchEditGameMediaType_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedRoms =
+                RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
+                    .ToList();
+
+            if (selectedRoms.Count == 0)
+                return;
+
+            // MAME / Softlist 的媒體種類固定為 Default，避免批次操作繞過單筆編輯限制。
+            if (selectedRoms.Any(IsMameOrSoftlistRom))
+            {
+                TopmostMessageBox.Show(
+                    "MAME 與 Softlist 的遊戲媒體種類固定為「預設」，不能使用批次修改。",
+                    "批次修改遊戲媒體種類",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new BatchEditGameMediaTypeWindow(selectedRoms.Count)
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.SelectedValue))
+                return;
+
+            ReleaseDataGridAfterBatchEdit();
+
+            string selectedValue = dialog.SelectedValue;
+            try
+            {
+                foreach (var rom in selectedRoms)
+                {
+                    if (rom == null)
+                        continue;
+
+                    if (!string.Equals(rom.GameMediaType ?? "Default", selectedValue, StringComparison.Ordinal))
+                    {
+                        rom.GameMediaType = selectedValue;
+                        EnsureGameMediaTypeDirtyTracked(rom, "BatchEditGameMediaType");
+                    }
+                }
+
+                RomDataGrid.Items.Refresh();
+
+                bool saved = await SaveRomCacheToDiskAsync();
+                if (!saved)
+                {
+                    TopmostMessageBox.Show(
+                        "遊戲媒體種類已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。",
+                        "儲存警告",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+
+                    TxtStatus.Text =
+                        $"⚠️ 已修改【{selectedRoms.Count}】款遊戲的媒體種類，但資料寫入未完成。";
+                    return;
+                }
+
+                ReleaseDataGridAfterBatchEdit();
+                await RestoreBatchSelectionAfterOperation(selectedRoms);
+
+                TxtStatus.Text =
+                    $"✅ 已將【{selectedRoms.Count}】款遊戲的媒體種類修改為「{selectedValue}」。";
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[BatchEditGameMediaType] Exception: {ex}");
+                TopmostMessageBox.Show(
+                    $"批次修改遊戲媒體種類時發生錯誤，已停止此次操作。\n\n{ex.Message}",
+                    "批次修改失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                TxtStatus.Text = "❌ 批次修改遊戲媒體種類失敗，已停止後續操作。";
+            }
+        }
+
         private async void MenuBatchEditEmulator_Click(object sender, RoutedEventArgs e)
         {
             var selectedRoms =

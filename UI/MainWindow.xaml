@@ -374,6 +374,10 @@
                                         <MenuItem Name="MenuBatchEditEmulator"
                                               Header="執行模擬器"
                                               Click="MenuBatchEditEmulator_Click"/>
+
+                                        <MenuItem Name="MenuBatchEditGameMediaType"
+                                              Header="遊戲媒體種類"
+                                              Click="MenuBatchEditGameMediaType_Click"/>
                                         
                                         <MenuItem Name="MenuBatchEditCompleted"
                                               Header="已通關"
