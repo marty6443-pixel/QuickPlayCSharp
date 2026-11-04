@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Models;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,11 +56,7 @@ namespace QuickPlayCSharp.UI
             {
                 var result = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                    var data = BuildStatisticsData();
-                    stopwatch.Stop();
-                    WriteStatisticsDebug($"統計背景計算完成：遊戲筆數={_allRoms.Count:N0}，統計項目={data.Statistics.Count:N0}，平台圖檔項目={data.PlatformImageStatistics.Count:N0}，耗時={stopwatch.ElapsedMilliseconds:N0} ms");
-                    return data;
+                    return BuildStatisticsData();
                 });
 
                 StatisticsDataGrid.ItemsSource = result.Statistics;
@@ -93,21 +89,6 @@ namespace QuickPlayCSharp.UI
 
         private List<PlatformImageStatistic> _platformImageStatistics = new();
         private Dictionary<GameRom, HashSet<string>> _applicableImageTypes = new();
-
-        private static void WriteStatisticsDebug(string message)
-        {
-            try
-            {
-                string directory = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "GamePowerCenter");
-                System.IO.Directory.CreateDirectory(directory);
-                string path = System.IO.Path.Combine(directory, "GpcStatisticsDebug.log");
-                System.IO.File.AppendAllText(path,
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
-            }
-            catch { }
-        }
 
         private sealed class StatisticsBuildResult
         {

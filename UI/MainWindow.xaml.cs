@@ -1975,7 +1975,6 @@ namespace QuickPlayCSharp.UI
             GameRom? rom = GetEditingGameRomForComboV23(comboBox);
             string? value = item.Tag?.ToString();
             string[] validValues = { "Default", "PhysicalWithManual", "PhysicalNoManual", "DigitalWithManual", "DigitalNoManual" };
-            GpcDebug.WriteComboTrace($"[Media][MouseDown] game={rom?.RomName ?? "<null>"}; item={item.Content}; tag={value ?? "<null>"}; owner={comboBox.GetHashCode()}; popup={comboBox.IsDropDownOpen}");
             if (rom == null || value == null || !validValues.Contains(value, StringComparer.Ordinal)) return;
 
             int index = comboBox.Items.IndexOf(item);
@@ -1992,7 +1991,6 @@ namespace QuickPlayCSharp.UI
                 comboBox.IsDropDownOpen = false;
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
                 RomDataGrid.CommitEdit(DataGridEditingUnit.Row, true);
-                GpcDebug.WriteComboTrace($"[Media][MouseCommit] game={rom.RomName}; value={rom.GameMediaType}; selected={comboBox.SelectedValue}; dirty={_dirtyRomObjects.Contains(rom)}");
             }), DispatcherPriority.Input);
         }
 
@@ -9081,7 +9079,6 @@ namespace QuickPlayCSharp.UI
                             enterCombo.GetBindingExpression(ComboBox.SelectedItemProperty)?.UpdateSource();
                         }
 
-                        GpcDebug.WriteComboTrace($"[DataGrid][ComboEnterCommit] column={enterHeader}; game={enterRom.RomName}; media={enterRom.GameMediaType}; emulator={enterRom.Emulator?.EmulatorName}; selected={enterCombo.SelectedItem}");
                         e.Handled = true;
                         enterCombo.IsDropDownOpen = false;
                         RomDataGrid.CommitEdit(DataGridEditingUnit.Cell, true);
@@ -9090,14 +9087,6 @@ namespace QuickPlayCSharp.UI
                         return;
                     }
                 }
-            }
-
-            if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
-            {
-                var traceCell = FindVisualParent<DataGridCell>(e.OriginalSource as DependencyObject);
-                string traceHeader = traceCell?.Column?.Header?.ToString() ?? RomDataGrid.CurrentCell.Column?.Header?.ToString() ?? "?";
-                if (traceHeader is "類型" or "語言" or "執行模擬器" or "遊戲媒體種類")
-                    GpcDebug.WriteComboTrace($"[DataGrid][PreviewKey] column={traceHeader}; key={e.Key}; handled={e.Handled}; source={e.OriginalSource?.GetType().Name}; editing={traceCell?.IsEditing}; currentCell={RomDataGrid.CurrentCell.Column?.Header}; game={(RomDataGrid.CurrentCell.Item as GameRom)?.RomName}");
             }
 
             // ComboBox 展開時，鍵盤焦點會移到獨立 Popup 的 ComboBoxItem。
@@ -9155,8 +9144,6 @@ namespace QuickPlayCSharp.UI
                                 activeCombo.GetBindingExpression(ComboBox.SelectedItemProperty)?.UpdateSource();
                             }
 
-                            GpcDebug.WriteComboTrace(
-                                $"[DataGrid][ComboArrowHandled] column={activeHeader}; key={e.Key}; game={activeRom.RomName}; oldIndex={oldIndex}; newIndex={newIndex}; selected={activeCombo.SelectedItem}; media={activeRom.GameMediaType}; emulator={activeRom.Emulator?.EmulatorName}; handledBefore={e.Handled}");
                             e.Handled = true;
                             return;
                         }
@@ -12760,7 +12747,6 @@ namespace QuickPlayCSharp.UI
                 return;
 
             GameRom? rom = GetEditingGameRomForComboV23(comboBox);
-            GpcDebug.WriteComboTrace($"[Media][Loaded] combo={comboBox.GetHashCode()}; dataContext={comboBox.DataContext?.GetType().Name}; game={rom?.RomName ?? "<null>"}; platform={rom?.Platform ?? "<null>"}; items={comboBox.Items.Count}; selectedIndex={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; selectedItem={comboBox.SelectedItem}; currentCell={RomDataGrid.CurrentCell.Column?.Header}/{(RomDataGrid.CurrentCell.Item as GameRom)?.RomName}");
             if (rom == null)
                 return;
 
@@ -12791,7 +12777,6 @@ namespace QuickPlayCSharp.UI
             if (sender is not ComboBox comboBox)
                 return;
 
-            GpcDebug.WriteComboTrace($"[Media][PreviewKeyDown] key={e.Key}; handled={e.Handled}; dropDown={comboBox.IsDropDownOpen}; selectedIndex={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; items={comboBox.Items.Count}; focus={comboBox.IsKeyboardFocusWithin}; game={GetEditingGameRomForComboV23(comboBox)?.RomName ?? "<null>"}");
             if (!comboBox.IsDropDownOpen || e.Key is not (Key.Up or Key.Down))
                 return;
 
@@ -12804,23 +12789,19 @@ namespace QuickPlayCSharp.UI
                 : Math.Max(0, index < 0 ? 0 : index - 1);
 
             comboBox.SelectedIndex = index;
-            GpcDebug.WriteComboTrace($"[Media][KeySelect] key={e.Key}; index={index}; item={comboBox.SelectedItem}; handledBefore={e.Handled}");
             comboBox.Dispatcher.BeginInvoke(new Action(() =>
             {
                 GameRom? rom = GetEditingGameRomForComboV23(comboBox);
                 string? value = (comboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
                 if (rom == null || value == null)
                 {
-                    GpcDebug.WriteComboTrace($"[Media][KeyWriteBackSkipped] romNull={rom == null}; value={value ?? "<null>"}");
                     return;
                 }
                 rom.GameMediaType = IsMameOrSoftlistRom(rom) ? "Default" : value;
                 comboBox.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateSource();
-                GpcDebug.WriteComboTrace($"[Media][KeyWriteBack] game={rom.RomName}; value={value}; actual={rom.GameMediaType}; selectedValue={comboBox.SelectedValue}");
             }), DispatcherPriority.DataBind);
 
             e.Handled = true;
-            GpcDebug.WriteComboTrace($"[Media][KeyHandled] handled={e.Handled}; index={comboBox.SelectedIndex}");
         }
 
         // 媒體種類變更必須進入 SQLite Delta 追蹤。
@@ -12859,7 +12840,6 @@ namespace QuickPlayCSharp.UI
                 return;
 
             GameRom? rom = GetEditingGameRomForComboV23(comboBox);
-            GpcDebug.WriteComboTrace($"[Media][SelectionChanged] game={rom?.RomName ?? "<null>"}; added={string.Join(",", e.AddedItems.Cast<object>().Select(x => x?.ToString()))}; index={comboBox.SelectedIndex}; selectedValue={comboBox.SelectedValue}; selectedItem={comboBox.SelectedItem}; actual={rom?.GameMediaType ?? "<null>"}");
             if (rom == null)
                 return;
 
@@ -12904,7 +12884,6 @@ namespace QuickPlayCSharp.UI
 
             if ((e.Column.Header?.ToString() is "遊戲媒體種類" or "執行模擬器") &&
                 e.EditingElement is ComboBox traceCombo && e.Row.Item is GameRom traceRom)
-                GpcDebug.WriteComboTrace($"[DataGrid][CellEditEnding] column={e.Column.Header}; game={traceRom.RomName}; media={traceRom.GameMediaType}; emulator={traceRom.Emulator?.EmulatorName}; index={traceCombo.SelectedIndex}; selectedValue={traceCombo.SelectedValue}; item={traceCombo.SelectedItem}; dropDown={traceCombo.IsDropDownOpen}; cancel={e.Cancel}");
 
             // 遊戲媒體種類使用 DataGridTemplateColumn 的 ComboBox 編輯。
             // 在 CellEditEnding 再明確將選取的 Tag 寫回 GameRom，避免 WPF
@@ -28349,9 +28328,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         comboBox.PreviewKeyDown -= ComboBox_ManualSearch_PreviewKeyDown;
                         comboBox.PreviewKeyDown += ComboBox_ManualSearch_PreviewKeyDown;
-                        comboBox.SelectionChanged -= EmulatorComboBox_SelectionChanged_Debug;
-                        comboBox.SelectionChanged += EmulatorComboBox_SelectionChanged_Debug;
-                        GpcDebug.WriteComboTrace($"[Emulator][EditingElement] game={currentRom.RomName}; combo={comboBox.GetHashCode()}; items={comboBox.Items.Count}; selectedIndex={comboBox.SelectedIndex}; selected={comboBox.SelectedItem}; dropDown={comboBox.IsDropDownOpen}; focus={comboBox.IsKeyboardFocusWithin}");
 
                         // ⭐ V25：執行模擬器也是 DataGridComboBoxColumn，
                         //    與「類型／語言」一樣，Popup 的 MouseDown 可能被上層攔截。
@@ -28432,19 +28408,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private void EmulatorComboBox_SelectionChanged_Debug(object sender, SelectionChangedEventArgs e)
-        {
-            if (sender is not ComboBox comboBox)
-                return;
-            GameRom? rom = GetEditingGameRomForComboV23(comboBox);
-            GpcDebug.WriteComboTrace($"[Emulator][SelectionChanged] game={rom?.RomName ?? "<null>"}; added={string.Join(",", e.AddedItems.Cast<object>().Select(x => x?.ToString()))}; index={comboBox.SelectedIndex}; item={comboBox.SelectedItem}; actual={rom?.Emulator?.EmulatorName ?? "<null>"}; dropDown={comboBox.IsDropDownOpen}");
-        }
-
         private void ComboBox_ManualSearch_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (sender is ComboBox traceCombo &&
                 (GetComboHeaderV20(traceCombo) is "類型" or "語言" or "執行模擬器" or "遊戲媒體種類"))
-                GpcDebug.WriteComboTrace($"[Combo][ManualSearchKey] column={GetComboHeaderV20(traceCombo)}; key={e.Key}; handled={e.Handled}; dropDown={traceCombo.IsDropDownOpen}; index={traceCombo.SelectedIndex}; selectedValue={traceCombo.SelectedValue}; selectedItem={traceCombo.SelectedItem}; items={traceCombo.Items.Count}; focus={traceCombo.IsKeyboardFocusWithin}; source={e.OriginalSource?.GetType().Name}");
             if (sender is System.Windows.Controls.ComboBox comboBox && comboBox.IsDropDownOpen)
             {
                 if (e.Key == System.Windows.Input.Key.Enter ||
@@ -49956,38 +49923,12 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 一般效能診斷仍維持關閉；本次 ComboBox 診斷獨立寫入檔案。
     public static readonly bool Enabled = false;
-    private static readonly object ComboTraceLock = new();
-    private static readonly string ComboTracePath = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "GamePowerCenter", "GpcComboDebug.log");
 
     public static void WriteLine(string? message)
     {
         if (Enabled)
             Debug.WriteLine(message);
-    }
-
-    public static void WriteComboTrace(string? message)
-    {
-        if (string.IsNullOrWhiteSpace(message)) return;
-        try
-        {
-            lock (ComboTraceLock)
-            {
-                string? directory = System.IO.Path.GetDirectoryName(ComboTracePath);
-                if (!string.IsNullOrWhiteSpace(directory))
-                    System.IO.Directory.CreateDirectory(directory);
-                System.IO.File.AppendAllText(ComboTracePath,
-                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}",
-                    System.Text.Encoding.UTF8);
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[GpcComboDebug] Log write failed: {ex.Message}; {message}");
-        }
     }
 }
 
