@@ -11569,6 +11569,47 @@ namespace QuickPlayCSharp.UI
                         string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
                     _allScannedRoms.AddRange(scannedPlatformRoms);
 
+                    // 一般平台只掃描本次新加入的遊戲媒體狀態；既有遊戲保留原狀，
+                    // 避免每次 ROM Scan 都重新檢查整個平台的資料夾／ZIP。
+                    // MAME 與 Softlist 已在各自配對流程中對本次完整掃描結果執行媒體掃描，
+                    // 因此這裡刻意排除，避免重複掃描。
+                    if (!isArcade && !isSoftlistDevice)
+                    {
+                        List<GameRom> newlyScannedRoms = scannedPlatformRoms
+                            .Where(r => r != null &&
+                                !string.IsNullOrWhiteSpace(r.RomPath) &&
+                                !existingPlatformPaths.Contains(r.RomPath))
+                            .Distinct()
+                            .ToList();
+
+                        if (newlyScannedRoms.Count > 0)
+                        {
+                            await _imageScanGate.WaitAsync();
+                            try
+                            {
+                                TxtStatus.Text =
+                                    $"🔍 正在檢查本次新增 {newlyScannedRoms.Count} 款遊戲的圖檔與說明書狀態...";
+
+                                int changedCount = await ScanImageExistenceForRomsAsync(newlyScannedRoms);
+                                GpcDebug.WriteLine(
+                                    $"[GeneralRomScanMediaSync] Platform={currentPlatform}; " +
+                                    $"NewRomCount={newlyScannedRoms.Count}; ChangedRomCount={changedCount}; " +
+                                    "Scope=NewGamesOnly");
+                            }
+                            catch (Exception mediaScanEx)
+                            {
+                                GpcDebug.WriteLine(
+                                    $"[GeneralRomScanMediaSync][Exception] Platform={currentPlatform}; {mediaScanEx}");
+                                TxtStatus.Text =
+                                    $"⚠️ ROM 掃描完成，但新增遊戲的圖檔／說明書狀態同步失敗：{mediaScanEx.Message}";
+                            }
+                            finally
+                            {
+                                _imageScanGate.Release();
+                            }
+                        }
+                    }
+
                     // 群組整理會更新 GameRom 屬性，因此仍在 UI 執行緒執行，避免跨執行緒通知 WPF 綁定。
                     // 先整理群組與排序鍵，再將純資料索引建立及清單排序移至背景，降低大量 ROM 時的 UI 阻塞。
                     SanitizeAndFixGroups();
@@ -30260,6 +30301,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 var manualNamesByPlatform = new Dictionary<string, HashSet<string>>(
                     StringComparer.OrdinalIgnoreCase);
+                var manualPdfPathsByPlatform = new Dictionary<string, Dictionary<string, string>>(
+                    StringComparer.OrdinalIgnoreCase);
                 foreach (string platformName in romSnapshot
                     .Select(r => r.Platform ?? string.Empty)
                     .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -30267,6 +30310,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     long manualStartTicks = Stopwatch.GetTimestamp();
                     var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var pdfPathsByStem = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     string folder = LoadManualPdfPath(platformName);
                     if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
                     {
@@ -30276,7 +30320,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 folder, "*.pdf", SearchOption.TopDirectoryOnly))
                             {
                                 string stem = Path.GetFileNameWithoutExtension(pdfPath);
-                                if (!string.IsNullOrWhiteSpace(stem)) names.Add(stem);
+                                if (!string.IsNullOrWhiteSpace(stem))
+                                {
+                                    names.Add(stem);
+                                    pdfPathsByStem[stem] = pdfPath;
+                                }
                             }
                         }
                         catch (Exception ex)
@@ -30287,6 +30335,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     manualEnumerationMs += (long)((Stopwatch.GetTimestamp() - manualStartTicks) * 1000.0 / Stopwatch.Frequency);
                     manualPdfCount += names.Count;
                     manualNamesByPlatform[platformName] = names;
+                    manualPdfPathsByPlatform[platformName] = pdfPathsByStem;
                 }
 
                 foreach (GameRom rom in romSnapshot)
@@ -30320,10 +30369,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     long manualLookupStartTicks = Stopwatch.GetTimestamp();
                     string manualStem = GetManualPdfFileStemForRom(rom);
-                    values["Manual"] =
+                    bool manualFound =
                         !string.IsNullOrWhiteSpace(manualStem) &&
                         manualNamesByPlatform.TryGetValue(platformName, out HashSet<string>? manualNames) &&
                         manualNames.Contains(manualStem);
+                    values["Manual"] = manualFound;
+
+                    // PDF 存在但尚未有同名預覽圖時，於掃描流程中補生成第一頁 PNG。
+                    // Ensure 方法會保留既有 PNG/JPG 等圖片，不覆蓋使用者自行準備的預覽圖。
+                    if (manualFound &&
+                        manualPdfPathsByPlatform.TryGetValue(platformName, out Dictionary<string, string>? pdfPathsByStem) &&
+                        pdfPathsByStem.TryGetValue(manualStem, out string? matchedPdfPath))
+                    {
+                        EnsureManualPreviewImageForPdf(matchedPdfPath);
+                    }
+
                     manualLookupMs += Stopwatch.GetTimestamp() - manualLookupStartTicks;
 
                     results[rom] = values;
@@ -30580,6 +30640,51 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 stopwatch.Stop();
+                _imageScanGate.Release();
+            }
+        }
+
+        private async Task ScanImageExistenceForPlatformAfterSettingsSaveAsync(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName) ||
+                _allScannedRoms == null || _allScannedRoms.Count == 0)
+            {
+                return;
+            }
+
+            await _imageScanGate.WaitAsync();
+            try
+            {
+                List<GameRom> scope = GetImageScanScopeForPlatform(platformName);
+                if (scope.Count == 0)
+                    return;
+
+                var before = scope.Where(r => r != null).Distinct().ToDictionary(
+                    r => r,
+                    r => new Dictionary<string, bool>(
+                        r.ImageExists ?? new Dictionary<string, bool>(),
+                        StringComparer.OrdinalIgnoreCase));
+
+                int changedCount = await ScanImageExistenceForRomsAsync(scope);
+                bool saved = await PersistChangedImageScanResultsAsync(
+                    before, "ImageSettingsSaved:" + platformName);
+
+                GpcDebug.WriteLine(
+                    $"[ImageSettingsSavedScan] Platform={platformName}; RomCount={scope.Count}; " +
+                    $"ChangedRomCount={changedCount}; Persisted={saved}");
+
+                if (!saved)
+                {
+                    TxtStatus.Text = $"⚠️【{platformName}】媒體狀態已更新，但 SQLite 寫入失敗。";
+                }
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[ImageSettingsSavedScan][Exception] Platform={platformName}; {ex}");
+                TxtStatus.Text = $"⚠️【{platformName}】媒體資料同步失敗：{ex.Message}";
+            }
+            finally
+            {
                 _imageScanGate.Release();
             }
         }
@@ -31143,7 +31248,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private void BtnImageSettings_Click(object sender, RoutedEventArgs e)
+        private async void BtnImageSettings_Click(object sender, RoutedEventArgs e)
         {
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
@@ -31179,7 +31284,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     var imageSettingsWin = new ImageSettingsWindow(
                         safePlatforms,
                         currentPlatform,
-                        ResetPlatformGameMediaTypesToDefault);
+                        ResetPlatformGameMediaTypesToDefault,
+                        ScanImageExistenceForPlatformAfterSettingsSaveAsync);
                     imageSettingsWin.Owner = this;
 
                     // 設定視窗只有在儲存成功時才回傳 true。
@@ -31187,6 +31293,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 不必切換平台觸發下一次刷新。
                     if (imageSettingsWin.ShowDialog() == true)
                     {
+                        // 設定視窗已在關閉前完成媒體掃描與說明書預覽圖生成。
                         UpdateRightPanelPreview();
                     }
                 }

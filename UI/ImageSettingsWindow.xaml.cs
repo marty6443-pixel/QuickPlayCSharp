@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using static QuickPlayCSharp.UI.MainWindow;
@@ -22,6 +23,7 @@ namespace QuickPlayCSharp
         private string? _currentSelectedType = null;
         private bool _isInitializing = true;
         private readonly Action<string>? _resetPlatformGamesToDefault;
+        private readonly Func<string, Task>? _scanMediaAfterSaveAsync;
         private readonly Dictionary<string, bool> _originalStandardTypesComplete = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         private static readonly string[] StandardImageTypes =
@@ -36,11 +38,12 @@ namespace QuickPlayCSharp
             ("DigitalNoManual", "網路下載版，無說明書")
         };
 
-        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null)
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null)
         {
             InitializeComponent();
             _platforms = platforms ?? new List<CustomPlatformConfig>();
             _resetPlatformGamesToDefault = resetPlatformGamesToDefault;
+            _scanMediaAfterSaveAsync = scanMediaAfterSaveAsync;
 
             foreach (var option in GameMediaTypeOptions)
                 CmbDefaultGameMediaType.Items.Add(new ComboBoxItem { Content = option.Display, Tag = option.Value });
@@ -616,7 +619,7 @@ namespace QuickPlayCSharp
                 TxtManualPdfPath.Text = selectedPath;
         }
 
-        private void BtnSave_Click(object sender, RoutedEventArgs e)
+        private async void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             SaveCurrentTypeValues(); // 儲存當前正停留在的型態數值
 
@@ -677,7 +680,75 @@ namespace QuickPlayCSharp
                     _resetPlatformGamesToDefault?.Invoke(_currentConfig.PlatformName);
                 }
 
-                TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                // 設定檔先完成寫入，再同步目前平台的既有媒體狀態。
+                // 掃描核心本身使用 Task.Run，這裡以 await 等待，不阻塞 UI 訊息迴圈。
+                if (_scanMediaAfterSaveAsync != null)
+                {
+                    string platformToScan = _currentConfig?.PlatformName ?? string.Empty;
+                    Window? progressWindow = null;
+                    bool originalEnabled = IsEnabled;
+                    IsEnabled = false;
+                    try
+                    {
+                        var progressPanel = new StackPanel
+                        {
+                            Margin = new Thickness(22),
+                            MinWidth = 390
+                        };
+                        progressPanel.Children.Add(new TextBlock
+                        {
+                            Text = "正在掃描既有圖檔與說明書，並產生說明書預覽圖...",
+                            TextWrapping = TextWrapping.Wrap,
+                            Margin = new Thickness(0, 0, 0, 16),
+                            FontSize = 14
+                        });
+                        progressPanel.Children.Add(new ProgressBar
+                        {
+                            IsIndeterminate = true,
+                            Height = 18,
+                            MinWidth = 350
+                        });
+
+                        progressWindow = new Window
+                        {
+                            Title = "媒體資料同步中",
+                            Content = progressPanel,
+                            Owner = this,
+                            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                            ResizeMode = ResizeMode.NoResize,
+                            SizeToContent = SizeToContent.WidthAndHeight,
+                            ShowInTaskbar = false
+                        };
+                        progressWindow.Show();
+
+                        await _scanMediaAfterSaveAsync(platformToScan);
+
+                        progressWindow.Close();
+                        progressWindow = null;
+
+                        // 成功訊息顯示期間仍停用設定視窗；使用者按下確定後才重新啟用。
+                        TopmostMessageBox.Show(
+                            "平台圖檔位置及說明設定已成功儲存，媒體掃描與說明書預覽圖生成作業已完成！",
+                            "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                        IsEnabled = originalEnabled;
+                        this.DialogResult = true;
+                        this.Close();
+                        return;
+                    }
+                    catch (Exception scanEx)
+                    {
+                        if (progressWindow != null)
+                            progressWindow.Close();
+                        IsEnabled = originalEnabled;
+                        TopmostMessageBox.Show(
+                            $"設定檔已儲存，但媒體掃描或說明書預覽圖生成發生錯誤：{scanEx.Message}",
+                            "媒體同步警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                }
+
+                TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存，媒體掃描與說明書預覽圖生成作業已完成！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;
                 this.Close();
             }

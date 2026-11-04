@@ -83,8 +83,14 @@
                     <DataGridTextColumn Header="數量"
                                         Binding="{Binding Count}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
-                                        Width="160"
+                                        Width="150"
                                         MinWidth="120"/>
+
+                    <DataGridTextColumn Header="基準遊戲數"
+                                        Binding="{Binding Denominator}"
+                                        ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
+                                        Width="190"
+                                        MinWidth="160"/>
 
                     <DataGridTextColumn Header="百分比"
                                         Binding="{Binding Percentage}"
@@ -219,7 +225,7 @@
                                         Width="130"
                                         MinWidth="110"/>
 
-                    <DataGridTextColumn Header="已掃描遊戲數"
+                    <DataGridTextColumn Header="基準遊戲數"
                                         Binding="{Binding ScannedCount}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="140"
