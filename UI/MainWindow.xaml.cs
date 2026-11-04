@@ -26273,53 +26273,80 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             string currentTag = "ALL_GAMES";
             string platformDisplayName = "【全部遊戲】";
+            string seriesName = string.Empty;
 
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
                 currentTag = selectedNode.Tag.ToString()!;
-                string headerStr = selectedNode.Header?.ToString() ?? "";
-                if (headerStr.Contains(" ("))
+
+                if (currentTag == "FAVORITE_GAMES")
                 {
-                    platformDisplayName = "【" + headerStr.Substring(0, headerStr.LastIndexOf(" (")) + "】";
+                    platformDisplayName = "【我的最愛】";
+                }
+                else if (currentTag.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase))
+                {
+                    seriesName = currentTag.Substring("SERIES_".Length);
+                    platformDisplayName = $"【經典系列：{seriesName}】";
+                }
+                else if (currentTag == "ALL_GAMES")
+                {
+                    platformDisplayName = "【全部遊戲】";
                 }
                 else
                 {
-                    platformDisplayName = $"【{headerStr}】";
+                    string headerStr = selectedNode.Header?.ToString() ?? string.Empty;
+                    if (headerStr.Contains(" ("))
+                        platformDisplayName = "【" + headerStr.Substring(0, headerStr.LastIndexOf(" (")) + "】";
+                    else
+                        platformDisplayName = $"【{headerStr}】";
                 }
             }
 
+            bool isFavoriteClear = currentTag == "FAVORITE_GAMES";
+            bool isSeriesClear = currentTag.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase);
+            bool isMembershipClear = isFavoriteClear || isSeriesClear;
+
+            string confirmMessage;
+            string confirmTitle;
+            if (isFavoriteClear)
+            {
+                confirmMessage =
+                    "確定要將「我的最愛」中的所有遊戲全部移出我的最愛嗎？\n\n" +
+                    "這只會取消遊戲的我的最愛標記，不會刪除遊戲資料、ROM 檔案或其他設定。";
+                confirmTitle = "清空我的最愛確認";
+            }
+            else if (isSeriesClear)
+            {
+                confirmMessage =
+                    $"確定要將經典系列「{seriesName}」中的所有遊戲全部移出此系列嗎？\n\n" +
+                    "這只會清除遊戲的系列歸屬，不會刪除遊戲資料、ROM 檔案或其他設定。";
+                confirmTitle = "清空經典系列確認";
+            }
+            else
+            {
+                confirmMessage =
+                    $"⚠️【嚴重警告】確定要清空目前在 {platformDisplayName} 分類下的所有遊戲快取嗎？\n\n" +
+                    "這會直接將變動寫入硬碟，該分類的遊戲快取將會歸零！\n" +
+                    "(注意：此動作不會刪除您硬碟裡的實體遊戲 ROM 檔案。)";
+                confirmTitle = "分流清除列表確認";
+            }
+
             MessageBoxResult result = TopmostMessageBox.Show(
-                $"⚠️【嚴重警告】確定要清空目前在 {platformDisplayName} 分類下的所有遊戲快取嗎？\n\n這會直接將變動寫入硬碟，該分類的遊戲將會歸零！\n(注意：此動作不會刪除您硬碟裡的實體遊戲 ROM 檔案。)",
-                "分流清除列表確認",
+                confirmMessage,
+                confirmTitle,
                 MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
+                isMembershipClear ? MessageBoxImage.Question : MessageBoxImage.Warning);
 
             if (result != MessageBoxResult.Yes)
                 return;
 
             using var writeUiLock = LockMainWindowForWrite();
 
-            // ================================================================
-            // 🚀【清空優化】：先處理 RAM / UI，再完整同步 SQLite
-            //
-            // 清空本身只是從 _allScannedRoms 移除資料，這個動作非常快。
-            // 舊版在這裡先取得 _writeLock，再 Serialize 整個大庫並
-            // 寫入整個 ROM 快取，導致畫面必須等待資料庫提交才清空。
-            //
-            // 現在改成：
-            //   1. 先從記憶體移除指定範圍。
-            //   2. 立即更新 DataGrid / TreeView / 卡片畫面。
-            //   3. 再呼叫既有 SaveRomCacheToDiskAsync(fullSave:true)。
-            //      SQLite 完整同步在背景 Task 執行，UI 不被卡住。
-            //   4. SaveRomCacheToDiskAsync 仍使用 _writeLock，並且
-            //      _isSavingToDisk 會阻止下一個寫入 / 掃描 / 平台切換撞車。
-            //
-            // 因為完整 Save 成功後本身就會處理這兩件事。
-            // ================================================================
+            // 清空前先確認沒有其他磁碟寫入正在進行，避免與掃描或其他儲存工作互相衝突。
             if (_isSavingToDisk)
             {
                 TopmostMessageBox.Show(
-                    "系統正在安全寫入大庫快取中，請稍候再進行清空！",
+                    "系統正在安全寫入遊戲資料，請稍候再進行清空！",
                     "防撞鎖定",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -26331,106 +26358,120 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Cell);
                 RomDataGrid.CancelEdit(DataGridEditingUnit.Row);
 
-                // ============================================================
-                // 1. 先快速從記憶體移除指定範圍
-                // ============================================================
-                if (currentTag == "FAVORITE_GAMES")
-                    _allScannedRoms.RemoveAll(r => r.IsFavorite);
-                else if (currentTag == "ALL_GAMES")
-                    _allScannedRoms.Clear();
-                else if (currentTag.StartsWith("CAT_"))
+                int changedCount = 0;
+
+                if (isFavoriteClear)
                 {
-                    string currentCategory = currentTag.Replace("CAT_", "");
-                    var platsInCat = _customPlatforms
-                        .FindAll(p => p.Category == currentCategory)
-                        .Select(p => p.PlatformName)
+                    // 「我的最愛」清空只取消標記，不刪除遊戲本身。
+                    var targetRoms = _allScannedRoms.Where(r => r.IsFavorite).ToList();
+                    foreach (var rom in targetRoms)
+                        rom.IsFavorite = false;
+                    changedCount = targetRoms.Count(r => !r.IsGroupParent);
+                }
+                else if (isSeriesClear)
+                {
+                    // 系列清空只移除系列歸屬；Parent 與 Child 都納入，確保群組系列狀態一致。
+                    var targetRoms = _allScannedRoms
+                        .Where(r => string.Equals(r.Series ?? string.Empty, seriesName, StringComparison.OrdinalIgnoreCase))
                         .ToList();
-                    _allScannedRoms.RemoveAll(
-                        rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
+
+                    foreach (var rom in targetRoms)
+                        rom.Series = string.Empty;
+
+                    changedCount = targetRoms.Count(r => !r.IsGroupParent);
                 }
-                else if (currentTag.StartsWith("PLAT_"))
+                else
                 {
-                    string purePlatName = currentTag.Replace("PLAT_", "");
-                    _allScannedRoms.RemoveAll(
-                        rom => rom.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
+                    // 一般平台 / 分類 / 全部遊戲的清空，才是真正從快取清除遊戲資料。
+                    if (currentTag == "ALL_GAMES")
+                    {
+                        changedCount = _allScannedRoms.Count;
+                        _allScannedRoms.Clear();
+                    }
+                    else if (currentTag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string currentCategory = currentTag.Substring("CAT_".Length);
+                        var platsInCat = _customPlatforms
+                            .Where(p => string.Equals(p.Category, currentCategory, StringComparison.OrdinalIgnoreCase))
+                            .Select(p => p.PlatformName)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        changedCount = _allScannedRoms.RemoveAll(rom => platsInCat.Contains(rom.Platform));
+                    }
+                    else if (currentTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string purePlatName = currentTag.Substring("PLAT_".Length);
+                        changedCount = _allScannedRoms.RemoveAll(
+                            rom => string.Equals(rom.Platform, purePlatName, StringComparison.OrdinalIgnoreCase));
+                    }
                 }
 
-                // DEBUG MARKED: GpcDebug.WriteLine(
-                    // DEBUG MARKED: $"[ClearList] RAM clear complete. Tag={currentTag}, RemainingRoms={_allScannedRoms.Count}");
-
-                // ============================================================
-                // 2. 立即更新畫面，不等待資料庫同步
-                // ============================================================
-                if (currentTag == "FAVORITE_GAMES")
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent);
-                else if (currentTag == "ALL_GAMES")
-                    RomDataGrid.ItemsSource = null;
-                else if (currentTag.StartsWith("CAT_"))
-                {
-                    string currentCategory = currentTag.Replace("CAT_", "");
-                    var platsInCat = _customPlatforms
-                        .FindAll(p => p.Category == currentCategory)
-                        .Select(p => p.PlatformName)
-                        .ToList();
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(
-                        rom => platsInCat.Contains(rom.Platform, StringComparer.OrdinalIgnoreCase));
-                }
-                else if (currentTag.StartsWith("PLAT_"))
-                {
-                    string purePlatName = currentTag.Replace("PLAT_", "");
-                    RomDataGrid.ItemsSource = _allScannedRoms.FindAll(
-                        r => r.Platform.Equals(purePlatName, StringComparison.OrdinalIgnoreCase));
-                }
-
+                // 立即刷新目前檢視及左側樹狀圖；不等待 SQLite 寫入完成。
                 RomDataGrid.SelectedItem = null;
+                RomDataGrid.SelectedIndex = -1;
                 RomDataGrid.Items.Refresh();
 
-                // =========================================================
-                // ⭐ 卡片模式同步刷新
-                // =========================================================
                 if (_isModernCardView)
                 {
                     RomCardListBox.ItemsSource = null;
                     RomCardListBox.Items.Refresh();
-                    RefreshCurrentList();
                 }
 
                 UpdatePlatformTreeView();
+                if (isSeriesClear)
+                {
+                    // 系列清空後，該系列節點會從 TreeView 消失；避免 DataGrid 留著舊系列的畫面資料。
+                    RomDataGrid.ItemsSource = new List<GameRom>();
+                    if (_isModernCardView)
+                    {
+                        RomCardListBox.ItemsSource = new List<GameRom>();
+                        RomCardListBox.Items.Refresh();
+                    }
+                }
+                else
+                {
+                    RefreshCurrentList();
+                }
                 ApplyDefaultSort();
 
+                string operationDescription = isFavoriteClear
+                    ? $"已將 {changedCount} 款遊戲移出我的最愛"
+                    : isSeriesClear
+                        ? $"已將 {changedCount} 款遊戲移出經典系列「{seriesName}」"
+                        : $"已從 {platformDisplayName} 清除 {changedCount} 筆遊戲快取";
 
-                TxtStatus.Text =
-                    $"🗑️ {platformDisplayName} 已從記憶體清空，正在背景同步至 SQLite…";
+                TxtStatus.Text = $"{operationDescription}，正在背景同步至 SQLite…";
 
-                // DEBUG MARKED: GpcDebug.WriteLine(
-                    // DEBUG MARKED: $"[ClearList] UI clear complete. Start full cache save. Tag={currentTag}");
-
-                // ============================================================
-                // 3. UI 已先完成，再完整同步至 SQLite
-                //
-                // await 不會阻塞 WPF UI；SaveRomCacheToDiskAsync 內部會把
-                // 大型 Serialize 放到 Task.Run，並透過 _writeLock 防止
-                // 同時間發生第二個硬碟寫入。
-                // ============================================================
-                bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
+                // 一般 Save 會優先走 SQLite 增量寫入：
+                // - 我的最愛 / 系列：只更新被修改遊戲的資料列。
+                // - 平台 / 分類 / 全部遊戲：只刪除被移除遊戲對應的資料列。
+                // 若 RowId 追蹤不完整，既有儲存流程會安全回退 Full Sync。
+                bool saved = await SaveRomCacheToDiskAsync();
 
                 if (!saved)
                 {
-                    TxtStatus.Text =
-                        $"⚠️ {platformDisplayName} 已從畫面清空，但 SQLite 同步失敗，請稍後重試。";
+                    TxtStatus.Text = $"⚠️ {operationDescription}，但 SQLite 同步失敗，請稍後重試。";
                     TopmostMessageBox.Show(
-                        $"{platformDisplayName} 已先從畫面清空，但同步至 SQLite 時發生錯誤。\n\n實體遊戲檔案不受影響。",
+                        $"{operationDescription}，但同步至 SQLite 時發生錯誤。\n\n" +
+                        (isMembershipClear
+                            ? "遊戲資料仍保留在目前記憶體中，請先不要關閉程式。"
+                            : "實體遊戲檔案不受影響。"),
                         "快取寫入失敗",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                     return;
                 }
 
-                TxtStatus.Text =
-                    $"🗑️ 已成功清空 {platformDisplayName}，並完成 SQLite 同步！";
+                TxtStatus.Text = $"✅ {operationDescription}，並完成 SQLite 同步！";
+
+                string successMessage = isFavoriteClear
+                    ? $"已成功將 {changedCount} 款遊戲移出我的最愛。\n\n遊戲資料及 ROM 檔案均已保留。"
+                    : isSeriesClear
+                        ? $"已成功將 {changedCount} 款遊戲移出經典系列「{seriesName}」。\n\n遊戲資料及 ROM 檔案均已保留。"
+                        : $"{platformDisplayName}列表快取已成功清除完畢！\n\n實體遊戲 ROM 檔案不受影響。";
+
                 TopmostMessageBox.Show(
-                    $"{platformDisplayName} 列表快取已成功清除完畢！",
-                    "分流清除成功",
+                    successMessage,
+                    isFavoriteClear ? "我的最愛清除成功" : isSeriesClear ? "經典系列清除成功" : "分流清除成功",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
@@ -26438,7 +26479,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 GpcDebug.WriteLine($"[ClearList] 清空列表失敗：{ex}");
                 TopmostMessageBox.Show(
-                    $"分流清除列表時發生錯誤：{ex.Message}",
+                    $"清空 {platformDisplayName} 時發生錯誤：{ex.Message}",
                     "錯誤",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
