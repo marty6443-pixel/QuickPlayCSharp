@@ -3878,7 +3878,7 @@ namespace QuickPlayCSharp.UI
                             ApplyPlatformBasicGameRecord(rom, basic);
                         else
                         {
-                            PlatformImageConfig? platformImageConfig = LoadSinglePlatformConfig(currentPlatform);
+                            PlatformImageConfig? platformImageConfig = LoadSinglePlatformConfig(currentPlatform ?? string.Empty);
                             rom.GameMediaType = string.IsNullOrWhiteSpace(platformImageConfig?.DefaultGameMediaType)
                                 ? "Default" : platformImageConfig!.DefaultGameMediaType;
                         }
@@ -9053,7 +9053,7 @@ namespace QuickPlayCSharp.UI
                     ComboBox? enterCombo = null;
                     try
                     {
-                        FrameworkElement? enterContent = RomDataGrid.CurrentCell.Column.GetCellContent(enterRow);
+                        FrameworkElement? enterContent = RomDataGrid.CurrentCell.Column?.GetCellContent(enterRow);
                         enterCombo = enterContent as ComboBox ??
                             (enterContent != null ? FindVisualChild<ComboBox>(enterContent) : null);
                     }
@@ -9114,7 +9114,7 @@ namespace QuickPlayCSharp.UI
                     ComboBox? activeCombo = null;
                     try
                     {
-                        FrameworkElement? cellContent = RomDataGrid.CurrentCell.Column.GetCellContent(activeRow);
+                        FrameworkElement? cellContent = RomDataGrid.CurrentCell.Column?.GetCellContent(activeRow);
                         activeCombo = cellContent as ComboBox ??
                             (cellContent != null ? FindVisualChild<ComboBox>(cellContent) : null);
                     }
@@ -15485,7 +15485,7 @@ namespace QuickPlayCSharp.UI
             var currentPositions = GetRealizedCardPositions();
             var selectedPosition = currentPositions.FirstOrDefault(
                 item => ReferenceEquals(item.Game, selectedGame));
-            if (selectedPosition.Game == null)
+            if (selectedPosition == null || selectedPosition.Game == null)
                 return false;
 
             const double rowTolerance = 8.0;
@@ -15588,7 +15588,7 @@ namespace QuickPlayCSharp.UI
             var positions = GetRealizedCardPositions();
             var selected = positions.FirstOrDefault(item =>
                 ReferenceEquals(item.Game, selectedGame));
-            if (selected.Game == null)
+            if (selected == null || selected.Game == null)
                 return false;
 
             const double rowTolerance = 8.0;
@@ -15620,7 +15620,7 @@ namespace QuickPlayCSharp.UI
                 .OrderBy(item => Math.Abs(item.X - selected.X))
                 .ThenBy(item => item.X)
                 .FirstOrDefault();
-            if (target.Game == null)
+            if (target == null || target.Game == null)
                 return true;
 
             RomCardListBox.SelectedItem = target.Game;
@@ -22297,31 +22297,33 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
                 return true;
 
-            // 舊版只檢查 5 x 5 共 25 個固定位置。
-            // 老遊戲的 Title 畫面常以黑色為背景，文字或 Logo 又可能很小，
-            // 固定位置容易全部落在黑色區域，因而把有效畫面誤判成全黑。
-            //
-            // 改用覆蓋整張畫面的均勻網格抽樣，並允許少量非黑色像素即可通過。
-            // 真正全黑畫面仍會被拒絕；極少數擷取雜訊也不會輕易讓黑屏通過。
-            const int sampleColumns = 96;
-            const int sampleRows = 72;
-            const double minimumNonBlackRatio = 0.0005; // 0.05%
+            // 不需要掃描全部像素；抽樣即可判斷 PrintWindow / GDI 擷取
+            // 是否只得到一張幾乎全黑的畫面。
+            int[] xs =
+            {
+                0,
+                bitmap.Width / 4,
+                bitmap.Width / 2,
+                Math.Max(0, bitmap.Width * 3 / 4),
+                Math.Max(0, bitmap.Width - 1)
+            };
+
+            int[] ys =
+            {
+                0,
+                bitmap.Height / 4,
+                bitmap.Height / 2,
+                Math.Max(0, bitmap.Height * 3 / 4),
+                Math.Max(0, bitmap.Height - 1)
+            };
 
             int nonBlackSamples = 0;
             int totalSamples = 0;
 
-            for (int row = 0; row < sampleRows; row++)
+            foreach (int y in ys)
             {
-                int y = sampleRows == 1
-                    ? 0
-                    : (int)Math.Round(row * (bitmap.Height - 1.0) / (sampleRows - 1));
-
-                for (int column = 0; column < sampleColumns; column++)
+                foreach (int x in xs)
                 {
-                    int x = sampleColumns == 1
-                        ? 0
-                        : (int)Math.Round(column * (bitmap.Width - 1.0) / (sampleColumns - 1));
-
                     System.Drawing.Color pixel = bitmap.GetPixel(x, y);
                     totalSamples++;
 
@@ -22330,11 +22332,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            int minimumNonBlackSamples =
-                Math.Max(3, (int)Math.Ceiling(totalSamples * minimumNonBlackRatio));
-
-            return totalSamples == 0 ||
-                   nonBlackSamples < minimumNonBlackSamples;
+            return totalSamples == 0 || nonBlackSamples == 0;
         }
 
         private static string SanitizeScreenshotFileName(string fileName)
