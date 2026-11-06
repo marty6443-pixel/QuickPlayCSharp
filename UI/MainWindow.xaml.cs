@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -46787,13 +46787,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // =========================================================
         private static readonly string[] DragDropLibraryImageExtensions =
         {
-            ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"
+            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"
         };
 
-        // 新匯入格式限制為目前程式圖片載入流程可直接顯示的格式。
+        // 拖曳匯入支援 JFIF / WebP；這兩種格式會在寫入圖庫前轉成 JPG。
         private static readonly string[] DragDropSupportedSourceExtensions =
         {
-            ".jpg", ".jpeg", ".png", ".gif", ".bmp"
+            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".webp"
         };
 
         private void GameImageDrop_PreviewDragOver(object sender, DragEventArgs e)
@@ -47011,7 +47011,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 Directory.CreateDirectory(manualFolder);
                 string sourceFullPath = Path.GetFullPath(sourceImage);
-                string extension = Path.GetExtension(sourceFullPath);
+                string extension = GetDroppedImageDestinationExtension(sourceFullPath);
                 string destinationPath = Path.Combine(manualFolder, gameStem + extension);
 
                 if (string.Equals(sourceFullPath, Path.GetFullPath(destinationPath),
@@ -47063,7 +47063,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     $".{gameStem}.manual_import_{Guid.NewGuid():N}.tmp");
                 try
                 {
-                    File.Copy(sourceFullPath, stagingPath, false);
+                    SaveDroppedImageForImport(sourceFullPath, stagingPath);
                     foreach (string existingPath in existingImages)
                         File.Delete(existingPath);
                     File.Move(stagingPath, destinationPath);
@@ -47544,6 +47544,81 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// JFIF 與 WebP 匯入後統一使用 JPG 副檔名；其他支援格式維持原格式。
+        /// </summary>
+        private static string GetDroppedImageDestinationExtension(string sourcePath)
+        {
+            string extension = Path.GetExtension(sourcePath);
+            return extension.Equals(".jfif", StringComparison.OrdinalIgnoreCase) ||
+                   extension.Equals(".webp", StringComparison.OrdinalIgnoreCase)
+                ? ".jpg"
+                : extension;
+        }
+
+        /// <summary>
+        /// 將拖曳圖片寫入暫存檔。JFIF / WebP 透過 Windows WIC 解碼後重新編碼為 JPEG；
+        /// 其他格式直接複製，避免改變 PNG / GIF 等原有格式與透明度。
+        /// </summary>
+        private static void SaveDroppedImageForImport(string sourcePath, string stagingPath)
+        {
+            string extension = Path.GetExtension(sourcePath);
+            bool convertToJpeg =
+                extension.Equals(".jfif", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".webp", StringComparison.OrdinalIgnoreCase);
+
+            if (!convertToJpeg)
+            {
+                File.Copy(sourcePath, stagingPath, false);
+                return;
+            }
+
+            using var sourceStream = new FileStream(
+                sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                sourceStream,
+                System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+
+            if (decoder.Frames.Count == 0)
+                throw new InvalidDataException("無法讀取圖片內容，請確認 JFIF / WebP 檔案是否完整。");
+
+            var frame = decoder.Frames[0];
+            if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0)
+                throw new InvalidDataException("圖片尺寸無效，無法轉換成 JPG。");
+
+            // JPG 不支援透明通道，先以白底合成，避免透明區域轉換後變成黑色。
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var drawing = visual.RenderOpen())
+            {
+                drawing.DrawRectangle(
+                    System.Windows.Media.Brushes.White,
+                    null,
+                    new System.Windows.Rect(0, 0, frame.PixelWidth, frame.PixelHeight));
+                drawing.DrawImage(
+                    frame,
+                    new System.Windows.Rect(0, 0, frame.PixelWidth, frame.PixelHeight));
+            }
+
+            var rendered = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                frame.PixelWidth,
+                frame.PixelHeight,
+                96,
+                96,
+                System.Windows.Media.PixelFormats.Pbgra32);
+            rendered.Render(visual);
+
+            var encoder = new System.Windows.Media.Imaging.JpegBitmapEncoder
+            {
+                QualityLevel = 95
+            };
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rendered));
+
+            using var destinationStream = new FileStream(
+                stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            encoder.Save(destinationStream);
+        }
+
         private static string GetLibraryImageGameFileName(GameRom game)
         {
             string platformName = game.Platform ?? string.Empty;
@@ -47660,7 +47735,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Directory.CreateDirectory(targetDirectory);
 
                 string sourceFullPath = Path.GetFullPath(sourcePath);
-                string extension = Path.GetExtension(sourceFullPath);
+                string extension = GetDroppedImageDestinationExtension(sourceFullPath);
                 string targetPath = Path.Combine(targetDirectory, gameFileName + extension);
                 string[] existingImages = DragDropLibraryImageExtensions
                     .Select(ext => Path.Combine(targetDirectory, gameFileName + ext))
@@ -47724,7 +47799,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         $".{gameFileName}.import_{Guid.NewGuid():N}.tmp");
                     try
                     {
-                        File.Copy(sourceFullPath, stagingPath, false);
+                        SaveDroppedImageForImport(sourceFullPath, stagingPath);
 
                         foreach (string existingPath in existingImages)
                             File.Delete(existingPath);
