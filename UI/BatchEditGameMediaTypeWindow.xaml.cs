@@ -12,10 +12,10 @@ namespace QuickPlayCSharp.UI
         private static readonly (string Value, string Display, string Description)[] Options =
         {
             ("Default", "預設", "依平台實際定義的圖檔種類與說明書設定。"),
-            ("PhysicalWithManual", "實體遊戲（含說明書）", "7 種標準圖檔，並包含 Manual。"),
-            ("PhysicalNoManual", "實體遊戲（不含說明書）", "7 種標準圖檔，不包含 Manual。"),
-            ("DigitalWithManual", "數位遊戲（含說明書）", "Title、ScreenShot、Front、Flyer，以及 Manual。"),
-            ("DigitalNoManual", "數位遊戲（不含說明書）", "Title、ScreenShot、Front、Flyer；不包含 Manual。")
+            ("PhysicalWithManual", "實體版，有說明書", "全圖檔完整定義：7 種標準圖檔，並包含 Manual。"),
+            ("PhysicalNoManual", "實體版，無說明書", "全圖檔完整定義：7 種標準圖檔，不包含 Manual。"),
+            ("DigitalWithManual", "網路下載版，有說明書", "全圖檔完整定義：Title、ScreenShot、Front、Flyer，以及 Manual。"),
+            ("DigitalNoManual", "網路下載版，無說明書", "全圖檔完整定義：Title、ScreenShot、Front、Flyer；不包含 Manual。")
         };
 
         public string? SelectedValue { get; private set; }
