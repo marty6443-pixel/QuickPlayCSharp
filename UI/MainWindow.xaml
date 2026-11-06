@@ -234,6 +234,8 @@
                                   FontSize="12"
                                   RowHeight="22"
                                   PreviewKeyDown="RomDataGrid_PreviewKeyDown"
+                                  PreviewKeyUp="RomDataGrid_PreviewKeyUp"
+                                  PreviewMouseLeftButtonDown="RomDataGrid_PreviewMouseLeftButtonDown"
                                   MouseDoubleClick="RomDataGrid_MouseDoubleClick"
                                   HorizontalScrollBarVisibility="Auto" 
                                   VerticalScrollBarVisibility="Auto"

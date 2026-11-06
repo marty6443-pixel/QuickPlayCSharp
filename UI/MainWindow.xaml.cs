@@ -120,6 +120,15 @@ namespace QuickPlayCSharp.UI
         // F5、重啟、一般操作都不會維持多選。
         private readonly List<GameRom> _editSelectionSnapshot = new List<GameRom>();
 
+        // 建立群組時使用者最先選取的遊戲；DataGrid.SelectedItems 本身依目前列順序回傳，
+        // 不能用它的第一筆來推斷使用者最初點選的 Anchor Child。
+        private GameRom? _groupSelectionAnchorRom = null;
+
+        // Shift + Up / Down keyboard range-selection anchor.
+        // Separate from the group Anchor Child established by mouse selection.
+        private GameRom? _shiftKeyboardSelectionAnchorRom = null;
+        private bool _shiftKeyboardSelectionActive = false;
+
         // 批次修改完成後，禁止「目前 Cell 白框」的延遲回呼再次
         // ScrollIntoView 目前選取遊戲。否則 ScrollBar 會被強制拉回
         // 選取遊戲所在位置，看起來像 ScrollBar 卡住。
@@ -2646,10 +2655,91 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // ================================================================
+        // ================================================================
+        // Window-level Shift + Arrow selection handler.
+        // ================================================================
+        // Install the Window-level Shift+Arrow handler. handledEventsToo is required
+        // because other controls may mark PreviewKeyDown as handled first.
+        private void InstallGroupSelectionKeyboardHandler()
+        {
+            AddHandler(Keyboard.PreviewKeyDownEvent,
+                new KeyEventHandler(MainWindow_GroupSelectPreviewKeyDown), true);
+        }
+
+        private void MainWindow_GroupSelectPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            // 這個 Handler 是透過 Window.AddHandler(..., handledEventsToo: true) 安裝。
+            // 必須在 Window 的 PreviewKeyDown 階段攔截，因為其他 Window 層級的
+            // PreviewKeyDown 處理程序可能先把事件標記為 Handled，導致 DataGrid
+            // 自己的 PreviewKeyDown handler 根本收不到事件。
+            bool shiftArrow =
+                (e.Key == Key.Up || e.Key == Key.Down) &&
+                (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+
+            if (shiftArrow && RomDataGrid != null &&
+                RomDataGrid.ItemsSource != null && RomDataGrid.Items.Count > 0)
+            {
+                if (!_shiftKeyboardSelectionActive ||
+                    _shiftKeyboardSelectionAnchorRom == null ||
+                    !RomDataGrid.Items.Contains(_shiftKeyboardSelectionAnchorRom))
+                {
+                    _shiftKeyboardSelectionAnchorRom =
+                        RomDataGrid.CurrentCell.Item as GameRom ??
+                        RomDataGrid.SelectedItem as GameRom ??
+                        RomDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
+                    _shiftKeyboardSelectionActive = true;
+                }
+
+                GameRom? currentRom =
+                    RomDataGrid.CurrentCell.Item as GameRom ??
+                    RomDataGrid.SelectedItem as GameRom;
+
+                int currentIndex = currentRom != null
+                    ? RomDataGrid.Items.IndexOf(currentRom)
+                    : -1;
+                int anchorIndex = _shiftKeyboardSelectionAnchorRom != null
+                    ? RomDataGrid.Items.IndexOf(_shiftKeyboardSelectionAnchorRom)
+                    : -1;
+
+                if (currentIndex >= 0 && anchorIndex >= 0)
+                {
+                    int targetIndex = currentIndex + (e.Key == Key.Down ? 1 : -1);
+                    targetIndex = Math.Max(0, Math.Min(RomDataGrid.Items.Count - 1, targetIndex));
+
+                    RomDataGrid.SelectedItems.Clear();
+
+                    int firstIndex = Math.Min(anchorIndex, targetIndex);
+                    int lastIndex = Math.Max(anchorIndex, targetIndex);
+                    for (int i = firstIndex; i <= lastIndex; i++)
+                    {
+                        if (RomDataGrid.Items[i] is GameRom rangeRom)
+                            RomDataGrid.SelectedItems.Add(rangeRom);
+                    }
+
+                    if (RomDataGrid.Items[targetIndex] is GameRom targetRom)
+                    {
+                        DataGridColumn? currentColumn = RomDataGrid.CurrentColumn;
+                        if (currentColumn != null)
+                            RomDataGrid.CurrentCell = new DataGridCellInfo(targetRom, currentColumn);
+
+                        _selectedGame = targetRom;
+                        RomDataGrid.ScrollIntoView(targetRom);
+                    }
+
+                }
+                // 阻止 DataGrid / 其他 Window 導覽程式再把選取改成單筆。
+                e.Handled = true;
+                return;
+            }
+
+        }
+
         public MainWindow()
         {
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
+            InstallGroupSelectionKeyboardHandler();
             InitializeDatagridColumnSettings();
             InitializeSearchHistoryComboBox();
 
@@ -2696,7 +2786,6 @@ namespace QuickPlayCSharp.UI
             // 仍能讓「選格後直接打字」進入目前 Cell，而不是落到搜尋。
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
-            RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.PreviewMouseRightButtonDown += RomDataGrid_PreviewMouseRightButtonDown;
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
@@ -2773,6 +2862,7 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
+            InstallGroupSelectionKeyboardHandler();
             InitializeSearchHistoryComboBox();
 
             // 上一次若在編輯模式中直接關閉程式，因為實體改名尚未提交，
@@ -2818,7 +2908,6 @@ namespace QuickPlayCSharp.UI
             // 仍能讓「選格後直接打字」進入目前 Cell，而不是落到搜尋。
             this.PreviewTextInput += MainWindow_PreviewTextInput;
             RomDataGrid.CurrentCellChanged += RomDataGrid_CurrentCellChanged;
-            RomDataGrid.PreviewMouseLeftButtonDown += RomDataGrid_PreviewMouseLeftButtonDown;
             RomDataGrid.PreviewMouseRightButtonDown += RomDataGrid_PreviewMouseRightButtonDown;
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
@@ -9034,8 +9123,28 @@ namespace QuickPlayCSharp.UI
         //
         // 非編輯模式則維持原本的 ↑ / ↓ 快速換列行為。
         // ================================================================
+        private void RomDataGrid_PreviewKeyUp(object? sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.LeftShift ||
+                e.Key == System.Windows.Input.Key.RightShift)
+            {
+                _shiftKeyboardSelectionActive = false;
+                _shiftKeyboardSelectionAnchorRom = null;
+            }
+
+            if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down ||
+                e.Key == System.Windows.Input.Key.LeftShift ||
+                e.Key == System.Windows.Input.Key.RightShift)
+            {
+            }
+        }
+
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
+            {
+            }
+
             if (RomDataGrid.ItemsSource == null || RomDataGrid.Items.Count == 0)
                 return;
 
@@ -9330,6 +9439,9 @@ namespace QuickPlayCSharp.UI
             {
                 return;
             }
+
+            // Shift + ↑ / ↓ 已在 Window PreviewKeyDown 階段處理，
+            // 此處不再重複執行，避免 DataGrid 的後續導航覆蓋多選結果。
 
             // ------------------------------------------------------------
             // 非 Cell 編輯狀態：↑ ↓ ← → 都用來移動 DataGrid 的「目前格子」。
@@ -16517,6 +16629,7 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+
             UpdateCurrentCellHighlight();
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
 
@@ -25720,6 +25833,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     : $"🔓 已從群組「{parentRom.RomName}」移除「{selectedChild.RomName}」。";
         }
 
+
+
         private async void MenuCreateGroup_Click(object sender, RoutedEventArgs e)
         {
             var perfTimer = Stopwatch.StartNew();
@@ -25734,7 +25849,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             try
             {
                 var selectedRoms = RomDataGrid.SelectedItems.Cast<GameRom>().ToList();
-                LogGroupCreatePhase($"SelectedItemsSnapshot selectedCount={selectedRoms.Count}");
+
+                // SelectedItems 的列舉順序是 DataGrid 顯示順序，不是使用者選取順序。
+                // Anchor 以第一次未按修飾鍵點選的遊戲為準；Shift 範圍選取不得改寫它。
+                // 即使 WPF 的 Shift-drag 暫時將起始遊戲排除於 SelectedItems，
+                // 仍將該起始遊戲補回群組，確保它能成為 Anchor Child。
+                if (_groupSelectionAnchorRom != null)
+                {
+                    if (!selectedRoms.Contains(_groupSelectionAnchorRom))
+                        selectedRoms.Add(_groupSelectionAnchorRom);
+
+                    selectedRoms.Remove(_groupSelectionAnchorRom);
+                    selectedRoms.Insert(0, _groupSelectionAnchorRom);
+                }
+                else
+                {
+                    _groupSelectionAnchorRom = selectedRoms.FirstOrDefault();
+                }
+
+                LogGroupCreatePhase($"SelectedItemsSnapshot selectedCount={selectedRoms.Count}, anchor={_groupSelectionAnchorRom?.RomName}");
 
                 if (selectedRoms.Count < 2)
                 {
@@ -25760,6 +25893,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     using var writeUiLock = LockMainWindowForGroupOperation();
                     GameRom groupParent = diag.GroupResult;
                     LogGroupCreatePhase("AcquireUiLockAndGetParent");
+                    _groupSelectionAnchorRom = null;
 
                     // 建立群組期間整個 Window Disable，狀態列持續顯示建立中的群組名稱。
                     TxtStatus.Text = $"建立{groupParent.RomName}群組中...";
@@ -46787,13 +46921,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // =========================================================
         private static readonly string[] DragDropLibraryImageExtensions =
         {
-            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"
+            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp", ".tif", ".tiff"
         };
 
-        // 拖曳匯入支援 JFIF / WebP；這兩種格式會在寫入圖庫前轉成 JPG。
+        // 拖曳匯入支援 JPG / JPEG / JFIF / PNG / GIF / WebP；JFIF / WebP 會在寫入圖庫前轉成 JPG。
         private static readonly string[] DragDropSupportedSourceExtensions =
         {
-            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".bmp", ".webp"
+            ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp"
         };
 
         private void GameImageDrop_PreviewDragOver(object sender, DragEventArgs e)
@@ -46983,7 +47117,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!IsSupportedLibraryImageFile(sourceImage))
             {
-                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
+                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。",
                     "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -47545,7 +47679,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
 
         /// <summary>
-        /// JFIF 與 WebP 匯入後統一使用 JPG 副檔名；其他支援格式維持原格式。
+        /// JFIF 與 WebP 匯入後統一使用 JPG 副檔名；其他支援格式維持原格式。BMP 不屬於支援格式。
         /// </summary>
         private static string GetDroppedImageDestinationExtension(string sourcePath)
         {
@@ -47655,7 +47789,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!IsSupportedLibraryImageFile(sourcePath))
             {
-                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、PNG、GIF 或 BMP）。",
+                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。",
                     "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -49379,6 +49513,36 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            {
+                string sourceType = e.OriginalSource?.GetType().FullName ?? "<null>";
+                DependencyObject? debugSource = e.OriginalSource as DependencyObject;
+                DataGridRow? debugRow = FindVisualParent<DataGridRow>(debugSource);
+                GameRom? debugRom = debugRow?.Item as GameRom;
+            }
+
+            // ⭐ 建立群組是在「非編輯模式」進行，因此 Anchor 必須在一般模式記錄。
+            // 第一次未按 Shift / Ctrl 的列點擊建立 Anchor；Shift 範圍選取沿用原 Anchor。
+            // Ctrl 多選若原 Anchor 已不在選取集合，才以本次點選重設。
+            DependencyObject? anchorSource = e.OriginalSource as DependencyObject;
+            DataGridRow? anchorRow = FindVisualParent<DataGridRow>(anchorSource);
+            if (anchorRow?.Item is GameRom anchorClickedRom)
+            {
+                ModifierKeys modifiers = Keyboard.Modifiers;
+                bool shiftDown = (modifiers & ModifierKeys.Shift) != 0;
+                bool ctrlDown = (modifiers & ModifierKeys.Control) != 0;
+
+                if (!shiftDown && !ctrlDown)
+                    _groupSelectionAnchorRom = anchorClickedRom;
+                else if (ctrlDown && !shiftDown &&
+                         (_groupSelectionAnchorRom == null ||
+                          !RomDataGrid.SelectedItems.Contains(_groupSelectionAnchorRom)))
+                    _groupSelectionAnchorRom = anchorClickedRom;
+
+            }
+            else
+            {
+            }
+
             DependencyObject? blankMouseSource = e.OriginalSource as DependencyObject;
             DataGridRow? blankRow = FindVisualParent<DataGridRow>(blankMouseSource);
 
