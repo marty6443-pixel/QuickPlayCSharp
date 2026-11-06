@@ -11,7 +11,7 @@ namespace QuickPlayCSharp.UI
     {
         private static readonly (string Value, string Display, string Description)[] Options =
         {
-            ("Default", "預設", "依平台實際定義的圖檔種類與說明書設定。"),
+            ("Default", "預設", "全圖檔完整定義：依平台實際定義的圖檔種類與說明書設定。"),
             ("PhysicalWithManual", "實體版，有說明書", "全圖檔完整定義：7 種標準圖檔，並包含 Manual。"),
             ("PhysicalNoManual", "實體版，無說明書", "全圖檔完整定義：7 種標準圖檔，不包含 Manual。"),
             ("DigitalWithManual", "網路下載版，有說明書", "全圖檔完整定義：Title、ScreenShot、Front、Flyer，以及 Manual。"),

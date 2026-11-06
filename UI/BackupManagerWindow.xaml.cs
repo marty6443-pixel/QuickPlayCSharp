@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -83,8 +83,8 @@ namespace QuickPlayCSharp.UI
 
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
-                "是否要先建立平台基本遊戲資料，再進行備份？\\n\\n" +
-                "選擇「是」會先建立平台基本遊戲資料，最後備份。\\n" +
+                "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
+                "選擇「是」會先建立平台基本遊戲資料，最後備份。\n" +
                 "選擇「否」則直接備份目前 dats 資料夾。",
                 "備份前設定",
                 MessageBoxButton.YesNoCancel,
@@ -117,14 +117,99 @@ namespace QuickPlayCSharp.UI
 
                 // ROM 變更應在發生時就已同步提交 SQLite；備份前只驗證資料庫，
                 // 不再將整份記憶體快取重新寫入，也不產生 JSON 鏡像。
-                bool cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync();
+                Window? waitingForWriteWindow = null;
+                bool userCancelledWriteWait = false;
+
+                void ShowWriteWaitingWindow(string sqlitePath)
+                {
+                    if (waitingForWriteWindow != null)
+                        return;
+
+                    waitingForWriteWindow = new Window
+                    {
+                        Title = "請稍候",
+                        Owner = this,
+                        Width = 390,
+                        Height = 125,
+                        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                        ResizeMode = ResizeMode.NoResize,
+                        WindowStyle = WindowStyle.ToolWindow,
+                        ShowInTaskbar = false,
+                        Topmost = true,
+                        Content = new TextBlock
+                        {
+                            Text = $"背景還有資料寫入 {Path.GetFileName(sqlitePath)} 檔案，請稍等...",
+                            TextWrapping = TextWrapping.Wrap,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            TextAlignment = TextAlignment.Center,
+                            Margin = new Thickness(22)
+                        }
+                    };
+                    waitingForWriteWindow.Show();
+                    waitingForWriteWindow.Activate();
+                }
+
+                bool cachePrepared;
+                try
+                {
+                    cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync(
+                        onWaitingForWrite: ShowWriteWaitingWindow,
+                        onWaitTimeout: sqlitePath =>
+                        {
+                            // 先關閉等待提示，再顯示逾時選擇，避免兩個視窗重疊。
+                            if (waitingForWriteWindow != null)
+                            {
+                                waitingForWriteWindow.Close();
+                                waitingForWriteWindow = null;
+                            }
+
+                            MessageBoxResult choice = TopmostMessageBox.Show(
+                                $"背景資料寫入 {Path.GetFileName(sqlitePath)} 已等待超過 1 分鐘。\n\n" +
+                                "要繼續等待寫入完成嗎？\n" +
+                                "選擇「是」：再等待 1 分鐘，若仍未完成會再次詢問。\n" +
+                                "選擇「否」：取消本次備份，讓你先檢查背景寫入狀態。",
+                                "背景寫入等待時間較長",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Warning);
+
+                            if (choice == MessageBoxResult.Yes)
+                            {
+                                ShowWriteWaitingWindow(sqlitePath);
+                                return Task.FromResult(true);
+                            }
+
+                            userCancelledWriteWait = true;
+                            return Task.FromResult(false);
+                        });
+                }
+                finally
+                {
+                    if (waitingForWriteWindow != null)
+                    {
+                        waitingForWriteWindow.Close();
+                        waitingForWriteWindow = null;
+                    }
+                }
+
                 if (!cachePrepared)
                 {
-                    TopmostMessageBox.Show(
-                        "ROM SQLite 快取不存在或驗證失敗，已取消備份。請先確認資料庫狀態。",
-                        "備份取消",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
+                    if (userCancelledWriteWait)
+                    {
+                        TopmostMessageBox.Show(
+                            "已依照你的選擇取消本次備份。背景寫入仍可能持續進行，請確認完成後再重新備份。",
+                            "已取消備份",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        TopmostMessageBox.Show(
+                            "ROM SQLite 快取不存在或驗證失敗，已取消備份。請先確認資料庫狀態。",
+                            "備份取消",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                    }
                     return;
                 }
 

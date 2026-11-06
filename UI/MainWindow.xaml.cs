@@ -13246,13 +13246,42 @@ namespace QuickPlayCSharp.UI
 
         // SQLite 模式下，所有已提交的 ROM 變更本來就會直接寫入資料庫。
         // 備份前只驗證正式 SQLite，不再為了備份重寫整份記憶體快取或匯出 JSON。
-        public async Task<bool> PrepareRomCacheForBackupAsync()
+        public async Task<bool> PrepareRomCacheForBackupAsync(
+            Action<string>? onWaitingForWrite = null,
+            Func<string, Task<bool>>? onWaitTimeout = null)
         {
             // 這裡只等待既有寫入結束並驗證，不主動將記憶體清單重新寫入 SQLite。
-            await _writeLock.WaitAsync();
+            string sqlitePath = GetRomCacheSqlitePath();
+
+            // 先嘗試立即取得鎖定；若背景寫入正在使用，通知呼叫端顯示等待視窗，
+            // 再非同步排隊等待同一把 _writeLock，避免備份與資料寫入互撞。
+            bool lockAcquired = await _writeLock.WaitAsync(0);
+            if (!lockAcquired)
+            {
+                onWaitingForWrite?.Invoke(sqlitePath);
+
+                // 每次最多等待 1 分鐘；逾時後交由 UI 詢問是否再等一輪。
+                while (!lockAcquired)
+                {
+                    using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                    try
+                    {
+                        await _writeLock.WaitAsync(timeoutCts.Token);
+                        lockAcquired = true;
+                    }
+                    catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
+                    {
+                        bool shouldContinue = onWaitTimeout != null &&
+                            await onWaitTimeout(sqlitePath);
+
+                        if (!shouldContinue)
+                            return false;
+                    }
+                }
+            }
+
             try
             {
-                string sqlitePath = GetRomCacheSqlitePath();
                 bool valid = _useSqliteRomCache &&
                     !_isDataDirty &&
                     RomCacheSqliteStore.IsValidDatabase(sqlitePath);
