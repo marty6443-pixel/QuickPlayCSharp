@@ -656,6 +656,32 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         command.ExecuteNonQuery();
     }
 
+    /// <summary>建立完整的 GameRom F_* 欄位；即使首次初始化時沒有任何 ROM，也必須有完整 Schema。</summary>
+    private static void EnsureAllRomColumns(SqliteConnection connection)
+    {
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var info = connection.CreateCommand())
+        {
+            info.CommandText = "PRAGMA table_info(RomCache);";
+            using var reader = info.ExecuteReader();
+            while (reader.Read()) existingColumns.Add(reader.GetString(1));
+        }
+
+        foreach (PropertyInfo property in typeof(GameRom).GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (!property.CanRead || property.GetIndexParameters().Length != 0) continue;
+            if (property.GetCustomAttribute<System.Text.Json.Serialization.JsonIgnoreAttribute>() != null) continue;
+
+            string column = GetSafeColumnName(property.Name);
+            if (existingColumns.Contains(column)) continue;
+
+            using var alter = connection.CreateCommand();
+            alter.CommandText = $"ALTER TABLE RomCache ADD COLUMN {QuoteIdentifier(column)} TEXT NULL;";
+            alter.ExecuteNonQuery();
+            existingColumns.Add(column);
+        }
+    }
+
     // Schema v2 stores every top-level GameRom property in its own F_* SQLite column.
     // ROM 欄位一律保存於 F_* 多欄位；不再處理舊版單一 JSON 欄位。
     /// <summary>
@@ -954,6 +980,8 @@ CREATE TABLE IF NOT EXISTS RomCache (RowId INTEGER PRIMARY KEY AUTOINCREMENT, So
 CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
             schema.ExecuteNonQuery();
         }
+        // 空白新資料庫沒有第一筆 ROM 可觸發動態欄位建立，因此在讀取欄位前先建立完整 F_* Schema。
+        EnsureAllRomColumns(connection);
         var desiredBuildTimer = Stopwatch.StartNew();
         var desired = new List<(string Key, int SortOrder, Dictionary<string, string?> Fields)>();
         var desiredOccurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1036,7 +1064,8 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         int unchangedCandidates = desired.Count - insertCandidates - updateCandidates;
 
         bool hasRowChanges = deleteCandidates > 0 || insertCandidates > 0 || updateCandidates > 0;
-        if (!hasRowChanges && existing.Count == desired.Count)
+        // 空白資料庫即使沒有資料列，也必須寫入 SchemaVersion / RomCount 中繼資料，才能通過啟動驗證。
+        if (!hasRowChanges && existing.Count == desired.Count && existing.Count > 0)
         {
             syncTimer.Stop();
             QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SQLiteSync] no-change=true; input={desired.Count}; existing={existing.Count}; insert=0; update=0; delete=0; desiredBuildMs={desiredBuildTimer.ElapsedMilliseconds}; readMs={readTimer.ElapsedMilliseconds}; compareMs={compareTimer.ElapsedMilliseconds}; totalMs={syncTimer.ElapsedMilliseconds}");
