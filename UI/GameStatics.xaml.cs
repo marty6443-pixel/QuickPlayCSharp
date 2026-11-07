@@ -106,7 +106,8 @@ namespace QuickPlayCSharp.UI
         {
             var statistics = new List<StatisticItem>();
             var actualGames = _allRoms.Where(r => !r.IsGroupParent).ToList();
-            BuildImageApplicabilityCache(actualGames);
+            // 圖檔統計需要包含符合媒體種類規則的 Group Parent，因此快取涵蓋全部遊戲資料。
+            BuildImageApplicabilityCache(_allRoms);
             int allGameFiles = actualGames.Count;
 
             statistics.Add(CreateStatistic("全部遊戲檔案數", allGameFiles, allGameFiles, true));
@@ -142,12 +143,14 @@ namespace QuickPlayCSharp.UI
             // 全圖檔完整遊戲數放在各圖檔種類統計之前。
             // 完整條件依每款遊戲的媒體種類判斷，所有適用圖種（包含 Manual）
             // 都必須有對應的 ImageExists=true 旗標。
-            int fullImageCompleteGames = CountFullImageCompleteGames(actualGames);
+            var fullImageStatisticGames = GetFullImageStatisticGames(_allRoms).ToList();
+            int fullImageCompleteGames = CountFullImageCompleteGames(fullImageStatisticGames);
+            int fullImageStatisticDenominator = fullImageStatisticGames.Count;
             statistics.Add(CreateStatisticWithPercentage(
                 "全圖檔完整遊戲數",
                 fullImageCompleteGames,
-                allGameFiles,
-                allGameFiles > 0 ? $"{fullImageCompleteGames * 100.0 / allGameFiles:0.##}%" : "0%"));
+                fullImageStatisticDenominator,
+                fullImageStatisticDenominator > 0 ? $"{fullImageCompleteGames * 100.0 / fullImageStatisticDenominator:0.##}%" : "0%"));
 
             var imageStatistics = CountImageFilesByType();
             foreach (var imageStat in imageStatistics.OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase))
@@ -162,7 +165,7 @@ namespace QuickPlayCSharp.UI
                     percentage));
             }
 
-            var manualApplicableGames = actualGames
+            var manualApplicableGames = GetGamesForImageStatistic(_allRoms, "Manual")
                 .Where(rom => IsImageTypeApplicableCached(rom, "Manual"))
                 .ToList();
             int manualsAvailable = manualApplicableGames.Count(rom =>
@@ -175,7 +178,7 @@ namespace QuickPlayCSharp.UI
 
             var platformStats = BuildPlatformImageStatistics();
             var platforms = _allRoms
-                .Where(r => !r.IsGroupParent && !string.IsNullOrWhiteSpace(r.Platform))
+                .Where(r => !string.IsNullOrWhiteSpace(r.Platform))
                 .Select(r => r.Platform!.Trim())
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase)
@@ -333,11 +336,42 @@ namespace QuickPlayCSharp.UI
             return completeCount;
         }
 
+        private static readonly HashSet<string> MediaTypeFilteredImageTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Front", "Back", "Box", "Flyer", "Manual"
+        };
+
+        // Front / Back / Box / Flyer / Manual 依每一筆遊戲自己的媒體種類與群組身分篩選。
+        // 不檢查 Parent 與 Child 彼此的媒體種類是否一致。
+        private static bool ShouldIncludeInMediaTypeImageStatistics(GameRom rom)
+        {
+            bool isDefault = string.IsNullOrWhiteSpace(rom.GameMediaType) ||
+                rom.GameMediaType.Equals("Default", StringComparison.OrdinalIgnoreCase);
+
+            return isDefault
+                ? !rom.IsGroupParent       // 預設：Child + 一般遊戲
+                : !rom.IsGroupChild;       // 非預設：Parent + 一般遊戲
+        }
+
+        private static IEnumerable<GameRom> GetGamesForImageStatistic(
+            IEnumerable<GameRom> games,
+            string imageType)
+        {
+            return MediaTypeFilteredImageTypes.Contains(imageType)
+                ? games.Where(ShouldIncludeInMediaTypeImageStatistics)
+                : games.Where(r => !r.IsGroupParent);
+        }
+
+        private static IEnumerable<GameRom> GetFullImageStatisticGames(IEnumerable<GameRom> games)
+        {
+            // 全圖檔完整度涵蓋上述五種媒體圖檔，因此使用相同的逐筆遊戲篩選規則。
+            return games.Where(ShouldIncludeInMediaTypeImageStatistics);
+        }
+
         private Dictionary<string, ImageStatistic> CountImageFilesByType()
         {
             var result = new Dictionary<string, ImageStatistic>(StringComparer.OrdinalIgnoreCase);
-            var actualGames = _allRoms.Where(r => !r.IsGroupParent).ToList();
-            var imageTypes = actualGames
+            var imageTypes = _allRoms
                 .Where(r => r.ImageExists != null)
                 .SelectMany(r => r.ImageExists!.Keys)
                 .Where(k => !string.IsNullOrWhiteSpace(k) && !k.Equals("Manual", StringComparison.OrdinalIgnoreCase))
@@ -347,7 +381,7 @@ namespace QuickPlayCSharp.UI
 
             foreach (string imageType in imageTypes)
             {
-                var applicableGames = actualGames
+                var applicableGames = GetGamesForImageStatistic(_allRoms, imageType)
                     .Where(r => IsImageTypeApplicableCached(r, imageType))
                     .ToList();
                 int existsCount = applicableGames.Count(r =>
@@ -394,9 +428,7 @@ namespace QuickPlayCSharp.UI
                 new List<PlatformImageStatistic>();
 
             foreach (var platformGroup in _allRoms
-                .Where(r =>
-                    !r.IsGroupParent &&
-                    !string.IsNullOrWhiteSpace(r.Platform))
+                .Where(r => !string.IsNullOrWhiteSpace(r.Platform))
                 .GroupBy(
                     r => r.Platform!.Trim(),
                     StringComparer.OrdinalIgnoreCase)
@@ -418,7 +450,7 @@ namespace QuickPlayCSharp.UI
 
                 foreach (string imageType in platformImageTypes)
                 {
-                    var applicableGames = platformGroup
+                    var applicableGames = GetGamesForImageStatistic(platformGroup, imageType)
                         .Where(r => IsImageTypeApplicableCached(r, imageType))
                         .ToList();
                     byType[imageType] = new ImageStatistic
@@ -429,8 +461,9 @@ namespace QuickPlayCSharp.UI
                     };
                 }
 
-                int platformFullImageCompleteGames = CountFullImageCompleteGames(platformGroup);
-                int platformGameFileCount = platformGroup.Count();
+                var platformFullImageStatisticGames = GetFullImageStatisticGames(platformGroup).ToList();
+                int platformFullImageCompleteGames = CountFullImageCompleteGames(platformFullImageStatisticGames);
+                int platformGameFileCount = platformFullImageStatisticGames.Count;
                 result.Add(new PlatformImageStatistic
                 {
                     Platform = platformGroup.Key,
