@@ -490,6 +490,11 @@ namespace QuickPlayCSharp.UI
         // 🔒 一般搜尋開始前的原始選取。整個搜尋期間固定保留，
         // 即使某輪結果不包含該遊戲、目前選取被清空，也能在清除搜尋時還原。
         private SelectionState? _searchOriginalSelection;
+        // 搜尋期間使用者最後一次明確選取；清除搜尋時應優先恢復這筆，而非搜尋開始前的舊快照。
+        private SelectionState? _searchLiveSelection;
+        // 每次搜尋結果重建都遞增，淘汰舊的 Dispatcher 延遲定位。
+        private long _searchFilterGeneration;
+        private bool _isApplyingSearchFilter;
         // 🔒 卡片模式搜尋開始前的圖片種類。搜尋結果可能只包含部分平台，
         // 重建圖片種類下拉選單時若暫時找不到原圖種，清除搜尋後仍須還原。
         private string? _searchOriginalCardImageType;
@@ -16691,6 +16696,14 @@ namespace QuickPlayCSharp.UI
                 return;
             }
 
+            // 搜尋期間記錄使用者最後一次明確選取；DataGrid 重建/程式定位
+            // 期間的 SelectionChanged 不得污染這份狀態。
+            if (_isSearching && !_isApplyingSearchFilter &&
+                RomDataGrid.SelectedItem is GameRom searchSelectedRom)
+            {
+                _searchLiveSelection = CaptureCurrentSelection();
+            }
+
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
@@ -17422,11 +17435,25 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 先搜尋完整輸入前綴。
-                FindNextCardMatchingRom(searchPattern);
+                // 多字母前綴延伸時，若目前選取遊戲本身已符合完整前綴，
+                // 就留在該遊戲；只有連續按相同字母才循環找下一筆。
+                bool repeatedSameLetter = _searchPrefixBuffer.Length > 1 &&
+                    _searchPrefixBuffer.All(ch => char.ToUpperInvariant(ch) == targetChar);
+                if (_searchPrefixBuffer.Length > 1 && !repeatedSameLetter && currentCardGame != null &&
+                    (currentCardGame.RomName ?? string.Empty).TrimStart().StartsWith(
+                        searchPattern, StringComparison.OrdinalIgnoreCase))
+                {
+                    cardTargetRom = currentCardGame;
+                }
+                else
+                {
+                    FindNextCardMatchingRom(searchPattern);
+                }
 
                 // 例如 DD 完全不存在時，立即退回搜尋最後輸入的 D。
-                if (cardTargetRom == null && _searchPrefixBuffer.Length > 1)
+                if (cardTargetRom == null &&
+                    _searchPrefixBuffer.Length > 1 &&
+                    _searchPrefixBuffer.All(ch => char.ToUpperInvariant(ch) == targetChar))
                 {
                     string fallbackPattern = targetChar.ToString();
 
@@ -17576,8 +17603,21 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            // 先依照目前的完整輸入字串搜尋。
-            FindNextMatchingRom(searchPattern);
+            // 多字母前綴延伸時，若目前選取遊戲已符合完整前綴，維持選取。
+            // 只有連續按相同字母（例如 VV）才視為循環尋找下一筆 V。
+            bool repeatedSameLetterTraditional = _searchPrefixBuffer.Length > 1 &&
+                _searchPrefixBuffer.All(ch => char.ToUpperInvariant(ch) == targetChar);
+            GameRom? currentPrefixRom = selectedIndex >= 0 ? romItems[selectedIndex] : null;
+            if (_searchPrefixBuffer.Length > 1 && !repeatedSameLetterTraditional && currentPrefixRom != null &&
+                (currentPrefixRom.RomName ?? string.Empty).TrimStart().StartsWith(
+                    searchPattern, StringComparison.OrdinalIgnoreCase))
+            {
+                targetRom = currentPrefixRom;
+            }
+            else
+            {
+                FindNextMatchingRom(searchPattern);
+            }
 
             // ---------------------------------------------------------
             // ⭐ 重要：處理「連續輸入被誤判成多字母前綴」的情況。
@@ -17594,7 +17634,9 @@ namespace QuickPlayCSharp.UI
             // 同理，若 AB 沒有任何結果，也會退回搜尋最後輸入的 B。
             // 這不改變原本正常的多字母搜尋：只有完整前綴找不到時才觸發。
             // ---------------------------------------------------------
-            if (targetRom == null && _searchPrefixBuffer.Length > 1)
+            if (targetRom == null &&
+                _searchPrefixBuffer.Length > 1 &&
+                _searchPrefixBuffer.All(ch => char.ToUpperInvariant(ch) == targetChar))
             {
                 string fallbackPattern = targetChar.ToString();
 
@@ -20329,7 +20371,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             MessageBoxResult result = TopmostMessageBox.Show(
                 "請設定完圖檔預覽程式再使用截圖\n\n" +
-                "若按下確定, 仍會進行截圖, 請自行到ScreenShots資料夾找截下來的圖.",
+                "若按下確定, 仍會進行截圖, 請自行到screenshots資料夾找截下來的圖.",
                 "擷取遊戲畫面",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
@@ -21247,7 +21289,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     targetFileName);
 
                 // ⭐ 截圖置換前先備份原圖。
-                //    備份位置固定為 GPC\Temp\，並在原檔名後加上圖檔種類，
+                //    備份位置固定為 GPC\temp\，並在原檔名後加上圖檔種類，
                 //    例如：GameName_Title.png / GameName_ScreenShot.jpg。
                 //    不直接刪除原圖，讓使用者之後仍可找回。
                 string gpcDirectory =
@@ -21258,7 +21300,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         "找不到 GamePowerCenter (GPC) 程式目錄，無法建立 Temp 備份資料夾。");
 
                 string tempDirectory =
-                    Path.Combine(gpcDirectory, "Temp");
+                    Path.Combine(gpcDirectory, "temp");
 
                 Directory.CreateDirectory(tempDirectory);
 
@@ -21300,7 +21342,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         backupIndex++;
                     }
 
-                    // 原圖移到 GPC\Temp，而不是刪除。
+                    // 原圖移到 GPC\temp，而不是刪除。
                     File.Move(existingPath, backupPath);
 
                     // [GameCapture] Debug 訊息已移除。
@@ -21723,7 +21765,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     string screenshotDirectory =
                         Path.Combine(
                             AppDomain.CurrentDomain.BaseDirectory,
-                            "ScreenShots");
+                            "screenshots");
 
                     Directory.CreateDirectory(
                         screenshotDirectory);
@@ -22156,7 +22198,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture were rejected.");
                 throw new InvalidOperationException(
-                    "無法取得有效的遊戲畫面：CopyFromScreen、PrintWindow、GetDC+BitBlt 與 Windows Graphics Capture 均擷取失敗，或只取得全黑／近乎全白畫面。請確認遊戲畫面目前可見；詳細資訊請查看 ScreenShots/GameCaptureDiagnostics.log。");
+                    "無法取得有效的遊戲畫面：CopyFromScreen、PrintWindow、GetDC+BitBlt 與 Windows Graphics Capture 均擷取失敗，或只取得全黑／近乎全白畫面。請確認遊戲畫面目前可見；詳細資訊請查看 screenshots/GameCaptureDiagnostics.log。");
             }
 
             LogGameCaptureDiagnostic(
@@ -27158,6 +27200,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _searchOriginalSelection == null)
             {
                 _searchOriginalSelection = CaptureCurrentSelection();
+                _searchLiveSelection = _searchOriginalSelection;
             }
 
             // 只在整段搜尋的第一輪擷取圖種；後續關鍵字變動即使讓下拉選單
@@ -27171,9 +27214,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _searchOriginalCardImageType = GetCurrentCardImageTypeNameInternal();
             }
 
-            _isSearching = true;
+            _isSearching = !string.IsNullOrWhiteSpace(keyword);
             _currentSearchCriteria = criteria;
             _currentSearchKeyword = keyword;
+            long filterGeneration = ++_searchFilterGeneration;
 
             // 1. 預先建立父項查找表，供 O(1) 快速對應
             var parentMap = _allScannedRoms
@@ -27254,12 +27298,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     pendingTarget = FindCrossPlatformKeywordSearchTarget(_allFilteredGames);
                 }
                 else if (useSearchSnapshot &&
-                         !string.IsNullOrWhiteSpace(keyword) &&
-                         _searchOriginalSelection != null)
+                         !string.IsNullOrWhiteSpace(keyword))
                 {
                     pendingTarget = FindRomBySelectionState(
                         _allFilteredGames,
-                        _searchOriginalSelection);
+                        _searchLiveSelection ?? _searchOriginalSelection);
                 }
                 else if (string.IsNullOrWhiteSpace(keyword) && _pendingSearchClearSelection != null)
                 {
@@ -27296,7 +27339,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _ = LoadSearchResultsAndRestoreCardSelectionAsync(
                         _allFilteredGames,
                         pendingTarget,
-                        keyword);
+                        keyword,
+                        filterGeneration);
                 }
                 else
                 {
@@ -27308,11 +27352,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            RomDataGrid.ItemsSource = null;
             var sortedFiltered = ApplyActiveSort(finalFiltered);
-
-            RomDataGrid.ItemsSource = sortedFiltered;
-            ApplySortVisualSync();
+            _isApplyingSearchFilter = true;
+            try
+            {
+                // 保留既有重建方式，但將 WPF 自動選取造成的 SelectionChanged
+                // 視為程式操作，不得覆寫搜尋期間使用者最後選取。
+                RomDataGrid.ItemsSource = null;
+                RomDataGrid.ItemsSource = sortedFiltered;
+                ApplySortVisualSync();
+            }
+            finally
+            {
+                _isApplyingSearchFilter = false;
+            }
 
             // 一般搜尋與跨平台搜尋都必須在 ItemsSource 重建後，明確決定選取目標。
             // 一般搜尋以「整段搜尋開始前」的快照為準；目標不在結果內就維持無選取。
@@ -27324,27 +27377,37 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 targetRom = FindCrossPlatformKeywordSearchTarget(sortedFiltered);
             }
             else if (useSearchSnapshot &&
-                     !string.IsNullOrWhiteSpace(keyword) &&
-                     _searchOriginalSelection != null)
+                     !string.IsNullOrWhiteSpace(keyword))
             {
-                targetRom = FindRomBySelectionState(sortedFiltered, _searchOriginalSelection);
+                targetRom = FindRomBySelectionState(
+                    sortedFiltered,
+                    _searchLiveSelection ?? _searchOriginalSelection);
             }
 
             if (useSearchSnapshot)
             {
                 if (targetRom != null)
                 {
-                    RomDataGrid.SelectedItem = targetRom;
-                    RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
-                    _selectedGame = targetRom;
+                    _isApplyingSearchFilter = true;
+                    try
+                    {
+                        RomDataGrid.SelectedItem = targetRom;
+                        RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(targetRom);
+                        _selectedGame = targetRom;
+                    }
+                    finally
+                    {
+                        _isApplyingSearchFilter = false;
+                    }
 
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        // 延遲定位只對仍是目前這一輪搜尋的目標生效，避免舊關鍵字回呼覆蓋新結果。
+                        // 只有最新一輪搜尋可以執行延遲定位；相同關鍵字重複刷新也會淘汰舊回呼。
+                        if (filterGeneration != _searchFilterGeneration)
+                            return;
                         if (!RomDataGrid.Items.Contains(targetRom))
                             return;
-                        if (_isSearching &&
-                            !string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal))
+                        if (!string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal))
                             return;
 
                         RomDataGrid.UpdateLayout();
@@ -27359,9 +27422,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 else
                 {
                     // 搜尋結果不含原本選取的遊戲，或原本沒有選取：清除所有選取狀態。
-                    RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-                    _selectedGame = null;
+                    _isApplyingSearchFilter = true;
+                    try
+                    {
+                        RomDataGrid.SelectedItem = null;
+                        RomDataGrid.SelectedIndex = -1;
+                        _selectedGame = null;
+                    }
+                    finally
+                    {
+                        _isApplyingSearchFilter = false;
+                    }
                 }
             }
 
@@ -27369,6 +27440,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    if (filterGeneration != _searchFilterGeneration ||
+                        !string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal))
+                        return;
                     RomDataGrid.Focus();
                     if (targetRom != null &&
                         RomDataGrid.ItemContainerGenerator.ContainerFromItem(targetRom) is System.Windows.Controls.DataGridRow row)
@@ -29244,7 +29318,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async Task LoadSearchResultsAndRestoreCardSelectionAsync(
             List<GameRom> games,
             GameRom? target,
-            string keyword)
+            string keyword,
+            long filterGeneration)
         {
             await LoadPagedGamesAsync(games);
 
@@ -29252,7 +29327,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
 
             // 若使用者已開始另一輪搜尋，舊的非同步載入不得更改目前選取。
-            if (!string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal) ||
+            if (filterGeneration != _searchFilterGeneration ||
+                !string.Equals(_currentSearchKeyword, keyword, StringComparison.Ordinal) ||
                 !_isSearching)
             {
                 return;
@@ -29811,6 +29887,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(_currentSearchKeyword) && !_isCrossPlatformKeywordSearch)
             {
                 _searchOriginalSelection = null;
+                _searchLiveSelection = null;
                 _searchOriginalCardImageType = null;
             }
             _crossPlatformKeywordSearchSourceSelection = null;
@@ -29921,7 +29998,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // ⭐ 清除搜尋前先保存真正選中的遊戲。
                 // WPF 在重新指定 ItemsSource 時可能暫時選到第一筆；
                 // 後續刷新一律以這份快照定位。
-                _pendingSearchClearSelection = _searchOriginalSelection ?? CaptureCurrentSelection();
+                _pendingSearchClearSelection = CaptureCurrentSelection();
+                if (string.IsNullOrWhiteSpace(_pendingSearchClearSelection.RomPath) &&
+                    string.IsNullOrWhiteSpace(_pendingSearchClearSelection.MameName))
+                    _pendingSearchClearSelection = _searchLiveSelection ?? _searchOriginalSelection ?? _pendingSearchClearSelection;
 
                 // ⭐ 清除搜尋的瞬間淘汰舊搜尋卡片載入，避免舊工作晚一步
                 // 完成後把畫面重新覆蓋成搜尋結果的第 1 頁。
@@ -29931,10 +30011,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 _searchDebounceTimer?.Stop();
+                ++_searchFilterGeneration;
                 _isSearching = false;
                 _isCrossPlatformKeywordSearch = false;
                 _crossPlatformKeywordSearchSourceSelection = null;
                 _searchOriginalSelection = null;
+                _searchLiveSelection = null;
                 _currentSearchKeyword = string.Empty;
                 RefreshListKeepSearchMode();
                 BtnClearSearch.Visibility = Visibility.Collapsed;
@@ -29968,12 +30050,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ⭐ 只讓 TextChanged 統一處理清除搜尋與刷新。
             // 舊版這裡又手動呼叫 PlatformTreeView_SelectedItemChanged，
             // 會造成「一次按鈕 → 兩次刷新」：卡片先到第 1 頁，再跳回目標頁。
-            _pendingSearchClearSelection = _searchOriginalSelection ?? CaptureCurrentSelection();
+            _pendingSearchClearSelection = CaptureCurrentSelection();
+            if (string.IsNullOrWhiteSpace(_pendingSearchClearSelection.RomPath) &&
+                string.IsNullOrWhiteSpace(_pendingSearchClearSelection.MameName))
+                _pendingSearchClearSelection = _searchLiveSelection ?? _searchOriginalSelection ?? _pendingSearchClearSelection;
 
+            // 保留搜尋快照直到 TextChanged 真正執行清除流程，
+            // 避免 TextChanged 再次觸發時已經失去最後選取的 B。
             _isSearching = false;
             _isCrossPlatformKeywordSearch = false;
             _crossPlatformKeywordSearchSourceSelection = null;
-            _searchOriginalSelection = null;
             
             CmbSearchKey.Text = "";
 
@@ -39364,6 +39450,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 🎯 必須從 RomCardListBox 取得當前被點擊的卡片遊戲物件
             if (sender is ListBox listBox && listBox.SelectedItem is GameRom selectedRom)
             {
+                if (_isSearching)
+                {
+                    _searchLiveSelection = new SelectionState
+                    {
+                        RomPath = selectedRom.RomPath,
+                        MameName = selectedRom.MameName,
+                        Platform = selectedRom.Platform,
+                        GroupId = selectedRom.GroupId,
+                        IsGroupParent = selectedRom.IsGroupParent,
+                        IsGroupChild = selectedRom.IsGroupChild
+                    };
+                }
                 _selectedGame = selectedRom;
                 // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
                 // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
@@ -42507,7 +42605,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 string screenshotDirectory = Path.Combine(
                     AppDomain.CurrentDomain.BaseDirectory,
-                    "ScreenShots");
+                    "screenshots");
 
                 Directory.CreateDirectory(screenshotDirectory);
 
@@ -42524,7 +42622,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
-                TxtStatus.Text = "📂 已開啟 ScreenShots 截圖資料夾。";
+                TxtStatus.Text = "📂 已開啟 screenshots 截圖資料夾。";
             }
             catch (Exception ex)
             {
@@ -43147,7 +43245,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             // 線上搜尋圖片的暫存資料夾固定放在 GamePowerCenter (GPC)
             // 程式目錄下，而不是遊戲目錄，也不是 Windows %TEMP%。
-            // 例如：C:\GamePowerCenter\Temp\
+            // 例如：C:\GamePowerCenter\temp\
             if (rom == null)
                 throw new ArgumentNullException(nameof(rom));
 
@@ -43156,7 +43254,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 throw new DirectoryNotFoundException(
                     "找不到 GamePowerCenter (GPC) 程式目錄，無法建立線上圖片暫存資料夾。");
 
-            string dir = Path.Combine(gpcDirectory, "Temp");
+            string dir = Path.Combine(gpcDirectory, "temp");
             Directory.CreateDirectory(dir);
 
 
@@ -46946,7 +47044,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 拖曳圖片匯入圖庫（資料模式 + 卡片模式共用）
         // - 資料模式：拖到右側圖片分頁區，套用目前選取的遊戲與分頁種類。
         // - 卡片模式：拖到目標遊戲卡片圖片區，套用該卡片與下拉選取的種類。
-        // - 置換前先將所有既有格式圖片複製到 GPC\Temp，備份成功後才替換。
+        // - 置換前先將所有既有格式圖片複製到 GPC\temp，備份成功後才替換。
         // =========================================================
         private static readonly string[] DragDropLibraryImageExtensions =
         {
@@ -47204,7 +47302,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         return;
                 }
 
-                string backupDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp");
+                string backupDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
                 Directory.CreateDirectory(backupDirectory);
                 var backups = new List<(string Original, string Backup)>();
                 string safeStamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
@@ -47366,7 +47464,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 資料模式在覆蓋前先釋放目前 PDF 預覽器；卡片模式不需要此動作。
                     beforeOverwriteAction?.Invoke();
 
-                    string tempFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp");
+                    string tempFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
                     Directory.CreateDirectory(tempFolder);
                     string backupPath = Path.Combine(tempFolder,
                         Path.GetFileNameWithoutExtension(destinationPdf) + "_Manual_Backup_" +
@@ -47931,7 +48029,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(gpcDirectory))
                     throw new DirectoryNotFoundException("找不到 GamePowerCenter 程式目錄。");
 
-                string backupDirectory = Path.Combine(gpcDirectory, "Temp");
+                string backupDirectory = Path.Combine(gpcDirectory, "temp");
                 Directory.CreateDirectory(backupDirectory);
 
                 // 先複製所有既有格式至 Temp；所有備份成功前不動原始圖檔。

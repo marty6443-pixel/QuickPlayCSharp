@@ -1,5 +1,6 @@
 using System.Configuration;
 using System.Data;
+using System.IO;
 using System.Threading;
 using System.Windows;
 
@@ -38,6 +39,38 @@ namespace QuickPlayCSharp
                     // 第一個 GPC 可能仍在啟動或正在關閉。
                 }
 
+                Shutdown();
+                return;
+            }
+
+            // 啟動時先確認 GPC 必要資料夾存在，避免後續功能因目錄不存在而失敗。
+            // 所有目錄統一使用小寫名稱；只建立缺少的目錄，不清除既有內容。
+            try
+            {
+                string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+                string[] requiredDirectories =
+                {
+                    "backup",
+                    Path.Combine("icons", "platforms"),
+                    Path.Combine("icons", "series"),
+                    "logs",
+                    "screenshots",
+                    "temp"
+                };
+
+                foreach (string relativeDirectory in requiredDirectories)
+                {
+                    Directory.CreateDirectory(
+                        Path.Combine(baseDirectory, relativeDirectory));
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"無法建立 GPC 必要資料夾，程式將停止啟動。\n\n{ex.Message}",
+                    "資料夾初始化失敗",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
                 Shutdown();
                 return;
             }
