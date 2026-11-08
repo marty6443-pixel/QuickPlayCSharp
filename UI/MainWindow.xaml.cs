@@ -35022,6 +35022,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(currentPlatformName))
                 return false;
 
+            // Manual 不使用一般圖庫 TypeDetails / RomFileName 規則：
+            // 說明書可能依 MameName、RomPath 等規則命名，且格式由獨立設定決定。
+            if (string.Equals(imageType?.Trim(), "Manual", StringComparison.OrdinalIgnoreCase))
+            {
+                string manualPdfPath = GetManualPdfPathForRom(selectedRom);
+                folderPath = LoadManualPdfPath(currentPlatformName);
+                if (string.IsNullOrWhiteSpace(manualPdfPath) || !File.Exists(manualPdfPath))
+                    return false;
+
+                // 若預覽圖尚未建立，依目前設定產生；若已存在則保留既有圖檔。
+                EnsureManualPreviewImageForPdf(manualPdfPath);
+                imagePath = GetManualPreviewImagePathForRom(selectedRom);
+                return File.Exists(imagePath);
+            }
 
             // =========================================================
             // 2. 載入平台圖片設定
@@ -35478,17 +35492,30 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string stem = GetManualPdfFileStemForRom(rom);
             if (string.IsNullOrWhiteSpace(stem)) return string.Empty;
 
-            string[] extensions = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
-            foreach (string extension in extensions)
+            // 優先使用目前設定的自動生成格式，避免 PNG/JPG 曾經切換時，
+            // 編輯流程仍挑到舊格式，或回傳與最新產生檔案不同的路徑。
+            string preferredExtension = string.Equals(
+                _imageEditorConfig?.ManualPreviewImageFormat,
+                "jpg",
+                StringComparison.OrdinalIgnoreCase) ? ".jpg" : ".png";
+
+            string preferredPath = Path.Combine(folder, stem + preferredExtension);
+            if (File.Exists(preferredPath))
+                return preferredPath;
+
+            // 相容使用者自行放入或舊版本產生的其他格式圖片。
+            string[] fallbackExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".gif" };
+            foreach (string extension in fallbackExtensions)
             {
+                if (string.Equals(extension, preferredExtension, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 string candidate = Path.Combine(folder, stem + extension);
                 if (File.Exists(candidate)) return candidate;
             }
 
             // 找不到既有圖片時，依設定回傳自動產生的預期路徑。
-            string format = string.Equals(_imageEditorConfig?.ManualPreviewImageFormat, "jpg", StringComparison.OrdinalIgnoreCase)
-                ? ".jpg" : ".png";
-            return Path.Combine(folder, stem + format);
+            return preferredPath;
         }
 
         private bool EnsureManualPreviewImageForPdf(string pdfPath, bool forceRefresh = false)
@@ -46095,7 +46122,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 // Manual 分支原本只啟動編輯器便返回，沒有像一般圖檔一樣監視變更。
-                // 背景監視同名 PNG，等寫入完成後重新載入卡片頁面與右側預覽。
+                // 背景監視實際預覽圖檔，等寫入完成後重新載入卡片頁面與右側預覽。
                 _ = Task.Run(async () =>
                 {
                     FileSystemWatcher? manualWatcher = null;
@@ -46110,7 +46137,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             return;
 
                         // 每次檔案事件都更新最後變更時間。部分編輯器會先寫暫存檔、
-                        // 再覆寫／替換正式 PNG；不能只處理第一個 Changed 事件。
+                        // 再覆寫／替換正式預覽圖；不能只處理第一個 Changed 事件。
                         long lastChangeTicks = DateTime.UtcNow.Ticks;
                         var changedSignal = new TaskCompletionSource<bool>(
                             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -47412,7 +47439,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         /// <summary>
         /// 將 PDF 拖放到資料模式的 Manual 頁籤或卡片時，依遊戲的 Manual 命名規則匯入說明書，
-        /// 產生第一頁 PNG，並刷新對應模式的 Manual 顯示。
+        /// 依設定產生第一頁 PNG/JPG，並刷新對應模式的 Manual 顯示。
         /// </summary>
         private async Task ImportDroppedManualPdfAsync(
             GameRom? game,
@@ -47465,7 +47492,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             string destinationPdf = Path.Combine(manualFolder, gameStem + ".pdf");
-            string destinationPng = Path.Combine(manualFolder, gameStem + ".png");
             string sourceFullPath = Path.GetFullPath(sourcePdf);
             string destinationFullPath = Path.GetFullPath(destinationPdf);
 
@@ -47514,6 +47540,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 bool previewCreated = await Task.Run(() =>
                     EnsureManualPreviewImageForPdf(destinationPdf, forceRefresh: true));
 
+                // 取得實際輸出的預覽圖路徑（PNG/JPG 依設定），
+                // 後續訊息、外部編輯器及檔案監控全部共用此路徑。
+                string destinationImagePath = GetManualPreviewImagePathForRom(game);
+                if (!File.Exists(destinationImagePath))
+                    throw new FileNotFoundException("說明書第一頁圖片未成功產生。", destinationImagePath);
+
                 _selectedGame = game;
 
                 if (isCardMode)
@@ -47547,8 +47579,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 MessageBoxResult editImageResult = TopmostMessageBox.Show(
                     $"已將說明書匯入對應遊戲：\n{destinationPdf}\n\n" +
-                    (previewCreated ? $"已產生第一頁圖片：\n{destinationPng}" :
-                        $"已更新或保留第一頁圖片：\n{destinationPng}") +
+                    (previewCreated ? $"已產生第一頁圖片：\n{destinationImagePath}" :
+                        $"已更新或保留第一頁圖片：\n{destinationImagePath}") +
                     "\n\n是否要立即使用預設圖檔編輯程式開啟這張圖片？",
                     "說明書匯入完成", MessageBoxButton.YesNo, MessageBoxImage.Question,
                     MessageBoxResult.No);
@@ -47564,16 +47596,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             "尚未設定有效的圖檔編輯程式。\n\n請至「系統與管理 → 圖檔與說明書相關程式設定」設定編輯程式。",
                             "無法開啟圖檔編輯程式", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
-                    else if (!File.Exists(destinationPng))
+                    else if (!File.Exists(destinationImagePath))
                     {
                         TopmostMessageBox.Show(
-                            $"找不到說明書第一頁圖片：\n\n{destinationPng}",
+                            $"找不到說明書第一頁圖片：\n\n{destinationImagePath}",
                             "找不到圖檔", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                     else
                     {
                         string manualArguments = _imageEditorConfig?.Arguments ?? string.Empty;
-                        string quotedManualImage = $"\"{destinationPng}\"";
+                        string quotedManualImage = $"\"{destinationImagePath}\"";
                         if (manualArguments.Contains("{image}", StringComparison.OrdinalIgnoreCase))
                             manualArguments = manualArguments.Replace(
                                 "{image}", quotedManualImage, StringComparison.OrdinalIgnoreCase);
@@ -47584,11 +47616,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         try
                         {
-                            // 啟動編輯器前先記錄 PNG 的內容雜湊，避免只靠檔案時間或大小，
+                            // 啟動編輯器前先記錄 預覽圖的內容雜湊，避免只靠檔案時間或大小，
                             // 漏掉「內容已變更但檔案大小相同」的情況。
                             string originalImageHash;
                             using (var originalImageStream = new FileStream(
-                                destinationPng, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                                destinationImagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                             using (var sha256 = System.Security.Cryptography.SHA256.Create())
                             {
                                 originalImageHash = Convert.ToHexString(
@@ -47602,10 +47634,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 UseShellExecute = false
                             });
 
-                            // 編輯器啟動後持續監控 PNG；確認內容真的改變、寫入完成且可解碼，
+                            // 編輯器啟動後持續監控預覽圖；確認內容真的改變、寫入完成且可解碼，
                             // 再刷新 Manual 卡片，避免卡片仍顯示舊的快取縮圖。
                             _ = MonitorDroppedManualImageEditAsync(
-                                game, destinationPng, originalImageHash, isCardMode);
+                                game, destinationImagePath, originalImageHash, isCardMode);
                         }
                         catch (Exception editorEx)
                         {
@@ -47625,7 +47657,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         /// <summary>
         /// 監控由「說明書匯入完成」訊息啟動的外部圖檔編輯器，
-        /// 當 Manual PNG 的實際內容變更並完成寫入後，重新載入卡片縮圖。
+        /// 當 Manual 預覽圖的實際內容變更並完成寫入後，重新載入卡片縮圖。
         /// </summary>
         private async Task MonitorDroppedManualImageEditAsync(
             GameRom selectedGame, string imagePath, string originalImageHash, bool isCardMode)
