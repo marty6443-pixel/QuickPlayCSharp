@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="圖檔與說明書相關程式設定"
         Width="650"
-        Height="425"
+        Height="455"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False">
@@ -11,6 +11,7 @@
     <Grid Margin="15">
 
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -267,8 +268,32 @@
         </StackPanel>
 
 
+        <!-- 說明書自動生成圖檔格式 -->
+        <TextBlock Grid.Row="10"
+                   Grid.Column="0"
+                   Text="說明書自動生成圖檔格式："
+                   VerticalAlignment="Center"
+                   Margin="0,0,10,10"/>
+
+        <StackPanel Grid.Row="10"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,10">
+            <RadioButton x:Name="RdoManualPreviewPng"
+                         Content="PNG"
+                         GroupName="ManualPreviewFormat"
+                         VerticalAlignment="Center"
+                         IsChecked="True"
+                         Margin="0,0,25,0"/>
+            <RadioButton x:Name="RdoManualPreviewJpg"
+                         Content="JPG"
+                         GroupName="ManualPreviewFormat"
+                         VerticalAlignment="Center"/>
+        </StackPanel>
+
         <!-- 顯示圖檔完整旗標 -->
-        <StackPanel Grid.Row="11"
+        <StackPanel Grid.Row="12"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
@@ -285,7 +310,7 @@
         </StackPanel>
 
         <!-- 遊戲圖檔掃描 -->
-        <StackPanel Grid.Row="12"
+        <StackPanel Grid.Row="13"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
@@ -316,7 +341,7 @@
 
         <!-- 按鈕 -->
         <!-- 截圖後詢問是否直接置換圖庫 -->
-        <StackPanel Grid.Row="10"
+        <StackPanel Grid.Row="11"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
@@ -332,7 +357,7 @@
         </StackPanel>
 
         <!-- 按鈕 -->
-        <StackPanel Grid.Row="13"
+        <StackPanel Grid.Row="14"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"

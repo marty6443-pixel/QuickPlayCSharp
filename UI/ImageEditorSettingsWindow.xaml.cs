@@ -22,6 +22,7 @@ namespace QuickPlayCSharp.UI
         public string BrowserArguments { get; private set; } = string.Empty;
         public bool BrowserOpenFolder { get; private set; } = false;
         public string ScreenshotFormat { get; private set; } = "png";
+        public string ManualPreviewImageFormat { get; private set; } = "png";
         public bool AskReplaceImageLibraryAfterScreenshot { get; private set; } = false;
         public bool ShowImageCompletenessMark { get; private set; } = false;
         public string AIImageSearchMode { get; private set; } = "GeminiImageSearch";
@@ -46,7 +47,8 @@ namespace QuickPlayCSharp.UI
             string aiImageSearchModel = "gemini-3.1-flash-image",
             List<string>? aiImageSearchModels = null,
             string manualPreviewPath = "",
-            bool showImageCompletenessMark = false)
+            bool showImageCompletenessMark = false,
+            string manualPreviewImageFormat = "png")
         {
             InitializeComponent();
 
@@ -72,6 +74,12 @@ namespace QuickPlayCSharp.UI
 
             RdoScreenshotPng.IsChecked = format == "png";
             RdoScreenshotJpg.IsChecked = format == "jpg";
+
+            string manualFormat = (manualPreviewImageFormat ?? "png").Trim().ToLowerInvariant();
+            if (manualFormat != "jpg" && manualFormat != "png")
+                manualFormat = "png";
+            RdoManualPreviewPng.IsChecked = manualFormat == "png";
+            RdoManualPreviewJpg.IsChecked = manualFormat == "jpg";
 
             ChkAskReplaceImageLibraryAfterScreenshot.IsChecked =
                 askReplaceImageLibraryAfterScreenshot;
@@ -613,6 +621,9 @@ namespace QuickPlayCSharp.UI
                     ? "jpg"
                     : "png";
 
+            string manualPreviewImageFormat =
+                RdoManualPreviewJpg.IsChecked == true ? "jpg" : "png";
+
             bool askReplaceImageLibraryAfterScreenshot =
                 ChkAskReplaceImageLibraryAfterScreenshot.IsChecked == true;
 
@@ -717,6 +728,7 @@ namespace QuickPlayCSharp.UI
             BrowserArguments = browserArguments;
             BrowserOpenFolder = browserOpenFolder;
             ScreenshotFormat = screenshotFormat;
+            ManualPreviewImageFormat = manualPreviewImageFormat;
             AskReplaceImageLibraryAfterScreenshot =
                 askReplaceImageLibraryAfterScreenshot;
             ShowImageCompletenessMark =

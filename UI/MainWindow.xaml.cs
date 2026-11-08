@@ -1534,6 +1534,9 @@ namespace QuickPlayCSharp.UI
             // 遊戲截圖儲存格式：png / jpg
             public string ScreenshotFormat { get; set; } = "png";
 
+            // 拖曳／掃描 PDF 時自動生成的說明書首頁圖：png / jpg
+            public string ManualPreviewImageFormat { get; set; } = "png";
+
             // 截圖完成後，是否詢問使用者直接置換 Title / ScreenShot 圖庫
             public bool AskReplaceImageLibraryAfterScreenshot { get; set; } = false;
 
@@ -27356,9 +27359,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             _isApplyingSearchFilter = true;
             try
             {
-                // 保留既有重建方式，但將 WPF 自動選取造成的 SelectionChanged
-                // 視為程式操作，不得覆寫搜尋期間使用者最後選取。
-                RomDataGrid.ItemsSource = null;
+                // 直接替換資料來源，不先設為 null。
+                // 每次輸入搜尋字元都先清空 ItemsSource 會讓 DataGrid 經歷
+                // 空清單 -> 新清單兩次重設，造成列/選取/捲動位置短暫閃爍。
+                // 單次替換即可讓 WPF 一次完成 Items 重建，並減少中間狀態。
+                // _isApplyingSearchFilter 會隔離此更新引發的 SelectionChanged，
+                // 避免自動選取污染搜尋期間使用者最後選取。
                 RomDataGrid.ItemsSource = sortedFiltered;
                 ApplySortVisualSync();
             }
@@ -35479,8 +35485,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (File.Exists(candidate)) return candidate;
             }
 
-            // 找不到既有圖片時，回傳自動產生的 PNG 預期路徑。
-            return Path.Combine(folder, stem + ".png");
+            // 找不到既有圖片時，依設定回傳自動產生的預期路徑。
+            string format = string.Equals(_imageEditorConfig?.ManualPreviewImageFormat, "jpg", StringComparison.OrdinalIgnoreCase)
+                ? ".jpg" : ".png";
+            return Path.Combine(folder, stem + format);
         }
 
         private bool EnsureManualPreviewImageForPdf(string pdfPath, bool forceRefresh = false)
@@ -35503,13 +35511,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            string outputPath = Path.Combine(folder, stem + ".png");
+            string manualFormat = string.Equals(
+                _imageEditorConfig?.ManualPreviewImageFormat,
+                "jpg",
+                StringComparison.OrdinalIgnoreCase) ? "jpg" : "png";
+            string outputExtension = manualFormat == "jpg" ? ".jpg" : ".png";
+            string outputPath = Path.Combine(folder, stem + outputExtension);
             string tempPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".generating";
             try
             {
                 var options = new PdfiumRaster.PdfImageConversionOptions
                 {
-                    Format = PdfiumRaster.PdfImageOutputFormat.Png,
+                    Format = manualFormat == "jpg"
+                        ? PdfiumRaster.PdfImageOutputFormat.Jpeg
+                        : PdfiumRaster.PdfImageOutputFormat.Png,
                     Render = new PdfiumRaster.PdfPageRenderOptions
                     {
                         Dpi = 150.0,
@@ -35527,19 +35542,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 var info = new FileInfo(tempPath);
                 if (!info.Exists || info.Length < 8)
-                    throw new InvalidDataException("PDF 第一頁沒有產生有效的 PNG。");
+                    throw new InvalidDataException($"PDF 第一頁沒有產生有效的 {manualFormat.ToUpperInvariant()}。");
 
                 using (var stream = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     byte[] signature = new byte[8];
-                    if (stream.Read(signature, 0, signature.Length) != signature.Length ||
-                        signature[0] != 0x89 || signature[1] != 0x50 ||
-                        signature[2] != 0x4E || signature[3] != 0x47 ||
-                        signature[4] != 0x0D || signature[5] != 0x0A ||
-                        signature[6] != 0x1A || signature[7] != 0x0A)
-                    {
-                        throw new InvalidDataException("PDF 第一頁輸出不是有效的 PNG。");
-                    }
+                    int bytesRead = stream.Read(signature, 0, signature.Length);
+                    bool validImage = manualFormat == "jpg"
+                        ? bytesRead >= 3 && signature[0] == 0xFF && signature[1] == 0xD8 && signature[2] == 0xFF
+                        : bytesRead == 8 && signature[0] == 0x89 && signature[1] == 0x50 &&
+                          signature[2] == 0x4E && signature[3] == 0x47 && signature[4] == 0x0D &&
+                          signature[5] == 0x0A && signature[6] == 0x1A && signature[7] == 0x0A;
+                    if (!validImage)
+                        throw new InvalidDataException($"PDF 第一頁輸出不是有效的 {manualFormat.ToUpperInvariant()}。");
                 }
 
                 // 防止多個觸發點同時產生同一張圖；已有結果時不覆蓋。
@@ -42684,7 +42699,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AIImageSearchModel,
                 _imageEditorConfig.AIImageSearchModels,
                 _imageEditorConfig.ManualPreviewPath,
-                _imageEditorConfig.ShowImageCompletenessMark);
+                _imageEditorConfig.ShowImageCompletenessMark,
+                _imageEditorConfig.ManualPreviewImageFormat);
 
             win.Owner = this;
             win.GameImageScanRequested += ImageEditorSettingsWindow_GameImageScanRequested;
@@ -42720,6 +42736,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         win.ScreenshotFormat,
                         "jpg",
                         StringComparison.OrdinalIgnoreCase)
+                        ? "jpg"
+                        : "png";
+
+                _imageEditorConfig.ManualPreviewImageFormat =
+                    string.Equals(win.ManualPreviewImageFormat, "jpg", StringComparison.OrdinalIgnoreCase)
                         ? "jpg"
                         : "png";
 
