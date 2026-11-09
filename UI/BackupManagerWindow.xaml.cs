@@ -99,6 +99,7 @@ namespace QuickPlayCSharp.UI
             }
 
             string? partialZipPath = null;
+            string? backupStagingDir = null;
             BtnRestore.IsEnabled = false;
             BtnDelete.IsEnabled = false;
             BackupListBox.IsEnabled = false;
@@ -115,8 +116,33 @@ namespace QuickPlayCSharp.UI
                 if (!Directory.Exists(_backupDir))
                     Directory.CreateDirectory(_backupDir);
 
-                // ROM 變更應在發生時就已同步提交 SQLite；備份前只驗證資料庫，
-                // 不再將整份記憶體快取重新寫入，也不產生 JSON 鏡像。
+                // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
+                if (buildBasicDataResult == MessageBoxResult.Yes)
+                {
+                    Title = _originalWindowTitle + " — 正在建立平台基本遊戲資料…";
+                    // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
+                    // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
+                    // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
+                    // ZIP 壓縮仍維持背景執行，避免再次觸發跨執行緒例外。
+                    bool basicDataBuilt = _mainWindow.BuildPlatformBasicGameDataForBackup();
+                    if (!basicDataBuilt)
+                    {
+                        TopmostMessageBox.Show(
+                            "建立平台基本遊戲資料失敗，已取消備份。",
+                            "備份取消",
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                        return;
+                    }
+                }
+
+                // 先建立一般平台基本資料，再建立 SQLite 快照及 dats 工作目錄，
+                // 確保這些備份前產生的檔案也會被納入 ZIP。
+                string stagingDir = Path.Combine(Path.GetTempPath(), $"GPC_Backup_{Guid.NewGuid():N}");
+                backupStagingDir = stagingDir;
+                Directory.CreateDirectory(stagingDir);
+                string snapshotPath = Path.Combine(stagingDir, "rom_data.sqlite3");
+                bool cachePrepared;
                 Window? waitingForWriteWindow = null;
                 bool userCancelledWriteWait = false;
 
@@ -150,14 +176,13 @@ namespace QuickPlayCSharp.UI
                     waitingForWriteWindow.Activate();
                 }
 
-                bool cachePrepared;
                 try
                 {
                     cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync(
+                        snapshotPath,
                         onWaitingForWrite: ShowWriteWaitingWindow,
                         onWaitTimeout: sqlitePath =>
                         {
-                            // 先關閉等待提示，再顯示逾時選擇，避免兩個視窗重疊。
                             if (waitingForWriteWindow != null)
                             {
                                 waitingForWriteWindow.Close();
@@ -194,43 +219,30 @@ namespace QuickPlayCSharp.UI
 
                 if (!cachePrepared)
                 {
+                    try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true); } catch { }
                     if (userCancelledWriteWait)
                     {
                         TopmostMessageBox.Show(
                             "已依照你的選擇取消本次備份。背景寫入仍可能持續進行，請確認完成後再重新備份。",
-                            "已取消備份",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Information);
+                            "已取消備份", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                     else
                     {
                         TopmostMessageBox.Show(
-                            "ROM SQLite 快取不存在或驗證失敗，已取消備份。請先確認資料庫狀態。",
-                            "備份取消",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning);
+                            "ROM SQLite 快取無法建立通過驗證的一致性快照，已取消備份。請先確認資料庫狀態。",
+                            "備份取消", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                     return;
                 }
 
-                // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
-                if (buildBasicDataResult == MessageBoxResult.Yes)
+                try
                 {
-                    Title = _originalWindowTitle + " — 正在建立平台基本遊戲資料…";
-                    // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
-                    // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
-                    // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
-                    // ZIP 壓縮仍維持背景執行，避免再次觸發跨執行緒例外。
-                    bool basicDataBuilt = _mainWindow.BuildPlatformBasicGameDataForBackup();
-                    if (!basicDataBuilt)
-                    {
-                        TopmostMessageBox.Show(
-                            "建立平台基本遊戲資料失敗，已取消備份。",
-                            "備份取消",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning);
-                        return;
-                    }
+                    CopyDatsForBackup(_datsDir, stagingDir);
+                }
+                catch
+                {
+                    try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true); } catch { }
+                    throw;
                 }
 
                 string timeStr = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -241,8 +253,15 @@ namespace QuickPlayCSharp.UI
 
                 // ZIP 壓縮是 CPU / 磁碟密集工作，移到背景執行，避免凍結 WPF UI。
                 // 先寫入 .partial，壓縮成功後才改成正式 .zip，避免留下看似完成的壞備份。
-                await Task.Run(() =>
-                    ZipFile.CreateFromDirectory(_datsDir, partialZipPath, CompressionLevel.Optimal, false));
+                try
+                {
+                    await Task.Run(() =>
+                        ZipFile.CreateFromDirectory(stagingDir, partialZipPath, CompressionLevel.Optimal, false));
+                }
+                finally
+                {
+                    try { if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true); } catch { }
+                }
 
                 File.Move(partialZipPath, targetZipPath);
                 partialZipPath = null;
@@ -262,6 +281,10 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                if (!string.IsNullOrWhiteSpace(backupStagingDir) && Directory.Exists(backupStagingDir))
+                {
+                    try { Directory.Delete(backupStagingDir, true); } catch { }
+                }
                 _isBackupRunning = false;
                 Title = _originalWindowTitle;
                 BtnCreate.IsEnabled = true;
@@ -272,7 +295,8 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        // 2. 安全還原：ZIP 內容就是 dats 資料夾的內容；rom_cache.sqlite3 必須位於 dats 根目錄。
+        // 2. 安全還原：ZIP 內容就是 dats 資料夾的內容；優先使用正式 rom_data.sqlite3，
+        // 同時保留舊版 rom_cache.sqlite3 備份的還原相容性。
         // 先解壓、驗證，再由外部程序等待本程式完全退出後替換，避免舊記憶體資料寫回。
         private async void BtnRestore_Click(object sender, RoutedEventArgs e)
         {
@@ -324,16 +348,20 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // SQLite 是唯一 ROM 主快取；不再要求或讀取 rom_cache.json。
-                string stagedSqlite = Path.Combine(stagingDir, "rom_cache.sqlite3");
+                // SQLite 是唯一 ROM 主快取；新版備份使用正式 rom_data.sqlite3。
+                // 舊版備份若只有 rom_cache.sqlite3，仍允許還原並由啟動流程執行既有升級。
+                string stagedSqliteFileName = File.Exists(Path.Combine(stagingDir, "rom_data.sqlite3"))
+                    ? "rom_data.sqlite3"
+                    : "rom_cache.sqlite3";
+                string stagedSqlite = Path.Combine(stagingDir, stagedSqliteFileName);
                 if (!File.Exists(stagedSqlite))
                     throw new InvalidDataException(
-                        "備份 ZIP 解壓後找不到 dats\\rom_cache.sqlite3。\n" +
-                        "此版本只接受包含有效 SQLite ROM 快取的備份；現有資料尚未被替換。");
+                        "備份 ZIP 解壓後找不到 dats\\rom_data.sqlite3 或舊版 dats\\rom_cache.sqlite3。\n" +
+                        "此備份不包含可還原的 SQLite ROM 快取；現有資料尚未被替換。");
 
                 if (!RomCacheSqliteStore.IsValidDatabase(stagedSqlite))
                     throw new InvalidDataException(
-                        "備份中的 rom_cache.sqlite3 完整性或結構驗證失敗，已拒絕還原。");
+                        $"備份中的 {stagedSqliteFileName} 完整性或結構驗證失敗，已拒絕還原。");
 
                 // 由 PowerShell 外部程序等待本程式退出，再替換 dats；避免呼叫 RebootMainWindow/F5。
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName
@@ -350,23 +378,24 @@ $exePath = {PsQuote(exePath)}
 $logPath = {PsQuote(logPath)}
 $logsDir = {PsQuote(logsDir)}
 $pidToWait = {currentPid}
+$cacheFileName = {PsQuote(stagedSqliteFileName)}
 $oldMoved = $false
 if (!(Test-Path -LiteralPath $logsDir)) {{ New-Item -ItemType Directory -Path $logsDir -Force | Out-Null }}
 function Log([string]$message) {{ Add-Content -LiteralPath $logPath -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $message) -Encoding UTF8 }}
 try {{
   Log '安全還原程序啟動，等待主程式結束。'
   try {{ Wait-Process -Id $pidToWait -Timeout 180 -ErrorAction Stop }} catch {{ if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{ throw '等待主程式結束逾時。' }} }}
-  if (!(Test-Path -LiteralPath (Join-Path $stagingDir 'rom_cache.sqlite3'))) {{ throw '暫存資料缺少 rom_cache.sqlite3。' }}
+  if (!(Test-Path -LiteralPath (Join-Path $stagingDir $cacheFileName))) {{ throw ('暫存資料缺少 ' + $cacheFileName + '。') }}
   if (Test-Path -LiteralPath (Join-Path $baseDir 'dats')) {{ Move-Item -LiteralPath (Join-Path $baseDir 'dats') -Destination $rollbackDir; $oldMoved = $true }}
   try {{ Move-Item -LiteralPath $stagingDir -Destination (Join-Path $baseDir 'dats') }} catch {{
     if ($oldMoved -and !(Test-Path -LiteralPath (Join-Path $baseDir 'dats')) -and (Test-Path -LiteralPath $rollbackDir)) {{ Move-Item -LiteralPath $rollbackDir -Destination (Join-Path $baseDir 'dats') }}
     throw
   }}
-  $installedCache = Join-Path $baseDir 'dats\rom_cache.sqlite3'
+  $installedCache = Join-Path (Join-Path $baseDir 'dats') $cacheFileName
   if (!(Test-Path -LiteralPath $installedCache) -or (Get-Item -LiteralPath $installedCache).Length -lt 100) {{ throw '還原後 SQLite 快取驗證失敗。' }}
   $installedHash = (Get-FileHash -LiteralPath $installedCache -Algorithm SHA256).Hash
   Log ('還原後 SQLite cache bytes=' + (Get-Item -LiteralPath $installedCache).Length + '; SHA256=' + $installedHash)
-  Log 'SQLite 已安裝完成；主程式已設定還原專用關閉旗標，應不會再把舊記憶體資料寫回。'
+  Log ('SQLite ' + $cacheFileName + ' 已安裝完成；主程式已設定還原專用關閉旗標，應不會再把舊記憶體資料寫回。')
   if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
   Start-Process -FilePath $exePath -WorkingDirectory $baseDir
 }} catch {{
@@ -509,6 +538,36 @@ try {{
         private void BtnClose_Click(object sender, RoutedEventArgs e)
         {
             this.Close();
+        }
+
+        // 複製 dats 時排除正式/舊版 SQLite 與 WAL/SHM sidecar；正式 ROM 資料庫
+        // 只放入由 SQLite Online Backup API 建立並驗證過的 rom_data.sqlite3 快照。
+        private static void CopyDatsForBackup(string sourceDirectory, string destinationDirectory, bool isDatsRoot = true)
+        {
+            Directory.CreateDirectory(destinationDirectory);
+            foreach (string directory in Directory.GetDirectories(sourceDirectory))
+            {
+                string destination = Path.Combine(destinationDirectory, Path.GetFileName(directory));
+                CopyDatsForBackup(directory, destination, false);
+            }
+
+            foreach (string file in Directory.GetFiles(sourceDirectory))
+            {
+                string name = Path.GetFileName(file);
+                if (isDatsRoot &&
+                    (name.Equals("rom_data.sqlite3", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_cache.sqlite3", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_data.sqlite3-wal", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_data.sqlite3-shm", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_data.sqlite3-journal", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_cache.sqlite3-wal", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_cache.sqlite3-shm", StringComparison.OrdinalIgnoreCase) ||
+                     name.Equals("rom_cache.sqlite3-journal", StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                string destination = Path.Combine(destinationDirectory, name);
+                File.Copy(file, destination, true);
+            }
         }
     }
 

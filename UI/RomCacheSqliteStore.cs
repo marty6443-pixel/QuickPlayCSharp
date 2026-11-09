@@ -32,6 +32,38 @@ internal static class RomCacheSqliteStore
         return builder.ToString();
     }
 
+    // 使用 SQLite Online Backup API 建立一致性快照；不可直接複製正在使用中的 .db 檔，
+    // 因為 WAL 模式下尚未 checkpoint 的資料可能仍位於 -wal 檔。
+    public static void CreateBackupSnapshot(string sourcePath, string destinationPath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath))
+            throw new ArgumentException("來源 SQLite 路徑不可為空。", nameof(sourcePath));
+        if (string.IsNullOrWhiteSpace(destinationPath))
+            throw new ArgumentException("備份 SQLite 路徑不可為空。", nameof(destinationPath));
+        if (!File.Exists(sourcePath))
+            throw new FileNotFoundException("找不到正式 ROM SQLite 資料庫。", sourcePath);
+
+        string? destinationDirectory = Path.GetDirectoryName(destinationPath);
+        if (!string.IsNullOrWhiteSpace(destinationDirectory))
+            Directory.CreateDirectory(destinationDirectory);
+        if (File.Exists(destinationPath))
+            File.Delete(destinationPath);
+
+        using (var source = new SqliteConnection(ConnectionString(sourcePath)))
+        using (var destination = new SqliteConnection(ConnectionString(destinationPath)))
+        {
+            source.Open();
+            destination.Open();
+            source.BackupDatabase(destination);
+        }
+
+        if (!IsValidDatabase(destinationPath))
+        {
+            try { File.Delete(destinationPath); } catch { }
+            throw new InvalidDataException("SQLite 一致性快照建立後未通過完整性驗證。備份已中止。");
+        }
+    }
+
     public static bool IsValidDatabase(string path)
     {
         var validationTimer = Stopwatch.StartNew();

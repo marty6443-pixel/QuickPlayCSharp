@@ -13286,23 +13286,19 @@ namespace QuickPlayCSharp.UI
         }
 
 
-        // SQLite 模式下，所有已提交的 ROM 變更本來就會直接寫入資料庫。
-        // 備份前只驗證正式 SQLite，不再為了備份重寫整份記憶體快取或匯出 JSON。
+        // 備份前等待所有程式內部寫入完成，並在鎖定期間建立 SQLite 一致性快照。
+        // 不重寫整份記憶體快取，也不產生 JSON 鏡像。
         public async Task<bool> PrepareRomCacheForBackupAsync(
+            string snapshotPath,
             Action<string>? onWaitingForWrite = null,
             Func<string, Task<bool>>? onWaitTimeout = null)
         {
-            // 這裡只等待既有寫入結束並驗證，不主動將記憶體清單重新寫入 SQLite。
+            // 備份快照必須在同一把寫入鎖內建立，不能只驗證後就釋放鎖再複製正式資料庫。
             string sqlitePath = GetRomCacheSqlitePath();
-
-            // 先嘗試立即取得鎖定；若背景寫入正在使用，通知呼叫端顯示等待視窗，
-            // 再非同步排隊等待同一把 _writeLock，避免備份與資料寫入互撞。
             bool lockAcquired = await _writeLock.WaitAsync(0);
             if (!lockAcquired)
             {
                 onWaitingForWrite?.Invoke(sqlitePath);
-
-                // 每次最多等待 1 分鐘；逾時後交由 UI 詢問是否再等一輪。
                 while (!lockAcquired)
                 {
                     using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(1));
@@ -13315,7 +13311,6 @@ namespace QuickPlayCSharp.UI
                     {
                         bool shouldContinue = onWaitTimeout != null &&
                             await onWaitTimeout(sqlitePath);
-
                         if (!shouldContinue)
                             return false;
                     }
@@ -13324,16 +13319,21 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                bool valid = _useSqliteRomCache &&
-                    !_isDataDirty &&
-                    RomCacheSqliteStore.IsValidDatabase(sqlitePath);
-                if (!valid)
-                    GpcDebug.WriteLine($"[rom_cache.sqlite] 備份前驗證失敗或仍有待提交變更：{sqlitePath}");
-                return valid;
+                if (!_useSqliteRomCache || _isDataDirty)
+                {
+                    GpcDebug.WriteLine($"[rom_cache.sqlite] 備份快照建立前狀態不允許備份：sqlite={_useSqliteRomCache}, dirty={_isDataDirty}");
+                    return false;
+                }
+
+                // Online Backup API 可正確處理 WAL；建立完成後 ZIP 使用獨立快照，
+                // 不再直接讀取可能變動中的正式資料庫及其 WAL/SHM。
+                await Task.Run(() => RomCacheSqliteStore.CreateBackupSnapshot(sqlitePath, snapshotPath));
+                GpcDebug.WriteLine($"[rom_cache.sqlite] 備份一致性快照建立完成：{snapshotPath}");
+                return true;
             }
             catch (Exception ex)
             {
-                GpcDebug.WriteLine($"[rom_cache.sqlite] 備份前驗證失敗：{ex}");
+                GpcDebug.WriteLine($"[rom_cache.sqlite] 備份一致性快照建立失敗：{ex}");
                 return false;
             }
             finally
