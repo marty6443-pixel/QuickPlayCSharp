@@ -369,6 +369,8 @@ namespace QuickPlayCSharp.UI
         // 平台切換重新綁定 ItemsSource 時，WPF 可能自動選第一筆；這不是使用者操作。
         private bool _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
         private string _lastSelectedImageType = "Title"; // 記錄最後選擇的圖片類型，預設為 Title
+        // 資料模式 Manual 區域記住最後使用的檢視頁籤；拖曳 PDF 後切換至封面圖像。
+        private string _manualViewPreferredTab = "PDF";
         // 保留目前資料模式 Manual PDFium 工作階段的釋放動作，供非 Manual 分頁的 PDF 拖放匯入使用。
         private Action? _closeCurrentManualViewer;
         private bool _isRestoringState = false; // 🛡️ 開機還原防護鎖
@@ -5711,6 +5713,14 @@ namespace QuickPlayCSharp.UI
                         if (lines.Length >= 6) savedSelectionType = lines[5].Trim();
                         if (lines.Length >= 8) savedGroupId = lines[7].Trim();
                         if (lines.Length >= 9) savedPlatform = lines[8].Trim();
+                        // 第 10 行保存資料模式 Manual 內層頁籤（Cover / PDF）。
+                        // 舊版狀態檔沒有此行時，維持預設 PDF，確保向下相容。
+                        if (lines.Length >= 10 &&
+                            (lines[9].Trim().Equals("Cover", StringComparison.OrdinalIgnoreCase) ||
+                             lines[9].Trim().Equals("PDF", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            _manualViewPreferredTab = lines[9].Trim();
+                        }
 
                         // ⭐ 只要 last_selected_rom.txt 有排序紀錄，就還原上一次排序。
                         //    F5 / Reboot 與一般重新開啟程式使用完全相同的規則。
@@ -32383,22 +32393,64 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             $"pdfFound={!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath)}");
 
                         // 資料模式選取有 PDF 的遊戲時，若缺少 Manual 預覽圖，
-                        // 在背景產生第一頁 PNG；不阻塞右側面板的正常顯示。
+                        // 在背景產生第一頁圖片。產生成功後必須通知 UI 重新建立預覽，
+                        // 否則第一次建立畫面時圖片尚不存在，之後即使產生完成也會一直空白。
                         if (!string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath))
                         {
                             string pdfForPreview = manualPdfPath;
-                            _ = Task.Run(() =>
+                            GameRom gameForPreview = selectedGame!;
+                            _ = Task.Run(async () =>
                             {
                                 Stopwatch manualPreviewTimer = Stopwatch.StartNew();
+                                bool previewCreated = false;
                                 try
                                 {
-                                    return EnsureManualPreviewImageForPdf(pdfForPreview);
+                                    GpcDebug.WriteLine($"[ManualRefresh][WorkerStart] game={gameForPreview.RomName}; pdf={pdfForPreview}");
+                                    previewCreated = EnsureManualPreviewImageForPdf(pdfForPreview);
+                                    GpcDebug.WriteLine($"[ManualRefresh][WorkerEnd] game={gameForPreview.RomName}; created={previewCreated}; image={GetManualPreviewImagePathForRom(gameForPreview)}");
+                                }
+                                catch (Exception ex)
+                                {
+                                    GpcDebug.WriteLine($"[ManualPreview] 背景產生封面圖時發生錯誤：{ex}");
                                 }
                                 finally
                                 {
                                     GpcDebug.WriteLine(
                                         $"[GPC-PERF][RightPreviewDetail] phase=ManualPreviewBackgroundGeneration, " +
-                                        $"elapsedMs={manualPreviewTimer.ElapsedMilliseconds}, file={Path.GetFileName(pdfForPreview)}");
+                                        $"elapsedMs={manualPreviewTimer.ElapsedMilliseconds}, created={previewCreated}, " +
+                                        $"file={Path.GetFileName(pdfForPreview)}");
+                                }
+
+                                if (!previewCreated)
+                                    return;
+
+                                try
+                                {
+                                    await Dispatcher.InvokeAsync(() =>
+                                    {
+                                        // 背景產圖期間使用者可能已切換遊戲；只刷新仍然選取的同一款遊戲。
+                                        GameRom? currentGame = RomDataGrid.SelectedItem as GameRom;
+                                        bool sameGame = currentGame != null &&
+                                            (ReferenceEquals(currentGame, gameForPreview) ||
+                                             (string.Equals(currentGame.Platform, gameForPreview.Platform, StringComparison.OrdinalIgnoreCase) &&
+                                              string.Equals(currentGame.RomPath, gameForPreview.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                                              string.Equals(currentGame.RomName, gameForPreview.RomName, StringComparison.OrdinalIgnoreCase)));
+                                        GpcDebug.WriteLine(
+                                            $"[ManualRefresh][Decision] game={gameForPreview.RomName}; sameGame={sameGame}; " +
+                                            $"cardMode={_isModernCardView}; currentGame={currentGame?.RomName ?? "(null)"}; " +
+                                            $"previewCreated={previewCreated}; pdf={pdfForPreview}");
+
+                                        if (sameGame && !_isModernCardView)
+                                        {
+                                            GpcDebug.WriteLine(
+                                                $"[ManualPreview] 背景封面產生完成，刷新目前選取遊戲：{gameForPreview.RomName}");
+                                            UpdateRightPanelPreview("Manual");
+                                        }
+                                    }, System.Windows.Threading.DispatcherPriority.Loaded);
+                                }
+                                catch (Exception ex)
+                                {
+                                    GpcDebug.WriteLine($"[ManualPreview] 背景產圖後刷新封面失敗：{ex}");
                                 }
                             });
                             GpcDebug.WriteLine("[GPC-PERF][RightPreviewDetail] phase=QueueManualPreviewGeneration, background=true");
@@ -33330,6 +33382,221 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             manualTab.Content = CreateNoManualAvailableView();
                         }
+                        // Manual 內容採雙頁籤切換：第一頁圖像 / PDF 閱讀。
+                        // PDF 視圖保留在 TabControl 的非選取頁籤中，不因切換而重新建立，
+                        // 因此 PDFium 工作階段、頁碼及縮放狀態都能保留。
+                        {
+                            object originalManualContent = manualTab.Content;
+                            var manualViewTabs = new TabControl
+                            {
+                                Margin = new Thickness(0),
+                                Padding = new Thickness(0),
+                                AllowDrop = true
+                            };
+                            var manualImageTab = new TabItem { Header = "封面圖像" };
+                            var manualPdfTab = new TabItem { Header = "PDF 閱讀", Content = originalManualContent };
+
+                            string manualImagePath = GetManualPreviewImagePathForRom(selectedGame!);
+                            var manualImage = new System.Windows.Controls.Image
+                            {
+                                Stretch = Stretch.Uniform,
+                                HorizontalAlignment = HorizontalAlignment.Stretch,
+                                VerticalAlignment = VerticalAlignment.Stretch,
+                                StretchDirection = StretchDirection.Both,
+                                Margin = new Thickness(0),
+                                Tag = "Manual"
+                            };
+                            // 與資料模式其他圖檔相同：圖片依可用寬高等比例縮放，先碰到的邊界為準，不產生捲軸。
+                            var manualImageHost = new Grid
+                            {
+                                ClipToBounds = true,
+                                Margin = new Thickness(0)
+                            };
+                            manualImageHost.Children.Add(manualImage);
+                            bool hasManualPdf = !string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath);
+                            if (hasManualPdf && !string.IsNullOrWhiteSpace(manualImagePath) && File.Exists(manualImagePath))
+                            {
+                                try
+                                {
+                                    // 保留穩定的 UriSource 載入方式；另外明確略過舊 URI 快取，
+                                    // 確保同一路徑的封面 PNG 被覆寫後能讀取最新內容。
+                                    GpcDebug.WriteLine(
+                                        $"[ManualCover][LoadBegin] game={selectedGame!.RomName}; platform={selectedGame.Platform}; " +
+                                        $"pdfPath={manualPdfPath}; pdfExists={File.Exists(manualPdfPath)}; " +
+                                        $"imagePath={manualImagePath}; imageExists={File.Exists(manualImagePath)}; " +
+                                        $"imageLength={(File.Exists(manualImagePath) ? new FileInfo(manualImagePath).Length : -1)}; " +
+                                        $"format={_imageEditorConfig?.ManualPreviewImageFormat ?? "(null)"}");
+                                    var manualBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                                    manualBitmap.BeginInit();
+                                    manualBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                    // Manual 封面固定使用同一個檔案路徑；PDF 被重新匯入時，
+                                    // 必須略過 WPF 依 URI 保留的舊圖片快取，否則重建 Image
+                                    // 仍可能顯示上一版封面。
+                                    manualBitmap.CreateOptions =
+                                        System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache |
+                                        System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile;
+                                    manualBitmap.UriSource = new Uri(Path.GetFullPath(manualImagePath));
+                                    manualBitmap.EndInit();
+                                    manualBitmap.Freeze();
+                                    manualImage.Source = manualBitmap;
+                                    GpcDebug.WriteLine(
+                                        $"[ManualCover][LoadSuccess] game={selectedGame!.RomName}; " +
+                                        $"pixelWidth={manualBitmap.PixelWidth}; pixelHeight={manualBitmap.PixelHeight}; " +
+                                        $"uri={manualBitmap.UriSource}");
+                                }
+                                catch (Exception ex)
+                                {
+                                    GpcDebug.WriteLine(
+                                        $"[ManualCover][LoadFailed] game={selectedGame!.RomName}; " +
+                                        $"platform={selectedGame.Platform}; pdfPath={manualPdfPath}; " +
+                                        $"imagePath={manualImagePath}; imageExists={File.Exists(manualImagePath)}; " +
+                                        $"exception={ex}");
+                                    manualImageHost.Children.Add(new TextBlock
+                                    {
+                                        Text = "無法載入說明書第一頁圖片：\n" + ex.Message,
+                                        TextWrapping = TextWrapping.Wrap,
+                                        HorizontalAlignment = HorizontalAlignment.Center,
+                                        VerticalAlignment = VerticalAlignment.Center,
+                                        Margin = new Thickness(12)
+                                    });
+                                }
+                            }
+                            else if (!hasManualPdf)
+                            {
+                                // 沒有說明書時顯示專用預設封面圖，而不是空白提示文字。
+                                manualImage.Source = new System.Windows.Media.Imaging.BitmapImage(
+                                    new Uri("pack://application:,,,/UI/images/No_Manual_Available.png", UriKind.Absolute));
+                            }
+                            else
+                            {
+                                manualImageHost.Children.Add(new TextBlock
+                                {
+                                    Text = "封面圖像尚未產生。\n請重新匯入 PDF 以產生封面圖像。",
+                                    TextWrapping = TextWrapping.Wrap,
+                                    HorizontalAlignment = HorizontalAlignment.Center,
+                                    VerticalAlignment = VerticalAlignment.Center,
+                                    TextAlignment = TextAlignment.Center,
+                                    Margin = new Thickness(12)
+                                });
+                            }
+
+                            var manualImageMenu = new ContextMenu();
+                            var manualImagePreviewItem = new MenuItem { Header = "圖檔預覽" };
+                            manualImagePreviewItem.Click += (sender, args) =>
+                            {
+                                string path = GetManualPreviewImagePathForRom(selectedGame!);
+                                if (File.Exists(path)) LaunchConfiguredImagePreview(path, selectedGame!.RomName, "Manual");
+                                else TopmostMessageBox.Show("找不到說明書第一頁圖片。", "圖檔預覽", MessageBoxButton.OK, MessageBoxImage.Information);
+                            };
+                            var manualImageEditItem = new MenuItem { Header = "圖檔編輯" };
+                            manualImageEditItem.Click += (sender, args) =>
+                            {
+                                string path = GetManualPreviewImagePathForRom(selectedGame!);
+                                string editor = _imageEditorConfig?.EditorPath?.Trim() ?? string.Empty;
+                                if (!File.Exists(path))
+                                {
+                                    TopmostMessageBox.Show("找不到說明書第一頁圖片。", "圖檔編輯", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    return;
+                                }
+                                if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor))
+                                {
+                                    TopmostMessageBox.Show("請先設定圖檔編輯程式。", "圖檔編輯", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    return;
+                                }
+                                try
+                                {
+                                    string originalHash;
+                                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                                        originalHash = Convert.ToHexString(sha.ComputeHash(stream));
+                                    string arguments = _imageEditorConfig?.Arguments ?? string.Empty;
+                                    string quoted = "\"" + Path.GetFullPath(path) + "\"";
+                                    arguments = arguments.Contains("{image}", StringComparison.OrdinalIgnoreCase)
+                                        ? arguments.Replace("{image}", quoted, StringComparison.OrdinalIgnoreCase)
+                                        : (string.IsNullOrWhiteSpace(arguments) ? quoted : arguments + " " + quoted);
+                                    Process.Start(new ProcessStartInfo { FileName = editor, Arguments = arguments, UseShellExecute = false });
+                                    // 右鍵編輯後追蹤實際封面檔案；外部編輯器儲存完成後刷新封面快取。
+                                    _ = MonitorDroppedManualImageEditAsync(selectedGame!, path, originalHash, false);
+                                }
+                                catch (Exception ex)
+                                {
+                                    TopmostMessageBox.Show("無法啟動圖檔編輯程式：\n\n" + ex.Message, "圖檔編輯失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                }
+                            };
+                            var manualImageFolderItem = new MenuItem { Header = "開啟圖片資料夾" };
+                            manualImageFolderItem.Click += (sender, args) =>
+                            {
+                                string path = GetManualPreviewImagePathForRom(selectedGame!);
+                                string folder = Path.GetDirectoryName(path) ?? string.Empty;
+                                if (!Directory.Exists(folder))
+                                {
+                                    TopmostMessageBox.Show("找不到說明書圖片資料夾：\n\n" + folder, "開啟圖片資料夾", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    return;
+                                }
+                                if (!LaunchConfiguredImageFolder(path, folder, out string errorMessage, forceSelectFile: File.Exists(path)))
+                                    TopmostMessageBox.Show("無法開啟圖片資料夾：\n\n" + errorMessage, "開啟圖片資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                            };
+                            var manualPreviewPdfItem = new MenuItem { Header = "預覽說明書" };
+                            manualPreviewPdfItem.Click += (sender, args) =>
+                            {
+                                string reader = _imageEditorConfig?.ManualPreviewPath?.Trim() ?? string.Empty;
+                                if (string.IsNullOrWhiteSpace(manualPdfPath) || !File.Exists(manualPdfPath))
+                                {
+                                    TopmostMessageBox.Show("找不到目前遊戲的 PDF 說明書。", "預覽說明書", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    return;
+                                }
+                                if (string.IsNullOrWhiteSpace(reader) || !File.Exists(reader))
+                                {
+                                    TopmostMessageBox.Show("請先設定說明書預覽程式。", "預覽說明書", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    return;
+                                }
+                                try { Process.Start(new ProcessStartInfo { FileName = reader, Arguments = "\"" + Path.GetFullPath(manualPdfPath) + "\"", UseShellExecute = false }); }
+                                catch (Exception ex) { TopmostMessageBox.Show("無法啟動說明書預覽程式：\n\n" + ex.Message, "預覽說明書失敗", MessageBoxButton.OK, MessageBoxImage.Error); }
+                            };
+                            manualImageMenu.Items.Add(manualImagePreviewItem);
+                            manualImageMenu.Items.Add(manualImageEditItem);
+                            manualImageMenu.Items.Add(manualImageFolderItem);
+                            manualImageMenu.Items.Add(new Separator());
+                            manualImageMenu.Items.Add(manualPreviewPdfItem);
+                            manualImage.ContextMenu = manualImageMenu;
+                            manualImage.ContextMenuOpening += (sender, args) =>
+                            {
+                                string path = GetManualPreviewImagePathForRom(selectedGame!);
+                                bool hasImage = File.Exists(path);
+                                manualImagePreviewItem.IsEnabled = hasImage;
+                                manualImageEditItem.IsEnabled = hasImage;
+                                manualImageFolderItem.IsEnabled = Directory.Exists(Path.GetDirectoryName(path) ?? string.Empty);
+                                manualPreviewPdfItem.IsEnabled = !string.IsNullOrWhiteSpace(manualPdfPath) && File.Exists(manualPdfPath);
+                            };
+
+                            manualImageTab.Content = manualImageHost;
+                            manualViewTabs.Items.Add(manualImageTab);
+                            manualViewTabs.Items.Add(manualPdfTab);
+                            manualViewTabs.SelectedIndex = string.Equals(_manualViewPreferredTab, "Cover", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+                            if (!hasManualPdf) manualViewTabs.SelectedIndex = 0;
+                            manualViewTabs.SelectionChanged += (sender, args) =>
+                            {
+                                if (manualViewTabs.SelectedItem == manualImageTab) _manualViewPreferredTab = "Cover";
+                                else if (manualViewTabs.SelectedItem == manualPdfTab) _manualViewPreferredTab = "PDF";
+                            };
+                            manualViewTabs.AllowDrop = true;
+                            manualViewTabs.DragEnter += ManualTab_DragOver;
+                            manualViewTabs.DragOver += ManualTab_DragOver;
+                            manualViewTabs.Drop += ManualTab_Drop;
+                            manualImageHost.AllowDrop = true;
+                            manualImageHost.DragEnter += ManualTab_DragOver;
+                            manualImageHost.DragOver += ManualTab_DragOver;
+                            manualImageHost.Drop += ManualTab_Drop;
+                            if (originalManualContent is FrameworkElement pdfRoot)
+                            {
+                                pdfRoot.AllowDrop = true;
+                                pdfRoot.DragEnter += ManualTab_DragOver;
+                                pdfRoot.DragOver += ManualTab_DragOver;
+                                pdfRoot.Drop += ManualTab_Drop;
+                            }
+                            manualTab.Content = manualViewTabs;
+                        }
+
                         // TabItem 本身不是實際內容區；將 AllowDrop 與事件掛到目前內容根節點，
                         // 才能在拖曳到 PDF 預覽畫面中央時顯示 Copy 游標並接收 Drop。
                         if (manualTab.Content is FrameworkElement manualDropRoot)
@@ -35520,8 +35787,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private bool EnsureManualPreviewImageForPdf(string pdfPath, bool forceRefresh = false)
         {
+            GpcDebug.WriteLine($"[ManualPreview][Begin] pdfPath={pdfPath ?? "(null)"}; forceRefresh={forceRefresh}; " +
+                $"pdfExists={!string.IsNullOrWhiteSpace(pdfPath) && File.Exists(pdfPath)}");
             if (string.IsNullOrWhiteSpace(pdfPath) || !File.Exists(pdfPath))
+            {
+                GpcDebug.WriteLine("[ManualPreview][Skipped] PDF path is empty or file does not exist.");
                 return false;
+            }
 
             string folder = Path.GetDirectoryName(Path.GetFullPath(pdfPath)) ?? string.Empty;
             string stem = Path.GetFileNameWithoutExtension(pdfPath);
@@ -35587,11 +35859,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 防止多個觸發點同時產生同一張圖；已有結果時不覆蓋。
                 if (File.Exists(outputPath) && !forceRefresh) return false;
                 File.Move(tempPath, outputPath, forceRefresh);
+                GpcDebug.WriteLine($"[ManualPreview][Success] outputPath={outputPath}; length={new FileInfo(outputPath).Length}; format={manualFormat}");
                 return true;
             }
             catch (Exception ex)
             {
-                GpcDebug.WriteLine($"[ManualPreview] 產生說明書預覽圖失敗：{pdfPath}；{ex.Message}");
+                GpcDebug.WriteLine($"[ManualPreview][Failed] pdfPath={pdfPath}; outputPath={outputPath}; tempPath={tempPath}; exception={ex}");
                 return false;
             }
             finally
@@ -36416,7 +36689,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 $"{savedSelectionType}\n" +
                 $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
                 $"{savedGroupId}\n" +
-                $"{savedPlatform}";
+                $"{savedPlatform}\n" +
+                $"{(string.Equals(_manualViewPreferredTab, "Cover", StringComparison.OrdinalIgnoreCase) ? "Cover" : "PDF")}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
         {
@@ -47537,16 +47811,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
 
+                GpcDebug.WriteLine($"[ManualImport][Copied] game={game.RomName}; pdf={destinationPdf}; pdfLength={new FileInfo(destinationPdf).Length}");
                 bool previewCreated = await Task.Run(() =>
                     EnsureManualPreviewImageForPdf(destinationPdf, forceRefresh: true));
+                GpcDebug.WriteLine($"[ManualImport][PreviewResult] game={game.RomName}; created={previewCreated}; pdf={destinationPdf}");
 
                 // 取得實際輸出的預覽圖路徑（PNG/JPG 依設定），
                 // 後續訊息、外部編輯器及檔案監控全部共用此路徑。
                 string destinationImagePath = GetManualPreviewImagePathForRom(game);
+                GpcDebug.WriteLine($"[ManualImport][ResolvedImage] game={game.RomName}; image={destinationImagePath}; exists={File.Exists(destinationImagePath)}");
                 if (!File.Exists(destinationImagePath))
                     throw new FileNotFoundException("說明書第一頁圖片未成功產生。", destinationImagePath);
 
+                // 與一般圖片匯入共用既有 ImageExists 掃描及 SQLite 更新流程。
+                // Manual 的存在狀態以 PDF 為準，掃描完成後再刷新目前模式的畫面。
+                await RefreshImageExistsAndPersistForImportAsync(
+                    new List<GameRom> { game }, "ManualPdfImport");
+
                 _selectedGame = game;
+                // 不論 PDF 是從封面頁或閱讀頁拖入，完成後一律顯示最新封面圖像。
+                _manualViewPreferredTab = "Cover";
 
                 if (isCardMode)
                 {
@@ -47568,13 +47852,87 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
 
                     await LoadPagedGamesAsync(_allFilteredGames, "Manual");
+
+                    // 卡片頁面重建後恢復剛匯入的遊戲選取，避免刷新成功但使用者
+                    // 仍停留在另一張卡片而誤以為封面沒有更新。
+                    if (RomCardListBox != null && RomCardListBox.Items.Contains(game))
+                    {
+                        RomCardListBox.SelectedItem = game;
+                        RomCardListBox.ScrollIntoView(game);
+                    }
                 }
                 else
                 {
-                    // 資料模式保留原本選取的遊戲，直接刷新右側 Manual 預覽。
-                    await Dispatcher.InvokeAsync(
-                        () => UpdateRightPanelPreview("Manual"),
-                        System.Windows.Threading.DispatcherPriority.Background);
+                    // 資料模式匯入後，確保右側預覽重建時讀取的是本次匯入的遊戲。
+                    // UpdateRightPanelPreview 以 RomDataGrid.SelectedItem 為準，
+                    // 僅更新 _selectedGame 不足以保證它會載入剛產生的封面圖。
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (RomDataGrid.Items.Contains(game))
+                        {
+                            RomDataGrid.SelectedItem = game;
+                            RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(game);
+                        }
+
+                        _selectedGame = game;
+                        _manualViewPreferredTab = "Cover";
+
+                        // 重新建立 Manual 內容，讓封面 Image 使用新建立的 BitmapImage，
+                        // 並以 OnLoad 直接讀取剛產生的 PNG/JPG，避免沿用舊畫面來源。
+                        UpdateRightPanelPreview("Manual");
+
+                        // 匯入後再於右側預覽完成重建、版面配置完成時，
+                        // 明確選取外層 Manual 分頁及內層封面頁，避免重建期間
+                        // 原本的分頁還原流程覆蓋本次匯入要求的 Cover 選取。
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            try
+                            {
+                                var importedManualTab = GameImageTabControl.Items
+                                    .OfType<TabItem>()
+                                    .FirstOrDefault(t => string.Equals(
+                                        t.Header?.ToString()?.Trim(), "Manual",
+                                        StringComparison.OrdinalIgnoreCase));
+
+                                if (importedManualTab == null)
+                                {
+                                    string selectedOuterHeader = (GameImageTabControl.SelectedItem as TabItem)?.Header?.ToString() ?? "(null)";
+                                    GpcDebug.WriteLine(
+                                        $"[ManualImport][PostRefresh] game={game.RomName}; result=ManualTabNotFound; " +
+                                        $"outerTabs={GameImageTabControl.Items.Count}; selected={selectedOuterHeader}");
+                                    return;
+                                }
+
+                                GameImageTabControl.SelectedItem = importedManualTab;
+                                GameImageTabControl.UpdateLayout();
+
+                                if (importedManualTab.Content is TabControl importedManualViewTabs)
+                                {
+                                    importedManualViewTabs.SelectedIndex = 0;
+                                    importedManualViewTabs.UpdateLayout();
+
+                                    var coverImage = FindVisualChild<System.Windows.Controls.Image>(importedManualViewTabs);
+                                    GpcDebug.WriteLine(
+                                        $"[ManualImport][PostRefresh] game={game.RomName}; result=CoverSelected; " +
+                                        $"outerSelected={((GameImageTabControl.SelectedItem as TabItem)?.Header?.ToString() ?? "(null)")}; " +
+                                        $"innerSelectedIndex={importedManualViewTabs.SelectedIndex}; " +
+                                        $"imageSource={coverImage?.Source?.ToString() ?? "(null)"}; " +
+                                        $"imageSize={coverImage?.Source?.Width}x{coverImage?.Source?.Height}");
+                                }
+                                else
+                                {
+                                    GpcDebug.WriteLine(
+                                        $"[ManualImport][PostRefresh] game={game.RomName}; result=ManualContentNotTabControl; " +
+                                        $"contentType={importedManualTab.Content?.GetType().FullName ?? "(null)"}");
+                                }
+                            }
+                            catch (Exception postRefreshEx)
+                            {
+                                GpcDebug.WriteLine(
+                                    $"[ManualImport][PostRefresh][Failed] game={game.RomName}; error={postRefreshEx}");
+                            }
+                        }), System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    }, System.Windows.Threading.DispatcherPriority.Loaded);
                 }
 
                 MessageBoxResult editImageResult = TopmostMessageBox.Show(
@@ -50345,16 +50703,38 @@ RoutedEventArgs e)
     }
 
 /// <summary>
-/// GPC 全域診斷輸出開關。需要重新啟用 Debug 訊息時，只需將 Enabled 改為 true。
+/// GPC 全域診斷輸出開關。
 /// </summary>
 internal static class GpcDebug
 {
+    // 關閉診斷訊息輸出，保留呼叫點以便日後需要時重新啟用。
     public static readonly bool Enabled = false;
+    private static readonly object _logLock = new object();
+    private static string LogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "GamePowerCenter", "Logs", "GPC_ManualImageDebug.log");
 
     public static void WriteLine(string? message)
     {
-        if (Enabled)
-            Debug.WriteLine(message);
+        if (!Enabled || string.IsNullOrWhiteSpace(message))
+            return;
+
+        string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}";
+        Debug.WriteLine(line);
+        try
+        {
+            lock (_logLock)
+            {
+                string? folder = Path.GetDirectoryName(LogPath);
+                if (!string.IsNullOrWhiteSpace(folder))
+                    Directory.CreateDirectory(folder);
+                File.AppendAllText(LogPath, line + Environment.NewLine, System.Text.Encoding.UTF8);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[GpcDebug][LogWriteFailed] {ex}");
+        }
     }
 }
 
