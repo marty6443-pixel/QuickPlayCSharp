@@ -3501,6 +3501,9 @@ namespace QuickPlayCSharp.UI
             target.Is18Plus = old.Is18Plus;
             target.IsCompleted = old.IsCompleted;
             target.Parameters = old.Parameters;
+            // ROM Scan 必須保留使用者已設定的遊戲媒體種類。
+            target.GameMediaType = string.IsNullOrWhiteSpace(old.GameMediaType)
+                ? "Default" : old.GameMediaType;
             // Scan 只更新檔案清單與基本資料，不能重置既有遊玩時間。
             // Child 的累積時間必須從舊 cache 保留；Parent 的時間會在群組重建時
             // 重新計算為所有 Child 的總和，不沿用 Parent 自己的舊值。
@@ -4048,6 +4051,9 @@ namespace QuickPlayCSharp.UI
                             rom.Is18Plus = orphan.Is18Plus;
                             rom.IsCompleted = orphan.IsCompleted;
                             rom.Parameters = orphan.Parameters;
+                            // 孤兒快取移植時也必須保留使用者設定的遊戲媒體種類。
+                            rom.GameMediaType = string.IsNullOrWhiteSpace(orphan.GameMediaType)
+                                ? "Default" : orphan.GameMediaType;
                             // 孤兒快取移植時也必須保留遊玩時間；Parent 是容器，時間稍後由 Child 加總。
                             rom.TotalPlayTimeSeconds = orphan.IsGroupParent
                                 ? 0
@@ -14178,6 +14184,8 @@ namespace QuickPlayCSharp.UI
                 Series = rom.Series,
                 Comment = rom.Comment,
                 MaxPlayers = rom.MaxPlayers,
+                GameMediaType = string.IsNullOrWhiteSpace(rom.GameMediaType)
+                    ? "Default" : rom.GameMediaType,
                 IsFavorite = rom.IsFavorite,
                 IsExecutable = rom.IsExecutable,
                 Is18Plus = rom.Is18Plus,
