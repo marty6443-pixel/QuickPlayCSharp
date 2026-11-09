@@ -23470,15 +23470,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .Replace("%ROMNAME%", pureRomName)
                     .Replace("%ROMMAMENAME%", romMame);
             }
-            else
-            {
-                args = $"\"{fullRomPath}\"";
-            }
 
+            // 模擬器基本參數空白時，不自動傳入 ROM 路徑；只有明確設定的參數才會傳給模擬器。
             if (!string.IsNullOrWhiteSpace(rom.Parameters))
             {
-                args = $"{args.Trim()} {rom.Parameters.Trim()}";
+                string gameParameters = rom.Parameters.Trim();
+                args = string.IsNullOrWhiteSpace(args)
+                    ? gameParameters
+                    : $"{args.Trim()} {gameParameters}";
             }
+
             return args;
         }
         private void ExecuteCommandHidden(string fullCommand)
