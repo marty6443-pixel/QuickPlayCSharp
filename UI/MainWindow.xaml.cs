@@ -1545,6 +1545,10 @@ namespace QuickPlayCSharp.UI
             // 是否在資料模式與卡片模式顯示素材完整徽章
             public bool ShowImageCompletenessMark { get; set; } = false;
 
+            // 全圖檔完整遊戲判定是否納入 Box / Flyer（舊設定檔缺少欄位時預設 true）
+            public bool FullImageIncludeBox { get; set; } = true;
+            public bool FullImageIncludeFlyer { get; set; } = true;
+
             // AI 網路圖片搜尋模式：GeminiImageSearch / FreeLiteDuckDuckGo
             public string AIImageSearchMode { get; set; } = "GeminiImageSearch";
 
@@ -42879,6 +42883,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _imageEditorConfig.AIImageSearchModel);
             }
 
+            ImageCompletenessMarkHelper.IncludeBox = _imageEditorConfig.FullImageIncludeBox;
+            ImageCompletenessMarkHelper.IncludeFlyer = _imageEditorConfig.FullImageIncludeFlyer;
             ImageCompletenessMarkHelper.Enabled =
                 _imageEditorConfig.ShowImageCompletenessMark;
             RefreshImageCompletenessMarkDisplay();
@@ -43001,7 +43007,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _imageEditorConfig.AIImageSearchModels,
                 _imageEditorConfig.ManualPreviewPath,
                 _imageEditorConfig.ShowImageCompletenessMark,
-                _imageEditorConfig.ManualPreviewImageFormat);
+                _imageEditorConfig.ManualPreviewImageFormat,
+                _imageEditorConfig.FullImageIncludeBox,
+                _imageEditorConfig.FullImageIncludeFlyer);
 
             win.Owner = this;
             win.GameImageScanRequested += ImageEditorSettingsWindow_GameImageScanRequested;
@@ -43050,6 +43058,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 _imageEditorConfig.ShowImageCompletenessMark =
                     win.ShowImageCompletenessMark;
+                _imageEditorConfig.FullImageIncludeBox = win.FullImageIncludeBox;
+                _imageEditorConfig.FullImageIncludeFlyer = win.FullImageIncludeFlyer;
+                ImageCompletenessMarkHelper.IncludeBox = _imageEditorConfig.FullImageIncludeBox;
+                ImageCompletenessMarkHelper.IncludeFlyer = _imageEditorConfig.FullImageIncludeFlyer;
                 ImageCompletenessMarkHelper.Enabled =
                     _imageEditorConfig.ShowImageCompletenessMark;
 
@@ -50694,7 +50706,9 @@ RoutedEventArgs e)
                 _allScannedRoms,
                 ClassicSeriesNames,
                 HasManualPdfForRom,
-                IsImageTypeApplicable);
+                IsImageTypeApplicable,
+                _imageEditorConfig.FullImageIncludeBox,
+                _imageEditorConfig.FullImageIncludeFlyer);
 
             statWin.Owner = this;
             statWin.ShowDialog();
@@ -50743,6 +50757,8 @@ internal static class GpcDebug
     internal static class ImageCompletenessMarkHelper
     {
         public static bool Enabled { get; set; }
+        public static bool IncludeBox { get; set; } = true;
+        public static bool IncludeFlyer { get; set; } = true;
 
         // 由 MainWindow 提供既有的 Anchor Child 解析方式，避免在 Helper 中
         // 另寫一套可能與群組管理邏輯不一致的辨識規則。
@@ -50794,6 +50810,10 @@ internal static class GpcDebug
 
             foreach (string type in requiredTypes)
             {
+                if (type.Equals("Box", StringComparison.OrdinalIgnoreCase) && !IncludeBox)
+                    continue;
+                if (type.Equals("Flyer", StringComparison.OrdinalIgnoreCase) && !IncludeFlyer)
+                    continue;
                 if (ApplicabilityResolver != null && !ApplicabilityResolver(rom, type))
                     continue;
                 if (!values.TryGetValue(type, out bool exists) || !exists)

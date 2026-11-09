@@ -25,6 +25,8 @@ namespace QuickPlayCSharp.UI
         public string ManualPreviewImageFormat { get; private set; } = "png";
         public bool AskReplaceImageLibraryAfterScreenshot { get; private set; } = false;
         public bool ShowImageCompletenessMark { get; private set; } = false;
+        public bool FullImageIncludeBox { get; private set; } = true;
+        public bool FullImageIncludeFlyer { get; private set; } = true;
         public string AIImageSearchMode { get; private set; } = "GeminiImageSearch";
         public string AIImageSearchModel { get; private set; } = "gemini-3.1-flash-image";
         public List<string> AIImageSearchModels { get; private set; } = new List<string>();
@@ -48,7 +50,9 @@ namespace QuickPlayCSharp.UI
             List<string>? aiImageSearchModels = null,
             string manualPreviewPath = "",
             bool showImageCompletenessMark = false,
-            string manualPreviewImageFormat = "png")
+            string manualPreviewImageFormat = "png",
+            bool fullImageIncludeBox = true,
+            bool fullImageIncludeFlyer = true)
         {
             InitializeComponent();
 
@@ -86,6 +90,9 @@ namespace QuickPlayCSharp.UI
 
             ChkShowImageCompletenessMark.IsChecked =
                 showImageCompletenessMark;
+
+            ChkFullImageIncludeBox.IsChecked = fullImageIncludeBox;
+            ChkFullImageIncludeFlyer.IsChecked = fullImageIncludeFlyer;
 
             CbAIImageSearchMode.Items.Clear();
             CbAIImageSearchMode.Items.Add("Gemini Image Search（付費 API）");
@@ -733,6 +740,8 @@ namespace QuickPlayCSharp.UI
                 askReplaceImageLibraryAfterScreenshot;
             ShowImageCompletenessMark =
                 showImageCompletenessMark;
+            FullImageIncludeBox = ChkFullImageIncludeBox.IsChecked == true;
+            FullImageIncludeFlyer = ChkFullImageIncludeFlyer.IsChecked == true;
             AIImageSearchMode = aiImageSearchMode;
             AIImageSearchModel = aiImageSearchModel;
 

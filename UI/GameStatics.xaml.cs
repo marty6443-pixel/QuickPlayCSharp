@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Models;
+﻿using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,12 +15,16 @@ namespace QuickPlayCSharp.UI
 
         private readonly HashSet<string> _classicSeriesNames;
         private readonly Func<GameRom, string, bool>? _isImageTypeApplicable;
+        private readonly bool _fullImageIncludeBox;
+        private readonly bool _fullImageIncludeFlyer;
 
         public GameStatics(
             IEnumerable<GameRom> allRoms,
             IEnumerable<string>? classicSeriesNames = null,
             Func<GameRom, bool>? hasManualPdf = null,
-            Func<GameRom, string, bool>? isImageTypeApplicable = null)
+            Func<GameRom, string, bool>? isImageTypeApplicable = null,
+            bool fullImageIncludeBox = true,
+            bool fullImageIncludeFlyer = true)
         {
             InitializeComponent();
 
@@ -30,6 +34,8 @@ namespace QuickPlayCSharp.UI
                 ?? new List<GameRom>();
 
             _isImageTypeApplicable = isImageTypeApplicable;
+            _fullImageIncludeBox = fullImageIncludeBox;
+            _fullImageIncludeFlyer = fullImageIncludeFlyer;
 
             _classicSeriesNames = new HashSet<string>(
                 classicSeriesNames?
@@ -320,7 +326,10 @@ namespace QuickPlayCSharp.UI
 
                 // applicableTypes 已依 GameMediaType / 平台設定建立，
                 // 因此只檢查該遊戲實際適用的圖種，並且包含 Manual。
-                var imageTypes = applicableTypes.ToList();
+                var imageTypes = applicableTypes
+                    .Where(type => _fullImageIncludeBox || !type.Equals("Box", StringComparison.OrdinalIgnoreCase))
+                    .Where(type => _fullImageIncludeFlyer || !type.Equals("Flyer", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
 
                 if (imageTypes.Count == 0)
                     continue;
