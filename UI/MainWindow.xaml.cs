@@ -3403,17 +3403,31 @@ namespace QuickPlayCSharp.UI
         private void ApplyGeneralPlatformNameExchangePolicy(IEnumerable<GameRom> roms) =>
             ApplyNameExchangePolicy(roms);
 
-        private bool TryPersistAiAlternativeName(GameRom source, string translatedName)
+        private async Task<bool> TryPersistAiAlternativeNameAsync(GameRom source, string translatedName)
         {
             if (source == null || string.IsNullOrWhiteSpace(translatedName)) return false;
-            GameRom target = FindSameRomInAllScannedRoms(source) ?? source;
-            if (!_romCacheRowIds.TryGetValue(target, out long rowId) || rowId <= 0)
+
+            GameRom target;
+            RomCacheSqliteStore.NameFields? stored;
+            await _writeLock.WaitAsync();
+            try
             {
-                GpcDebug.WriteLine($"[AI Name Update] Missing safe SQLite RowId mapping; platform={source.Platform}; path={source.RomPath}; group={source.GroupId}");
-                return false;
+                // RowId 對照表可能在完整同步或平台替換時更新，必須在取得寫入鎖後讀取。
+                target = FindSameRomInAllScannedRoms(source) ?? source;
+                if (!_romCacheRowIds.TryGetValue(target, out long rowId) || rowId <= 0)
+                {
+                    GpcDebug.WriteLine($"[AI Name Update] Missing safe SQLite RowId mapping; platform={source.Platform}; path={source.RomPath}; group={source.GroupId}");
+                    return false;
+                }
+
+                stored = RomCacheSqliteStore.UpdateAlternativeNameAndReadNames(
+                    GetRomCacheSqlitePath(), rowId, translatedName);
             }
-            RomCacheSqliteStore.NameFields? stored = RomCacheSqliteStore.UpdateAlternativeNameAndReadNames(
-                GetRomCacheSqlitePath(), rowId, translatedName);
+            finally
+            {
+                _writeLock.Release();
+            }
+
             if (stored == null) return false;
 
             bool previousGuard = _isApplyingNameExchange;
@@ -13612,6 +13626,7 @@ namespace QuickPlayCSharp.UI
                 return false;
 
             var timer = Stopwatch.StartNew();
+            await _writeLock.WaitAsync();
             try
             {
                 var originalItems = _allScannedRoms
@@ -13677,6 +13692,10 @@ namespace QuickPlayCSharp.UI
                 _isDataDirty = true;
                 GpcDebug.WriteLine($"[RomCacheDiag] PLATFORM REPLACE FAILED platform={platform}, elapsedMs={timer.ElapsedMilliseconds}, exception={ex}");
                 return false;
+            }
+            finally
+            {
+                _writeLock.Release();
             }
         }
 
@@ -15051,13 +15070,45 @@ namespace QuickPlayCSharp.UI
             GpcDebug.WriteLine($"[GameMediaType][PersistBegin] changed={changed.Count}; rowMap={_romCacheRowIds.Count}; trackingReady={_romTrackingReady}");
             foreach (var item in changed)
             {
-                if (!_romCacheRowIds.TryGetValue(item.Rom, out long rowId) || rowId <= 0)
+                long rowId = 0;
+                string? verified = null;
+
+                await _writeLock.WaitAsync();
+                try
                 {
-                    bool fullSaved = await SaveRomCacheToDiskAsync(fullSave: true);
-                    if (!fullSaved || !_romCacheRowIds.TryGetValue(item.Rom, out rowId) || rowId <= 0)
-                        throw new InvalidOperationException($"找不到遊戲媒體種類對應的 SQLite RowId：{item.Rom.RomName}");
+                    if (_romCacheRowIds.TryGetValue(item.Rom, out long mappedRowId) && mappedRowId > 0)
+                    {
+                        rowId = mappedRowId;
+                        verified = await Task.Run(() => RomCacheSqliteStore.UpdateGameMediaType(
+                            GetRomCacheSqlitePath(), rowId, item.Value));
+                    }
                 }
-                string verified = await Task.Run(() => RomCacheSqliteStore.UpdateGameMediaType(GetRomCacheSqlitePath(), rowId, item.Value));
+                finally
+                {
+                    _writeLock.Release();
+                }
+
+                if (rowId <= 0)
+                {
+                    // 缺少 RowId 時先在鎖外執行完整同步，避免持鎖後再次呼叫會取得同一把鎖的儲存流程。
+                    bool fullSaved = await SaveRomCacheToDiskAsync(fullSave: true);
+                    if (!fullSaved)
+                        throw new InvalidOperationException($"找不到遊戲媒體種類對應的 SQLite RowId，且完整同步失敗：{item.Rom.RomName}");
+
+                    await _writeLock.WaitAsync();
+                    try
+                    {
+                        if (!_romCacheRowIds.TryGetValue(item.Rom, out rowId) || rowId <= 0)
+                            throw new InvalidOperationException($"完整同步後仍找不到遊戲媒體種類對應的 SQLite RowId：{item.Rom.RomName}");
+                        verified = await Task.Run(() => RomCacheSqliteStore.UpdateGameMediaType(
+                            GetRomCacheSqlitePath(), rowId, item.Value));
+                    }
+                    finally
+                    {
+                        _writeLock.Release();
+                    }
+                }
+
                 GpcDebug.WriteLine($"[GameMediaType][PersistVerified] game={item.Rom.RomName}; rowId={rowId}; expected={item.Value}; actual={verified}");
                 if (!string.Equals(verified, item.Value, StringComparison.Ordinal))
                     throw new InvalidDataException($"SQLite 媒體種類讀回不一致：{item.Rom.RomName}");
@@ -37613,7 +37664,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             // AI 僅提供譯名；標準欄位一律由 SQLite 更新 AlternativeName 後讀回。
             var targetInAll = FindSameRomInAllScannedRoms(selectedRom);
-            if (targetInAll == null || !TryPersistAiAlternativeName(selectedRom, aiResultName))
+            if (targetInAll == null || !await TryPersistAiAlternativeNameAsync(selectedRom, aiResultName))
                 throw new InvalidOperationException("AI 譯名已取得，但 SQLite RowId 對照或資料列更新失敗；已停止更新，避免記憶體與資料庫不一致。");
 
             // =========================================================
@@ -38145,7 +38196,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        if (!TryPersistAiAlternativeName(rom, aiResultName))
+                        if (!await TryPersistAiAlternativeNameAsync(rom, aiResultName))
                         {
                             TopmostMessageBox.Show($"❌ 無法安全更新 SQLite 名稱資料（遊戲：{originalName}），批次作業已立即終止。", "SQLite 更新錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                             break;
@@ -38799,7 +38850,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                     else if (!string.IsNullOrWhiteSpace(aiResultName))
                     {
-                        if (!TryPersistAiAlternativeName(rom, aiResultName))
+                        if (!await TryPersistAiAlternativeNameAsync(rom, aiResultName))
                         {
                             TopmostMessageBox.Show($"❌ 無法安全更新 SQLite 名稱資料（平台遊戲：{originalName}），批次作業已立即終止。", "SQLite 更新錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                             break;
