@@ -7887,6 +7887,15 @@ namespace QuickPlayCSharp.UI
 
             var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
 
+            // 只有存在遺失檔案時才追加狀態列文字，維持零遺失時的原始顯示。
+            string GetMissingFileStatusSuffix(IEnumerable<GameRom> scope)
+            {
+                int missingCount = scope.Count(r => !r.IsGroupParent && r.IsFileMissing);
+                return missingCount > 0
+                    ? $"/{missingCount}個遊戲檔案遺失"
+                    : string.Empty;
+            }
+
             // 🌟 判斷是否為「我的最愛」或「系列」平鋪檢視
             bool isFlatView =
                 tagStr == "FAVORITE_GAMES" ||
@@ -8042,7 +8051,8 @@ namespace QuickPlayCSharp.UI
                 statusText =
                     $"當前檢視：全部遊戲，總共載入 " +
                     $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(_allScannedRoms)}個遊戲檔案)。";
+                    $"({GetFileCountForScope(_allScannedRoms)}個遊戲檔案" +
+                    $"{GetMissingFileStatusSuffix(_allScannedRoms)})。";
             }
 
             // ====================================================================
@@ -8127,7 +8137,8 @@ namespace QuickPlayCSharp.UI
                 statusText =
                     $"當前檢視大類：【{currentCategory}】，旗下總共包含 " +
                     $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+                    $"({GetFileCountForScope(fullScope)}個遊戲檔案" +
+                    $"{GetMissingFileStatusSuffix(fullScope)})。";
             }
 
             // ====================================================================
@@ -8161,9 +8172,11 @@ namespace QuickPlayCSharp.UI
                             (!rom.IsGroupChild ||
                              rom.IsVisibleOnList));
 
-                    statusText =
-                        $"已載入全部 Softlist 平台遊戲，共 " +
-                        $"{filteredScope.Count} 款遊戲。";
+                    string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
+                    statusText = missingSuffix.Length > 0
+                        ? $"已載入全部 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲 " +
+                          $"({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
+                        : $"已載入全部 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
                 }
                 else
                 {
@@ -8199,10 +8212,12 @@ namespace QuickPlayCSharp.UI
                                 (!rom.IsGroupChild ||
                                  rom.IsVisibleOnList));
 
-                        statusText =
-                            $"已載入 Softlist 平台 【{baseNameWithoutSl}】 " +
-                            $"及其所有裝置遊戲，共 " +
-                            $"{filteredScope.Count} 款遊戲。";
+                        string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
+                        statusText = missingSuffix.Length > 0
+                            ? $"已載入 Softlist 平台 【{baseNameWithoutSl}】及其所有裝置遊戲，共 " +
+                              $"{filteredScope.Count} 款遊戲 ({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
+                            : $"已載入 Softlist 平台 【{baseNameWithoutSl}】及其所有裝置遊戲，共 " +
+                              $"{filteredScope.Count} 款遊戲。";
                     }
                     else
                     {
@@ -8223,10 +8238,13 @@ namespace QuickPlayCSharp.UI
                         string displayName =
                             currentPlatform.Replace("-SL", "");
 
+                        int platformGameFileCount = GetFileCountForScope(fullScope);
+
                         statusText =
                             $"已載入平台 【{displayName}】 的遊戲，共 " +
                             $"{filteredScope.Count} 款遊戲 " +
-                            $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+                            $"({platformGameFileCount}個遊戲檔案" +
+                            $"{GetMissingFileStatusSuffix(fullScope)})。";
                     }
                 }
             }
@@ -8251,9 +8269,11 @@ namespace QuickPlayCSharp.UI
                         (!r.IsGroupChild ||
                          r.IsVisibleOnList));
 
-                statusText =
-                    $"當前檢視：所有 Softlist 平台遊戲，共 " +
-                    $"{filteredScope.Count} 款遊戲。";
+                string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
+                statusText = missingSuffix.Length > 0
+                    ? $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲 " +
+                      $"({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
+                    : $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
             }
 
             // ====================================================================
