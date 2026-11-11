@@ -2609,6 +2609,57 @@ namespace QuickPlayCSharp.UI
                     Order = index
                 })
                 .ToList();
+
+            // 卡片模式排序選單沿用資料模式目前的欄位排列，避免兩種模式順序不一致。
+            SyncCardSortItemsWithDatagridColumns();
+        }
+
+        private void SyncCardSortItemsWithDatagridColumns()
+        {
+            if (CmbCardSort == null || RomDataGrid == null)
+                return;
+
+            string selectedSortProperty = _activeSortPropertyName;
+            var sortableColumns = RomDataGrid.Columns
+                .Where(column => !string.IsNullOrWhiteSpace(column.SortMemberPath))
+                .Select(column => new
+                {
+                    Header = column.Header?.ToString() ?? string.Empty,
+                    SortProperty = NormalizeSortPropertyName(column.SortMemberPath)
+                })
+                .Where(item => !string.IsNullOrWhiteSpace(item.Header) &&
+                               !string.IsNullOrWhiteSpace(item.SortProperty))
+                .ToList();
+
+            _isSyncingCardSortControls = true;
+            try
+            {
+                CmbCardSort.Items.Clear();
+                foreach (var column in sortableColumns)
+                {
+                    CmbCardSort.Items.Add(new ComboBoxItem
+                    {
+                        Content = column.Header,
+                        Tag = column.SortProperty,
+                        VerticalContentAlignment = VerticalAlignment.Center
+                    });
+                }
+
+                ComboBoxItem? selectedItem = CmbCardSort.Items
+                    .OfType<ComboBoxItem>()
+                    .FirstOrDefault(item => string.Equals(
+                        NormalizeSortPropertyName(item.Tag?.ToString()),
+                        selectedSortProperty,
+                        StringComparison.OrdinalIgnoreCase));
+
+                CmbCardSort.SelectedItem = selectedItem ?? CmbCardSort.Items
+                    .OfType<ComboBoxItem>()
+                    .FirstOrDefault();
+            }
+            finally
+            {
+                _isSyncingCardSortControls = false;
+            }
         }
 
         private void SaveDatagridColumnSettings()
@@ -3010,6 +3061,7 @@ namespace QuickPlayCSharp.UI
             return value switch
             {
                 "GameType" => "SortGameType",
+                "GameMediaType" => "SortGameMediaType",
                 "Language" => "SortLanguage",
                 "PublishYear" => "SortPublishYear",
                 "Company" => "SortCompany",
@@ -3028,6 +3080,7 @@ namespace QuickPlayCSharp.UI
                 "SortSeries" => "Series",
                 "SortWeight" => "SortWeight",
                 "SortGameType" => "SortGameType",
+                "SortGameMediaType" => "SortGameMediaType",
                 "SortLanguage" => "SortLanguage",
                 "SortPublishYear" => "SortPublishYear",
                 "SortCompany" => "SortCompany",
@@ -3110,6 +3163,8 @@ namespace QuickPlayCSharp.UI
                 // Child 的排序來源就是 Parent，因此任何第一順位排序都能
                 // 讓 Child 與 Parent 保持在同一組。
                 rom.SortGameType = sortSource.GameType ?? string.Empty;
+                rom.SortGameMediaType = string.IsNullOrWhiteSpace(sortSource.GameMediaType)
+                    ? "Default" : sortSource.GameMediaType.Trim();
                 rom.SortLanguage = sortSource.Language ?? string.Empty;
                 rom.SortPublishYear = sortSource.PublishYear ?? string.Empty;
                 rom.SortCompany = sortSource.Company ?? string.Empty;
@@ -8886,6 +8941,9 @@ namespace QuickPlayCSharp.UI
         /// </summary>
         private List<GameRom> ApplyActiveSort(IEnumerable<GameRom> source)
         {
+            // 卡片模式與資料模式共用排序鍵；先更新群組 Parent/Child 的媒體種類排序值。
+            RebuildAllSortWeights();
+
             var list = (source ?? Enumerable.Empty<GameRom>()).Where(g => g != null).ToList();
             if (list.Count <= 1) return list;
 
@@ -9074,6 +9132,9 @@ namespace QuickPlayCSharp.UI
 
         private void ApplyDefaultSort()
         {
+            // 排序前重建排序鍵，確保遊戲媒體種類剛被修改時立即使用最新值。
+            RebuildAllSortWeights();
+
             // 排序前保存穩定的遊戲物件；CollectionView.Refresh 可能暫時清除控制項選取。
             GameRom? selectionBeforeSort = _isModernCardView
                 ? (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame)

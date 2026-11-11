@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 
@@ -296,6 +296,8 @@ namespace QuickPlayCSharp.Models
         // 第二順位仍統一使用 SortWeight，確保 Child 永遠緊跟在 Parent 後面。
         [System.Text.Json.Serialization.JsonIgnore]
         public string SortGameType { get; set; } = string.Empty;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string SortGameMediaType { get; set; } = string.Empty;
         [System.Text.Json.Serialization.JsonIgnore]
         public string SortLanguage { get; set; } = string.Empty;
         [System.Text.Json.Serialization.JsonIgnore]
