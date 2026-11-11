@@ -3683,6 +3683,9 @@ namespace QuickPlayCSharp.UI
                 Series = anchor.Series ?? string.Empty,
                 Comment = anchor.Comment ?? string.Empty,
                 MaxPlayers = anchor.MaxPlayers,
+                // ROM Scan 重建 Group Parent 時，必須沿用 Anchor Child 的遊戲媒體種類。
+                GameMediaType = string.IsNullOrWhiteSpace(anchor.GameMediaType)
+                    ? "Default" : anchor.GameMediaType,
                 IsFavorite = anchor.IsFavorite,
                 IsExecutable = anchor.IsExecutable,
                 Is18Plus = anchor.Is18Plus,
