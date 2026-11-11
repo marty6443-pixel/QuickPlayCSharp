@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.ComponentModel;
 using QuickPlayCSharp.Data;
 
 namespace QuickPlayCSharp.UI
@@ -80,6 +81,7 @@ namespace QuickPlayCSharp.UI
             // 從顯示確認視窗前就鎖定產生備份按鈕，避免使用者重複啟動備份流程。
             _isBackupRunning = true;
             BtnCreate.IsEnabled = false;
+            BtnClose.IsEnabled = false;
 
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
@@ -95,6 +97,7 @@ namespace QuickPlayCSharp.UI
             {
                 _isBackupRunning = false;
                 BtnCreate.IsEnabled = true;
+                BtnClose.IsEnabled = true;
                 return;
             }
 
@@ -103,6 +106,7 @@ namespace QuickPlayCSharp.UI
             BtnRestore.IsEnabled = false;
             BtnDelete.IsEnabled = false;
             BackupListBox.IsEnabled = false;
+            SetBackupStatus("正在準備備份…");
             Title = _originalWindowTitle + " — 備份準備中…";
 
             try
@@ -119,6 +123,7 @@ namespace QuickPlayCSharp.UI
                 // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
                 if (buildBasicDataResult == MessageBoxResult.Yes)
                 {
+                    SetBackupStatus("正在建立平台基本遊戲資料，請稍候…");
                     Title = _originalWindowTitle + " — 正在建立平台基本遊戲資料…";
                     // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
                     // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
@@ -143,52 +148,23 @@ namespace QuickPlayCSharp.UI
                 Directory.CreateDirectory(stagingDir);
                 string snapshotPath = Path.Combine(stagingDir, "rom_data.sqlite3");
                 bool cachePrepared;
-                Window? waitingForWriteWindow = null;
                 bool userCancelledWriteWait = false;
 
-                void ShowWriteWaitingWindow(string sqlitePath)
+                void ShowWriteWaitingStatus(string sqlitePath)
                 {
-                    if (waitingForWriteWindow != null)
-                        return;
-
-                    waitingForWriteWindow = new Window
-                    {
-                        Title = "請稍候",
-                        Owner = this,
-                        Width = 390,
-                        Height = 125,
-                        WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                        ResizeMode = ResizeMode.NoResize,
-                        WindowStyle = WindowStyle.ToolWindow,
-                        ShowInTaskbar = false,
-                        Topmost = true,
-                        Content = new TextBlock
-                        {
-                            Text = $"背景還有資料寫入 {Path.GetFileName(sqlitePath)} 檔案，請稍等...",
-                            TextWrapping = TextWrapping.Wrap,
-                            VerticalAlignment = VerticalAlignment.Center,
-                            HorizontalAlignment = HorizontalAlignment.Center,
-                            TextAlignment = TextAlignment.Center,
-                            Margin = new Thickness(22)
-                        }
-                    };
-                    waitingForWriteWindow.Show();
-                    waitingForWriteWindow.Activate();
+                    SetBackupStatus($"背景仍在寫入 {Path.GetFileName(sqlitePath)}，正在等待寫入完成…\n備份管理視窗會保持開啟，請稍候。");
+                    if (IsVisible) Activate();
                 }
 
                 try
                 {
                     cachePrepared = await _mainWindow.PrepareRomCacheForBackupAsync(
                         snapshotPath,
-                        onWaitingForWrite: ShowWriteWaitingWindow,
+                        onWaitingForWrite: ShowWriteWaitingStatus,
                         onWaitTimeout: sqlitePath =>
                         {
-                            if (waitingForWriteWindow != null)
-                            {
-                                waitingForWriteWindow.Close();
-                                waitingForWriteWindow = null;
-                            }
-
+                            SetBackupStatus($"資料庫 {Path.GetFileName(sqlitePath)} 已等待超過 1 分鐘，請選擇是否繼續等待。");
+                            if (IsVisible) Activate();
                             MessageBoxResult choice = TopmostMessageBox.Show(
                                 $"背景資料寫入 {Path.GetFileName(sqlitePath)} 已等待超過 1 分鐘。\n\n" +
                                 "要繼續等待寫入完成嗎？\n" +
@@ -200,7 +176,7 @@ namespace QuickPlayCSharp.UI
 
                             if (choice == MessageBoxResult.Yes)
                             {
-                                ShowWriteWaitingWindow(sqlitePath);
+                                ShowWriteWaitingStatus(sqlitePath);
                                 return Task.FromResult(true);
                             }
 
@@ -210,11 +186,7 @@ namespace QuickPlayCSharp.UI
                 }
                 finally
                 {
-                    if (waitingForWriteWindow != null)
-                    {
-                        waitingForWriteWindow.Close();
-                        waitingForWriteWindow = null;
-                    }
+                    if (IsVisible) Activate();
                 }
 
                 if (!cachePrepared)
@@ -237,6 +209,7 @@ namespace QuickPlayCSharp.UI
 
                 try
                 {
+                    SetBackupStatus("SQLite 快照已建立，正在複製 dats 備份資料…");
                     CopyDatsForBackup(_datsDir, stagingDir);
                 }
                 catch
@@ -249,6 +222,7 @@ namespace QuickPlayCSharp.UI
                 string zipFileName = $"{timeStr}.zip";
                 string targetZipPath = Path.Combine(_backupDir, zipFileName);
                 partialZipPath = targetZipPath + ".partial";
+                SetBackupStatus("正在壓縮備份檔，請稍候…");
                 Title = _originalWindowTitle + " — 正在壓縮備份，視窗仍可回應…";
 
                 // ZIP 壓縮是 CPU / 磁碟密集工作，移到背景執行，避免凍結 WPF UI。
@@ -266,6 +240,7 @@ namespace QuickPlayCSharp.UI
                 File.Move(partialZipPath, targetZipPath);
                 partialZipPath = null;
 
+                SetBackupStatus("備份完成。");
                 Title = _originalWindowTitle;
                 TopmostMessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 LoadBackupList();
@@ -287,11 +262,35 @@ namespace QuickPlayCSharp.UI
                 }
                 _isBackupRunning = false;
                 Title = _originalWindowTitle;
+                SetBackupStatus(string.Empty);
                 BtnCreate.IsEnabled = true;
+                BtnClose.IsEnabled = true;
                 BackupListBox.IsEnabled = true;
                 bool hasSelection = BackupListBox.SelectedItem != null;
                 BtnRestore.IsEnabled = hasSelection;
                 BtnDelete.IsEnabled = hasSelection;
+            }
+        }
+
+        private void SetBackupStatus(string message)
+        {
+            // 透過 FindName 取得 XAML 狀態文字，避免不同 XAML 編譯狀態下
+            // 未產生 BackupStatusText 欄位而造成 CS0103。
+            if (FindName("BackupStatusText") is TextBlock statusText)
+            {
+                statusText.Text = message;
+                statusText.Visibility = string.IsNullOrWhiteSpace(message)
+                    ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
+
+        private void Window_Closing(object? sender, CancelEventArgs e)
+        {
+            if (_isBackupRunning)
+            {
+                e.Cancel = true;
+                SetBackupStatus("備份仍在進行中，請等待完成後再關閉視窗。");
+                Activate();
             }
         }
 

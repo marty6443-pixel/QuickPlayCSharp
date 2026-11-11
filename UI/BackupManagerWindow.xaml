@@ -2,11 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="遊戲前端 - 設定檔備份管理" Height="400" Width="500" 
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Closing="Window_Closing">
     <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
@@ -18,8 +19,13 @@
                  FontFamily="Consolas" FontSize="12"
                  SelectionChanged="BackupListBox_SelectionChanged"/>
 
+        <!-- 備份進度：直接顯示在管理視窗內，避免額外等待視窗遮住主視窗。 -->
+        <Border Grid.Row="2" Margin="0,0,0,10" Padding="8" Background="#FFF3E0" CornerRadius="4">
+            <TextBlock x:Name="BackupStatusText" TextWrapping="Wrap" Foreground="#7A4B00" Visibility="Collapsed"/>
+        </Border>
+
         <!-- 下方按鈕列 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="BtnCreate" Content="➕ 產生備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnCreate_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             <Button x:Name="BtnRestore" Content="🔄 還原備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
             <Button x:Name="BtnDelete" Content="🗑️ 移除備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
