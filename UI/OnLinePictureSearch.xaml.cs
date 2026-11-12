@@ -20,6 +20,8 @@ namespace QuickPlayCSharp.UI
     {
         public OnlinePictureCandidate? SelectedCandidate { get; private set; }
 
+        public bool IsRetryRequested { get; private set; }
+
         public IReadOnlyList<OnlinePictureCandidate> Candidates { get; }
 
         /// <summary>
@@ -45,7 +47,8 @@ namespace QuickPlayCSharp.UI
             string imageTypeDescription,
             string priorityLanguage,
             IEnumerable<OnlinePictureCandidate> candidates,
-            Action<OnlinePictureCandidate>? previewRequested = null)
+            Action<OnlinePictureCandidate>? previewRequested = null,
+            string errorMessage = "")
             : this()
         {
             var candidateList = (candidates ?? Enumerable.Empty<OnlinePictureCandidate>())
@@ -60,10 +63,25 @@ namespace QuickPlayCSharp.UI
             TxtPlatform.Text = $"平台：{platform ?? string.Empty}";
             TxtImageType.Text = $"圖片種類：{imageTypeDescription ?? string.Empty}";
             TxtPriorityLanguage.Text = $"優先語言：{(string.IsNullOrWhiteSpace(priorityLanguage) ? "（未指定）" : priorityLanguage)}";
-            TxtFoundCount.Text = $"找到圖片數：{candidateList.Count}";
+            TxtFoundCount.Text = candidateList.Count > 0
+                ? $"找到圖片數：{candidateList.Count}"
+                : "找到圖片數：0";
 
             BuildSlots(Candidates);
             CandidatesItemsControl.ItemsSource = Slots;
+            if (candidateList.Count == 0)
+            {
+                CandidatesItemsControl.Visibility = Visibility.Collapsed;
+                EmptyResultPanel.Visibility = Visibility.Visible;
+                TxtEmptyResult.Text = string.IsNullOrWhiteSpace(errorMessage)
+                    ? "找不到符合條件的圖片。"
+                    : $"搜尋發生錯誤：{errorMessage}";
+            }
+            else
+            {
+                CandidatesItemsControl.Visibility = Visibility.Visible;
+                EmptyResultPanel.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void BuildSlots(IEnumerable<OnlinePictureCandidate> candidates)
@@ -155,8 +173,16 @@ namespace QuickPlayCSharp.UI
             DialogResult = true;
         }
 
+        private void RetryButton_Click(object sender, RoutedEventArgs e)
+        {
+            IsRetryRequested = true;
+            SelectedCandidate = null;
+            DialogResult = false;
+        }
+
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            IsRetryRequested = false;
             SelectedCandidate = null;
             DialogResult = false;
         }

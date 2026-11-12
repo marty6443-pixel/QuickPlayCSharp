@@ -265,6 +265,8 @@ namespace QuickPlayCSharp.UI
         private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
         // ⭕ 連續按鍵搜尋緩衝區
         private string _searchPrefixBuffer = string.Empty;
+        // 字首搜尋世代：每次新按鍵都淘汰前一次尚未完成的非同步載入與延遲定位。
+        private long _romPrefixSearchGeneration = 0;
         // ⭕ 用來倒數清空緩衝區的計時器
         private System.Windows.Threading.DispatcherTimer? _searchResetTimer;
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
@@ -362,6 +364,8 @@ namespace QuickPlayCSharp.UI
         private GameRom? _lastSelectedChildForPlatformSwitch = null;
         // 排序/群組更新的定位世代：較新的更新會使舊的延後定位失效。
         private int _selectionRestoreGeneration = 0;
+        // 編輯模式進出時的延遲選取還原世代；使用者一旦重新點選或操作鍵盤，舊還原工作立即失效。
+        private int _editSelectionRestoreGeneration = 0;
         // 平台切換前指定的目標遊戲；用於「回到運行平台」時在首次綁定清單前直接選取，避免先閃到第一筆。
         private GameRom? _pendingPlatformSwitchSelection = null;
 
@@ -390,6 +394,11 @@ namespace QuickPlayCSharp.UI
         private bool _isScanningRoms = false;
         // 掃描重建平台期間 _allScannedRoms 可能暫時不完整，
         private bool _isRomScanningForDeltaProtection = false;
+        // 線上圖片搜尋是全域單一工作；從關鍵字視窗開始，直到結果視窗關閉才解除。
+        private bool _isOnlineImageSearchActive = false;
+        private string _onlineImageSearchLastKeyword = string.Empty;
+        private string _onlineImageSearchError = string.Empty;
+        private bool _onlineImageSearchWasCancelled = false;
 
         private readonly SemaphoreSlim _imageScanGate = new SemaphoreSlim(1, 1);
 
@@ -6472,6 +6481,15 @@ namespace QuickPlayCSharp.UI
             var perfTimer = Stopwatch.StartNew();
             try
             {
+            if (_isOnlineImageSearchActive)
+            {
+                TopmostMessageBox.Show(
+                    "目前正在進行線上圖片搜尋，請等待搜尋流程結束後再執行 ROM Scan。",
+                    "線上圖片搜尋進行中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
             // 🛡️【讀寫安全撞車防線】：如果此時大庫正在寫入硬碟中，強制全面中斷操作！
             if (_isSavingToDisk)
             {
@@ -9266,6 +9284,9 @@ namespace QuickPlayCSharp.UI
 
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            // 使用者開始新的鍵盤操作後，任何編輯模式進出所排定的舊選取還原都必須取消。
+            Interlocked.Increment(ref _editSelectionRestoreGeneration);
+
             if (e.Key is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
             {
             }
@@ -10032,9 +10053,14 @@ namespace QuickPlayCSharp.UI
             if (_suppressDataGridAutoScrollAfterBatch)
                 return;
 
+            // 多選時以目前真正的 SelectedItem 為焦點錨點；CurrentCell 可能仍指向
+            // 編輯前或前一次點擊的舊列，不能讓它覆蓋使用者目前的多選狀態。
             GameRom? currentRom =
-                RomDataGrid.CurrentCell.Item as GameRom
+                (RomDataGrid.SelectedItems.Count > 1
+                    ? RomDataGrid.SelectedItem as GameRom
+                    : null)
                 ?? RomDataGrid.SelectedItem as GameRom
+                ?? RomDataGrid.CurrentCell.Item as GameRom
                 ?? _selectedGame;
 
             if (currentRom == null || !RomDataGrid.Items.Contains(currentRom))
@@ -10892,6 +10918,12 @@ namespace QuickPlayCSharp.UI
 
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
+            if (_isOnlineImageSearchActive)
+            {
+                TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。";
+                return;
+            }
+
             var perfTimer = Stopwatch.StartNew();
             try
             {
@@ -14727,6 +14759,12 @@ namespace QuickPlayCSharp.UI
         // ================================================================
         private async Task EnterEditModeAsync()
         {
+            if (_isOnlineImageSearchActive)
+            {
+                TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。";
+                return;
+            }
+
             if (_isEditingMode || _isPreparingEditBackup)
                 return;
 
@@ -14859,6 +14897,16 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
+            if (!_isEditingMode && _isOnlineImageSearchActive)
+            {
+                TopmostMessageBox.Show(
+                    "目前正在進行線上圖片搜尋，請等待搜尋流程結束後再進入資料編輯模式。",
+                    "線上圖片搜尋進行中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
             // ⭐ 尋找譯名尚未完成前，不允許進入資料編輯模式。
             // 已經在編輯模式時仍可正常按「資料鎖定」，不在這裡攔截。
             if (!_isEditingMode && _isSearchingGameAlias)
@@ -16561,6 +16609,12 @@ namespace QuickPlayCSharp.UI
                     break;
 
                 case System.Windows.Input.Key.F5:
+                    if (_isOnlineImageSearchActive)
+                    {
+                        TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前禁止按 F5 重新載入。";
+                        return;
+                    }
+
                     if (_isInitializing || _isRestoringState)
                     {
                         TxtStatus.Text = "⚠️ 系統仍在初始化或還原畫面，請稍候再按 F5。";
@@ -17288,15 +17342,24 @@ namespace QuickPlayCSharp.UI
         // 外，再對實際 DataGridRow 呼叫 BringIntoView，並在多個
         // Dispatcher 階段補做一次。
         // ============================================================
-        private void ForceRevealPrefixSearchTarget(GameRom targetRom)
+        private void ForceRevealPrefixSearchTarget(
+            GameRom targetRom,
+            long prefixSearchGeneration)
         {
-            if (targetRom == null || RomDataGrid == null)
+            if (targetRom == null || RomDataGrid == null ||
+                prefixSearchGeneration != System.Threading.Interlocked.Read(
+                    ref _romPrefixSearchGeneration))
                 return;
 
             void Reveal()
             {
                 try
                 {
+                    // Dispatcher 延遲回呼可能晚於下一次按鍵；舊目標不得再改寫選取或捲動。
+                    if (prefixSearchGeneration != System.Threading.Interlocked.Read(
+                            ref _romPrefixSearchGeneration))
+                        return;
+
                     if (RomDataGrid.Items.Count == 0 ||
                         !RomDataGrid.Items.Contains(targetRom))
                         return;
@@ -17414,6 +17477,11 @@ namespace QuickPlayCSharp.UI
         {
             if (_isEditingMode)
                 return;
+
+            // 每次字首搜尋按鍵建立新世代。舊的卡片載入完成回呼、DataGrid
+            // Reveal 與焦點同步回呼都必須先確認世代，避免跳回前一個目標。
+            long prefixSearchGeneration = System.Threading.Interlocked.Increment(
+                ref _romPrefixSearchGeneration);
 
             // ⭐ 卡片模式開機時，DataGrid 尚未建立 ItemsSource 是正常情況。
             // 字母搜尋不能因此直接 return；否則必須先切到傳統模式再切回
@@ -17631,6 +17699,11 @@ namespace QuickPlayCSharp.UI
                     // 目標不在目前頁面時，先載入目標所在頁。
                     await LoadPagedGamesAsync(cardGames);
 
+                    // 載入期間可能又按了其他字母；舊搜尋不得覆蓋新目標。
+                    if (prefixSearchGeneration != System.Threading.Interlocked.Read(
+                            ref _romPrefixSearchGeneration))
+                        return;
+
                     if (RomCardListBox != null)
                     {
                         RomCardListBox.SelectedItem = cardTargetRom;
@@ -17825,7 +17898,7 @@ namespace QuickPlayCSharp.UI
                 // ⭐ 字母搜尋一定要把目標遊戲真正定位到畫面。
                 // 不再以 RomPath 是否存在作為條件，Group Parent 也必須能定位。
                 // 同時不受一般批次操作的 ScrollIntoView suppression 影響。
-                ForceRevealPrefixSearchTarget(targetRom);
+                ForceRevealPrefixSearchTarget(targetRom, prefixSearchGeneration);
 
                 // 將鍵盤焦點重新放回搜尋到的 Row，讓下一次 ↑ / ↓
                 // 從真正搜尋到的遊戲繼續移動。
@@ -17844,6 +17917,10 @@ namespace QuickPlayCSharp.UI
                 _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
+                        if (prefixSearchGeneration != System.Threading.Interlocked.Read(
+                                ref _romPrefixSearchGeneration))
+                            return;
+
                         try
                         {
                             RomDataGrid.UpdateLayout();
@@ -17895,6 +17972,10 @@ namespace QuickPlayCSharp.UI
                 _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
+                        if (prefixSearchGeneration != System.Threading.Interlocked.Read(
+                                ref _romPrefixSearchGeneration))
+                            return;
+
                         try
                         {
                             if (RomDataGrid == null ||
@@ -45934,13 +46015,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private async Task<List<AISearchedImageResult>> SearchAndDownloadAIImageAsync(
             GameRom rom,
-            string imageType)
+            string imageType,
+            string? previousKeyword = null)
         {
+            _onlineImageSearchError = string.Empty;
+            _onlineImageSearchWasCancelled = false;
+
             if (rom == null || string.IsNullOrWhiteSpace(imageType))
                 return new List<AISearchedImageResult>();
 
-            string gameFileName = GetAIFileBaseName(rom);
-            string alternativeName = rom.AlternativeName?.Trim() ?? string.Empty;
+            try
+            {
+                string gameFileName = GetAIFileBaseName(rom);
+                string alternativeName = rom.AlternativeName?.Trim() ?? string.Empty;
             string gameName = rom.RomName?.Trim() ?? string.Empty;
             string company = rom.Company?.Trim() ?? string.Empty;
             string year = rom.PublishYear?.Trim() ?? string.Empty;
@@ -45963,12 +46050,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Timeout = TimeSpan.FromSeconds(20)
             };
 
-            client.DefaultRequestHeaders.TryAddWithoutValidation(
-                "User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
+                client.DefaultRequestHeaders.TryAddWithoutValidation(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/153 Safari/537.36");
 
-            try
-            {
                 // 「現在遊戲名稱語言」是 AI 名稱管理設定 TargetLanguage，
                 // 不是遊戲列表中的 rom.Language。
                 // LaunchBox 關鍵字優先使用 English：
@@ -46014,13 +46099,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string defaultEditableKeyword = string.IsNullOrWhiteSpace(platform)
                     ? normalizedSourceName
                     : $"{normalizedSourceName} platform: {platform.Trim()}";
+                string suggestedKeyword = string.IsNullOrWhiteSpace(previousKeyword)
+                    ? defaultEditableKeyword
+                    : previousKeyword;
                 string? confirmedKeyword = ShowOnlineImageSearchKeywordDialog(
-                    gameName, platform, imageTypeDescription, language, defaultEditableKeyword);
+                    gameName, platform, imageTypeDescription, language, suggestedKeyword);
 
                 if (string.IsNullOrWhiteSpace(confirmedKeyword))
                 {
+                    _onlineImageSearchWasCancelled = true;
                     return new List<AISearchedImageResult>();
                 }
+
+                _onlineImageSearchLastKeyword = confirmedKeyword;
 
                 var parsedKeyword = ParseEditableLaunchBoxKeyword(confirmedKeyword);
                 if (string.IsNullOrWhiteSpace(parsedKeyword.TitleKeyword))
@@ -46051,23 +46142,95 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return results;
                 }
 
-                TopmostMessageBox.Show(
-                    $"找不到符合條件的圖片：\n\n關鍵字：{confirmedKeyword}\n遊戲：{gameName}\n本機平台：{platform}\n圖片種類：{imageTypeDescription}\n\n你可以再次執行搜尋並修改關鍵字或 platform: 後面的平台名稱。",
-                    "線上圖片搜尋",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
                 return new List<AISearchedImageResult>();
             }
             catch (Exception ex)
             {
-
-                TopmostMessageBox.Show(
-                    $"LaunchBox 線上圖片搜尋發生錯誤：\n\n{ex.Message}",
-                    "線上圖片搜尋",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-
+                _onlineImageSearchError = ex.Message;
+                GpcDebug.WriteLine($"[OnlineImageSearch][Exception] {ex}");
                 return new List<AISearchedImageResult>();
+            }
+        }
+
+        private async Task RestoreOnlineImageSearchTargetAsync(
+            GameRom originalRom,
+            string originalPlatformTag,
+            string imageType)
+        {
+            try
+            {
+                string currentPlatformTag =
+                    (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
+
+                if (!string.Equals(currentPlatformTag, originalPlatformTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    TreeView? platformTreeView = PlatformTreeView;
+                    if (platformTreeView != null)
+                    {
+                        SelectTreeViewItemByTag(platformTreeView.Items, originalPlatformTag);
+                        // PlatformTreeView_SelectedItemChanged 是 async void；讓平台清單先完成重建。
+                        await Task.Delay(250);
+                    }
+                }
+
+                GameRom targetRom = _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, originalRom))
+                    ?? _allScannedRoms.FirstOrDefault(r =>
+                        string.Equals(r.Platform, originalRom.Platform, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.RomPath, originalRom.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.RomName, originalRom.RomName, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.MameName, originalRom.MameName, StringComparison.OrdinalIgnoreCase))
+                    ?? originalRom;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (_isModernCardView)
+                    {
+                        bool previousSyncState = _isSyncingCardImageType;
+                        try
+                        {
+                            _isSyncingCardImageType = true;
+                            if (CmbCardImageType != null)
+                            {
+                                ComboBoxItem? imageTypeItem = CmbCardImageType.Items
+                                    .OfType<ComboBoxItem>()
+                                    .FirstOrDefault(item => string.Equals(
+                                        item.Content?.ToString()?.Trim(), imageType,
+                                        StringComparison.OrdinalIgnoreCase));
+                                if (imageTypeItem != null)
+                                    CmbCardImageType.SelectedItem = imageTypeItem;
+                            }
+                        }
+                        finally
+                        {
+                            _isSyncingCardImageType = previousSyncState;
+                        }
+
+                        _lastSelectedImageType = imageType;
+                        if (RomCardListBox != null && RomCardListBox.Items.Contains(targetRom))
+                            RomCardListBox.SelectedItem = targetRom;
+                        _selectedGame = targetRom;
+                    }
+                    else
+                    {
+                        _lastSelectedImageType = imageType;
+                        if (RomDataGrid != null && RomDataGrid.Items.Contains(targetRom))
+                            RomDataGrid.SelectedItem = targetRom;
+                        _selectedGame = targetRom;
+                    }
+                });
+
+                if (_isModernCardView)
+                {
+                    await LoadPagedGamesAsync(_allFilteredGames, imageType);
+                }
+                else
+                {
+                    UpdateRightPanelPreview(imageType);
+                }
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[OnlineImageSearch][RestoreTarget][Exception] {ex}");
             }
         }
 
@@ -46075,6 +46238,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (rom == null || string.IsNullOrWhiteSpace(imageType))
                 return;
+
+            if (_isEditingMode || _isPreparingEditBackup)
+            {
+                TopmostMessageBox.Show(
+                    "請先完成資料編輯或放棄修改，再執行線上圖片搜尋。",
+                    "資料編輯中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            if (_isOnlineImageSearchActive)
+            {
+                TopmostMessageBox.Show(
+                    "目前已有一個線上圖片搜尋工作正在進行，請等待完成後再啟動新的搜尋。",
+                    "線上圖片搜尋進行中",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
 
             if (!TryGetAIImageDestinationFolder(
                     rom,
@@ -46090,105 +46273,186 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            List<AISearchedImageResult> results =
-                await SearchAndDownloadAIImageAsync(rom, imageType);
+            // 在任何模態視窗開啟前就取得全域鎖，防止連續點擊啟動第二份工作。
+            _isOnlineImageSearchActive = true;
+            _onlineImageSearchLastKeyword = string.Empty;
+            _onlineImageSearchError = string.Empty;
+            _onlineImageSearchWasCancelled = false;
+            GameRom originalRom = rom;
+            string originalPlatformTag = "PLAT_" + (rom.Platform ?? string.Empty);
+            string retryKeyword = string.Empty;
 
-            results = results
-                .Where(result => result != null &&
-                    !string.IsNullOrWhiteSpace(result.ImagePath) &&
-                    File.Exists(result.ImagePath))
-                .GroupBy(result => result.ImageUri, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .Take(6)
-                .ToList();
-
-            if (results.Count == 0)
-                return;
-
-            // 搜尋成功後顯示最多六張不同候選圖，不自動開啟預覽。
-            var candidates = results.Select(result => new OnlinePictureCandidate
+            try
             {
-                ImagePath = result.ImagePath,
-                SourceUri = result.SourceUri,
-                ImageUri = result.ImageUri,
-                Title = result.Title,
-                Domain = result.Domain
-            }).ToList();
+                OnlinePictureCandidate selectedCandidate = null!;
+                AISearchedImageResult result = null!;
+                MessageBoxResult useResult = MessageBoxResult.Cancel;
+                List<AISearchedImageResult> results;
 
-            // 若使用者在最後的置換確認視窗按「取消」，就重新顯示同一批候選圖，
-            // 讓使用者可以選另一張，而不是退出整個線上圖片搜尋流程。
-            OnlinePictureCandidate selectedCandidate;
-            AISearchedImageResult result;
-            MessageBoxResult useResult;
-
-            while (true)
-            {
-                var candidateWindow = new OnLinePictureSearch(
-                    rom.RomName ?? string.Empty,
-                    rom.Platform ?? string.Empty,
-                    GetAISearchImageTypeDescription(imageType),
-                    rom.Language ?? string.Empty,
-                    candidates,
-                    candidate => LaunchConfiguredImagePreview(
-                        candidate.ImagePath,
-                        rom.RomName ?? string.Empty,
-                        imageType));
-                candidateWindow.Owner = this;
-
-                if (candidateWindow.ShowDialog() != true)
+                while (true)
                 {
-                    // 使用者在候選視窗按取消或關閉視窗，不置換圖庫。
-                    return;
-                }
+                    results = await SearchAndDownloadAIImageAsync(
+                        originalRom,
+                        imageType,
+                        string.IsNullOrWhiteSpace(retryKeyword) ? null : retryKeyword);
 
-                OnlinePictureCandidate? selected = candidateWindow.SelectedCandidate;
-                if (selected == null)
-                {
-                    return;
-                }
+                    if (_onlineImageSearchWasCancelled)
+                        return;
 
-                selectedCandidate = selected;
-                result = results.FirstOrDefault(item =>
-                    string.Equals(item.ImagePath, selectedCandidate.ImagePath, StringComparison.OrdinalIgnoreCase))
-                    ?? new AISearchedImageResult
+                    results = results
+                        .Where(item => item != null &&
+                            !string.IsNullOrWhiteSpace(item.ImagePath) &&
+                            File.Exists(item.ImagePath))
+                        .GroupBy(item => item.ImageUri, StringComparer.OrdinalIgnoreCase)
+                        .Select(group => group.First())
+                        .Take(6)
+                        .ToList();
+
+                    // 每一輪搜尋完成（包含無結果及錯誤）都返回原始遊戲與圖種，
+                    // 但 Restore 方法依目前 _isModernCardView 決定保留使用者當下模式。
+                    await RestoreOnlineImageSearchTargetAsync(
+                        originalRom,
+                        originalPlatformTag,
+                        imageType);
+
+                    var candidates = results.Select(item => new OnlinePictureCandidate
                     {
-                        ImagePath = selectedCandidate.ImagePath,
-                        SourceUri = selectedCandidate.SourceUri,
-                        ImageUri = selectedCandidate.ImageUri,
-                        Title = selectedCandidate.Title,
-                        Domain = selectedCandidate.Domain
-                    };
+                        ImagePath = item.ImagePath,
+                        SourceUri = item.SourceUri,
+                        ImageUri = item.ImageUri,
+                        Title = item.Title,
+                        Domain = item.Domain
+                    }).ToList();
 
-                string sourceInfo = string.Empty;
-                if (!string.IsNullOrWhiteSpace(result.SourceUri))
-                {
-                    sourceInfo =
-                        $"\n\n來源：{result.SourceUri}";
+                    var resultWindow = new OnLinePictureSearch(
+                        originalRom.RomName ?? string.Empty,
+                        originalRom.Platform ?? string.Empty,
+                        GetAISearchImageTypeDescription(imageType),
+                        originalRom.Language ?? string.Empty,
+                        candidates,
+                        candidate => LaunchConfiguredImagePreview(
+                            candidate.ImagePath,
+                            originalRom.RomName ?? string.Empty,
+                            imageType),
+                        _onlineImageSearchError);
+                    resultWindow.Owner = this;
+
+                    if (resultWindow.ShowDialog() != true)
+                    {
+                        if (resultWindow.IsRetryRequested)
+                        {
+                            // 保留上一輪實際送出的關鍵字；使用者可修改，也可直接按開始搜尋。
+                            retryKeyword = _onlineImageSearchLastKeyword;
+                            continue;
+                        }
+
+                        // 關閉結果視窗即結束整個搜尋工作。
+                        return;
+                    }
+
+                    selectedCandidate = resultWindow.SelectedCandidate!;
+                    if (selectedCandidate == null)
+                        return;
+
+                    result = results.FirstOrDefault(item =>
+                        string.Equals(item.ImagePath, selectedCandidate.ImagePath, StringComparison.OrdinalIgnoreCase))
+                        ?? new AISearchedImageResult
+                        {
+                            ImagePath = selectedCandidate.ImagePath,
+                            SourceUri = selectedCandidate.SourceUri,
+                            ImageUri = selectedCandidate.ImageUri,
+                            Title = selectedCandidate.Title,
+                            Domain = selectedCandidate.Domain
+                        };
+
+                    string sourceInfo = string.IsNullOrWhiteSpace(result.SourceUri)
+                        ? string.Empty
+                        : $"\n\n來源：{result.SourceUri}";
+
+                    useResult = TopmostMessageBox.Show(
+                        this,
+                        $"線上搜尋已找到【{originalRom.RomName ?? string.Empty}】的【{imageType}】圖片。\n\n" +
+                        $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
+                        $"暫存位置：{result.ImagePath}" + sourceInfo +
+                        "\n\n是否使用這張圖片？\n\n" +
+                        "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
+                        "否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。\n" +
+                        "取消：返回候選圖片視窗，重新選擇。",
+                        "線上圖片搜尋結果",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question);
+
+                    if (useResult == MessageBoxResult.Cancel)
+                    {
+                        // 使用者取消的是套用確認，沿用同一批搜尋結果重新顯示候選清單。
+                        // 不重新執行網路搜尋，也不解除搜尋鎖定。
+                        while (true)
+                        {
+                            var chooseAgainWindow = new OnLinePictureSearch(
+                                originalRom.RomName ?? string.Empty,
+                                originalRom.Platform ?? string.Empty,
+                                GetAISearchImageTypeDescription(imageType),
+                                originalRom.Language ?? string.Empty,
+                                candidates,
+                                candidate => LaunchConfiguredImagePreview(
+                                    candidate.ImagePath,
+                                    originalRom.RomName ?? string.Empty,
+                                    imageType),
+                                _onlineImageSearchError);
+                            chooseAgainWindow.Owner = this;
+
+                            if (chooseAgainWindow.ShowDialog() != true)
+                            {
+                                if (chooseAgainWindow.IsRetryRequested)
+                                {
+                                    retryKeyword = _onlineImageSearchLastKeyword;
+                                    break;
+                                }
+                                return;
+                            }
+
+                            selectedCandidate = chooseAgainWindow.SelectedCandidate!;
+                            if (selectedCandidate == null)
+                                return;
+
+                            result = results.FirstOrDefault(item =>
+                                string.Equals(item.ImagePath, selectedCandidate.ImagePath, StringComparison.OrdinalIgnoreCase))
+                                ?? new AISearchedImageResult
+                                {
+                                    ImagePath = selectedCandidate.ImagePath,
+                                    SourceUri = selectedCandidate.SourceUri,
+                                    ImageUri = selectedCandidate.ImageUri,
+                                    Title = selectedCandidate.Title,
+                                    Domain = selectedCandidate.Domain
+                                };
+
+                            sourceInfo = string.IsNullOrWhiteSpace(result.SourceUri)
+                                ? string.Empty
+                                : $"\n\n來源：{result.SourceUri}";
+                            useResult = TopmostMessageBox.Show(
+                                this,
+                                $"線上搜尋已找到【{originalRom.RomName ?? string.Empty}】的【{imageType}】圖片。\n\n" +
+                                $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
+                                $"暫存位置：{result.ImagePath}" + sourceInfo +
+                                "\n\n是否使用這張圖片？\n\n" +
+                                "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
+                                "否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。\n" +
+                                "取消：返回候選圖片視窗，重新選擇。",
+                                "線上圖片搜尋結果",
+                                MessageBoxButton.YesNoCancel,
+                                MessageBoxImage.Question);
+                            if (useResult != MessageBoxResult.Cancel)
+                                break;
+                        }
+
+                        if (useResult == MessageBoxResult.Cancel && !string.IsNullOrWhiteSpace(retryKeyword))
+                            continue;
+                        if (useResult == MessageBoxResult.Cancel)
+                            continue;
+                    }
+
+                    break;
                 }
-
-                useResult = TopmostMessageBox.Show(
-                    this,
-                    $"線上搜尋已找到【{rom.RomName ?? string.Empty}】的【{imageType}】圖片。\n\n" +
-                    $"圖片種類：{GetAISearchImageTypeDescription(imageType)}\n" +
-                    $"暫存位置：{result.ImagePath}" +
-                    sourceInfo +
-                    "\n\n是否使用這張圖片？\n\n" +
-                    "是：備份原圖（若有）並置換到目前圖片圖庫。\n" +
-                    "否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。\n" +
-                    "取消：返回候選圖片視窗，重新選擇。",
-                    "線上圖片搜尋結果",
-                    MessageBoxButton.YesNoCancel,
-                    MessageBoxImage.Question);
-
-                if (useResult == MessageBoxResult.Cancel)
-                {
-                    // WPF Window 關閉後不能再 ShowDialog 同一個實例；重新建立視窗，
-                    // 但重用同一批 candidates，因此候選圖片、數量與暫存檔都保持不變。
-                    continue;
-                }
-
-                break;
-            }
 
             string gameBaseName = GetAIFileBaseName(rom);
             string safeImageType = SanitizeScreenshotFileName(imageType);
@@ -46318,6 +46582,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                 }
+            }
+            }
+            finally
+            {
+                _isOnlineImageSearchActive = false;
+                _onlineImageSearchError = string.Empty;
+                _onlineImageSearchWasCancelled = false;
             }
         }
 
@@ -49005,8 +49276,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomDataGrid == null)
                 return;
 
+            // 每次進出編輯模式的還原都取得新世代；期間只要使用者點選或操作鍵盤，
+            // 就代表使用者已有更新的意圖，舊工作不得再改變選取或捲動畫面。
+            int restoreGeneration = Interlocked.Increment(ref _editSelectionRestoreGeneration);
+
             // Refresh / 排序完成後再恢復，避免 WPF 尚未建立新的 RowContainer。
             await Task.Delay(160);
+            if (restoreGeneration != Volatile.Read(ref _editSelectionRestoreGeneration))
+                return;
 
             try
             {
@@ -49052,6 +49329,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _ = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
+                        // Dispatcher 回呼執行前再次檢查，避免快速點選後舊工作搶回焦點。
+                        if (restoreGeneration != Volatile.Read(ref _editSelectionRestoreGeneration))
+                            return;
                         try
                         {
                             RomDataGrid.UpdateLayout();
@@ -49081,6 +49361,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 Dispatcher.BeginInvoke(
                                     new Action(() =>
                                     {
+                                        if (restoreGeneration != Volatile.Read(ref _editSelectionRestoreGeneration))
+                                            return;
                                         try
                                         {
                                             if (!RomDataGrid.Items.Contains(anchorRom))
@@ -50195,6 +50477,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            // 快速點選時，以最新滑鼠操作為準，取消先前尚未完成的選取/捲動還原。
+            Interlocked.Increment(ref _editSelectionRestoreGeneration);
+
             {
                 string sourceType = e.OriginalSource?.GetType().FullName ?? "<null>";
                 DependencyObject? debugSource = e.OriginalSource as DependencyObject;
