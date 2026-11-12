@@ -171,8 +171,7 @@ namespace QuickPlayCSharp.UI
         private readonly HashSet<GameRom> _dirtyRomObjects = new HashSet<GameRom>();
         private readonly Dictionary<GameRom, long> _romPropertyVersions = new Dictionary<GameRom, long>();
         private bool _isApplyingNameExchange = false; // 純顯示名稱交換不觸發 Dirty
-        // 只在同步群組 Parent 的 Anchor 欄位時，允許該 Parent 以既有 RowId
-        // 更新 RomPath / RomFileName / MameName；其他路徑變更仍維持 Full Sync 防護。
+        // 群組 Parent 的 Anchor 欄位可透過既有 RowId 更新，不需重建整份 SQLite。
         private GameRom? _groupAnchorIdentityUpdateTarget = null;
         // 僅在群組操作後刷新時啟用細部計時，避免一般操作產生大量診斷記錄。
         private bool _isProfilingGroupRefresh = false;
@@ -183,13 +182,13 @@ namespace QuickPlayCSharp.UI
         private long _romCachePartialSerializedCount = 0;
 
         // 只有會使既有 ROM 與 SQLite RowId 對應失去可靠性的欄位，
-        // 才要求完整同步。群組角色 / GroupId 是可透過既有 RowId 更新的資料欄位，
-        // 不代表資料列本身被替換；群組新增、解除、移動等操作可安全走一般 Delta。
-        // ParentGroupName 是可由 Parent.RomName 重建的描述欄位，也不屬於 RowId 身分鍵。
+        // 才要求完整同步。RomPath / RomFileName 雖參與載入時的識別鍵，
+        // 但既有物件已經有可靠 RowId 後，這兩個欄位可直接依 RowId 更新，
+        // 不應因單筆檔名或路徑修改而觸發全資料庫同步。
+        // 群組角色 / GroupId、ParentGroupName 也都是可透過既有 RowId 更新的資料欄位。
         private static readonly HashSet<string> RomIdentityOrOrderProperties =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                nameof(GameRom.RomPath), nameof(GameRom.RomFileName),
                 nameof(GameRom.MameName), nameof(GameRom.Platform),
                 nameof(GameRom.IsSoftlist)
             };
@@ -15084,23 +15083,12 @@ namespace QuickPlayCSharp.UI
                         EnsureGameMediaTypeDirtyTracked(editedRom, "EditSessionCommit");
                 }
 
-                bool editSessionHasPathChange = HasEditSessionPathChanges();
-
-                // DEBUG MARKED: GpcDebug.WriteLine(
-                    // DEBUG MARKED: $"[EditSession][Commit] PathChange={editSessionHasPathChange}, " +
-                    // DEBUG MARKED: $"PhysicalRenameCount={_editPhysicalFileRenames.Count}");
-
-                bool primaryRomSaveSucceeded;
-                if (editSessionHasPathChange)
-                {
-                    // 檔名 / 路徑變更：正式完整同步至 SQLite。
-                    primaryRomSaveSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
-                }
-                else
-                {
-                    // 一般資料變更（例如譯名）：優先執行 SQLite 局部寫入。
-                    primaryRomSaveSucceeded = await SaveRomCacheToDiskAsync();
-                }
+                // 檔名 / 路徑變更也使用既有 RowId 執行 SQLite Delta。
+                // RowId 在實體檔案改名及 GameRom 欄位更新前已建立，不因路徑改變而改變；
+                // Delta 會依 RowId 更新該筆資料的全部欄位，其他遊戲與平台不受影響。
+                // 若追蹤映射不完整或存在其他結構性變更，FlushRomCacheChangesOrFullAsync
+                // 仍會依既有安全條件自動回退 Full Sync。
+                bool primaryRomSaveSucceeded = await SaveRomCacheToDiskAsync();
                 if (!primaryRomSaveSucceeded)
                     throw new InvalidOperationException("ROM SQLite 儲存流程回報失敗，已停止媒體種類的後續寫入。");
 
