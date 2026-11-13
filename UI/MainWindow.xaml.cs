@@ -511,6 +511,10 @@ namespace QuickPlayCSharp.UI
 
         // 🔒 清除搜尋時交給刷新流程使用的選取快照。
         private SelectionState? _pendingSearchClearSelection;
+        // 使用者選取世代：任何明確的滑鼠／鍵盤選取意圖都會遞增。
+        // 延遲刷新只能在世代未變更時還原舊快照，避免覆蓋使用者的新選取。
+        private long _userSelectionGeneration;
+        private long _pendingSearchClearSelectionGeneration;
 
         // ⭐ 卡片模式非同步載入世代。只允許最新一次載入回寫 ItemsSource。
         private long _cardLoadGeneration = 0;
@@ -8558,7 +8562,8 @@ namespace QuickPlayCSharp.UI
                 // =========================================================
                 GameRom? pendingCardTarget = null;
 
-                if (_pendingSearchClearSelection != null)
+                if (_pendingSearchClearSelection != null &&
+                    _pendingSearchClearSelectionGeneration == _userSelectionGeneration)
                 {
                     pendingCardTarget = FindRomBySelectionState(
                         filteredScope,
@@ -15664,10 +15669,49 @@ namespace QuickPlayCSharp.UI
         // ScrollBar 自動定位保護限制；但它只在中鍵按下的這一刻主動
         // 定位一次，不會持續干涉後續 ScrollBar 操作。
         // =========================================================
+        private void MarkUserSelectionIntent()
+        {
+            unchecked { _userSelectionGeneration++; }
+        }
+
+        private bool IsGameListNavigationKey(System.Windows.Input.Key key)
+        {
+            return key == System.Windows.Input.Key.Up ||
+                   key == System.Windows.Input.Key.Down ||
+                   key == System.Windows.Input.Key.Left ||
+                   key == System.Windows.Input.Key.Right ||
+                   key == System.Windows.Input.Key.PageUp ||
+                   key == System.Windows.Input.Key.PageDown ||
+                   key == System.Windows.Input.Key.Home ||
+                   key == System.Windows.Input.Key.End ||
+                   ((int)key >= (int)System.Windows.Input.Key.A &&
+                    (int)key <= (int)System.Windows.Input.Key.Z) ||
+                   ((int)key >= (int)System.Windows.Input.Key.D0 &&
+                    (int)key <= (int)System.Windows.Input.Key.D9) ||
+                   ((int)key >= (int)System.Windows.Input.Key.NumPad0 &&
+                    (int)key <= (int)System.Windows.Input.Key.NumPad9);
+        }
+
         private async void MainWindow_PreviewMouseDown(
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
+            // 在 WPF 原生選取發生前記錄使用者意圖，確保同一輪 Dispatcher
+            // 中稍後執行的 80ms Refresh 不會把選取還原到舊快照。
+            if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
+            {
+                DependencyObject? source = e.OriginalSource as DependencyObject;
+                bool clickedGameRow = FindVisualParent<DataGridRow>(source) != null;
+                bool clickedGameCard = FindVisualParent<ListBoxItem>(source) != null &&
+                    RomCardListBox != null &&
+                    (ReferenceEquals(source, RomCardListBox) ||
+                     RomCardListBox.IsKeyboardFocusWithin ||
+                     FindVisualParent<ListBox>(source) == RomCardListBox);
+
+                if (clickedGameRow || clickedGameCard)
+                    MarkUserSelectionIntent();
+            }
+
             if (e.ChangedButton != System.Windows.Input.MouseButton.Middle)
                 return;
 
@@ -16007,6 +16051,15 @@ namespace QuickPlayCSharp.UI
                     ? e.SystemKey
                     : e.Key;
 
+            // 使用者在遊戲清單內以鍵盤導覽／字首搜尋時，優先權高於
+            // 清除搜尋後尚未執行的延遲選取還原。
+            if (IsGameListNavigationKey(actualKey) &&
+                (RomDataGrid?.IsKeyboardFocusWithin == true ||
+                 IsKeyboardFocusWithinCardList()))
+            {
+                MarkUserSelectionIntent();
+            }
+
             // =========================================================
             // ⭐ 卡片模式左右鍵導覽
             // 卡片模式下，焦點位於卡片清單內時，左右鍵一律由自訂導覽接管。
@@ -16292,21 +16345,27 @@ namespace QuickPlayCSharp.UI
                 (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
                 actualKey == System.Windows.Input.Key.A)
             {
+                // 使用區域變數固定目前 DataGrid 參考，避免 nullable 分析器
+                // 對多次存取可能為 null 的 RomDataGrid 發出 CS8602。
+                var romDataGrid = RomDataGrid;
+                if (romDataGrid == null)
+                    return;
+
                 e.Handled = true;
 
-                RomDataGrid.SelectedItems.Clear();
+                romDataGrid.SelectedItems.Clear();
 
-                foreach (var item in RomDataGrid.Items.OfType<GameRom>())
-                    RomDataGrid.SelectedItems.Add(item);
+                foreach (var item in romDataGrid.Items.OfType<GameRom>())
+                    romDataGrid.SelectedItems.Add(item);
 
                 // 多選時仍以第一筆作為目前遊戲，供既有預覽 / 狀態邏輯使用。
-                _selectedGame = RomDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
+                _selectedGame = romDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
 
-                if (RomDataGrid.SelectedItems.Count > 0)
+                if (romDataGrid.SelectedItems.Count > 0)
                 {
-                    var firstSelected = RomDataGrid.SelectedItems[0] as GameRom;
+                    var firstSelected = romDataGrid.SelectedItems[0] as GameRom;
                     if (firstSelected != null)
-                        RomDataGrid.ScrollIntoView(firstSelected);
+                        romDataGrid.ScrollIntoView(firstSelected);
                 }
 
                 return;
@@ -30067,13 +30126,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomDataGrid == null)
                 return;
 
-            // 先在真正刷新前保存目前選取。
+            // 先在真正刷新前保存目前選取與使用者操作世代。
+            long refreshSelectionGeneration = _userSelectionGeneration;
             SelectionState selection = CaptureCurrentSelection();
 
-            // 清除搜尋時，TextChanged 已經在刷新前保存了選取。
-            // 優先使用那份快照，避免清單重建過程中 SelectedItem 被 WPF 改成第一筆。
-            if (_pendingSearchClearSelection != null)
+            // 清除搜尋快照只有在建立快照後「沒有新的使用者選取意圖」時才有效。
+            // 若使用者已點選其他遊戲，必須以最新選取為準。
+            if (_pendingSearchClearSelection != null &&
+                _pendingSearchClearSelectionGeneration == _userSelectionGeneration)
+            {
                 selection = _pendingSearchClearSelection;
+            }
 
             bool restoreCardSelection =
                 _isModernCardView &&
@@ -30097,13 +30160,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             RomDataGrid.IsReadOnly = !_isEditingMode;
 
+            // RefreshCurrentList 可能重建 ItemsSource。若使用者在這段流程中
+            // 已發出更新的選取意圖，舊刷新工作不得再執行選取／捲動還原。
+            bool userSelectionChangedDuringRefresh =
+                refreshSelectionGeneration != _userSelectionGeneration;
+            if (userSelectionChangedDuringRefresh)
+                selection = CaptureCurrentSelection();
+
             if (_isModernCardView)
             {
                 // 卡片模式的頁碼已在 RefreshCurrentListCore() 中依照
                 // pending selection 計算，因此這裡只等待目標卡片真正產生。
-                if (restoreCardSelection)
-                    await RestoreCardSelectionAfterRefreshAsync(selection);
-                else if (_pendingSearchClearSelection != null)
+                if (restoreCardSelection && !userSelectionChangedDuringRefresh)
+                    await RestoreCardSelectionAfterRefreshAsync(selection, refreshSelectionGeneration);
+                else if (!userSelectionChangedDuringRefresh &&
+                         _pendingSearchClearSelection != null)
                 {
                     _selectedGame = null;
                     if (RomCardListBox != null)
@@ -30113,10 +30184,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else
             {
                 // 傳統模式必須在 ItemsSource / 最終排序完成後才 ScrollIntoView。
-                RestoreSelection(selection);
+                if (!userSelectionChangedDuringRefresh)
+                    RestoreSelection(selection);
             }
 
             _pendingSearchClearSelection = null;
+            _pendingSearchClearSelectionGeneration = _userSelectionGeneration;
             if (string.IsNullOrWhiteSpace(_currentSearchKeyword) && !_isCrossPlatformKeywordSearch)
             {
                 _searchOriginalSelection = null;
@@ -30133,7 +30206,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RestoreSelectedGameViewAfterOperation();
         }
 
-        private async Task RestoreCardSelectionAfterRefreshAsync(SelectionState state)
+        private async Task RestoreCardSelectionAfterRefreshAsync(
+            SelectionState state,
+            long expectedUserSelectionGeneration)
         {
             const int pollIntervalMs = 30;
             const int maxWaitMs = 3000;
@@ -30141,6 +30216,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             while (waitedMs < maxWaitMs)
             {
+                if (expectedUserSelectionGeneration != _userSelectionGeneration)
+                    return;
+
                 if (RomCardListBox != null &&
                     RomCardListBox.Items.Count > 0)
                 {
@@ -30175,8 +30253,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 waitedMs += pollIntervalMs;
             }
 
-            // 最後再依目前清單做一次角色安全的尋找。
-            if (RomCardListBox == null)
+            // 最後再依目前清單做一次角色安全的尋找；等待期間若使用者已改選，
+            // 舊的非同步還原必須立即放棄。
+            if (expectedUserSelectionGeneration != _userSelectionGeneration ||
+                RomCardListBox == null)
                 return;
 
             GameRom? finalTarget = _allFilteredGames
@@ -30232,6 +30312,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // WPF 在重新指定 ItemsSource 時可能暫時選到第一筆；
                 // 後續刷新一律以這份快照定位。
                 _pendingSearchClearSelection = CaptureCurrentSelection();
+                _pendingSearchClearSelectionGeneration = _userSelectionGeneration;
                 if (string.IsNullOrWhiteSpace(_pendingSearchClearSelection.RomPath) &&
                     string.IsNullOrWhiteSpace(_pendingSearchClearSelection.MameName))
                     _pendingSearchClearSelection = _searchLiveSelection ?? _searchOriginalSelection ?? _pendingSearchClearSelection;
@@ -30284,6 +30365,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 舊版這裡又手動呼叫 PlatformTreeView_SelectedItemChanged，
             // 會造成「一次按鈕 → 兩次刷新」：卡片先到第 1 頁，再跳回目標頁。
             _pendingSearchClearSelection = CaptureCurrentSelection();
+            _pendingSearchClearSelectionGeneration = _userSelectionGeneration;
             if (string.IsNullOrWhiteSpace(_pendingSearchClearSelection.RomPath) &&
                 string.IsNullOrWhiteSpace(_pendingSearchClearSelection.MameName))
                 _pendingSearchClearSelection = _searchLiveSelection ?? _searchOriginalSelection ?? _pendingSearchClearSelection;
