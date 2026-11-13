@@ -215,6 +215,9 @@ namespace QuickPlayCSharp.UI
                 GameType = defaultRom.GameType,
                 Language = defaultRom.Language,
                 MaxPlayers = defaultRom.MaxPlayers,
+                // Group Parent 的遊戲媒體種類必須繼承 Anchor Child。
+                GameMediaType = string.IsNullOrWhiteSpace(defaultRom.GameMediaType)
+                    ? "Default" : defaultRom.GameMediaType,
                 Is18Plus = defaultRom.Is18Plus,
                 IsCompleted = defaultRom.IsCompleted,
                 Comment = defaultRom.Comment,
