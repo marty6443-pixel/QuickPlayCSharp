@@ -201,8 +201,10 @@ namespace QuickPlayCSharp.UI
                     else
                     {
                         TopmostMessageBox.Show(
-                            "ROM SQLite 快取無法建立通過驗證的一致性快照，已取消備份。請先確認資料庫狀態。",
-                            "備份取消", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            "ROM SQLite 備份準備未能完成，因此已安全取消本次備份。\n\n" +
+                            "GPC 會先等待掃描、編輯及背景寫入結束，並嘗試同步尚未保存的 ROM 變更。\n" +
+                            "如果仍無法建立通過驗證的一致性快照，請稍後重試，並保留 GpcDebug 記錄供診斷。",
+                            "備份未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                     return;
                 }

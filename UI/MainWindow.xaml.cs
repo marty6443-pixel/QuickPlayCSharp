@@ -13406,59 +13406,162 @@ namespace QuickPlayCSharp.UI
         }
 
 
-        // 備份前等待所有程式內部寫入完成，並在鎖定期間建立 SQLite 一致性快照。
-        // 不重寫整份記憶體快取，也不產生 JSON 鏡像。
+        // 備份前先等待掃描 / 編輯 / 寫入工作結束；若記憶體仍有尚未提交的 ROM 變更，
+        // 使用既有 Full Sync 正式提交後，再取得寫入鎖建立 SQLite Online Backup 快照。
+        // 不因單純 Dirty 狀態直接取消，也不在資料仍可能變動時建立快照。
         public async Task<bool> PrepareRomCacheForBackupAsync(
             string snapshotPath,
             Action<string>? onWaitingForWrite = null,
             Func<string, Task<bool>>? onWaitTimeout = null)
         {
-            // 備份快照必須在同一把寫入鎖內建立，不能只驗證後就釋放鎖再複製正式資料庫。
             string sqlitePath = GetRomCacheSqlitePath();
-            bool lockAcquired = await _writeLock.WaitAsync(0);
-            if (!lockAcquired)
+            const int maxSyncAttempts = 3;
+            const int waitIntervalMs = 250;
+            var totalTimer = Stopwatch.StartNew();
+
+            bool IsRomCacheBusy() =>
+                _isEditingMode ||
+                _isPreparingEditBackup ||
+                _isScanningRoms ||
+                _isRomScanningForDeltaProtection ||
+                _isSavingToDisk;
+
+            bool HasUncommittedRomChanges() =>
+                _isDataDirty || _dirtyRomObjects.Count > 0;
+
+            async Task<bool> WaitForIdleAsync(string reason)
             {
+                if (!IsRomCacheBusy())
+                    return true;
+
                 onWaitingForWrite?.Invoke(sqlitePath);
-                while (!lockAcquired)
+                GpcDebug.WriteLine(
+                    $"[rom_cache.sqlite] 備份等待 ROM 工作完成：reason={reason}, editing={_isEditingMode}, preparingEdit={_isPreparingEditBackup}, scanning={_isScanningRoms}, scanProtection={_isRomScanningForDeltaProtection}, saving={_isSavingToDisk}");
+
+                var waitChunk = Stopwatch.StartNew();
+                while (IsRomCacheBusy())
                 {
-                    using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-                    try
+                    await Task.Delay(waitIntervalMs);
+                    if (waitChunk.Elapsed < TimeSpan.FromMinutes(1))
+                        continue;
+
+                    bool shouldContinue = onWaitTimeout != null && await onWaitTimeout(sqlitePath);
+                    if (!shouldContinue)
                     {
-                        await _writeLock.WaitAsync(timeoutCts.Token);
-                        lockAcquired = true;
+                        GpcDebug.WriteLine(
+                            $"[rom_cache.sqlite] 使用者取消等待 ROM 工作：reason={reason}, elapsedMs={totalTimer.ElapsedMilliseconds}");
+                        return false;
                     }
-                    catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
-                    {
-                        bool shouldContinue = onWaitTimeout != null &&
-                            await onWaitTimeout(sqlitePath);
-                        if (!shouldContinue)
-                            return false;
-                    }
+
+                    waitChunk.Restart();
+                    onWaitingForWrite?.Invoke(sqlitePath);
                 }
+
+                GpcDebug.WriteLine(
+                    $"[rom_cache.sqlite] ROM 工作已完成：reason={reason}, elapsedMs={totalTimer.ElapsedMilliseconds}");
+                return true;
+            }
+
+            if (!_useSqliteRomCache)
+            {
+                GpcDebug.WriteLine("[rom_cache.sqlite] 備份取消：目前 ROM 快取來源不是 SQLite。");
+                return false;
             }
 
             try
             {
-                if (!_useSqliteRomCache || _isDataDirty)
+                for (int attempt = 1; attempt <= maxSyncAttempts; attempt++)
                 {
-                    GpcDebug.WriteLine($"[rom_cache.sqlite] 備份快照建立前狀態不允許備份：sqlite={_useSqliteRomCache}, dirty={_isDataDirty}");
-                    return false;
+                    // 不可在掃描 / 編輯期間強制 Full Sync，否則可能把暫時不完整的記憶體清單寫入資料庫。
+                    if (!await WaitForIdleAsync("pre-sync"))
+                        return false;
+
+                    // Dirty 代表記憶體可能比 SQLite 新。先透過既有正式儲存流程提交，
+                    // 而不是直接拒絕備份或複製正式資料庫。
+                    if (HasUncommittedRomChanges())
+                    {
+                        GpcDebug.WriteLine(
+                            $"[rom_cache.sqlite] 備份前發現未提交變更，執行 Full Sync：attempt={attempt}/{maxSyncAttempts}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, requiresFullSync={_romCacheRequiresFullSync}, trackingReady={_romTrackingReady}");
+                        onWaitingForWrite?.Invoke(sqlitePath);
+
+                        bool saved = await SaveRomCacheToDiskAsync(fullSave: true, callerMemberName: "PrepareRomCacheForBackupAsync");
+                        if (!saved)
+                        {
+                            GpcDebug.WriteLine(
+                                $"[rom_cache.sqlite] 備份前 Full Sync 失敗：attempt={attempt}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
+                            return false;
+                        }
+                    }
+
+                    if (!await WaitForIdleAsync("pre-snapshot"))
+                        return false;
+
+                    // Full Sync 完成後再取得同一把寫入鎖；鎖內再次檢查 Dirty，
+                    // 避免同步與快照之間又有新變更插入。
+                    bool lockAcquired = await _writeLock.WaitAsync(0);
+                    if (!lockAcquired)
+                    {
+                        onWaitingForWrite?.Invoke(sqlitePath);
+                        var waitChunk = Stopwatch.StartNew();
+                        while (!lockAcquired)
+                        {
+                            await Task.Delay(waitIntervalMs);
+                            lockAcquired = await _writeLock.WaitAsync(0);
+                            if (lockAcquired)
+                                break;
+
+                            if (waitChunk.Elapsed >= TimeSpan.FromMinutes(1))
+                            {
+                                bool shouldContinue = onWaitTimeout != null && await onWaitTimeout(sqlitePath);
+                                if (!shouldContinue)
+                                {
+                                    GpcDebug.WriteLine(
+                                        $"[rom_cache.sqlite] 使用者取消等待 SQLite 寫入鎖：elapsedMs={totalTimer.ElapsedMilliseconds}");
+                                    return false;
+                                }
+                                waitChunk.Restart();
+                                onWaitingForWrite?.Invoke(sqlitePath);
+                            }
+                        }
+                    }
+
+                    bool retryAfterUnlock = false;
+                    try
+                    {
+                        if (IsRomCacheBusy() || HasUncommittedRomChanges())
+                        {
+                            retryAfterUnlock = true;
+                            GpcDebug.WriteLine(
+                                $"[rom_cache.sqlite] 快照前再次發現資料狀態變動，重新同步：attempt={attempt}, busy={IsRomCacheBusy()}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
+                        }
+                        else
+                        {
+                            // Online Backup API 可正確處理 WAL；ZIP 使用獨立快照，
+                            // 不直接讀取可能變動中的正式資料庫及其 WAL/SHM。
+                            await Task.Run(() => RomCacheSqliteStore.CreateBackupSnapshot(sqlitePath, snapshotPath));
+                            GpcDebug.WriteLine(
+                                $"[rom_cache.sqlite] 備份一致性快照建立完成：{snapshotPath}, elapsedMs={totalTimer.ElapsedMilliseconds}, attempt={attempt}");
+                            return true;
+                        }
+                    }
+                    finally
+                    {
+                        _writeLock.Release();
+                    }
+
+                    if (!retryAfterUnlock)
+                        break;
                 }
 
-                // Online Backup API 可正確處理 WAL；建立完成後 ZIP 使用獨立快照，
-                // 不再直接讀取可能變動中的正式資料庫及其 WAL/SHM。
-                await Task.Run(() => RomCacheSqliteStore.CreateBackupSnapshot(sqlitePath, snapshotPath));
-                GpcDebug.WriteLine($"[rom_cache.sqlite] 備份一致性快照建立完成：{snapshotPath}");
-                return true;
+                GpcDebug.WriteLine(
+                    $"[rom_cache.sqlite] 備份取消：經過 {maxSyncAttempts} 次同步仍無法取得穩定快照。elapsedMs={totalTimer.ElapsedMilliseconds}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, busy={IsRomCacheBusy()}");
+                return false;
             }
             catch (Exception ex)
             {
-                GpcDebug.WriteLine($"[rom_cache.sqlite] 備份一致性快照建立失敗：{ex}");
+                GpcDebug.WriteLine(
+                    $"[rom_cache.sqlite] 備份一致性快照建立失敗：elapsedMs={totalTimer.ElapsedMilliseconds}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, busy={IsRomCacheBusy()}, exception={ex}");
                 return false;
-            }
-            finally
-            {
-                _writeLock.Release();
             }
         }
 
