@@ -1,31 +1,1981 @@
 <?xml version='1.0' encoding='utf-8'?>
 <root>
-  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
-  <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="UiLanguageTitle" xml:space="preserve"><value>介面語言設定</value></data>
-  <data name="UiLanguageDescription" xml:space="preserve"><value>選擇 GPC 介面顯示語言：</value></data>
-  <data name="UiLanguageRestartNote" xml:space="preserve"><value>語言變更會在下次重新啟動 GPC 後生效。首次啟動時會依 Windows 系統語言自動選擇。</value></data>
-  <data name="Save" xml:space="preserve"><value>儲存</value></data>
-  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
-  <data name="UiLanguageSavedMessage" xml:space="preserve"><value>語言設定已儲存。請重新啟動 GPC，讓新語言生效。</value></data>
-  <data name="UiLanguageSaveError" xml:space="preserve"><value>無法儲存語言設定：{0}</value></data>
-  <data name="Error" xml:space="preserve"><value>錯誤</value></data>
-  <data name="MenuUiLanguage" xml:space="preserve"><value>🌐 介面語言設定...</value></data>
-<data name="WindowTitle" xml:space="preserve"><value>GamePowerCenter - 復古遊戲管理前端</value></data><data name="LaunchGame" xml:space="preserve"><value>▶ 執行遊戲</value></data><data name="ScanRom" xml:space="preserve"><value>🔎 掃描 ROM</value></data><data name="SearchKeyword" xml:space="preserve"><value>🔍 關鍵字:</value></data><data name="SelectAllSearchTip" xml:space="preserve"><value>點擊這裡全選搜尋框文字</value></data><data name="SearchHistoryTip" xml:space="preserve"><value>空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋</value></data><data name="ClearSearchTip" xml:space="preserve"><value>清空關鍵字並還原清單</value></data><data name="CombinedSearch" xml:space="preserve"><value>🔍 綜合搜尋</value></data><data name="EditMode" xml:space="preserve"><value>🔒 編輯模式</value></data><data name="CancelEdit" xml:space="preserve"><value>🔄 放棄</value></data><data name="ClearList" xml:space="preserve"><value>🗑️ 清空</value></data><data name="SystemSettings" xml:space="preserve"><value>⚙️ 系統設定與管理</value></data><data name="AddPlatform" xml:space="preserve"><value>➕ 新增平台</value></data><data name="EditPlatform" xml:space="preserve"><value>✏️ 修改平台</value></data><data name="AddSeries" xml:space="preserve"><value>➕ 新增經典系列</value></data><data name="EditSeries" xml:space="preserve"><value>✏️ 修改經典系列</value></data><data name="EmulatorSettings" xml:space="preserve"><value>🎮 設定模擬器</value></data><data name="UiLanguageSettings" xml:space="preserve"><value>🌐 介面語言設定...</value></data><data name="ImageManualLocation" xml:space="preserve"><value>⚙️ 設定圖檔與說明書位置</value></data><data name="ExpandAllGroups" xml:space="preserve"><value>📂 展開所有群組</value></data><data name="CollapseAllGroups" xml:space="preserve"><value>📁 收合所有群組</value></data><data name="BackupRestore" xml:space="preserve"><value>💾 備份與還原管理</value></data><data name="BuildBasicGameData" xml:space="preserve"><value>🗃️ 建立平台基本遊戲資料</value></data><data name="FullGameDataDiagnostic" xml:space="preserve"><value>📝 遊戲資料完整診斷</value></data><data name="ImportLegacyIni" xml:space="preserve"><value>📥 匯入舊版 INI</value></data><data name="AnalyzeMameXml" xml:space="preserve"><value>🔎 分析 MAME.XML</value></data><data name="MameSoftlistTextLocation" xml:space="preserve"><value>📖 設定 MAME/Softlist 說明檔位置</value></data><data name="GameNameManagement" xml:space="preserve"><value>🌐 遊戲名稱管理</value></data><data name="GameTypeManagement" xml:space="preserve"><value>🎮 遊戲類型管理</value></data><data name="GameLanguageManagement" xml:space="preserve"><value>🌐 遊戲語言管理</value></data><data name="ImageEditorProgramSettings" xml:space="preserve"><value>🖼️ 圖檔與說明書相關程式設定</value></data><data name="OpenScreenshotFolder" xml:space="preserve"><value>📂 開啟截圖資料夾</value></data><data name="OpenScreenshotTranslationFolder" xml:space="preserve"><value>📂 開啟截圖翻譯資料夾</value></data><data name="DataModeItemManagement" xml:space="preserve"><value>📋 資料模式項目管理</value></data><data name="ToggleViewMode" xml:space="preserve"><value>🔄 切換為：卡片模式</value></data><data name="CardImageType" xml:space="preserve"><value>卡片圖片種類：</value></data><data name="Help" xml:space="preserve"><value>📖 說明</value></data><data name="ShortcutHelp" xml:space="preserve"><value>⌨️ 快速功能鍵說明</value></data><data name="AboutGpc" xml:space="preserve"><value>ℹ️ 關於 GPC</value></data><data name="GithubProject" xml:space="preserve"><value>🌐 GitHub 專案網頁</value></data><data name="GameStatistics" xml:space="preserve"><value>📊 GPC遊戲統計</value></data><data name="LaunchWithEmulator" xml:space="preserve"><value>🎮 使用指定模擬器執行</value></data><data name="EditData" xml:space="preserve"><value>✏️ 資料編輯</value></data><data name="DiscardEdit" xml:space="preserve"><value>↩️ 放棄編輯</value></data><data name="CreateGameGroup" xml:space="preserve"><value>📦 建立遊戲群組</value></data><data name="ExpandGroup" xml:space="preserve"><value>📂 展開群組</value></data><data name="UngroupGames" xml:space="preserve"><value>🔓 取消遊戲群組</value></data><data name="MarkNotExecutable" xml:space="preserve"><value>❌ 標記為不可執行</value></data><data name="BatchMarkNotExecutable" xml:space="preserve"><value>❌ 批次標記為不可執行</value></data><data name="AddFavorite" xml:space="preserve"><value>⭐ 加入我的最愛</value></data><data name="AddClassicSeries" xml:space="preserve"><value>➕ 加入經典系列</value></data><data name="RemoveClassicSeries" xml:space="preserve"><value>❌ 移出經典系列</value></data><data name="ResetPlayTime" xml:space="preserve"><value>⏱ 重置累積時間</value></data><data name="BatchEdit" xml:space="preserve"><value>🛠️ 批次修改</value></data><data name="Type" xml:space="preserve"><value>類型</value></data><data name="Language" xml:space="preserve"><value>語言</value></data><data name="Company" xml:space="preserve"><value>公司</value></data><data name="RunEmulator" xml:space="preserve"><value>執行模擬器</value></data><data name="GameMediaType" xml:space="preserve"><value>遊戲媒體種類</value></data><data name="Completed" xml:space="preserve"><value>已通關</value></data><data name="ClassicSeries" xml:space="preserve"><value>經典系列</value></data><data name="SearchSimilarAcrossPlatforms" xml:space="preserve"><value>🔍 跨平台搜尋相似遊戲</value></data><data name="SearchTranslatedName" xml:space="preserve"><value>🔍 搜尋譯名</value></data><data name="BatchSearchTranslatedName" xml:space="preserve"><value>🔍 批次搜尋遊戲譯名</value></data><data name="Delete" xml:space="preserve"><value>❌ 刪除</value></data><data name="GameName" xml:space="preserve"><value>遊戲名稱</value></data><data name="MaterialCompleteTip" xml:space="preserve"><value>素材完整：所有圖片種類與說明書均已存在</value></data><data name="ReleaseYear" xml:space="preserve"><value>發行年份</value></data><data name="Platform" xml:space="preserve"><value>運行平台</value></data><data name="Players" xml:space="preserve"><value>玩家</value></data><data name="FilePath" xml:space="preserve"><value>檔案路徑</value></data><data name="Parameters" xml:space="preserve"><value>專屬參數</value></data><data name="PlayTime" xml:space="preserve"><value>累計遊玩時間</value></data><data name="Default" xml:space="preserve"><value>預設</value></data><data name="PhysicalWithManual" xml:space="preserve"><value>實體版，有說明書</value></data><data name="PhysicalNoManual" xml:space="preserve"><value>實體版，無說明書</value></data><data name="DigitalWithManual" xml:space="preserve"><value>網路下載版，有說明書</value></data><data name="DigitalNoManual" xml:space="preserve"><value>網路下載版，無說明書</value></data><data name="Notes" xml:space="preserve"><value>備註說明</value></data><data name="AlternativeName" xml:space="preserve"><value>譯名</value></data><data name="PlatformDescription" xml:space="preserve"><value> 平台說明 </value></data><data name="ImagePreview" xml:space="preserve"><value>👁️ 圖檔預覽</value></data><data name="ImageEdit" xml:space="preserve"><value>🖼️ 圖片編輯</value></data><data name="OpenImageFolder" xml:space="preserve"><value>📁 開啟圖片資料夾</value></data><data name="OnlineImageSearch" xml:space="preserve"><value>🌐 線上搜尋圖片</value></data><data name="PreviewManual" xml:space="preserve"><value>📖 預覽說明書</value></data><data name="Sort" xml:space="preserve"><value>排序：</value></data><data name="SortDirectionTip" xml:space="preserve"><value>目前：遞增，點擊切換為遞減</value></data><data name="FirstPage" xml:space="preserve"><value>第一頁</value></data><data name="PreviousPage" xml:space="preserve"><value>上一頁</value></data><data name="QuickPageJump" xml:space="preserve"><value>快速跳頁</value></data><data name="EnterPageTip" xml:space="preserve"><value>輸入頁面後按 Enter 換頁</value></data><data name="PageOfOne" xml:space="preserve"><value> / 1 頁</value></data><data name="NextPage" xml:space="preserve"><value>下一頁</value></data><data name="LastPage" xml:space="preserve"><value>最後一頁</value></data><data name="CardMode" xml:space="preserve"><value>🔄 切換為：卡片模式</value></data><data name="DataMode" xml:space="preserve"><value>🔄 切換為：資料模式</value></data><data name="WindowTitleVersion" xml:space="preserve"><value>GamePowerCenter - 復古遊戲管理前端 - v{0}</value></data><data name="MainOnlineSearchBlocksScan" xml:space="preserve"><value>目前正在進行線上圖片搜尋，請等待搜尋流程結束後再執行 ROM Scan。</value></data><data name="MainCacheWriteBlocksScan" xml:space="preserve"><value>系統正在安全寫入大庫快取中，請稍候再進行掃描！</value></data><data name="MainSelectPlatformToScan" xml:space="preserve"><value>請先從左側樹狀圖選中一個你想掃描的具體平台！</value></data><data name="MainScanPathNotConfigured" xml:space="preserve"><value>該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。</value></data><data name="MainEmulatorNotConfiguredForScan" xml:space="preserve"><value>該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。</value></data><data name="MainRomScanInProgress" xml:space="preserve"><value>目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。</value></data><data name="MainWaitScanBeforeSwitchPlatform" xml:space="preserve"><value>請等待掃描完成後，再切換平台。</value></data><data name="MainScanCancelledNoEmulator" xml:space="preserve"><value>尚未選擇執行遊戲所需的模擬器，掃描已取消。</value></data><data name="MainSelectGameToLaunch" xml:space="preserve"><value>請先從右側列表中選擇一款你想遊玩的遊戲！</value></data><data name="MainGamePlatformMissing" xml:space="preserve"><value>該遊戲未指定平台，無法對應模擬器！</value></data><data name="MainGeminiConfigRequired" xml:space="preserve"><value>請填入Google Gemini API模型與金鑰後再做截圖翻譯</value></data><data name="MainGeminiKeyMissing" xml:space="preserve"><value>尚未設定 Gemini API Key，無法進行遊戲畫面翻譯。</value></data><data name="MainGameWindowNotFound" xml:space="preserve"><value>目前找不到正在執行的遊戲視窗。</value></data><data name="MainSelectGameFirst" xml:space="preserve"><value>請先選擇一款遊戲。</value></data><data name="MainImageEditorNotConfigured" xml:space="preserve"><value>請先設定圖檔編輯程式。</value></data><data name="MainManualPdfNotFound" xml:space="preserve"><value>找不到目前遊戲的 PDF 說明書。</value></data><data name="MainManualViewerNotConfigured" xml:space="preserve"><value>請先設定說明書預覽程式。</value></data><data name="MainManualFolderNotConfigured" xml:space="preserve"><value>目前平台尚未設定有效的說明書資料夾。</value></data><data name="MainSelectImageCategory" xml:space="preserve"><value>請先選擇要匯入的圖片類別。</value></data><data name="MainDropValidPdf" xml:space="preserve"><value>請拖曳有效的 PDF 說明書。</value></data><data name="MainDropImageOnGameCard" xml:space="preserve"><value>請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。</value></data><data name="MainDropSupportedImage" xml:space="preserve"><value>請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。</value></data><data name="MainImageAlreadyImported" xml:space="preserve"><value>這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。</value></data><data name="MainExitEditBeforeCardMode" xml:space="preserve"><value>目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。</value></data><data name="MainFinishEditBeforeOnlineSearch" xml:space="preserve"><value>請先完成資料編輯或放棄修改，再執行線上圖片搜尋。</value></data><data name="MainOnlineSearchAlreadyRunning" xml:space="preserve"><value>目前已有一個線上圖片搜尋工作正在進行，請等待完成後再啟動新的搜尋。</value></data><data name="MainWaitNameSearchBeforeEdit" xml:space="preserve"><value>目前正在尋找遊戲譯名，請等待尋找譯名完成後才能進入編輯模式。</value></data><data name="MainWaitOnlineSearchBeforeEdit" xml:space="preserve"><value>目前正在進行線上圖片搜尋，請等待搜尋流程結束後再進入資料編輯模式。</value></data><data name="MainManualNotApplicable" xml:space="preserve"><value>此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。</value></data><data name="MainSetManualFolderFirst" xml:space="preserve"><value>目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。</value></data><data name="MainWaitGameStartBeforeCapture" xml:space="preserve"><value>請確認遊戲已經完成啟動後再擷取。</value></data><data name="FavoritesNode" xml:space="preserve"><value>我的最愛</value></data><data name="AllGamesNode" xml:space="preserve"><value>全部遊戲</value></data><data name="ArcadeCategory" xml:space="preserve"><value>大型電玩</value></data><data name="ConsoleCategory" xml:space="preserve"><value>家用主機</value></data><data name="HandheldCategory" xml:space="preserve"><value>掌上型主機</value></data><data name="PcCategory" xml:space="preserve"><value>個人電腦</value></data><data name="ClassicSeriesNode" xml:space="preserve"><value>經典系列</value></data><data name="AddClassicSeriesNode" xml:space="preserve"><value>➕ 新增經典系列</value></data><data name="EditDataAction" xml:space="preserve"><value>✏️ 資料編輯</value></data><data name="LockDataAction" xml:space="preserve"><value>🔒 資料鎖定</value></data><data name="MarkNotExecutableAction" xml:space="preserve"><value>❌ 標記為不可執行</value></data><data name="RestoreExecutableAction" xml:space="preserve"><value>⭕ 恢復為可執行</value></data><data name="BatchMarkNotExecutableAction" xml:space="preserve"><value>❌ 批次標記為不可執行 ({0})</value></data><data name="BatchRestoreExecutableAction" xml:space="preserve"><value>⭕ 批次恢復為可執行 ({0})</value></data><data name="AddFavoriteAction" xml:space="preserve"><value>⭐ 加入我的最愛</value></data><data name="RemoveFavoriteAction" xml:space="preserve"><value>❌ 移出我的最愛</value></data><data name="BatchAddFavoriteAction" xml:space="preserve"><value>⭐ 批次加入我的最愛 ({0})</value></data><data name="BatchRemoveFavoriteAction" xml:space="preserve"><value>❌ 批次移出我的最愛 ({0})</value></data><data name="GroupAddAllFavoritesAction" xml:space="preserve"><value>⭐ 全部加入我的最愛</value></data><data name="GroupRemoveAllFavoritesAction" xml:space="preserve"><value>❌ 全部移出我的最愛</value></data><data name="ResetPlayTimeAction" xml:space="preserve"><value>⏱ 重置累積時間</value></data><data name="ResetPlayTimeCountAction" xml:space="preserve"><value>⏱ 重置累積時間 ({0})</value></data><data name="BatchEditAction" xml:space="preserve"><value>🛠️ 批次修改</value></data><data name="ImagePreviewAction" xml:space="preserve"><value>👁️ 圖檔預覽</value></data><data name="ImageEditAction" xml:space="preserve"><value>🖼️ 圖檔編輯</value></data><data name="OpenImageFolderAction" xml:space="preserve"><value>📁 開啟圖片資料夾</value></data><data name="OnlineImageSearchAction" xml:space="preserve"><value>🌐 線上搜尋圖片</value></data><data name="ToggleViewModeAction" xml:space="preserve"><value>🔄 切換為：卡片模式</value></data><data name="BatchExpandGroupsAction" xml:space="preserve"><value>📂 批次展開群組</value></data><data name="BatchCollapseGroupsAction" xml:space="preserve"><value>📁 批次收合群組</value></data><data name="GroupExpandedCountAction" xml:space="preserve"><value>📂 批次展開群組 ({0}款)</value></data><data name="GroupCollapsedCountAction" xml:space="preserve"><value>📁 批次收合群組 ({0}款)</value></data><data name="BatchEditCountAction" xml:space="preserve"><value>🛠️ 批次修改 ({0} 款)</value></data><data name="BatchSearchAliasesMenu" xml:space="preserve"><value>🔍 批次搜尋遊戲譯名 ({0} 款)</value></data><data name="ReturnToPlatformMenu" xml:space="preserve"><value>↩ 回到 {0} 平台</value></data><data name="CollapseGroupMenu" xml:space="preserve"><value>📁 收合群組</value></data><data name="ExpandGroupMenu" xml:space="preserve"><value>📂 展開群組</value></data><data name="ChangeGroupDefaultMenu" xml:space="preserve"><value>🎯 變更此群組預設遊戲</value></data><data name="AddPlatformMenu" xml:space="preserve"><value>➕ 新增平台</value></data><data name="EditPlatformMenu" xml:space="preserve"><value>✏️ 修改平台</value></data><data name="SetEmulatorMenu" xml:space="preserve"><value>🎮 設定模擬器</value></data><data name="AnalyzeMameMenu" xml:space="preserve"><value>🔎 分析 MAME.XML</value></data><data name="ScanRomMenu" xml:space="preserve"><value>🔎 掃描 ROM</value></data><data name="ImportIniMenu" xml:space="preserve"><value>📥 匯入舊版 INI</value></data><data name="ImageManualLocationMenu" xml:space="preserve"><value>⚙️ 設定圖檔與說明書位置</value></data><data name="ClearListMenu" xml:space="preserve"><value>🗑️ 清空列表</value></data><data name="EditSeriesMenu" xml:space="preserve"><value>✏️ 修改系列</value></data><data name="StatusReady" xml:space="preserve"><value>就緒</value></data><data name="CategoryArcade" xml:space="preserve"><value>大型電玩</value></data><data name="CategoryConsole" xml:space="preserve"><value>家用主機</value></data><data name="CategoryHandheld" xml:space="preserve"><value>掌上型主機</value></data><data name="CategoryPC" xml:space="preserve"><value>個人電腦</value></data><data name="FavoriteTreeContext" xml:space="preserve"><value>⭐ 我的最愛</value></data><data name="AllGamesTreeContext" xml:space="preserve"><value>🎮 全部遊戲</value></data><data name="BatchSearchPlatformAliasesMenu" xml:space="preserve"><value>🔍 批次搜尋平台遊戲譯名</value></data><data name="ManualTab" xml:space="preserve"><value>Manual</value></data><data name="PlatformDescriptionHeader" xml:space="preserve"><value>平台說明</value></data><data name="SeriesDescriptionHeader" xml:space="preserve"><value>系列說明</value></data><data name="ManualReadingMode" xml:space="preserve"><value>閱讀模式：</value></data><data name="ManualSinglePage" xml:space="preserve"><value>單頁模式</value></data><data name="ManualDoublePage" xml:space="preserve"><value>雙頁模式</value></data><data name="ManualFlipMode" xml:space="preserve"><value>全覽模式</value></data><data name="ManualDoublePageStart" xml:space="preserve"><value>雙頁起始：</value></data><data name="ManualFirstPageStart" xml:space="preserve"><value>第一頁起</value></data><data name="ManualSecondPageStart" xml:space="preserve"><value>第二頁起</value></data><data name="ManualReadingOrder" xml:space="preserve"><value>閱讀順序：</value></data><data name="ManualLeftToRight" xml:space="preserve"><value>先左後右</value></data><data name="ManualRightToLeft" xml:space="preserve"><value>先右後左</value></data><data name="ManualPreviewButton" xml:space="preserve"><value>預覽說明書</value></data><data name="ManualPreviewTip" xml:space="preserve"><value>使用設定的 PDF 閱讀器開啟目前遊戲說明書</value></data><data name="ManualFolderButton" xml:space="preserve"><value>說明書資料夾</value></data><data name="ManualFolderTip" xml:space="preserve"><value>使用程式設定的檔案瀏覽器開啟說明書所在資料夾，並選取目前說明書</value></data><data name="ManualViewerNotConfiguredTitle" xml:space="preserve"><value>尚未設定說明書預覽程式</value></data><data name="ManualViewerNotConfigured" xml:space="preserve"><value>請先至「系統與管理 → 圖檔與說明書相關程式設定」設定說明書預覽程式。</value></data><data name="ManualOpenFailedTitle" xml:space="preserve"><value>開啟說明書失敗</value></data><data name="ManualOpenFailed" xml:space="preserve"><value>無法啟動說明書預覽程式：
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="UiLanguageTitle" xml:space="preserve">
+    <value>介面語言設定</value>
+  </data>
+  <data name="UiLanguageDescription" xml:space="preserve">
+    <value>選擇 GPC 介面顯示語言：</value>
+  </data>
+  <data name="UiLanguageRestartNote" xml:space="preserve">
+    <value>語言變更會在下次重新啟動 GPC 後生效。首次啟動時會依 Windows 系統語言自動選擇。</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>儲存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="UiLanguageSavedMessage" xml:space="preserve">
+    <value>語言設定已儲存。請重新啟動 GPC，讓新語言生效。</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
+    <value>無法儲存語言設定：{0}</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>錯誤</value>
+  </data>
+  <data name="MenuUiLanguage" xml:space="preserve">
+    <value>🌐 介面語言設定...</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>GamePowerCenter - 復古遊戲管理前端</value>
+  </data>
+  <data name="LaunchGame" xml:space="preserve">
+    <value>▶ 執行遊戲</value>
+  </data>
+  <data name="ScanRom" xml:space="preserve">
+    <value>🔎 掃描 ROM</value>
+  </data>
+  <data name="SearchKeyword" xml:space="preserve">
+    <value>🔍 關鍵字:</value>
+  </data>
+  <data name="SelectAllSearchTip" xml:space="preserve">
+    <value>點擊這裡全選搜尋框文字</value>
+  </data>
+  <data name="SearchHistoryTip" xml:space="preserve">
+    <value>空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋</value>
+  </data>
+  <data name="ClearSearchTip" xml:space="preserve">
+    <value>清空關鍵字並還原清單</value>
+  </data>
+  <data name="CombinedSearch" xml:space="preserve">
+    <value>🔍 綜合搜尋</value>
+  </data>
+  <data name="EditMode" xml:space="preserve">
+    <value>🔒 編輯模式</value>
+  </data>
+  <data name="CancelEdit" xml:space="preserve">
+    <value>🔄 放棄</value>
+  </data>
+  <data name="ClearList" xml:space="preserve">
+    <value>🗑️ 清空</value>
+  </data>
+  <data name="SystemSettings" xml:space="preserve">
+    <value>⚙️ 系統設定與管理</value>
+  </data>
+  <data name="AddPlatform" xml:space="preserve">
+    <value>➕ 新增平台</value>
+  </data>
+  <data name="EditPlatform" xml:space="preserve">
+    <value>✏️ 修改平台</value>
+  </data>
+  <data name="AddSeries" xml:space="preserve">
+    <value>➕ 新增經典系列</value>
+  </data>
+  <data name="EditSeries" xml:space="preserve">
+    <value>✏️ 修改經典系列</value>
+  </data>
+  <data name="EmulatorSettings" xml:space="preserve">
+    <value>🎮 設定模擬器</value>
+  </data>
+  <data name="UiLanguageSettings" xml:space="preserve">
+    <value>🌐 介面語言設定...</value>
+  </data>
+  <data name="ImageManualLocation" xml:space="preserve">
+    <value>⚙️ 設定圖檔與說明書位置</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>📂 展開所有群組</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>📁 收合所有群組</value>
+  </data>
+  <data name="BackupRestore" xml:space="preserve">
+    <value>💾 備份與還原管理</value>
+  </data>
+  <data name="BuildBasicGameData" xml:space="preserve">
+    <value>🗃️ 建立平台基本遊戲資料</value>
+  </data>
+  <data name="FullGameDataDiagnostic" xml:space="preserve">
+    <value>📝 遊戲資料完整診斷</value>
+  </data>
+  <data name="ImportLegacyIni" xml:space="preserve">
+    <value>📥 匯入舊版 INI</value>
+  </data>
+  <data name="AnalyzeMameXml" xml:space="preserve">
+    <value>🔎 分析 MAME.XML</value>
+  </data>
+  <data name="MameSoftlistTextLocation" xml:space="preserve">
+    <value>📖 設定 MAME/Softlist 說明檔位置</value>
+  </data>
+  <data name="GameNameManagement" xml:space="preserve">
+    <value>🌐 遊戲名稱管理</value>
+  </data>
+  <data name="GameTypeManagement" xml:space="preserve">
+    <value>🎮 遊戲類型管理</value>
+  </data>
+  <data name="GameLanguageManagement" xml:space="preserve">
+    <value>🌐 遊戲語言管理</value>
+  </data>
+  <data name="ImageEditorProgramSettings" xml:space="preserve">
+    <value>🖼️ 圖檔與說明書相關程式設定</value>
+  </data>
+  <data name="OpenScreenshotFolder" xml:space="preserve">
+    <value>📂 開啟截圖資料夾</value>
+  </data>
+  <data name="OpenScreenshotTranslationFolder" xml:space="preserve">
+    <value>📂 開啟截圖翻譯資料夾</value>
+  </data>
+  <data name="DataModeItemManagement" xml:space="preserve">
+    <value>📋 資料模式項目管理</value>
+  </data>
+  <data name="ToggleViewMode" xml:space="preserve">
+    <value>🔄 切換為：卡片模式</value>
+  </data>
+  <data name="CardImageType" xml:space="preserve">
+    <value>卡片圖片種類：</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>📖 說明</value>
+  </data>
+  <data name="ShortcutHelp" xml:space="preserve">
+    <value>⌨️ 快速功能鍵說明</value>
+  </data>
+  <data name="AboutGpc" xml:space="preserve">
+    <value>ℹ️ 關於 GPC</value>
+  </data>
+  <data name="GithubProject" xml:space="preserve">
+    <value>🌐 GitHub 專案網頁</value>
+  </data>
+  <data name="GameStatistics" xml:space="preserve">
+    <value>📊 GPC遊戲統計</value>
+  </data>
+  <data name="LaunchWithEmulator" xml:space="preserve">
+    <value>🎮 使用指定模擬器執行</value>
+  </data>
+  <data name="EditData" xml:space="preserve">
+    <value>✏️ 資料編輯</value>
+  </data>
+  <data name="DiscardEdit" xml:space="preserve">
+    <value>↩️ 放棄編輯</value>
+  </data>
+  <data name="CreateGameGroup" xml:space="preserve">
+    <value>📦 建立遊戲群組</value>
+  </data>
+  <data name="ExpandGroup" xml:space="preserve">
+    <value>📂 展開群組</value>
+  </data>
+  <data name="UngroupGames" xml:space="preserve">
+    <value>🔓 取消遊戲群組</value>
+  </data>
+  <data name="MarkNotExecutable" xml:space="preserve">
+    <value>❌ 標記為不可執行</value>
+  </data>
+  <data name="BatchMarkNotExecutable" xml:space="preserve">
+    <value>❌ 批次標記為不可執行</value>
+  </data>
+  <data name="AddFavorite" xml:space="preserve">
+    <value>⭐ 加入我的最愛</value>
+  </data>
+  <data name="AddClassicSeries" xml:space="preserve">
+    <value>➕ 加入經典系列</value>
+  </data>
+  <data name="RemoveClassicSeries" xml:space="preserve">
+    <value>❌ 移出經典系列</value>
+  </data>
+  <data name="ResetPlayTime" xml:space="preserve">
+    <value>⏱ 重置累積時間</value>
+  </data>
+  <data name="BatchEdit" xml:space="preserve">
+    <value>🛠️ 批次修改</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>類型</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>語言</value>
+  </data>
+  <data name="Company" xml:space="preserve">
+    <value>公司</value>
+  </data>
+  <data name="RunEmulator" xml:space="preserve">
+    <value>執行模擬器</value>
+  </data>
+  <data name="GameMediaType" xml:space="preserve">
+    <value>遊戲媒體種類</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>已通關</value>
+  </data>
+  <data name="ClassicSeries" xml:space="preserve">
+    <value>經典系列</value>
+  </data>
+  <data name="SearchSimilarAcrossPlatforms" xml:space="preserve">
+    <value>🔍 跨平台搜尋相似遊戲</value>
+  </data>
+  <data name="SearchTranslatedName" xml:space="preserve">
+    <value>🔍 搜尋譯名</value>
+  </data>
+  <data name="BatchSearchTranslatedName" xml:space="preserve">
+    <value>🔍 批次搜尋遊戲譯名</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>❌ 刪除</value>
+  </data>
+  <data name="GameName" xml:space="preserve">
+    <value>遊戲名稱</value>
+  </data>
+  <data name="MaterialCompleteTip" xml:space="preserve">
+    <value>素材完整：所有圖片種類與說明書均已存在</value>
+  </data>
+  <data name="ReleaseYear" xml:space="preserve">
+    <value>發行年份</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>運行平台</value>
+  </data>
+  <data name="Players" xml:space="preserve">
+    <value>玩家</value>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>檔案路徑</value>
+  </data>
+  <data name="Parameters" xml:space="preserve">
+    <value>專屬參數</value>
+  </data>
+  <data name="PlayTime" xml:space="preserve">
+    <value>累計遊玩時間</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>預設</value>
+  </data>
+  <data name="PhysicalWithManual" xml:space="preserve">
+    <value>實體版，有說明書</value>
+  </data>
+  <data name="PhysicalNoManual" xml:space="preserve">
+    <value>實體版，無說明書</value>
+  </data>
+  <data name="DigitalWithManual" xml:space="preserve">
+    <value>網路下載版，有說明書</value>
+  </data>
+  <data name="DigitalNoManual" xml:space="preserve">
+    <value>網路下載版，無說明書</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>備註說明</value>
+  </data>
+  <data name="AlternativeName" xml:space="preserve">
+    <value>譯名</value>
+  </data>
+  <data name="PlatformDescription" xml:space="preserve">
+    <value> 平台說明 </value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>👁️ 圖檔預覽</value>
+  </data>
+  <data name="ImageEdit" xml:space="preserve">
+    <value>🖼️ 圖片編輯</value>
+  </data>
+  <data name="OpenImageFolder" xml:space="preserve">
+    <value>📁 開啟圖片資料夾</value>
+  </data>
+  <data name="OnlineImageSearch" xml:space="preserve">
+    <value>🌐 線上搜尋圖片</value>
+  </data>
+  <data name="PreviewManual" xml:space="preserve">
+    <value>📖 預覽說明書</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>排序：</value>
+  </data>
+  <data name="SortDirectionTip" xml:space="preserve">
+    <value>目前：遞增，點擊切換為遞減</value>
+  </data>
+  <data name="FirstPage" xml:space="preserve">
+    <value>第一頁</value>
+  </data>
+  <data name="PreviousPage" xml:space="preserve">
+    <value>上一頁</value>
+  </data>
+  <data name="QuickPageJump" xml:space="preserve">
+    <value>快速跳頁</value>
+  </data>
+  <data name="EnterPageTip" xml:space="preserve">
+    <value>輸入頁面後按 Enter 換頁</value>
+  </data>
+  <data name="PageOfOne" xml:space="preserve">
+    <value> / 1 頁</value>
+  </data>
+  <data name="NextPage" xml:space="preserve">
+    <value>下一頁</value>
+  </data>
+  <data name="LastPage" xml:space="preserve">
+    <value>最後一頁</value>
+  </data>
+  <data name="CardMode" xml:space="preserve">
+    <value>🔄 切換為：卡片模式</value>
+  </data>
+  <data name="DataMode" xml:space="preserve">
+    <value>🔄 切換為：資料模式</value>
+  </data>
+  <data name="WindowTitleVersion" xml:space="preserve">
+    <value>GamePowerCenter - 復古遊戲管理前端 - v{0}</value>
+  </data>
+  <data name="MainOnlineSearchBlocksScan" xml:space="preserve">
+    <value>目前正在進行線上圖片搜尋，請等待搜尋流程結束後再執行 ROM Scan。</value>
+  </data>
+  <data name="MainCacheWriteBlocksScan" xml:space="preserve">
+    <value>系統正在安全寫入大庫快取中，請稍候再進行掃描！</value>
+  </data>
+  <data name="MainSelectPlatformToScan" xml:space="preserve">
+    <value>請先從左側樹狀圖選中一個你想掃描的具體平台！</value>
+  </data>
+  <data name="MainScanPathNotConfigured" xml:space="preserve">
+    <value>該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。</value>
+  </data>
+  <data name="MainEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。</value>
+  </data>
+  <data name="MainRomScanInProgress" xml:space="preserve">
+    <value>目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。</value>
+  </data>
+  <data name="MainWaitScanBeforeSwitchPlatform" xml:space="preserve">
+    <value>請等待掃描完成後，再切換平台。</value>
+  </data>
+  <data name="MainScanCancelledNoEmulator" xml:space="preserve">
+    <value>尚未選擇執行遊戲所需的模擬器，掃描已取消。</value>
+  </data>
+  <data name="MainSelectGameToLaunch" xml:space="preserve">
+    <value>請先從右側列表中選擇一款你想遊玩的遊戲！</value>
+  </data>
+  <data name="MainGamePlatformMissing" xml:space="preserve">
+    <value>該遊戲未指定平台，無法對應模擬器！</value>
+  </data>
+  <data name="MainGeminiConfigRequired" xml:space="preserve">
+    <value>請填入Google Gemini API模型與金鑰後再做截圖翻譯</value>
+  </data>
+  <data name="MainGeminiKeyMissing" xml:space="preserve">
+    <value>尚未設定 Gemini API Key，無法進行遊戲畫面翻譯。</value>
+  </data>
+  <data name="MainGameWindowNotFound" xml:space="preserve">
+    <value>目前找不到正在執行的遊戲視窗。</value>
+  </data>
+  <data name="MainSelectGameFirst" xml:space="preserve">
+    <value>請先選擇一款遊戲。</value>
+  </data>
+  <data name="MainImageEditorNotConfigured" xml:space="preserve">
+    <value>請先設定圖檔編輯程式。</value>
+  </data>
+  <data name="MainManualPdfNotFound" xml:space="preserve">
+    <value>找不到目前遊戲的 PDF 說明書。</value>
+  </data>
+  <data name="MainManualViewerNotConfigured" xml:space="preserve">
+    <value>請先設定說明書預覽程式。</value>
+  </data>
+  <data name="MainManualFolderNotConfigured" xml:space="preserve">
+    <value>目前平台尚未設定有效的說明書資料夾。</value>
+  </data>
+  <data name="MainSelectImageCategory" xml:space="preserve">
+    <value>請先選擇要匯入的圖片類別。</value>
+  </data>
+  <data name="MainDropValidPdf" xml:space="preserve">
+    <value>請拖曳有效的 PDF 說明書。</value>
+  </data>
+  <data name="MainDropImageOnGameCard" xml:space="preserve">
+    <value>請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。</value>
+  </data>
+  <data name="MainDropSupportedImage" xml:space="preserve">
+    <value>請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。</value>
+  </data>
+  <data name="MainImageAlreadyImported" xml:space="preserve">
+    <value>這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。</value>
+  </data>
+  <data name="MainExitEditBeforeCardMode" xml:space="preserve">
+    <value>目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。</value>
+  </data>
+  <data name="MainFinishEditBeforeOnlineSearch" xml:space="preserve">
+    <value>請先完成資料編輯或放棄修改，再執行線上圖片搜尋。</value>
+  </data>
+  <data name="MainOnlineSearchAlreadyRunning" xml:space="preserve">
+    <value>目前已有一個線上圖片搜尋工作正在進行，請等待完成後再啟動新的搜尋。</value>
+  </data>
+  <data name="MainWaitNameSearchBeforeEdit" xml:space="preserve">
+    <value>目前正在尋找遊戲譯名，請等待尋找譯名完成後才能進入編輯模式。</value>
+  </data>
+  <data name="MainWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>目前正在進行線上圖片搜尋，請等待搜尋流程結束後再進入資料編輯模式。</value>
+  </data>
+  <data name="MainManualNotApplicable" xml:space="preserve">
+    <value>此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。</value>
+  </data>
+  <data name="MainSetManualFolderFirst" xml:space="preserve">
+    <value>目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。</value>
+  </data>
+  <data name="MainWaitGameStartBeforeCapture" xml:space="preserve">
+    <value>請確認遊戲已經完成啟動後再擷取。</value>
+  </data>
+  <data name="FavoritesNode" xml:space="preserve">
+    <value>我的最愛</value>
+  </data>
+  <data name="AllGamesNode" xml:space="preserve">
+    <value>全部遊戲</value>
+  </data>
+  <data name="ArcadeCategory" xml:space="preserve">
+    <value>大型電玩</value>
+  </data>
+  <data name="ConsoleCategory" xml:space="preserve">
+    <value>家用主機</value>
+  </data>
+  <data name="HandheldCategory" xml:space="preserve">
+    <value>掌上型主機</value>
+  </data>
+  <data name="PcCategory" xml:space="preserve">
+    <value>個人電腦</value>
+  </data>
+  <data name="ClassicSeriesNode" xml:space="preserve">
+    <value>經典系列</value>
+  </data>
+  <data name="AddClassicSeriesNode" xml:space="preserve">
+    <value>➕ 新增經典系列</value>
+  </data>
+  <data name="EditDataAction" xml:space="preserve">
+    <value>✏️ 資料編輯</value>
+  </data>
+  <data name="LockDataAction" xml:space="preserve">
+    <value>🔒 資料鎖定</value>
+  </data>
+  <data name="MarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 標記為不可執行</value>
+  </data>
+  <data name="RestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 恢復為可執行</value>
+  </data>
+  <data name="BatchMarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 批次標記為不可執行 ({0})</value>
+  </data>
+  <data name="BatchRestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 批次恢復為可執行 ({0})</value>
+  </data>
+  <data name="AddFavoriteAction" xml:space="preserve">
+    <value>⭐ 加入我的最愛</value>
+  </data>
+  <data name="RemoveFavoriteAction" xml:space="preserve">
+    <value>❌ 移出我的最愛</value>
+  </data>
+  <data name="BatchAddFavoriteAction" xml:space="preserve">
+    <value>⭐ 批次加入我的最愛 ({0})</value>
+  </data>
+  <data name="BatchRemoveFavoriteAction" xml:space="preserve">
+    <value>❌ 批次移出我的最愛 ({0})</value>
+  </data>
+  <data name="GroupAddAllFavoritesAction" xml:space="preserve">
+    <value>⭐ 全部加入我的最愛</value>
+  </data>
+  <data name="GroupRemoveAllFavoritesAction" xml:space="preserve">
+    <value>❌ 全部移出我的最愛</value>
+  </data>
+  <data name="ResetPlayTimeAction" xml:space="preserve">
+    <value>⏱ 重置累積時間</value>
+  </data>
+  <data name="ResetPlayTimeCountAction" xml:space="preserve">
+    <value>⏱ 重置累積時間 ({0})</value>
+  </data>
+  <data name="BatchEditAction" xml:space="preserve">
+    <value>🛠️ 批次修改</value>
+  </data>
+  <data name="ImagePreviewAction" xml:space="preserve">
+    <value>👁️ 圖檔預覽</value>
+  </data>
+  <data name="ImageEditAction" xml:space="preserve">
+    <value>🖼️ 圖檔編輯</value>
+  </data>
+  <data name="OpenImageFolderAction" xml:space="preserve">
+    <value>📁 開啟圖片資料夾</value>
+  </data>
+  <data name="OnlineImageSearchAction" xml:space="preserve">
+    <value>🌐 線上搜尋圖片</value>
+  </data>
+  <data name="ToggleViewModeAction" xml:space="preserve">
+    <value>🔄 切換為：卡片模式</value>
+  </data>
+  <data name="BatchExpandGroupsAction" xml:space="preserve">
+    <value>📂 批次展開群組</value>
+  </data>
+  <data name="BatchCollapseGroupsAction" xml:space="preserve">
+    <value>📁 批次收合群組</value>
+  </data>
+  <data name="GroupExpandedCountAction" xml:space="preserve">
+    <value>📂 批次展開群組 ({0}款)</value>
+  </data>
+  <data name="GroupCollapsedCountAction" xml:space="preserve">
+    <value>📁 批次收合群組 ({0}款)</value>
+  </data>
+  <data name="BatchEditCountAction" xml:space="preserve">
+    <value>🛠️ 批次修改 ({0} 款)</value>
+  </data>
+  <data name="BatchSearchAliasesMenu" xml:space="preserve">
+    <value>🔍 批次搜尋遊戲譯名 ({0} 款)</value>
+  </data>
+  <data name="ReturnToPlatformMenu" xml:space="preserve">
+    <value>↩ 回到 {0} 平台</value>
+  </data>
+  <data name="CollapseGroupMenu" xml:space="preserve">
+    <value>📁 收合群組</value>
+  </data>
+  <data name="ExpandGroupMenu" xml:space="preserve">
+    <value>📂 展開群組</value>
+  </data>
+  <data name="ChangeGroupDefaultMenu" xml:space="preserve">
+    <value>🎯 變更此群組預設遊戲</value>
+  </data>
+  <data name="AddPlatformMenu" xml:space="preserve">
+    <value>➕ 新增平台</value>
+  </data>
+  <data name="EditPlatformMenu" xml:space="preserve">
+    <value>✏️ 修改平台</value>
+  </data>
+  <data name="SetEmulatorMenu" xml:space="preserve">
+    <value>🎮 設定模擬器</value>
+  </data>
+  <data name="AnalyzeMameMenu" xml:space="preserve">
+    <value>🔎 分析 MAME.XML</value>
+  </data>
+  <data name="ScanRomMenu" xml:space="preserve">
+    <value>🔎 掃描 ROM</value>
+  </data>
+  <data name="ImportIniMenu" xml:space="preserve">
+    <value>📥 匯入舊版 INI</value>
+  </data>
+  <data name="ImageManualLocationMenu" xml:space="preserve">
+    <value>⚙️ 設定圖檔與說明書位置</value>
+  </data>
+  <data name="ClearListMenu" xml:space="preserve">
+    <value>🗑️ 清空列表</value>
+  </data>
+  <data name="EditSeriesMenu" xml:space="preserve">
+    <value>✏️ 修改系列</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>就緒</value>
+  </data>
+  <data name="CategoryArcade" xml:space="preserve">
+    <value>大型電玩</value>
+  </data>
+  <data name="CategoryConsole" xml:space="preserve">
+    <value>家用主機</value>
+  </data>
+  <data name="CategoryHandheld" xml:space="preserve">
+    <value>掌上型主機</value>
+  </data>
+  <data name="CategoryPC" xml:space="preserve">
+    <value>個人電腦</value>
+  </data>
+  <data name="FavoriteTreeContext" xml:space="preserve">
+    <value>⭐ 我的最愛</value>
+  </data>
+  <data name="AllGamesTreeContext" xml:space="preserve">
+    <value>🎮 全部遊戲</value>
+  </data>
+  <data name="BatchSearchPlatformAliasesMenu" xml:space="preserve">
+    <value>🔍 批次搜尋平台遊戲譯名</value>
+  </data>
+  <data name="ManualTab" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="PlatformDescriptionHeader" xml:space="preserve">
+    <value>平台說明</value>
+  </data>
+  <data name="SeriesDescriptionHeader" xml:space="preserve">
+    <value>系列說明</value>
+  </data>
+  <data name="ManualReadingMode" xml:space="preserve">
+    <value>閱讀模式：</value>
+  </data>
+  <data name="ManualSinglePage" xml:space="preserve">
+    <value>單頁模式</value>
+  </data>
+  <data name="ManualDoublePage" xml:space="preserve">
+    <value>雙頁模式</value>
+  </data>
+  <data name="ManualFlipMode" xml:space="preserve">
+    <value>全覽模式</value>
+  </data>
+  <data name="ManualDoublePageStart" xml:space="preserve">
+    <value>雙頁起始：</value>
+  </data>
+  <data name="ManualFirstPageStart" xml:space="preserve">
+    <value>第一頁起</value>
+  </data>
+  <data name="ManualSecondPageStart" xml:space="preserve">
+    <value>第二頁起</value>
+  </data>
+  <data name="ManualReadingOrder" xml:space="preserve">
+    <value>閱讀順序：</value>
+  </data>
+  <data name="ManualLeftToRight" xml:space="preserve">
+    <value>先左後右</value>
+  </data>
+  <data name="ManualRightToLeft" xml:space="preserve">
+    <value>先右後左</value>
+  </data>
+  <data name="ManualPreviewButton" xml:space="preserve">
+    <value>預覽說明書</value>
+  </data>
+  <data name="ManualPreviewTip" xml:space="preserve">
+    <value>使用設定的 PDF 閱讀器開啟目前遊戲說明書</value>
+  </data>
+  <data name="ManualFolderButton" xml:space="preserve">
+    <value>說明書資料夾</value>
+  </data>
+  <data name="ManualFolderTip" xml:space="preserve">
+    <value>使用程式設定的檔案瀏覽器開啟說明書所在資料夾，並選取目前說明書</value>
+  </data>
+  <data name="ManualViewerNotConfiguredTitle" xml:space="preserve">
+    <value>尚未設定說明書預覽程式</value>
+  </data>
+  <data name="ManualViewerNotConfigured" xml:space="preserve">
+    <value>請先至「系統與管理 → 圖檔與說明書相關程式設定」設定說明書預覽程式。</value>
+  </data>
+  <data name="ManualOpenFailedTitle" xml:space="preserve">
+    <value>開啟說明書失敗</value>
+  </data>
+  <data name="ManualOpenFailed" xml:space="preserve">
+    <value>無法啟動說明書預覽程式：
 
-{0}</value></data><data name="ManualNotFoundTitle" xml:space="preserve"><value>找不到說明書</value></data><data name="ManualNotFound" xml:space="preserve"><value>找不到目前遊戲的說明書檔案：
+{0}</value>
+  </data>
+  <data name="ManualNotFoundTitle" xml:space="preserve">
+    <value>找不到說明書</value>
+  </data>
+  <data name="ManualNotFound" xml:space="preserve">
+    <value>找不到目前遊戲的說明書檔案：
 
-{0}</value></data><data name="ManualFolderOpenFailedTitle" xml:space="preserve"><value>開啟說明書資料夾失敗</value></data><data name="ManualFolderOpenFailed" xml:space="preserve"><value>無法開啟說明書資料夾：
+{0}</value>
+  </data>
+  <data name="ManualFolderOpenFailedTitle" xml:space="preserve">
+    <value>開啟說明書資料夾失敗</value>
+  </data>
+  <data name="ManualFolderOpenFailed" xml:space="preserve">
+    <value>無法開啟說明書資料夾：
 
-{0}</value></data><data name="ManualPageLabel" xml:space="preserve"><value>第 {0} / {1} 頁</value></data><data name="ManualPageInputTip" xml:space="preserve"><value>輸入頁碼後按 Enter 或「前往」</value></data><data name="ManualGoToPage" xml:space="preserve"><value>前往</value></data><data name="ManualGoToPageTip" xml:space="preserve"><value>跳至指定頁碼</value></data><data name="ManualPreviousPage" xml:space="preserve"><value>◀ 上一頁</value></data><data name="ManualNextPage" xml:space="preserve"><value>下一頁 ▶</value></data><data name="ManualZoomOutTip" xml:space="preserve"><value>縮小</value></data><data name="ManualZoomInTip" xml:space="preserve"><value>放大</value></data><data name="ManualZoomInputTip" xml:space="preserve"><value>輸入縮放百分比（5–300），按 Enter 套用</value></data><data name="ManualResetZoom" xml:space="preserve"><value>回到最適比例</value></data><data name="ManualResetZoomTip" xml:space="preserve"><value>恢復自動適寬的最適比例</value></data><data name="ManualPdfOpenError" xml:space="preserve"><value>PDFium 無法開啟這份說明書。</value></data><data name="ManualFolderOpenedStatus" xml:space="preserve"><value>📂 已使用【{0}】開啟目前遊戲的說明書位置。</value></data><data name="ManualBrowserCustomFolder" xml:space="preserve"><value>自訂檔案瀏覽器（資料夾）</value></data><data name="ManualBrowserCustom" xml:space="preserve"><value>自訂檔案瀏覽器</value></data><data name="ManualBrowserExplorer" xml:space="preserve"><value>檔案總管</value></data><data name="BatchUngroupMenu" xml:space="preserve"><value>❌ 批次取消遊戲群組 ({0} 款)</value></data><data name="BatchJoinGroupMenu" xml:space="preserve"><value>➕ 批次加入「{0}」群組 ({1} 款)</value></data><data name="JoinGroupMenu" xml:space="preserve"><value>➕ 加入「{0}」群組</value></data><data name="BatchRemoveFromGroupMenu" xml:space="preserve"><value>➖ 批次從「{0}」群組中移除 ({1} 款)</value></data><data name="BatchUngroupConfirmTitle" xml:space="preserve"><value>批次取消遊戲群組</value></data><data name="BatchUngroupConfirm" xml:space="preserve"><value>確定要批次取消 {0} 個遊戲群組嗎？
-解除後群組內的遊戲將重新獨立顯示。</value></data><data name="SavingGameDataStatus" xml:space="preserve"><value>寫入遊戲資料檔中...</value></data><data name="SaveGameDataFailedStatus" xml:space="preserve"><value>⚠️ 寫入遊戲資料檔失敗。</value></data><data name="BatchUngroupSavedStatus" xml:space="preserve"><value>🔓 已批次取消 {0} 個遊戲群組。</value></data><data name="BatchUngroupMemoryOnly" xml:space="preserve"><value>批次取消群組已完成於目前記憶體，但資料檔尚未安全寫入。</value></data><data name="SaveFailedTitle" xml:space="preserve"><value>儲存失敗</value></data><data name="BatchJoinNoValidGamesStatus" xml:space="preserve"><value>⚠️ 沒有可加入群組的有效遊戲項目。</value></data><data name="BatchJoinProgressStatus" xml:space="preserve"><value>📦 正在將 {0} 款項目加入「{1}」群組...</value></data><data name="BatchJoinCompleteStatus" xml:space="preserve"><value>✅ 已將 {0} 款項目成功加入群組：「{1}」，並維持當前視野。</value></data><data name="ManualPageRangeLabel" xml:space="preserve"><value>第 {0}–{1} / {2} 頁</value></data><data name="CardSortAscendingTip" xml:space="preserve"><value>目前：遞增，點擊切換為遞減</value></data><data name="CardSortDescendingTip" xml:space="preserve"><value>目前：遞減，點擊切換為遞增</value></data><data name="ManualGoToPageLabel" xml:space="preserve"><value>跳至頁：</value></data><data name="ManualZoomLabel" xml:space="preserve"><value>縮放：</value></data><data name="StatusReloadingCache" xml:space="preserve"><value>SQLite 模式：直接重新載入已提交的 ROM 快取……</value></data><data name="StatusReloadComplete" xml:space="preserve"><value>✅ F5 重新載入完成。</value></data><data name="StatusReloadFailed" xml:space="preserve"><value>⚠️ F5 重新載入失敗：{0}</value></data><data name="StatusBackupSync" xml:space="preserve"><value>💾 正在進行備份前的資料同步寫入...</value></data><data name="StatusMamePathSaved" xml:space="preserve"><value>✅ MAME 與 Softlist 說明檔路徑設定已成功儲存！</value></data><data name="StatusGameNameSettingsUpdated" xml:space="preserve"><value>✅ 遊戲名稱管理設定已更新並即時刷新畫面！</value></data><data name="StatusSearchHistoryCleared" xml:space="preserve"><value>🧹 已清空關鍵字並還原遊戲清單。</value></data><data name="StatusImageManualScanComplete" xml:space="preserve"><value>🖼️ 遊戲圖檔與說明書掃描完成，圖片與 Manual 存在狀態已寫入 SQLite。</value></data><data name="StatusScreenshotFolderOpened" xml:space="preserve"><value>📂 已開啟 screenshots 截圖資料夾。</value></data><data name="StatusTranslationFolderOpened" xml:space="preserve"><value>📂 已開啟 Translations 截圖翻譯資料夾。</value></data><data name="StatusAiSearchFailed" xml:space="preserve"><value>❌ AI 搜尋失敗或未傳回有效結果。</value></data><data name="StatusOnlineImageSearchBusy" xml:space="preserve"><value>⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。</value></data><data name="StatusEditModeBusy" xml:space="preserve"><value>⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。</value></data><data name="StatusDataCacheSaving" xml:space="preserve"><value>⚠️ 系統正在安全寫入硬碟快取中，請稍候再按 F5。</value></data><data name="StatusDataLockRequired" xml:space="preserve"><value>⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。</value></data><data name="StatusRomScanBusy" xml:space="preserve"><value>⚠️ ROM 掃描尚未完成，請稍候再按 F5 重新載入。</value></data><data name="StatusGameLaunchFailedMissingRom" xml:space="preserve"><value>❌ 啟動失敗！檔案已不存在：{0}，禁止執行遊戲！</value></data><data name="StatusRomCacheCommitted" xml:space="preserve"><value>💾 ROM 完整同步已提交至 SQLite。</value></data><data name="StatusJoyToKeyStarted" xml:space="preserve"><value>🕹️ JoyToKey 已發動，等待搖桿環境就緒...</value></data><data name="StatusVirtualDiscMountSent" xml:space="preserve"><value>💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...</value></data><data name="StatusGameMonitorPreparing" xml:space="preserve"><value>🔍 正在整備監控環境...</value></data><data name="StatusGameWindowSearching" xml:space="preserve"><value>🔍 正在尋找前導介面與實際遊戲視窗...</value></data><data name="ManualCoverImageTab" xml:space="preserve"><value>封面圖像</value></data><data name="ManualPdfReadingTab" xml:space="preserve"><value>PDF 閱讀</value></data><data name="StatusDataIssues" xml:space="preserve"><value>⚠️ 遊戲資料可能有異常（{0} 項），請執行「遊戲資料完整診斷」。</value></data><data name="StatusPlatformCreated" xml:space="preserve"><value>成功建立平台：{0}，設定已寫入硬碟。</value></data><data name="StatusSoftlistParsing" xml:space="preserve"><value>🔒 正在解析 Softlist XML 軟體清單，掃描完成前請勿切換平台。</value></data><data name="StatusSoftlistScanComplete" xml:space="preserve"><value>🔍 Softlist XML 掃描完成：配對 {0} 款遊戲，已輸出遺漏清單。</value></data><data name="StatusScanSummary" xml:space="preserve"><value>🔒 資料庫 {0} 款、找到 {1} 款、缺少 {2} 款；掃描完成前請勿切換平台。</value></data><data name="StatusManualRomScan" xml:space="preserve"><value>🔒 正在掃描選取的 {0} 款遊戲，請稍候。</value></data><data name="StatusDirectoryScan" xml:space="preserve"><value>🔒 正在掃描目錄：{0}，請稍候。</value></data><data name="StatusEscRestored" xml:space="preserve"><value>↩️ 已按 ESC，原始資料已從記憶體快取還原。</value></data><data name="StatusEmptyGameName" xml:space="preserve"><value>⚠️ 遊戲名稱不可空白，已還原原始名稱。</value></data><data name="StatusNameListSwapped" xml:space="preserve"><value>🔄 已切換名稱清單，備用名稱已設為主要名稱。</value></data><data name="StatusSqliteIncremental" xml:space="preserve"><value>💾 SQLite 增量寫入完成：新增 {0}、更新 {1}、刪除 {2} 筆。</value></data><data name="StatusShortcutFailed" xml:space="preserve"><value>⚠️ 快捷鍵 {0} 執行失敗：{1}</value></data><data name="StatusF5OnlineBusy" xml:space="preserve"><value>⚠️ 線上圖片搜尋進行中，無法使用 F5。</value></data><data name="StatusF5Initializing" xml:space="preserve"><value>⚠️ 系統正在初始化或還原畫面，請稍後再按 F5。</value></data><data name="StatusPreparingGame" xml:space="preserve"><value>正在準備啟動遊戲「{0}」…</value></data><data name="StatusJoyToKeyFailed" xml:space="preserve"><value>⚠️ JoyToKey 啟動失敗：{0}</value></data><data name="StatusEmulatorStarting" xml:space="preserve"><value>▶ 正在啟動模擬器：「{0}」</value></data><data name="StatusGameExited" xml:space="preserve"><value>🎮 遊戲「{0}」已結束，主視窗已還原。</value></data><data name="StatusVirtualDiscUnmountFailed" xml:space="preserve"><value>⚠️ 虛擬光碟卸載失敗：{0}</value></data><data name="StatusLauncherProcessUnavailable" xml:space="preserve"><value>⚠️ 無法取得前導模擬器進程。</value></data><data name="StatusCacheWriteWait" xml:space="preserve"><value>⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！</value></data><data name="StatusRomScanWait" xml:space="preserve"><value>🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。</value></data><data name="StatusEscapeRestored" xml:space="preserve"><value>↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！</value></data><data name="StatusEmptyGameNameRestored" xml:space="preserve"><value>⚠️ 遊戲名稱不可為空白，已自動為您回復原本的文字。</value></data><data name="StatusNameListSwitched" xml:space="preserve"><value>🔄 偵測到名稱清單已切換，已自動將備用名稱扶正為主要名稱。</value></data><data name="StatusProtectedMamePath" xml:space="preserve"><value>🔒 MAME / Softlist 的標準檔案路徑受到保護，編輯模式下不得修改。</value></data><data name="StatusEditPreparing" xml:space="preserve"><value>⏳ 正在準備編輯模式...</value></data><data name="StatusEditUnlocked" xml:space="preserve"><value>⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。</value></data><data name="StatusEditStillPreparing" xml:space="preserve"><value>⏳ 編輯模式正在準備中，請稍候...</value></data><data name="StatusGroupCacheSaving" xml:space="preserve"><value>⏳ 正在同步群組關係並儲存快取...</value></data><data name="StatusDataLockedSaved" xml:space="preserve"><value>🔒 資料已重新鎖定，儲存完畢！</value></data><data name="StatusDiscardInProgress" xml:space="preserve"><value>🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。</value></data><data name="StatusDiscardComplete" xml:space="preserve"><value>↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。</value></data><data name="StatusFileRestorePartial" xml:space="preserve"><value>⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。</value></data><data name="StatusF5CacheBusy" xml:space="preserve"><value>⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！</value></data><data name="StatusLauncherProcessMissing" xml:space="preserve"><value>⚠️ 無法取得前導模擬器進程。</value></data><data name="StatusShortcutProcessMissing" xml:space="preserve"><value>⚠️ 無法偵測捷徑啟動的遊戲進程。</value></data><data name="StatusReadOnlyRemove" xml:space="preserve"><value>🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。</value></data><data name="StatusSelectGamesToRemove" xml:space="preserve"><value>⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。</value></data><data name="StatusGroupWriteFailed" xml:space="preserve"><value>⚠️ 加入群組後資料檔寫入失敗。</value></data><data name="StatusGroupCacheFailed" xml:space="preserve"><value>⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。</value></data><data name="StatusIniParsing" xml:space="preserve"><value>正在解析 INI 檔案結構中...</value></data><data name="StatusIniNoMatches" xml:space="preserve"><value>⚠️ INI 匯入未套用任何資料（比對相符項目為 0 筆）。</value></data><data name="StatusUiForcedShown" xml:space="preserve"><value>⚠️ 已強制顯示 UI，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。</value></data><data name="StatusImageSqliteCommitFailed" xml:space="preserve"><value>⚠️ 圖檔狀態已更新，但 SQLite 快取提交失敗；請確認磁碟空間與檔案權限。</value></data><data name="StatusGameNameSettingsUnchanged" xml:space="preserve"><value>✅ 遊戲名稱管理設定未發生變更。</value></data><data name="StatusGameNameRefresh" xml:space="preserve"><value>🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...</value></data><data name="StatusBatchCompanyFailed" xml:space="preserve"><value>❌ 批次修改公司失敗，已停止後續操作。</value></data><data name="StatusBatchMediaFailed" xml:space="preserve"><value>❌ 批次修改遊戲媒體種類失敗，已停止後續操作。</value></data><data name="StatusScanNewMediaCheck" xml:space="preserve"><value>🔍 正在檢查本次新增 {0} 款遊戲的圖檔與說明書狀態...</value></data><data name="StatusScanMediaSyncFailed" xml:space="preserve"><value>⚠️ ROM 掃描完成，但新增遊戲的圖檔／說明書狀態同步失敗：{0}</value></data><data name="StatusEditStartFailed" xml:space="preserve"><value>⚠️ 無法進入編輯模式：{0}</value></data><data name="StatusIniImportDone" xml:space="preserve"><value>📥 INI 匯入完成，成功為 {0} 款遊戲注入舊版 QuickPlay 詮釋資料。</value></data><data name="CardPageOfTotal" xml:space="preserve"><value> / {0} 頁</value></data><data name="ManualCoverLoadFailed" xml:space="preserve"><value>無法載入說明書第一頁圖片：
-{0}</value></data><data name="ManualCoverNotGenerated" xml:space="preserve"><value>封面圖像尚未產生。
-請重新匯入 PDF 以產生封面圖像。</value></data><data name="ManualCoverImageNotFound" xml:space="preserve"><value>找不到說明書第一頁圖片。</value></data><data name="StatusSeriesLoaded" xml:space="preserve"><value>已載入經典系列【{0}】的遊戲，共 {1} 款遊戲（{2} 個遊戲檔案）。</value></data><data name="StatusFavoritesLoaded" xml:space="preserve"><value>★ 目前已載入「我的最愛」歷史遊戲，共 {0} 款遊戲（{1} 個遊戲檔案）。</value></data><data name="StatusAllGamesLoaded" xml:space="preserve"><value>當前檢視：全部遊戲，總共載入 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value></data><data name="StatusCategoryLoaded" xml:space="preserve"><value>當前檢視大類：【{0}】，旗下總共包含 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value></data><data name="StatusSoftlistLoaded" xml:space="preserve"><value>已載入全部 Softlist 平台遊戲，共 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value></data><data name="StatusPlatformLoaded" xml:space="preserve"><value>已載入平台【{0}】的遊戲，共 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value></data><data name="StatusAllEmulatorConfigsSaved" xml:space="preserve"><value>全平台多模擬器配置已成功更新並寫入設定檔！</value></data><data name="StatusWaitOnlineImageSearchBeforeRomScan" xml:space="preserve"><value>⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。</value></data><data name="StatusSoftlistRomMatchedCheckingImages" xml:space="preserve"><value>🔍 Softlist ROM 配對完成，正在檢查遊戲圖片狀態...</value></data><data name="StatusArcadeRomMatchedCheckingImages" xml:space="preserve"><value>🔍 Arcade ROM 配對完成，正在檢查遊戲圖片狀態...</value></data><data name="StatusRomFullSyncCommitted" xml:space="preserve"><value>💾 ROM 完整同步已提交至 SQLite。</value></data><data name="StatusWaitOnlineSearchBeforeEdit" xml:space="preserve"><value>⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。</value></data><data name="StatusFindingGameWindow" xml:space="preserve"><value>🔍 正在尋找前導介面與實際遊戲視窗...</value></data><data name="StatusPreparingMonitor" xml:space="preserve"><value>🔍 正在整備監控環境...</value></data><data name="StatusMonitoringShortcutGame" xml:space="preserve"><value>🔍 正在監控捷徑啟動的遊戲...</value></data><data name="StatusEmulatorProcessUnavailable" xml:space="preserve"><value>⚠️ 無法取得模擬器進程。</value></data><data name="StatusVirtualDiscMountRequested" xml:space="preserve"><value>💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...</value></data><data name="StatusVirtualDiscCleanup" xml:space="preserve"><value>♻️ 正在執行光碟退場機制，清理虛擬光碟機...</value></data><data name="StatusNoValidGamesForSeries" xml:space="preserve"><value>⚠️ 沒有可加入經典系列的有效遊戲項目。</value></data><data name="StatusAddingGameToGroup" xml:space="preserve"><value>正在加入遊戲「{0}」的群組...</value></data><data name="StatusCreatingGameGroup" xml:space="preserve"><value>正在建立「{0}」群組...</value></data><data name="StatusGroupDefaultChanged" xml:space="preserve"><value>🎯 群組「{0}」的預設遊戲已變更為「{1}」。</value></data><data name="ManualJumpToPageLabel" xml:space="preserve"><value>跳至頁：</value></data><data name="ManualImageEditorLaunchFailed" xml:space="preserve"><value>無法啟動圖檔編輯程式：
+{0}</value>
+  </data>
+  <data name="ManualPageLabel" xml:space="preserve">
+    <value>第 {0} / {1} 頁</value>
+  </data>
+  <data name="ManualPageInputTip" xml:space="preserve">
+    <value>輸入頁碼後按 Enter 或「前往」</value>
+  </data>
+  <data name="ManualGoToPage" xml:space="preserve">
+    <value>前往</value>
+  </data>
+  <data name="ManualGoToPageTip" xml:space="preserve">
+    <value>跳至指定頁碼</value>
+  </data>
+  <data name="ManualPreviousPage" xml:space="preserve">
+    <value>◀ 上一頁</value>
+  </data>
+  <data name="ManualNextPage" xml:space="preserve">
+    <value>下一頁 ▶</value>
+  </data>
+  <data name="ManualZoomOutTip" xml:space="preserve">
+    <value>縮小</value>
+  </data>
+  <data name="ManualZoomInTip" xml:space="preserve">
+    <value>放大</value>
+  </data>
+  <data name="ManualZoomInputTip" xml:space="preserve">
+    <value>輸入縮放百分比（5–300），按 Enter 套用</value>
+  </data>
+  <data name="ManualResetZoom" xml:space="preserve">
+    <value>回到最適比例</value>
+  </data>
+  <data name="ManualResetZoomTip" xml:space="preserve">
+    <value>恢復自動適寬的最適比例</value>
+  </data>
+  <data name="ManualPdfOpenError" xml:space="preserve">
+    <value>PDFium 無法開啟這份說明書。</value>
+  </data>
+  <data name="ManualFolderOpenedStatus" xml:space="preserve">
+    <value>📂 已使用【{0}】開啟目前遊戲的說明書位置。</value>
+  </data>
+  <data name="ManualBrowserCustomFolder" xml:space="preserve">
+    <value>自訂檔案瀏覽器（資料夾）</value>
+  </data>
+  <data name="ManualBrowserCustom" xml:space="preserve">
+    <value>自訂檔案瀏覽器</value>
+  </data>
+  <data name="ManualBrowserExplorer" xml:space="preserve">
+    <value>檔案總管</value>
+  </data>
+  <data name="BatchUngroupMenu" xml:space="preserve">
+    <value>❌ 批次取消遊戲群組 ({0} 款)</value>
+  </data>
+  <data name="BatchJoinGroupMenu" xml:space="preserve">
+    <value>➕ 批次加入「{0}」群組 ({1} 款)</value>
+  </data>
+  <data name="JoinGroupMenu" xml:space="preserve">
+    <value>➕ 加入「{0}」群組</value>
+  </data>
+  <data name="BatchRemoveFromGroupMenu" xml:space="preserve">
+    <value>➖ 批次從「{0}」群組中移除 ({1} 款)</value>
+  </data>
+  <data name="BatchUngroupConfirmTitle" xml:space="preserve">
+    <value>批次取消遊戲群組</value>
+  </data>
+  <data name="BatchUngroupConfirm" xml:space="preserve">
+    <value>確定要批次取消 {0} 個遊戲群組嗎？
+解除後群組內的遊戲將重新獨立顯示。</value>
+  </data>
+  <data name="SavingGameDataStatus" xml:space="preserve">
+    <value>寫入遊戲資料檔中...</value>
+  </data>
+  <data name="SaveGameDataFailedStatus" xml:space="preserve">
+    <value>⚠️ 寫入遊戲資料檔失敗。</value>
+  </data>
+  <data name="BatchUngroupSavedStatus" xml:space="preserve">
+    <value>🔓 已批次取消 {0} 個遊戲群組。</value>
+  </data>
+  <data name="BatchUngroupMemoryOnly" xml:space="preserve">
+    <value>批次取消群組已完成於目前記憶體，但資料檔尚未安全寫入。</value>
+  </data>
+  <data name="SaveFailedTitle" xml:space="preserve">
+    <value>儲存失敗</value>
+  </data>
+  <data name="BatchJoinNoValidGamesStatus" xml:space="preserve">
+    <value>⚠️ 沒有可加入群組的有效遊戲項目。</value>
+  </data>
+  <data name="BatchJoinProgressStatus" xml:space="preserve">
+    <value>📦 正在將 {0} 款項目加入「{1}」群組...</value>
+  </data>
+  <data name="BatchJoinCompleteStatus" xml:space="preserve">
+    <value>✅ 已將 {0} 款項目成功加入群組：「{1}」，並維持當前視野。</value>
+  </data>
+  <data name="ManualPageRangeLabel" xml:space="preserve">
+    <value>第 {0}–{1} / {2} 頁</value>
+  </data>
+  <data name="CardSortAscendingTip" xml:space="preserve">
+    <value>目前：遞增，點擊切換為遞減</value>
+  </data>
+  <data name="CardSortDescendingTip" xml:space="preserve">
+    <value>目前：遞減，點擊切換為遞增</value>
+  </data>
+  <data name="ManualGoToPageLabel" xml:space="preserve">
+    <value>跳至頁：</value>
+  </data>
+  <data name="ManualZoomLabel" xml:space="preserve">
+    <value>縮放：</value>
+  </data>
+  <data name="StatusReloadingCache" xml:space="preserve">
+    <value>SQLite 模式：直接重新載入已提交的 ROM 快取……</value>
+  </data>
+  <data name="StatusReloadComplete" xml:space="preserve">
+    <value>✅ F5 重新載入完成。</value>
+  </data>
+  <data name="StatusReloadFailed" xml:space="preserve">
+    <value>⚠️ F5 重新載入失敗：{0}</value>
+  </data>
+  <data name="StatusBackupSync" xml:space="preserve">
+    <value>💾 正在進行備份前的資料同步寫入...</value>
+  </data>
+  <data name="StatusMamePathSaved" xml:space="preserve">
+    <value>✅ MAME 與 Softlist 說明檔路徑設定已成功儲存！</value>
+  </data>
+  <data name="StatusGameNameSettingsUpdated" xml:space="preserve">
+    <value>✅ 遊戲名稱管理設定已更新並即時刷新畫面！</value>
+  </data>
+  <data name="StatusSearchHistoryCleared" xml:space="preserve">
+    <value>🧹 已清空關鍵字並還原遊戲清單。</value>
+  </data>
+  <data name="StatusImageManualScanComplete" xml:space="preserve">
+    <value>🖼️ 遊戲圖檔與說明書掃描完成，圖片與 Manual 存在狀態已寫入 SQLite。</value>
+  </data>
+  <data name="StatusScreenshotFolderOpened" xml:space="preserve">
+    <value>📂 已開啟 screenshots 截圖資料夾。</value>
+  </data>
+  <data name="StatusTranslationFolderOpened" xml:space="preserve">
+    <value>📂 已開啟 Translations 截圖翻譯資料夾。</value>
+  </data>
+  <data name="StatusAiSearchFailed" xml:space="preserve">
+    <value>❌ AI 搜尋失敗或未傳回有效結果。</value>
+  </data>
+  <data name="StatusOnlineImageSearchBusy" xml:space="preserve">
+    <value>⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。</value>
+  </data>
+  <data name="StatusEditModeBusy" xml:space="preserve">
+    <value>⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。</value>
+  </data>
+  <data name="StatusDataCacheSaving" xml:space="preserve">
+    <value>⚠️ 系統正在安全寫入硬碟快取中，請稍候再按 F5。</value>
+  </data>
+  <data name="StatusDataLockRequired" xml:space="preserve">
+    <value>⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。</value>
+  </data>
+  <data name="StatusRomScanBusy" xml:space="preserve">
+    <value>⚠️ ROM 掃描尚未完成，請稍候再按 F5 重新載入。</value>
+  </data>
+  <data name="StatusGameLaunchFailedMissingRom" xml:space="preserve">
+    <value>❌ 啟動失敗！檔案已不存在：{0}，禁止執行遊戲！</value>
+  </data>
+  <data name="StatusRomCacheCommitted" xml:space="preserve">
+    <value>💾 ROM 完整同步已提交至 SQLite。</value>
+  </data>
+  <data name="StatusJoyToKeyStarted" xml:space="preserve">
+    <value>🕹️ JoyToKey 已發動，等待搖桿環境就緒...</value>
+  </data>
+  <data name="StatusVirtualDiscMountSent" xml:space="preserve">
+    <value>💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...</value>
+  </data>
+  <data name="StatusGameMonitorPreparing" xml:space="preserve">
+    <value>🔍 正在整備監控環境...</value>
+  </data>
+  <data name="StatusGameWindowSearching" xml:space="preserve">
+    <value>🔍 正在尋找前導介面與實際遊戲視窗...</value>
+  </data>
+  <data name="ManualCoverImageTab" xml:space="preserve">
+    <value>封面圖像</value>
+  </data>
+  <data name="ManualPdfReadingTab" xml:space="preserve">
+    <value>PDF 閱讀</value>
+  </data>
+  <data name="StatusDataIssues" xml:space="preserve">
+    <value>⚠️ 遊戲資料可能有異常（{0} 項），請執行「遊戲資料完整診斷」。</value>
+  </data>
+  <data name="StatusPlatformCreated" xml:space="preserve">
+    <value>成功建立平台：{0}，設定已寫入硬碟。</value>
+  </data>
+  <data name="StatusSoftlistParsing" xml:space="preserve">
+    <value>🔒 正在解析 Softlist XML 軟體清單，掃描完成前請勿切換平台。</value>
+  </data>
+  <data name="StatusSoftlistScanComplete" xml:space="preserve">
+    <value>🔍 Softlist XML 掃描完成：配對 {0} 款遊戲，已輸出遺漏清單。</value>
+  </data>
+  <data name="StatusScanSummary" xml:space="preserve">
+    <value>🔒 資料庫 {0} 款、找到 {1} 款、缺少 {2} 款；掃描完成前請勿切換平台。</value>
+  </data>
+  <data name="StatusManualRomScan" xml:space="preserve">
+    <value>🔒 正在掃描選取的 {0} 款遊戲，請稍候。</value>
+  </data>
+  <data name="StatusDirectoryScan" xml:space="preserve">
+    <value>🔒 正在掃描目錄：{0}，請稍候。</value>
+  </data>
+  <data name="StatusEscRestored" xml:space="preserve">
+    <value>↩️ 已按 ESC，原始資料已從記憶體快取還原。</value>
+  </data>
+  <data name="StatusEmptyGameName" xml:space="preserve">
+    <value>⚠️ 遊戲名稱不可空白，已還原原始名稱。</value>
+  </data>
+  <data name="StatusNameListSwapped" xml:space="preserve">
+    <value>🔄 已切換名稱清單，備用名稱已設為主要名稱。</value>
+  </data>
+  <data name="StatusSqliteIncremental" xml:space="preserve">
+    <value>💾 SQLite 增量寫入完成：新增 {0}、更新 {1}、刪除 {2} 筆。</value>
+  </data>
+  <data name="StatusShortcutFailed" xml:space="preserve">
+    <value>⚠️ 快捷鍵 {0} 執行失敗：{1}</value>
+  </data>
+  <data name="StatusF5OnlineBusy" xml:space="preserve">
+    <value>⚠️ 線上圖片搜尋進行中，無法使用 F5。</value>
+  </data>
+  <data name="StatusF5Initializing" xml:space="preserve">
+    <value>⚠️ 系統正在初始化或還原畫面，請稍後再按 F5。</value>
+  </data>
+  <data name="StatusPreparingGame" xml:space="preserve">
+    <value>正在準備啟動遊戲「{0}」…</value>
+  </data>
+  <data name="StatusJoyToKeyFailed" xml:space="preserve">
+    <value>⚠️ JoyToKey 啟動失敗：{0}</value>
+  </data>
+  <data name="StatusEmulatorStarting" xml:space="preserve">
+    <value>▶ 正在啟動模擬器：「{0}」</value>
+  </data>
+  <data name="StatusGameExited" xml:space="preserve">
+    <value>🎮 遊戲「{0}」已結束，主視窗已還原。</value>
+  </data>
+  <data name="StatusVirtualDiscUnmountFailed" xml:space="preserve">
+    <value>⚠️ 虛擬光碟卸載失敗：{0}</value>
+  </data>
+  <data name="StatusLauncherProcessUnavailable" xml:space="preserve">
+    <value>⚠️ 無法取得前導模擬器進程。</value>
+  </data>
+  <data name="StatusCacheWriteWait" xml:space="preserve">
+    <value>⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！</value>
+  </data>
+  <data name="StatusRomScanWait" xml:space="preserve">
+    <value>🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。</value>
+  </data>
+  <data name="StatusEscapeRestored" xml:space="preserve">
+    <value>↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！</value>
+  </data>
+  <data name="StatusEmptyGameNameRestored" xml:space="preserve">
+    <value>⚠️ 遊戲名稱不可為空白，已自動為您回復原本的文字。</value>
+  </data>
+  <data name="StatusNameListSwitched" xml:space="preserve">
+    <value>🔄 偵測到名稱清單已切換，已自動將備用名稱扶正為主要名稱。</value>
+  </data>
+  <data name="StatusProtectedMamePath" xml:space="preserve">
+    <value>🔒 MAME / Softlist 的標準檔案路徑受到保護，編輯模式下不得修改。</value>
+  </data>
+  <data name="StatusEditPreparing" xml:space="preserve">
+    <value>⏳ 正在準備編輯模式...</value>
+  </data>
+  <data name="StatusEditUnlocked" xml:space="preserve">
+    <value>⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。</value>
+  </data>
+  <data name="StatusEditStillPreparing" xml:space="preserve">
+    <value>⏳ 編輯模式正在準備中，請稍候...</value>
+  </data>
+  <data name="StatusGroupCacheSaving" xml:space="preserve">
+    <value>⏳ 正在同步群組關係並儲存快取...</value>
+  </data>
+  <data name="StatusDataLockedSaved" xml:space="preserve">
+    <value>🔒 資料已重新鎖定，儲存完畢！</value>
+  </data>
+  <data name="StatusDiscardInProgress" xml:space="preserve">
+    <value>🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。</value>
+  </data>
+  <data name="StatusDiscardComplete" xml:space="preserve">
+    <value>↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。</value>
+  </data>
+  <data name="StatusFileRestorePartial" xml:space="preserve">
+    <value>⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。</value>
+  </data>
+  <data name="StatusF5CacheBusy" xml:space="preserve">
+    <value>⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！</value>
+  </data>
+  <data name="StatusLauncherProcessMissing" xml:space="preserve">
+    <value>⚠️ 無法取得前導模擬器進程。</value>
+  </data>
+  <data name="StatusShortcutProcessMissing" xml:space="preserve">
+    <value>⚠️ 無法偵測捷徑啟動的遊戲進程。</value>
+  </data>
+  <data name="StatusReadOnlyRemove" xml:space="preserve">
+    <value>🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。</value>
+  </data>
+  <data name="StatusSelectGamesToRemove" xml:space="preserve">
+    <value>⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。</value>
+  </data>
+  <data name="StatusGroupWriteFailed" xml:space="preserve">
+    <value>⚠️ 加入群組後資料檔寫入失敗。</value>
+  </data>
+  <data name="StatusGroupCacheFailed" xml:space="preserve">
+    <value>⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。</value>
+  </data>
+  <data name="StatusIniParsing" xml:space="preserve">
+    <value>正在解析 INI 檔案結構中...</value>
+  </data>
+  <data name="StatusIniNoMatches" xml:space="preserve">
+    <value>⚠️ INI 匯入未套用任何資料（比對相符項目為 0 筆）。</value>
+  </data>
+  <data name="StatusUiForcedShown" xml:space="preserve">
+    <value>⚠️ 已強制顯示 UI，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。</value>
+  </data>
+  <data name="StatusImageSqliteCommitFailed" xml:space="preserve">
+    <value>⚠️ 圖檔狀態已更新，但 SQLite 快取提交失敗；請確認磁碟空間與檔案權限。</value>
+  </data>
+  <data name="StatusGameNameSettingsUnchanged" xml:space="preserve">
+    <value>✅ 遊戲名稱管理設定未發生變更。</value>
+  </data>
+  <data name="StatusGameNameRefresh" xml:space="preserve">
+    <value>🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...</value>
+  </data>
+  <data name="StatusBatchCompanyFailed" xml:space="preserve">
+    <value>❌ 批次修改公司失敗，已停止後續操作。</value>
+  </data>
+  <data name="StatusBatchMediaFailed" xml:space="preserve">
+    <value>❌ 批次修改遊戲媒體種類失敗，已停止後續操作。</value>
+  </data>
+  <data name="StatusScanNewMediaCheck" xml:space="preserve">
+    <value>🔍 正在檢查本次新增 {0} 款遊戲的圖檔與說明書狀態...</value>
+  </data>
+  <data name="StatusScanMediaSyncFailed" xml:space="preserve">
+    <value>⚠️ ROM 掃描完成，但新增遊戲的圖檔／說明書狀態同步失敗：{0}</value>
+  </data>
+  <data name="StatusEditStartFailed" xml:space="preserve">
+    <value>⚠️ 無法進入編輯模式：{0}</value>
+  </data>
+  <data name="StatusIniImportDone" xml:space="preserve">
+    <value>📥 INI 匯入完成，成功為 {0} 款遊戲注入舊版 QuickPlay 詮釋資料。</value>
+  </data>
+  <data name="CardPageOfTotal" xml:space="preserve">
+    <value> / {0} 頁</value>
+  </data>
+  <data name="ManualCoverLoadFailed" xml:space="preserve">
+    <value>無法載入說明書第一頁圖片：
+{0}</value>
+  </data>
+  <data name="ManualCoverNotGenerated" xml:space="preserve">
+    <value>封面圖像尚未產生。
+請重新匯入 PDF 以產生封面圖像。</value>
+  </data>
+  <data name="ManualCoverImageNotFound" xml:space="preserve">
+    <value>找不到說明書第一頁圖片。</value>
+  </data>
+  <data name="StatusSeriesLoaded" xml:space="preserve">
+    <value>已載入經典系列【{0}】的遊戲，共 {1} 款遊戲（{2} 個遊戲檔案）。</value>
+  </data>
+  <data name="StatusFavoritesLoaded" xml:space="preserve">
+    <value>★ 目前已載入「我的最愛」歷史遊戲，共 {0} 款遊戲（{1} 個遊戲檔案）。</value>
+  </data>
+  <data name="StatusAllGamesLoaded" xml:space="preserve">
+    <value>當前檢視：全部遊戲，總共載入 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value>
+  </data>
+  <data name="StatusCategoryLoaded" xml:space="preserve">
+    <value>當前檢視大類：【{0}】，旗下總共包含 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value>
+  </data>
+  <data name="StatusSoftlistLoaded" xml:space="preserve">
+    <value>已載入全部 Softlist 平台遊戲，共 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value>
+  </data>
+  <data name="StatusPlatformLoaded" xml:space="preserve">
+    <value>已載入平台【{0}】的遊戲，共 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value>
+  </data>
+  <data name="StatusAllEmulatorConfigsSaved" xml:space="preserve">
+    <value>全平台多模擬器配置已成功更新並寫入設定檔！</value>
+  </data>
+  <data name="StatusWaitOnlineImageSearchBeforeRomScan" xml:space="preserve">
+    <value>⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。</value>
+  </data>
+  <data name="StatusSoftlistRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Softlist ROM 配對完成，正在檢查遊戲圖片狀態...</value>
+  </data>
+  <data name="StatusArcadeRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Arcade ROM 配對完成，正在檢查遊戲圖片狀態...</value>
+  </data>
+  <data name="StatusRomFullSyncCommitted" xml:space="preserve">
+    <value>💾 ROM 完整同步已提交至 SQLite。</value>
+  </data>
+  <data name="StatusWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。</value>
+  </data>
+  <data name="StatusFindingGameWindow" xml:space="preserve">
+    <value>🔍 正在尋找前導介面與實際遊戲視窗...</value>
+  </data>
+  <data name="StatusPreparingMonitor" xml:space="preserve">
+    <value>🔍 正在整備監控環境...</value>
+  </data>
+  <data name="StatusMonitoringShortcutGame" xml:space="preserve">
+    <value>🔍 正在監控捷徑啟動的遊戲...</value>
+  </data>
+  <data name="StatusEmulatorProcessUnavailable" xml:space="preserve">
+    <value>⚠️ 無法取得模擬器進程。</value>
+  </data>
+  <data name="StatusVirtualDiscMountRequested" xml:space="preserve">
+    <value>💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...</value>
+  </data>
+  <data name="StatusVirtualDiscCleanup" xml:space="preserve">
+    <value>♻️ 正在執行光碟退場機制，清理虛擬光碟機...</value>
+  </data>
+  <data name="StatusNoValidGamesForSeries" xml:space="preserve">
+    <value>⚠️ 沒有可加入經典系列的有效遊戲項目。</value>
+  </data>
+  <data name="StatusAddingGameToGroup" xml:space="preserve">
+    <value>正在加入遊戲「{0}」的群組...</value>
+  </data>
+  <data name="StatusCreatingGameGroup" xml:space="preserve">
+    <value>正在建立「{0}」群組...</value>
+  </data>
+  <data name="StatusGroupDefaultChanged" xml:space="preserve">
+    <value>🎯 群組「{0}」的預設遊戲已變更為「{1}」。</value>
+  </data>
+  <data name="ManualJumpToPageLabel" xml:space="preserve">
+    <value>跳至頁：</value>
+  </data>
+  <data name="ManualImageEditorLaunchFailed" xml:space="preserve">
+    <value>無法啟動圖檔編輯程式：
 
-{0}</value></data><data name="ManualImageFolderNotFound" xml:space="preserve"><value>找不到說明書圖片資料夾：
+{0}</value>
+  </data>
+  <data name="ManualImageFolderNotFound" xml:space="preserve">
+    <value>找不到說明書圖片資料夾：
 
-{0}</value></data><data name="ManualImageFolderOpenFailed" xml:space="preserve"><value>無法開啟圖片資料夾：
+{0}</value>
+  </data>
+  <data name="ManualImageFolderOpenFailed" xml:space="preserve">
+    <value>無法開啟圖片資料夾：
 
-{0}</value></data><data name="StatusClassicSeriesRoot" xml:space="preserve"><value>目前檢視：經典系列總目錄（請展開並選擇下方的子系列）。</value></data><data name="StatusSoftlistParentLoaded" xml:space="preserve"><value>已載入 Softlist 平台【{0}】及其所有裝置遊戲，共 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value></data><data name="StatusAllSoftlistLoaded" xml:space="preserve"><value>目前檢視：所有 Softlist 平台遊戲，共 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value></data><data name="StatusBasicPlatformDataBuilt" xml:space="preserve"><value>🗃️ 已建立 {0} 個一般平台的基本遊戲資料，共 {1} 筆。</value></data><data name="StatusWaitCacheBeforeSwitch" xml:space="preserve"><value>⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！</value></data><data name="StatusRomScanWaitComplete" xml:space="preserve"><value>🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。</value></data><data name="StatusSearchPrefixGame" xml:space="preserve"><value>🔍 正在尋找開頭為 "{0}" 的遊戲...</value></data><data name="StatusSearchPrefixFallback" xml:space="preserve"><value>🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 "{0}" 的遊戲...</value></data><data name="StatusScreenshotReplaced" xml:space="preserve"><value>✅ 已將截圖置換至 {0} 圖庫：{1}</value></data><data name="StatusSeriesBatchAdding" xml:space="preserve"><value>📦 正在將 {0} 個項目加入經典系列「{1}」...</value></data><data name="StatusSeriesBatchAdded" xml:space="preserve"><value>✅ 已將 {0} 個項目成功加入經典系列：「{1}」。</value></data><data name="StatusReadOnlyRemoveGames" xml:space="preserve"><value>🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。</value></data><data name="StatusSelectGamesForRemoval" xml:space="preserve"><value>⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。</value></data><data name="StatusPendingRemovedGames" xml:space="preserve"><value>❌ 【暫存修改】已移除 {0} 個遊戲項目。您可以按「資料鎖定」儲存，或按「放棄修改」還原！</value></data><data name="StatusGroupAddedOne" xml:space="preserve"><value>🎉 已將「{0}」加入群組「{1}」。</value></data><data name="StatusGroupBatchRemoved" xml:space="preserve"><value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，群組已解散。</value></data><data name="StatusGroupBatchRemovedAnchor" xml:space="preserve"><value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，並改由「{2}」擔任 Anchor。</value></data><data name="StatusGroupCreatedSaved" xml:space="preserve"><value>🎉 成功建立群組【{0}】，群組與目前編輯資料均已完整保存。</value></data><data name="StatusGroupUngrouped" xml:space="preserve"><value>🔓 成功解除群組「{0}」！子遊戲已全部獨立。</value></data><data name="StatusGroupsExpanded" xml:space="preserve"><value>📂 已批次展開 {0} 個群組。</value></data><data name="StatusGroupsCollapsed" xml:space="preserve"><value>📁 已批次收合 {0} 個群組。</value></data><data name="StatusGameMarkedBroken" xml:space="preserve"><value>⚠️ 遊戲【{0}】已被標記為損壞/不可執行。</value></data><data name="StatusGameRestoredExecutable" xml:space="preserve"><value>✅ 遊戲【{0}】已重新恢復為可執行狀態。</value></data><data name="StatusFavoritesAddedGroup" xml:space="preserve"><value>⭐ 已將群組【{0}】底下的 {1} 款遊戲全部加入我的最愛！</value></data><data name="StatusFavoritesRemovedGroup" xml:space="preserve"><value>💔 已將群組【{0}】底下的遊戲全部移出我的最愛。</value></data><data name="StatusSearchResultCount" xml:space="preserve"><value>於當前範圍內搜尋【{0}】，找到 {1} 款相符的遊戲。</value></data><data name="StatusClassicSeriesCreated" xml:space="preserve"><value>🎉 成功建立經典系列：{0}</value></data><data name="StatusClassicSeriesDeleted" xml:space="preserve"><value>❌ 經典系列【{0}】已成功刪除。</value></data><data name="StatusClassicSeriesRenamed" xml:space="preserve"><value>✏️ 經典系列【{0}】更新完畢。</value></data><data name="StatusClassicSeriesRemovedBatch" xml:space="preserve"><value>❌ 已成功將 {0} 個項目自經典系列中移出。</value></data><data name="StatusMediaSettingsSaved" xml:space="preserve"><value>✅ 圖檔與說明書相關程式設定已成功儲存！</value></data><data name="StatusImageSearchStarted" xml:space="preserve"><value>🌐 正在搜尋圖片：{0} / {1}</value></data><data name="StatusImageSearchFound" xml:space="preserve"><value>✅ 找到 {0}（{1} 張候選圖片）</value></data><data name="StatusManualPreviewUpdated" xml:space="preserve"><value>「{0}」的 Manual 預覽圖片已更新。</value></data><data name="MenuLaunchWithEmulator" xml:space="preserve"><value>▶ 使用 {0} 啟動</value></data><data name="MenuNoEmulatorConfigured" xml:space="preserve"><value>（此平台尚未設定任何模擬器）</value></data><data name="StatusLaunchFileMissing" xml:space="preserve"><value>❌ 啟動失敗！檔案已不存在：{0}，禁止執行遊戲！</value></data><data name="StatusImageSearchProgress" xml:space="preserve"><value>🌐 正在搜尋圖片：{0} / {1}</value></data><data name="StatusImageSearchResult" xml:space="preserve"><value>✅ 找到【{0}】圖片（{1} 張）。</value></data><data name="StatusManualImageImported" xml:space="preserve"><value>已匯入「{0}」的 Manual 圖片：{1}</value></data><data name="StatusGameImageImported" xml:space="preserve"><value>已匯入「{0}」的「{1}」圖片：{2}</value></data><data name="StatusImageSearchQuery" xml:space="preserve"><value>🌐 正在搜尋【{0}】的【{1}】圖片...</value></data><data name="DialogNoticeTitle" xml:space="preserve"><value>提示</value></data><data name="DialogErrorTitle" xml:space="preserve"><value>錯誤</value></data><data name="StatusPlatformNoEmulators" xml:space="preserve"><value>目前平台【{0}】尚未設定任何模擬器！請先到「修改平台」中綁定模擬器核心。</value></data><data name="StatusCallingEmulatorToLaunch" xml:space="preserve"><value>正在呼叫【{0}】啟動遊戲：{1}...</value></data><data name="StatusEditModePreparing" xml:space="preserve"><value>⏳ 正在準備編輯模式...</value></data><data name="StatusEditModeUnlocked" xml:space="preserve"><value>⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。</value></data><data name="StatusEditModePreparingWait" xml:space="preserve"><value>⏳ 編輯模式正在準備中，請稍候...</value></data><data name="StatusGroupCacheSync" xml:space="preserve"><value>⏳ 正在同步群組關係並儲存快取...</value></data><data name="StatusDataRelocked" xml:space="preserve"><value>🔒 資料已重新鎖定，儲存完畢！</value></data><data name="StatusDiscardChangesWait" xml:space="preserve"><value>🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。</value></data><data name="StatusDiscardChangesDone" xml:space="preserve"><value>↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。</value></data><data name="StatusDiscardRestorePartial" xml:space="preserve"><value>⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。</value></data><data name="StatusCacheWaitF5" xml:space="preserve"><value>⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！</value></data><data name="StatusGamePrefixSearch" xml:space="preserve"><value>🔍 正在尋找開頭為 "{0}" 的遊戲...</value></data><data name="StatusGamePrefixFallback" xml:space="preserve"><value>🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 "{0}" 的遊戲...</value></data></root>
+{0}</value>
+  </data>
+  <data name="StatusClassicSeriesRoot" xml:space="preserve">
+    <value>目前檢視：經典系列總目錄（請展開並選擇下方的子系列）。</value>
+  </data>
+  <data name="StatusSoftlistParentLoaded" xml:space="preserve">
+    <value>已載入 Softlist 平台【{0}】及其所有裝置遊戲，共 {1} 款遊戲（{2} 個遊戲檔案{3}）。</value>
+  </data>
+  <data name="StatusAllSoftlistLoaded" xml:space="preserve">
+    <value>目前檢視：所有 Softlist 平台遊戲，共 {0} 款遊戲（{1} 個遊戲檔案{2}）。</value>
+  </data>
+  <data name="StatusBasicPlatformDataBuilt" xml:space="preserve">
+    <value>🗃️ 已建立 {0} 個一般平台的基本遊戲資料，共 {1} 筆。</value>
+  </data>
+  <data name="StatusWaitCacheBeforeSwitch" xml:space="preserve">
+    <value>⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！</value>
+  </data>
+  <data name="StatusRomScanWaitComplete" xml:space="preserve">
+    <value>🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。</value>
+  </data>
+  <data name="StatusSearchPrefixGame" xml:space="preserve">
+    <value>🔍 正在尋找開頭為 "{0}" 的遊戲...</value>
+  </data>
+  <data name="StatusSearchPrefixFallback" xml:space="preserve">
+    <value>🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 "{0}" 的遊戲...</value>
+  </data>
+  <data name="StatusScreenshotReplaced" xml:space="preserve">
+    <value>✅ 已將截圖置換至 {0} 圖庫：{1}</value>
+  </data>
+  <data name="StatusSeriesBatchAdding" xml:space="preserve">
+    <value>📦 正在將 {0} 個項目加入經典系列「{1}」...</value>
+  </data>
+  <data name="StatusSeriesBatchAdded" xml:space="preserve">
+    <value>✅ 已將 {0} 個項目成功加入經典系列：「{1}」。</value>
+  </data>
+  <data name="StatusReadOnlyRemoveGames" xml:space="preserve">
+    <value>🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。</value>
+  </data>
+  <data name="StatusSelectGamesForRemoval" xml:space="preserve">
+    <value>⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。</value>
+  </data>
+  <data name="StatusPendingRemovedGames" xml:space="preserve">
+    <value>❌ 【暫存修改】已移除 {0} 個遊戲項目。您可以按「資料鎖定」儲存，或按「放棄修改」還原！</value>
+  </data>
+  <data name="StatusGroupAddedOne" xml:space="preserve">
+    <value>🎉 已將「{0}」加入群組「{1}」。</value>
+  </data>
+  <data name="StatusGroupBatchRemoved" xml:space="preserve">
+    <value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，群組已解散。</value>
+  </data>
+  <data name="StatusGroupBatchRemovedAnchor" xml:space="preserve">
+    <value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，並改由「{2}」擔任 Anchor。</value>
+  </data>
+  <data name="StatusGroupCreatedSaved" xml:space="preserve">
+    <value>🎉 成功建立群組【{0}】，群組與目前編輯資料均已完整保存。</value>
+  </data>
+  <data name="StatusGroupUngrouped" xml:space="preserve">
+    <value>🔓 成功解除群組「{0}」！子遊戲已全部獨立。</value>
+  </data>
+  <data name="StatusGroupsExpanded" xml:space="preserve">
+    <value>📂 已批次展開 {0} 個群組。</value>
+  </data>
+  <data name="StatusGroupsCollapsed" xml:space="preserve">
+    <value>📁 已批次收合 {0} 個群組。</value>
+  </data>
+  <data name="StatusGameMarkedBroken" xml:space="preserve">
+    <value>⚠️ 遊戲【{0}】已被標記為損壞/不可執行。</value>
+  </data>
+  <data name="StatusGameRestoredExecutable" xml:space="preserve">
+    <value>✅ 遊戲【{0}】已重新恢復為可執行狀態。</value>
+  </data>
+  <data name="StatusFavoritesAddedGroup" xml:space="preserve">
+    <value>⭐ 已將群組【{0}】底下的 {1} 款遊戲全部加入我的最愛！</value>
+  </data>
+  <data name="StatusFavoritesRemovedGroup" xml:space="preserve">
+    <value>💔 已將群組【{0}】底下的遊戲全部移出我的最愛。</value>
+  </data>
+  <data name="StatusSearchResultCount" xml:space="preserve">
+    <value>於當前範圍內搜尋【{0}】，找到 {1} 款相符的遊戲。</value>
+  </data>
+  <data name="StatusClassicSeriesCreated" xml:space="preserve">
+    <value>🎉 成功建立經典系列：{0}</value>
+  </data>
+  <data name="StatusClassicSeriesDeleted" xml:space="preserve">
+    <value>❌ 經典系列【{0}】已成功刪除。</value>
+  </data>
+  <data name="StatusClassicSeriesRenamed" xml:space="preserve">
+    <value>✏️ 經典系列【{0}】更新完畢。</value>
+  </data>
+  <data name="StatusClassicSeriesRemovedBatch" xml:space="preserve">
+    <value>❌ 已成功將 {0} 個項目自經典系列中移出。</value>
+  </data>
+  <data name="StatusMediaSettingsSaved" xml:space="preserve">
+    <value>✅ 圖檔與說明書相關程式設定已成功儲存！</value>
+  </data>
+  <data name="StatusImageSearchStarted" xml:space="preserve">
+    <value>🌐 正在搜尋圖片：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchFound" xml:space="preserve">
+    <value>✅ 找到 {0}（{1} 張候選圖片）</value>
+  </data>
+  <data name="StatusManualPreviewUpdated" xml:space="preserve">
+    <value>「{0}」的 Manual 預覽圖片已更新。</value>
+  </data>
+  <data name="MenuLaunchWithEmulator" xml:space="preserve">
+    <value>▶ 使用 {0} 啟動</value>
+  </data>
+  <data name="MenuNoEmulatorConfigured" xml:space="preserve">
+    <value>（此平台尚未設定任何模擬器）</value>
+  </data>
+  <data name="StatusLaunchFileMissing" xml:space="preserve">
+    <value>❌ 啟動失敗！檔案已不存在：{0}，禁止執行遊戲！</value>
+  </data>
+  <data name="StatusImageSearchProgress" xml:space="preserve">
+    <value>🌐 正在搜尋圖片：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchResult" xml:space="preserve">
+    <value>✅ 找到【{0}】圖片（{1} 張）。</value>
+  </data>
+  <data name="StatusManualImageImported" xml:space="preserve">
+    <value>已匯入「{0}」的 Manual 圖片：{1}</value>
+  </data>
+  <data name="StatusGameImageImported" xml:space="preserve">
+    <value>已匯入「{0}」的「{1}」圖片：{2}</value>
+  </data>
+  <data name="StatusImageSearchQuery" xml:space="preserve">
+    <value>🌐 正在搜尋【{0}】的【{1}】圖片...</value>
+  </data>
+  <data name="DialogNoticeTitle" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="DialogErrorTitle" xml:space="preserve">
+    <value>錯誤</value>
+  </data>
+  <data name="StatusPlatformNoEmulators" xml:space="preserve">
+    <value>目前平台【{0}】尚未設定任何模擬器！請先到「修改平台」中綁定模擬器核心。</value>
+  </data>
+  <data name="StatusCallingEmulatorToLaunch" xml:space="preserve">
+    <value>正在呼叫【{0}】啟動遊戲：{1}...</value>
+  </data>
+  <data name="StatusEditModePreparing" xml:space="preserve">
+    <value>⏳ 正在準備編輯模式...</value>
+  </data>
+  <data name="StatusEditModeUnlocked" xml:space="preserve">
+    <value>⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。</value>
+  </data>
+  <data name="StatusEditModePreparingWait" xml:space="preserve">
+    <value>⏳ 編輯模式正在準備中，請稍候...</value>
+  </data>
+  <data name="StatusGroupCacheSync" xml:space="preserve">
+    <value>⏳ 正在同步群組關係並儲存快取...</value>
+  </data>
+  <data name="StatusDataRelocked" xml:space="preserve">
+    <value>🔒 資料已重新鎖定，儲存完畢！</value>
+  </data>
+  <data name="StatusDiscardChangesWait" xml:space="preserve">
+    <value>🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。</value>
+  </data>
+  <data name="StatusDiscardChangesDone" xml:space="preserve">
+    <value>↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。</value>
+  </data>
+  <data name="StatusDiscardRestorePartial" xml:space="preserve">
+    <value>⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。</value>
+  </data>
+  <data name="StatusCacheWaitF5" xml:space="preserve">
+    <value>⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！</value>
+  </data>
+  <data name="StatusGamePrefixSearch" xml:space="preserve">
+    <value>🔍 正在尋找開頭為 "{0}" 的遊戲...</value>
+  </data>
+  <data name="StatusGamePrefixFallback" xml:space="preserve">
+    <value>🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為 "{0}" 的遊戲...</value>
+  </data>
+  <data name="StatusSeriesAddProgress" xml:space="preserve">
+    <value>📦 正在將【{0}】款項目加入經典系列【{1}】...</value>
+  </data>
+  <data name="StatusSeriesAddDone" xml:space="preserve">
+    <value>✅ 已將【{0}】款項目成功加入經典系列：{1}，並維持當前視野。</value>
+  </data>
+  <data name="StatusBatchUngroupDone" xml:space="preserve">
+    <value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，群組已解散。</value>
+  </data>
+  <data name="StatusUngroupDone" xml:space="preserve">
+    <value>🔓 已從群組「{0}」移除遊戲，群組已解散。</value>
+  </data>
+  <data name="StatusUngroupAllDone" xml:space="preserve">
+    <value>🔓 成功解除群組「{0}」！子遊戲已全部獨立。</value>
+  </data>
+  <data name="StatusSqliteSyncProgress" xml:space="preserve">
+    <value>{0}, synchronizing to SQLite in the background…</value>
+  </data>
+  <data name="StatusSqliteSyncFailed" xml:space="preserve">
+    <value>⚠️ {0}, but SQLite synchronization failed. Please try again later.</value>
+  </data>
+  <data name="StatusSqliteSyncDone" xml:space="preserve">
+    <value>✅ {0}, and SQLite synchronization is complete!</value>
+  </data>
+  <data name="StatusSearchResults" xml:space="preserve">
+    <value>於當前範圍內搜尋【{0}】，找到 {1} 款相符的遊戲。</value>
+  </data>
+  <data name="StatusSeriesSaveFailed" xml:space="preserve">
+    <value>儲存系列設定失敗: {0}</value>
+  </data>
+  <data name="StatusSeriesCreated" xml:space="preserve">
+    <value>🎉 成功建立經典系列：{0}</value>
+  </data>
+  <data name="StatusSeriesDeleted" xml:space="preserve">
+    <value>❌ 經典系列【{0}】已成功刪除。</value>
+  </data>
+  <data name="StatusSeriesRenamed" xml:space="preserve">
+    <value>✏️ 經典系列【{0}】更新完畢。</value>
+  </data>
+  <data name="StatusSeriesRemoveProgress" xml:space="preserve">
+    <value>❌ 正在將【{0}】款項目自經典系列中移出...</value>
+  </data>
+  <data name="StatusSeriesRemoveDone" xml:space="preserve">
+    <value>❌ 已成功將【{0}】款項目自經典系列中移出，並維持當前視野。</value>
+  </data>
+  <data name="StatusQuickSearch" xml:space="preserve">
+    <value>⌨️ 欄位快速盲打特搜中:「{0}」</value>
+  </data>
+  <data name="StatusExpandAllGroups" xml:space="preserve">
+    <value>🔓 已成功物理展開顯示清單中的所有遊戲群組！（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）</value>
+  </data>
+  <data name="StatusCollapseAllGroups" xml:space="preserve">
+    <value>🔒 已成功將顯示清單中的所有遊戲群組完美收合！(共 {0} 項)</value>
+  </data>
+  <data name="StatusMediaUpdateFailed" xml:space="preserve">
+    <value>⚠️【{0}】媒體狀態已更新，但 SQLite 寫入失敗。</value>
+  </data>
+  <data name="StatusMediaSyncFailed" xml:space="preserve">
+    <value>⚠️【{0}】媒體資料同步失敗：{1}</value>
+  </data>
+  <data name="StatusAliasSearchProgress" xml:space="preserve">
+    <value>正在搜尋譯名: [{0}] ({1}/{2})</value>
+  </data>
+  <data name="StatusAliasSearchDone" xml:space="preserve">
+    <value>就緒 (上次批次搜尋完成：{0}/{1})</value>
+  </data>
+  <data name="StatusCrossPlatformSearch" xml:space="preserve">
+    <value>🔍 跨平台搜尋：已使用關鍵字【{0}】搜尋全部遊戲。</value>
+  </data>
+  <data name="StatusPlatformAliasSearch" xml:space="preserve">
+    <value>正在平台[{0}] 搜尋譯名: [{1}] ({2}/{3})</value>
+  </data>
+  <data name="StatusPlatformAliasDone" xml:space="preserve">
+    <value>就緒 (平台批次搜尋完成：{0}/{1})</value>
+  </data>
+  <data name="DialogTitle001" xml:space="preserve">
+    <value>資料模式項目管理</value>
+  </data>
+  <data name="DialogTitle002" xml:space="preserve">
+    <value>建立平台基本遊戲資料</value>
+  </data>
+  <data name="DialogTitle003" xml:space="preserve">
+    <value>平台基本資料衝突警告</value>
+  </data>
+  <data name="DialogTitle004" xml:space="preserve">
+    <value>建立失敗</value>
+  </data>
+  <data name="DialogTitle005" xml:space="preserve">
+    <value>完整遊戲資料診斷</value>
+  </data>
+  <data name="DialogTitle006" xml:space="preserve">
+    <value>完整遊戲資料診斷－Phase 1 失敗</value>
+  </data>
+  <data name="DialogTitle007" xml:space="preserve">
+    <value>遊戲資料完整診斷－DisplayMargin 修正</value>
+  </data>
+  <data name="DialogTitle008" xml:space="preserve">
+    <value>掃描錯誤</value>
+  </data>
+  <data name="DialogTitle009" xml:space="preserve">
+    <value>掃描進行中</value>
+  </data>
+  <data name="DialogTitle010" xml:space="preserve">
+    <value>警報</value>
+  </data>
+  <data name="DialogTitle011" xml:space="preserve">
+    <value>存檔失敗</value>
+  </data>
+  <data name="DialogTitle012" xml:space="preserve">
+    <value>圖檔檔名同步確認</value>
+  </data>
+  <data name="DialogTitle013" xml:space="preserve">
+    <value>圖檔改名失敗</value>
+  </data>
+  <data name="DialogTitle014" xml:space="preserve">
+    <value>遊戲與圖檔同步改名</value>
+  </data>
+  <data name="DialogTitle015" xml:space="preserve">
+    <value>遊戲檔名同步確認</value>
+  </data>
+  <data name="DialogTitle016" xml:space="preserve">
+    <value>檔案改名失敗</value>
+  </data>
+  <data name="DialogTitle017" xml:space="preserve">
+    <value>請等待尋找譯名完成</value>
+  </data>
+  <data name="DialogTitle018" xml:space="preserve">
+    <value>實體檔名提交失敗</value>
+  </data>
+  <data name="DialogTitle019" xml:space="preserve">
+    <value>實體檔案刪除失敗</value>
+  </data>
+  <data name="DialogTitle020" xml:space="preserve">
+    <value>放棄修改確認</value>
+  </data>
+  <data name="DialogTitle021" xml:space="preserve">
+    <value>部分檔案無法還原</value>
+  </data>
+  <data name="DialogTitle022" xml:space="preserve">
+    <value>還原失敗</value>
+  </data>
+  <data name="DialogTitle023" xml:space="preserve">
+    <value>自動化警告</value>
+  </data>
+  <data name="DialogTitle024" xml:space="preserve">
+    <value>執行錯誤</value>
+  </data>
+  <data name="DialogTitle025" xml:space="preserve">
+    <value>截圖翻譯</value>
+  </data>
+  <data name="DialogTitle026" xml:space="preserve">
+    <value>擷取遊戲畫面失敗</value>
+  </data>
+  <data name="DialogTitle027" xml:space="preserve">
+    <value>建立群組</value>
+  </data>
+  <data name="DialogTitle028" xml:space="preserve">
+    <value>群組儲存失敗</value>
+  </data>
+  <data name="DialogTitle029" xml:space="preserve">
+    <value>確認取消群組</value>
+  </data>
+  <data name="DialogTitle030" xml:space="preserve">
+    <value>取消群組儲存失敗</value>
+  </data>
+  <data name="DialogTitle031" xml:space="preserve">
+    <value>背景寫入中</value>
+  </data>
+  <data name="DialogTitle032" xml:space="preserve">
+    <value>平台基本資料更新警告</value>
+  </data>
+  <data name="DialogTitle033" xml:space="preserve">
+    <value>遊戲類型管理</value>
+  </data>
+  <data name="DialogTitle034" xml:space="preserve">
+    <value>遊戲語言管理</value>
+  </data>
+  <data name="DialogTitle035" xml:space="preserve">
+    <value>批次搜尋遊戲譯名確認</value>
+  </data>
+  <data name="DialogTitle036" xml:space="preserve">
+    <value>AI 搜尋錯誤</value>
+  </data>
+  <data name="DialogTitle037" xml:space="preserve">
+    <value>平台批次搜尋遊戲譯名確認</value>
+  </data>
+  <data name="DialogTitle038" xml:space="preserve">
+    <value>AI 搜尋錯誤</value>
+  </data>
+  <data name="DialogTitle039" xml:space="preserve">
+    <value>啟動失敗</value>
+  </data>
+  <data name="DialogTitle040" xml:space="preserve">
+    <value>遊戲圖檔與說明書掃描失敗</value>
+  </data>
+  <data name="DialogTitle041" xml:space="preserve">
+    <value>資料編輯中</value>
+  </data>
+  <data name="DialogTitle042" xml:space="preserve">
+    <value>線上圖片置換失敗</value>
+  </data>
+  <data name="DialogTitle043" xml:space="preserve">
+    <value>線上圖片處理</value>
+  </data>
+  <data name="DialogTitle044" xml:space="preserve">
+    <value>預覽說明書</value>
+  </data>
+  <data name="DialogTitle045" xml:space="preserve">
+    <value>尚未設定圖檔編輯程式</value>
+  </data>
+  <data name="DialogTitle046" xml:space="preserve">
+    <value>開啟說明書資料夾</value>
+  </data>
+  <data name="DialogTitle047" xml:space="preserve">
+    <value>確認置換 Manual 圖片</value>
+  </data>
+  <data name="DialogTitle048" xml:space="preserve">
+    <value>Manual 圖片匯入失敗</value>
+  </data>
+  <data name="DialogTitle049" xml:space="preserve">
+    <value>覆蓋說明書</value>
+  </data>
+  <data name="DialogTitle050" xml:space="preserve">
+    <value>說明書匯入完成</value>
+  </data>
+  <data name="DialogTitle051" xml:space="preserve">
+    <value>無法開啟圖檔編輯程式</value>
+  </data>
+  <data name="DialogTitle052" xml:space="preserve">
+    <value>找不到圖檔</value>
+  </data>
+  <data name="DialogTitle053" xml:space="preserve">
+    <value>尚未選擇圖片類別</value>
+  </data>
+  <data name="DialogTitle054" xml:space="preserve">
+    <value>不支援 ZIP 圖庫</value>
+  </data>
+  <data name="DialogTitle055" xml:space="preserve">
+    <value>確認置換圖片</value>
+  </data>
+  <data name="DialogTitle056" xml:space="preserve">
+    <value>圖片匯入失敗</value>
+  </data>
+  <data name="DialogTitle057" xml:space="preserve">
+    <value>批次修改公司</value>
+  </data>
+  <data name="DialogTitle058" xml:space="preserve">
+    <value>批次修改遊戲媒體種類</value>
+  </data>
+  <data name="DialogBodyPlatformDataCreated" xml:space="preserve">
+    <value>平台基本遊戲資料建立完成。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticRunning" xml:space="preserve">
+    <value>遊戲資料完整診斷正在執行中，請稍候。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticIntro" xml:space="preserve">
+    <value>「完整遊戲資料診斷」會檢查遊戲資料與磁碟快取，並掃描所有平台的遊戲圖片及說明書。
+
+此作業可能需要一分鐘以上；若發現可修復的資料問題，會再詢問是否修正。
+
+診斷期間主視窗將暫時停用。要繼續嗎？</value>
+  </data>
+  <data name="DialogBodyDiagnosticPhase1Failed" xml:space="preserve">
+    <value>完整遊戲資料診斷的 Phase 1（名稱互換狀態正規化）未能完成，因此已停止後續診斷。
+
+已還原記憶體中的名稱與旗標；請檢查 SQLite 寫入 log 後再重新執行。
+
+錯誤：{0}</value>
+  </data>
+  <data name="DialogBodyDiagnosticMarginPrompt" xml:space="preserve">
+    <value>完整遊戲資料診斷發現 {0} 筆遊戲的 DisplayMargin 格式不符合預期。
+
+修正規則：
+• 一般遊戲與 Group Parent：0,0,0,0
+• Group Child：24,0,0,0
+
+是否要立即修正這些資料，並寫入目前使用的 ROM 快取（SQLite / JSON）？
+
+選擇「否」會保留資料不變，診斷將繼續檢查下一種問題。</value>
+  </data>
+  <data name="DialogBodyDiagnosticRepairFailed" xml:space="preserve">
+    <value>DisplayMargin 修正未能完整完成：
+{0}
+
+已將記憶體中的 DisplayMargin 還原。診斷會繼續檢查下一種問題。
+
+請檢查快取寫入 log 與診斷報告：
+{1}</value>
+  </data>
+  <data name="DialogBodyDuplicateChildRepairFailed" xml:space="preserve">
+    <value>重複 Child PathName 修正未能完整完成：
+{0}
+
+診斷將繼續並產生最終報告。
+
+請檢查快取寫入 log：
+{1}</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticFailed" xml:space="preserve">
+    <value>遊戲資料完整診斷失敗：{0}</value>
+  </data>
+  <data name="DialogBodyStartupInitializationFailed" xml:space="preserve">
+    <value>初始化失敗: {0}</value>
+  </data>
+  <data name="DialogBodySelectEmulatorSettings" xml:space="preserve">
+    <value>請至最後裝置設定模擬器！</value>
+  </data>
+  <data name="DialogBodyPlatformOrSoftlistRequired" xml:space="preserve">
+    <value>請點選具體的平台或 Softlist 容器進行修改喔！</value>
+  </data>
+  <data name="DialogBodySelectSpecificPlatform" xml:space="preserve">
+    <value>請先從左側樹狀圖點選你想修改的「具體平台」，再按此按鈕喔！</value>
+  </data>
+  <data name="DialogBodyOnlineSearchBlocksScan" xml:space="preserve">
+    <value>線上圖片搜尋進行中，請等待搜尋完成後再執行掃描。</value>
+  </data>
+  <data name="DialogBodyCacheWriteBlocksScan" xml:space="preserve">
+    <value>系統正在寫入快取，請稍候再執行掃描。</value>
+  </data>
+  <data name="DialogBodySelectPlatformToScan" xml:space="preserve">
+    <value>請先選擇要掃描的平台。</value>
+  </data>
+  <data name="DialogBodyScanPathNotConfigured" xml:space="preserve">
+    <value>尚未設定掃描路徑，請先完成平台掃描路徑設定。</value>
+  </data>
+  <data name="DialogBodyEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>尚未設定此平台的模擬器，請先完成模擬器設定。</value>
+  </data>
+  <data name="DialogBodyScanUnexpectedError" xml:space="preserve">
+    <value>掃描流程發生未預期錯誤：{0}</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSoftlist" xml:space="preserve">
+    <value>[掃描診斷報告]
+平台類型：Softlist 裝置平台 ({0})
+- XML 總共解析出：{1} 筆
+- 實際成功配對並加入清單：{2} 筆
+- 未能找到檔案的遺漏清單已存至：dats/Softlist 目錄</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticArcade" xml:space="preserve">
+    <value>[掃描診斷報告]
+平台類型：大型電玩 Arcade ({0})
+- 資料庫總遊戲數：{1} 筆
+- 實際成功配對並加入清單：{2} 筆
+- 未能找到檔案的遺漏清單已存至：logs/platforms/mame_lost.log</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSummary" xml:space="preserve">
+    <value>[掃描診斷報告]
+平台名稱：{0}
+- 掃描模式：{1}
+- 本次掃描找到：{2} 筆
+- 本次新增遊戲：{3} 筆
+- 掃描過程跳過重複檔案：{4} 筆
+- 已套用平台基本資料 / 舊使用者資料 / 群組恢復規則。</value>
+  </data>
+  <data name="DialogBodyScanOrAddFailed" xml:space="preserve">
+    <value>掃描或新增時發生錯誤: {0}</value>
+  </data>
+  <data name="StatusMissingFilesSuffix" xml:space="preserve">
+    <value>；遺失 {0} 個遊戲檔案</value>
+  </data>
+  <data name="StatusImageManualScanRunning" xml:space="preserve">
+    <value>正在掃描...</value>
+  </data>
+  <data name="StatusImageManualScanSaving" xml:space="preserve">
+    <value>正在儲存...</value>
+  </data>
+  <data name="StatusImageManualScanSaveFailed" xml:space="preserve">
+    <value>掃描完成，但儲存失敗</value>
+  </data>
+  <data name="StatusImageManualScanDone" xml:space="preserve">
+    <value>掃描完成</value>
+  </data>
+  <data name="StatusImageManualScanFailed" xml:space="preserve">
+    <value>掃描失敗</value>
+  </data>
+  <data name="MsgImageManualScanSaveFailed" xml:space="preserve">
+    <value>圖檔與說明書狀態掃描已完成，但 SQLite 同步失敗。
+
+原有正式快取不會被無效檔案覆蓋，請稍後再試。</value>
+  </data>
+  <data name="DialogBodyManualImageDropTarget" xml:space="preserve">
+    <value>請將圖片拖曳到對應遊戲的卡片上。</value>
+  </data>
+  <data name="DialogTitleManualImageImport" xml:space="preserve">
+    <value>無法匯入 Manual 圖片</value>
+  </data>
+  <data name="DialogBodyManualImageNameUnknown" xml:space="preserve">
+    <value>無法判斷這款遊戲的 Manual 圖片檔名。</value>
+  </data>
+  <data name="DialogTitleImportFailed" xml:space="preserve">
+    <value>匯入失敗</value>
+  </data>
+  <data name="DialogBodyManualImageAlreadyCurrent" xml:space="preserve">
+    <value>這張圖片已經是該遊戲的 Manual 圖片，無須再次匯入。</value>
+  </data>
+  <data name="DialogTitleImageAlreadyExists" xml:space="preserve">
+    <value>圖片已存在</value>
+  </data>
+  <data name="DialogBodyManualImageImportFailed" xml:space="preserve">
+    <value>匯入 Manual 圖片失敗：
+
+{0}</value>
+  </data>
+  <data name="DialogBodyManualPdfDropTarget" xml:space="preserve">
+    <value>請先選取有效的遊戲，或將 PDF 拖曳到指定的遊戲卡片／Manual 頁籤。</value>
+  </data>
+  <data name="DialogTitleManualPdfImport" xml:space="preserve">
+    <value>無法匯入說明書</value>
+  </data>
+  <data name="DialogBodyManualPdfNameUnknown" xml:space="preserve">
+    <value>無法判斷這款遊戲的說明書檔名。</value>
+  </data>
+  <data name="DialogBodyImageEditorLaunchFailed" xml:space="preserve">
+    <value>無法啟動圖檔編輯程式：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleImageEditorFailed" xml:space="preserve">
+    <value>圖檔編輯失敗</value>
+  </data>
+  <data name="DialogBodyManualPdfImportFailed" xml:space="preserve">
+    <value>匯入說明書或產生第一頁圖片失敗：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleManualPdfImportFailed" xml:space="preserve">
+    <value>說明書匯入失敗</value>
+  </data>
+  <data name="ManualPdfOverwriteConfirm" xml:space="preserve">
+    <value>這款遊戲已有說明書：
+
+{0}
+
+是否覆蓋？原 PDF 會先備份到 Temp 資料夾。</value>
+  </data>
+  <data name="ManualPdfImportCompleted" xml:space="preserve">
+    <value>已將說明書匯入對應遊戲：
+{0}
+
+{1}：
+{2}
+
+是否要立即使用預設圖檔編輯程式開啟這張圖片？</value>
+  </data>
+  <data name="ManualPreviewCreatedLabel" xml:space="preserve">
+    <value>已產生第一頁圖片</value>
+  </data>
+  <data name="ManualPreviewUpdatedLabel" xml:space="preserve">
+    <value>已更新或保留第一頁圖片</value>
+  </data>
+  <data name="ManualEditorNotConfigured" xml:space="preserve">
+    <value>尚未設定有效的圖檔編輯程式。
+
+請至「系統與管理 → 圖檔與說明書相關程式設定」設定編輯程式。</value>
+  </data>
+  <data name="ManualPreviewImageMissing" xml:space="preserve">
+    <value>找不到說明書第一頁圖片：
+
+{0}</value>
+  </data>
+  <data name="ManualPreviewNotFound" xml:space="preserve">
+    <value>找不到說明書預覽圖，請先確認同名 PDF 存在於說明書資料夾。</value>
+  </data>
+  <data name="ManualPreviewMissingForGame" xml:space="preserve">
+    <value>目前遊戲「{0}」尚無說明書預覽圖。請確認同名 PDF 存在於說明書資料夾。</value>
+  </data>
+  <data name="ImagePreviewFileMissing" xml:space="preserve">
+    <value>目前遊戲「{0}」的圖片種類「{1}」沒有找到實體圖片檔。
+
+預期位置：
+{2}</value>
+  </data>
+  <data name="ManualPdfUnsupportedFileTitle" xml:space="preserve">
+    <value>不支援的檔案</value>
+  </data>
+  <data name="ManualNotApplicableTitle" xml:space="preserve">
+    <value>素材不適用</value>
+  </data>
+  <data name="ManualNotFoundBody" xml:space="preserve">
+    <value>找不到這款遊戲的說明書 PDF。</value>
+  </data>
+  <data name="ImageTypeNotApplicableBody" xml:space="preserve">
+    <value>此遊戲設定為沒有「{0}」圖種，請確認遊戲媒體種類。</value>
+  </data>
+  <data name="ImageTypeNotApplicableTitle" xml:space="preserve">
+    <value>素材不適用</value>
+  </data>
+  <data name="ImageImportGameNameMissing" xml:space="preserve">
+    <value>無法取得這款遊戲的檔名，未匯入圖片。</value>
+  </data>
+  <data name="ImageImportGameNameMissingTitle" xml:space="preserve">
+    <value>無法匯入圖片</value>
+  </data>
+  <data name="ImageImportZipUnsupportedBody" xml:space="preserve">
+    <value>圖片類別「{0}」目前設定在 ZIP 壓縮檔中。
+
+拖曳匯入功能目前不支援寫入 ZIP 圖庫，未對任何檔案進行變更。
+若要使用拖曳匯入，請先將此圖片類別改設為一般資料夾。</value>
+  </data>
+  <data name="ImageImportOverwriteConfirm" xml:space="preserve">
+    <value>遊戲「{0}」的「{1}」類別已經有圖片：
+
+{2}
+
+是否先備份原圖，再置換成這張圖片？</value>
+  </data>
+  <data name="ImageImportFileLockedBody" xml:space="preserve">
+    <value>匯入「{0}」圖片時無法存取檔案。這可能是因為圖片仍在預覽中，或正由圖片編輯程式使用。
+
+請先關閉圖檔預覽或編輯程式，再按「重試」。原有圖片會盡力從備份還原。
+
+{1}</value>
+  </data>
+  <data name="ImageImportFileLockedTitle" xml:space="preserve">
+    <value>圖檔使用中</value>
+  </data>
+  <data name="ImageImportFailedBody" xml:space="preserve">
+    <value>匯入「{0}」圖片失敗：
+
+{1}</value>
+  </data>
+  <data name="CompanyNameRequiredBody" xml:space="preserve">
+    <value>公司名稱不能為空白，未執行批次修改。</value>
+  </data>
+  <data name="OnlineImageReplaceFailedBody" xml:space="preserve">
+    <value>使用線上圖片置換失敗：
+
+{0}
+
+AI 圖片仍保留在：
+{1}</value>
+  </data>
+  <data name="OnlineImageRenameFailedBody" xml:space="preserve">
+    <value>AI 圖片重新命名失敗：
+
+{0}
+
+圖片目前位置：
+{1}</value>
+  </data>
+  <data name="PlatformBatchSearchCompletedBody" xml:space="preserve">
+    <value>平台批次搜尋完成！
+- 處理進度：{0}/{1}
+- 成功取得譯名：{2} 款</value>
+  </data>
+  <data name="PlatformBatchSearchCancelledBody" xml:space="preserve">
+    <value>平台搜尋已透過 Ctrl+C 安全中斷。
+已完成搜尋：{0}/{1} 款遊戲。</value>
+  </data>
+  <data name="PlatformBatchSearchErrorBody" xml:space="preserve">
+    <value>平台批次搜尋過程中發生錯誤：{0}</value>
+  </data>
+  <data name="DialogTitleCompleted" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="DialogTitleCancelled" xml:space="preserve">
+    <value>已中斷</value>
+  </data>
+  <data name="DialogTitleError" xml:space="preserve">
+    <value>錯誤</value>
+  </data>
+<data name="StatusGeneralScanComplete" xml:space="preserve"><value>🔍【{0}】掃描完成！本次新增 {1} 筆遊戲，略過重複項目 {2} 筆，並已依檔名自動還原既有資料與群組。</value></data><data name="DialogTitleScanSettings" xml:space="preserve"><value>掃描設定</value></data><data name="DialogTitleOnlineSearchRunning" xml:space="preserve"><value>線上搜尋進行中</value></data><data name="DialogTitleScanReport" xml:space="preserve"><value>掃描報告</value></data><data name="MsgImageManualScanFailed" xml:space="preserve"><value>遊戲圖檔與說明書掃描失敗：{0}</value></data><data name="DialogTitleNotice" xml:space="preserve"><value>提示</value></data><data name="DialogTitleCacheWriteFailed" xml:space="preserve"><value>快取寫入失敗</value></data><data name="DialogTitleSqliteUpdateFailed" xml:space="preserve"><value>SQLite 更新失敗</value></data><data name="DialogTitleImageManualScan" xml:space="preserve"><value>遊戲圖檔與說明書掃描</value></data><data name="MsgBackupCacheWriteFailed" xml:space="preserve"><value>ROM 快取尚未安全寫入，無法開啟備份管理器。</value></data><data name="MsgPlatformNoGamesForSearch" xml:space="preserve"><value>此平台目前沒有任何遊戲可以搜尋！</value></data><data name="MsgAiSettingsRequired" xml:space="preserve"><value>尚未設定 AI 服務與遊戲名稱管理，請先進行設定！</value></data><data name="MsgSelectGameForCrossPlatformSearch" xml:space="preserve"><value>請先選擇一款遊戲，再使用「跨平台搜尋相似遊戲」。</value></data><data name="MsgNoKeywordsForCrossPlatformSearch" xml:space="preserve"><value>這款遊戲沒有可用的關鍵字，無法進行跨平台搜尋。</value></data><data name="MsgSelectValidPlatform" xml:space="preserve"><value>請先在左側選取一個有效的平台！</value></data><data name="MsgConfigureImageManualPaths" xml:space="preserve"><value>請至最後裝置設定圖檔與說明書位置！</value></data><data name="MsgConfirmDiscardAllEdits" xml:space="preserve"><value>確定要放棄本次所有的資料修改，並將大庫還原至修改前的狀態嗎？</value></data><data name="StatusDiscardingEdits" xml:space="preserve"><value>🔒 正在放棄修改並還原資料，請稍候，暫時無法切換平台。</value></data><data name="StatusEditsDiscarded" xml:space="preserve"><value>↩️ 已放棄修改，資料與尚未提交的實體檔名變更都已取消。</value></data><data name="StatusDiscardFilesPartialFailed" xml:space="preserve"><value>⚠️ 資料已從記憶體快照還原，但部分實體檔案檔名未能還原。</value></data><data name="MsgDiscardFilesRestoreFailedPrefix" xml:space="preserve"><value>記憶體中的資料已經還原，但以下實體檔案無法自動改回原檔名：</value></data><data name="MsgDiscardFilesRestoreFailedSuffix" xml:space="preserve"><value>請先確認這些檔案是否被其他程式移動、刪除或重新命名。</value></data><data name="MsgDiscardEditsFailed" xml:space="preserve"><value>放棄修改時發生錯誤：{0}</value></data><data name="StatusGroupCacheWriteFailed" xml:space="preserve"><value>⚠️ 群組已建立於目前記憶體，但快取寫入失敗，請勿立即重啟。</value></data><data name="MsgGroupCreatedCacheWriteFailed" xml:space="preserve"><value>群組已建立，但 SQLite 尚未安全提交。
+
+請先確認磁碟／權限後再重試，避免重啟造成未儲存資料遺失。</value></data><data name="StatusGroupCreated" xml:space="preserve"><value>🎉 成功建立群組【{0}】，群組與目前編輯資料均已完整保存。</value></data><data name="MsgConfirmUngroup" xml:space="preserve"><value>確定要解除「{0}」的群組關係嗎？
+解除後內部的遊戲將重新獨立顯示。</value></data><data name="MsgUngroupCacheWriteFailed" xml:space="preserve"><value>取消群組已完成於目前記憶體，但遊戲資料檔尚未安全寫入。
+
+請確認磁碟／權限後再重試，避免重啟造成資料遺失。</value></data><data name="MsgConfirmClearPlatformCache" xml:space="preserve"><value>⚠️【嚴重警告】確定要清空目前在 {0} 分類下的所有遊戲快取嗎？</value></data><data name="MsgClearPlatformCacheWarning" xml:space="preserve"><value>這會直接將變動寫入硬碟，該分類的遊戲快取將會歸零！</value></data><data name="MsgClearPlatformCacheRomUnaffected" xml:space="preserve"><value>(注意：此動作不會刪除您硬碟裡的實體遊戲 ROM 檔案。)</value></data><data name="MsgWaitForGameDataWrite" xml:space="preserve"><value>系統正在安全寫入遊戲資料，請稍候再進行清空！</value></data><data name="MsgSeriesNameAlreadyExists" xml:space="preserve"><value>此系列名稱已經存在了！</value></data><data name="MsgSelectClassicSeriesFirst" xml:space="preserve"><value>請先從左側樹狀圖點選你想修改或刪除的「經典系列」！</value></data><data name="MsgIniImportSucceeded" xml:space="preserve"><value>🎉 匯入成功！共比對並升級了【{0}】款遊戲的歷史詮釋資料！</value></data><data name="MsgIniImportNoMatches" xml:space="preserve"><value>INI 匯入完成，但目前的遊戲清單中，沒有任何遊戲的 RomFileName 與 INI 內的區段名稱相符。</value></data><data name="MsgInvalidEmulatorSettings" xml:space="preserve"><value>模擬器設定無效，無法啟動遊戲。</value></data><data name="MsgEmulatorExecutableNotConfigured" xml:space="preserve"><value>尚未設定模擬器執行檔路徑。</value></data><data name="MsgEmulatorExecutableNotFound" xml:space="preserve"><value>找不到模擬器執行檔：
+{0}
+請檢查路徑設定是否正確。</value></data><data name="MsgPlatformEmulatorNotConfigured" xml:space="preserve"><value>目前平台【{0}】尚未設定任何模擬器！
+請先到「修改平台」中綁定模擬器核心。</value></data><data name="MsgMediaTypeBatchEditNotAllowed" xml:space="preserve"><value>MAME 與 Softlist 的遊戲媒體種類固定為「預設」，不能使用批次修改。</value></data><data name="DialogTitleFullDiagnostic" xml:space="preserve"><value>遊戲資料完整診斷</value></data><data name="DialogTitleDiagnosticRepairFailed" xml:space="preserve"><value>遊戲資料診斷－修正失敗</value></data><data name="DialogTitleDuplicateChildRepair" xml:space="preserve"><value>完整遊戲資料診斷－重複 Child PathName</value></data><data name="MsgConfirmFullDiagnostic" xml:space="preserve"><value>「完整遊戲資料診斷」會檢查遊戲資料與磁碟快取，並掃描所有平台的遊戲圖片及說明書。
+
+此作業可能需要一分鐘以上；若發現可修復的資料問題，會再詢問是否修正。
+
+診斷期間主視窗將暫時停用。要繼續嗎？</value></data><data name="MsgConfirmDisplayMarginRepair" xml:space="preserve"><value>完整遊戲資料診斷發現 {0} 筆遊戲的 DisplayMargin 格式不符合預期。
+
+修正規則：
+• 一般遊戲與 Group Parent：0,0,0,0
+• Group Child：24,0,0,0
+
+是否要立即修正這些資料，並寫入目前使用的 ROM 快取（SQLite / JSON）？
+
+選擇「否」會保留資料不變，診斷將繼續檢查下一種問題。</value></data><data name="MsgDuplicateChildRepairPrompt" xml:space="preserve"><value>診斷發現一般平台內存在相同 RomPath 的 Child 重複記錄。
+MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
+
+重複 PathName 群組：{0} 組
+可移除的多餘 Child：{1} 筆
+
+選擇「修復」會保留每組第一筆 Child，移除其餘同路徑 Child，並提交至目前 ROM 快取（SQLite 模式會寫入 SQLite）。完成後會重新診斷並顯示修復後報告。
+
+選擇「取消」則不修改遊戲資料，只將診斷結果與取消紀錄寫入 log。
+
+報告檔：{2}</value></data><data name="ButtonRepair" xml:space="preserve"><value>修復</value></data><data name="ButtonCancel" xml:space="preserve"><value>取消</value></data><data name="DiagnosticSummaryHeader" xml:space="preserve"><value>GamePowerCenter 遊戲資料完整診斷報告</value></data><data name="DiagnosticSummaryTime" xml:space="preserve"><value>診斷時間：{0}</value></data><data name="DiagnosticSummaryVersion" xml:space="preserve"><value>程式版本：{0}</value></data><data name="DiagnosticSummaryMode" xml:space="preserve"><value>診斷模式：{0}</value></data><data name="DiagnosticSummaryMemoryRows" xml:space="preserve"><value>目前記憶體資料筆數：{0}</value></data><data name="DiagnosticSummaryDiskRows" xml:space="preserve"><value>磁碟 rom_data.sqlite3 資料筆數：{0}</value></data><data name="DiagnosticSummaryRecoveryFiles" xml:space="preserve"><value>檢查到的 Recovery 檔案數：{0}</value></data><data name="DiagnosticSummaryErrors" xml:space="preserve"><value>異常數量：{0}</value></data><data name="DiagnosticSummaryWarnings" xml:space="preserve"><value>警告數量：{0}</value></data><data name="DiagnosticSummaryHasIssues" xml:space="preserve"><value>⚠️ 診斷發現異常或警告，請查看 log 檔案了解詳細內容。</value></data><data name="DiagnosticSummaryPassed" xml:space="preserve"><value>恭喜！未發現異常或警告，遊戲資料診斷通過。</value></data><data name="DiagnosticSummaryReportPath" xml:space="preserve"><value>詳細報告：{0}</value></data><data name="DialogTitleFullDiagnosticFinal" xml:space="preserve"><value>遊戲資料完整診斷－最終報告</value></data><data name="DiagnosticRepairHistoryHeader" xml:space="preserve"><value>修復流程總結</value></data><data name="DiagnosticRepairHistoryCompletedAt" xml:space="preserve"><value>完成時間：{0}</value></data><data name="DiagnosticRepairHistoryNoAction" xml:space="preserve"><value>處理結果：未發現需要詢問修正的 DisplayMargin 或重複 Child PathName 問題。</value></data><data name="DiagnosticRepairPhase1Success" xml:space="preserve"><value>Phase 1－名稱互換狀態正規化：成功；還原名稱筆數={0}；IsNameExchanged=true 剩餘筆數=0；SQLite 完整寫入=成功；耗時={1} ms</value></data><data name="DiagnosticRepairDisplayMarginSuccess" xml:space="preserve"><value>DisplayMargin 修正：成功；初始異常={0}；實際修正={1}；快取儲存=成功</value></data><data name="DiagnosticRepairDisplayMarginNoChange" xml:space="preserve"><value>DisplayMargin 修正：不需要修改；初始異常={0}；實際修正=0</value></data><data name="DiagnosticRepairDisplayMarginFailed" xml:space="preserve"><value>DisplayMargin 修正：失敗；初始異常={0}；已還原記憶體欄位；錯誤={1}</value></data><data name="DiagnosticRepairDisplayMarginSkipped" xml:space="preserve"><value>DisplayMargin 修正：使用者選擇否，未修改資料；初始異常={0}</value></data><data name="DiagnosticRepairDuplicateSuccess" xml:space="preserve"><value>重複 Child PathName 修正：成功；重複群組={0}；移除筆數={1}；快取儲存=成功</value></data><data name="DiagnosticRepairDuplicateFailed" xml:space="preserve"><value>重複 Child PathName 修正：失敗；重複群組={0}；預計移除={1}；錯誤={2}</value></data><data name="DiagnosticRepairDuplicateSkipped" xml:space="preserve"><value>重複 Child PathName 修正：使用者選擇取消，未修改資料；重複群組={0}；重複筆數={1}</value></data><data name="DiagnosticRepairImageScanSummary" xml:space="preserve"><value>Phase 4－遊戲圖檔與說明書掃描：ROM 筆數={0}；ImageExists 變更筆數={1}；快取提交={2}；耗時={3} ms</value></data><data name="DiagnosticRepairImageScanSaveFailed" xml:space="preserve"><value>Phase 4－遊戲圖檔與說明書掃描：掃描已完成，但 SQLite 快取提交失敗；請檢查寫入 log 後重新執行完整診斷。</value></data><data name="DiagnosticRepairImageScanFailed" xml:space="preserve"><value>Phase 4－遊戲圖檔與說明書掃描：失敗；錯誤={0}</value></data><data name="DiagnosticRepairFinalSummaryHeader" xml:space="preserve"><value>最終診斷摘要：</value></data><data name="AiAliasSearchFailedTitle" xml:space="preserve"><value>AI 搜尋譯名失敗</value></data><data name="AiAliasSearchFailedBody" xml:space="preserve"><value>AI 搜尋失敗或未傳回有效結果。
+您可以重試，或改用其他 AI 服務搜尋。</value></data><data name="AiRetry" xml:space="preserve"><value>重試</value></data><data name="AiSwitchService" xml:space="preserve"><value>改用 {0} 搜尋</value></data><data name="AiBatchSearchWarning" xml:space="preserve"><value>1. 從 AI 搜尋到的譯名不一定正確。
+2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。
+3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。
+
+準備開始搜尋符合條件的共計 {0} 款遊戲，是否繼續？</value></data><data name="AiPlatformBatchSearchWarning" xml:space="preserve"><value>1. 從 AI 搜尋到的譯名不一定正確。
+2. 若以免費的 API Key 做搜尋，可能搜尋不了太多遊戲就中斷了。
+3. 由於搜尋時間很長，可以隨時按「Ctrl+C」做中斷。
+
+準備開始搜尋平台【{0}】中符合條件的共計 {1} 款遊戲（包含子遊戲），是否繼續？</value></data><data name="AiBatchSearchNoGamesSameLanguage" xml:space="preserve"><value>此平台下的所有遊戲語言皆與目標語言（{0}）一致，不需要進行搜尋！</value></data><data name="AiBatchSearchFailedGame" xml:space="preserve"><value>AI 搜尋失敗或未傳回有效結果（遊戲：{0}），批次作業已立即終止！</value></data><data name="AiPlatformBatchSearchFailedGame" xml:space="preserve"><value>AI 搜尋失敗或未傳回有效結果（平台遊戲：{0}），平台批次作業已立即終止！</value></data><data name="AiBatchSearchSqliteFailed" xml:space="preserve"><value>無法安全更新 SQLite 名稱資料（遊戲：{0}），批次作業已立即終止。</value></data><data name="AiPlatformBatchSearchSqliteFailed" xml:space="preserve"><value>無法安全更新 SQLite 名稱資料（平台遊戲：{0}），批次作業已立即終止。</value></data><data name="AiBatchSearchCompletedBody" xml:space="preserve"><value>批次搜尋完成！
+- 總處理數：{0}/{1}
+- 成功取得譯名：{2} 款</value></data><data name="AiBatchSearchCancelledBody" xml:space="preserve"><value>搜尋已透過 Ctrl+C 安全中斷。
+已完成搜尋：{0}/{1} 款遊戲。</value></data><data name="AiBatchSearchErrorBody" xml:space="preserve"><value>批次搜尋過程中發生錯誤：{0}</value></data><data name="CommonNotRequired" xml:space="preserve"><value>不需要</value></data><data name="CommonSuccess" xml:space="preserve"><value>成功</value></data><data name="CommonFailed" xml:space="preserve"><value>失敗</value></data><data name="AiAliasSearchInProgressBody" xml:space="preserve"><value>目前正在尋找遊戲譯名，請等待尋找譯名完成後再執行其他譯名搜尋。</value></data><data name="AiAliasSearchInProgressTitle" xml:space="preserve"><value>尋找譯名進行中</value></data><data name="ImagePreviewFileMissingTitle" xml:space="preserve"><value>圖檔預覽</value></data><data name="ImageEditorNotConfiguredBody" xml:space="preserve"><value>請先至「系統與管理 → 圖檔與說明書相關程式設定」設定圖檔編輯程式。</value></data><data name="ImageEditLaunchFailedBody" xml:space="preserve"><value>無法啟動圖檔編輯程式：\n\n{0}</value></data><data name="ImageFolderOpenTitle" xml:space="preserve"><value>開啟圖片資料夾</value></data><data name="ImageFolderOpenFailedTitle" xml:space="preserve"><value>開啟圖片資料夾失敗</value></data><data name="ImageFolderPlatformConfigMissing" xml:space="preserve"><value>找不到平台【{0}】的圖片設定。</value></data><data name="ImageFolderTypeMissing" xml:space="preserve"><value>平台【{0}】沒有設定圖片種類【{1}】。</value></data><data name="ImageFolderPathNotConfigured" xml:space="preserve"><value>圖片種類【{0}】沒有設定圖片資料夾。</value></data><data name="ImageFolderNotFound" xml:space="preserve"><value>圖片資料夾不存在：\n\n{0}</value></data><data name="ImageFolderLaunchFailed" xml:space="preserve"><value>無法開啟圖片資料夾：\n\n{0}</value></data><data name="ImageFolderOpenedStatus" xml:space="preserve"><value>📂 已使用【{0}】開啟【{1}】圖片資料夾。</value></data><data name="ImageEditedStatus" xml:space="preserve"><value>🖼️ 圖片【{0}】的【{1}】已修改，卡片圖片已自動更新。</value></data><data name="OnlineImageSearchResultsTitle" xml:space="preserve"><value>線上圖片搜尋結果</value></data><data name="OnlineImageSearchPriorityLanguage" xml:space="preserve"><value>
+優先語言：{0}</value></data><data name="OnlineImageSearchRelaxBody" xml:space="preserve"><value>LaunchBox 找不到符合條件的圖片。
+
+遊戲：{0}
+平台：{1}
+圖片種類：{2}{3}
+
+是否放寬搜尋關鍵字重試？</value></data><data name="OnlineImageSearchRelaxButton" xml:space="preserve"><value>放寬關鍵字重試</value></data><data name="EditOnlineImageSearchKeywordTitle" xml:space="preserve"><value>編輯線上圖片搜尋關鍵字</value></data><data name="EditOnlineImageSearchKeywordBody" xml:space="preserve"><value>請先確認線上圖片搜尋關鍵字。
+
+遊戲：{0}
+本機平台：{1}
+圖片種類：{2}{3}
+
+預設關鍵字會包含 platform: XXX。若本機平台名稱與 LaunchBox 不同，可以直接修改 platform: 後面的名稱。
+目前只執行平台限定搜尋。優先語言只用來排列地區版本，不會排除其他語言或地區的圖片；最多提供 6 張不同圖片供你選擇。遊戲標題仍會以 platform: 前面的文字比對。</value></data><data name="OnlineImageSearchEditableKeywordLabel" xml:space="preserve"><value>搜尋關鍵字（可編輯）：</value></data><data name="OnlineImageSearchStartButton" xml:space="preserve"><value>開始搜尋</value></data><data name="OnlineImageSearchEmptyTitleKeywordBody" xml:space="preserve"><value>遊戲標題關鍵字不可空白。請在 platform: XXX 前面輸入遊戲名稱。</value></data><data name="ManualPdfImportFailedBody" xml:space="preserve"><value>匯入說明書失敗：
+
+{0}</value></data><data name="ManualPdfRenderFailedBody" xml:space="preserve"><value>PDF 說明書渲染失敗：{0}</value></data><data name="CommonConfirm" xml:space="preserve"><value>確定</value></data><data name="OnlineImageSearchUseImageConfirmBody" xml:space="preserve"><value>線上搜尋已找到【{0}】的【{1}】圖片。
+
+圖片種類：{2}
+暫存位置：{3}{4}
+
+是否使用這張圖片？
+
+是：備份原圖（若有）並置換到目前圖片圖庫。
+否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。
+取消：返回候選圖片視窗，重新選擇。</value></data><data name="OnlineImageSearchImageReplacedStatus" xml:space="preserve"><value>✅ 已使用線上搜尋找到的【{0}】圖片，並置換【{1}】圖庫。</value></data><data name="OnlineImageSearchImageKeptStatus" xml:space="preserve"><value>ℹ️ 未置換圖庫；線上搜尋找到的【{0}】圖片已保留於 Temp。</value></data><data name="ScreenshotReplaceDialogTitle" xml:space="preserve"><value>選擇截圖置換圖庫</value></data><data name="ScreenshotReplaceMultiPrompt" xml:space="preserve"><value>已擷取 {0} 個視窗，請選擇要使用哪一張截圖，以及要置換的圖庫。</value></data><data name="ScreenshotWindowFirst" xml:space="preserve"><value>第一視窗</value></data><data name="ScreenshotWindowSecond" xml:space="preserve"><value>第二視窗</value></data><data name="ScreenshotWindowNth" xml:space="preserve"><value>第 {0} 視窗</value></data><data name="ScreenshotReplaceTitleButton" xml:space="preserve"><value>置換 Title</value></data><data name="ScreenshotReplaceScreenShotButton" xml:space="preserve"><value>置換 ScreenShot</value></data><data name="ScreenshotCompletedDialogTitle" xml:space="preserve"><value>截圖完成</value></data><data name="ScreenshotCompletedReplacePrompt" xml:space="preserve"><value>截圖已完成，是否要直接置換原本圖庫？</value></data><data name="ImageImportPlatformConfigMissing" xml:space="preserve"><value>找不到平台「{0}」的圖片類別設定。</value></data><data name="ImageImportTypeConfigMissing" xml:space="preserve"><value>平台「{0}」沒有「{1}」圖片類別設定。</value></data><data name="ImageImportFolderRequired" xml:space="preserve"><value>「{0}」目前設定為 ZIP 圖庫或沒有設定獨立資料夾。
+
+拖曳匯入只會寫入類別設定的資料夾，不會直接修改 ZIP 壓縮檔。請先為此類別設定資料夾路徑。</value></data><data name="ImageImportGpcDirectoryMissing" xml:space="preserve"><value>找不到 GamePowerCenter 程式目錄。</value></data><data name="MainEditPreparing" xml:space="preserve"><value>⏳ 正在準備編輯模式...</value></data><data name="MainEditUnlocked" xml:space="preserve"><value>⚠️ 已解鎖安全防線！您可以自由修改遊戲內容，若想還原請點擊【放棄修改】。</value></data><data name="MainEditStillPreparing" xml:space="preserve"><value>⏳ 編輯模式正在準備中，請稍候...</value></data><data name="MainEditSavingGroups" xml:space="preserve"><value>⏳ 正在同步群組關係並儲存快取...</value></data><data name="MainEditLockedSaved" xml:space="preserve"><value>🔒 資料已重新鎖定，儲存完畢！</value></data><data name="MainGroupExpanded" xml:space="preserve"><value>📂 已展開群組【{0}】。</value></data><data name="MainGroupExpandedPlatformLocked" xml:space="preserve"><value>（⚠️ 畫面上已有群組展開，左側平台切換仍維持鎖定；排序可正常使用）</value></data><data name="MainGroupCollapsed" xml:space="preserve"><value>已收合群組【{0}】。</value></data><data name="MainGameMarkedUnexecutable" xml:space="preserve"><value>⚠️ 遊戲【{0}】已被標記為損壞/不可執行。</value></data><data name="MainGameRestoredExecutable" xml:space="preserve"><value>✅ 遊戲【{0}】已重新恢復為可執行狀態。</value></data><data name="MainBatchGamesRestoredExecutable" xml:space="preserve"><value>⭕ 已將 {0} 款遊戲恢復為可執行。</value></data><data name="MainBatchGamesAlreadyExecutable" xml:space="preserve"><value>ℹ️ 已選取的 {0} 款遊戲目前都已可執行。</value></data><data name="MainBatchGamesMarkedUnexecutable" xml:space="preserve"><value>⚠️ 已將 {0} 款遊戲標記為不可執行。</value></data><data name="MainBatchGamesAlreadyUnexecutable" xml:space="preserve"><value>ℹ️ 已選取的 {0} 款遊戲目前都已標記為不可執行。</value></data><data name="MainGroupGamesAddedFavorites" xml:space="preserve"><value>⭐ 已將群組【{0}】底下的 {1} 款遊戲全部加入我的最愛！</value></data><data name="MainGroupGamesRemovedFavorites" xml:space="preserve"><value>💔 已將群組【{0}】底下的遊戲全部移出我的最愛。</value></data><data name="MainGameAddedFavorite" xml:space="preserve"><value>⭐ 已將遊戲【{0}】加入我的最愛！</value></data><data name="MainGamesAddedFavorites" xml:space="preserve"><value>⭐ 已將選中的【{0}】款遊戲整批加入我的最愛！</value></data><data name="MainGameRemovedFavorite" xml:space="preserve"><value>💔 已將遊戲【{0}】移出我的最愛。</value></data><data name="MainGamesRemovedFavorites" xml:space="preserve"><value>💔 已將選中的【{0}】款遊戲整批移出我的最愛。</value></data><data name="MainNoSeriesCreated" xml:space="preserve"><value>(目前尚未建立任何系列)</value></data><data name="MainTrayForceShowUi" xml:space="preserve"><value>強制顯示 UI</value></data><data name="MainTrayCaptureGame" xml:space="preserve"><value>📷 擷取遊戲畫面</value></data><data name="MainTrayCaptureTranslate" xml:space="preserve"><value>🌐 截圖並翻譯</value></data><data name="MainTrayExit" xml:space="preserve"><value>關閉程式</value></data><data name="MainTrayForceShowUiStatus" xml:space="preserve"><value>⚠️ 已強制顯示 UI，GPC 已停止追蹤原先的遊戲執行；遊戲本身未被關閉。</value></data><data name="MainAliasSearchSettingsRequired" xml:space="preserve"><value>尚未設定 AI 服務與遊戲名稱管理，請先進行設定！</value></data><data name="MainAliasSearchLanguageAlreadyMatches" xml:space="preserve"><value>此遊戲的語言本身就是【{0}】，與您設定的目標顯示語言一致，不需要搜尋譯名！</value></data><data name="MainScreenshotTranslationSelectionPending" xml:space="preserve"><value>目前正在等待選擇要翻譯的截圖。
+
+請先選擇第一張或第二張完成翻譯，完成翻譯後再進行下一個動作。</value></data><data name="MainGeminiTranslationFailed" xml:space="preserve"><value>Gemini Vision 翻譯失敗：
+
+{0}</value></data><data name="MainGeminiTranslationException" xml:space="preserve"><value>Gemini Vision 翻譯發生例外：
+
+{0}</value></data><data name="MainCapturePreviewProgramNotConfigured" xml:space="preserve"><value>請先設定圖檔預覽程式再使用截圖。
+
+若按下確定，仍會進行截圖，請自行至 screenshots 資料夾尋找截圖。</value></data><data name="MainTranslatePreviewProgramNotConfigured" xml:space="preserve"><value>請先設定圖檔預覽程式，再使用截圖翻譯。</value></data><data name="MainScreenshotTranslationFailed" xml:space="preserve"><value>截圖並翻譯失敗：
+
+{0}</value></data><data name="MainGameCaptureFailed" xml:space="preserve"><value>擷取遊戲畫面失敗：
+
+{0}</value></data><data name="MainResetGroupPlayTimeTitle" xml:space="preserve"><value>⚠️ 重置群組累計遊玩時間</value></data><data name="MainRemoveGameFailed" xml:space="preserve"><value>移除遊戲時發生錯誤：{0}</value></data><data name="MainClearDataStillInMemory" xml:space="preserve"><value>遊戲資料仍保留在目前記憶體中，請先不要關閉程式。</value></data><data name="MainClearFavoritesSucceeded" xml:space="preserve"><value>我的最愛清除成功</value></data><data name="MainClearSeriesSucceeded" xml:space="preserve"><value>經典系列清除成功</value></data><data name="MainClearPlatformSucceeded" xml:space="preserve"><value>分流清除成功</value></data><data name="MainClearPlatformFailed" xml:space="preserve"><value>清空 {0} 時發生錯誤：{1}</value></data><data name="MainRuntimePlatformNotFound" xml:space="preserve"><value>找不到運行平台「{0}」對應的平台。</value></data><data name="MainReloadFailed" xml:space="preserve"><value>F5 重新載入失敗：
+
+{0}
+
+原視窗已保留；若快取提交成功，請確認畫面後再試一次。</value></data><data name="MainAiSafetyBlocked" xml:space="preserve"><value>{0} の安全機制拒絕，請改用另一個 API 翻譯。</value></data><data name="MainSaveImageManualSettingsFailed" xml:space="preserve"><value>儲存圖檔與說明書相關程式設定失敗：{0}</value></data><data name="MainOpenScreenshotFolderFailed" xml:space="preserve"><value>無法開啟截圖資料夾：
+
+{0}</value></data><data name="MainOpenTranslationFolderFailed" xml:space="preserve"><value>無法開啟截圖翻譯資料夾：
+
+{0}</value></data><data name="MainImagePlatformSettingsMissing" xml:space="preserve"><value>找不到平台【{0}】的圖片設定。</value></data><data name="MainImageTypeSettingsMissing" xml:space="preserve"><value>平台【{0}】沒有設定圖片種類【{1}】。</value></data><data name="MainBatchTypeSaveWarning" xml:space="preserve"><value>類型已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。</value></data><data name="MainBatchTypeFailed" xml:space="preserve"><value>批次修改類型時發生錯誤，已停止此次操作。
+
+{0}</value></data><data name="MainBatchLanguageSaveWarning" xml:space="preserve"><value>語言已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。</value></data><data name="MainBatchLanguageFailed" xml:space="preserve"><value>批次修改語言時發生錯誤，已停止此次操作。
+
+{0}</value></data><data name="MainBatchSeriesSaveWarning" xml:space="preserve"><value>經典系列已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。</value></data><data name="MainBatchSeriesFailed" xml:space="preserve"><value>批次修改經典系列時發生錯誤，已停止此次操作。
+
+{0}</value></data><data name="MainBatchCompanySaveWarning" xml:space="preserve"><value>公司已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。</value></data><data name="MainBatchCompanyFailed" xml:space="preserve"><value>批次修改公司時發生錯誤，已停止此次操作。
+
+{0}</value></data><data name="MainBatchMediaSaveWarning" xml:space="preserve"><value>遊戲媒體種類已在記憶體中修改，但寫入資料時發生問題。請先不要關閉程式。</value></data><data name="MainBatchMediaFailed" xml:space="preserve"><value>批次修改遊戲媒體種類時發生錯誤，已停止此次操作。
+
+{0}</value></data><data name="MainBatchEmulatorSamePlatformRequired" xml:space="preserve"><value>只有選取相同平台的遊戲，才能批次修改執行模擬器。</value></data><data name="MainBatchEmulatorNotConfigured" xml:space="preserve"><value>平台【{0}】目前沒有設定任何模擬器。</value></data><data name="MainImageLibraryReplaceFailedTitle" xml:space="preserve"><value>置換圖庫失敗</value></data><data name="MainImageLibraryReplaceFailed" xml:space="preserve"><value>置換 {0} 圖庫失敗：
+
+{1}</value></data><data name="MainPreviewProgramNotConfigured" xml:space="preserve"><value>尚未設定圖檔預覽程式。
+
+請先至「系統與管理 → 圖檔與說明書相關程式設定」進行設定。</value></data><data name="MainPreviewProgramPathInvalid" xml:space="preserve"><value>找不到設定的圖檔預覽程式：
+
+{0}
+
+請重新設定圖檔預覽程式。</value></data><data name="MainPreviewProgramLaunchFailed" xml:space="preserve"><value>無法啟動圖檔預覽程式：
+
+{0}</value></data><data name="MainEditImageFileMissing" xml:space="preserve"><value>遊戲【{0}】的圖片種類【{1}】找不到實體圖片檔。
+
+預期位置：
+{2}</value></data><data name="MainImageEditorPathInvalid" xml:space="preserve"><value>找不到設定的圖檔編輯程式：
+
+{0}</value></data><data name="MainImageFolderNotFound" xml:space="preserve"><value>找不到圖片資料夾：
+
+{0}</value></data><data name="MainOpenImageFolderFailed" xml:space="preserve"><value>無法開啟圖片資料夾：
+
+{0}</value></data><data name="MainOnlineImageUseConfirmation" xml:space="preserve"><value>線上搜尋已找到遊戲【{0}】的【{1}】圖片。
+
+圖片種類：{2}
+暫存位置：{3}{4}
+
+是否使用這張圖片？
+
+是：備份原圖（若有）並置換到目前圖片圖庫。
+否：保留這張圖片於 Temp，並以「遊戲檔名+圖片種類」重新命名。
+取消：返回候選圖片視窗，重新選擇。</value></data><data name="MainPlatformBaseDataCreated" xml:space="preserve"><value>🗃️ 已建立 {0} 個一般平台的基本遊戲資料，共 {1} 筆。</value></data><data name="MainCustomPlatformDeleted" xml:space="preserve"><value>✅ 自訂平台已刪除並即時刷新畫面！</value></data><data name="MainCustomPlatformUpdated" xml:space="preserve"><value>✅ 自訂平台已更新並即時刷新畫面！</value></data><data name="MainProtectedStandardRomPath" xml:space="preserve"><value>🔒 MAME / Softlist 的標準檔案路徑受到保護，編輯模式下不得修改。</value></data><data name="MainEditRollbackProgress" xml:space="preserve"><value>🔄 正在還原編輯前資料... {0:N0} / {1:N0}</value></data><data name="MainCacheWriteInProgress" xml:space="preserve"><value>⚠️ 系統正在安全寫入硬碟快取中，請等提示完成後再按 F5 重載！</value></data><data name="MainSearchPrefixProgress" xml:space="preserve"><value>🔍 正在尋找開頭為「{0}」的遊戲...</value></data><data name="MainSearchPrefixFallback" xml:space="preserve"><value>🔍 找不到開頭為多字母前綴的遊戲，改為尋找下一個開頭為「{0}」的遊戲...</value></data><data name="MainScreenshotReplacedLibrary" xml:space="preserve"><value>✅ 已將截圖置換至 {0} 圖庫：{1}</value></data><data name="MainShortcutGameProcessNotDetected" xml:space="preserve"><value>⚠️ 無法偵測捷徑啟動的遊戲進程。</value></data><data name="MainGroupPlayTimeReset" xml:space="preserve"><value>⏱ 已重置 {0} 個群組的累計遊玩時間（所有子遊戲已歸零）。</value></data><data name="MainEditRemovedGamesPending" xml:space="preserve"><value>❌【暫存修改】已移除 {0} 個遊戲項目。
+您可以按「資料鎖定」儲存，或按「放棄修改」還原！</value></data><data name="MainGameAddedToGroup" xml:space="preserve"><value>🎉 已將「{0}」加入群組「{1}」。</value></data><data name="MainGamesAddedToGroup" xml:space="preserve"><value>🎉 已將 {0} 款遊戲加入群組「{1}」。</value></data><data name="MainGroupChildrenRemovedWithNewAnchor" xml:space="preserve"><value>🔓 已從群組「{0}」批次移除 {1} 款遊戲，並改由「{2}」擔任 Anchor。</value></data><data name="MainGroupChildrenRemoved" xml:space="preserve"><value>🔓 已從群組「{0}」批次移除 {1} 款遊戲。</value></data><data name="MainGroupChildRemovedWithNewAnchor" xml:space="preserve"><value>🔓 已從群組「{0}」移除「{1}」，並改由「{2}」擔任 Anchor。</value></data><data name="MainGroupChildRemoved" xml:space="preserve"><value>🔓 已從群組「{0}」移除「{1}」。</value></data><data name="MainNoValidGamesForSeries" xml:space="preserve"><value>⚠️ 沒有可加入經典系列的有效遊戲項目。</value></data><data name="MainAddingGamesToSeries" xml:space="preserve"><value>📦 正在將 {0} 款項目加入經典系列「{1}」...</value></data><data name="MainGamesAddedToSeries" xml:space="preserve"><value>✅ 已將 {0} 款項目成功加入經典系列「{1}」，並維持當前視野。</value></data><data name="MainCardGroupExpanded" xml:space="preserve"><value>📂 已展開群組【{0}】，卡片頁面已重新排列並定位至群組 Parent。</value></data><data name="MainCardGroupCollapsed" xml:space="preserve"><value>📁 已收合群組【{0}】，卡片頁面已重新排列並定位至群組 Parent。</value></data><data name="MainRemovingGamesFromSeries" xml:space="preserve"><value>❌ 正在將 {0} 款項目自經典系列中移出...</value></data><data name="MainGamesRemovedFromSeries" xml:space="preserve"><value>✅ 已將 {0} 款項目移出經典系列。</value></data><data name="MainAliasSearchProgress" xml:space="preserve"><value>🔍 正在透過【{0}】搜尋遊戲【{1}】在 {2} 下的譯名...</value></data><data name="MainAliasSearchSucceeded" xml:space="preserve"><value>✅ 成功取得遊戲譯名【{0}】並同步更新！</value></data><data name="MainManualPreviewImageUpdated" xml:space="preserve"><value>「{0}」的 Manual 預覽圖片已更新。</value></data><data name="MainBatchTypeWriteIncomplete" xml:space="preserve"><value>⚠️ 已修改 {0} 款遊戲的類型，但資料寫入未完成。</value></data><data name="MainBatchTypeUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的類型修改為「{1}」。</value></data><data name="MainBatchTypeOperationStopped" xml:space="preserve"><value>❌ 批次修改類型失敗，已停止後續操作。</value></data><data name="MainBatchLanguageWriteIncomplete" xml:space="preserve"><value>⚠️ 已修改 {0} 款遊戲的語言，但資料寫入未完成。</value></data><data name="MainBatchLanguageUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的語言修改為「{1}」。</value></data><data name="MainBatchLanguageOperationStopped" xml:space="preserve"><value>❌ 批次修改語言失敗，已停止後續操作。</value></data><data name="MainBatchSeriesWriteIncomplete" xml:space="preserve"><value>⚠️ 已修改 {0} 款遊戲的經典系列，但資料寫入未完成。</value></data><data name="MainBatchSeriesCleared" xml:space="preserve"><value>✅ 已清除 {0} 款遊戲的經典系列。</value></data><data name="MainBatchSeriesUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的經典系列修改為「{1}」。</value></data><data name="MainBatchSeriesOperationStopped" xml:space="preserve"><value>❌ 批次修改經典系列失敗，已停止後續操作。</value></data><data name="MainBatchCompanyWriteIncomplete" xml:space="preserve"><value>⚠️ 已修改 {0} 款遊戲的公司，但資料寫入未完成。</value></data><data name="MainBatchCompanyUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的公司修改為「{1}」。</value></data><data name="MainBatchAdultFlagUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的 18+ 設定修改完成。</value></data><data name="MainBatchCompletedFlagUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的「已通關」設定修改完成。</value></data><data name="MainBatchMediaWriteIncomplete" xml:space="preserve"><value>⚠️ 已修改 {0} 款遊戲的媒體種類，但資料寫入未完成。</value></data><data name="MainBatchMediaUpdated" xml:space="preserve"><value>✅ 已將 {0} 款遊戲的媒體種類修改為「{1}」。</value></data><data name="MainBatchEmulatorUpdated" xml:space="preserve"><value>✅ 已將 {0} 款【{1}】遊戲的執行模擬器修改為「{2}」。</value></data><data name="MainImageEditorPathInvalidWithHint" xml:space="preserve"><value>找不到設定的圖檔編輯程式：
+
+{0}
+
+請重新設定圖檔編輯程式。</value></data><data name="MainTrayIconInitializationFailed" xml:space="preserve"><value>通知區域圖示初始化失敗：{0}</value></data><data name="MainBatchGroupsExpanded" xml:space="preserve"><value>📂 已批次展開 {0} 個群組。</value></data><data name="MainBatchGroupsCollapsed" xml:space="preserve"><value>📁 已批次收合 {0} 個群組。</value></data><data name="MainHistoryXmlParseFailed" xml:space="preserve"><value>❌ History.xml 解析失敗：{0}</value></data><data name="MainImagePreviewOpened" xml:space="preserve"><value>👁️ 已使用圖檔預覽程式開啟【{0}】的【{1}】圖片。</value></data><data name="MainGameImageUpdated" xml:space="preserve"><value>🖼️【{0}】的【{1}】圖片已更新。</value></data><data name="MainImageFolderOpened" xml:space="preserve"><value>📂 已使用【{0}】開啟【{1}】圖片資料夾。</value></data><data name="MainGameNameSettingsUnchanged" xml:space="preserve"><value>✅ 遊戲名稱管理設定未發生變更。</value></data><data name="MainGameNameSettingsRefreshing" xml:space="preserve"><value>🔄 偵測到遊戲名稱管理設定已變更，正在即時重整顯示命名...</value></data><data name="MainImageSearchCandidatesFound" xml:space="preserve"><value>✅ 找到 {0}（{1} 張候選圖片）</value></data><data name="MainImageEditorOpened" xml:space="preserve"><value>🖼️ 已使用圖檔編輯程式開啟【{0}】的【{1}】圖片。</value></data><data name="MainTrackingLauncherWindowProcess" xml:space="preserve"><value>👁️ 前導介面監控中：{0}（PID {1}），等待視窗：{2}</value></data><data name="MainTrackingLauncherWindow" xml:space="preserve"><value>👁️ 前導介面監控中，等待視窗：{0}</value></data><data name="MainGameWindowFound" xml:space="preserve"><value>👁️ 已找到實際遊戲視窗：{0} → {1}（PID {2}）</value></data><data name="MainMonitoringEmulator" xml:space="preserve"><value>👁️ 監控中：{0}（PID {1}）</value></data><data name="MainEmulatorExited" xml:space="preserve"><value>🎮 模擬器已結束：{0}</value></data><data name="MainMonitoringGame" xml:space="preserve"><value>👁️ 監控中：{0}（PID {1}）</value></data><data name="MainGameExited" xml:space="preserve"><value>🎮 遊戲已結束：{0}</value></data><data name="MainConfirmClearFavorites" xml:space="preserve"><value>確定要將「我的最愛」中的所有遊戲全部移出我的最愛嗎？
+
+這只會取消遊戲的我的最愛標記，不會刪除遊戲資料、ROM 檔案或其他設定。</value></data><data name="MainConfirmClearFavoritesTitle" xml:space="preserve"><value>清空我的最愛確認</value></data><data name="MainConfirmClearSeries" xml:space="preserve"><value>確定要將經典系列「{0}」中的所有遊戲全部移出此系列嗎？
+
+這只會清除遊戲的系列歸屬，不會刪除遊戲資料、ROM 檔案或其他設定。</value></data><data name="MainConfirmClearSeriesTitle" xml:space="preserve"><value>清空經典系列確認</value></data><data name="MainConfirmClearPlatformTitle" xml:space="preserve"><value>分流清除列表確認</value></data><data name="MainDeleteGameConfirmTitle" xml:space="preserve"><value>刪除遊戲確認</value></data><data name="MainDeleteGameFileCheckbox" xml:space="preserve"><value>同時刪除遊戲檔</value></data><data name="MainDeleteRelatedImagesCheckbox" xml:space="preserve"><value>同時刪除所有相關圖檔</value></data><data name="MainConfirmDeleteButton" xml:space="preserve"><value>確定刪除</value></data><data name="MainDefaultButton" xml:space="preserve"><value>預設</value></data><data name="MainScreenshotGeminiTranslating" xml:space="preserve"><value>截圖並連線 Gemini 翻譯中，請稍候</value></data><data name="MainScreenshotTranslationTip" xml:space="preserve"><value>建議讓遊戲視窗全螢幕或最大化，再進行截圖翻譯以獲得最佳效果。</value></data><data name="MainScreenshotTranslateTitle" xml:space="preserve"><value>截圖並翻譯</value></data><data name="MainSearchByNamePathAlias" xml:space="preserve"><value>以「遊戲名稱／檔案路徑／譯名」搜尋</value></data><data name="MainSearchByGameName" xml:space="preserve"><value>以「遊戲名稱」搜尋</value></data><data name="MainSearchByCompany" xml:space="preserve"><value>以「發行公司」搜尋</value></data><data name="MainSearchByYear" xml:space="preserve"><value>以「發行年份」搜尋</value></data><data name="MainSearchByGenre" xml:space="preserve"><value>以「遊戲類型」搜尋</value></data><data name="MainSelectQuickPlayIniTitle" xml:space="preserve"><value>請選擇原本 QuickPlay 匯出的 INI 檔案</value></data><data name="MainShortcutHelpTitle" xml:space="preserve"><value>快速功能鍵說明</value></data><data name="MainApiErrorTitle" xml:space="preserve"><value>API 錯誤</value></data><data name="MainChooseScreenshotToTranslate" xml:space="preserve"><value>偵測到多個遊戲視窗，請選擇要翻譯哪一個截圖：</value></data><data name="MainFavoritesCount" xml:space="preserve"><value>我的最愛 ({0})</value></data><data name="MainAllGamesCount" xml:space="preserve"><value>全部遊戲 ({0})</value></data><data name="MainNotifyIconDescription" xml:space="preserve"><value>Game Power Center - 復古遊戲管理前端</value></data><data name="MainShortcutF1" xml:space="preserve"><value>快速功能鍵說明</value></data><data name="MainShortcutF2" xml:space="preserve"><value>變更搜尋模式（直接循環切換，不開啟下拉選單）</value></data><data name="MainShortcutF3" xml:space="preserve"><value>全選搜尋欄位內容</value></data><data name="MainShortcutF4" xml:space="preserve"><value>清除搜尋</value></data><data name="MainShortcutF5" xml:space="preserve"><value>重新載入 GPC 資料</value></data><data name="MainShortcutF6" xml:space="preserve"><value>切換顯示模式（傳統模式／卡片模式）</value></data><data name="MainShortcutF7" xml:space="preserve"><value>傳統模式：切換資料編輯模式；卡片模式：切換卡片圖片種類</value></data><data name="MainShortcutF8" xml:space="preserve"><value>傳統模式：放棄目前的資料修改；卡片模式：切換排序</value></data><data name="MainShortcutF9" xml:space="preserve"><value>清空目前平台的遊戲列表</value></data><data name="MainShortcutF10" xml:space="preserve"><value>掃描 ROM</value></data><data name="MainShortcutF11" xml:space="preserve"><value>展開所有群組</value></data><data name="MainShortcutF12" xml:space="preserve"><value>收合所有群組</value></data><data name="ButtonClose" xml:space="preserve"><value>關閉</value></data><data name="MainPreviewImageFileMissing" xml:space="preserve"><value>遊戲【{0}】的圖片種類【{1}】找不到實體圖片檔。
+
+預期位置：
+{2}</value></data></root>

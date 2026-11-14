@@ -1,31 +1,1981 @@
 <?xml version='1.0' encoding='utf-8'?>
 <root>
-  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
-  <resheader name="version"><value>2.0</value></resheader>
-  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="UiLanguageTitle" xml:space="preserve"><value>表示言語の設定</value></data>
-  <data name="UiLanguageDescription" xml:space="preserve"><value>GPC の表示言語を選択してください：</value></data>
-  <data name="UiLanguageRestartNote" xml:space="preserve"><value>言語の変更は GPC の次回起動時に反映されます。初回起動時は Windows の表示言語が自動的に選択されます。</value></data>
-  <data name="Save" xml:space="preserve"><value>保存</value></data>
-  <data name="Cancel" xml:space="preserve"><value>キャンセル</value></data>
-  <data name="UiLanguageSavedMessage" xml:space="preserve"><value>言語設定を保存しました。反映するには GPC を再起動してください。</value></data>
-  <data name="UiLanguageSaveError" xml:space="preserve"><value>言語設定を保存できません：{0}</value></data>
-  <data name="Error" xml:space="preserve"><value>エラー</value></data>
-  <data name="MenuUiLanguage" xml:space="preserve"><value>🌐 表示言語の設定...</value></data>
-<data name="WindowTitle" xml:space="preserve"><value>GamePowerCenter - レトロゲーム管理フロントエンド</value></data><data name="LaunchGame" xml:space="preserve"><value>▶ ゲームを起動</value></data><data name="ScanRom" xml:space="preserve"><value>🔎 ROM をスキャン</value></data><data name="SearchKeyword" xml:space="preserve"><value>🔍 キーワード:</value></data><data name="SelectAllSearchTip" xml:space="preserve"><value>クリックして検索ボックスのテキストをすべて選択</value></data><data name="SearchHistoryTip" xml:space="preserve"><value>空欄時にクリックすると検索履歴を表示。入力すると検索</value></data><data name="ClearSearchTip" xml:space="preserve"><value>キーワードを消去して一覧を元に戻す</value></data><data name="CombinedSearch" xml:space="preserve"><value>🔍 総合検索</value></data><data name="EditMode" xml:space="preserve"><value>🔒 編集モード</value></data><data name="CancelEdit" xml:space="preserve"><value>🔄 キャンセル</value></data><data name="ClearList" xml:space="preserve"><value>🗑️ 목록 지우기</value></data><data name="SystemSettings" xml:space="preserve"><value>⚙️ システム設定と管理</value></data><data name="AddPlatform" xml:space="preserve"><value>➕ プラットフォームを追加</value></data><data name="EditPlatform" xml:space="preserve"><value>✏️ プラットフォームを編集</value></data><data name="AddSeries" xml:space="preserve"><value>➕ クラシックシリーズを追加</value></data><data name="EditSeries" xml:space="preserve"><value>✏️ クラシックシリーズを編集</value></data><data name="EmulatorSettings" xml:space="preserve"><value>🎮 エミュレーター設定</value></data><data name="UiLanguageSettings" xml:space="preserve"><value>🌐 インターフェース言語...</value></data><data name="ImageManualLocation" xml:space="preserve"><value>⚙️ 画像・マニュアルの保存先</value></data><data name="ExpandAllGroups" xml:space="preserve"><value>📂 すべてのグループを展開</value></data><data name="CollapseAllGroups" xml:space="preserve"><value>📁 すべてのグループを折りたたむ</value></data><data name="BackupRestore" xml:space="preserve"><value>💾 バックアップと復元</value></data><data name="BuildBasicGameData" xml:space="preserve"><value>🗃️ プラットフォーム基本ゲームデータを作成</value></data><data name="FullGameDataDiagnostic" xml:space="preserve"><value>📝 ゲームデータ全体の診断</value></data><data name="ImportLegacyIni" xml:space="preserve"><value>📥 旧バージョンの INI をインポート</value></data><data name="AnalyzeMameXml" xml:space="preserve"><value>🔎 MAME.XML を解析</value></data><data name="MameSoftlistTextLocation" xml:space="preserve"><value>📖 MAME/Softlist 説明ファイルの場所</value></data><data name="GameNameManagement" xml:space="preserve"><value>🌐 ゲーム名の管理</value></data><data name="GameTypeManagement" xml:space="preserve"><value>🎮 ゲームタイプの管理</value></data><data name="GameLanguageManagement" xml:space="preserve"><value>🌐 ゲーム言語の管理</value></data><data name="ImageEditorProgramSettings" xml:space="preserve"><value>🖼️ 画像・マニュアル関連ツールの設定</value></data><data name="OpenScreenshotFolder" xml:space="preserve"><value>📂 スクリーンショットフォルダーを開く</value></data><data name="OpenScreenshotTranslationFolder" xml:space="preserve"><value>📂 スクリーンショット翻訳フォルダーを開く</value></data><data name="DataModeItemManagement" xml:space="preserve"><value>📋 データ表示項目の管理</value></data><data name="ToggleViewMode" xml:space="preserve"><value>🔄 切り替え：カード表示</value></data><data name="CardImageType" xml:space="preserve"><value>カード画像の種類：</value></data><data name="Help" xml:space="preserve"><value>📖 ヘルプ</value></data><data name="ShortcutHelp" xml:space="preserve"><value>⌨️ ショートカットキー</value></data><data name="AboutGpc" xml:space="preserve"><value>ℹ️ GPC について</value></data><data name="GithubProject" xml:space="preserve"><value>🌐 GitHub プロジェクト</value></data><data name="GameStatistics" xml:space="preserve"><value>📊 GPC ゲーム統計</value></data><data name="LaunchWithEmulator" xml:space="preserve"><value>🎮 指定したエミュレーターで起動</value></data><data name="EditData" xml:space="preserve"><value>✏️ データ編集</value></data><data name="DiscardEdit" xml:space="preserve"><value>↩️ 編集を破棄</value></data><data name="CreateGameGroup" xml:space="preserve"><value>📦 ゲームグループを作成</value></data><data name="ExpandGroup" xml:space="preserve"><value>📂 グループを展開</value></data><data name="UngroupGames" xml:space="preserve"><value>🔓 ゲームグループを解除</value></data><data name="MarkNotExecutable" xml:space="preserve"><value>❌ 実行不可に設定</value></data><data name="BatchMarkNotExecutable" xml:space="preserve"><value>❌ 一括で実行不可に設定</value></data><data name="AddFavorite" xml:space="preserve"><value>⭐ お気に入りに追加</value></data><data name="AddClassicSeries" xml:space="preserve"><value>➕ クラシックシリーズに追加</value></data><data name="RemoveClassicSeries" xml:space="preserve"><value>❌ クラシックシリーズから削除</value></data><data name="ResetPlayTime" xml:space="preserve"><value>⏱ 累計プレイ時間をリセット</value></data><data name="BatchEdit" xml:space="preserve"><value>🛠️ 一括編集</value></data><data name="Type" xml:space="preserve"><value>タイプ</value></data><data name="Language" xml:space="preserve"><value>言語</value></data><data name="Company" xml:space="preserve"><value>会社</value></data><data name="RunEmulator" xml:space="preserve"><value>エミュレーター</value></data><data name="GameMediaType" xml:space="preserve"><value>ゲームメディアの種類</value></data><data name="Completed" xml:space="preserve"><value>クリア済み</value></data><data name="ClassicSeries" xml:space="preserve"><value>クラシックシリーズ</value></data><data name="SearchSimilarAcrossPlatforms" xml:space="preserve"><value>🔍 プラットフォーム横断で類似ゲームを検索</value></data><data name="SearchTranslatedName" xml:space="preserve"><value>🔍 翻訳名を検索</value></data><data name="BatchSearchTranslatedName" xml:space="preserve"><value>🔍 ゲーム翻訳名を一括検索</value></data><data name="Delete" xml:space="preserve"><value>❌ 削除</value></data><data name="GameName" xml:space="preserve"><value>ゲーム名</value></data><data name="MaterialCompleteTip" xml:space="preserve"><value>素材完備：すべての画像タイプとマニュアルが揃っています</value></data><data name="ReleaseYear" xml:space="preserve"><value>発売年</value></data><data name="Platform" xml:space="preserve"><value>プラットフォーム</value></data><data name="Players" xml:space="preserve"><value>プレイヤー数</value></data><data name="FilePath" xml:space="preserve"><value>ファイルパス</value></data><data name="Parameters" xml:space="preserve"><value>個別パラメーター</value></data><data name="PlayTime" xml:space="preserve"><value>累計プレイ時間</value></data><data name="Default" xml:space="preserve"><value>既定</value></data><data name="PhysicalWithManual" xml:space="preserve"><value>パッケージ版、マニュアルあり</value></data><data name="PhysicalNoManual" xml:space="preserve"><value>パッケージ版、マニュアルなし</value></data><data name="DigitalWithManual" xml:space="preserve"><value>ダウンロード版、マニュアルあり</value></data><data name="DigitalNoManual" xml:space="preserve"><value>ダウンロード版、マニュアルなし</value></data><data name="Notes" xml:space="preserve"><value>備考</value></data><data name="AlternativeName" xml:space="preserve"><value>別名・翻訳名</value></data><data name="PlatformDescription" xml:space="preserve"><value> プラットフォームの説明 </value></data><data name="ImagePreview" xml:space="preserve"><value>👁️ 画像プレビュー</value></data><data name="ImageEdit" xml:space="preserve"><value>🖼️ 画像を編集</value></data><data name="OpenImageFolder" xml:space="preserve"><value>📁 画像フォルダーを開く</value></data><data name="OnlineImageSearch" xml:space="preserve"><value>🌐 オンラインで画像を検索</value></data><data name="PreviewManual" xml:space="preserve"><value>📖 マニュアルをプレビュー</value></data><data name="Sort" xml:space="preserve"><value>並べ替え：</value></data><data name="SortDirectionTip" xml:space="preserve"><value>現在：昇順。クリックして降順に切り替え</value></data><data name="FirstPage" xml:space="preserve"><value>最初のページ</value></data><data name="PreviousPage" xml:space="preserve"><value>前のページ</value></data><data name="QuickPageJump" xml:space="preserve"><value>ページへ移動</value></data><data name="EnterPageTip" xml:space="preserve"><value>ページ番号を入力して Enter キーで移動</value></data><data name="PageOfOne" xml:space="preserve"><value> / 1 ページ</value></data><data name="NextPage" xml:space="preserve"><value>次のページ</value></data><data name="LastPage" xml:space="preserve"><value>最後のページ</value></data><data name="CardMode" xml:space="preserve"><value>🔄 切り替え：カード表示</value></data><data name="DataMode" xml:space="preserve"><value>🔄 切り替え：データ表示</value></data><data name="WindowTitleVersion" xml:space="preserve"><value>GamePowerCenter - レトロゲーム管理フロントエンド - v{0}</value></data><data name="MainOnlineSearchBlocksScan" xml:space="preserve"><value>オンライン画像検索中です。完了してから ROM スキャンを実行してください。</value></data><data name="MainCacheWriteBlocksScan" xml:space="preserve"><value>ゲームデータベースを安全に保存しています。スキャンを開始する前にお待ちください。</value></data><data name="MainSelectPlatformToScan" xml:space="preserve"><value>スキャンするプラットフォームを左側のツリーから選択してください。</value></data><data name="MainScanPathNotConfigured" xml:space="preserve"><value>このプラットフォームには有効なスキャンパスがありません。「プラットフォームを編集」からフォルダーを設定してください。</value></data><data name="MainEmulatorNotConfiguredForScan" xml:space="preserve"><value>このプラットフォームにはエミュレーターが設定されていません。スキャン前に設定で追加してください。</value></data><data name="MainRomScanInProgress" xml:space="preserve"><value>ROM スキャン中です。特に MAME のスキャンには時間がかかる場合があります。</value></data><data name="MainWaitScanBeforeSwitchPlatform" xml:space="preserve"><value>スキャンが完了してからプラットフォームを切り替えてください。</value></data><data name="MainScanCancelledNoEmulator" xml:space="preserve"><value>ゲーム実行用のエミュレーターが選択されていないため、スキャンをキャンセルしました。</value></data><data name="MainSelectGameToLaunch" xml:space="preserve"><value>右側のリストからプレイするゲームを選択してください。</value></data><data name="MainGamePlatformMissing" xml:space="preserve"><value>このゲームにはプラットフォームが割り当てられていないため、エミュレーターを特定できません。</value></data><data name="MainGeminiConfigRequired" xml:space="preserve"><value>スクリーンショットを翻訳する前に、Google Gemini API のモデルと API キーを入力してください。</value></data><data name="MainGeminiKeyMissing" xml:space="preserve"><value>Gemini API キーが設定されていないため、ゲーム画面を翻訳できません。</value></data><data name="MainGameWindowNotFound" xml:space="preserve"><value>実行中のゲームウィンドウが見つかりません。</value></data><data name="MainSelectGameFirst" xml:space="preserve"><value>先にゲームを選択してください。</value></data><data name="MainImageEditorNotConfigured" xml:space="preserve"><value>先に画像編集ソフトを設定してください。</value></data><data name="MainManualPdfNotFound" xml:space="preserve"><value>現在のゲームの PDF マニュアルが見つかりません。</value></data><data name="MainManualViewerNotConfigured" xml:space="preserve"><value>先にマニュアル閲覧ソフトを設定してください。</value></data><data name="MainManualFolderNotConfigured" xml:space="preserve"><value>このプラットフォームには有効なマニュアルフォルダーが設定されていません。</value></data><data name="MainSelectImageCategory" xml:space="preserve"><value>先にインポートする画像カテゴリを選択してください。</value></data><data name="MainDropValidPdf" xml:space="preserve"><value>有効な PDF マニュアルをドラッグしてください。</value></data><data name="MainDropImageOnGameCard" xml:space="preserve"><value>有効なゲームを選択するか、画像を該当するゲームカードにドラッグしてください。</value></data><data name="MainDropSupportedImage" xml:space="preserve"><value>対応する画像ファイル（JPG、JPEG、JFIF、PNG、GIF、WebP）をドラッグしてください。</value></data><data name="MainImageAlreadyImported" xml:space="preserve"><value>この画像はこのゲームの該当カテゴリですでに使用されています。再インポートする必要はありません。</value></data><data name="MainExitEditBeforeCardMode" xml:space="preserve"><value>カードモードに切り替える前に、データ編集モードを終了してください。</value></data><data name="MainFinishEditBeforeOnlineSearch" xml:space="preserve"><value>オンライン画像検索を開始する前に、データ編集を完了するか破棄してください。</value></data><data name="MainOnlineSearchAlreadyRunning" xml:space="preserve"><value>オンライン画像検索がすでに実行中です。完了してから新しい検索を開始してください。</value></data><data name="MainWaitNameSearchBeforeEdit" xml:space="preserve"><value>ゲーム名の翻訳検索中です。完了してから編集モードに入ってください。</value></data><data name="MainWaitOnlineSearchBeforeEdit" xml:space="preserve"><value>オンライン画像検索中です。完了してからデータ編集モードに入ってください。</value></data><data name="MainManualNotApplicable" xml:space="preserve"><value>このゲームはマニュアルなしに設定されているため、インポートできません。ゲームメディアの種類を確認してください。</value></data><data name="MainSetManualFolderFirst" xml:space="preserve"><value>このプラットフォームにはマニュアルフォルダーが設定されていません。プラットフォームの画像設定で Manual フォルダーを指定してください。</value></data><data name="MainWaitGameStartBeforeCapture" xml:space="preserve"><value>ゲームの起動が完了してからキャプチャしてください。</value></data><data name="FavoritesNode" xml:space="preserve"><value>お気に入り</value></data><data name="AllGamesNode" xml:space="preserve"><value>すべてのゲーム</value></data><data name="ArcadeCategory" xml:space="preserve"><value>アーケード</value></data><data name="ConsoleCategory" xml:space="preserve"><value>家庭用ゲーム機</value></data><data name="HandheldCategory" xml:space="preserve"><value>携帯型ゲーム機</value></data><data name="PcCategory" xml:space="preserve"><value>パソコン</value></data><data name="ClassicSeriesNode" xml:space="preserve"><value>クラシックシリーズ</value></data><data name="AddClassicSeriesNode" xml:space="preserve"><value>➕ クラシックシリーズを追加</value></data><data name="EditDataAction" xml:space="preserve"><value>✏️ データ編集</value></data><data name="LockDataAction" xml:space="preserve"><value>🔒 データをロック</value></data><data name="MarkNotExecutableAction" xml:space="preserve"><value>❌ 実行不可にする</value></data><data name="RestoreExecutableAction" xml:space="preserve"><value>⭕ 実行可能に戻す</value></data><data name="BatchMarkNotExecutableAction" xml:space="preserve"><value>❌ 一括で実行不可にする ({0})</value></data><data name="BatchRestoreExecutableAction" xml:space="preserve"><value>⭕ 一括で実行可能に戻す ({0})</value></data><data name="AddFavoriteAction" xml:space="preserve"><value>⭐ お気に入りに追加</value></data><data name="RemoveFavoriteAction" xml:space="preserve"><value>❌ お気に入りから削除</value></data><data name="BatchAddFavoriteAction" xml:space="preserve"><value>⭐ お気に入りに一括追加 ({0})</value></data><data name="BatchRemoveFavoriteAction" xml:space="preserve"><value>❌ お気に入りから一括削除 ({0})</value></data><data name="GroupAddAllFavoritesAction" xml:space="preserve"><value>⭐ すべてお気に入りに追加</value></data><data name="GroupRemoveAllFavoritesAction" xml:space="preserve"><value>❌ すべてお気に入りから削除</value></data><data name="ResetPlayTimeAction" xml:space="preserve"><value>⏱ プレイ時間をリセット</value></data><data name="ResetPlayTimeCountAction" xml:space="preserve"><value>⏱ プレイ時間をリセット ({0})</value></data><data name="BatchEditAction" xml:space="preserve"><value>🛠️ 一括編集</value></data><data name="ImagePreviewAction" xml:space="preserve"><value>👁️ 画像をプレビュー</value></data><data name="ImageEditAction" xml:space="preserve"><value>🖼️ 画像を編集</value></data><data name="OpenImageFolderAction" xml:space="preserve"><value>📁 画像フォルダーを開く</value></data><data name="OnlineImageSearchAction" xml:space="preserve"><value>🌐 オンラインで画像を検索</value></data><data name="ToggleViewModeAction" xml:space="preserve"><value>🔄 カード表示に切り替え</value></data><data name="BatchExpandGroupsAction" xml:space="preserve"><value>📂 グループを一括展開</value></data><data name="BatchCollapseGroupsAction" xml:space="preserve"><value>📁 グループを一括折りたたむ</value></data><data name="GroupExpandedCountAction" xml:space="preserve"><value>📂 グループを一括展開 ({0})</value></data><data name="GroupCollapsedCountAction" xml:space="preserve"><value>📁 グループを一括折りたたむ ({0})</value></data><data name="BatchEditCountAction" xml:space="preserve"><value>🛠️ 一括編集 ({0})</value></data><data name="BatchSearchAliasesMenu" xml:space="preserve"><value>🔍 ゲーム翻訳を一括検索 ({0})</value></data><data name="ReturnToPlatformMenu" xml:space="preserve"><value>↩ {0} プラットフォームに戻る</value></data><data name="CollapseGroupMenu" xml:space="preserve"><value>📁 グループを折りたたむ</value></data><data name="ExpandGroupMenu" xml:space="preserve"><value>📂 グループを展開</value></data><data name="ChangeGroupDefaultMenu" xml:space="preserve"><value>🎯 このグループの既定ゲームを変更</value></data><data name="AddPlatformMenu" xml:space="preserve"><value>➕ プラットフォームを追加</value></data><data name="EditPlatformMenu" xml:space="preserve"><value>✏️ プラットフォームを編集</value></data><data name="SetEmulatorMenu" xml:space="preserve"><value>🎮 エミュレーターを設定</value></data><data name="AnalyzeMameMenu" xml:space="preserve"><value>🔎 MAME.XML を解析</value></data><data name="ScanRomMenu" xml:space="preserve"><value>🔎 ROM をスキャン</value></data><data name="ImportIniMenu" xml:space="preserve"><value>📥 旧形式の INI をインポート</value></data><data name="ImageManualLocationMenu" xml:space="preserve"><value>⚙️ 画像とマニュアルの場所を設定</value></data><data name="ClearListMenu" xml:space="preserve"><value>🗑️ リストをクリア</value></data><data name="EditSeriesMenu" xml:space="preserve"><value>✏️ シリーズを編集</value></data><data name="StatusReady" xml:space="preserve"><value>準備完了</value></data><data name="CategoryArcade" xml:space="preserve"><value>アーケード</value></data><data name="CategoryConsole" xml:space="preserve"><value>家庭用ゲーム機</value></data><data name="CategoryHandheld" xml:space="preserve"><value>携帯型ゲーム機</value></data><data name="CategoryPC" xml:space="preserve"><value>パソコン</value></data><data name="FavoriteTreeContext" xml:space="preserve"><value>⭐ お気に入り</value></data><data name="AllGamesTreeContext" xml:space="preserve"><value>🎮 すべてのゲーム</value></data><data name="BatchSearchPlatformAliasesMenu" xml:space="preserve"><value>🔍 プラットフォームのゲーム翻訳を一括検索</value></data><data name="ManualTab" xml:space="preserve"><value>Manual</value></data><data name="PlatformDescriptionHeader" xml:space="preserve"><value>プラットフォームの説明</value></data><data name="SeriesDescriptionHeader" xml:space="preserve"><value>シリーズの説明</value></data><data name="ManualReadingMode" xml:space="preserve"><value>閲覧モード：</value></data><data name="ManualSinglePage" xml:space="preserve"><value>単ページ</value></data><data name="ManualDoublePage" xml:space="preserve"><value>見開きページ</value></data><data name="ManualFlipMode" xml:space="preserve"><value>一覧表示</value></data><data name="ManualDoublePageStart" xml:space="preserve"><value>見開き開始：</value></data><data name="ManualFirstPageStart" xml:space="preserve"><value>1ページ目から</value></data><data name="ManualSecondPageStart" xml:space="preserve"><value>2ページ目から</value></data><data name="ManualReadingOrder" xml:space="preserve"><value>閲覧順序：</value></data><data name="ManualLeftToRight" xml:space="preserve"><value>左から右</value></data><data name="ManualRightToLeft" xml:space="preserve"><value>右から左</value></data><data name="ManualPreviewButton" xml:space="preserve"><value>説明書をプレビュー</value></data><data name="ManualPreviewTip" xml:space="preserve"><value>設定済みのPDFビューアーでゲームの説明書を開く</value></data><data name="ManualFolderButton" xml:space="preserve"><value>説明書フォルダー</value></data><data name="ManualFolderTip" xml:space="preserve"><value>設定済みのファイルブラウザーで説明書のフォルダーを開き、現在の説明書を選択</value></data><data name="ManualViewerNotConfiguredTitle" xml:space="preserve"><value>説明書ビューアー未設定</value></data><data name="ManualViewerNotConfigured" xml:space="preserve"><value>システム設定 → 画像・説明書ツール設定でプレビューアプリを設定してください。</value></data><data name="ManualOpenFailedTitle" xml:space="preserve"><value>説明書を開けません</value></data><data name="ManualOpenFailed" xml:space="preserve"><value>説明書プレビューアプリを起動できません：
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="UiLanguageTitle" xml:space="preserve">
+    <value>表示言語の設定</value>
+  </data>
+  <data name="UiLanguageDescription" xml:space="preserve">
+    <value>GPC の表示言語を選択してください：</value>
+  </data>
+  <data name="UiLanguageRestartNote" xml:space="preserve">
+    <value>言語の変更は GPC の次回起動時に反映されます。初回起動時は Windows の表示言語が自動的に選択されます。</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="UiLanguageSavedMessage" xml:space="preserve">
+    <value>言語設定を保存しました。反映するには GPC を再起動してください。</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
+    <value>言語設定を保存できません：{0}</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="MenuUiLanguage" xml:space="preserve">
+    <value>🌐 表示言語の設定...</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>GamePowerCenter - レトロゲーム管理フロントエンド</value>
+  </data>
+  <data name="LaunchGame" xml:space="preserve">
+    <value>▶ ゲームを起動</value>
+  </data>
+  <data name="ScanRom" xml:space="preserve">
+    <value>🔎 ROM をスキャン</value>
+  </data>
+  <data name="SearchKeyword" xml:space="preserve">
+    <value>🔍 キーワード:</value>
+  </data>
+  <data name="SelectAllSearchTip" xml:space="preserve">
+    <value>クリックして検索ボックスのテキストをすべて選択</value>
+  </data>
+  <data name="SearchHistoryTip" xml:space="preserve">
+    <value>空欄時にクリックすると検索履歴を表示。入力すると検索</value>
+  </data>
+  <data name="ClearSearchTip" xml:space="preserve">
+    <value>キーワードを消去して一覧を元に戻す</value>
+  </data>
+  <data name="CombinedSearch" xml:space="preserve">
+    <value>🔍 総合検索</value>
+  </data>
+  <data name="EditMode" xml:space="preserve">
+    <value>🔒 編集モード</value>
+  </data>
+  <data name="CancelEdit" xml:space="preserve">
+    <value>🔄 キャンセル</value>
+  </data>
+  <data name="ClearList" xml:space="preserve">
+    <value>🗑️ 목록 지우기</value>
+  </data>
+  <data name="SystemSettings" xml:space="preserve">
+    <value>⚙️ システム設定と管理</value>
+  </data>
+  <data name="AddPlatform" xml:space="preserve">
+    <value>➕ プラットフォームを追加</value>
+  </data>
+  <data name="EditPlatform" xml:space="preserve">
+    <value>✏️ プラットフォームを編集</value>
+  </data>
+  <data name="AddSeries" xml:space="preserve">
+    <value>➕ クラシックシリーズを追加</value>
+  </data>
+  <data name="EditSeries" xml:space="preserve">
+    <value>✏️ クラシックシリーズを編集</value>
+  </data>
+  <data name="EmulatorSettings" xml:space="preserve">
+    <value>🎮 エミュレーター設定</value>
+  </data>
+  <data name="UiLanguageSettings" xml:space="preserve">
+    <value>🌐 インターフェース言語...</value>
+  </data>
+  <data name="ImageManualLocation" xml:space="preserve">
+    <value>⚙️ 画像・マニュアルの保存先</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>📂 すべてのグループを展開</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>📁 すべてのグループを折りたたむ</value>
+  </data>
+  <data name="BackupRestore" xml:space="preserve">
+    <value>💾 バックアップと復元</value>
+  </data>
+  <data name="BuildBasicGameData" xml:space="preserve">
+    <value>🗃️ プラットフォーム基本ゲームデータを作成</value>
+  </data>
+  <data name="FullGameDataDiagnostic" xml:space="preserve">
+    <value>📝 ゲームデータ全体の診断</value>
+  </data>
+  <data name="ImportLegacyIni" xml:space="preserve">
+    <value>📥 旧バージョンの INI をインポート</value>
+  </data>
+  <data name="AnalyzeMameXml" xml:space="preserve">
+    <value>🔎 MAME.XML を解析</value>
+  </data>
+  <data name="MameSoftlistTextLocation" xml:space="preserve">
+    <value>📖 MAME/Softlist 説明ファイルの場所</value>
+  </data>
+  <data name="GameNameManagement" xml:space="preserve">
+    <value>🌐 ゲーム名の管理</value>
+  </data>
+  <data name="GameTypeManagement" xml:space="preserve">
+    <value>🎮 ゲームタイプの管理</value>
+  </data>
+  <data name="GameLanguageManagement" xml:space="preserve">
+    <value>🌐 ゲーム言語の管理</value>
+  </data>
+  <data name="ImageEditorProgramSettings" xml:space="preserve">
+    <value>🖼️ 画像・マニュアル関連ツールの設定</value>
+  </data>
+  <data name="OpenScreenshotFolder" xml:space="preserve">
+    <value>📂 スクリーンショットフォルダーを開く</value>
+  </data>
+  <data name="OpenScreenshotTranslationFolder" xml:space="preserve">
+    <value>📂 スクリーンショット翻訳フォルダーを開く</value>
+  </data>
+  <data name="DataModeItemManagement" xml:space="preserve">
+    <value>📋 データ表示項目の管理</value>
+  </data>
+  <data name="ToggleViewMode" xml:space="preserve">
+    <value>🔄 切り替え：カード表示</value>
+  </data>
+  <data name="CardImageType" xml:space="preserve">
+    <value>カード画像の種類：</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>📖 ヘルプ</value>
+  </data>
+  <data name="ShortcutHelp" xml:space="preserve">
+    <value>⌨️ ショートカットキー</value>
+  </data>
+  <data name="AboutGpc" xml:space="preserve">
+    <value>ℹ️ GPC について</value>
+  </data>
+  <data name="GithubProject" xml:space="preserve">
+    <value>🌐 GitHub プロジェクト</value>
+  </data>
+  <data name="GameStatistics" xml:space="preserve">
+    <value>📊 GPC ゲーム統計</value>
+  </data>
+  <data name="LaunchWithEmulator" xml:space="preserve">
+    <value>🎮 指定したエミュレーターで起動</value>
+  </data>
+  <data name="EditData" xml:space="preserve">
+    <value>✏️ データ編集</value>
+  </data>
+  <data name="DiscardEdit" xml:space="preserve">
+    <value>↩️ 編集を破棄</value>
+  </data>
+  <data name="CreateGameGroup" xml:space="preserve">
+    <value>📦 ゲームグループを作成</value>
+  </data>
+  <data name="ExpandGroup" xml:space="preserve">
+    <value>📂 グループを展開</value>
+  </data>
+  <data name="UngroupGames" xml:space="preserve">
+    <value>🔓 ゲームグループを解除</value>
+  </data>
+  <data name="MarkNotExecutable" xml:space="preserve">
+    <value>❌ 実行不可に設定</value>
+  </data>
+  <data name="BatchMarkNotExecutable" xml:space="preserve">
+    <value>❌ 一括で実行不可に設定</value>
+  </data>
+  <data name="AddFavorite" xml:space="preserve">
+    <value>⭐ お気に入りに追加</value>
+  </data>
+  <data name="AddClassicSeries" xml:space="preserve">
+    <value>➕ クラシックシリーズに追加</value>
+  </data>
+  <data name="RemoveClassicSeries" xml:space="preserve">
+    <value>❌ クラシックシリーズから削除</value>
+  </data>
+  <data name="ResetPlayTime" xml:space="preserve">
+    <value>⏱ 累計プレイ時間をリセット</value>
+  </data>
+  <data name="BatchEdit" xml:space="preserve">
+    <value>🛠️ 一括編集</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>タイプ</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>言語</value>
+  </data>
+  <data name="Company" xml:space="preserve">
+    <value>会社</value>
+  </data>
+  <data name="RunEmulator" xml:space="preserve">
+    <value>エミュレーター</value>
+  </data>
+  <data name="GameMediaType" xml:space="preserve">
+    <value>ゲームメディアの種類</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>クリア済み</value>
+  </data>
+  <data name="ClassicSeries" xml:space="preserve">
+    <value>クラシックシリーズ</value>
+  </data>
+  <data name="SearchSimilarAcrossPlatforms" xml:space="preserve">
+    <value>🔍 プラットフォーム横断で類似ゲームを検索</value>
+  </data>
+  <data name="SearchTranslatedName" xml:space="preserve">
+    <value>🔍 翻訳名を検索</value>
+  </data>
+  <data name="BatchSearchTranslatedName" xml:space="preserve">
+    <value>🔍 ゲーム翻訳名を一括検索</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>❌ 削除</value>
+  </data>
+  <data name="GameName" xml:space="preserve">
+    <value>ゲーム名</value>
+  </data>
+  <data name="MaterialCompleteTip" xml:space="preserve">
+    <value>素材完備：すべての画像タイプとマニュアルが揃っています</value>
+  </data>
+  <data name="ReleaseYear" xml:space="preserve">
+    <value>発売年</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>プラットフォーム</value>
+  </data>
+  <data name="Players" xml:space="preserve">
+    <value>プレイヤー数</value>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>ファイルパス</value>
+  </data>
+  <data name="Parameters" xml:space="preserve">
+    <value>個別パラメーター</value>
+  </data>
+  <data name="PlayTime" xml:space="preserve">
+    <value>累計プレイ時間</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>既定</value>
+  </data>
+  <data name="PhysicalWithManual" xml:space="preserve">
+    <value>パッケージ版、マニュアルあり</value>
+  </data>
+  <data name="PhysicalNoManual" xml:space="preserve">
+    <value>パッケージ版、マニュアルなし</value>
+  </data>
+  <data name="DigitalWithManual" xml:space="preserve">
+    <value>ダウンロード版、マニュアルあり</value>
+  </data>
+  <data name="DigitalNoManual" xml:space="preserve">
+    <value>ダウンロード版、マニュアルなし</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>備考</value>
+  </data>
+  <data name="AlternativeName" xml:space="preserve">
+    <value>別名・翻訳名</value>
+  </data>
+  <data name="PlatformDescription" xml:space="preserve">
+    <value> プラットフォームの説明 </value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>👁️ 画像プレビュー</value>
+  </data>
+  <data name="ImageEdit" xml:space="preserve">
+    <value>🖼️ 画像を編集</value>
+  </data>
+  <data name="OpenImageFolder" xml:space="preserve">
+    <value>📁 画像フォルダーを開く</value>
+  </data>
+  <data name="OnlineImageSearch" xml:space="preserve">
+    <value>🌐 オンラインで画像を検索</value>
+  </data>
+  <data name="PreviewManual" xml:space="preserve">
+    <value>📖 マニュアルをプレビュー</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>並べ替え：</value>
+  </data>
+  <data name="SortDirectionTip" xml:space="preserve">
+    <value>現在：昇順。クリックして降順に切り替え</value>
+  </data>
+  <data name="FirstPage" xml:space="preserve">
+    <value>最初のページ</value>
+  </data>
+  <data name="PreviousPage" xml:space="preserve">
+    <value>前のページ</value>
+  </data>
+  <data name="QuickPageJump" xml:space="preserve">
+    <value>ページへ移動</value>
+  </data>
+  <data name="EnterPageTip" xml:space="preserve">
+    <value>ページ番号を入力して Enter キーで移動</value>
+  </data>
+  <data name="PageOfOne" xml:space="preserve">
+    <value> / 1 ページ</value>
+  </data>
+  <data name="NextPage" xml:space="preserve">
+    <value>次のページ</value>
+  </data>
+  <data name="LastPage" xml:space="preserve">
+    <value>最後のページ</value>
+  </data>
+  <data name="CardMode" xml:space="preserve">
+    <value>🔄 切り替え：カード表示</value>
+  </data>
+  <data name="DataMode" xml:space="preserve">
+    <value>🔄 切り替え：データ表示</value>
+  </data>
+  <data name="WindowTitleVersion" xml:space="preserve">
+    <value>GamePowerCenter - レトロゲーム管理フロントエンド - v{0}</value>
+  </data>
+  <data name="MainOnlineSearchBlocksScan" xml:space="preserve">
+    <value>オンライン画像検索中です。完了してから ROM スキャンを実行してください。</value>
+  </data>
+  <data name="MainCacheWriteBlocksScan" xml:space="preserve">
+    <value>ゲームデータベースを安全に保存しています。スキャンを開始する前にお待ちください。</value>
+  </data>
+  <data name="MainSelectPlatformToScan" xml:space="preserve">
+    <value>スキャンするプラットフォームを左側のツリーから選択してください。</value>
+  </data>
+  <data name="MainScanPathNotConfigured" xml:space="preserve">
+    <value>このプラットフォームには有効なスキャンパスがありません。「プラットフォームを編集」からフォルダーを設定してください。</value>
+  </data>
+  <data name="MainEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>このプラットフォームにはエミュレーターが設定されていません。スキャン前に設定で追加してください。</value>
+  </data>
+  <data name="MainRomScanInProgress" xml:space="preserve">
+    <value>ROM スキャン中です。特に MAME のスキャンには時間がかかる場合があります。</value>
+  </data>
+  <data name="MainWaitScanBeforeSwitchPlatform" xml:space="preserve">
+    <value>スキャンが完了してからプラットフォームを切り替えてください。</value>
+  </data>
+  <data name="MainScanCancelledNoEmulator" xml:space="preserve">
+    <value>ゲーム実行用のエミュレーターが選択されていないため、スキャンをキャンセルしました。</value>
+  </data>
+  <data name="MainSelectGameToLaunch" xml:space="preserve">
+    <value>右側のリストからプレイするゲームを選択してください。</value>
+  </data>
+  <data name="MainGamePlatformMissing" xml:space="preserve">
+    <value>このゲームにはプラットフォームが割り当てられていないため、エミュレーターを特定できません。</value>
+  </data>
+  <data name="MainGeminiConfigRequired" xml:space="preserve">
+    <value>スクリーンショットを翻訳する前に、Google Gemini API のモデルと API キーを入力してください。</value>
+  </data>
+  <data name="MainGeminiKeyMissing" xml:space="preserve">
+    <value>Gemini API キーが設定されていないため、ゲーム画面を翻訳できません。</value>
+  </data>
+  <data name="MainGameWindowNotFound" xml:space="preserve">
+    <value>実行中のゲームウィンドウが見つかりません。</value>
+  </data>
+  <data name="MainSelectGameFirst" xml:space="preserve">
+    <value>先にゲームを選択してください。</value>
+  </data>
+  <data name="MainImageEditorNotConfigured" xml:space="preserve">
+    <value>先に画像編集ソフトを設定してください。</value>
+  </data>
+  <data name="MainManualPdfNotFound" xml:space="preserve">
+    <value>現在のゲームの PDF マニュアルが見つかりません。</value>
+  </data>
+  <data name="MainManualViewerNotConfigured" xml:space="preserve">
+    <value>先にマニュアル閲覧ソフトを設定してください。</value>
+  </data>
+  <data name="MainManualFolderNotConfigured" xml:space="preserve">
+    <value>このプラットフォームには有効なマニュアルフォルダーが設定されていません。</value>
+  </data>
+  <data name="MainSelectImageCategory" xml:space="preserve">
+    <value>先にインポートする画像カテゴリを選択してください。</value>
+  </data>
+  <data name="MainDropValidPdf" xml:space="preserve">
+    <value>有効な PDF マニュアルをドラッグしてください。</value>
+  </data>
+  <data name="MainDropImageOnGameCard" xml:space="preserve">
+    <value>有効なゲームを選択するか、画像を該当するゲームカードにドラッグしてください。</value>
+  </data>
+  <data name="MainDropSupportedImage" xml:space="preserve">
+    <value>対応する画像ファイル（JPG、JPEG、JFIF、PNG、GIF、WebP）をドラッグしてください。</value>
+  </data>
+  <data name="MainImageAlreadyImported" xml:space="preserve">
+    <value>この画像はこのゲームの該当カテゴリですでに使用されています。再インポートする必要はありません。</value>
+  </data>
+  <data name="MainExitEditBeforeCardMode" xml:space="preserve">
+    <value>カードモードに切り替える前に、データ編集モードを終了してください。</value>
+  </data>
+  <data name="MainFinishEditBeforeOnlineSearch" xml:space="preserve">
+    <value>オンライン画像検索を開始する前に、データ編集を完了するか破棄してください。</value>
+  </data>
+  <data name="MainOnlineSearchAlreadyRunning" xml:space="preserve">
+    <value>オンライン画像検索がすでに実行中です。完了してから新しい検索を開始してください。</value>
+  </data>
+  <data name="MainWaitNameSearchBeforeEdit" xml:space="preserve">
+    <value>ゲーム名の翻訳検索中です。完了してから編集モードに入ってください。</value>
+  </data>
+  <data name="MainWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>オンライン画像検索中です。完了してからデータ編集モードに入ってください。</value>
+  </data>
+  <data name="MainManualNotApplicable" xml:space="preserve">
+    <value>このゲームはマニュアルなしに設定されているため、インポートできません。ゲームメディアの種類を確認してください。</value>
+  </data>
+  <data name="MainSetManualFolderFirst" xml:space="preserve">
+    <value>このプラットフォームにはマニュアルフォルダーが設定されていません。プラットフォームの画像設定で Manual フォルダーを指定してください。</value>
+  </data>
+  <data name="MainWaitGameStartBeforeCapture" xml:space="preserve">
+    <value>ゲームの起動が完了してからキャプチャしてください。</value>
+  </data>
+  <data name="FavoritesNode" xml:space="preserve">
+    <value>お気に入り</value>
+  </data>
+  <data name="AllGamesNode" xml:space="preserve">
+    <value>すべてのゲーム</value>
+  </data>
+  <data name="ArcadeCategory" xml:space="preserve">
+    <value>アーケード</value>
+  </data>
+  <data name="ConsoleCategory" xml:space="preserve">
+    <value>家庭用ゲーム機</value>
+  </data>
+  <data name="HandheldCategory" xml:space="preserve">
+    <value>携帯型ゲーム機</value>
+  </data>
+  <data name="PcCategory" xml:space="preserve">
+    <value>パソコン</value>
+  </data>
+  <data name="ClassicSeriesNode" xml:space="preserve">
+    <value>クラシックシリーズ</value>
+  </data>
+  <data name="AddClassicSeriesNode" xml:space="preserve">
+    <value>➕ クラシックシリーズを追加</value>
+  </data>
+  <data name="EditDataAction" xml:space="preserve">
+    <value>✏️ データ編集</value>
+  </data>
+  <data name="LockDataAction" xml:space="preserve">
+    <value>🔒 データをロック</value>
+  </data>
+  <data name="MarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 実行不可にする</value>
+  </data>
+  <data name="RestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 実行可能に戻す</value>
+  </data>
+  <data name="BatchMarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 一括で実行不可にする ({0})</value>
+  </data>
+  <data name="BatchRestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 一括で実行可能に戻す ({0})</value>
+  </data>
+  <data name="AddFavoriteAction" xml:space="preserve">
+    <value>⭐ お気に入りに追加</value>
+  </data>
+  <data name="RemoveFavoriteAction" xml:space="preserve">
+    <value>❌ お気に入りから削除</value>
+  </data>
+  <data name="BatchAddFavoriteAction" xml:space="preserve">
+    <value>⭐ お気に入りに一括追加 ({0})</value>
+  </data>
+  <data name="BatchRemoveFavoriteAction" xml:space="preserve">
+    <value>❌ お気に入りから一括削除 ({0})</value>
+  </data>
+  <data name="GroupAddAllFavoritesAction" xml:space="preserve">
+    <value>⭐ すべてお気に入りに追加</value>
+  </data>
+  <data name="GroupRemoveAllFavoritesAction" xml:space="preserve">
+    <value>❌ すべてお気に入りから削除</value>
+  </data>
+  <data name="ResetPlayTimeAction" xml:space="preserve">
+    <value>⏱ プレイ時間をリセット</value>
+  </data>
+  <data name="ResetPlayTimeCountAction" xml:space="preserve">
+    <value>⏱ プレイ時間をリセット ({0})</value>
+  </data>
+  <data name="BatchEditAction" xml:space="preserve">
+    <value>🛠️ 一括編集</value>
+  </data>
+  <data name="ImagePreviewAction" xml:space="preserve">
+    <value>👁️ 画像をプレビュー</value>
+  </data>
+  <data name="ImageEditAction" xml:space="preserve">
+    <value>🖼️ 画像を編集</value>
+  </data>
+  <data name="OpenImageFolderAction" xml:space="preserve">
+    <value>📁 画像フォルダーを開く</value>
+  </data>
+  <data name="OnlineImageSearchAction" xml:space="preserve">
+    <value>🌐 オンラインで画像を検索</value>
+  </data>
+  <data name="ToggleViewModeAction" xml:space="preserve">
+    <value>🔄 カード表示に切り替え</value>
+  </data>
+  <data name="BatchExpandGroupsAction" xml:space="preserve">
+    <value>📂 グループを一括展開</value>
+  </data>
+  <data name="BatchCollapseGroupsAction" xml:space="preserve">
+    <value>📁 グループを一括折りたたむ</value>
+  </data>
+  <data name="GroupExpandedCountAction" xml:space="preserve">
+    <value>📂 グループを一括展開 ({0})</value>
+  </data>
+  <data name="GroupCollapsedCountAction" xml:space="preserve">
+    <value>📁 グループを一括折りたたむ ({0})</value>
+  </data>
+  <data name="BatchEditCountAction" xml:space="preserve">
+    <value>🛠️ 一括編集 ({0})</value>
+  </data>
+  <data name="BatchSearchAliasesMenu" xml:space="preserve">
+    <value>🔍 ゲーム翻訳を一括検索 ({0})</value>
+  </data>
+  <data name="ReturnToPlatformMenu" xml:space="preserve">
+    <value>↩ {0} プラットフォームに戻る</value>
+  </data>
+  <data name="CollapseGroupMenu" xml:space="preserve">
+    <value>📁 グループを折りたたむ</value>
+  </data>
+  <data name="ExpandGroupMenu" xml:space="preserve">
+    <value>📂 グループを展開</value>
+  </data>
+  <data name="ChangeGroupDefaultMenu" xml:space="preserve">
+    <value>🎯 このグループの既定ゲームを変更</value>
+  </data>
+  <data name="AddPlatformMenu" xml:space="preserve">
+    <value>➕ プラットフォームを追加</value>
+  </data>
+  <data name="EditPlatformMenu" xml:space="preserve">
+    <value>✏️ プラットフォームを編集</value>
+  </data>
+  <data name="SetEmulatorMenu" xml:space="preserve">
+    <value>🎮 エミュレーターを設定</value>
+  </data>
+  <data name="AnalyzeMameMenu" xml:space="preserve">
+    <value>🔎 MAME.XML を解析</value>
+  </data>
+  <data name="ScanRomMenu" xml:space="preserve">
+    <value>🔎 ROM をスキャン</value>
+  </data>
+  <data name="ImportIniMenu" xml:space="preserve">
+    <value>📥 旧形式の INI をインポート</value>
+  </data>
+  <data name="ImageManualLocationMenu" xml:space="preserve">
+    <value>⚙️ 画像とマニュアルの場所を設定</value>
+  </data>
+  <data name="ClearListMenu" xml:space="preserve">
+    <value>🗑️ リストをクリア</value>
+  </data>
+  <data name="EditSeriesMenu" xml:space="preserve">
+    <value>✏️ シリーズを編集</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>準備完了</value>
+  </data>
+  <data name="CategoryArcade" xml:space="preserve">
+    <value>アーケード</value>
+  </data>
+  <data name="CategoryConsole" xml:space="preserve">
+    <value>家庭用ゲーム機</value>
+  </data>
+  <data name="CategoryHandheld" xml:space="preserve">
+    <value>携帯型ゲーム機</value>
+  </data>
+  <data name="CategoryPC" xml:space="preserve">
+    <value>パソコン</value>
+  </data>
+  <data name="FavoriteTreeContext" xml:space="preserve">
+    <value>⭐ お気に入り</value>
+  </data>
+  <data name="AllGamesTreeContext" xml:space="preserve">
+    <value>🎮 すべてのゲーム</value>
+  </data>
+  <data name="BatchSearchPlatformAliasesMenu" xml:space="preserve">
+    <value>🔍 プラットフォームのゲーム翻訳を一括検索</value>
+  </data>
+  <data name="ManualTab" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="PlatformDescriptionHeader" xml:space="preserve">
+    <value>プラットフォームの説明</value>
+  </data>
+  <data name="SeriesDescriptionHeader" xml:space="preserve">
+    <value>シリーズの説明</value>
+  </data>
+  <data name="ManualReadingMode" xml:space="preserve">
+    <value>閲覧モード：</value>
+  </data>
+  <data name="ManualSinglePage" xml:space="preserve">
+    <value>単ページ</value>
+  </data>
+  <data name="ManualDoublePage" xml:space="preserve">
+    <value>見開きページ</value>
+  </data>
+  <data name="ManualFlipMode" xml:space="preserve">
+    <value>一覧表示</value>
+  </data>
+  <data name="ManualDoublePageStart" xml:space="preserve">
+    <value>見開き開始：</value>
+  </data>
+  <data name="ManualFirstPageStart" xml:space="preserve">
+    <value>1ページ目から</value>
+  </data>
+  <data name="ManualSecondPageStart" xml:space="preserve">
+    <value>2ページ目から</value>
+  </data>
+  <data name="ManualReadingOrder" xml:space="preserve">
+    <value>閲覧順序：</value>
+  </data>
+  <data name="ManualLeftToRight" xml:space="preserve">
+    <value>左から右</value>
+  </data>
+  <data name="ManualRightToLeft" xml:space="preserve">
+    <value>右から左</value>
+  </data>
+  <data name="ManualPreviewButton" xml:space="preserve">
+    <value>説明書をプレビュー</value>
+  </data>
+  <data name="ManualPreviewTip" xml:space="preserve">
+    <value>設定済みのPDFビューアーでゲームの説明書を開く</value>
+  </data>
+  <data name="ManualFolderButton" xml:space="preserve">
+    <value>説明書フォルダー</value>
+  </data>
+  <data name="ManualFolderTip" xml:space="preserve">
+    <value>設定済みのファイルブラウザーで説明書のフォルダーを開き、現在の説明書を選択</value>
+  </data>
+  <data name="ManualViewerNotConfiguredTitle" xml:space="preserve">
+    <value>説明書ビューアー未設定</value>
+  </data>
+  <data name="ManualViewerNotConfigured" xml:space="preserve">
+    <value>システム設定 → 画像・説明書ツール設定でプレビューアプリを設定してください。</value>
+  </data>
+  <data name="ManualOpenFailedTitle" xml:space="preserve">
+    <value>説明書を開けません</value>
+  </data>
+  <data name="ManualOpenFailed" xml:space="preserve">
+    <value>説明書プレビューアプリを起動できません：
 
-{0}</value></data><data name="ManualNotFoundTitle" xml:space="preserve"><value>説明書が見つかりません</value></data><data name="ManualNotFound" xml:space="preserve"><value>現在のゲームの説明書ファイルが見つかりません：
+{0}</value>
+  </data>
+  <data name="ManualNotFoundTitle" xml:space="preserve">
+    <value>説明書が見つかりません</value>
+  </data>
+  <data name="ManualNotFound" xml:space="preserve">
+    <value>現在のゲームの説明書ファイルが見つかりません：
 
-{0}</value></data><data name="ManualFolderOpenFailedTitle" xml:space="preserve"><value>説明書フォルダーを開けません</value></data><data name="ManualFolderOpenFailed" xml:space="preserve"><value>説明書フォルダーを開けません：
+{0}</value>
+  </data>
+  <data name="ManualFolderOpenFailedTitle" xml:space="preserve">
+    <value>説明書フォルダーを開けません</value>
+  </data>
+  <data name="ManualFolderOpenFailed" xml:space="preserve">
+    <value>説明書フォルダーを開けません：
 
-{0}</value></data><data name="ManualPageLabel" xml:space="preserve"><value>{0} / {1} ページ</value></data><data name="ManualPageInputTip" xml:space="preserve"><value>ページ番号を入力して Enter または「移動」を押す</value></data><data name="ManualGoToPage" xml:space="preserve"><value>移動</value></data><data name="ManualGoToPageTip" xml:space="preserve"><value>指定ページへ移動</value></data><data name="ManualPreviousPage" xml:space="preserve"><value>◀ 前へ</value></data><data name="ManualNextPage" xml:space="preserve"><value>次へ ▶</value></data><data name="ManualZoomOutTip" xml:space="preserve"><value>縮小</value></data><data name="ManualZoomInTip" xml:space="preserve"><value>拡大</value></data><data name="ManualZoomInputTip" xml:space="preserve"><value>ズーム率（5～300）を入力して Enter を押す</value></data><data name="ManualResetZoom" xml:space="preserve"><value>幅に合わせる</value></data><data name="ManualResetZoomTip" xml:space="preserve"><value>自動幅調整に戻す</value></data><data name="ManualPdfOpenError" xml:space="preserve"><value>PDFiumでこの説明書を開けません。</value></data><data name="ManualFolderOpenedStatus" xml:space="preserve"><value>📂 {0} で現在のゲームの説明書フォルダーを開きました。</value></data><data name="ManualBrowserCustomFolder" xml:space="preserve"><value>カスタムファイルブラウザー（フォルダー）</value></data><data name="ManualBrowserCustom" xml:space="preserve"><value>カスタムファイルブラウザー</value></data><data name="ManualBrowserExplorer" xml:space="preserve"><value>エクスプローラー</value></data><data name="BatchUngroupMenu" xml:space="preserve"><value>❌ ゲームグループを一括解除 ({0})</value></data><data name="BatchJoinGroupMenu" xml:space="preserve"><value>➕ 「{0}」グループに一括追加 ({1})</value></data><data name="JoinGroupMenu" xml:space="preserve"><value>➕ 「{0}」グループに追加</value></data><data name="BatchRemoveFromGroupMenu" xml:space="preserve"><value>➖ 「{0}」グループから一括削除 ({1})</value></data><data name="BatchUngroupConfirmTitle" xml:space="preserve"><value>ゲームグループの一括解除</value></data><data name="BatchUngroupConfirm" xml:space="preserve"><value>{0} 個のゲームグループを解除しますか？
-グループ内のゲームは個別に表示されます。</value></data><data name="SavingGameDataStatus" xml:space="preserve"><value>ゲームデータを書き込み中...</value></data><data name="SaveGameDataFailedStatus" xml:space="preserve"><value>⚠️ ゲームデータファイルの書き込みに失敗しました。</value></data><data name="BatchUngroupSavedStatus" xml:space="preserve"><value>🔓 {0} 個のゲームグループを解除しました。</value></data><data name="BatchUngroupMemoryOnly" xml:space="preserve"><value>グループ解除はメモリ上で完了しましたが、データファイルを安全に保存できませんでした。</value></data><data name="SaveFailedTitle" xml:space="preserve"><value>保存失敗</value></data><data name="BatchJoinNoValidGamesStatus" xml:space="preserve"><value>⚠️ グループに追加できる有効なゲームがありません。</value></data><data name="BatchJoinProgressStatus" xml:space="preserve"><value>📦 {0} 件を「{1}」グループに追加中...</value></data><data name="BatchJoinCompleteStatus" xml:space="preserve"><value>✅ {0} 件を「{1}」グループに追加しました。現在の表示は維持されます。</value></data><data name="ManualPageRangeLabel" xml:space="preserve"><value>{0}～{1} / {2} ページ</value></data><data name="CardSortAscendingTip" xml:space="preserve"><value>現在：昇順。クリックして降順に切り替え</value></data><data name="CardSortDescendingTip" xml:space="preserve"><value>現在：降順。クリックして昇順に切り替え</value></data><data name="ManualGoToPageLabel" xml:space="preserve"><value>ページ指定：</value></data><data name="ManualZoomLabel" xml:space="preserve"><value>ズーム：</value></data><data name="StatusReloadingCache" xml:space="preserve"><value>SQLite モード：確定済み ROM キャッシュを再読み込み中…</value></data><data name="StatusReloadComplete" xml:space="preserve"><value>✅ F5 の再読み込みが完了しました。</value></data><data name="StatusReloadFailed" xml:space="preserve"><value>⚠️ F5 の再読み込みに失敗しました：{0}</value></data><data name="StatusBackupSync" xml:space="preserve"><value>💾 バックアップ前にデータを同期しています…</value></data><data name="StatusMamePathSaved" xml:space="preserve"><value>✅ MAME と Softlist のデータファイルパスを保存しました！</value></data><data name="StatusGameNameSettingsUpdated" xml:space="preserve"><value>✅ ゲーム名管理設定を更新し、画面を更新しました！</value></data><data name="StatusSearchHistoryCleared" xml:space="preserve"><value>🧹 キーワードをクリアし、ゲーム一覧を復元しました。</value></data><data name="StatusImageManualScanComplete" xml:space="preserve"><value>🖼️ ゲーム画像とマニュアルのスキャンが完了し、存在状態を SQLite に保存しました。</value></data><data name="StatusScreenshotFolderOpened" xml:space="preserve"><value>📂 screenshots フォルダーを開きました。</value></data><data name="StatusTranslationFolderOpened" xml:space="preserve"><value>📂 Translations のスクリーンショット翻訳フォルダーを開きました。</value></data><data name="StatusAiSearchFailed" xml:space="preserve"><value>❌ AI 検索に失敗したか、有効な結果が返されませんでした。</value></data><data name="StatusOnlineImageSearchBusy" xml:space="preserve"><value>⚠️ オンライン画像検索がまだ実行中のため、ROM スキャンは実行できません。</value></data><data name="StatusEditModeBusy" xml:space="preserve"><value>⚠️ オンライン画像検索がまだ実行中のため、データ編集モードに切り替えられません。</value></data><data name="StatusDataCacheSaving" xml:space="preserve"><value>⚠️ ディスクキャッシュを安全に書き込み中です。F5 を押す前にお待ちください。</value></data><data name="StatusDataLockRequired" xml:space="preserve"><value>⚠️ F5 で再読み込みする前に「データをロック」または「変更を破棄」を実行してください。</value></data><data name="StatusRomScanBusy" xml:space="preserve"><value>⚠️ ROM スキャンが完了していません。F5 で再読み込みする前にお待ちください。</value></data><data name="StatusGameLaunchFailedMissingRom" xml:space="preserve"><value>❌ 起動に失敗しました！ファイルが存在しません：{0}。ゲームの起動を中止しました。</value></data><data name="StatusRomCacheCommitted" xml:space="preserve"><value>💾 ROM の完全同期を SQLite にコミットしました。</value></data><data name="StatusJoyToKeyStarted" xml:space="preserve"><value>🕹️ JoyToKey を起動しました。コントローラー環境の準備を待っています…</value></data><data name="StatusVirtualDiscMountSent" xml:space="preserve"><value>💿 仮想ディスクのマウント要求を送信しました。Windows による読み込みを待っています…</value></data><data name="StatusGameMonitorPreparing" xml:space="preserve"><value>🔍 監視環境を準備しています…</value></data><data name="StatusGameWindowSearching" xml:space="preserve"><value>🔍 ランチャー画面と実際のゲームウィンドウを検索しています…</value></data><data name="ManualCoverImageTab" xml:space="preserve"><value>表紙画像</value></data><data name="ManualPdfReadingTab" xml:space="preserve"><value>PDF リーダー</value></data><data name="StatusDataIssues" xml:space="preserve"><value>⚠️ ゲームデータに {0} 件の問題がある可能性があります。詳細診断を実行してください。</value></data><data name="StatusPlatformCreated" xml:space="preserve"><value>プラットフォーム {0} を作成して保存しました。</value></data><data name="StatusSoftlistParsing" xml:space="preserve"><value>🔒 Softlist XML を解析中です。スキャン完了まで切り替えないでください。</value></data><data name="StatusSoftlistScanComplete" xml:space="preserve"><value>🔍 Softlist XML スキャン完了：{0} 件一致、欠落リストを出力しました。</value></data><data name="StatusScanSummary" xml:space="preserve"><value>🔒 データベース：{0} 件、検出：{1} 件、不足：{2} 件。スキャン中は切り替えないでください。</value></data><data name="StatusManualRomScan" xml:space="preserve"><value>🔒 選択した {0} 件のゲームをスキャン中です。</value></data><data name="StatusDirectoryScan" xml:space="preserve"><value>🔒 フォルダーをスキャン中：{0}。</value></data><data name="StatusEscRestored" xml:space="preserve"><value>↩️ ESC が押され、元の値をキャッシュから復元しました。</value></data><data name="StatusEmptyGameName" xml:space="preserve"><value>⚠️ ゲーム名は空欄にできません。元の名前に戻しました。</value></data><data name="StatusNameListSwapped" xml:space="preserve"><value>🔄 名前リストを切り替え、別名をメイン名に設定しました。</value></data><data name="StatusSqliteIncremental" xml:space="preserve"><value>💾 SQLite 差分保存：追加 {0}、更新 {1}、削除 {2}。</value></data><data name="StatusShortcutFailed" xml:space="preserve"><value>⚠️ ショートカット {0} に失敗：{1}</value></data><data name="StatusF5OnlineBusy" xml:space="preserve"><value>⚠️ オンライン画像検索中のため F5 を使用できません。</value></data><data name="StatusF5Initializing" xml:space="preserve"><value>⚠️ 初期化または画面復元中です。しばらくしてから F5 を押してください。</value></data><data name="StatusPreparingGame" xml:space="preserve"><value>ゲーム「{0}」の起動準備中…</value></data><data name="StatusJoyToKeyFailed" xml:space="preserve"><value>⚠️ JoyToKey の起動に失敗：{0}</value></data><data name="StatusEmulatorStarting" xml:space="preserve"><value>▶ 「{0}」のエミュレーターを起動中…</value></data><data name="StatusGameExited" xml:space="preserve"><value>🎮 ゲーム「{0}」が終了し、メイン画面を復元しました。</value></data><data name="StatusVirtualDiscUnmountFailed" xml:space="preserve"><value>⚠️ 仮想ディスクのアンマウントに失敗：{0}</value></data><data name="StatusLauncherProcessUnavailable" xml:space="preserve"><value>⚠️ 起動用エミュレータープロセスを取得できません。</value></data><data name="StatusCacheWriteWait" xml:space="preserve"><value>⚠️ キャッシュを書き込み中です。プラットフォームの切り替えをお待ちください。</value></data><data name="StatusRomScanWait" xml:space="preserve"><value>🔒 ROM をスキャン中です。MAME のスキャンには時間がかかる場合があります。</value></data><data name="StatusEscapeRestored" xml:space="preserve"><value>↩️ ESC キーによりメモリのスナップショットから元の値を復元しました。</value></data><data name="StatusEmptyGameNameRestored" xml:space="preserve"><value>⚠️ ゲーム名は空にできません。元の名前に戻しました。</value></data><data name="StatusNameListSwitched" xml:space="preserve"><value>🔄 名前リストが切り替わったため、別名を主名称にしました。</value></data><data name="StatusProtectedMamePath" xml:space="preserve"><value>🔒 MAME / Softlist の標準パスは保護されており編集できません。</value></data><data name="StatusEditPreparing" xml:space="preserve"><value>⏳ 編集モードを準備中...</value></data><data name="StatusEditUnlocked" xml:space="preserve"><value>⚠️ 編集のロックを解除しました。元に戻すには「変更を破棄」を選択してください。</value></data><data name="StatusEditStillPreparing" xml:space="preserve"><value>⏳ 編集モードの準備中です。お待ちください...</value></data><data name="StatusGroupCacheSaving" xml:space="preserve"><value>⏳ グループを同期し、キャッシュを保存中...</value></data><data name="StatusDataLockedSaved" xml:space="preserve"><value>🔒 データを再ロックして保存しました。</value></data><data name="StatusDiscardInProgress" xml:space="preserve"><value>🔒 変更を破棄してデータを復元中です。プラットフォームは切り替えられません。</value></data><data name="StatusDiscardComplete" xml:space="preserve"><value>↩️ 変更を破棄し、未確定のファイル名変更も取り消しました。</value></data><data name="StatusFileRestorePartial" xml:space="preserve"><value>⚠️ メモリからデータを復元しましたが、一部のファイル名は復元できませんでした。</value></data><data name="StatusF5CacheBusy" xml:space="preserve"><value>⚠️ ディスクキャッシュを保存中です。完了してから F5 を押してください。</value></data><data name="StatusLauncherProcessMissing" xml:space="preserve"><value>⚠️ ランチャープロセスを取得できません。</value></data><data name="StatusShortcutProcessMissing" xml:space="preserve"><value>⚠️ ショートカットから起動したゲームプロセスを検出できません。</value></data><data name="StatusReadOnlyRemove" xml:space="preserve"><value>🔒 読み取り専用です。ゲームを削除するにはデータ編集モードにしてください。</value></data><data name="StatusSelectGamesToRemove" xml:space="preserve"><value>⚠️ 削除するゲームを一覧から選択してください。</value></data><data name="StatusGroupWriteFailed" xml:space="preserve"><value>⚠️ グループに追加しましたがデータの保存に失敗しました。</value></data><data name="StatusGroupCacheFailed" xml:space="preserve"><value>⚠️ メモリ上でグループを作成しましたがキャッシュ保存に失敗しました。再起動しないでください。</value></data><data name="StatusIniParsing" xml:space="preserve"><value>INI ファイルの構造を解析中...</value></data><data name="StatusIniNoMatches" xml:space="preserve"><value>⚠️ INI のインポートで一致する項目がなく、データは適用されませんでした。</value></data><data name="StatusUiForcedShown" xml:space="preserve"><value>⚠️ UI を復元しました。ゲームの追跡は停止しましたが、ゲームは終了していません。</value></data><data name="StatusImageSqliteCommitFailed" xml:space="preserve"><value>⚠️ 画像状態は更新されましたが SQLite の保存に失敗しました。空き容量と権限を確認してください。</value></data><data name="StatusGameNameSettingsUnchanged" xml:space="preserve"><value>✅ ゲーム名の設定に変更はありません。</value></data><data name="StatusGameNameRefresh" xml:space="preserve"><value>🔄 ゲーム名の設定が変更されたため、表示名を更新中...</value></data><data name="StatusBatchCompanyFailed" xml:space="preserve"><value>❌ 会社名の一括変更に失敗したため、後続処理を停止しました。</value></data><data name="StatusBatchMediaFailed" xml:space="preserve"><value>❌ メディア種類の一括変更に失敗したため、後続処理を停止しました。</value></data><data name="StatusScanNewMediaCheck" xml:space="preserve"><value>🔍 新規追加された {0} 件の画像とマニュアルを確認中...</value></data><data name="StatusScanMediaSyncFailed" xml:space="preserve"><value>⚠️ ROM スキャンは完了しましたが、画像・マニュアルの同期に失敗しました：{0}</value></data><data name="StatusEditStartFailed" xml:space="preserve"><value>⚠️ 編集モードに切り替えられません：{0}</value></data><data name="StatusIniImportDone" xml:space="preserve"><value>📥 INI インポート完了：{0} 件の QuickPlay メタデータを復元しました。</value></data><data name="CardPageOfTotal" xml:space="preserve"><value> / {0} ページ</value></data><data name="ManualCoverLoadFailed" xml:space="preserve"><value>マニュアルの1ページ目画像を読み込めません：
-{0}</value></data><data name="ManualCoverNotGenerated" xml:space="preserve"><value>表紙画像がまだ生成されていません。
-PDFを再インポートして表紙画像を生成してください。</value></data><data name="ManualCoverImageNotFound" xml:space="preserve"><value>マニュアルの1ページ目画像が見つかりません。</value></data><data name="StatusSeriesLoaded" xml:space="preserve"><value>クラシックシリーズ「{0}」を読み込みました：{1} ゲーム（{2} ファイル）。</value></data><data name="StatusFavoritesLoaded" xml:space="preserve"><value>★ お気に入りゲームを読み込みました：{0} ゲーム（{1} ファイル）。</value></data><data name="StatusAllGamesLoaded" xml:space="preserve"><value>表示中：すべてのゲーム。{0} ゲーム（{1} ファイル{2}）を読み込みました。</value></data><data name="StatusCategoryLoaded" xml:space="preserve"><value>カテゴリ「{0}」：{1} ゲーム（{2} ファイル{3}）。</value></data><data name="StatusSoftlistLoaded" xml:space="preserve"><value>Softlist の全プラットフォームを読み込みました：{0} ゲーム（{1} ファイル{2}）。</value></data><data name="StatusPlatformLoaded" xml:space="preserve"><value>プラットフォーム「{0}」を読み込みました：{1} ゲーム（{2} ファイル{3}）。</value></data><data name="StatusAllEmulatorConfigsSaved" xml:space="preserve"><value>全プラットフォームの複数エミュレーター設定を更新し、設定ファイルに保存しました。</value></data><data name="StatusWaitOnlineImageSearchBeforeRomScan" xml:space="preserve"><value>⚠️ オンライン画像検索がまだ実行中のため、ROMスキャンを実行できません。</value></data><data name="StatusSoftlistRomMatchedCheckingImages" xml:space="preserve"><value>🔍 Softlist ROM の照合が完了しました。ゲーム画像の状態を確認しています...</value></data><data name="StatusArcadeRomMatchedCheckingImages" xml:space="preserve"><value>🔍 Arcade ROM の照合が完了しました。ゲーム画像の状態を確認しています...</value></data><data name="StatusRomFullSyncCommitted" xml:space="preserve"><value>💾 ROM の完全同期を SQLite にコミットしました。</value></data><data name="StatusWaitOnlineSearchBeforeEdit" xml:space="preserve"><value>⚠️ オンライン画像検索がまだ実行中のため、データ編集に入れません。</value></data><data name="StatusFindingGameWindow" xml:space="preserve"><value>🔍 ランチャー画面と実際のゲームウィンドウを検索しています...</value></data><data name="StatusPreparingMonitor" xml:space="preserve"><value>🔍 監視環境を準備しています...</value></data><data name="StatusMonitoringShortcutGame" xml:space="preserve"><value>🔍 ショートカットから起動したゲームを監視しています...</value></data><data name="StatusEmulatorProcessUnavailable" xml:space="preserve"><value>⚠️ エミュレーターのプロセスを取得できません。</value></data><data name="StatusVirtualDiscMountRequested" xml:space="preserve"><value>💿 仮想ディスクのマウント要求を送信しました。Windows によるドライブの読み込みを待っています...</value></data><data name="StatusVirtualDiscCleanup" xml:space="preserve"><value>♻️ 仮想ドライブをクリーンアップしています...</value></data><data name="StatusNoValidGamesForSeries" xml:space="preserve"><value>⚠️ クラシックシリーズに追加できる有効なゲーム項目がありません。</value></data><data name="StatusAddingGameToGroup" xml:space="preserve"><value>ゲーム「{0}」をグループに追加しています...</value></data><data name="StatusCreatingGameGroup" xml:space="preserve"><value>グループ「{0}」を作成しています...</value></data><data name="StatusGroupDefaultChanged" xml:space="preserve"><value>🎯 グループ「{0}」の既定ゲームを「{1}」に変更しました。</value></data><data name="ManualJumpToPageLabel" xml:space="preserve"><value>ページへ移動：</value></data><data name="ManualImageEditorLaunchFailed" xml:space="preserve"><value>画像編集プログラムを起動できません：
+{0}</value>
+  </data>
+  <data name="ManualPageLabel" xml:space="preserve">
+    <value>{0} / {1} ページ</value>
+  </data>
+  <data name="ManualPageInputTip" xml:space="preserve">
+    <value>ページ番号を入力して Enter または「移動」を押す</value>
+  </data>
+  <data name="ManualGoToPage" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="ManualGoToPageTip" xml:space="preserve">
+    <value>指定ページへ移動</value>
+  </data>
+  <data name="ManualPreviousPage" xml:space="preserve">
+    <value>◀ 前へ</value>
+  </data>
+  <data name="ManualNextPage" xml:space="preserve">
+    <value>次へ ▶</value>
+  </data>
+  <data name="ManualZoomOutTip" xml:space="preserve">
+    <value>縮小</value>
+  </data>
+  <data name="ManualZoomInTip" xml:space="preserve">
+    <value>拡大</value>
+  </data>
+  <data name="ManualZoomInputTip" xml:space="preserve">
+    <value>ズーム率（5～300）を入力して Enter を押す</value>
+  </data>
+  <data name="ManualResetZoom" xml:space="preserve">
+    <value>幅に合わせる</value>
+  </data>
+  <data name="ManualResetZoomTip" xml:space="preserve">
+    <value>自動幅調整に戻す</value>
+  </data>
+  <data name="ManualPdfOpenError" xml:space="preserve">
+    <value>PDFiumでこの説明書を開けません。</value>
+  </data>
+  <data name="ManualFolderOpenedStatus" xml:space="preserve">
+    <value>📂 {0} で現在のゲームの説明書フォルダーを開きました。</value>
+  </data>
+  <data name="ManualBrowserCustomFolder" xml:space="preserve">
+    <value>カスタムファイルブラウザー（フォルダー）</value>
+  </data>
+  <data name="ManualBrowserCustom" xml:space="preserve">
+    <value>カスタムファイルブラウザー</value>
+  </data>
+  <data name="ManualBrowserExplorer" xml:space="preserve">
+    <value>エクスプローラー</value>
+  </data>
+  <data name="BatchUngroupMenu" xml:space="preserve">
+    <value>❌ ゲームグループを一括解除 ({0})</value>
+  </data>
+  <data name="BatchJoinGroupMenu" xml:space="preserve">
+    <value>➕ 「{0}」グループに一括追加 ({1})</value>
+  </data>
+  <data name="JoinGroupMenu" xml:space="preserve">
+    <value>➕ 「{0}」グループに追加</value>
+  </data>
+  <data name="BatchRemoveFromGroupMenu" xml:space="preserve">
+    <value>➖ 「{0}」グループから一括削除 ({1})</value>
+  </data>
+  <data name="BatchUngroupConfirmTitle" xml:space="preserve">
+    <value>ゲームグループの一括解除</value>
+  </data>
+  <data name="BatchUngroupConfirm" xml:space="preserve">
+    <value>{0} 個のゲームグループを解除しますか？
+グループ内のゲームは個別に表示されます。</value>
+  </data>
+  <data name="SavingGameDataStatus" xml:space="preserve">
+    <value>ゲームデータを書き込み中...</value>
+  </data>
+  <data name="SaveGameDataFailedStatus" xml:space="preserve">
+    <value>⚠️ ゲームデータファイルの書き込みに失敗しました。</value>
+  </data>
+  <data name="BatchUngroupSavedStatus" xml:space="preserve">
+    <value>🔓 {0} 個のゲームグループを解除しました。</value>
+  </data>
+  <data name="BatchUngroupMemoryOnly" xml:space="preserve">
+    <value>グループ解除はメモリ上で完了しましたが、データファイルを安全に保存できませんでした。</value>
+  </data>
+  <data name="SaveFailedTitle" xml:space="preserve">
+    <value>保存失敗</value>
+  </data>
+  <data name="BatchJoinNoValidGamesStatus" xml:space="preserve">
+    <value>⚠️ グループに追加できる有効なゲームがありません。</value>
+  </data>
+  <data name="BatchJoinProgressStatus" xml:space="preserve">
+    <value>📦 {0} 件を「{1}」グループに追加中...</value>
+  </data>
+  <data name="BatchJoinCompleteStatus" xml:space="preserve">
+    <value>✅ {0} 件を「{1}」グループに追加しました。現在の表示は維持されます。</value>
+  </data>
+  <data name="ManualPageRangeLabel" xml:space="preserve">
+    <value>{0}～{1} / {2} ページ</value>
+  </data>
+  <data name="CardSortAscendingTip" xml:space="preserve">
+    <value>現在：昇順。クリックして降順に切り替え</value>
+  </data>
+  <data name="CardSortDescendingTip" xml:space="preserve">
+    <value>現在：降順。クリックして昇順に切り替え</value>
+  </data>
+  <data name="ManualGoToPageLabel" xml:space="preserve">
+    <value>ページ指定：</value>
+  </data>
+  <data name="ManualZoomLabel" xml:space="preserve">
+    <value>ズーム：</value>
+  </data>
+  <data name="StatusReloadingCache" xml:space="preserve">
+    <value>SQLite モード：確定済み ROM キャッシュを再読み込み中…</value>
+  </data>
+  <data name="StatusReloadComplete" xml:space="preserve">
+    <value>✅ F5 の再読み込みが完了しました。</value>
+  </data>
+  <data name="StatusReloadFailed" xml:space="preserve">
+    <value>⚠️ F5 の再読み込みに失敗しました：{0}</value>
+  </data>
+  <data name="StatusBackupSync" xml:space="preserve">
+    <value>💾 バックアップ前にデータを同期しています…</value>
+  </data>
+  <data name="StatusMamePathSaved" xml:space="preserve">
+    <value>✅ MAME と Softlist のデータファイルパスを保存しました！</value>
+  </data>
+  <data name="StatusGameNameSettingsUpdated" xml:space="preserve">
+    <value>✅ ゲーム名管理設定を更新し、画面を更新しました！</value>
+  </data>
+  <data name="StatusSearchHistoryCleared" xml:space="preserve">
+    <value>🧹 キーワードをクリアし、ゲーム一覧を復元しました。</value>
+  </data>
+  <data name="StatusImageManualScanComplete" xml:space="preserve">
+    <value>🖼️ ゲーム画像とマニュアルのスキャンが完了し、存在状態を SQLite に保存しました。</value>
+  </data>
+  <data name="StatusScreenshotFolderOpened" xml:space="preserve">
+    <value>📂 screenshots フォルダーを開きました。</value>
+  </data>
+  <data name="StatusTranslationFolderOpened" xml:space="preserve">
+    <value>📂 Translations のスクリーンショット翻訳フォルダーを開きました。</value>
+  </data>
+  <data name="StatusAiSearchFailed" xml:space="preserve">
+    <value>❌ AI 検索に失敗したか、有効な結果が返されませんでした。</value>
+  </data>
+  <data name="StatusOnlineImageSearchBusy" xml:space="preserve">
+    <value>⚠️ オンライン画像検索がまだ実行中のため、ROM スキャンは実行できません。</value>
+  </data>
+  <data name="StatusEditModeBusy" xml:space="preserve">
+    <value>⚠️ オンライン画像検索がまだ実行中のため、データ編集モードに切り替えられません。</value>
+  </data>
+  <data name="StatusDataCacheSaving" xml:space="preserve">
+    <value>⚠️ ディスクキャッシュを安全に書き込み中です。F5 を押す前にお待ちください。</value>
+  </data>
+  <data name="StatusDataLockRequired" xml:space="preserve">
+    <value>⚠️ F5 で再読み込みする前に「データをロック」または「変更を破棄」を実行してください。</value>
+  </data>
+  <data name="StatusRomScanBusy" xml:space="preserve">
+    <value>⚠️ ROM スキャンが完了していません。F5 で再読み込みする前にお待ちください。</value>
+  </data>
+  <data name="StatusGameLaunchFailedMissingRom" xml:space="preserve">
+    <value>❌ 起動に失敗しました！ファイルが存在しません：{0}。ゲームの起動を中止しました。</value>
+  </data>
+  <data name="StatusRomCacheCommitted" xml:space="preserve">
+    <value>💾 ROM の完全同期を SQLite にコミットしました。</value>
+  </data>
+  <data name="StatusJoyToKeyStarted" xml:space="preserve">
+    <value>🕹️ JoyToKey を起動しました。コントローラー環境の準備を待っています…</value>
+  </data>
+  <data name="StatusVirtualDiscMountSent" xml:space="preserve">
+    <value>💿 仮想ディスクのマウント要求を送信しました。Windows による読み込みを待っています…</value>
+  </data>
+  <data name="StatusGameMonitorPreparing" xml:space="preserve">
+    <value>🔍 監視環境を準備しています…</value>
+  </data>
+  <data name="StatusGameWindowSearching" xml:space="preserve">
+    <value>🔍 ランチャー画面と実際のゲームウィンドウを検索しています…</value>
+  </data>
+  <data name="ManualCoverImageTab" xml:space="preserve">
+    <value>表紙画像</value>
+  </data>
+  <data name="ManualPdfReadingTab" xml:space="preserve">
+    <value>PDF リーダー</value>
+  </data>
+  <data name="StatusDataIssues" xml:space="preserve">
+    <value>⚠️ ゲームデータに {0} 件の問題がある可能性があります。詳細診断を実行してください。</value>
+  </data>
+  <data name="StatusPlatformCreated" xml:space="preserve">
+    <value>プラットフォーム {0} を作成して保存しました。</value>
+  </data>
+  <data name="StatusSoftlistParsing" xml:space="preserve">
+    <value>🔒 Softlist XML を解析中です。スキャン完了まで切り替えないでください。</value>
+  </data>
+  <data name="StatusSoftlistScanComplete" xml:space="preserve">
+    <value>🔍 Softlist XML スキャン完了：{0} 件一致、欠落リストを出力しました。</value>
+  </data>
+  <data name="StatusScanSummary" xml:space="preserve">
+    <value>🔒 データベース：{0} 件、検出：{1} 件、不足：{2} 件。スキャン中は切り替えないでください。</value>
+  </data>
+  <data name="StatusManualRomScan" xml:space="preserve">
+    <value>🔒 選択した {0} 件のゲームをスキャン中です。</value>
+  </data>
+  <data name="StatusDirectoryScan" xml:space="preserve">
+    <value>🔒 フォルダーをスキャン中：{0}。</value>
+  </data>
+  <data name="StatusEscRestored" xml:space="preserve">
+    <value>↩️ ESC が押され、元の値をキャッシュから復元しました。</value>
+  </data>
+  <data name="StatusEmptyGameName" xml:space="preserve">
+    <value>⚠️ ゲーム名は空欄にできません。元の名前に戻しました。</value>
+  </data>
+  <data name="StatusNameListSwapped" xml:space="preserve">
+    <value>🔄 名前リストを切り替え、別名をメイン名に設定しました。</value>
+  </data>
+  <data name="StatusSqliteIncremental" xml:space="preserve">
+    <value>💾 SQLite 差分保存：追加 {0}、更新 {1}、削除 {2}。</value>
+  </data>
+  <data name="StatusShortcutFailed" xml:space="preserve">
+    <value>⚠️ ショートカット {0} に失敗：{1}</value>
+  </data>
+  <data name="StatusF5OnlineBusy" xml:space="preserve">
+    <value>⚠️ オンライン画像検索中のため F5 を使用できません。</value>
+  </data>
+  <data name="StatusF5Initializing" xml:space="preserve">
+    <value>⚠️ 初期化または画面復元中です。しばらくしてから F5 を押してください。</value>
+  </data>
+  <data name="StatusPreparingGame" xml:space="preserve">
+    <value>ゲーム「{0}」の起動準備中…</value>
+  </data>
+  <data name="StatusJoyToKeyFailed" xml:space="preserve">
+    <value>⚠️ JoyToKey の起動に失敗：{0}</value>
+  </data>
+  <data name="StatusEmulatorStarting" xml:space="preserve">
+    <value>▶ 「{0}」のエミュレーターを起動中…</value>
+  </data>
+  <data name="StatusGameExited" xml:space="preserve">
+    <value>🎮 ゲーム「{0}」が終了し、メイン画面を復元しました。</value>
+  </data>
+  <data name="StatusVirtualDiscUnmountFailed" xml:space="preserve">
+    <value>⚠️ 仮想ディスクのアンマウントに失敗：{0}</value>
+  </data>
+  <data name="StatusLauncherProcessUnavailable" xml:space="preserve">
+    <value>⚠️ 起動用エミュレータープロセスを取得できません。</value>
+  </data>
+  <data name="StatusCacheWriteWait" xml:space="preserve">
+    <value>⚠️ キャッシュを書き込み中です。プラットフォームの切り替えをお待ちください。</value>
+  </data>
+  <data name="StatusRomScanWait" xml:space="preserve">
+    <value>🔒 ROM をスキャン中です。MAME のスキャンには時間がかかる場合があります。</value>
+  </data>
+  <data name="StatusEscapeRestored" xml:space="preserve">
+    <value>↩️ ESC キーによりメモリのスナップショットから元の値を復元しました。</value>
+  </data>
+  <data name="StatusEmptyGameNameRestored" xml:space="preserve">
+    <value>⚠️ ゲーム名は空にできません。元の名前に戻しました。</value>
+  </data>
+  <data name="StatusNameListSwitched" xml:space="preserve">
+    <value>🔄 名前リストが切り替わったため、別名を主名称にしました。</value>
+  </data>
+  <data name="StatusProtectedMamePath" xml:space="preserve">
+    <value>🔒 MAME / Softlist の標準パスは保護されており編集できません。</value>
+  </data>
+  <data name="StatusEditPreparing" xml:space="preserve">
+    <value>⏳ 編集モードを準備中...</value>
+  </data>
+  <data name="StatusEditUnlocked" xml:space="preserve">
+    <value>⚠️ 編集のロックを解除しました。元に戻すには「変更を破棄」を選択してください。</value>
+  </data>
+  <data name="StatusEditStillPreparing" xml:space="preserve">
+    <value>⏳ 編集モードの準備中です。お待ちください...</value>
+  </data>
+  <data name="StatusGroupCacheSaving" xml:space="preserve">
+    <value>⏳ グループを同期し、キャッシュを保存中...</value>
+  </data>
+  <data name="StatusDataLockedSaved" xml:space="preserve">
+    <value>🔒 データを再ロックして保存しました。</value>
+  </data>
+  <data name="StatusDiscardInProgress" xml:space="preserve">
+    <value>🔒 変更を破棄してデータを復元中です。プラットフォームは切り替えられません。</value>
+  </data>
+  <data name="StatusDiscardComplete" xml:space="preserve">
+    <value>↩️ 変更を破棄し、未確定のファイル名変更も取り消しました。</value>
+  </data>
+  <data name="StatusFileRestorePartial" xml:space="preserve">
+    <value>⚠️ メモリからデータを復元しましたが、一部のファイル名は復元できませんでした。</value>
+  </data>
+  <data name="StatusF5CacheBusy" xml:space="preserve">
+    <value>⚠️ ディスクキャッシュを保存中です。完了してから F5 を押してください。</value>
+  </data>
+  <data name="StatusLauncherProcessMissing" xml:space="preserve">
+    <value>⚠️ ランチャープロセスを取得できません。</value>
+  </data>
+  <data name="StatusShortcutProcessMissing" xml:space="preserve">
+    <value>⚠️ ショートカットから起動したゲームプロセスを検出できません。</value>
+  </data>
+  <data name="StatusReadOnlyRemove" xml:space="preserve">
+    <value>🔒 読み取り専用です。ゲームを削除するにはデータ編集モードにしてください。</value>
+  </data>
+  <data name="StatusSelectGamesToRemove" xml:space="preserve">
+    <value>⚠️ 削除するゲームを一覧から選択してください。</value>
+  </data>
+  <data name="StatusGroupWriteFailed" xml:space="preserve">
+    <value>⚠️ グループに追加しましたがデータの保存に失敗しました。</value>
+  </data>
+  <data name="StatusGroupCacheFailed" xml:space="preserve">
+    <value>⚠️ メモリ上でグループを作成しましたがキャッシュ保存に失敗しました。再起動しないでください。</value>
+  </data>
+  <data name="StatusIniParsing" xml:space="preserve">
+    <value>INI ファイルの構造を解析中...</value>
+  </data>
+  <data name="StatusIniNoMatches" xml:space="preserve">
+    <value>⚠️ INI のインポートで一致する項目がなく、データは適用されませんでした。</value>
+  </data>
+  <data name="StatusUiForcedShown" xml:space="preserve">
+    <value>⚠️ UI を復元しました。ゲームの追跡は停止しましたが、ゲームは終了していません。</value>
+  </data>
+  <data name="StatusImageSqliteCommitFailed" xml:space="preserve">
+    <value>⚠️ 画像状態は更新されましたが SQLite の保存に失敗しました。空き容量と権限を確認してください。</value>
+  </data>
+  <data name="StatusGameNameSettingsUnchanged" xml:space="preserve">
+    <value>✅ ゲーム名の設定に変更はありません。</value>
+  </data>
+  <data name="StatusGameNameRefresh" xml:space="preserve">
+    <value>🔄 ゲーム名の設定が変更されたため、表示名を更新中...</value>
+  </data>
+  <data name="StatusBatchCompanyFailed" xml:space="preserve">
+    <value>❌ 会社名の一括変更に失敗したため、後続処理を停止しました。</value>
+  </data>
+  <data name="StatusBatchMediaFailed" xml:space="preserve">
+    <value>❌ メディア種類の一括変更に失敗したため、後続処理を停止しました。</value>
+  </data>
+  <data name="StatusScanNewMediaCheck" xml:space="preserve">
+    <value>🔍 新規追加された {0} 件の画像とマニュアルを確認中...</value>
+  </data>
+  <data name="StatusScanMediaSyncFailed" xml:space="preserve">
+    <value>⚠️ ROM スキャンは完了しましたが、画像・マニュアルの同期に失敗しました：{0}</value>
+  </data>
+  <data name="StatusEditStartFailed" xml:space="preserve">
+    <value>⚠️ 編集モードに切り替えられません：{0}</value>
+  </data>
+  <data name="StatusIniImportDone" xml:space="preserve">
+    <value>📥 INI インポート完了：{0} 件の QuickPlay メタデータを復元しました。</value>
+  </data>
+  <data name="CardPageOfTotal" xml:space="preserve">
+    <value> / {0} ページ</value>
+  </data>
+  <data name="ManualCoverLoadFailed" xml:space="preserve">
+    <value>マニュアルの1ページ目画像を読み込めません：
+{0}</value>
+  </data>
+  <data name="ManualCoverNotGenerated" xml:space="preserve">
+    <value>表紙画像がまだ生成されていません。
+PDFを再インポートして表紙画像を生成してください。</value>
+  </data>
+  <data name="ManualCoverImageNotFound" xml:space="preserve">
+    <value>マニュアルの1ページ目画像が見つかりません。</value>
+  </data>
+  <data name="StatusSeriesLoaded" xml:space="preserve">
+    <value>クラシックシリーズ「{0}」を読み込みました：{1} ゲーム（{2} ファイル）。</value>
+  </data>
+  <data name="StatusFavoritesLoaded" xml:space="preserve">
+    <value>★ お気に入りゲームを読み込みました：{0} ゲーム（{1} ファイル）。</value>
+  </data>
+  <data name="StatusAllGamesLoaded" xml:space="preserve">
+    <value>表示中：すべてのゲーム。{0} ゲーム（{1} ファイル{2}）を読み込みました。</value>
+  </data>
+  <data name="StatusCategoryLoaded" xml:space="preserve">
+    <value>カテゴリ「{0}」：{1} ゲーム（{2} ファイル{3}）。</value>
+  </data>
+  <data name="StatusSoftlistLoaded" xml:space="preserve">
+    <value>Softlist の全プラットフォームを読み込みました：{0} ゲーム（{1} ファイル{2}）。</value>
+  </data>
+  <data name="StatusPlatformLoaded" xml:space="preserve">
+    <value>プラットフォーム「{0}」を読み込みました：{1} ゲーム（{2} ファイル{3}）。</value>
+  </data>
+  <data name="StatusAllEmulatorConfigsSaved" xml:space="preserve">
+    <value>全プラットフォームの複数エミュレーター設定を更新し、設定ファイルに保存しました。</value>
+  </data>
+  <data name="StatusWaitOnlineImageSearchBeforeRomScan" xml:space="preserve">
+    <value>⚠️ オンライン画像検索がまだ実行中のため、ROMスキャンを実行できません。</value>
+  </data>
+  <data name="StatusSoftlistRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Softlist ROM の照合が完了しました。ゲーム画像の状態を確認しています...</value>
+  </data>
+  <data name="StatusArcadeRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Arcade ROM の照合が完了しました。ゲーム画像の状態を確認しています...</value>
+  </data>
+  <data name="StatusRomFullSyncCommitted" xml:space="preserve">
+    <value>💾 ROM の完全同期を SQLite にコミットしました。</value>
+  </data>
+  <data name="StatusWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>⚠️ オンライン画像検索がまだ実行中のため、データ編集に入れません。</value>
+  </data>
+  <data name="StatusFindingGameWindow" xml:space="preserve">
+    <value>🔍 ランチャー画面と実際のゲームウィンドウを検索しています...</value>
+  </data>
+  <data name="StatusPreparingMonitor" xml:space="preserve">
+    <value>🔍 監視環境を準備しています...</value>
+  </data>
+  <data name="StatusMonitoringShortcutGame" xml:space="preserve">
+    <value>🔍 ショートカットから起動したゲームを監視しています...</value>
+  </data>
+  <data name="StatusEmulatorProcessUnavailable" xml:space="preserve">
+    <value>⚠️ エミュレーターのプロセスを取得できません。</value>
+  </data>
+  <data name="StatusVirtualDiscMountRequested" xml:space="preserve">
+    <value>💿 仮想ディスクのマウント要求を送信しました。Windows によるドライブの読み込みを待っています...</value>
+  </data>
+  <data name="StatusVirtualDiscCleanup" xml:space="preserve">
+    <value>♻️ 仮想ドライブをクリーンアップしています...</value>
+  </data>
+  <data name="StatusNoValidGamesForSeries" xml:space="preserve">
+    <value>⚠️ クラシックシリーズに追加できる有効なゲーム項目がありません。</value>
+  </data>
+  <data name="StatusAddingGameToGroup" xml:space="preserve">
+    <value>ゲーム「{0}」をグループに追加しています...</value>
+  </data>
+  <data name="StatusCreatingGameGroup" xml:space="preserve">
+    <value>グループ「{0}」を作成しています...</value>
+  </data>
+  <data name="StatusGroupDefaultChanged" xml:space="preserve">
+    <value>🎯 グループ「{0}」の既定ゲームを「{1}」に変更しました。</value>
+  </data>
+  <data name="ManualJumpToPageLabel" xml:space="preserve">
+    <value>ページへ移動：</value>
+  </data>
+  <data name="ManualImageEditorLaunchFailed" xml:space="preserve">
+    <value>画像編集プログラムを起動できません：
 
-{0}</value></data><data name="ManualImageFolderNotFound" xml:space="preserve"><value>マニュアル画像フォルダーが見つかりません：
+{0}</value>
+  </data>
+  <data name="ManualImageFolderNotFound" xml:space="preserve">
+    <value>マニュアル画像フォルダーが見つかりません：
 
-{0}</value></data><data name="ManualImageFolderOpenFailed" xml:space="preserve"><value>画像フォルダーを開けません：
+{0}</value>
+  </data>
+  <data name="ManualImageFolderOpenFailed" xml:space="preserve">
+    <value>画像フォルダーを開けません：
 
-{0}</value></data><data name="StatusClassicSeriesRoot" xml:space="preserve"><value>現在の表示：クラシックシリーズのルートです。ツリーを展開してシリーズを選択してください。</value></data><data name="StatusSoftlistParentLoaded" xml:space="preserve"><value>Softlist プラットフォーム「{0}」とすべてのデバイスゲームを読み込みました：{1} 件（ゲームファイル {2} 件{3}）。</value></data><data name="StatusAllSoftlistLoaded" xml:space="preserve"><value>現在の表示：すべての Softlist プラットフォームのゲーム。{0} 件（ゲームファイル {1} 件{2}）。</value></data><data name="StatusBasicPlatformDataBuilt" xml:space="preserve"><value>🗃️ {0} プラットフォームの基本ゲームデータを作成しました（{1} 件）。</value></data><data name="StatusWaitCacheBeforeSwitch" xml:space="preserve"><value>⚠️ キャッシュを安全に保存中です。プラットフォームを切り替える前にお待ちください。</value></data><data name="StatusRomScanWaitComplete" xml:space="preserve"><value>🔒 ROM をスキャン中です。MAME のスキャンには時間がかかる場合があります。完了までお待ちください。</value></data><data name="StatusSearchPrefixGame" xml:space="preserve"><value>🔍 "{0}" で始まるゲームを検索中...</value></data><data name="StatusSearchPrefixFallback" xml:space="preserve"><value>🔍 複数文字の接頭辞に一致するゲームがありません。次の接頭辞 "{0}" を検索します...</value></data><data name="StatusScreenshotReplaced" xml:space="preserve"><value>✅ スクリーンショットを {0} コレクションに置き換えました：{1}</value></data><data name="StatusSeriesBatchAdding" xml:space="preserve"><value>📦 {0} 件をクラシックシリーズ「{1}」に追加中...</value></data><data name="StatusSeriesBatchAdded" xml:space="preserve"><value>✅ {0} 件をクラシックシリーズ「{1}」に追加しました。</value></data><data name="StatusReadOnlyRemoveGames" xml:space="preserve"><value>🔒 読み取り専用モードです。ゲームを削除するにはデータ編集を有効にしてください。</value></data><data name="StatusSelectGamesForRemoval" xml:space="preserve"><value>⚠️ 右側のゲーム一覧から削除する項目を選択してください。</value></data><data name="StatusPendingRemovedGames" xml:space="preserve"><value>❌ 【変更保留】{0} 件のゲームを削除しました。「データをロック」で保存、「変更を破棄」で元に戻せます。</value></data><data name="StatusGroupAddedOne" xml:space="preserve"><value>🎉 「{0}」をグループ「{1}」に追加しました。</value></data><data name="StatusGroupBatchRemoved" xml:space="preserve"><value>🔓 グループ「{0}」から {1} 件を一括削除し、グループを解除しました。</value></data><data name="StatusGroupBatchRemovedAnchor" xml:space="preserve"><value>🔓 グループ「{0}」から {1} 件を一括削除し、「{2}」をアンカーに設定しました。</value></data><data name="StatusGroupCreatedSaved" xml:space="preserve"><value>🎉 グループ「{0}」を作成し、グループと編集中のデータを保存しました。</value></data><data name="StatusGroupUngrouped" xml:space="preserve"><value>🔓 グループ「{0}」を解除しました。すべての子ゲームが独立しました。</value></data><data name="StatusGroupsExpanded" xml:space="preserve"><value>📂 {0} 個のグループを一括展開しました。</value></data><data name="StatusGroupsCollapsed" xml:space="preserve"><value>📁 {0} 個のグループを一括折りたたみました。</value></data><data name="StatusGameMarkedBroken" xml:space="preserve"><value>⚠️ ゲーム「{0}」を破損／実行不可としてマークしました。</value></data><data name="StatusGameRestoredExecutable" xml:space="preserve"><value>✅ ゲーム「{0}」を実行可能に戻しました。</value></data><data name="StatusFavoritesAddedGroup" xml:space="preserve"><value>⭐ グループ「{0}」のゲーム {1} 件すべてをお気に入りに追加しました。</value></data><data name="StatusFavoritesRemovedGroup" xml:space="preserve"><value>💔 グループ「{0}」のすべてのゲームをお気に入りから削除しました。</value></data><data name="StatusSearchResultCount" xml:space="preserve"><value>現在の範囲で「{0}」を検索し、一致するゲームが {1} 件見つかりました。</value></data><data name="StatusClassicSeriesCreated" xml:space="preserve"><value>🎉 クラシックシリーズを作成しました：{0}</value></data><data name="StatusClassicSeriesDeleted" xml:space="preserve"><value>❌ クラシックシリーズ「{0}」を削除しました。</value></data><data name="StatusClassicSeriesRenamed" xml:space="preserve"><value>✏️ クラシックシリーズ「{0}」を更新しました。</value></data><data name="StatusClassicSeriesRemovedBatch" xml:space="preserve"><value>❌ クラシックシリーズから {0} 件を削除しました。</value></data><data name="StatusMediaSettingsSaved" xml:space="preserve"><value>✅ 画像・マニュアル関連の設定を保存しました。</value></data><data name="StatusImageSearchStarted" xml:space="preserve"><value>🌐 画像を検索中：{0} / {1}</value></data><data name="StatusImageSearchFound" xml:space="preserve"><value>✅ {0} が見つかりました（候補画像 {1} 枚）。</value></data><data name="StatusManualPreviewUpdated" xml:space="preserve"><value>「{0}」の Manual プレビュー画像を更新しました。</value></data><data name="MenuLaunchWithEmulator" xml:space="preserve"><value>▶ {0} で起動</value></data><data name="MenuNoEmulatorConfigured" xml:space="preserve"><value>（このプラットフォームにはエミュレーターが設定されていません）</value></data><data name="StatusLaunchFileMissing" xml:space="preserve"><value>❌ 起動に失敗しました。ファイルが見つかりません：{0}。ゲームを起動できません。</value></data><data name="StatusImageSearchProgress" xml:space="preserve"><value>🌐 画像を検索中：{0} / {1}</value></data><data name="StatusImageSearchResult" xml:space="preserve"><value>✅ 「{0}」の画像が {1} 件見つかりました。</value></data><data name="StatusManualImageImported" xml:space="preserve"><value>「{0}」の Manual 画像をインポートしました：{1}</value></data><data name="StatusGameImageImported" xml:space="preserve"><value>「{0}」の「{1}」画像をインポートしました：{2}</value></data><data name="StatusImageSearchQuery" xml:space="preserve"><value>🌐 「{0}」の「{1}」画像を検索中...</value></data><data name="DialogNoticeTitle" xml:space="preserve"><value>お知らせ</value></data><data name="DialogErrorTitle" xml:space="preserve"><value>エラー</value></data><data name="StatusPlatformNoEmulators" xml:space="preserve"><value>プラットフォーム「{0}」にエミュレーターが設定されていません。「プラットフォームの編集」で設定してください。</value></data><data name="StatusCallingEmulatorToLaunch" xml:space="preserve"><value>「{1}」を {0} で起動しています...</value></data><data name="StatusEditModePreparing" xml:space="preserve"><value>⏳ 編集モードを準備中...</value></data><data name="StatusEditModeUnlocked" xml:space="preserve"><value>⚠️ 編集ロックを解除しました。元に戻すには「変更を破棄」を選択してください。</value></data><data name="StatusEditModePreparingWait" xml:space="preserve"><value>⏳ 編集モードを準備中です。お待ちください...</value></data><data name="StatusGroupCacheSync" xml:space="preserve"><value>⏳ グループ関係を同期してキャッシュを保存中...</value></data><data name="StatusDataRelocked" xml:space="preserve"><value>🔒 データを再ロックして保存しました。</value></data><data name="StatusDiscardChangesWait" xml:space="preserve"><value>🔒 変更を破棄してデータを復元中です。プラットフォームは一時的に切り替えられません。</value></data><data name="StatusDiscardChangesDone" xml:space="preserve"><value>↩️ 変更を破棄し、未確定のファイル名変更も取り消しました。</value></data><data name="StatusDiscardRestorePartial" xml:space="preserve"><value>⚠️ メモリのスナップショットからデータを復元しましたが、一部のファイル名は復元できませんでした。</value></data><data name="StatusCacheWaitF5" xml:space="preserve"><value>⚠️ ディスクキャッシュを安全に保存中です。完了してから F5 で再読み込みしてください。</value></data><data name="StatusGamePrefixSearch" xml:space="preserve"><value>🔍 "{0}" で始まるゲームを検索中...</value></data><data name="StatusGamePrefixFallback" xml:space="preserve"><value>🔍 複数文字の接頭辞に一致するゲームがありません。次の接頭辞 "{0}" を検索します...</value></data></root>
+{0}</value>
+  </data>
+  <data name="StatusClassicSeriesRoot" xml:space="preserve">
+    <value>現在の表示：クラシックシリーズのルートです。ツリーを展開してシリーズを選択してください。</value>
+  </data>
+  <data name="StatusSoftlistParentLoaded" xml:space="preserve">
+    <value>Softlist プラットフォーム「{0}」とすべてのデバイスゲームを読み込みました：{1} 件（ゲームファイル {2} 件{3}）。</value>
+  </data>
+  <data name="StatusAllSoftlistLoaded" xml:space="preserve">
+    <value>現在の表示：すべての Softlist プラットフォームのゲーム。{0} 件（ゲームファイル {1} 件{2}）。</value>
+  </data>
+  <data name="StatusBasicPlatformDataBuilt" xml:space="preserve">
+    <value>🗃️ {0} プラットフォームの基本ゲームデータを作成しました（{1} 件）。</value>
+  </data>
+  <data name="StatusWaitCacheBeforeSwitch" xml:space="preserve">
+    <value>⚠️ キャッシュを安全に保存中です。プラットフォームを切り替える前にお待ちください。</value>
+  </data>
+  <data name="StatusRomScanWaitComplete" xml:space="preserve">
+    <value>🔒 ROM をスキャン中です。MAME のスキャンには時間がかかる場合があります。完了までお待ちください。</value>
+  </data>
+  <data name="StatusSearchPrefixGame" xml:space="preserve">
+    <value>🔍 "{0}" で始まるゲームを検索中...</value>
+  </data>
+  <data name="StatusSearchPrefixFallback" xml:space="preserve">
+    <value>🔍 複数文字の接頭辞に一致するゲームがありません。次の接頭辞 "{0}" を検索します...</value>
+  </data>
+  <data name="StatusScreenshotReplaced" xml:space="preserve">
+    <value>✅ スクリーンショットを {0} コレクションに置き換えました：{1}</value>
+  </data>
+  <data name="StatusSeriesBatchAdding" xml:space="preserve">
+    <value>📦 {0} 件をクラシックシリーズ「{1}」に追加中...</value>
+  </data>
+  <data name="StatusSeriesBatchAdded" xml:space="preserve">
+    <value>✅ {0} 件をクラシックシリーズ「{1}」に追加しました。</value>
+  </data>
+  <data name="StatusReadOnlyRemoveGames" xml:space="preserve">
+    <value>🔒 読み取り専用モードです。ゲームを削除するにはデータ編集を有効にしてください。</value>
+  </data>
+  <data name="StatusSelectGamesForRemoval" xml:space="preserve">
+    <value>⚠️ 右側のゲーム一覧から削除する項目を選択してください。</value>
+  </data>
+  <data name="StatusPendingRemovedGames" xml:space="preserve">
+    <value>❌ 【変更保留】{0} 件のゲームを削除しました。「データをロック」で保存、「変更を破棄」で元に戻せます。</value>
+  </data>
+  <data name="StatusGroupAddedOne" xml:space="preserve">
+    <value>🎉 「{0}」をグループ「{1}」に追加しました。</value>
+  </data>
+  <data name="StatusGroupBatchRemoved" xml:space="preserve">
+    <value>🔓 グループ「{0}」から {1} 件を一括削除し、グループを解除しました。</value>
+  </data>
+  <data name="StatusGroupBatchRemovedAnchor" xml:space="preserve">
+    <value>🔓 グループ「{0}」から {1} 件を一括削除し、「{2}」をアンカーに設定しました。</value>
+  </data>
+  <data name="StatusGroupCreatedSaved" xml:space="preserve">
+    <value>🎉 グループ「{0}」を作成し、グループと編集中のデータを保存しました。</value>
+  </data>
+  <data name="StatusGroupUngrouped" xml:space="preserve">
+    <value>🔓 グループ「{0}」を解除しました。すべての子ゲームが独立しました。</value>
+  </data>
+  <data name="StatusGroupsExpanded" xml:space="preserve">
+    <value>📂 {0} 個のグループを一括展開しました。</value>
+  </data>
+  <data name="StatusGroupsCollapsed" xml:space="preserve">
+    <value>📁 {0} 個のグループを一括折りたたみました。</value>
+  </data>
+  <data name="StatusGameMarkedBroken" xml:space="preserve">
+    <value>⚠️ ゲーム「{0}」を破損／実行不可としてマークしました。</value>
+  </data>
+  <data name="StatusGameRestoredExecutable" xml:space="preserve">
+    <value>✅ ゲーム「{0}」を実行可能に戻しました。</value>
+  </data>
+  <data name="StatusFavoritesAddedGroup" xml:space="preserve">
+    <value>⭐ グループ「{0}」のゲーム {1} 件すべてをお気に入りに追加しました。</value>
+  </data>
+  <data name="StatusFavoritesRemovedGroup" xml:space="preserve">
+    <value>💔 グループ「{0}」のすべてのゲームをお気に入りから削除しました。</value>
+  </data>
+  <data name="StatusSearchResultCount" xml:space="preserve">
+    <value>現在の範囲で「{0}」を検索し、一致するゲームが {1} 件見つかりました。</value>
+  </data>
+  <data name="StatusClassicSeriesCreated" xml:space="preserve">
+    <value>🎉 クラシックシリーズを作成しました：{0}</value>
+  </data>
+  <data name="StatusClassicSeriesDeleted" xml:space="preserve">
+    <value>❌ クラシックシリーズ「{0}」を削除しました。</value>
+  </data>
+  <data name="StatusClassicSeriesRenamed" xml:space="preserve">
+    <value>✏️ クラシックシリーズ「{0}」を更新しました。</value>
+  </data>
+  <data name="StatusClassicSeriesRemovedBatch" xml:space="preserve">
+    <value>❌ クラシックシリーズから {0} 件を削除しました。</value>
+  </data>
+  <data name="StatusMediaSettingsSaved" xml:space="preserve">
+    <value>✅ 画像・マニュアル関連の設定を保存しました。</value>
+  </data>
+  <data name="StatusImageSearchStarted" xml:space="preserve">
+    <value>🌐 画像を検索中：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchFound" xml:space="preserve">
+    <value>✅ {0} が見つかりました（候補画像 {1} 枚）。</value>
+  </data>
+  <data name="StatusManualPreviewUpdated" xml:space="preserve">
+    <value>「{0}」の Manual プレビュー画像を更新しました。</value>
+  </data>
+  <data name="MenuLaunchWithEmulator" xml:space="preserve">
+    <value>▶ {0} で起動</value>
+  </data>
+  <data name="MenuNoEmulatorConfigured" xml:space="preserve">
+    <value>（このプラットフォームにはエミュレーターが設定されていません）</value>
+  </data>
+  <data name="StatusLaunchFileMissing" xml:space="preserve">
+    <value>❌ 起動に失敗しました。ファイルが見つかりません：{0}。ゲームを起動できません。</value>
+  </data>
+  <data name="StatusImageSearchProgress" xml:space="preserve">
+    <value>🌐 画像を検索中：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchResult" xml:space="preserve">
+    <value>✅ 「{0}」の画像が {1} 件見つかりました。</value>
+  </data>
+  <data name="StatusManualImageImported" xml:space="preserve">
+    <value>「{0}」の Manual 画像をインポートしました：{1}</value>
+  </data>
+  <data name="StatusGameImageImported" xml:space="preserve">
+    <value>「{0}」の「{1}」画像をインポートしました：{2}</value>
+  </data>
+  <data name="StatusImageSearchQuery" xml:space="preserve">
+    <value>🌐 「{0}」の「{1}」画像を検索中...</value>
+  </data>
+  <data name="DialogNoticeTitle" xml:space="preserve">
+    <value>お知らせ</value>
+  </data>
+  <data name="DialogErrorTitle" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="StatusPlatformNoEmulators" xml:space="preserve">
+    <value>プラットフォーム「{0}」にエミュレーターが設定されていません。「プラットフォームの編集」で設定してください。</value>
+  </data>
+  <data name="StatusCallingEmulatorToLaunch" xml:space="preserve">
+    <value>「{1}」を {0} で起動しています...</value>
+  </data>
+  <data name="StatusEditModePreparing" xml:space="preserve">
+    <value>⏳ 編集モードを準備中...</value>
+  </data>
+  <data name="StatusEditModeUnlocked" xml:space="preserve">
+    <value>⚠️ 編集ロックを解除しました。元に戻すには「変更を破棄」を選択してください。</value>
+  </data>
+  <data name="StatusEditModePreparingWait" xml:space="preserve">
+    <value>⏳ 編集モードを準備中です。お待ちください...</value>
+  </data>
+  <data name="StatusGroupCacheSync" xml:space="preserve">
+    <value>⏳ グループ関係を同期してキャッシュを保存中...</value>
+  </data>
+  <data name="StatusDataRelocked" xml:space="preserve">
+    <value>🔒 データを再ロックして保存しました。</value>
+  </data>
+  <data name="StatusDiscardChangesWait" xml:space="preserve">
+    <value>🔒 変更を破棄してデータを復元中です。プラットフォームは一時的に切り替えられません。</value>
+  </data>
+  <data name="StatusDiscardChangesDone" xml:space="preserve">
+    <value>↩️ 変更を破棄し、未確定のファイル名変更も取り消しました。</value>
+  </data>
+  <data name="StatusDiscardRestorePartial" xml:space="preserve">
+    <value>⚠️ メモリのスナップショットからデータを復元しましたが、一部のファイル名は復元できませんでした。</value>
+  </data>
+  <data name="StatusCacheWaitF5" xml:space="preserve">
+    <value>⚠️ ディスクキャッシュを安全に保存中です。完了してから F5 で再読み込みしてください。</value>
+  </data>
+  <data name="StatusGamePrefixSearch" xml:space="preserve">
+    <value>🔍 "{0}" で始まるゲームを検索中...</value>
+  </data>
+  <data name="StatusGamePrefixFallback" xml:space="preserve">
+    <value>🔍 複数文字の接頭辞に一致するゲームがありません。次の接頭辞 "{0}" を検索します...</value>
+  </data>
+  <data name="StatusSeriesAddProgress" xml:space="preserve">
+    <value>📦 クラシックシリーズ [{1}] に {0} 件を追加しています...</value>
+  </data>
+  <data name="StatusSeriesAddDone" xml:space="preserve">
+    <value>✅ クラシックシリーズ「{1}」に {0} 件を追加しました。現在の表示を維持します。</value>
+  </data>
+  <data name="StatusBatchUngroupDone" xml:space="preserve">
+    <value>🔓 グループ「{0}」から {1} 本のゲームを一括削除し、グループを解除しました。</value>
+  </data>
+  <data name="StatusUngroupDone" xml:space="preserve">
+    <value>🔓 グループ「{0}」からゲームを削除し、グループを解除しました。</value>
+  </data>
+  <data name="StatusUngroupAllDone" xml:space="preserve">
+    <value>🔓 グループ「{0}」を解除しました。すべての子ゲームが独立しました。</value>
+  </data>
+  <data name="StatusSqliteSyncProgress" xml:space="preserve">
+    <value>{0}、SQLite にバックグラウンドで同期しています…</value>
+  </data>
+  <data name="StatusSqliteSyncFailed" xml:space="preserve">
+    <value>⚠️ {0}。SQLite の同期に失敗しました。後でもう一度お試しください。</value>
+  </data>
+  <data name="StatusSqliteSyncDone" xml:space="preserve">
+    <value>✅ {0}。SQLite の同期も完了しました！</value>
+  </data>
+  <data name="StatusSearchResults" xml:space="preserve">
+    <value>現在の範囲で [{0}] を検索し、一致するゲームが {1} 件見つかりました。</value>
+  </data>
+  <data name="StatusSeriesSaveFailed" xml:space="preserve">
+    <value>シリーズ設定の保存に失敗しました: {0}</value>
+  </data>
+  <data name="StatusSeriesCreated" xml:space="preserve">
+    <value>🎉 クラシックシリーズを作成しました: {0}</value>
+  </data>
+  <data name="StatusSeriesDeleted" xml:space="preserve">
+    <value>❌ クラシックシリーズ [{0}] を削除しました。</value>
+  </data>
+  <data name="StatusSeriesRenamed" xml:space="preserve">
+    <value>✏️ クラシックシリーズ [{0}] を更新しました。</value>
+  </data>
+  <data name="StatusSeriesRemoveProgress" xml:space="preserve">
+    <value>❌ クラシックシリーズから {0} 件を削除しています...</value>
+  </data>
+  <data name="StatusSeriesRemoveDone" xml:space="preserve">
+    <value>❌ クラシックシリーズから {0} 件を削除しました。現在の表示を維持します。</value>
+  </data>
+  <data name="StatusQuickSearch" xml:space="preserve">
+    <value>⌨️ キーボードクイック検索中:「{0}」</value>
+  </data>
+  <data name="StatusExpandAllGroups" xml:space="preserve">
+    <value>🔓 表示リスト内のすべてのゲームグループを展開しました。（⚠️ グループ展開中は左側のプラットフォーム切り替えがロックされます。並べ替えは可能です。）</value>
+  </data>
+  <data name="StatusCollapseAllGroups" xml:space="preserve">
+    <value>🔒 表示リスト内のすべてのゲームグループを折りたたみました。（{0} 件）</value>
+  </data>
+  <data name="StatusMediaUpdateFailed" xml:space="preserve">
+    <value>⚠️ [{0}] のメディア状態は更新されましたが、SQLite への書き込みに失敗しました。</value>
+  </data>
+  <data name="StatusMediaSyncFailed" xml:space="preserve">
+    <value>⚠️ [{0}] のメディアデータ同期に失敗しました: {1}</value>
+  </data>
+  <data name="StatusAliasSearchProgress" xml:space="preserve">
+    <value>別名を検索中: [{0}] ({1}/{2})</value>
+  </data>
+  <data name="StatusAliasSearchDone" xml:space="preserve">
+    <value>準備完了（前回の一括検索完了: {0}/{1}）</value>
+  </data>
+  <data name="StatusCrossPlatformSearch" xml:space="preserve">
+    <value>🔍 プラットフォーム横断検索: [{0}] ですべてのゲームを検索しました。</value>
+  </data>
+  <data name="StatusPlatformAliasSearch" xml:space="preserve">
+    <value>プラットフォーム [{0}] で別名を検索中: [{1}] ({2}/{3})</value>
+  </data>
+  <data name="StatusPlatformAliasDone" xml:space="preserve">
+    <value>準備完了（プラットフォーム一括検索完了: {0}/{1}）</value>
+  </data>
+  <data name="DialogTitle001" xml:space="preserve">
+    <value>データ表示項目の管理</value>
+  </data>
+  <data name="DialogTitle002" xml:space="preserve">
+    <value>プラットフォーム基本ゲームデータの作成</value>
+  </data>
+  <data name="DialogTitle003" xml:space="preserve">
+    <value>플랫폼 기본 데이터 충돌 경고</value>
+  </data>
+  <data name="DialogTitle004" xml:space="preserve">
+    <value>作成失敗</value>
+  </data>
+  <data name="DialogTitle005" xml:space="preserve">
+    <value>ゲームデータ完全診断</value>
+  </data>
+  <data name="DialogTitle006" xml:space="preserve">
+    <value>ゲームデータ完全診断 - フェーズ 1 失敗</value>
+  </data>
+  <data name="DialogTitle007" xml:space="preserve">
+    <value>ゲームデータ診断 - DisplayMargin 修復</value>
+  </data>
+  <data name="DialogTitle008" xml:space="preserve">
+    <value>スキャンエラー</value>
+  </data>
+  <data name="DialogTitle009" xml:space="preserve">
+    <value>スキャン中</value>
+  </data>
+  <data name="DialogTitle010" xml:space="preserve">
+    <value>警報</value>
+  </data>
+  <data name="DialogTitle011" xml:space="preserve">
+    <value>保存失敗</value>
+  </data>
+  <data name="DialogTitle012" xml:space="preserve">
+    <value>画像ファイル名同期の確認</value>
+  </data>
+  <data name="DialogTitle013" xml:space="preserve">
+    <value>画像名の変更に失敗</value>
+  </data>
+  <data name="DialogTitle014" xml:space="preserve">
+    <value>게임 및 이미지 동시 이름 변경</value>
+  </data>
+  <data name="DialogTitle015" xml:space="preserve">
+    <value>ゲームファイル名同期の確認</value>
+  </data>
+  <data name="DialogTitle016" xml:space="preserve">
+    <value>ファイル名の変更に失敗</value>
+  </data>
+  <data name="DialogTitle017" xml:space="preserve">
+    <value>タイトル検索の完了をお待ちください</value>
+  </data>
+  <data name="DialogTitle018" xml:space="preserve">
+    <value>実ファイル名の確定に失敗</value>
+  </data>
+  <data name="DialogTitle019" xml:space="preserve">
+    <value>実ファイルの削除に失敗</value>
+  </data>
+  <data name="DialogTitle020" xml:space="preserve">
+    <value>変更破棄の確認</value>
+  </data>
+  <data name="DialogTitle021" xml:space="preserve">
+    <value>一部のファイルを復元できません</value>
+  </data>
+  <data name="DialogTitle022" xml:space="preserve">
+    <value>復元失敗</value>
+  </data>
+  <data name="DialogTitle023" xml:space="preserve">
+    <value>自動化に関する警告</value>
+  </data>
+  <data name="DialogTitle024" xml:space="preserve">
+    <value>起動エラー</value>
+  </data>
+  <data name="DialogTitle025" xml:space="preserve">
+    <value>スクリーンショット翻訳</value>
+  </data>
+  <data name="DialogTitle026" xml:space="preserve">
+    <value>ゲーム画面のキャプチャに失敗</value>
+  </data>
+  <data name="DialogTitle027" xml:space="preserve">
+    <value>グループの作成</value>
+  </data>
+  <data name="DialogTitle028" xml:space="preserve">
+    <value>グループの保存に失敗</value>
+  </data>
+  <data name="DialogTitle029" xml:space="preserve">
+    <value>グループ解除の確認</value>
+  </data>
+  <data name="DialogTitle030" xml:space="preserve">
+    <value>グループ解除の保存に失敗</value>
+  </data>
+  <data name="DialogTitle031" xml:space="preserve">
+    <value>バックグラウンド書き込み中</value>
+  </data>
+  <data name="DialogTitle032" xml:space="preserve">
+    <value>プラットフォーム基本データ更新の警告</value>
+  </data>
+  <data name="DialogTitle033" xml:space="preserve">
+    <value>ゲームタイプ管理</value>
+  </data>
+  <data name="DialogTitle034" xml:space="preserve">
+    <value>ゲーム言語管理</value>
+  </data>
+  <data name="DialogTitle035" xml:space="preserve">
+    <value>ゲームタイトル一括検索の確認</value>
+  </data>
+  <data name="DialogTitle036" xml:space="preserve">
+    <value>AI検索エラー</value>
+  </data>
+  <data name="DialogTitle037" xml:space="preserve">
+    <value>プラットフォーム別タイトル一括検索の確認</value>
+  </data>
+  <data name="DialogTitle038" xml:space="preserve">
+    <value>AI検索エラー</value>
+  </data>
+  <data name="DialogTitle039" xml:space="preserve">
+    <value>起動失敗</value>
+  </data>
+  <data name="DialogTitle040" xml:space="preserve">
+    <value>ゲーム画像とマニュアルのスキャンに失敗</value>
+  </data>
+  <data name="DialogTitle041" xml:space="preserve">
+    <value>データ編集中</value>
+  </data>
+  <data name="DialogTitle042" xml:space="preserve">
+    <value>オンライン画像の置換に失敗</value>
+  </data>
+  <data name="DialogTitle043" xml:space="preserve">
+    <value>オンライン画像処理</value>
+  </data>
+  <data name="DialogTitle044" xml:space="preserve">
+    <value>マニュアルをプレビュー</value>
+  </data>
+  <data name="DialogTitle045" xml:space="preserve">
+    <value>画像編集ソフトが設定されていません</value>
+  </data>
+  <data name="DialogTitle046" xml:space="preserve">
+    <value>マニュアルフォルダーを開く</value>
+  </data>
+  <data name="DialogTitle047" xml:space="preserve">
+    <value>マニュアル画像の置換を確認</value>
+  </data>
+  <data name="DialogTitle048" xml:space="preserve">
+    <value>マニュアル画像のインポートに失敗</value>
+  </data>
+  <data name="DialogTitle049" xml:space="preserve">
+    <value>マニュアルを上書き</value>
+  </data>
+  <data name="DialogTitle050" xml:space="preserve">
+    <value>マニュアルのインポートが完了</value>
+  </data>
+  <data name="DialogTitle051" xml:space="preserve">
+    <value>画像編集ソフトを開けません</value>
+  </data>
+  <data name="DialogTitle052" xml:space="preserve">
+    <value>画像ファイルが見つかりません</value>
+  </data>
+  <data name="DialogTitle053" xml:space="preserve">
+    <value>画像カテゴリが選択されていません</value>
+  </data>
+  <data name="DialogTitle054" xml:space="preserve">
+    <value>ZIP画像アーカイブはサポートされていません</value>
+  </data>
+  <data name="DialogTitle055" xml:space="preserve">
+    <value>画像の置換を確認</value>
+  </data>
+  <data name="DialogTitle056" xml:space="preserve">
+    <value>画像のインポートに失敗</value>
+  </data>
+  <data name="DialogTitle057" xml:space="preserve">
+    <value>会社を一括編集</value>
+  </data>
+  <data name="DialogTitle058" xml:space="preserve">
+    <value>ゲームメディア種別を一括編集</value>
+  </data>
+  <data name="DialogBodyPlatformDataCreated" xml:space="preserve">
+    <value>プラットフォームの基本ゲームデータを作成しました。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticRunning" xml:space="preserve">
+    <value>ゲームデータの完全診断を実行中です。しばらくお待ちください。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticIntro" xml:space="preserve">
+    <value>「ゲームデータ完全診断」では、ゲームデータとディスクキャッシュを確認し、すべてのプラットフォームの画像とマニュアルをスキャンします。
+
+1 分以上かかる場合があります。修復可能な問題が見つかった場合は、修正するかどうか確認します。
+
+診断中はメインウィンドウが一時的に無効になります。続行しますか？</value>
+  </data>
+  <data name="DialogBodyDiagnosticPhase1Failed" xml:space="preserve">
+    <value>ゲームデータ完全診断のフェーズ 1（名前入れ替え状態の正規化）が完了しなかったため、後続の診断を停止しました。
+
+メモリ上の名前とフラグは復元済みです。再実行する前に SQLite の書き込みログを確認してください。
+
+エラー：{0}</value>
+  </data>
+  <data name="DialogBodyDiagnosticMarginPrompt" xml:space="preserve">
+    <value>ゲームデータ完全診断で、DisplayMargin の形式が正しくないゲームが {0} 件見つかりました。
+
+修正ルール：
+• 通常ゲームとグループ親：0,0,0,0
+• グループ子：24,0,0,0
+
+これらを修正し、現在使用中の ROM キャッシュ（SQLite / JSON）に書き込みますか？
+
+「いいえ」を選択するとデータを変更せず、次の診断に進みます。</value>
+  </data>
+  <data name="DialogBodyDiagnosticRepairFailed" xml:space="preserve">
+    <value>DisplayMargin の修正が完了しませんでした：
+{0}
+
+メモリ上の DisplayMargin は復元しました。診断は次の項目に進みます。
+
+キャッシュ書き込みログと診断レポートを確認してください：
+{1}</value>
+  </data>
+  <data name="DialogBodyDuplicateChildRepairFailed" xml:space="preserve">
+    <value>重複する Child PathName の修正が完了しませんでした：
+{0}
+
+診断を続行し、最終レポートを生成します。
+
+キャッシュ書き込みログを確認してください：
+{1}</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticFailed" xml:space="preserve">
+    <value>ゲームデータの完全診断に失敗しました：{0}</value>
+  </data>
+  <data name="DialogBodyStartupInitializationFailed" xml:space="preserve">
+    <value>初期化に失敗しました：{0}</value>
+  </data>
+  <data name="DialogBodySelectEmulatorSettings" xml:space="preserve">
+    <value>デバイス設定でエミュレーターを設定してください。</value>
+  </data>
+  <data name="DialogBodyPlatformOrSoftlistRequired" xml:space="preserve">
+    <value>編集する特定のプラットフォームまたは Softlist コンテナーを選択してください。</value>
+  </data>
+  <data name="DialogBodySelectSpecificPlatform" xml:space="preserve">
+    <value>左側のツリーから変更する特定のプラットフォームを選択してから、このボタンをクリックしてください。</value>
+  </data>
+  <data name="DialogBodyOnlineSearchBlocksScan" xml:space="preserve">
+    <value>オンライン画像検索中です。検索が完了してからスキャンを開始してください。</value>
+  </data>
+  <data name="DialogBodyCacheWriteBlocksScan" xml:space="preserve">
+    <value>キャッシュを書き込み中です。スキャンを開始する前にお待ちください。</value>
+  </data>
+  <data name="DialogBodySelectPlatformToScan" xml:space="preserve">
+    <value>先にスキャンするプラットフォームを選択してください。</value>
+  </data>
+  <data name="DialogBodyScanPathNotConfigured" xml:space="preserve">
+    <value>スキャンパスが設定されていません。先にプラットフォームのスキャンパスを設定してください。</value>
+  </data>
+  <data name="DialogBodyEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>このプラットフォームのエミュレーターが設定されていません。先に設定してください。</value>
+  </data>
+  <data name="DialogBodyScanUnexpectedError" xml:space="preserve">
+    <value>スキャン中に予期しないエラーが発生しました：{0}</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSoftlist" xml:space="preserve">
+    <value>[スキャン診断レポート]
+プラットフォーム種別：Softlist デバイスプラットフォーム（{0}）
+- XML 解析総数：{1} 件
+- 一致してリストに追加された数：{2} 件
+- 見つからないファイルの一覧：dats/Softlist</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticArcade" xml:space="preserve">
+    <value>[スキャン診断レポート]
+プラットフォーム種別：アーケード（{0}）
+- データベース内のゲーム総数：{1} 件
+- 一致してリストに追加された数：{2} 件
+- 見つからないファイルの一覧：logs/platforms/mame_lost.log</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSummary" xml:space="preserve">
+    <value>[スキャン診断レポート]
+プラットフォーム名：{0}
+- スキャンモード：{1}
+- 今回検出した数：{2} 件
+- 今回追加したゲーム：{3} 件
+- 重複ファイルのスキップ数：{4} 件
+- プラットフォーム基本データ、既存ユーザーデータ、グループ復元ルールを適用しました。</value>
+  </data>
+  <data name="DialogBodyScanOrAddFailed" xml:space="preserve">
+    <value>スキャンまたは追加中にエラーが発生しました：{0}</value>
+  </data>
+  <data name="StatusMissingFilesSuffix" xml:space="preserve">
+    <value>；ゲームファイル {0} 件が不足</value>
+  </data>
+  <data name="StatusImageManualScanRunning" xml:space="preserve">
+    <value>スキャン中...</value>
+  </data>
+  <data name="StatusImageManualScanSaving" xml:space="preserve">
+    <value>保存中...</value>
+  </data>
+  <data name="StatusImageManualScanSaveFailed" xml:space="preserve">
+    <value>スキャンは完了しましたが、保存に失敗しました</value>
+  </data>
+  <data name="StatusImageManualScanDone" xml:space="preserve">
+    <value>スキャン完了</value>
+  </data>
+  <data name="StatusImageManualScanFailed" xml:space="preserve">
+    <value>スキャンに失敗しました</value>
+  </data>
+  <data name="MsgImageManualScanSaveFailed" xml:space="preserve">
+    <value>ゲーム画像とマニュアルの状態スキャンは完了しましたが、SQLite との同期に失敗しました。
+
+既存の確定済みキャッシュが無効なデータで上書きされることはありません。しばらくしてから再試行してください。</value>
+  </data>
+  <data name="DialogBodyManualImageDropTarget" xml:space="preserve">
+    <value>画像を対応するゲームカードにドラッグしてください。</value>
+  </data>
+  <data name="DialogTitleManualImageImport" xml:space="preserve">
+    <value>Manual 画像をインポートできません</value>
+  </data>
+  <data name="DialogBodyManualImageNameUnknown" xml:space="preserve">
+    <value>このゲームの Manual 画像ファイル名を特定できません。</value>
+  </data>
+  <data name="DialogTitleImportFailed" xml:space="preserve">
+    <value>インポート失敗</value>
+  </data>
+  <data name="DialogBodyManualImageAlreadyCurrent" xml:space="preserve">
+    <value>この画像は既にこのゲームの Manual 画像です。再インポートする必要はありません。</value>
+  </data>
+  <data name="DialogTitleImageAlreadyExists" xml:space="preserve">
+    <value>画像は既に存在します</value>
+  </data>
+  <data name="DialogBodyManualImageImportFailed" xml:space="preserve">
+    <value>Manual 画像のインポートに失敗しました：
+
+{0}</value>
+  </data>
+  <data name="DialogBodyManualPdfDropTarget" xml:space="preserve">
+    <value>有効なゲームを選択するか、PDF を対応するゲームカードまたは Manual タブにドロップしてください。</value>
+  </data>
+  <data name="DialogTitleManualPdfImport" xml:space="preserve">
+    <value>マニュアルをインポートできません</value>
+  </data>
+  <data name="DialogBodyManualPdfNameUnknown" xml:space="preserve">
+    <value>このゲームのマニュアルファイル名を特定できません。</value>
+  </data>
+  <data name="DialogBodyImageEditorLaunchFailed" xml:space="preserve">
+    <value>画像編集ソフトを起動できません：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleImageEditorFailed" xml:space="preserve">
+    <value>画像編集に失敗しました</value>
+  </data>
+  <data name="DialogBodyManualPdfImportFailed" xml:space="preserve">
+    <value>マニュアルのインポートまたは1ページ目の画像生成に失敗しました：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleManualPdfImportFailed" xml:space="preserve">
+    <value>マニュアルのインポート失敗</value>
+  </data>
+  <data name="ManualPdfOverwriteConfirm" xml:space="preserve">
+    <value>このゲームのマニュアルは既に存在します：
+
+{0}
+
+上書きしますか？元の PDF は先に Temp フォルダーへバックアップされます。</value>
+  </data>
+  <data name="ManualPdfImportCompleted" xml:space="preserve">
+    <value>選択したゲームにマニュアルをインポートしました：
+{0}
+
+{1}：
+{2}
+
+設定済みの画像エディターでこの画像を今すぐ開きますか？</value>
+  </data>
+  <data name="ManualPreviewCreatedLabel" xml:space="preserve">
+    <value>1 ページ目の画像を作成しました</value>
+  </data>
+  <data name="ManualPreviewUpdatedLabel" xml:space="preserve">
+    <value>1 ページ目の画像を更新または保持しました</value>
+  </data>
+  <data name="ManualEditorNotConfigured" xml:space="preserve">
+    <value>有効な画像エディターが設定されていません。
+
+システム設定 → 画像・マニュアル関連ツール設定でエディターを設定してください。</value>
+  </data>
+  <data name="ManualPreviewImageMissing" xml:space="preserve">
+    <value>マニュアルの 1 ページ目の画像が見つかりません：
+
+{0}</value>
+  </data>
+  <data name="ManualPreviewNotFound" xml:space="preserve">
+    <value>マニュアルのプレビュー画像が見つかりません。同じ名前の PDF がマニュアルフォルダーにあることを確認してください。</value>
+  </data>
+  <data name="ManualPreviewMissingForGame" xml:space="preserve">
+    <value>ゲーム「{0}」にはマニュアルのプレビュー画像がありません。同じ名前の PDF がマニュアルフォルダーにあることを確認してください。</value>
+  </data>
+  <data name="ImagePreviewFileMissing" xml:space="preserve">
+    <value>ゲーム「{0}」の画像タイプ「{1}」の実ファイルが見つかりません。
+
+想定される場所：
+{2}</value>
+  </data>
+  <data name="ManualPdfUnsupportedFileTitle" xml:space="preserve">
+    <value>サポートされていないファイル</value>
+  </data>
+  <data name="ManualNotApplicableTitle" xml:space="preserve">
+    <value>素材を適用できません</value>
+  </data>
+  <data name="ManualNotFoundBody" xml:space="preserve">
+    <value>このゲームの PDF マニュアルが見つかりません。</value>
+  </data>
+  <data name="ImageTypeNotApplicableBody" xml:space="preserve">
+    <value>このゲームには「{0}」画像タイプが設定されていません。ゲームのメディア種類を確認してください。</value>
+  </data>
+  <data name="ImageTypeNotApplicableTitle" xml:space="preserve">
+    <value>画像タイプ非対応</value>
+  </data>
+  <data name="ImageImportGameNameMissing" xml:space="preserve">
+    <value>このゲームのファイル名を取得できないため、画像はインポートされませんでした。</value>
+  </data>
+  <data name="ImageImportGameNameMissingTitle" xml:space="preserve">
+    <value>画像をインポートできません</value>
+  </data>
+  <data name="ImageImportZipUnsupportedBody" xml:space="preserve">
+    <value>画像カテゴリ「{0}」は現在 ZIP アーカイブに設定されています。
+
+ドラッグ＆ドロップによるインポートは ZIP 形式の画像ライブラリへの書き込みに対応していません。ファイルは変更されていません。
+この機能を使うには、画像カテゴリを通常のフォルダーに変更してください。</value>
+  </data>
+  <data name="ImageImportOverwriteConfirm" xml:space="preserve">
+    <value>ゲーム「{0}」の「{1}」カテゴリには既に画像があります。
+
+{2}
+
+既存の画像をバックアップしてから、この画像に置き換えますか？</value>
+  </data>
+  <data name="ImageImportFileLockedBody" xml:space="preserve">
+    <value>「{0}」画像のインポート中にファイルへアクセスできませんでした。画像がプレビュー中、または画像編集ソフトで使用中の可能性があります。
+
+画像プレビューまたは編集ソフトを閉じてから「再試行」を選択してください。可能な限りバックアップから元の画像を復元します。
+
+{1}</value>
+  </data>
+  <data name="ImageImportFileLockedTitle" xml:space="preserve">
+    <value>画像ファイルを使用中</value>
+  </data>
+  <data name="ImageImportFailedBody" xml:space="preserve">
+    <value>「{0}」画像のインポートに失敗しました。
+
+{1}</value>
+  </data>
+  <data name="CompanyNameRequiredBody" xml:space="preserve">
+    <value>会社名を空欄にはできません。一括変更は実行されませんでした。</value>
+  </data>
+  <data name="OnlineImageReplaceFailedBody" xml:space="preserve">
+    <value>オンライン画像による置き換えに失敗しました。
+
+{0}
+
+AI 画像は次の場所に残っています。
+{1}</value>
+  </data>
+  <data name="OnlineImageRenameFailedBody" xml:space="preserve">
+    <value>AI 画像の名前変更に失敗しました。
+
+{0}
+
+画像の現在の場所：
+{1}</value>
+  </data>
+  <data name="PlatformBatchSearchCompletedBody" xml:space="preserve">
+    <value>プラットフォームの一括検索が完了しました。
+- 進捗：{0}/{1}
+- 翻訳名を取得したゲーム：{2} 件</value>
+  </data>
+  <data name="PlatformBatchSearchCancelledBody" xml:space="preserve">
+    <value>Ctrl+C によりプラットフォーム検索を安全に中断しました。
+検索済みゲーム：{0}/{1} 件。</value>
+  </data>
+  <data name="PlatformBatchSearchErrorBody" xml:space="preserve">
+    <value>プラットフォームの一括検索中にエラーが発生しました：{0}</value>
+  </data>
+  <data name="DialogTitleCompleted" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="DialogTitleCancelled" xml:space="preserve">
+    <value>中断</value>
+  </data>
+  <data name="DialogTitleError" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+<data name="StatusGeneralScanComplete" xml:space="preserve"><value>🔍【{0}】スキャン完了！新規ゲーム {1} 件を追加し、重複項目 {2} 件をスキップしました。既存データとグループはファイル名に基づいて自動復元されました。</value></data><data name="DialogTitleScanSettings" xml:space="preserve"><value>スキャン設定</value></data><data name="DialogTitleOnlineSearchRunning" xml:space="preserve"><value>オンライン検索中</value></data><data name="DialogTitleScanReport" xml:space="preserve"><value>スキャンレポート</value></data><data name="MsgImageManualScanFailed" xml:space="preserve"><value>ゲーム画像とマニュアルのスキャンに失敗しました：{0}</value></data><data name="DialogTitleNotice" xml:space="preserve"><value>お知らせ</value></data><data name="DialogTitleCacheWriteFailed" xml:space="preserve"><value>キャッシュ書き込み失敗</value></data><data name="DialogTitleSqliteUpdateFailed" xml:space="preserve"><value>SQLite 更新失敗</value></data><data name="DialogTitleImageManualScan" xml:space="preserve"><value>ゲーム画像とマニュアルのスキャン</value></data><data name="MsgBackupCacheWriteFailed" xml:space="preserve"><value>ROM キャッシュが安全に保存されていないため、バックアップマネージャーを開けません。</value></data><data name="MsgPlatformNoGamesForSearch" xml:space="preserve"><value>このプラットフォームには検索可能なゲームがありません。</value></data><data name="MsgAiSettingsRequired" xml:space="preserve"><value>AI サービスとゲーム名管理が設定されていません。先に設定してください。</value></data><data name="MsgSelectGameForCrossPlatformSearch" xml:space="preserve"><value>「プラットフォーム横断で類似ゲームを検索」を使用する前に、ゲームを選択してください。</value></data><data name="MsgNoKeywordsForCrossPlatformSearch" xml:space="preserve"><value>このゲームには、プラットフォーム横断検索に使用できるキーワードがありません。</value></data><data name="MsgSelectValidPlatform" xml:space="preserve"><value>先に左側で有効なプラットフォームを選択してください。</value></data><data name="MsgConfigureImageManualPaths" xml:space="preserve"><value>デバイス設定で画像とマニュアルの場所を設定してください。</value></data><data name="MsgConfirmDiscardAllEdits" xml:space="preserve"><value>今回のすべての変更を破棄し、ゲームデータベースを編集前の状態に戻しますか？</value></data><data name="StatusDiscardingEdits" xml:space="preserve"><value>🔒 変更を破棄してデータを復元しています。しばらくお待ちください。プラットフォームは一時的に切り替えられません。</value></data><data name="StatusEditsDiscarded" xml:space="preserve"><value>↩️ 変更を破棄しました。データの変更と未確定のファイル名変更は取り消されました。</value></data><data name="StatusDiscardFilesPartialFailed" xml:space="preserve"><value>⚠️ メモリスナップショットからデータを復元しましたが、一部のファイル名を元に戻せませんでした。</value></data><data name="MsgDiscardFilesRestoreFailedPrefix" xml:space="preserve"><value>メモリ内のデータは復元されましたが、次のファイル名を自動的に元に戻せませんでした：</value></data><data name="MsgDiscardFilesRestoreFailedSuffix" xml:space="preserve"><value>他のアプリによってファイルが移動、削除、または名前変更されていないか確認してください。</value></data><data name="MsgDiscardEditsFailed" xml:space="preserve"><value>変更の破棄中にエラーが発生しました：{0}</value></data><data name="StatusGroupCacheWriteFailed" xml:space="preserve"><value>⚠️ グループはメモリ内に作成されましたが、キャッシュの書き込みに失敗しました。すぐに再起動しないでください。</value></data><data name="MsgGroupCreatedCacheWriteFailed" xml:space="preserve"><value>グループは作成されましたが、SQLite への安全なコミットが完了していません。
+
+ディスクとアクセス権を確認してから再試行してください。未保存データが失われる可能性があるため、再起動しないでください。</value></data><data name="StatusGroupCreated" xml:space="preserve"><value>🎉 グループ「{0}」を作成しました。グループと現在の編集内容はすべて保存されました。</value></data><data name="MsgConfirmUngroup" xml:space="preserve"><value>「{0}」のグループを解除しますか？
+解除後、グループ内のゲームは個別に表示されます。</value></data><data name="MsgUngroupCacheWriteFailed" xml:space="preserve"><value>メモリ上ではグループ解除が完了しましたが、ゲームデータはまだ安全に保存されていません。
+
+ディスクとアクセス権を確認して再試行してください。再起動するとデータが失われる可能性があります。</value></data><data name="MsgConfirmClearPlatformCache" xml:space="preserve"><value>⚠️【警告】「{0}」カテゴリのすべてのゲームキャッシュを消去しますか？</value></data><data name="MsgClearPlatformCacheWarning" xml:space="preserve"><value>この変更はディスクに直接書き込まれ、このカテゴリのゲームキャッシュはすべて消去されます。</value></data><data name="MsgClearPlatformCacheRomUnaffected" xml:space="preserve"><value>（注意：この操作でドライブ上の実際のゲーム ROM ファイルは削除されません。）</value></data><data name="MsgWaitForGameDataWrite" xml:space="preserve"><value>ゲームデータを安全に保存しています。リストを消去する前にお待ちください。</value></data><data name="MsgSeriesNameAlreadyExists" xml:space="preserve"><value>このシリーズ名は既に存在します。</value></data><data name="MsgSelectClassicSeriesFirst" xml:space="preserve"><value>左側のツリーから、編集または削除する「クラシックシリーズ」を先に選択してください。</value></data><data name="MsgIniImportSucceeded" xml:space="preserve"><value>🎉 インポート成功！{0} 件のゲームの履歴解説データを照合して更新しました。</value></data><data name="MsgIniImportNoMatches" xml:space="preserve"><value>INI のインポートは完了しましたが、現在のゲームリストに INI ファイルのセクション名と一致する RomFileName はありません。</value></data><data name="MsgInvalidEmulatorSettings" xml:space="preserve"><value>エミュレーターの設定が無効なため、ゲームを起動できません。</value></data><data name="MsgEmulatorExecutableNotConfigured" xml:space="preserve"><value>エミュレーター実行ファイルのパスが設定されていません。</value></data><data name="MsgEmulatorExecutableNotFound" xml:space="preserve"><value>エミュレーター実行ファイルが見つかりません：
+{0}
+設定したパスが正しいか確認してください。</value></data><data name="MsgPlatformEmulatorNotConfigured" xml:space="preserve"><value>プラットフォーム「{0}」にエミュレーターが設定されていません。
+「プラットフォームの編集」でエミュレーターコアを割り当ててください。</value></data><data name="MsgMediaTypeBatchEditNotAllowed" xml:space="preserve"><value>MAME と Softlist のメディアタイプは「デフォルト」に固定されており、一括変更できません。</value></data><data name="DialogTitleFullDiagnostic" xml:space="preserve"><value>ゲームデータ完全診断</value></data><data name="DialogTitleDiagnosticRepairFailed" xml:space="preserve"><value>ゲームデータ診断－修復失敗</value></data><data name="DialogTitleDuplicateChildRepair" xml:space="preserve"><value>ゲームデータ完全診断－重複 Child PathName</value></data><data name="MsgConfirmFullDiagnostic" xml:space="preserve"><value>「ゲームデータ完全診断」では、ゲームデータとディスクキャッシュを確認し、すべてのプラットフォームのゲーム画像とマニュアルをスキャンします。
+
+1 分以上かかる場合があります。修復可能な問題が見つかった場合、修正するかどうかを確認します。
+
+診断中はメインウィンドウが一時的に無効になります。続行しますか？</value></data><data name="MsgConfirmDisplayMarginRepair" xml:space="preserve"><value>ゲームデータ完全診断で、DisplayMargin の形式が正しくないゲームが {0} 件見つかりました。
+
+修復ルール：
+• 通常のゲームと Group Parent：0,0,0,0
+• Group Child：24,0,0,0
+
+これらのデータを修復し、現在使用中の ROM キャッシュ（SQLite / JSON）に保存しますか？
+
+「いいえ」を選択するとデータを変更せず、次の問題の確認を続けます。</value></data><data name="MsgDuplicateChildRepairPrompt" xml:space="preserve"><value>通常のプラットフォームで、同じ RomPath を持つ Child レコードの重複が見つかりました。
+この修復ルールは MAME、Arcade、Softlist（-SL プラットフォームを含む）には適用されません。
+
+重複 PathName グループ：{0}
+削除可能な余分な Child：{1} 件
+
+「修復」を選択すると、各グループの最初の Child を残し、同じパスを持つ残りの Child を削除して、現在の ROM キャッシュに保存します（SQLite モードでは SQLite に書き込みます）。完了後、診断を再実行して修復後のレポートを表示します。
+
+「キャンセル」を選択するとゲームデータは変更せず、診断結果とキャンセル記録のみをログに記録します。
+
+レポートファイル：{2}</value></data><data name="ButtonRepair" xml:space="preserve"><value>修復</value></data><data name="ButtonCancel" xml:space="preserve"><value>キャンセル</value></data><data name="DiagnosticSummaryHeader" xml:space="preserve"><value>GamePowerCenter ゲームデータ完全診断レポート</value></data><data name="DiagnosticSummaryTime" xml:space="preserve"><value>診断日時：{0}</value></data><data name="DiagnosticSummaryVersion" xml:space="preserve"><value>アプリケーション バージョン：{0}</value></data><data name="DiagnosticSummaryMode" xml:space="preserve"><value>診断モード：{0}</value></data><data name="DiagnosticSummaryMemoryRows" xml:space="preserve"><value>現在のメモリ内レコード数：{0}</value></data><data name="DiagnosticSummaryDiskRows" xml:space="preserve"><value>ディスク上の rom_data.sqlite3 のレコード数：{0}</value></data><data name="DiagnosticSummaryRecoveryFiles" xml:space="preserve"><value>検出された Recovery ファイル数：{0}</value></data><data name="DiagnosticSummaryErrors" xml:space="preserve"><value>エラー数：{0}</value></data><data name="DiagnosticSummaryWarnings" xml:space="preserve"><value>警告数：{0}</value></data><data name="DiagnosticSummaryHasIssues" xml:space="preserve"><value>⚠️ 診断でエラーまたは警告が見つかりました。詳細はログファイルを確認してください。</value></data><data name="DiagnosticSummaryPassed" xml:space="preserve"><value>問題ありません。エラーや警告は見つかりませんでした。ゲームデータ診断に合格しました。</value></data><data name="DiagnosticSummaryReportPath" xml:space="preserve"><value>詳細レポート：{0}</value></data><data name="DialogTitleFullDiagnosticFinal" xml:space="preserve"><value>ゲームデータ完全診断－最終レポート</value></data><data name="DiagnosticRepairHistoryHeader" xml:space="preserve"><value>修復処理の概要</value></data><data name="DiagnosticRepairHistoryCompletedAt" xml:space="preserve"><value>完了時刻：{0}</value></data><data name="DiagnosticRepairHistoryNoAction" xml:space="preserve"><value>結果：修正確認が必要な DisplayMargin または重複 Child PathName の問題は見つかりませんでした。</value></data><data name="DiagnosticRepairPhase1Success" xml:space="preserve"><value>Phase 1－名前交換状態の正規化：成功；復元した名前={0}；IsNameExchanged=true の残数=0；SQLite 完全書き込み=成功；所要時間={1} ms</value></data><data name="DiagnosticRepairDisplayMarginSuccess" xml:space="preserve"><value>DisplayMargin 修正：成功；初期不一致={0}；修正件数={1}；キャッシュ保存=成功</value></data><data name="DiagnosticRepairDisplayMarginNoChange" xml:space="preserve"><value>DisplayMargin 修正：変更不要；初期不一致={0}；修正件数=0</value></data><data name="DiagnosticRepairDisplayMarginFailed" xml:space="preserve"><value>DisplayMargin 修正：失敗；初期不一致={0}；メモリ内フィールドを復元；エラー={1}</value></data><data name="DiagnosticRepairDisplayMarginSkipped" xml:space="preserve"><value>DisplayMargin 修正：ユーザーが「いいえ」を選択；データ未変更；初期不一致={0}</value></data><data name="DiagnosticRepairDuplicateSuccess" xml:space="preserve"><value>重複 Child PathName 修正：成功；重複グループ={0}；削除件数={1}；キャッシュ保存=成功</value></data><data name="DiagnosticRepairDuplicateFailed" xml:space="preserve"><value>重複 Child PathName 修正：失敗；重複グループ={0}；削除予定={1}；エラー={2}</value></data><data name="DiagnosticRepairDuplicateSkipped" xml:space="preserve"><value>重複 Child PathName 修正：ユーザーがキャンセル；データ未変更；重複グループ={0}；重複件数={1}</value></data><data name="DiagnosticRepairImageScanSummary" xml:space="preserve"><value>Phase 4－ゲーム画像とマニュアルのスキャン：ROM 件数={0}；ImageExists 変更件数={1}；キャッシュコミット={2}；所要時間={3} ms</value></data><data name="DiagnosticRepairImageScanSaveFailed" xml:space="preserve"><value>Phase 4－ゲーム画像とマニュアルのスキャン：スキャンは完了しましたが、SQLite キャッシュのコミットに失敗しました。書き込みログを確認し、完全診断を再実行してください。</value></data><data name="DiagnosticRepairImageScanFailed" xml:space="preserve"><value>Phase 4－ゲーム画像とマニュアルのスキャン：失敗；エラー={0}</value></data><data name="DiagnosticRepairFinalSummaryHeader" xml:space="preserve"><value>最終診断概要：</value></data><data name="AiAliasSearchFailedTitle" xml:space="preserve"><value>AI 翻訳名検索失敗</value></data><data name="AiAliasSearchFailedBody" xml:space="preserve"><value>AI 検索に失敗したか、有効な結果が返されませんでした。
+再試行するか、別の AI サービスに切り替えてください。</value></data><data name="AiRetry" xml:space="preserve"><value>再試行</value></data><data name="AiSwitchService" xml:space="preserve"><value>{0} で検索</value></data><data name="AiBatchSearchWarning" xml:space="preserve"><value>1. AI が返す翻訳名は正確でない場合があります。
+2. 無料 API キーでは、少数のゲームを検索しただけで中断する場合があります。
+3. 検索には時間がかかります。「Ctrl+C」でいつでも中断できます。
+
+条件に一致する {0} 件のゲームの検索を開始しますか？</value></data><data name="AiPlatformBatchSearchWarning" xml:space="preserve"><value>1. AI が返す翻訳名は正確でない場合があります。
+2. 無料 API キーでは、少数のゲームを検索しただけで中断する場合があります。
+3. 検索には時間がかかります。「Ctrl+C」でいつでも中断できます。
+
+プラットフォーム「{0}」の条件に一致する {1} 件のゲーム（子ゲームを含む）の検索を開始しますか？</value></data><data name="AiBatchSearchNoGamesSameLanguage" xml:space="preserve"><value>このプラットフォームの全ゲームは既に対象言語（{0}）です。検索は不要です。</value></data><data name="AiBatchSearchFailedGame" xml:space="preserve"><value>AI 検索に失敗したか、有効な結果がありません（ゲーム：{0}）。一括処理を直ちに停止しました。</value></data><data name="AiPlatformBatchSearchFailedGame" xml:space="preserve"><value>AI 検索に失敗したか、有効な結果がありません（プラットフォームのゲーム：{0}）。プラットフォーム一括処理を停止しました。</value></data><data name="AiBatchSearchSqliteFailed" xml:space="preserve"><value>SQLite の名前データを安全に更新できませんでした（ゲーム：{0}）。一括処理を停止しました。</value></data><data name="AiPlatformBatchSearchSqliteFailed" xml:space="preserve"><value>SQLite の名前データを安全に更新できませんでした（プラットフォームのゲーム：{0}）。一括処理を停止しました。</value></data><data name="AiBatchSearchCompletedBody" xml:space="preserve"><value>一括検索が完了しました！
+- 処理数：{0}/{1}
+- 翻訳名を取得：{2} 件</value></data><data name="AiBatchSearchCancelledBody" xml:space="preserve"><value>Ctrl+C により検索を安全に中断しました。
+完了：{0}/{1} 件</value></data><data name="AiBatchSearchErrorBody" xml:space="preserve"><value>一括検索中にエラーが発生しました：{0}</value></data><data name="CommonNotRequired" xml:space="preserve"><value>不要</value></data><data name="CommonSuccess" xml:space="preserve"><value>成功</value></data><data name="CommonFailed" xml:space="preserve"><value>失敗</value></data><data name="AiAliasSearchInProgressBody" xml:space="preserve"><value>現在ゲームの翻訳名を検索中です。検索が完了してから次の検索を実行してください。</value></data><data name="AiAliasSearchInProgressTitle" xml:space="preserve"><value>翻訳名検索中</value></data><data name="ImagePreviewFileMissingTitle" xml:space="preserve"><value>画像プレビュー</value></data><data name="ImageEditorNotConfiguredBody" xml:space="preserve"><value>先に「システムと管理 → 画像・マニュアル関連プログラム設定」で画像編集プログラムを設定してください。</value></data><data name="ImageEditLaunchFailedBody" xml:space="preserve"><value>画像編集プログラムを起動できませんでした：\n\n{0}</value></data><data name="ImageFolderOpenTitle" xml:space="preserve"><value>画像フォルダーを開く</value></data><data name="ImageFolderOpenFailedTitle" xml:space="preserve"><value>画像フォルダーを開けませんでした</value></data><data name="ImageFolderPlatformConfigMissing" xml:space="preserve"><value>プラットフォーム [{0}] の画像設定が見つかりません。</value></data><data name="ImageFolderTypeMissing" xml:space="preserve"><value>プラットフォーム [{0}] に画像種類 [{1}] が設定されていません。</value></data><data name="ImageFolderPathNotConfigured" xml:space="preserve"><value>画像種類 [{0}] の画像フォルダーが設定されていません。</value></data><data name="ImageFolderNotFound" xml:space="preserve"><value>画像フォルダーが存在しません：\n\n{0}</value></data><data name="ImageFolderLaunchFailed" xml:space="preserve"><value>画像フォルダーを開けませんでした：\n\n{0}</value></data><data name="ImageFolderOpenedStatus" xml:space="preserve"><value>📂 [{0}] を使用して [{1}] の画像フォルダーを開きました。</value></data><data name="ImageEditedStatus" xml:space="preserve"><value>🖼️ [{0}] の [{1}] 画像が変更され、ゲームカードの画像が自動更新されました。</value></data><data name="OnlineImageSearchResultsTitle" xml:space="preserve"><value>オンライン画像検索結果</value></data><data name="OnlineImageSearchPriorityLanguage" xml:space="preserve"><value>
+優先言語：{0}</value></data><data name="OnlineImageSearchRelaxBody" xml:space="preserve"><value>LaunchBox で条件に一致する画像が見つかりませんでした。
+
+ゲーム：{0}
+プラットフォーム：{1}
+画像の種類：{2}{3}
+
+検索キーワードを緩和して再試行しますか？</value></data><data name="OnlineImageSearchRelaxButton" xml:space="preserve"><value>キーワードを緩和して再試行</value></data><data name="EditOnlineImageSearchKeywordTitle" xml:space="preserve"><value>オンライン画像検索キーワードの編集</value></data><data name="EditOnlineImageSearchKeywordBody" xml:space="preserve"><value>オンライン画像検索キーワードを確認してください。
+
+ゲーム：{0}
+ローカルプラットフォーム：{1}
+画像の種類：{2}{3}
+
+既定のキーワードには platform: XXX が含まれます。ローカルのプラットフォーム名が LaunchBox と異なる場合は、platform: の後の名前を編集できます。
+現在はプラットフォームを限定して検索します。優先言語は地域版の並べ替えにのみ使用し、他の言語や地域の画像を除外しません。異なる画像を最大 6 枚表示します。ゲームタイトルは platform: より前の文字列で照合します。</value></data><data name="OnlineImageSearchEditableKeywordLabel" xml:space="preserve"><value>検索キーワード（編集可能）：</value></data><data name="OnlineImageSearchStartButton" xml:space="preserve"><value>検索開始</value></data><data name="OnlineImageSearchEmptyTitleKeywordBody" xml:space="preserve"><value>ゲームタイトルのキーワードを空欄にはできません。platform: XXX の前にゲーム名を入力してください。</value></data><data name="ManualPdfImportFailedBody" xml:space="preserve"><value>説明書のインポートに失敗しました：
+
+{0}</value></data><data name="ManualPdfRenderFailedBody" xml:space="preserve"><value>PDF 説明書の描画に失敗しました：{0}</value></data><data name="CommonConfirm" xml:space="preserve"><value>確認</value></data><data name="OnlineImageSearchUseImageConfirmBody" xml:space="preserve"><value>オンライン検索で【{0}】の【{1}】画像が見つかりました。
+
+画像の種類：{2}
+一時ファイル：{3}{4}
+
+この画像を使用しますか？
+
+はい：元の画像（ある場合）をバックアップし、現在の画像ライブラリを置き換えます。
+いいえ：この画像を Temp に保存し、ゲームファイル名と画像の種類を使って名前を変更します。
+キャンセル：候補画像一覧に戻り、別の画像を選択します。</value></data><data name="OnlineImageSearchImageReplacedStatus" xml:space="preserve"><value>✅ オンラインで見つかった【{0}】画像を【{1}】のライブラリに適用しました。</value></data><data name="OnlineImageSearchImageKeptStatus" xml:space="preserve"><value>ℹ️ ライブラリは変更せず、オンラインで見つかった【{0}】画像を Temp に保存しました。</value></data><data name="ScreenshotReplaceDialogTitle" xml:space="preserve"><value>スクリーンショットの置換先を選択</value></data><data name="ScreenshotReplaceMultiPrompt" xml:space="preserve"><value>{0} 個のウィンドウをキャプチャしました。使用する画像と置換するライブラリを選択してください。</value></data><data name="ScreenshotWindowFirst" xml:space="preserve"><value>ウィンドウ 1</value></data><data name="ScreenshotWindowSecond" xml:space="preserve"><value>ウィンドウ 2</value></data><data name="ScreenshotWindowNth" xml:space="preserve"><value>ウィンドウ {0}</value></data><data name="ScreenshotReplaceTitleButton" xml:space="preserve"><value>Title を置換</value></data><data name="ScreenshotReplaceScreenShotButton" xml:space="preserve"><value>ScreenShot を置換</value></data><data name="ScreenshotCompletedDialogTitle" xml:space="preserve"><value>スクリーンショット完了</value></data><data name="ScreenshotCompletedReplacePrompt" xml:space="preserve"><value>スクリーンショットを撮影しました。既存のライブラリ画像を置き換えますか？</value></data><data name="ImageImportPlatformConfigMissing" xml:space="preserve"><value>プラットフォーム「{0}」の画像カテゴリ設定が見つかりません。</value></data><data name="ImageImportTypeConfigMissing" xml:space="preserve"><value>プラットフォーム「{0}」に画像カテゴリ「{1}」の設定がありません。</value></data><data name="ImageImportFolderRequired" xml:space="preserve"><value>「{0}」は ZIP ライブラリに設定されているか、個別フォルダーが設定されていません。
+
+ドラッグ＆ドロップによるインポートはカテゴリのフォルダーにのみ書き込み、ZIP ファイルは変更しません。先にフォルダーのパスを設定してください。</value></data><data name="ImageImportGpcDirectoryMissing" xml:space="preserve"><value>GamePowerCenter のアプリケーションフォルダーが見つかりません。</value></data><data name="MainEditPreparing" xml:space="preserve"><value>⏳ 編集モードを準備しています...</value></data><data name="MainEditUnlocked" xml:space="preserve"><value>⚠️ 編集ロックを解除しました。ゲーム情報を変更できます。元に戻すには［変更を破棄］を選択してください。</value></data><data name="MainEditStillPreparing" xml:space="preserve"><value>⏳ 編集モードを準備しています。お待ちください...</value></data><data name="MainEditSavingGroups" xml:space="preserve"><value>⏳ グループ関係を同期してキャッシュを保存しています...</value></data><data name="MainEditLockedSaved" xml:space="preserve"><value>🔒 データを再びロックし、保存しました。</value></data><data name="MainGroupExpanded" xml:space="preserve"><value>📂 グループ［{0}］を展開しました。</value></data><data name="MainGroupExpandedPlatformLocked" xml:space="preserve"><value>（⚠️ グループが展開されているため、左側のプラットフォーム切り替えはロックされたままです。並べ替えは使用できます。）</value></data><data name="MainGroupCollapsed" xml:space="preserve"><value>グループ［{0}］を折りたたみました。</value></data><data name="MainGameMarkedUnexecutable" xml:space="preserve"><value>⚠️ ゲーム［{0}］を破損／実行不可としてマークしました。</value></data><data name="MainGameRestoredExecutable" xml:space="preserve"><value>✅ ゲーム［{0}］を実行可能な状態に戻しました。</value></data><data name="MainBatchGamesRestoredExecutable" xml:space="preserve"><value>⭕ {0} 件のゲームを実行可能な状態に戻しました。</value></data><data name="MainBatchGamesAlreadyExecutable" xml:space="preserve"><value>ℹ️ 選択した {0} 件のゲームはすべて実行可能です。</value></data><data name="MainBatchGamesMarkedUnexecutable" xml:space="preserve"><value>⚠️ {0} 件のゲームを実行不可としてマークしました。</value></data><data name="MainBatchGamesAlreadyUnexecutable" xml:space="preserve"><value>ℹ️ 選択した {0} 件のゲームはすべて実行不可としてマークされています。</value></data><data name="MainGroupGamesAddedFavorites" xml:space="preserve"><value>⭐ グループ［{0}］内の全 {1} 件のゲームをお気に入りに追加しました！</value></data><data name="MainGroupGamesRemovedFavorites" xml:space="preserve"><value>💔 グループ［{0}］内のすべてのゲームをお気に入りから削除しました。</value></data><data name="MainGameAddedFavorite" xml:space="preserve"><value>⭐ ゲーム［{0}］をお気に入りに追加しました！</value></data><data name="MainGamesAddedFavorites" xml:space="preserve"><value>⭐ 選択した {0} 件のゲームをすべてお気に入りに追加しました！</value></data><data name="MainGameRemovedFavorite" xml:space="preserve"><value>💔 ゲーム［{0}］をお気に入りから削除しました。</value></data><data name="MainGamesRemovedFavorites" xml:space="preserve"><value>⭐ 選択した {0} 件のゲームをすべてお気に入りから削除しました。</value></data><data name="MainNoSeriesCreated" xml:space="preserve"><value>（シリーズはまだ作成されていません）</value></data><data name="MainTrayForceShowUi" xml:space="preserve"><value>UI を強制表示</value></data><data name="MainTrayCaptureGame" xml:space="preserve"><value>📷 ゲーム画面をキャプチャ</value></data><data name="MainTrayCaptureTranslate" xml:space="preserve"><value>🌐 キャプチャして翻訳</value></data><data name="MainTrayExit" xml:space="preserve"><value>終了</value></data><data name="MainTrayForceShowUiStatus" xml:space="preserve"><value>⚠️ UI を強制表示しました。GPC は元のゲームの監視を停止しましたが、ゲーム自体は終了していません。</value></data><data name="MainAliasSearchSettingsRequired" xml:space="preserve"><value>AI サービスとゲーム名管理が設定されていません。先に設定してください。</value></data><data name="MainAliasSearchLanguageAlreadyMatches" xml:space="preserve"><value>このゲームの言語はすでに［{0}］で、設定した表示対象言語と一致しています。別名検索は不要です。</value></data><data name="MainScreenshotTranslationSelectionPending" xml:space="preserve"><value>翻訳するスクリーンショットの選択待ちです。
+
+1 枚目または 2 枚目を選択して翻訳を完了してから、次の操作を行ってください。</value></data><data name="MainGeminiTranslationFailed" xml:space="preserve"><value>Gemini Vision の翻訳に失敗しました：
+
+{0}</value></data><data name="MainGeminiTranslationException" xml:space="preserve"><value>Gemini Vision の翻訳中に例外が発生しました：
+
+{0}</value></data><data name="MainCapturePreviewProgramNotConfigured" xml:space="preserve"><value>キャプチャを使用する前に画像プレビューアを設定してください。
+
+［OK］を選択するとキャプチャは続行されます。screenshots フォルダーで画像を確認してください。</value></data><data name="MainTranslatePreviewProgramNotConfigured" xml:space="preserve"><value>スクリーンショット翻訳を使用する前に画像プレビューアを設定してください。</value></data><data name="MainScreenshotTranslationFailed" xml:space="preserve"><value>キャプチャと翻訳に失敗しました：
+
+{0}</value></data><data name="MainGameCaptureFailed" xml:space="preserve"><value>ゲーム画面のキャプチャに失敗しました：
+
+{0}</value></data><data name="MainResetGroupPlayTimeTitle" xml:space="preserve"><value>⚠️ グループの累計プレイ時間をリセット</value></data><data name="MainRemoveGameFailed" xml:space="preserve"><value>ゲームの削除中にエラーが発生しました：{0}</value></data><data name="MainClearDataStillInMemory" xml:space="preserve"><value>ゲームデータは現在もメモリに保持されています。まだアプリケーションを終了しないでください。</value></data><data name="MainClearFavoritesSucceeded" xml:space="preserve"><value>お気に入りを消去しました</value></data><data name="MainClearSeriesSucceeded" xml:space="preserve"><value>シリーズを消去しました</value></data><data name="MainClearPlatformSucceeded" xml:space="preserve"><value>プラットフォームデータを消去しました</value></data><data name="MainClearPlatformFailed" xml:space="preserve"><value>{0} の消去中にエラーが発生しました：{1}</value></data><data name="MainRuntimePlatformNotFound" xml:space="preserve"><value>実行プラットフォーム「{0}」に対応するプラットフォームが見つかりません。</value></data><data name="MainReloadFailed" xml:space="preserve"><value>F5 の再読み込みに失敗しました：
+
+{0}
+
+元のウィンドウは保持されています。キャッシュの保存が成功している場合は、画面を確認してから再試行してください。</value></data><data name="MainAiSafetyBlocked" xml:space="preserve"><value>{0} の安全機能によって拒否されました。別の API で翻訳してください。</value></data><data name="MainSaveImageManualSettingsFailed" xml:space="preserve"><value>画像／マニュアル関連アプリの設定を保存できませんでした：{0}</value></data><data name="MainOpenScreenshotFolderFailed" xml:space="preserve"><value>スクリーンショットフォルダーを開けませんでした：
+
+{0}</value></data><data name="MainOpenTranslationFolderFailed" xml:space="preserve"><value>スクリーンショット翻訳フォルダーを開けませんでした：
+
+{0}</value></data><data name="MainImagePlatformSettingsMissing" xml:space="preserve"><value>プラットフォーム［{0}］の画像設定が見つかりません。</value></data><data name="MainImageTypeSettingsMissing" xml:space="preserve"><value>プラットフォーム［{0}］に画像種類［{1}］の設定がありません。</value></data><data name="MainBatchTypeSaveWarning" xml:space="preserve"><value>種類はメモリ上で変更されましたが、データの書き込み中に問題が発生しました。アプリケーションを終了しないでください。</value></data><data name="MainBatchTypeFailed" xml:space="preserve"><value>種類の一括変更中にエラーが発生したため、操作を停止しました。
+
+{0}</value></data><data name="MainBatchLanguageSaveWarning" xml:space="preserve"><value>言語はメモリ上で変更されましたが、データの書き込み中に問題が発生しました。アプリケーションを終了しないでください。</value></data><data name="MainBatchLanguageFailed" xml:space="preserve"><value>言語の一括変更中にエラーが発生したため、操作を停止しました。
+
+{0}</value></data><data name="MainBatchSeriesSaveWarning" xml:space="preserve"><value>シリーズはメモリ上で変更されましたが、データの書き込み中に問題が発生しました。アプリケーションを終了しないでください。</value></data><data name="MainBatchSeriesFailed" xml:space="preserve"><value>シリーズの一括変更中にエラーが発生したため、操作を停止しました。
+
+{0}</value></data><data name="MainBatchCompanySaveWarning" xml:space="preserve"><value>会社名はメモリ上で変更されましたが、データの書き込み中に問題が発生しました。アプリケーションを終了しないでください。</value></data><data name="MainBatchCompanyFailed" xml:space="preserve"><value>会社名の一括変更中にエラーが発生したため、操作を停止しました。
+
+{0}</value></data><data name="MainBatchMediaSaveWarning" xml:space="preserve"><value>ゲームメディアの種類はメモリ上で変更されましたが、データの書き込み中に問題が発生しました。アプリケーションを終了しないでください。</value></data><data name="MainBatchMediaFailed" xml:space="preserve"><value>ゲームメディア種類の一括変更中にエラーが発生したため、操作を停止しました。
+
+{0}</value></data><data name="MainBatchEmulatorSamePlatformRequired" xml:space="preserve"><value>実行エミュレーターを一括変更するには、同じプラットフォームのゲームのみを選択してください。</value></data><data name="MainBatchEmulatorNotConfigured" xml:space="preserve"><value>プラットフォーム［{0}］にはエミュレーターが設定されていません。</value></data><data name="MainImageLibraryReplaceFailedTitle" xml:space="preserve"><value>ライブラリ画像の置換に失敗</value></data><data name="MainImageLibraryReplaceFailed" xml:space="preserve"><value>{0} ライブラリ画像の置換に失敗しました：
+
+{1}</value></data><data name="MainPreviewProgramNotConfigured" xml:space="preserve"><value>画像プレビューアが設定されていません。
+
+［システムと管理 → 画像／マニュアル関連アプリ設定］で設定してください。</value></data><data name="MainPreviewProgramPathInvalid" xml:space="preserve"><value>設定された画像プレビューアが見つかりません：
+
+{0}
+
+画像プレビューアを再設定してください。</value></data><data name="MainPreviewProgramLaunchFailed" xml:space="preserve"><value>画像プレビューアを起動できませんでした：
+
+{0}</value></data><data name="MainEditImageFileMissing" xml:space="preserve"><value>ゲーム［{0}］の画像種類［{1}］の編集対象画像が見つかりません。
+
+想定場所：
+{2}</value></data><data name="MainImageEditorPathInvalid" xml:space="preserve"><value>設定された画像編集ソフトが見つかりません：
+
+{0}</value></data><data name="MainImageFolderNotFound" xml:space="preserve"><value>画像フォルダーが見つかりません：
+
+{0}</value></data><data name="MainOpenImageFolderFailed" xml:space="preserve"><value>画像フォルダーを開けませんでした：
+
+{0}</value></data><data name="MainOnlineImageUseConfirmation" xml:space="preserve"><value>オンライン検索でゲーム［{0}］の画像［{1}］が見つかりました。
+
+画像種類：{2}
+一時保存先：{3}{4}
+
+この画像を使用しますか？
+
+はい：元画像があればバックアップして、現在のライブラリ画像を置き換えます。
+いいえ：画像を Temp に保持し、ゲームファイル名と画像種類で名前を変更します。
+キャンセル：候補一覧に戻り、別の画像を選択します。</value></data><data name="MainPlatformBaseDataCreated" xml:space="preserve"><value>🗃️ {0} 個の通常プラットフォームの基本ゲームデータを作成しました（{1} 件）。</value></data><data name="MainCustomPlatformDeleted" xml:space="preserve"><value>✅ カスタムプラットフォームを削除し、画面を更新しました。</value></data><data name="MainCustomPlatformUpdated" xml:space="preserve"><value>✅ カスタムプラットフォームを更新し、画面を更新しました。</value></data><data name="MainProtectedStandardRomPath" xml:space="preserve"><value>🔒 MAME／Softlist の標準ファイルパスは保護されており、編集モードでは変更できません。</value></data><data name="MainEditRollbackProgress" xml:space="preserve"><value>🔄 編集前のデータを復元しています... {0:N0} / {1:N0}</value></data><data name="MainCacheWriteInProgress" xml:space="preserve"><value>⚠️ ディスクキャッシュを安全に書き込んでいます。通知が完了してから F5 で再読み込みしてください。</value></data><data name="MainSearchPrefixProgress" xml:space="preserve"><value>🔍 「{0}」で始まるゲームを検索しています...</value></data><data name="MainSearchPrefixFallback" xml:space="preserve"><value>🔍 複数文字の接頭辞に一致するゲームがないため、「{0}」で始まる次のゲームを検索します...</value></data><data name="MainScreenshotReplacedLibrary" xml:space="preserve"><value>✅ スクリーンショットを {0} ライブラリの画像に置き換えました：{1}</value></data><data name="MainShortcutGameProcessNotDetected" xml:space="preserve"><value>⚠️ ショートカットから起動したゲームプロセスを検出できません。</value></data><data name="MainGroupPlayTimeReset" xml:space="preserve"><value>⏱ {0} グループの累計プレイ時間をリセットしました（すべての子ゲームも 0 にリセット）。</value></data><data name="MainEditRemovedGamesPending" xml:space="preserve"><value>❌［編集中］{0} 件のゲーム項目を削除しました。
+［データをロック］で保存するか、［変更を破棄］で元に戻してください。</value></data><data name="MainGameAddedToGroup" xml:space="preserve"><value>🎉「{0}」をグループ「{1}」に追加しました。</value></data><data name="MainGamesAddedToGroup" xml:space="preserve"><value>🎉 {0} 件のゲームをグループ「{1}」に追加しました。</value></data><data name="MainGroupChildrenRemovedWithNewAnchor" xml:space="preserve"><value>🔓 グループ「{0}」から {1} 件のゲームを一括削除し、「{2}」を新しいアンカーに設定しました。</value></data><data name="MainGroupChildrenRemoved" xml:space="preserve"><value>🔓 グループ「{0}」から {1} 件のゲームを一括削除しました。</value></data><data name="MainGroupChildRemovedWithNewAnchor" xml:space="preserve"><value>🔓「{1}」をグループ「{0}」から削除し、「{2}」を新しいアンカーに設定しました。</value></data><data name="MainGroupChildRemoved" xml:space="preserve"><value>🔓「{1}」をグループ「{0}」から削除しました。</value></data><data name="MainNoValidGamesForSeries" xml:space="preserve"><value>⚠️ シリーズに追加できる有効なゲームがありません。</value></data><data name="MainAddingGamesToSeries" xml:space="preserve"><value>📦 {0} 件の項目をシリーズ「{1}」に追加しています...</value></data><data name="MainGamesAddedToSeries" xml:space="preserve"><value>✅ {0} 件の項目をシリーズ「{1}」に追加し、現在の表示位置を維持しました。</value></data><data name="MainCardGroupExpanded" xml:space="preserve"><value>📂 グループ［{0}］を展開し、カード表示を並べ替えてグループ親項目に移動しました。</value></data><data name="MainCardGroupCollapsed" xml:space="preserve"><value>📁 グループ［{0}］を折りたたみ、カード表示を並べ替えてグループ親項目に移動しました。</value></data><data name="MainRemovingGamesFromSeries" xml:space="preserve"><value>❌ シリーズから {0} 件の項目を削除しています...</value></data><data name="MainGamesRemovedFromSeries" xml:space="preserve"><value>✅ シリーズから {0} 件の項目を削除しました。</value></data><data name="MainAliasSearchProgress" xml:space="preserve"><value>🔍［{0}］を使用して、ゲーム［{1}］の {2} での別名を検索しています...</value></data><data name="MainAliasSearchSucceeded" xml:space="preserve"><value>✅ ゲームの別名［{0}］を取得し、データを更新しました！</value></data><data name="MainManualPreviewImageUpdated" xml:space="preserve"><value>「{0}」のマニュアルプレビュー画像を更新しました。</value></data><data name="MainBatchTypeWriteIncomplete" xml:space="preserve"><value>⚠️ {0} 件のゲームの種類を変更しましたが、データの書き込みは完了していません。</value></data><data name="MainBatchTypeUpdated" xml:space="preserve"><value>✅ {0} 件のゲームの種類を「{1}」に変更しました。</value></data><data name="MainBatchTypeOperationStopped" xml:space="preserve"><value>❌ 種類の一括変更に失敗したため、以降の操作を停止しました。</value></data><data name="MainBatchLanguageWriteIncomplete" xml:space="preserve"><value>⚠️ {0} 件のゲームの言語を変更しましたが、データの書き込みは完了していません。</value></data><data name="MainBatchLanguageUpdated" xml:space="preserve"><value>✅ {0} 件のゲームの言語を「{1}」に変更しました。</value></data><data name="MainBatchLanguageOperationStopped" xml:space="preserve"><value>❌ 言語の一括変更に失敗したため、以降の操作を停止しました。</value></data><data name="MainBatchSeriesWriteIncomplete" xml:space="preserve"><value>⚠️ {0} 件のゲームのシリーズを変更しましたが、データの書き込みは完了していません。</value></data><data name="MainBatchSeriesCleared" xml:space="preserve"><value>✅ {0} 件のゲームのシリーズ設定を解除しました。</value></data><data name="MainBatchSeriesUpdated" xml:space="preserve"><value>✅ {0} 件のゲームのシリーズを「{1}」に変更しました。</value></data><data name="MainBatchSeriesOperationStopped" xml:space="preserve"><value>❌ シリーズの一括変更に失敗したため、以降の操作を停止しました。</value></data><data name="MainBatchCompanyWriteIncomplete" xml:space="preserve"><value>⚠️ {0} 件のゲームの会社名を変更しましたが、データの書き込みは完了していません。</value></data><data name="MainBatchCompanyUpdated" xml:space="preserve"><value>✅ {0} 件のゲームの会社名を「{1}」に変更しました。</value></data><data name="MainBatchAdultFlagUpdated" xml:space="preserve"><value>✅ {0} 件のゲームの 18+ 設定を更新しました。</value></data><data name="MainBatchCompletedFlagUpdated" xml:space="preserve"><value>✅ {0} 件のゲームの「クリア済み」設定を更新しました。</value></data><data name="MainBatchMediaWriteIncomplete" xml:space="preserve"><value>⚠️ {0} 件のゲームのメディア種類を変更しましたが、データの書き込みは完了していません。</value></data><data name="MainBatchMediaUpdated" xml:space="preserve"><value>✅ {0} 件のゲームのメディア種類を「{1}」に変更しました。</value></data><data name="MainBatchEmulatorUpdated" xml:space="preserve"><value>✅ {1} のゲーム {0} 件の実行エミュレーターを「{2}」に変更しました。</value></data><data name="MainImageEditorPathInvalidWithHint" xml:space="preserve"><value>設定された画像編集ソフトが見つかりません：
+
+{0}
+
+画像編集ソフトを再設定してください。</value></data><data name="MainTrayIconInitializationFailed" xml:space="preserve"><value>通知領域アイコンの初期化に失敗しました：{0}</value></data><data name="MainBatchGroupsExpanded" xml:space="preserve"><value>📂 {0} 個のグループを一括展開しました。</value></data><data name="MainBatchGroupsCollapsed" xml:space="preserve"><value>📁 {0} 個のグループを一括折りたたみしました。</value></data><data name="MainHistoryXmlParseFailed" xml:space="preserve"><value>❌ History.xml の解析に失敗しました：{0}</value></data><data name="MainImagePreviewOpened" xml:space="preserve"><value>👁️ 画像プレビューアで［{0}］の［{1}］画像を開きました。</value></data><data name="MainGameImageUpdated" xml:space="preserve"><value>🖼️［{0}］の［{1}］画像を更新しました。</value></data><data name="MainImageFolderOpened" xml:space="preserve"><value>📂［{0}］を使用して［{1}］画像フォルダーを開きました。</value></data><data name="MainGameNameSettingsUnchanged" xml:space="preserve"><value>✅ ゲーム名管理設定に変更はありません。</value></data><data name="MainGameNameSettingsRefreshing" xml:space="preserve"><value>🔄 ゲーム名管理設定の変更を検出しました。表示名を更新しています...</value></data><data name="MainImageSearchCandidatesFound" xml:space="preserve"><value>✅ {0} が見つかりました（候補画像 {1} 枚）。</value></data><data name="MainImageEditorOpened" xml:space="preserve"><value>🖼️ 画像編集ソフトで［{0}］の［{1}］画像を開きました。</value></data><data name="MainTrackingLauncherWindowProcess" xml:space="preserve"><value>👁️ ランチャー画面を監視中：{0}（PID {1}）、ウィンドウ待機中：{2}</value></data><data name="MainTrackingLauncherWindow" xml:space="preserve"><value>👁️ ランチャー画面を監視中、ウィンドウ待機中：{0}</value></data><data name="MainGameWindowFound" xml:space="preserve"><value>👁️ 実際のゲームウィンドウが見つかりました：{0} → {1}（PID {2}）</value></data><data name="MainMonitoringEmulator" xml:space="preserve"><value>👁️ 監視中：{0}（PID {1}）</value></data><data name="MainEmulatorExited" xml:space="preserve"><value>🎮 エミュレーターが終了しました：{0}</value></data><data name="MainMonitoringGame" xml:space="preserve"><value>👁️ ゲームを監視中：{0}（PID {1}）</value></data><data name="MainGameExited" xml:space="preserve"><value>🎮 ゲームが終了しました：{0}</value></data><data name="MainConfirmClearFavorites" xml:space="preserve"><value>「お気に入り」内のすべてのゲームをお気に入りから削除しますか？
+
+お気に入りのマークのみを解除します。ゲームデータ、ROM ファイル、その他の設定は削除されません。</value></data><data name="MainConfirmClearFavoritesTitle" xml:space="preserve"><value>お気に入りの消去確認</value></data><data name="MainConfirmClearSeries" xml:space="preserve"><value>シリーズ「{0}」内のすべてのゲームをこのシリーズから削除しますか？
+
+シリーズへの割り当てのみを解除します。ゲームデータ、ROM ファイル、その他の設定は削除されません。</value></data><data name="MainConfirmClearSeriesTitle" xml:space="preserve"><value>シリーズの消去確認</value></data><data name="MainConfirmClearPlatformTitle" xml:space="preserve"><value>プラットフォーム一覧の消去確認</value></data><data name="MainDeleteGameConfirmTitle" xml:space="preserve"><value>ゲーム削除の確認</value></data><data name="MainDeleteGameFileCheckbox" xml:space="preserve"><value>ゲームファイルも削除</value></data><data name="MainDeleteRelatedImagesCheckbox" xml:space="preserve"><value>関連する画像もすべて削除</value></data><data name="MainConfirmDeleteButton" xml:space="preserve"><value>削除する</value></data><data name="MainDefaultButton" xml:space="preserve"><value>既定</value></data><data name="MainScreenshotGeminiTranslating" xml:space="preserve"><value>スクリーンショットを撮影し、Gemini で翻訳しています。お待ちください。</value></data><data name="MainScreenshotTranslationTip" xml:space="preserve"><value>最良の結果を得るには、ゲームウィンドウを全画面表示または最大化してからキャプチャ翻訳してください。</value></data><data name="MainScreenshotTranslateTitle" xml:space="preserve"><value>キャプチャして翻訳</value></data><data name="MainSearchByNamePathAlias" xml:space="preserve"><value>「ゲーム名／ファイルパス／別名」で検索</value></data><data name="MainSearchByGameName" xml:space="preserve"><value>「ゲーム名」で検索</value></data><data name="MainSearchByCompany" xml:space="preserve"><value>「発売元」で検索</value></data><data name="MainSearchByYear" xml:space="preserve"><value>「発売年」で検索</value></data><data name="MainSearchByGenre" xml:space="preserve"><value>「ゲームジャンル」で検索</value></data><data name="MainSelectQuickPlayIniTitle" xml:space="preserve"><value>元の QuickPlay からエクスポートした INI ファイルを選択してください</value></data><data name="MainShortcutHelpTitle" xml:space="preserve"><value>キーボードショートカット</value></data><data name="MainApiErrorTitle" xml:space="preserve"><value>API エラー</value></data><data name="MainChooseScreenshotToTranslate" xml:space="preserve"><value>複数のゲームウィンドウが検出されました。翻訳するスクリーンショットを選択してください：</value></data><data name="MainFavoritesCount" xml:space="preserve"><value>お気に入り ({0})</value></data><data name="MainAllGamesCount" xml:space="preserve"><value>すべてのゲーム ({0})</value></data><data name="MainNotifyIconDescription" xml:space="preserve"><value>Game Power Center - レトロゲーム管理フロントエンド</value></data><data name="MainShortcutF1" xml:space="preserve"><value>ショートカットキーの説明</value></data><data name="MainShortcutF2" xml:space="preserve"><value>検索モードを変更（ドロップダウンを開かずに順番に切り替え）</value></data><data name="MainShortcutF3" xml:space="preserve"><value>検索欄の内容をすべて選択</value></data><data name="MainShortcutF4" xml:space="preserve"><value>検索をクリア</value></data><data name="MainShortcutF5" xml:space="preserve"><value>GPC データを再読み込み</value></data><data name="MainShortcutF6" xml:space="preserve"><value>表示モードを切り替え（データ／カード）</value></data><data name="MainShortcutF7" xml:space="preserve"><value>データモード：編集モード切替；カードモード：カード画像種類切替</value></data><data name="MainShortcutF8" xml:space="preserve"><value>データモード：現在の編集を破棄；カードモード：並べ替えを切替</value></data><data name="MainShortcutF9" xml:space="preserve"><value>現在のプラットフォームのゲーム一覧を消去</value></data><data name="MainShortcutF10" xml:space="preserve"><value>ROM をスキャン</value></data><data name="MainShortcutF11" xml:space="preserve"><value>すべてのグループを展開</value></data><data name="MainShortcutF12" xml:space="preserve"><value>すべてのグループを折りたたむ</value></data><data name="ButtonClose" xml:space="preserve"><value>閉じる</value></data><data name="MainPreviewImageFileMissing" xml:space="preserve"><value>ゲーム［{0}］の画像種類［{1}］の画像ファイルが見つかりません。
+
+想定場所：
+{2}</value></data></root>
