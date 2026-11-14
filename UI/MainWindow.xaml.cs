@@ -42763,57 +42763,39 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private List<GameRom> BuildCardGroupAwareFilteredList()
         {
-            // =========================================================
-            // 1. 取得目前 TreeView 所代表的完整範圍
-            // =========================================================
+            // 1. 取得目前 TreeView 所代表的完整範圍（包含尚未展開的 Child）。
+            // 搜尋時不能使用目前畫面清單，否則收合中的 Child 會在展開前被排除。
             List<GameRom> baseScopeRoms =
                 GetBaseScopeRoms() ?? new List<GameRom>();
 
             if (baseScopeRoms.Count == 0)
                 return new List<GameRom>();
 
+            // 以 Platform + GroupId 對應 Parent，避免不同平台的同名 GroupId 互相串組。
+            static string MakeGroupKey(GameRom rom) =>
+                $"{rom.Platform?.Trim() ?? string.Empty}_{rom.GroupId?.Trim() ?? string.Empty}";
 
-            // =========================================================
-            // 2. Parent 快速查找表
-            //    與 FilterRomList() 的邏輯一致
-            // =========================================================
-            var parentMap = _allScannedRoms
-                .Where(r =>
-                    r.IsGroupParent &&
-                    !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(
-                    r => r.GroupId!,
-                    StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.First(),
-                    StringComparer.OrdinalIgnoreCase);
+            var parentMap = baseScopeRoms
+                .Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(MakeGroupKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-
-            // =========================================================
-            // 3. 非搜尋模式
-            // =========================================================
-            if (!_isSearching ||
-                string.IsNullOrWhiteSpace(_currentSearchKeyword))
+            // 2. 非搜尋模式：維持原本行為，展開時顯示全部 Child。
+            if (!_isSearching || string.IsNullOrWhiteSpace(_currentSearchKeyword))
             {
-                var result = baseScopeRoms
+                return baseScopeRoms
                     .Where(rom =>
                     {
-                        // 一般遊戲 / Parent
                         if (!rom.IsGroupChild)
                         {
                             rom.IsVisibleOnList = true;
                             return true;
                         }
 
-                        // Child 必須依 Parent 的展開狀態決定
-                        if (parentMap.TryGetValue(
-                                rom.GroupId ?? "",
-                                out var parent))
+                        string key = MakeGroupKey(rom);
+                        if (parentMap.TryGetValue(key, out var parent))
                         {
-                            rom.IsVisibleOnList =
-                                parent.IsGroupExpanded;
-
+                            rom.IsVisibleOnList = parent.IsGroupExpanded;
                             return rom.IsVisibleOnList;
                         }
 
@@ -42821,62 +42803,39 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         return false;
                     })
                     .ToList();
-
-                return result;
             }
 
-
-            // =========================================================
-            // 4. 搜尋模式
-            //
-            // 完全沿用目前 FilterRomList 的群組搜尋概念：
-            //
-            // Parent 命中
-            //   → Parent + 已展開 Child
-            //
-            // Child 命中
-            //   → Child + Parent
-            //   → 但 Parent 必須已展開
-            //
-            // 一般遊戲命中
-            //   → 直接加入
-            // =========================================================
+            // 3. 搜尋模式：先從完整平台範圍找出真正符合關鍵字的 Parent / Child。
+            // 展開群組時只顯示「符合目前關鍵字」的 Child，不把不符合的 Child 一併帶出。
             var matches = baseScopeRoms
-                .Where(rom =>
-                    IsMatch(
-                        rom,
-                        _currentSearchCriteria,
-                        _currentSearchKeyword))
+                .Where(rom => IsMatch(
+                    rom,
+                    _currentSearchCriteria,
+                    _currentSearchKeyword))
                 .ToHashSet();
 
-
             var visibleSet = new HashSet<GameRom>();
-
 
             foreach (var match in matches)
             {
                 if (match.IsGroupParent)
                 {
-                    // Parent 命中
                     visibleSet.Add(match);
 
-                    if (match.IsGroupExpanded &&
-                        _groupMap.TryGetValue(
-                            match.GroupId ?? "",
-                            out var children))
+                    if (match.IsGroupExpanded)
                     {
-                        foreach (var child in children)
+                        // 使用完整資料中的群組 Child，再以 matches 限定只顯示命中關鍵字者。
+                        foreach (var child in GetGroupChildren(match))
                         {
-                            visibleSet.Add(child);
+                            if (matches.Contains(child))
+                                visibleSet.Add(child);
                         }
                     }
                 }
                 else if (match.IsGroupChild)
                 {
-                    // Child 命中
-                    if (parentMap.TryGetValue(
-                            match.GroupId ?? "",
-                            out var parent) &&
+                    string key = MakeGroupKey(match);
+                    if (parentMap.TryGetValue(key, out var parent) &&
                         parent.IsGroupExpanded)
                     {
                         visibleSet.Add(match);
@@ -42885,11 +42844,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 else
                 {
-                    // 一般遊戲
                     visibleSet.Add(match);
                 }
             }
 
+            // 4. 依原始資料順序輸出，避免展開 / 收合時改變排序基準。
+            foreach (var child in baseScopeRoms.Where(r => r.IsGroupChild))
+            {
+                string key = MakeGroupKey(child);
+                child.IsVisibleOnList =
+                    parentMap.TryGetValue(key, out var parent) &&
+                    parent.IsGroupExpanded &&
+                    visibleSet.Contains(child);
+            }
 
             return baseScopeRoms
                 .Where(rom => visibleSet.Contains(rom))
