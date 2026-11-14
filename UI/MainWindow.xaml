@@ -50,7 +50,7 @@
             <ToolBar Band="0" BandIndex="0" Background="Transparent">
 
                 <!-- 1. 最核心動作 -->
-                <Button x:Name="BtnLaunchGame" Content="{core:Loc LaunchGame}" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnLaunchGame" Content="{core:Loc LaunchGame}" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" PreviewMouseRightButtonUp="BtnLaunchGame_PreviewMouseRightButtonUp" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Button x:Name="BtnScan" Content="{core:Loc ScanRom}" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
@@ -1263,7 +1263,7 @@
         <!-- ==================================================================== -->
         <StatusBar Grid.Row="2" Background="#FFF0F0F0" Padding="5,3">
             <StatusBarItem>
-                <TextBlock x:Name="TxtStatus" Text="Ready" Foreground="#FF333333" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtStatus" Text="{core:Loc StatusReady}" Foreground="#FF333333" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <ProgressBar x:Name="ScanProgressBar" Width="100" Height="12" Visibility="Collapsed"/>

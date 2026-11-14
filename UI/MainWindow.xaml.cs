@@ -4822,7 +4822,7 @@ namespace QuickPlayCSharp.UI
                 // 正常時不打擾使用者；只在 Debug Output 留下診斷流程與異常摘要。
                 if (issues.Count > 0 && TxtStatus != null)
                 {
-                    TxtStatus.Text = $"⚠️ 遊戲資料可能有異常（{issues.Count} 項），請執行「📝 遊戲資料完整診斷」";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusDataIssues"), issues.Count);
                 }
             }
             catch (Exception)// ex)
@@ -6489,7 +6489,7 @@ namespace QuickPlayCSharp.UI
             if (_isOnlineImageSearchActive)
             {
                 TopmostMessageBox.Show(
-                    "目前正在進行線上圖片搜尋，請等待搜尋流程結束後再執行 ROM Scan。",
+                    LocalizationManager.GetString("MainOnlineSearchBlocksScan"),
                     "線上圖片搜尋進行中",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -6498,7 +6498,7 @@ namespace QuickPlayCSharp.UI
             // 🛡️【讀寫安全撞車防線】：如果此時大庫正在寫入硬碟中，強制全面中斷操作！
             if (_isSavingToDisk)
             {
-                TopmostMessageBox.Show("系統正在安全寫入大庫快取中，請稍候再進行掃描！", "防撞鎖定", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainCacheWriteBlocksScan"), "防撞鎖定", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -6508,7 +6508,7 @@ namespace QuickPlayCSharp.UI
             // 1. 確認選中的平台
             if (selectedNode == null || !nodeTag.StartsWith("PLAT_"))
             {
-                TopmostMessageBox.Show("請先從左側樹狀圖選中一個你想掃描的具體平台！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectPlatformToScan"), "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -6517,14 +6517,14 @@ namespace QuickPlayCSharp.UI
 
             if (targetPlatformConfig == null || targetPlatformConfig.ScanDirectories.Count == 0)
             {
-                TopmostMessageBox.Show("該平台尚未配置任何有效的掃描路徑，請先點擊「修改平台」設定資料夾。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainScanPathNotConfigured"), "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             // 2. 檢查模擬器配置數量
             if (targetPlatformConfig.Emulators == null || targetPlatformConfig.Emulators.Count == 0)
             {
-                TopmostMessageBox.Show("該平台目前沒有設定任何模擬器！請先至設定中心增加模擬器再進行掃描。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainEmulatorNotConfiguredForScan"), "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -6772,7 +6772,7 @@ namespace QuickPlayCSharp.UI
 
                 var favoriteNode =
                     CreateIconicTreeViewItem(
-                        $"我的最愛 ({normalFavoriteCount})",
+                        $"{LocalizationManager.GetString("FavoritesNode")} ({normalFavoriteCount})",
                         "FAVORITE_GAMES",
                         "UI/icons/44.ico");
 
@@ -6785,7 +6785,7 @@ namespace QuickPlayCSharp.UI
 
                 var allGamesNode =
                     CreateIconicTreeViewItem(
-                        $"全部遊戲 ({normalAllGamesCount})",
+                        $"{LocalizationManager.GetString("AllGamesNode")} ({normalAllGamesCount})",
                         "ALL_GAMES",
                         "UI/icons/All.ico");
 
@@ -6875,7 +6875,7 @@ namespace QuickPlayCSharp.UI
 
                         var catNode =
                             CreateIconicTreeViewItem(
-                                $"{cat} ({catGameCount})",
+                                $"{GetLocalizedCategoryName(cat)} ({catGameCount})",
                                 $"CAT_{cat}",
                                 catIcon);
 
@@ -7071,7 +7071,7 @@ namespace QuickPlayCSharp.UI
 
                         var catNode =
                             CreateIconicTreeViewItem(
-                                $"{cat} ({catGameCount})",
+                                $"{GetLocalizedCategoryName(cat)} ({catGameCount})",
                                 $"CAT_{cat}",
                                 catIcon);
 
@@ -7110,7 +7110,7 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 var mainSeriesNode =
                     CreateIconicTreeViewItem(
-                        "經典系列",
+                        LocalizationManager.GetString("ClassicSeriesNode"),
                         "MAIN_SERIES",
                         "UI/icons/series.ico");
 
@@ -7124,7 +7124,7 @@ namespace QuickPlayCSharp.UI
 
                 var addSeriesMenuItem = new MenuItem
                 {
-                    Header = "➕ 新增經典系列"
+                    Header = LocalizationManager.GetString("AddClassicSeriesNode")
                 };
 
                 // 直接連動既有的 BtnAddSeries_Click
@@ -7224,6 +7224,19 @@ namespace QuickPlayCSharp.UI
                 // DEBUG MARKED: //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
             }
         }
+        private static string GetLocalizedCategoryName(string category)
+        {
+            string key = category switch
+            {
+                "大型電玩" => "ArcadeCategory",
+                "家用主機" => "ConsoleCategory",
+                "掌上型主機" => "HandheldCategory",
+                "個人電腦" => "PcCategory",
+                _ => string.Empty
+            };
+            return string.IsNullOrEmpty(key) ? category : LocalizationManager.GetString(key);
+        }
+
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
         {
             var item = new TreeViewItem { Tag = tagValue };
@@ -7261,7 +7274,14 @@ namespace QuickPlayCSharp.UI
 
             var textBlock = new TextBlock
             {
-                Text = headerText,
+                Text = tagValue switch
+                {
+                    "CAT_大型電玩" => LocalizationManager.GetString("CategoryArcade"),
+                    "CAT_家用主機" => LocalizationManager.GetString("CategoryConsole"),
+                    "CAT_掌上型主機" => LocalizationManager.GetString("CategoryHandheld"),
+                    "CAT_個人電腦" => LocalizationManager.GetString("CategoryPC"),
+                    _ => headerText
+                },
                 VerticalAlignment = VerticalAlignment.Center,
                 FontSize = 12
             };
@@ -7281,7 +7301,7 @@ namespace QuickPlayCSharp.UI
                 string catName = tagValue.Replace("CAT_", "");
                 if (catName == "家用主機" || catName == "掌上型主機" || catName == "個人電腦" || catName == "大型電玩")
                 {
-                    var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
+                    var mnuAdd = new MenuItem { Header = LocalizationManager.GetString("AddPlatformMenu") };
                     mnuAdd.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7295,7 +7315,7 @@ namespace QuickPlayCSharp.UI
             else if (tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
                      (tagValue.StartsWith("PLAT_") && tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - ")))
             {
-                var mnuAdd = new MenuItem { Header = "➕ 新增平台" };
+                var mnuAdd = new MenuItem { Header = LocalizationManager.GetString("AddPlatformMenu") };
                 mnuAdd.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7303,7 +7323,7 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuAdd);
 
-                var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
+                var mnuEdit = new MenuItem { Header = LocalizationManager.GetString("EditPlatformMenu") };
                 mnuEdit.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7316,7 +7336,7 @@ namespace QuickPlayCSharp.UI
             // 3. 一般具體平台與第四層裝置平台（排除 Softlist 第二/三層）
             else if (tagValue.StartsWith("PLAT_") && !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
             {
-                var mnuEdit = new MenuItem { Header = "✏️ 修改平台" };
+                var mnuEdit = new MenuItem { Header = LocalizationManager.GetString("EditPlatformMenu") };
                 mnuEdit.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7324,7 +7344,7 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEdit);
 
-                var mnuEmu = new MenuItem { Header = "🎮 設定模擬器" };
+                var mnuEmu = new MenuItem { Header = LocalizationManager.GetString("SetEmulatorMenu") };
                 mnuEmu.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7336,7 +7356,7 @@ namespace QuickPlayCSharp.UI
                 if (tagValue.Equals("PLAT_Arcade", StringComparison.OrdinalIgnoreCase) ||
                     (item.Header?.ToString()?.Contains("Arcade") == true))
                 {
-                    var mnuMame = new MenuItem { Header = "🔎 分析 MAME.XML" };
+                    var mnuMame = new MenuItem { Header = LocalizationManager.GetString("AnalyzeMameMenu") };
                     mnuMame.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7344,7 +7364,7 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuMame);
 
-                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    var mnuScan = new MenuItem { Header = LocalizationManager.GetString("ScanRomMenu") };
                     mnuScan.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7354,7 +7374,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else if (!tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - "))
                 {
-                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    var mnuScan = new MenuItem { Header = LocalizationManager.GetString("ScanRomMenu") };
                     mnuScan.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7363,7 +7383,7 @@ namespace QuickPlayCSharp.UI
                     menu.Items.Add(mnuScan);
 
                     // 🎯【新增】一般平台加入「匯入舊版 INI」
-                    var mnuIni = new MenuItem { Header = "📥 匯入舊版 INI" };
+                    var mnuIni = new MenuItem { Header = LocalizationManager.GetString("ImportIniMenu") };
                     mnuIni.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7373,7 +7393,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    var mnuScan = new MenuItem { Header = "🔎 掃描 ROM" };
+                    var mnuScan = new MenuItem { Header = LocalizationManager.GetString("ScanRomMenu") };
                     mnuScan.Click += (s, e) =>
                     {
                         item.IsSelected = true;
@@ -7381,7 +7401,7 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuScan);
                 }
-                var mnuImageSettings = new MenuItem { Header = "⚙️ 設定圖檔與說明書位置" };
+                var mnuImageSettings = new MenuItem { Header = LocalizationManager.GetString("ImageManualLocationMenu") };
                 mnuImageSettings.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7389,7 +7409,7 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuImageSettings);
 
-                var mnuClearList = new MenuItem { Header = "🗑️ 清空列表" };
+                var mnuClearList = new MenuItem { Header = LocalizationManager.GetString("ClearListMenu") };
                 mnuClearList.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7397,7 +7417,7 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuClearList);
 
-                var mnuBatchSearchAlias = new MenuItem { Header = "🔍 批次搜尋平台遊戲譯名", Visibility = _isModernCardView ? Visibility.Collapsed : Visibility.Visible };
+                var mnuBatchSearchAlias = new MenuItem { Header = LocalizationManager.GetString("BatchSearchPlatformAliasesMenu"), Visibility = _isModernCardView ? Visibility.Collapsed : Visibility.Visible };
                 mnuBatchSearchAlias.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7417,7 +7437,7 @@ namespace QuickPlayCSharp.UI
             // 4. 「經典系列」裡面的子系列
             else if (tagValue.StartsWith("SERIES_"))
             {
-                var mnuEditSeries = new MenuItem { Header = "✏️ 修改系列" };
+                var mnuEditSeries = new MenuItem { Header = LocalizationManager.GetString("EditSeriesMenu") };
                 mnuEditSeries.Click += (s, e) =>
                 {
                     item.IsSelected = true;
@@ -7598,8 +7618,8 @@ namespace QuickPlayCSharp.UI
                         StringComparison.OrdinalIgnoreCase))
                 {
                     TopmostMessageBox.Show(
-                        "目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。" +
-                        "請等待掃描完成後，再切換平台。",
+                        LocalizationManager.GetString("MainRomScanInProgress") +
+                        LocalizationManager.GetString("MainWaitScanBeforeSwitchPlatform"),
                         "掃描進行中",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -7631,7 +7651,7 @@ namespace QuickPlayCSharp.UI
             if (_isSavingToDisk)
             {
                 TxtStatus.Text =
-                    "⚠️ 系統正安全寫入快取檔案中，請稍候再進行平台切換！";
+                    LocalizationManager.GetString("StatusWaitCacheBeforeSwitch");
 
                 return;
             }
@@ -8019,8 +8039,7 @@ namespace QuickPlayCSharp.UI
             {
                 filteredScope = new List<GameRom>();
 
-                statusText =
-                    "當前檢視：經典系列根目錄（請點擊下方展開並選擇具體的子系列）。";
+                statusText = LocalizationManager.GetString("StatusClassicSeriesRoot");
             }
 
             // ====================================================================
@@ -8096,10 +8115,7 @@ namespace QuickPlayCSharp.UI
                     !r.IsGroupParent &&
                     string.Equals(r.Series ?? string.Empty, pureSeriesName, StringComparison.OrdinalIgnoreCase));
 
-                statusText =
-                    $"已載入經典系列 【{pureSeriesName}】 的遊戲，共 " +
-                    $"{seriesGameCount} 款遊戲 " +
-                    $"({seriesFileCount}個遊戲檔案)。";
+                statusText = string.Format(LocalizationManager.GetString("StatusSeriesLoaded"), pureSeriesName, seriesGameCount, seriesFileCount);
                 //GpcDebug.WriteLine($"[ClassicSeriesCount] Series='{pureSeriesName}', Games={seriesGameCount}, Files={seriesFileCount}, VisibleRows={filteredScope.Count}, Parents={filteredScope.Count(r => r.IsGroupParent)}, Children={filteredScope.Count(r => r.IsGroupChild)}.");
             }
 
@@ -8113,10 +8129,7 @@ namespace QuickPlayCSharp.UI
 
                 var fullScope = filteredScope;
 
-                statusText =
-                    $"★ 目前已載入「我的最愛」歷史遊戲，共 " +
-                    $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(fullScope)}個遊戲檔案)。";
+                statusText = string.Format(LocalizationManager.GetString("StatusFavoritesLoaded"), filteredScope.Count, GetFileCountForScope(fullScope));
             }
 
             // ====================================================================
@@ -8128,11 +8141,7 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.FindAll(r =>
                         !r.IsGroupChild || r.IsVisibleOnList);
 
-                statusText =
-                    $"當前檢視：全部遊戲，總共載入 " +
-                    $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(_allScannedRoms)}個遊戲檔案" +
-                    $"{GetMissingFileStatusSuffix(_allScannedRoms)})。";
+                statusText = string.Format(LocalizationManager.GetString("StatusAllGamesLoaded"), filteredScope.Count, GetFileCountForScope(_allScannedRoms), GetMissingFileStatusSuffix(_allScannedRoms));
             }
 
             // ====================================================================
@@ -8214,11 +8223,7 @@ namespace QuickPlayCSharp.UI
                         return true;
                     });
 
-                statusText =
-                    $"當前檢視大類：【{currentCategory}】，旗下總共包含 " +
-                    $"{filteredScope.Count} 款遊戲 " +
-                    $"({GetFileCountForScope(fullScope)}個遊戲檔案" +
-                    $"{GetMissingFileStatusSuffix(fullScope)})。";
+                statusText = string.Format(LocalizationManager.GetString("StatusCategoryLoaded"), currentCategory, filteredScope.Count, GetFileCountForScope(fullScope), GetMissingFileStatusSuffix(fullScope));
             }
 
             // ====================================================================
@@ -8253,10 +8258,7 @@ namespace QuickPlayCSharp.UI
                              rom.IsVisibleOnList));
 
                     string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
-                    statusText = missingSuffix.Length > 0
-                        ? $"已載入全部 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲 " +
-                          $"({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
-                        : $"已載入全部 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
+                    statusText = string.Format(LocalizationManager.GetString("StatusSoftlistLoaded"), filteredScope.Count, GetFileCountForScope(filteredScope), missingSuffix);
                 }
                 else
                 {
@@ -8293,11 +8295,12 @@ namespace QuickPlayCSharp.UI
                                  rom.IsVisibleOnList));
 
                         string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
-                        statusText = missingSuffix.Length > 0
-                            ? $"已載入 Softlist 平台 【{baseNameWithoutSl}】及其所有裝置遊戲，共 " +
-                              $"{filteredScope.Count} 款遊戲 ({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
-                            : $"已載入 Softlist 平台 【{baseNameWithoutSl}】及其所有裝置遊戲，共 " +
-                              $"{filteredScope.Count} 款遊戲。";
+                        statusText = string.Format(
+                            LocalizationManager.GetString("StatusSoftlistParentLoaded"),
+                            baseNameWithoutSl,
+                            filteredScope.Count,
+                            GetFileCountForScope(filteredScope),
+                            missingSuffix);
                     }
                     else
                     {
@@ -8320,11 +8323,7 @@ namespace QuickPlayCSharp.UI
 
                         int platformGameFileCount = GetFileCountForScope(fullScope);
 
-                        statusText =
-                            $"已載入平台 【{displayName}】 的遊戲，共 " +
-                            $"{filteredScope.Count} 款遊戲 " +
-                            $"({platformGameFileCount}個遊戲檔案" +
-                            $"{GetMissingFileStatusSuffix(fullScope)})。";
+                        statusText = string.Format(LocalizationManager.GetString("StatusPlatformLoaded"), displayName, filteredScope.Count, platformGameFileCount, GetMissingFileStatusSuffix(fullScope));
                     }
                 }
             }
@@ -8350,10 +8349,11 @@ namespace QuickPlayCSharp.UI
                          r.IsVisibleOnList));
 
                 string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
-                statusText = missingSuffix.Length > 0
-                    ? $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲 " +
-                      $"({GetFileCountForScope(filteredScope)}個遊戲檔案{missingSuffix})。"
-                    : $"當前檢視：所有 Softlist 平台遊戲，共 {filteredScope.Count} 款遊戲。";
+                statusText = string.Format(
+                    LocalizationManager.GetString("StatusAllSoftlistLoaded"),
+                    filteredScope.Count,
+                    GetFileCountForScope(filteredScope),
+                    missingSuffix);
             }
 
             // ====================================================================
@@ -9014,7 +9014,7 @@ namespace QuickPlayCSharp.UI
                     _activeSortDirection == System.ComponentModel.ListSortDirection.Descending;
 
                 BtnCardSortDirection.Content = descending ? "↓" : "↑";
-                BtnCardSortDirection.ToolTip = descending ? "目前：遞減，點擊切換為遞增" : "目前：遞增，點擊切換為遞減";
+                BtnCardSortDirection.ToolTip = LocalizationManager.GetString(descending ? "CardSortDescendingTip" : "CardSortAscendingTip");
             }
             finally
             {
@@ -10483,7 +10483,7 @@ namespace QuickPlayCSharp.UI
                     string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms);
 
                     await System.IO.File.WriteAllTextAsync(configPath, json);
-                    TxtStatus.Text = "全平台多模擬器配置已成功更新並寫入設定檔！";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusAllEmulatorConfigsSaved");
                 }
                 catch (Exception ex)
                 {
@@ -10628,7 +10628,7 @@ namespace QuickPlayCSharp.UI
 
                     await System.IO.File.WriteAllTextAsync(configPath, json);
                     UpdatePlatformTreeView();
-                    TxtStatus.Text = $"成功建立平台：{newPlat.PlatformName}，設定已成功寫入硬碟設定檔！";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusPlatformCreated"), newPlat.PlatformName);
                 }
                 catch (Exception ex)
                 {
@@ -10926,7 +10926,7 @@ namespace QuickPlayCSharp.UI
         {
             if (_isOnlineImageSearchActive)
             {
-                TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前禁止執行 ROM Scan。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusWaitOnlineImageSearchBeforeRomScan");
                 return;
             }
 
@@ -10969,7 +10969,7 @@ namespace QuickPlayCSharp.UI
 
             // 📢 掃描期間在下方狀態列告知使用者目前正在掃描。
             TxtStatus.Text =
-                "🔒 目前正在掃描 ROM，尤其是 MAME 掃描可能需要較長時間。請等待掃描完成。";
+                LocalizationManager.GetString("StatusRomScanWaitComplete");
 
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
@@ -10982,7 +10982,7 @@ namespace QuickPlayCSharp.UI
             QuickPlayCSharp.Models.Emulator? assignedEmu = advancedScanWin.SelectedEmulator;
             if (assignedEmu == null)
             {
-                MessageBox.Show("尚未選擇執行遊戲所需的模擬器，掃描已取消。", "掃描設定", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationManager.GetString("MainScanCancelledNoEmulator"), "掃描設定", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -11043,7 +11043,7 @@ namespace QuickPlayCSharp.UI
                     // ====================================================================
                     // 🌟【極速批次優化版】Softlist 完美對齊 MAME 架構
                     // ====================================================================
-                    TxtStatus.Text = "🔒 正在解析 Softlist XML 軟體清單...（掃描中，請等待掃描完成後再切換平台）";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusSoftlistParsing");
                     var softwareList = await Task.Run(() => ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!));
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
 
@@ -11206,7 +11206,7 @@ namespace QuickPlayCSharp.UI
                         await _imageScanGate.WaitAsync();
                         try
                         {
-                            TxtStatus.Text = "🔍 Softlist ROM 配對完成，正在檢查遊戲圖片狀態...";
+                            TxtStatus.Text = LocalizationManager.GetString("StatusSoftlistRomMatchedCheckingImages");
                             await ScanImageExistenceForRomsAsync(platformRoms);
                         }
                         finally
@@ -11348,7 +11348,7 @@ namespace QuickPlayCSharp.UI
                                     $"- 未能找到檔案的遺漏清單已存至：dats/Softlist 目錄",
                                     "掃描完成", MessageBoxButton.OK, MessageBoxImage.Information);
 
-                    TxtStatus.Text = $"🔍 【Softlist XML 掃描】完畢！成功配對出 {foundCount} 款遊戲檔案，遺漏清單已輸出！";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSoftlistScanComplete"), foundCount);
                 }
                 else if (isArcade)
                 {
@@ -11457,7 +11457,7 @@ namespace QuickPlayCSharp.UI
                         await _imageScanGate.WaitAsync();
                         try
                         {
-                            TxtStatus.Text = "🔍 Arcade ROM 配對完成，正在檢查遊戲圖片狀態...";
+                            TxtStatus.Text = LocalizationManager.GetString("StatusArcadeRomMatchedCheckingImages");
                             await ScanImageExistenceForRomsAsync(platformRoms);
                         }
                         finally
@@ -11593,7 +11593,7 @@ namespace QuickPlayCSharp.UI
                     ReSelectPlatformNode(currentPlatform);*/
 
                     int missingCount = totalDbCount - foundCount;
-                    TxtStatus.Text = $"🔒 資料庫有 {totalDbCount} 款遊戲，掃描出 {foundCount} 款遊戲，有 {missingCount} 款遊戲未能找到遊戲檔。（掃描中，請等待掃描完成後再切換平台）";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusScanSummary"), totalDbCount, foundCount, missingCount);
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
                     TopmostMessageBox.Show($"[掃描診斷報告]\n" +
@@ -11661,7 +11661,7 @@ namespace QuickPlayCSharp.UI
                         //   ③ 新 ROM 才建立 GameRom 並計入 newCount。
                         //   ④ 後續仍走既有 Platform Basic DB / 使用者資料 / Group Recovery。
                         // ====================================================================
-                        TxtStatus.Text = $"🔒 正在手動裝填選取的【{advancedScanWin.SelectedManualRomPaths.Count}】款遊戲檔案...（掃描中，請等待掃描完成後再切換平台）";
+                        TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusManualRomScan"), advancedScanWin.SelectedManualRomPaths.Count);
                         ScanProgressBar.Value = 20;
 
                         // 先保留目前平台所有「實際遊戲 / Group Child」舊資料。
@@ -11715,7 +11715,7 @@ namespace QuickPlayCSharp.UI
 
                         foreach (var directory in activeFoldersToScan)
                         {
-                            TxtStatus.Text = $"🔒 正在全自動掃描目錄: {directory}...（掃描中，請等待掃描完成後再切換平台）";
+                            TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusDirectoryScan"), directory);
                             var folderRoms = await scanner.ScanDirectoryAsync(
                                 directory,
                                 customExtensions ?? new List<string>(),
@@ -11850,7 +11850,7 @@ namespace QuickPlayCSharp.UI
                             try
                             {
                                 TxtStatus.Text =
-                                    $"🔍 正在檢查本次新增 {newlyScannedRoms.Count} 款遊戲的圖檔與說明書狀態...";
+                                    string.Format(LocalizationManager.GetString("StatusScanNewMediaCheck"), newlyScannedRoms.Count);
 
                                 int changedCount = await ScanImageExistenceForRomsAsync(newlyScannedRoms);
                                 GpcDebug.WriteLine(
@@ -11863,7 +11863,7 @@ namespace QuickPlayCSharp.UI
                                 GpcDebug.WriteLine(
                                     $"[GeneralRomScanMediaSync][Exception] Platform={currentPlatform}; {mediaScanEx}");
                                 TxtStatus.Text =
-                                    $"⚠️ ROM 掃描完成，但新增遊戲的圖檔／說明書狀態同步失敗：{mediaScanEx.Message}";
+                                    string.Format(LocalizationManager.GetString("StatusScanMediaSyncFailed"), mediaScanEx.Message);
                             }
                             finally
                             {
@@ -13160,7 +13160,7 @@ namespace QuickPlayCSharp.UI
 
                 if (activeTextBox != null) activeTextBox.Text = _editingCellOriginalValue;
 
-                TxtStatus.Text = "↩️ 偵測到您按下 ESC，已透過記憶體雙重快取物理還原原始數值！";
+                TxtStatus.Text = LocalizationManager.GetString("StatusEscRestored");
                 return;
             }
 
@@ -13230,7 +13230,7 @@ namespace QuickPlayCSharp.UI
                             : editingRom.RomName; // 保險防線
 
                         activeTextBox.Text = editingRom.RomName;
-                        TxtStatus.Text = "⚠️ 遊戲名稱不可為空白，已自動為您回復原本的文字。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusEmptyGameName");
                     }
                     else
                     {
@@ -13240,7 +13240,7 @@ namespace QuickPlayCSharp.UI
                         editingRom.IsNameExchanged = false;
 
                         activeTextBox.Text = editingRom.RomName;
-                        TxtStatus.Text = "🔄 偵測到名稱清單已切換，已自動將備用名稱扶正為主要名稱。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusNameListSwapped");
                     }
                 }
 
@@ -14182,7 +14182,7 @@ namespace QuickPlayCSharp.UI
                         _romCacheRequiresFullSync = true;
                         _isDataDirty = true;
                     }
-                    TxtStatus.Text = $"💾 SQLite 增量寫入完成：新增 {inserts.Count}、更新 {updates.Count}、刪除 {deleteRowIds.Count} 筆。";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSqliteIncremental"), inserts.Count, updates.Count, deleteRowIds.Count);
                     GpcDebug.WriteLine($"[RomCacheDiag] SQLITE DELTA APPLY END caller={caller}, trackingReady={_romTrackingReady}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
                     return _romTrackingReady;
                 }
@@ -14383,7 +14383,7 @@ namespace QuickPlayCSharp.UI
                 
 
                 if (!_isDataDirty)
-                    TxtStatus.Text = "💾 ROM 完整同步已提交至 SQLite。";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusRomFullSyncCommitted");
 
                 // DEBUG MARKED: GpcDebug.WriteLine(
                     // DEBUG MARKED: $"[rom_cache] Full save committed safely. Generation={saveGeneration}, Roms={romSnapshot.Count}");
@@ -14870,7 +14870,7 @@ namespace QuickPlayCSharp.UI
         {
             if (_isOnlineImageSearchActive)
             {
-                TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前不能進入資料編輯模式。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusWaitOnlineSearchBeforeEdit");
                 return;
             }
 
@@ -14916,7 +14916,7 @@ namespace QuickPlayCSharp.UI
 
             InstallCurrentCellHighlightStyle();
 
-            BtnToggleEdit.Content = " 🔓 資料鎖定 ";
+            BtnToggleEdit.Content = " " + LocalizationManager.GetString("LockDataAction") + " ";
             BtnToggleEdit.Background =
                 new System.Windows.Media.SolidColorBrush(
                     System.Windows.Media.Color.FromRgb(
@@ -14980,7 +14980,7 @@ namespace QuickPlayCSharp.UI
                 SetSearchKeywordEditLock(false);
                 RomDataGrid.IsReadOnly = true;
 
-                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Content = " " + LocalizationManager.GetString("EditDataAction") + " ";
                 BtnToggleEdit.Background =
                     new System.Windows.Media.SolidColorBrush(
                         System.Windows.Media.Color.FromRgb(
@@ -14994,7 +14994,7 @@ namespace QuickPlayCSharp.UI
                 _editSelectionSnapshot.Clear();
 
                 TxtStatus.Text =
-                    $"⚠️ 無法進入編輯模式：{ex.Message}";
+                    string.Format(LocalizationManager.GetString("StatusEditStartFailed"), ex.Message);
             }
             finally
             {
@@ -15009,7 +15009,7 @@ namespace QuickPlayCSharp.UI
             if (!_isEditingMode && _isOnlineImageSearchActive)
             {
                 TopmostMessageBox.Show(
-                    "目前正在進行線上圖片搜尋，請等待搜尋流程結束後再進入資料編輯模式。",
+                    LocalizationManager.GetString("MainWaitOnlineSearchBeforeEdit"),
                     "線上圖片搜尋進行中",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -15021,7 +15021,7 @@ namespace QuickPlayCSharp.UI
             if (!_isEditingMode && _isSearchingGameAlias)
             {
                 TopmostMessageBox.Show(
-                    "目前正在尋找遊戲譯名，請等待尋找譯名完成後才能進入編輯模式。",
+                    LocalizationManager.GetString("MainWaitNameSearchBeforeEdit"),
                     "請等待尋找譯名完成",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -15136,7 +15136,7 @@ namespace QuickPlayCSharp.UI
                 UpdateCurrentCellHighlight();
 
                 BtnToggleEdit.Content =
-                    " 🔒 資料編輯 ";
+                    " " + LocalizationManager.GetString("EditDataAction") + " ";
 
                 BtnToggleEdit.Background =
                     new System.Windows.Media.SolidColorBrush(
@@ -15690,7 +15690,7 @@ namespace QuickPlayCSharp.UI
                 UpdateCurrentCellHighlight();
 
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
-                BtnToggleEdit.Content = " 🔒 資料編輯 ";
+                BtnToggleEdit.Content = " " + LocalizationManager.GetString("EditDataAction") + " ";
 
                 // 與「資料鎖定」正常退出編輯模式保持完全相同的外觀。
                 // 這裡不能使用 SteelBlue；那會讓按鈕看起來像仍被選取。
@@ -16720,7 +16720,7 @@ namespace QuickPlayCSharp.UI
             {
                 try
                 {
-                    TxtStatus.Text = $"⚠️ 快捷鍵 {key} 執行失敗：{ex.Message}";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusShortcutFailed"), key, ex.Message);
                 }
                 catch
                 {
@@ -16774,26 +16774,26 @@ namespace QuickPlayCSharp.UI
                 case System.Windows.Input.Key.F5:
                     if (_isOnlineImageSearchActive)
                     {
-                        TxtStatus.Text = "⚠️ 線上圖片搜尋尚未結束，目前禁止按 F5 重新載入。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusF5OnlineBusy");
                         return;
                     }
 
                     if (_isInitializing || _isRestoringState)
                     {
-                        TxtStatus.Text = "⚠️ 系統仍在初始化或還原畫面，請稍候再按 F5。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusF5Initializing");
                         return;
                     }
 
                     // F5 會重新載入已提交的 SQLite；未鎖定的編輯工作階段不能被意外提交。
                     if (_isEditingMode || _isPreparingEditBackup)
                     {
-                        TxtStatus.Text = "⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusDataLockRequired");
                         return;
                     }
 
                     if (_isScanningRoms || _isRomScanningForDeltaProtection)
                     {
-                        TxtStatus.Text = "⚠️ ROM 掃描尚未完成，請稍候再按 F5 重新載入。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusRomScanBusy");
                         return;
                     }
 
@@ -16832,7 +16832,7 @@ namespace QuickPlayCSharp.UI
                     if (_isEditingMode)
                     {
                         TopmostMessageBox.Show(
-                            "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
+                            LocalizationManager.GetString("MainExitEditBeforeCardMode"),
                             "無法切換卡片模式",
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
@@ -16947,7 +16947,7 @@ namespace QuickPlayCSharp.UI
             {
                 try
                 {
-                    TxtStatus.Text = $"⚠️ 快捷鍵 {key} 執行失敗：{ex.Message}";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusShortcutFailed"), key, ex.Message);
                 }
                 catch
                 {
@@ -18210,80 +18210,87 @@ namespace QuickPlayCSharp.UI
 
         private void BtnLaunchGame_Click(object sender, RoutedEventArgs e)
         {
-            // =========================================================
-            // ⭐ 取得目前真正選中的遊戲
-            //
-            // 傳統模式 → RomDataGrid.SelectedItem
-            // 卡片模式 → RomCardListBox.SelectedItem
-            // =========================================================
-            GameRom? selectedRom = null;
-
-            if (_isModernCardView)
-            {
-                selectedRom = RomCardListBox?.SelectedItem as GameRom;
-            }
-            else
-            {
-                selectedRom = RomDataGrid?.SelectedItem as GameRom;
-            }
+            // 左鍵：直接使用目前遊戲指定的模擬器；若未指定則使用平台預設模擬器。
+            GameRom? selectedRom = _isModernCardView
+                ? RomCardListBox?.SelectedItem as GameRom
+                : RomDataGrid?.SelectedItem as GameRom;
 
             if (selectedRom == null)
             {
-                TopmostMessageBox.Show("請先從右側列表中選擇一款你想遊玩的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("MainSelectGameToLaunch"),
+                    LocalizationManager.GetString("DialogNoticeTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(selectedRom.RomPath) || !System.IO.File.Exists(selectedRom.RomPath))
+            LaunchGameWithDefaultEmulator(selectedRom);
+        }
+
+        private void BtnLaunchGame_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            // 右鍵：顯示目前平台可用的模擬器清單，不直接啟動。
+            GameRom? selectedRom = _isModernCardView
+                ? RomCardListBox?.SelectedItem as GameRom
+                : RomDataGrid?.SelectedItem as GameRom;
+
+            if (selectedRom == null)
             {
-                TxtStatus.Text = $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
-                System.Media.SystemSounds.Hand.Play();
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("MainSelectGameToLaunch"),
+                    LocalizationManager.GetString("DialogNoticeTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                e.Handled = true;
                 return;
             }
 
-            if (string.IsNullOrEmpty(selectedRom.Platform))
+            if (string.IsNullOrWhiteSpace(selectedRom.Platform))
             {
-                TopmostMessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("MainGamePlatformMissing"),
+                    LocalizationManager.GetString("DialogErrorTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                e.Handled = true;
                 return;
             }
 
-            var platformConfig = _customPlatforms.Find(p => p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+            var platformConfig = _customPlatforms.Find(p =>
+                p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
 
-            if (platformConfig == null || platformConfig.Emulators == null || platformConfig.Emulators.Count == 0)
+            if (platformConfig?.Emulators == null || platformConfig.Emulators.Count == 0)
             {
-                TopmostMessageBox.Show($"目前平台【{selectedRom.Platform}】尚未設定任何模擬器！\n請先到「修改平台」中綁定模擬器核心。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("StatusPlatformNoEmulators"), selectedRom.Platform),
+                    LocalizationManager.GetString("DialogNoticeTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                e.Handled = true;
                 return;
             }
 
-            // 🎯 執行啟動的共用輔助函式
-            void LaunchSelectedEmulator(Emulator emu)
+            ContextMenu emuMenu = new ContextMenu();
+            foreach (var emu in platformConfig.Emulators)
             {
-                // 統一呼叫檢查哨，若未通過則直接返回
-                if (!ValidateEmulatorLaunch(emu)) return;
-
-                ExecuteRomWithEmulator(selectedRom, emu);
-            }
-
-            if (platformConfig.Emulators.Count == 1)
-            {
-                LaunchSelectedEmulator(platformConfig.Emulators[0]);
-            }
-            else
-            {
-                ContextMenu emuMenu = new ContextMenu();
-                foreach (var emu in platformConfig.Emulators)
+                var currentEmu = emu;
+                var item = new MenuItem
                 {
-                    var currentEmu = emu;
-                    MenuItem item = new MenuItem();
-                    item.Header = $"▶ 使用 {currentEmu.EmulatorName} 執行";
-                    // 這裡改用包裝好的 LaunchSelectedEmulator
-                    item.Click += (s, args) => { LaunchSelectedEmulator(currentEmu); };
-                    emuMenu.Items.Add(item);
-                }
-
-                emuMenu.PlacementTarget = sender as Button;
-                emuMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-                emuMenu.IsOpen = true;
+                    Header = string.Format(LocalizationManager.GetString("MenuLaunchWithEmulator"), currentEmu.EmulatorName)
+                };
+                item.Click += (menuSender, menuArgs) =>
+                {
+                    if (ValidateEmulatorLaunch(currentEmu))
+                        ExecuteRomWithEmulator(selectedRom, currentEmu);
+                };
+                emuMenu.Items.Add(item);
             }
+
+            emuMenu.PlacementTarget = sender as Button;
+            emuMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            emuMenu.IsOpen = true;
+            e.Handled = true;
         }
 
         // ============================================================
@@ -18647,7 +18654,7 @@ namespace QuickPlayCSharp.UI
             if (selectedRom == null)
             {
                 TopmostMessageBox.Show(
-                    "請先從右側列表中選擇一款你想遊玩的遊戲！",
+                    LocalizationManager.GetString("MainSelectGameToLaunch"),
                     "提示",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -18657,7 +18664,7 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrEmpty(selectedRom.Platform))
             {
-                TopmostMessageBox.Show("該遊戲未指定平台，無法對應模擬器！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainGamePlatformMissing"), "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -18698,7 +18705,7 @@ namespace QuickPlayCSharp.UI
                     ? ""
                     : System.IO.Path.ChangeExtension(rom.MameName, null);
 
-                TxtStatus.Text = $"正在整備自動化環境，準備啟動遊戲【{rom.RomName}】...";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusPreparingGame"), rom.RomName);
 
                 if (emu.LaunchJoy2Key && !string.IsNullOrWhiteSpace(emu.JoyToKeyCommand))
                 {
@@ -18710,12 +18717,12 @@ namespace QuickPlayCSharp.UI
                             .Trim();
 
                         ExecuteCommandHidden(j2kCmd);
-                        TxtStatus.Text = "🕹️ JoyToKey 已發動，等待搖桿環境就緒...";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusJoyToKeyStarted");
                         await System.Threading.Tasks.Task.Delay(400);
                     }
                     catch (Exception ex)
                     {
-                        TxtStatus.Text = $"⚠️ JoyToKey 啟動失敗: {ex.Message}";
+                        TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusJoyToKeyFailed"), ex.Message);
                     }
                 }
 
@@ -18730,7 +18737,7 @@ namespace QuickPlayCSharp.UI
                             .Trim();
 
                         ExecuteCommandHidden(mountCmd);
-                        TxtStatus.Text = "💿 虛擬光碟掛載命令已送出，等待 Windows 檔案系統載入磁碟...";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusVirtualDiscMountRequested");
                         await System.Threading.Tasks.Task.Delay(1800);
                     }
                     catch (Exception ex)
@@ -18798,7 +18805,7 @@ namespace QuickPlayCSharp.UI
                 _captureGameMergeWindows = emu.MergeMultipleWindowsForScreenshot;
 
                 UpdateTrayGameTranslateMenusState();
-                TxtStatus.Text = $"▶ 模擬器啟動中：【{rom.RomName}】";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusEmulatorStarting"), rom.RomName);
                 // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
                 //    避免使用者誤點工作列 GPC icon 時，Windows 將隱藏中的主視窗重新顯示。
                 this.ShowInTaskbar = false;
@@ -18920,7 +18927,7 @@ namespace QuickPlayCSharp.UI
                 }
                 this.Show();
                 this.Focus();
-                TxtStatus.Text = $"🎮 遊戲【{rom.RomName}】執行結束，主視窗已還原。";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusGameExited"), rom.RomName);
 
                 // ⏱ PLAYTIME TEST VERSION：
                 // Show() 後不要立即假設 DataGrid / Card UI 已完成重新呈現。
@@ -19230,7 +19237,7 @@ namespace QuickPlayCSharp.UI
                 {
                     try
                     {
-                        TxtStatus.Text = "♻️ 正在執行光碟退場機制，清理虛擬光碟機...";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusVirtualDiscCleanup");
 
                         string unmountCmd = emu.UnmountCommand
                             .Replace("%ROMNOEXT%", romNoExtPath)
@@ -19242,7 +19249,7 @@ namespace QuickPlayCSharp.UI
                     }
                     catch (Exception ex)
                     {
-                        TxtStatus.Text = $"⚠️ 虛擬光碟卸載失敗: {ex.Message}";
+                        TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusVirtualDiscUnmountFailed"), ex.Message);
                     }
                 }
             }
@@ -19409,7 +19416,7 @@ namespace QuickPlayCSharp.UI
             }
 
             TopmostMessageBox.Show(
-                "請填入Google Gemini API模型與金鑰後再做截圖翻譯",
+                LocalizationManager.GetString("MainGeminiConfigRequired"),
                 "截圖翻譯",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -19517,7 +19524,7 @@ namespace QuickPlayCSharp.UI
                 await Dispatcher.InvokeAsync(() =>
                 {
                     TopmostMessageBox.Show(
-                        "尚未設定 Gemini API Key，無法進行遊戲畫面翻譯。",
+                        LocalizationManager.GetString("MainGeminiKeyMissing"),
                         "截圖並翻譯",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -20930,7 +20937,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     await Dispatcher.InvokeAsync(() =>
                     {
                         TopmostMessageBox.Show(
-                            "目前找不到正在執行的遊戲視窗。",
+                            LocalizationManager.GetString("MainGameWindowNotFound"),
                             "截圖並翻譯",
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
@@ -21039,7 +21046,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 await Dispatcher.InvokeAsync(() =>
                 {
                     TopmostMessageBox.Show(
-                        "目前找不到正在執行的遊戲視窗。",
+                        LocalizationManager.GetString("MainGameWindowNotFound"),
                         "擷取遊戲畫面",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
@@ -21149,7 +21156,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         "目前找不到正在執行的遊戲視窗。\n\n" +
-                        "請確認遊戲已經完成啟動後再擷取。",
+                        LocalizationManager.GetString("MainWaitGameStartBeforeCapture"),
                         "擷取遊戲畫面",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
@@ -23223,7 +23230,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!string.IsNullOrWhiteSpace(wndName))
             {
-                TxtStatus.Text = "🔍 正在尋找前導介面與實際遊戲視窗...";
+                TxtStatus.Text = LocalizationManager.GetString("StatusFindingGameWindow");
 
                 var launcherExclusions = new HashSet<string>(
                     StringComparer.OrdinalIgnoreCase)
@@ -23250,7 +23257,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (firstProcess == null)
                     {
-                        TxtStatus.Text = "⚠️ 無法取得前導模擬器進程。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusLauncherProcessUnavailable");
                         return;
                     }
 
@@ -23657,11 +23664,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!emu.UseShortcutLaunch)
             {
                 // 原生模擬器：Process.Start() 本身就是實際遊戲 Process。
-                TxtStatus.Text = "🔍 正在整備監控環境...";
+                TxtStatus.Text = LocalizationManager.GetString("StatusPreparingMonitor");
 
                 if (initialProcess == null)
                 {
-                    TxtStatus.Text = "⚠️ 無法取得模擬器進程。";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusEmulatorProcessUnavailable");
                     return;
                 }
 
@@ -23705,7 +23712,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else
             {
                 // 捷徑模式：完全保留原本 8 秒等待機制。
-                TxtStatus.Text = "🔍 正在監控捷徑啟動的遊戲...";
+                TxtStatus.Text = LocalizationManager.GetString("StatusMonitoringShortcutGame");
 
                 var launcherExclusions = new HashSet<string>(
                     StringComparer.OrdinalIgnoreCase)
@@ -24227,7 +24234,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             Ensure(
                 "MenuChangeGroupDefault",
-                "🎯 變更此群組預設遊戲",
+                LocalizationManager.GetString("ChangeGroupDefaultMenu"),
                 MenuChangeGroupDefault_Click);
         }
 
@@ -24270,8 +24277,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         itemEditDataOnly.Visibility = Visibility.Visible;
                         itemEditDataOnly.Header =
                             _isEditingMode
-                                ? "🔒 資料鎖定"
-                                : "✏️ 資料編輯";
+                                ? LocalizationManager.GetString("LockDataAction")
+                                : LocalizationManager.GetString("EditDataAction");
                     }
                 }
 
@@ -24319,7 +24326,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     batchExpandGroupsItem = new MenuItem
                     {
                         Name = "MenuBatchExpandGroups",
-                        Header = "📂 批次展開群組",
+                        Header = LocalizationManager.GetString("BatchExpandGroupsAction"),
                         Visibility = Visibility.Collapsed
                     };
                     batchExpandGroupsItem.Click += MenuBatchGroupExpandCollapse_Click;
@@ -24335,7 +24342,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     batchCollapseGroupsItem = new MenuItem
                     {
                         Name = "MenuBatchCollapseGroups",
-                        Header = "📁 批次收合群組",
+                        Header = LocalizationManager.GetString("BatchCollapseGroupsAction"),
                         Visibility = Visibility.Collapsed
                     };
                     batchCollapseGroupsItem.Click += MenuBatchGroupExpandCollapse_Click;
@@ -24354,12 +24361,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 int collapsedGroupCount = selectedGroupParents.Count(r => !r.IsGroupExpanded);
                 int expandedGroupCount = selectedGroupParents.Count(r => r.IsGroupExpanded);
 
-                batchExpandGroupsItem.Header = $"📂 批次展開群組 ({collapsedGroupCount}款)";
+                batchExpandGroupsItem.Header = string.Format(
+                    LocalizationManager.GetString("GroupExpandedCountAction"), collapsedGroupCount);
                 batchExpandGroupsItem.Tag = true;
                 batchExpandGroupsItem.Visibility = selectedItems.Count > 1 && collapsedGroupCount > 0
                     ? Visibility.Visible : Visibility.Collapsed;
 
-                batchCollapseGroupsItem.Header = $"📁 批次收合群組 ({expandedGroupCount}款)";
+                batchCollapseGroupsItem.Header = string.Format(
+                    LocalizationManager.GetString("GroupCollapsedCountAction"), expandedGroupCount);
                 batchCollapseGroupsItem.Tag = false;
                 batchCollapseGroupsItem.Visibility = selectedItems.Count > 1 && expandedGroupCount > 0
                     ? Visibility.Visible : Visibility.Collapsed;
@@ -24415,8 +24424,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         missingEditData.Visibility = Visibility.Visible;
                         missingEditData.Header =
                             _isEditingMode
-                                ? "🔒 資料鎖定"
-                                : "✏️ 資料編輯";
+                                ? LocalizationManager.GetString("LockDataAction")
+                                : LocalizationManager.GetString("EditDataAction");
                     }
 
                     if (missingCrossPlatform != null)
@@ -24448,8 +24457,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 MenuResetPlayTime.Header =
                     selectedItems.Count == 1
-                        ? "⏱ 重置累積時間"
-                        : $"⏱ 重置累積時間 ({selectedItems.Count} 款)";
+                        ? LocalizationManager.GetString("ResetPlayTimeAction")
+                        : string.Format(LocalizationManager.GetString("ResetPlayTimeCountAction"), selectedItems.Count);
             }
 
             if (MenuPlayTimeSeparator != null)
@@ -24509,7 +24518,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             MenuSeparatorAlias.Visibility = Visibility.Visible;
                             MenuSearchAliasBatch.Visibility = Visibility.Visible;
-                            MenuSearchAliasBatch.Header = $"🔍 批次搜尋遊戲譯名 ({eligibleGames.Count} 款)";
+                            MenuSearchAliasBatch.Header = string.Format(LocalizationManager.GetString("BatchSearchAliasesMenu"), eligibleGames.Count);
                         }
                     }
                 }
@@ -24628,8 +24637,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         // 傳統模式多選時，「資料編輯」上方的分隔線是多餘的，隱藏它。
                         itemBatchEditSeparator.Visibility = Visibility.Collapsed;
 
-                        itemBatchEdit.Header =
-                            $"🛠️ 批次修改 ({selectedItems.Count} 款)";
+                        itemBatchEdit.Header = string.Format(
+                            LocalizationManager.GetString("BatchEditCountAction"),
+                            selectedItems.Count);
 
                         // -------------------------------------------------
                         // 執行模擬器：
@@ -24752,7 +24762,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (itemBatchUngroup != null && !hideEditRestrictedMenus)
                     {
                         itemBatchUngroup.Header =
-                            $"❌ 批次取消遊戲群組 ({selectedParents.Count}款)";
+                            string.Format(LocalizationManager.GetString("BatchUngroupMenu"), selectedParents.Count);
 
                         itemBatchUngroup.Visibility =
                             selectedParents.Count > 0
@@ -24785,7 +24795,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             if (batchParent != null)
                             {
                                 itemBatchRemoveFromGroup.Header =
-                                    $"➖ 批次從{batchParent.RomName}群組中移除({selectedChildren.Count}款)";
+                                    string.Format(LocalizationManager.GetString("BatchRemoveFromGroupMenu"), batchParent.RomName, selectedChildren.Count);
                                 itemBatchRemoveFromGroup.Visibility = Visibility.Visible;
                             }
                         }
@@ -24828,8 +24838,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             itemJoinGroup.Header =
                                 generalGames.Count == 1
-                                    ? $"➕ 加入{joinParent.RomName}群組"
-                                    : $"➕ 批次加入{joinParent.RomName}群組({generalGames.Count}款)";
+                                    ? string.Format(LocalizationManager.GetString("JoinGroupMenu"), joinParent.RomName)
+                                    : string.Format(LocalizationManager.GetString("BatchJoinGroupMenu"), joinParent.RomName, generalGames.Count);
 
                             itemJoinGroup.Visibility = Visibility.Visible;
                         }
@@ -24858,14 +24868,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             itemToggleGroup.Visibility = Visibility.Visible;
                             itemToggleGroup.Header =
                                 selectedRom.IsGroupExpanded
-                                    ? "📁 收合群組"
-                                    : "📂 展開群組";
+                                    ? LocalizationManager.GetString("CollapseGroupMenu")
+                                    : LocalizationManager.GetString("ExpandGroupMenu");
                         }
 
                         if (itemChangeGroupDefault != null && !hideEditRestrictedMenus)
                         {
                             itemChangeGroupDefault.Visibility = Visibility.Visible;
-                            itemChangeGroupDefault.Header = "🎯 變更此群組預設遊戲";
+                            itemChangeGroupDefault.Header = LocalizationManager.GetString("ChangeGroupDefaultMenu");
                         }
 
                         if (MenuExeFav != null)
@@ -24949,8 +24959,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     itemEditData.Visibility = Visibility.Visible;
                     itemEditData.Header =
                         _isEditingMode
-                            ? "🔒 資料鎖定"
-                            : "✏️ 資料編輯";
+                            ? LocalizationManager.GetString("LockDataAction")
+                            : LocalizationManager.GetString("EditDataAction");
                 }
 
                 if (itemCancelEdit != null)
@@ -25025,7 +25035,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         hideEditRestrictedMenus
                             ? Visibility.Collapsed
                             : (selectedItems.Count > 1 ? Visibility.Collapsed : Visibility.Visible);
-                    itemExec.Header = selectedRom.IsExecutable ? "❌ 標記為不可執行" : "⭕ 恢復為可執行";
+                    itemExec.Header = selectedRom.IsExecutable
+                        ? LocalizationManager.GetString("MarkNotExecutableAction")
+                        : LocalizationManager.GetString("RestoreExecutableAction");
                     if (MenuFavSeries != null)
                         MenuFavSeries.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                 }
@@ -25051,8 +25063,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     itemBatchToggleExecutable.Header =
                         allSelectedAreNotExecutable
-                            ? $"⭕ 批次恢復為可執行 ({selectedItems.Count} 款)"
-                            : $"❌ 批次標記為不可執行 ({selectedItems.Count} 款)";
+                            ? string.Format(LocalizationManager.GetString("BatchRestoreExecutableAction"), selectedItems.Count)
+                            : string.Format(LocalizationManager.GetString("BatchMarkNotExecutableAction"), selectedItems.Count);
                 }
 
                 var itemFav = menu.Items.Cast<Control>().FirstOrDefault(i => i.Name == "MenuToggleFavorite") as MenuItem;
@@ -25081,9 +25093,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         itemFav.Visibility = hideEditRestrictedMenus ? Visibility.Collapsed : Visibility.Visible;
                         bool hasUnfavorite = selectedItems.Any(item => !item.IsFavorite);
                         if (selectedItems.Count > 1)
-                            itemFav.Header = hasUnfavorite ? $"⭐ 批次加入我的最愛 ({selectedItems.Count} 款)" : $"❌ 批次移出我的最愛 ({selectedItems.Count} 款)";
+                            itemFav.Header = hasUnfavorite
+                                ? string.Format(LocalizationManager.GetString("BatchAddFavoriteAction"), selectedItems.Count)
+                                : string.Format(LocalizationManager.GetString("BatchRemoveFavoriteAction"), selectedItems.Count);
                         else
-                            itemFav.Header = selectedRom.IsFavorite ? "❌ 移出我的最愛" : "⭐ 加入我的最愛";
+                            itemFav.Header = selectedRom.IsFavorite
+                                ? LocalizationManager.GetString("RemoveFavoriteAction")
+                                : LocalizationManager.GetString("AddFavoriteAction");
                     }
 
                     if (MenuFavSeries != null)
@@ -25149,7 +25165,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                     if (targetRomsToAssign.Count == 0)
                                     {
-                                        TxtStatus.Text = "⚠️ 沒有可加入經典系列的有效遊戲項目。";
+                                        TxtStatus.Text = LocalizationManager.GetString("StatusNoValidGamesForSeries");
                                         return;
                                     }
 
@@ -25248,7 +25264,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!_isEditingMode)
             {
                 TxtStatus.Text =
-                    "🔒 目前為「唯讀模式」，欲移除遊戲清單請先開啟「資料編輯模式」。";
+                    LocalizationManager.GetString("StatusReadOnlyRemoveGames");
 
                 return;
             }
@@ -25266,7 +25282,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedRoms.Count == 0)
             {
                 TxtStatus.Text =
-                    "⚠️ 請先在右邊遊戲格子中選取要移除的遊戲項目。";
+                    LocalizationManager.GetString("StatusSelectGamesForRemoval");
 
                 return;
             }
@@ -25710,9 +25726,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
 
             var result = TopmostMessageBox.Show(
-                $"確定要批次取消 {selectedParents.Count} 個遊戲群組嗎？\n" +
-                "解除後群組內的遊戲將重新獨立顯示。",
-                "批次取消遊戲群組",
+                string.Format(LocalizationManager.GetString("BatchUngroupConfirm"), selectedParents.Count),
+                LocalizationManager.GetString("BatchUngroupConfirmTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -25720,7 +25735,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
 
             using var writeUiLock = LockMainWindowForGroupOperation();
-            TxtStatus.Text = "寫入遊戲資料檔中...";
+            TxtStatus.Text = LocalizationManager.GetString("SavingGameDataStatus");
 
             GameRom? firstTarget = null;
 
@@ -25770,10 +25785,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
-                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 TopmostMessageBox.Show(
-                    "批次取消群組已完成於目前記憶體，但資料檔尚未安全寫入。",
-                    "儲存失敗",
+                    LocalizationManager.GetString("BatchUngroupMemoryOnly"),
+                    LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -25784,7 +25799,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else
                 await ExecuteActualRefresh();
 
-            TxtStatus.Text = $"🔓 已批次取消 {selectedParents.Count} 個遊戲群組。";
+            TxtStatus.Text = string.Format(LocalizationManager.GetString("BatchUngroupSavedStatus"), selectedParents.Count);
         }
 
         private async void MenuJoinGroup_Click(object sender, RoutedEventArgs e)
@@ -25820,7 +25835,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
 
             using var writeUiLock = LockMainWindowForGroupOperation();
-            TxtStatus.Text = $"加入{parentRom.RomName}群組中...";
+            TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusAddingGameToGroup"), parentRom.RomName);
 
             foreach (var rom in generalGames)
             {
@@ -25857,10 +25872,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
-                TxtStatus.Text = "⚠️ 加入群組後資料檔寫入失敗。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusGroupWriteFailed");
                 TopmostMessageBox.Show(
                     "遊戲已加入目前記憶體中的群組，但資料檔尚未安全寫入。",
-                    "儲存失敗",
+                    LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -26004,7 +26019,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             GameRom newAnchor = anchorWindow.SelectedAnchorRom;
 
             using var writeUiLock = LockMainWindowForGroupOperation();
-            TxtStatus.Text = "寫入遊戲資料檔中...";
+            TxtStatus.Text = LocalizationManager.GetString("SavingGameDataStatus");
 
             // 手動變更預設遊戲時，與「移出原 Anchor 後重新指派」共用完全相同的同步規則。
             SyncGroupParentAnchorFields(parentRom, newAnchor, children);
@@ -26016,17 +26031,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
-                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 TopmostMessageBox.Show(
                     "群組預設遊戲已在目前記憶體中變更，但資料檔尚未安全寫入。",
-                    "儲存失敗",
+                    LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
             }
 
             await ExecuteActualRefreshForGroupTargetAsync(parentRom);
-            TxtStatus.Text = $"🎯 群組「{parentRom.RomName}」的預設遊戲已變更為「{newAnchor.RomName}」。";
+            TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusGroupDefaultChanged"), parentRom.RomName, newAnchor.RomName);
         }
 
         private async void MenuBatchRemoveFromGroup_Click(object sender, RoutedEventArgs e)
@@ -26088,7 +26103,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             using var writeUiLock = LockMainWindowForGroupOperation();
-            TxtStatus.Text = "寫入遊戲資料檔中...";
+            TxtStatus.Text = LocalizationManager.GetString("SavingGameDataStatus");
 
             foreach (var child in selectedChildren)
             {
@@ -26136,10 +26151,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
-                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 TopmostMessageBox.Show(
                     "批次移除已完成於目前記憶體，但資料檔尚未安全寫入。",
-                    "儲存失敗",
+                    LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -26217,7 +26232,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             using var writeUiLock = LockMainWindowForGroupOperation();
-            TxtStatus.Text = "寫入遊戲資料檔中...";
+            TxtStatus.Text = LocalizationManager.GetString("SavingGameDataStatus");
 
             // 只有 2 → 1 時直接消滅群組。
             if (remainingChildren.Count == 1)
@@ -26251,7 +26266,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 bool savedDissolve = await SaveGroupChangesToDiskAsync();
                 if (!savedDissolve)
                 {
-                    TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                    TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                     return;
                 }
 
@@ -26285,7 +26300,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             bool saved = await SaveGroupChangesToDiskAsync();
             if (!saved)
             {
-                TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 return;
             }
 
@@ -26360,7 +26375,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _groupSelectionAnchorRom = null;
 
                     // 建立群組期間整個 Window Disable，狀態列持續顯示建立中的群組名稱。
-                    TxtStatus.Text = $"建立{groupParent.RomName}群組中...";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusCreatingGameGroup"), groupParent.RomName);
 
                     // ============================================================
                     // 1. 新群組 Parent 的顯示 / 排序資料
@@ -26514,7 +26529,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     // 取消群組期間整個 Window Disable；不要讓使用者看到中間的拆組畫面。
                     using var writeUiLock = LockMainWindowForGroupOperation();
-                    TxtStatus.Text = "寫入遊戲資料檔中...";
+                    TxtStatus.Text = LocalizationManager.GetString("SavingGameDataStatus");
 
                     // ============================================================
                     // 🎯 先記住「原本 Parent 所代表的 Anchor Child」。
@@ -26586,7 +26601,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     bool saved = await SaveGroupChangesToDiskAsync();
                     if (!saved)
                     {
-                        TxtStatus.Text = "⚠️ 寫入遊戲資料檔失敗。";
+                        TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                         TopmostMessageBox.Show(
                             "取消群組已完成於目前記憶體，但遊戲資料檔尚未安全寫入。\n\n請確認磁碟 / 權限後再重試，避免重啟造成資料遺失。",
                             "取消群組儲存失敗",
@@ -26888,10 +26903,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             if (parentFavorite)
-                AddAction(false, "❌ 全部移出我的最愛", "RemoveAll");
+                AddAction(false, LocalizationManager.GetString("GroupRemoveAllFavoritesAction"), "RemoveAll");
 
             if (!parentFavorite || anyChildUnfavorited)
-                AddAction(true, "⭐ 全部加入我的最愛", "AddAll");
+                AddAction(true, LocalizationManager.GetString("GroupAddAllFavoritesAction"), "AddAll");
         }
 
         private async void MenuToggleFavorite_Click(object sender, RoutedEventArgs e)
@@ -28180,7 +28195,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             string iniPath = openFileDialog.FileName;
             using var writeUiLock = LockMainWindowForWrite();
-            TxtStatus.Text = "正在解析 INI 檔案結構中...";
+            TxtStatus.Text = LocalizationManager.GetString("StatusIniParsing");
 
             try
             {
@@ -28271,12 +28286,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     ApplyDefaultSort();
 
                     TopmostMessageBox.Show($"🎉 匯入成功！共比對並升級了 【{matchCount}】 款遊戲的歷史詮釋資料！", "匯入成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                    TxtStatus.Text = $"📥 INI 匯入完成，成功為 {matchCount} 款遊戲注入舊版 QuickPlay 詮釋資料。";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusIniImportDone"), matchCount);
                 }
                 else
                 {
                     TopmostMessageBox.Show("INI 匯入完成，但目前的遊戲清單中，沒有任何遊戲的 RomFileName 與 INI 內的區段名稱相符。", "比對結果為0", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    TxtStatus.Text = "⚠️ INI 匯入未套用任何資料（比對相符項目為 0 筆）。";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusIniNoMatches");
                 }
             }
             catch (Exception ex)
@@ -30483,7 +30498,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             CmbSearchKey.Text = "";
 
             BtnClearSearch.Visibility = Visibility.Collapsed;
-            TxtStatus.Text = "🧹 已清空關鍵字並還原遊戲清單。";
+            TxtStatus.Text = LocalizationManager.GetString("StatusSearchHistoryCleared");
         }
         private void RomDataGrid_Sorting(object sender, DataGridSortingEventArgs e)
         {
@@ -31593,7 +31608,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (!saved)
                     {
-                        TxtStatus.Text = "⚠️ 圖檔狀態已更新，但 SQLite 快取提交失敗；請確認磁碟空間與檔案權限。";
+                        TxtStatus.Text = LocalizationManager.GetString("StatusImageSqliteCommitFailed");
                     }
                 }
                 else
@@ -31934,7 +31949,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string runPlatform = string.IsNullOrWhiteSpace(selectedRom.DisplayPlatform)
                 ? (selectedRom.Platform ?? string.Empty)
                 : selectedRom.DisplayPlatform.Trim();
-            returnItem.Header = $"↩ 回到{runPlatform}平台";
+            returnItem.Header = string.Format(LocalizationManager.GetString("ReturnToPlatformMenu"), runPlatform);
             returnItem.Tag = selectedRom;
 
             // 以目前平台與遊戲的「運行平台」直接比對：不同才顯示。
@@ -32407,7 +32422,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
                 bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
-                bool showInfoPanel = !hasSelectedGame && (platImageCfg != null || activeSeriesConfig != null);
+                bool isClassicSeriesRoot =
+                    PlatformTreeView.SelectedItem is TreeViewItem selectedTreeNode &&
+                    string.Equals(selectedTreeNode.Tag?.ToString(), "MAIN_SERIES", StringComparison.OrdinalIgnoreCase);
+                bool showInfoPanel = !hasSelectedGame && !isClassicSeriesRoot && (platImageCfg != null || activeSeriesConfig != null);
 
                 if (showInfoPanel)
                 {
@@ -32420,7 +32438,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 情況 A：顯示系列圖文
                     if (activeSeriesConfig != null)
                     {
-                        GrpPlatformDesc.Header = "系列說明";
+                        GrpPlatformDesc.Header = LocalizationManager.GetString("SeriesDescriptionHeader");
 
                         if (!string.IsNullOrEmpty(activeSeriesConfig.SeriesImagePath) && File.Exists(activeSeriesConfig.SeriesImagePath))
                         {
@@ -32454,7 +32472,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 情況 B：顯示原本的平台圖文
                     else if (platImageCfg != null)
                     {
-                        GrpPlatformDesc.Header = "平台說明";
+                        GrpPlatformDesc.Header = LocalizationManager.GetString("PlatformDescriptionHeader");
 
                         if (!string.IsNullOrEmpty(platImageCfg.PlatformImageRootPath) && File.Exists(platImageCfg.PlatformImageRootPath))
                         {
@@ -32676,14 +32694,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             var previewImageItem = new MenuItem
                             {
-                                Header = "👁️ 圖檔預覽"
+                                Header = LocalizationManager.GetString("ImagePreviewAction")
                             };
 
                             previewImageItem.Click += TraditionalImageMenuPreview_Click;
 
                             var editImageItem = new MenuItem
                             {
-                                Header = "🖼️ 圖檔編輯"
+                                Header = LocalizationManager.GetString("ImageEditAction")
                             };
 
                             editImageItem.Click += TraditionalImageMenuEdit_Click;
@@ -32691,7 +32709,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             var openImageFolderItem = new MenuItem
                             {
-                                Header = "📁 開啟圖片資料夾"
+                                Header = LocalizationManager.GetString("OpenImageFolderAction")
                             };
 
                             openImageFolderItem.Click += TraditionalImageMenuOpenFolder_Click;
@@ -32700,7 +32718,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             //    若該圖片種類設定在 ZIP 中，則依需求隱藏。
                             var aiSearchImageItem = new MenuItem
                             {
-                                Header = "🌐 線上搜尋圖片",
+                                Header = LocalizationManager.GetString("OnlineImageSearchAction"),
                                 Visibility = IsImageTypeStoredInZip(selectedGame!, imgType)
                                     ? Visibility.Collapsed
                                     : Visibility.Visible
@@ -32859,7 +32877,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             GpcDebug.WriteLine("[GPC-PERF][RightPreviewDetail] phase=QueueManualPreviewGeneration, background=true");
                         }
 
-                        var manualTab = new TabItem { Header = "Manual", AllowDrop = true };
+                        var manualTab = new TabItem { Header = LocalizationManager.GetString("ManualTab"), AllowDrop = true };
                         // 覆蓋前先釋放目前的 PDF 檢視器，避免檔案仍被 PDFium 占用。
                         Action closeCurrentManualViewer = () => { };
                         void ManualTab_DragOver(object? sender, DragEventArgs args)
@@ -32967,41 +32985,41 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 $"elapsedMs={manualOpenTimer.ElapsedMilliseconds}, " +
                                 $"success={manualPdfSession != null}, pages={manualPageCount}");
 
-                            var modeLabel = new TextBlock { Text = "閱讀模式：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
+                            var modeLabel = new TextBlock { Text = LocalizationManager.GetString("ManualReadingMode"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var modeCombo = new ComboBox { Width = 150, MinWidth = 130, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 10, 2) };
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "單頁模式", Tag = "single" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "雙頁模式", Tag = "double" });
-                            modeCombo.Items.Add(new ComboBoxItem { Content = "全覽模式", Tag = "flip" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualSinglePage"), Tag = "single" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualDoublePage"), Tag = "double" });
+                            modeCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualFlipMode"), Tag = "flip" });
                             modeCombo.SelectedValuePath = "Tag";
                             modeCombo.SelectedValue = manualMode;
                             if (modeCombo.SelectedIndex < 0) modeCombo.SelectedIndex = 0;
 
-                            var doubleStartLabel = new TextBlock { Text = "雙頁起始：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
+                            var doubleStartLabel = new TextBlock { Text = LocalizationManager.GetString("ManualDoublePageStart"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var doubleStartCombo = new ComboBox { Width = 112, MinWidth = 100, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 12, 2) };
-                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = "第一頁起", Tag = "first" });
-                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = "第二頁起", Tag = "second" });
+                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualFirstPageStart"), Tag = "first" });
+                            doubleStartCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualSecondPageStart"), Tag = "second" });
                             doubleStartCombo.SelectedValuePath = "Tag";
                             doubleStartCombo.SelectedValue = manualDoubleStartsAtSecondPage ? "second" : "first";
 
-                            var doubleOrderLabel = new TextBlock { Text = "閱讀順序：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
+                            var doubleOrderLabel = new TextBlock { Text = LocalizationManager.GetString("ManualReadingOrder"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 4, 0) };
                             var doubleOrderCombo = new ComboBox { Width = 112, MinWidth = 100, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 6, 2) };
-                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = "先左後右", Tag = "leftToRight" });
-                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = "先右後左", Tag = "rightToLeft" });
+                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualLeftToRight"), Tag = "leftToRight" });
+                            doubleOrderCombo.Items.Add(new ComboBoxItem { Content = LocalizationManager.GetString("ManualRightToLeft"), Tag = "rightToLeft" });
                             doubleOrderCombo.SelectedValuePath = "Tag";
                             doubleOrderCombo.SelectedValue = manualRightToLeft ? "rightToLeft" : "leftToRight";
-                            var previewManualButton = new Button { Content = "預覽說明書", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = "使用設定的 PDF 閱讀器開啟目前遊戲說明書" };
+                            var previewManualButton = new Button { Content = LocalizationManager.GetString("ManualPreviewButton"), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = LocalizationManager.GetString("ManualPreviewTip") };
                             previewManualButton.Click += (sender, args) =>
                             {
                                 string reader = _imageEditorConfig?.ManualPreviewPath?.Trim() ?? string.Empty;
                                 if (string.IsNullOrWhiteSpace(reader) || !File.Exists(reader))
                                 {
-                                    TopmostMessageBox.Show("請先至「系統與管理 → 圖檔與說明書相關程式設定」設定說明書預覽程式。", "尚未設定說明書預覽程式", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(LocalizationManager.GetString("ManualViewerNotConfigured"), LocalizationManager.GetString("ManualViewerNotConfiguredTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 try { Process.Start(new ProcessStartInfo { FileName = reader, Arguments = "\"" + Path.GetFullPath(manualPdfPath) + "\"", UseShellExecute = false }); }
-                                catch (Exception ex) { TopmostMessageBox.Show("無法啟動說明書預覽程式：\n\n" + ex.Message, "開啟說明書失敗", MessageBoxButton.OK, MessageBoxImage.Error); }
+                                catch (Exception ex) { TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualOpenFailed"), ex.Message), LocalizationManager.GetString("ManualOpenFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Error); }
                             };
-                            var manualFolderButton = new Button { Content = "說明書資料夾", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = "使用程式設定的檔案瀏覽器開啟說明書所在資料夾，並選取目前說明書" };
+                            var manualFolderButton = new Button { Content = LocalizationManager.GetString("ManualFolderButton"), Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 2, 6, 2), ToolTip = LocalizationManager.GetString("ManualFolderTip") };
                             manualFolderButton.Click += (sender, args) =>
                             {
                                 try
@@ -33010,41 +33028,41 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     string folderPath = Path.GetDirectoryName(fullManualPath) ?? string.Empty;
                                     if (!File.Exists(fullManualPath))
                                     {
-                                        TopmostMessageBox.Show($"找不到目前遊戲的說明書檔案：\n\n{fullManualPath}", "找不到說明書", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                        TopmostMessageBox.Show($"找不到目前遊戲的說明書檔案：\n\n{fullManualPath}", LocalizationManager.GetString("ManualNotFoundTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                                         return;
                                     }
 
                                     if (!LaunchConfiguredImageFolder(fullManualPath, folderPath, out string errorMessage, forceSelectFile: true))
                                     {
-                                        TopmostMessageBox.Show("無法開啟說明書資料夾：\n\n" + errorMessage, "開啟說明書資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualFolderOpenFailed"), errorMessage), LocalizationManager.GetString("ManualFolderOpenFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
                                         return;
                                     }
 
                                     string browserDetail = _imageEditorConfig?.UseCustomBrowser == true
-                                        ? (_imageEditorConfig.BrowserOpenFolder ? "自訂檔案瀏覽器（資料夾）" : "自訂檔案瀏覽器")
-                                        : "檔案總管";
-                                    TxtStatus.Text = $"📂 已使用【{browserDetail}】開啟目前遊戲的說明書位置。";
+                                        ? (_imageEditorConfig.BrowserOpenFolder ? LocalizationManager.GetString("ManualBrowserCustomFolder") : LocalizationManager.GetString("ManualBrowserCustom"))
+                                        : LocalizationManager.GetString("ManualBrowserExplorer");
+                                    TxtStatus.Text = string.Format(LocalizationManager.GetString("ManualFolderOpenedStatus"), browserDetail);
                                 }
                                 catch (Exception ex)
                                 {
-                                    TopmostMessageBox.Show("無法開啟說明書資料夾：\n\n" + ex.Message, "開啟說明書資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualFolderOpenFailed"), ex.Message), LocalizationManager.GetString("ManualFolderOpenFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
                                 }
                             };
 
-                            var pageLabel = new TextBlock { Text = "第 1 / ? 頁", VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
-                            var pageInput = new TextBox { Text = "1", Width = 44, Margin = new Thickness(3, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = "輸入頁碼後按 Enter 或「前往」" };
-                            var goToPageButton = new Button { Content = "前往", Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(2, 2, 6, 2), ToolTip = "跳至指定頁碼" };
-                            var previousPageButton = new Button { Content = "◀ 上一頁", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2), IsEnabled = false };
-                            var nextPageButton = new Button { Content = "下一頁 ▶", Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2) };
-                            var zoomOutButton = new Button { Content = "－", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = "縮小" };
-                            var zoomInput = new TextBox { Text = "100", Width = 42, Margin = new Thickness(2, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = "輸入縮放百分比（5–300），按 Enter 套用" };
-                            var zoomInButton = new Button { Content = "＋", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = "放大" };
+                            var pageLabel = new TextBlock { Text = string.Format(LocalizationManager.GetString("ManualPageLabel"), 1, "?"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 90, TextAlignment = TextAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
+                            var pageInput = new TextBox { Text = "1", Width = 44, Margin = new Thickness(3, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = LocalizationManager.GetString("ManualPageInputTip") };
+                            var goToPageButton = new Button { Content = LocalizationManager.GetString("ManualGoToPage"), Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(2, 2, 6, 2), ToolTip = LocalizationManager.GetString("ManualGoToPageTip") };
+                            var previousPageButton = new Button { Content = LocalizationManager.GetString("ManualPreviousPage"), Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2), IsEnabled = false };
+                            var nextPageButton = new Button { Content = LocalizationManager.GetString("ManualNextPage"), Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(3, 2, 3, 2) };
+                            var zoomOutButton = new Button { Content = "－", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = LocalizationManager.GetString("ManualZoomOutTip") };
+                            var zoomInput = new TextBox { Text = "100", Width = 42, Margin = new Thickness(2, 2, 2, 2), VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, ToolTip = LocalizationManager.GetString("ManualZoomInputTip") };
+                            var zoomInButton = new Button { Content = "＋", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(3, 2, 3, 2), ToolTip = LocalizationManager.GetString("ManualZoomInTip") };
                             var resetZoomButton = new Button
                             {
-                                Content = "回到最適比例",
+                                Content = LocalizationManager.GetString("ManualResetZoom"),
                                 Padding = new Thickness(8, 4, 8, 4),
                                 Margin = new Thickness(6, 2, 3, 2),
-                                ToolTip = "恢復自動適寬的最適比例",
+                                ToolTip = LocalizationManager.GetString("ManualResetZoomTip"),
                                 IsEnabled = false
                             };
 
@@ -33062,7 +33080,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 int pageIndex = Math.Clamp(oneBasedPage - 1, 0, Math.Max(0, manualPageCount - 1));
                                 if (manualPageImageCache.TryGetValue(pageIndex, out var cachedBitmap)) return cachedBitmap;
-                                if (manualPdfSession == null) throw new InvalidOperationException("PDFium 無法開啟這份說明書。");
+                                if (manualPdfSession == null) throw new InvalidOperationException(LocalizationManager.GetString("ManualPdfOpenError"));
                                 string pngPath = GetManualPagePngPath(pageIndex);
                                 // File.Exists 不代表快取有效：先前渲染中斷可能留下 0 bytes 或不完整 PNG。
                                 bool pngCacheValid = false;
@@ -33199,8 +33217,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 int lastShown = GetManualSpreadLastPage();
                                 pageLabel.Text = lastShown > manualCurrentPage
-                                    ? $"第 {manualCurrentPage}–{lastShown} / {manualPageCount} 頁"
-                                    : $"第 {manualCurrentPage} / {manualPageCount} 頁";
+                                    ? string.Format(LocalizationManager.GetString("ManualPageRangeLabel"), manualCurrentPage, lastShown, manualPageCount)
+                                    : string.Format(LocalizationManager.GetString("ManualPageLabel"), manualCurrentPage, manualPageCount);
                                 previousPageButton.IsEnabled = GetManualPreviousPage() < manualCurrentPage;
                                 nextPageButton.IsEnabled = GetManualNextPage() > manualCurrentPage;
                                 if (!pageInput.IsKeyboardFocused) pageInput.Text = manualCurrentPage.ToString(CultureInfo.InvariantCulture);
@@ -33706,38 +33724,42 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             zoomOutButton.Click += (sender, args) => ApplyManualZoom(manualZoom - 0.1);
                             resetZoomButton.Click += (sender, args) => RestoreOptimalManualZoom();
 
-                            // Keep the mode selector at the top, but place page/zoom controls
-                            // at the bottom of the manual tab and center each row horizontally.
-                            var modeToolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 2, 4, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+                            // Fixed rows: prevent translated labels from overlapping the PDF canvas.
+                            var modeToolbar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 3, 4, 2) };
                             modeToolbar.Children.Add(modeLabel);
                             modeToolbar.Children.Add(modeCombo);
-                            modeToolbar.Children.Add(previewManualButton);
-                            modeToolbar.Children.Add(manualFolderButton);
 
-                            var doubleOptionsToolbar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+                            var manualActionToolbar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 0, 4, 5) };
+                            manualActionToolbar.Children.Add(previewManualButton);
+                            manualActionToolbar.Children.Add(manualFolderButton);
+
+                            var doubleOptionsToolbar = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 0, 4, 4) };
                             doubleOptionsToolbar.Children.Add(doubleStartLabel);
                             doubleOptionsToolbar.Children.Add(doubleStartCombo);
                             doubleOptionsToolbar.Children.Add(doubleOrderLabel);
                             doubleOptionsToolbar.Children.Add(doubleOrderCombo);
 
-                            var pageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
+                            var pageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 2, 2, 2) };
                             pageControls.Children.Add(previousPageButton);
                             pageControls.Children.Add(pageLabel);
                             pageControls.Children.Add(nextPageButton);
-                            pageControls.Children.Add(new TextBlock { Text = "跳至頁：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 2, 0) });
-                            pageControls.Children.Add(pageInput);
-                            pageControls.Children.Add(goToPageButton);
 
-                            var zoomControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 4) };
-                            zoomControls.Children.Add(new TextBlock { Text = "縮放：", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) });
+                            var goToPageControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 2, 2, 2) };
+                            goToPageControls.Children.Add(new TextBlock { Text = LocalizationManager.GetString("ManualJumpToPageLabel"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) });
+                            goToPageControls.Children.Add(pageInput);
+                            goToPageControls.Children.Add(goToPageButton);
+
+                            var zoomControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 2, 2, 4) };
+                            zoomControls.Children.Add(new TextBlock { Text = LocalizationManager.GetString("ManualZoomLabel"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) });
                             zoomControls.Children.Add(zoomOutButton);
                             zoomControls.Children.Add(zoomInput);
                             zoomControls.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
                             zoomControls.Children.Add(zoomInButton);
                             zoomControls.Children.Add(resetZoomButton);
 
-                            var bottomControls = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 2, 4, 4) };
+                            var bottomControls = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(2, 2, 2, 4) };
                             bottomControls.Children.Add(pageControls);
+                            bottomControls.Children.Add(goToPageControls);
                             bottomControls.Children.Add(zoomControls);
                             void UpdateManualToolbarVisibility()
                             {
@@ -33766,9 +33788,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                             };
                             DockPanel.SetDock(modeToolbar, Dock.Top);
+                            DockPanel.SetDock(manualActionToolbar, Dock.Top);
                             DockPanel.SetDock(doubleOptionsToolbar, Dock.Top);
                             DockPanel.SetDock(bottomControls, Dock.Bottom);
                             manualTabLayout.Children.Add(modeToolbar);
+                            manualTabLayout.Children.Add(manualActionToolbar);
                             manualTabLayout.Children.Add(doubleOptionsToolbar);
                             manualTabLayout.Children.Add(bottomControls);
                             manualTabLayout.Children.Add(manualContentHost);
@@ -33796,8 +33820,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 Padding = new Thickness(0),
                                 AllowDrop = true
                             };
-                            var manualImageTab = new TabItem { Header = "封面圖像" };
-                            var manualPdfTab = new TabItem { Header = "PDF 閱讀", Content = originalManualContent };
+                            var manualImageTab = new TabItem { Header = LocalizationManager.GetString("ManualCoverImageTab") };
+                            var manualPdfTab = new TabItem { Header = LocalizationManager.GetString("ManualPdfReadingTab"), Content = originalManualContent };
 
                             string manualImagePath = GetManualPreviewImagePathForRom(selectedGame!);
                             var manualImage = new System.Windows.Controls.Image
@@ -33856,7 +33880,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                         $"exception={ex}");
                                     manualImageHost.Children.Add(new TextBlock
                                     {
-                                        Text = "無法載入說明書第一頁圖片：\n" + ex.Message,
+                                        Text = string.Format(LocalizationManager.GetString("ManualCoverLoadFailed"), ex.Message),
                                         TextWrapping = TextWrapping.Wrap,
                                         HorizontalAlignment = HorizontalAlignment.Center,
                                         VerticalAlignment = VerticalAlignment.Center,
@@ -33874,7 +33898,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             {
                                 manualImageHost.Children.Add(new TextBlock
                                 {
-                                    Text = "封面圖像尚未產生。\n請重新匯入 PDF 以產生封面圖像。",
+                                    Text = LocalizationManager.GetString("ManualCoverNotGenerated"),
                                     TextWrapping = TextWrapping.Wrap,
                                     HorizontalAlignment = HorizontalAlignment.Center,
                                     VerticalAlignment = VerticalAlignment.Center,
@@ -33884,26 +33908,26 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             }
 
                             var manualImageMenu = new ContextMenu();
-                            var manualImagePreviewItem = new MenuItem { Header = "圖檔預覽" };
+                            var manualImagePreviewItem = new MenuItem { Header = LocalizationManager.GetString("ImagePreviewAction") };
                             manualImagePreviewItem.Click += (sender, args) =>
                             {
                                 string path = GetManualPreviewImagePathForRom(selectedGame!);
                                 if (File.Exists(path)) LaunchConfiguredImagePreview(path, selectedGame!.RomName, "Manual");
-                                else TopmostMessageBox.Show("找不到說明書第一頁圖片。", "圖檔預覽", MessageBoxButton.OK, MessageBoxImage.Information);
+                                else TopmostMessageBox.Show(LocalizationManager.GetString("ManualCoverImageNotFound"), LocalizationManager.GetString("ImagePreviewAction"), MessageBoxButton.OK, MessageBoxImage.Information);
                             };
-                            var manualImageEditItem = new MenuItem { Header = "圖檔編輯" };
+                            var manualImageEditItem = new MenuItem { Header = LocalizationManager.GetString("ImageEditAction") };
                             manualImageEditItem.Click += (sender, args) =>
                             {
                                 string path = GetManualPreviewImagePathForRom(selectedGame!);
                                 string editor = _imageEditorConfig?.EditorPath?.Trim() ?? string.Empty;
                                 if (!File.Exists(path))
                                 {
-                                    TopmostMessageBox.Show("找不到說明書第一頁圖片。", "圖檔編輯", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(LocalizationManager.GetString("ManualCoverImageNotFound"), LocalizationManager.GetString("ImageEditAction"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor))
                                 {
-                                    TopmostMessageBox.Show("請先設定圖檔編輯程式。", "圖檔編輯", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(LocalizationManager.GetString("MainImageEditorNotConfigured"), LocalizationManager.GetString("ImageEditAction"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 try
@@ -33923,38 +33947,38 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 }
                                 catch (Exception ex)
                                 {
-                                    TopmostMessageBox.Show("無法啟動圖檔編輯程式：\n\n" + ex.Message, "圖檔編輯失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageEditorLaunchFailed"), ex.Message), LocalizationManager.GetString("ImageEditAction"), MessageBoxButton.OK, MessageBoxImage.Error);
                                 }
                             };
-                            var manualImageFolderItem = new MenuItem { Header = "開啟圖片資料夾" };
+                            var manualImageFolderItem = new MenuItem { Header = LocalizationManager.GetString("OpenImageFolderAction") };
                             manualImageFolderItem.Click += (sender, args) =>
                             {
                                 string path = GetManualPreviewImagePathForRom(selectedGame!);
                                 string folder = Path.GetDirectoryName(path) ?? string.Empty;
                                 if (!Directory.Exists(folder))
                                 {
-                                    TopmostMessageBox.Show("找不到說明書圖片資料夾：\n\n" + folder, "開啟圖片資料夾", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageFolderNotFound"), folder), LocalizationManager.GetString("OpenImageFolderAction"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 if (!LaunchConfiguredImageFolder(path, folder, out string errorMessage, forceSelectFile: File.Exists(path)))
-                                    TopmostMessageBox.Show("無法開啟圖片資料夾：\n\n" + errorMessage, "開啟圖片資料夾失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageFolderOpenFailed"), errorMessage), LocalizationManager.GetString("OpenImageFolderAction"), MessageBoxButton.OK, MessageBoxImage.Error);
                             };
-                            var manualPreviewPdfItem = new MenuItem { Header = "預覽說明書" };
+                            var manualPreviewPdfItem = new MenuItem { Header = LocalizationManager.GetString("ManualPreviewButton") };
                             manualPreviewPdfItem.Click += (sender, args) =>
                             {
                                 string reader = _imageEditorConfig?.ManualPreviewPath?.Trim() ?? string.Empty;
                                 if (string.IsNullOrWhiteSpace(manualPdfPath) || !File.Exists(manualPdfPath))
                                 {
-                                    TopmostMessageBox.Show("找不到目前遊戲的 PDF 說明書。", "預覽說明書", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(LocalizationManager.GetString("MainManualPdfNotFound"), LocalizationManager.GetString("ManualPreviewButton"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 if (string.IsNullOrWhiteSpace(reader) || !File.Exists(reader))
                                 {
-                                    TopmostMessageBox.Show("請先設定說明書預覽程式。", "預覽說明書", MessageBoxButton.OK, MessageBoxImage.Information);
+                                    TopmostMessageBox.Show(LocalizationManager.GetString("MainManualViewerNotConfigured"), LocalizationManager.GetString("ManualPreviewButton"), MessageBoxButton.OK, MessageBoxImage.Information);
                                     return;
                                 }
                                 try { Process.Start(new ProcessStartInfo { FileName = reader, Arguments = "\"" + Path.GetFullPath(manualPdfPath) + "\"", UseShellExecute = false }); }
-                                catch (Exception ex) { TopmostMessageBox.Show("無法啟動說明書預覽程式：\n\n" + ex.Message, "預覽說明書失敗", MessageBoxButton.OK, MessageBoxImage.Error); }
+                                catch (Exception ex) { TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualOpenFailed"), ex.Message), LocalizationManager.GetString("ManualOpenFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Error); }
                             };
                             manualImageMenu.Items.Add(manualImagePreviewItem);
                             manualImageMenu.Items.Add(manualImageEditItem);
@@ -35016,7 +35040,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_selectedGame == null)
             {
                 TopmostMessageBox.Show(
-                    "請先選擇一款遊戲。",
+                    LocalizationManager.GetString("MainSelectGameFirst"),
                     "圖檔預覽",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -35183,7 +35207,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_selectedGame == null)
             {
                 TopmostMessageBox.Show(
-                    "請先選擇一款遊戲。",
+                    LocalizationManager.GetString("MainSelectGameFirst"),
                     "圖檔編輯",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -35623,7 +35647,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_selectedGame == null)
             {
-                TopmostMessageBox.Show("請先選擇一款遊戲。", "開啟圖片資料夾",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectGameFirst"), "開啟圖片資料夾",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -36765,7 +36789,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
             if (_isSavingToDisk)
             {
-                TxtStatus.Text = "⚠️ 系統正在安全寫入硬碟快取中，請稍候再按 F5。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusDataCacheSaving");
                 _isRebootingByF5 = false;
                 ReleaseF5RebootGateAfterInputDrain(Dispatcher);
                 return;
@@ -36773,7 +36797,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_isEditingMode || _isPreparingEditBackup)
             {
-                TxtStatus.Text = "⚠️ 請先完成「資料鎖定」或「放棄修改」，再按 F5 重新載入。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusDataLockRequired");
                 _isRebootingByF5 = false;
                 ReleaseF5RebootGateAfterInputDrain(Dispatcher);
                 return;
@@ -36862,7 +36886,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 // 暫停正在執行的遊玩時間 Timer。ROM 資料已直接提交 SQLite，F5 不再重寫 JSON。
                 playTimeState = SuspendGamePlayTimeForF5Refresh();
-                TxtStatus.Text = "SQLite 模式：直接重新載入已提交的 ROM 快取……";
+                TxtStatus.Text = LocalizationManager.GetString("StatusReloadingCache");
 
                 // 5. 模擬舊版新視窗的初始搜尋狀態，並淘汰所有可能覆蓋新資料的舊非同步工作。
                 ResetSearchStateForF5Refresh();
@@ -36904,7 +36928,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _isRebootingByF5 = false;
                 this.IsEnabled = true;
                 await RestoreKeyboardFocusAfterF5Async(keyboardFocusBeforeF5);
-                TxtStatus.Text = "✅ F5 重新載入完成。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusReloadComplete");
                 // 最後才執行輕量診斷，避免 F5 完成訊息立刻蓋掉診斷警告。
                 await RunLightweightGameDataDiagnosticAsync();
 
@@ -36932,7 +36956,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 this.IsEnabled = true;
                 ResumeGamePlayTimeAfterF5Refresh(playTimeState);
-                TxtStatus.Text = $"⚠️ F5 重新載入失敗：{ex.Message}";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusReloadFailed"), ex.Message);
 
                 TopmostMessageBox.Show(
                     $"F5 重新載入失敗：\n\n{ex.Message}\n\n原視窗已保留；若快取提交成功，請確認畫面後再試一次。",
@@ -37101,7 +37125,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 只有舊 JSON 模式才保留進入管理器前的既有安全提交。
             if (!_useSqliteRomCache && _isDataDirty)
             {
-                TxtStatus.Text = "💾 正在進行備份前的資料同步寫入...";
+                TxtStatus.Text = LocalizationManager.GetString("StatusBackupSync");
                 bool saved = await FlushRomCacheToDiskRealAsync();
                 if (!saved)
                 {
@@ -37305,7 +37329,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 config.MessInfoPath = win.MessInfoPath;
 
                 SaveMameTextConfig(config);
-                TxtStatus.Text = "✅ MAME 與 Softlist 說明檔路徑設定已成功儲存！";
+                TxtStatus.Text = LocalizationManager.GetString("StatusMamePathSaved");
 
                 // 如果目前右側正選中遊戲，即時重新整理右側預覽面板
                 UpdateRightPanelPreview();
@@ -37409,7 +37433,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RebuildSortWeightsAfterNameChange();
             BuildGroupIndex();
             RefreshListKeepSearchMode();
-            TxtStatus.Text = "✅ 遊戲名稱管理設定已更新並即時刷新畫面！";
+            TxtStatus.Text = LocalizationManager.GetString("StatusGameNameSettingsUpdated");
         }
 
         // =========================================================
@@ -37982,7 +38006,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (!string.IsNullOrWhiteSpace(aiResultName))
                     break;
 
-                TxtStatus.Text = "❌ AI 搜尋失敗或未傳回有效結果。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusAiSearchFailed");
                 string choice = ShowAliasSearchNoResultDialog(_cachedGameAISettings.SelectedService);
 
                 if (string.Equals(choice, "RETRY", StringComparison.Ordinal))
@@ -39379,7 +39403,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isEditingMode)
             {
                 TopmostMessageBox.Show(
-                    "目前正在資料編輯模式，請先離開編輯模式後才能進入卡片模式。",
+                    LocalizationManager.GetString("MainExitEditBeforeCardMode"),
                     "無法切換卡片模式",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -39538,8 +39562,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 7. Modern → Traditional
             // =========================================================
 
-            BtnToggleViewMode.Content =
-                "🔄 切換為：卡片模式";
+            BtnToggleViewMode.Content = LocalizationManager.GetString("ToggleViewModeAction");
             if (MenuDatagridSetting != null)
                 MenuDatagridSetting.Visibility = Visibility.Collapsed;
 
@@ -41870,7 +41893,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (TxtTotalPages != null)
             {
-                TxtTotalPages.Text = $" / {_totalPages} 頁";
+                TxtTotalPages.Text = string.Format(LocalizationManager.GetString("CardPageOfTotal"), _totalPages);
             }
 
             if (PageSlider != null)
@@ -42082,8 +42105,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 根據目前狀態動態切換文字
                     itemToggleGroup.Header =
                         selectedRom.IsGroupExpanded
-                            ? "📁 收合群組"
-                            : "📂 展開群組";
+                            ? LocalizationManager.GetString("CollapseGroupMenu")
+                            : LocalizationManager.GetString("ExpandGroupMenu");
                 }
                 else
                 {
@@ -42110,8 +42133,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 根據目前 IsExecutable 狀態動態切換文字
                 itemToggleExecutable.Header =
                     selectedRom.IsExecutable
-                        ? "❌ 標記為不可執行"
-                        : "⭕ 恢復為可執行";
+                        ? LocalizationManager.GetString("MarkNotExecutableAction")
+                        : LocalizationManager.GetString("RestoreExecutableAction");
             }
 
             // =========================================================
@@ -42141,8 +42164,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     itemToggleFavorite.Visibility = Visibility.Visible;
                     itemToggleFavorite.Header = selectedRom.IsFavorite
-                        ? "❌ 移出我的最愛"
-                        : "⭐ 加入我的最愛";
+                        ? LocalizationManager.GetString("RemoveFavoriteAction")
+                        : LocalizationManager.GetString("AddFavoriteAction");
                 }
             }
             // =========================================================
@@ -42431,7 +42454,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     missingEdit = new MenuItem
                     {
-                        Header = "🖼️ 圖檔編輯"
+                        Header = LocalizationManager.GetString("ImageEditAction")
                     };
                     missingEdit.Click += CardMenuEditImage_Click;
 
@@ -42511,7 +42534,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     var emuItem = new MenuItem
                     {
-                        Header = $"▶ 使用 {emu.EmulatorName} 啟動",
+                        Header = string.Format(LocalizationManager.GetString("MenuLaunchWithEmulator"), emu.EmulatorName),
                         Tag = emu
                     };
 
@@ -42535,7 +42558,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 var noEmuItem = new MenuItem
                 {
-                    Header = "(此平台尚未設定任何模擬器)",
+                    Header = LocalizationManager.GetString("MenuNoEmulatorConfigured"),
                     IsEnabled = false
                 };
 
@@ -42576,7 +42599,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 !System.IO.File.Exists(selectedRom.RomPath))
             {
                 TxtStatus.Text =
-                    $"❌ 啟動失敗！檔案已不存在：{selectedRom.RomPath}，禁止執行遊戲！";
+                    string.Format(LocalizationManager.GetString("StatusLaunchFileMissing"), selectedRom.RomPath);
 
                 System.Media.SystemSounds.Hand.Play();
                 return;
@@ -42619,8 +42642,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         return;
                     }
 
-                    TxtStatus.Text =
-                        $"正在呼叫【{activeEmu.EmulatorName}】啟動遊戲：{selectedRom.RomName}...";
+                    TxtStatus.Text = string.Format(
+                        LocalizationManager.GetString("StatusCallingEmulatorToLaunch"),
+                        activeEmu.EmulatorName,
+                        selectedRom.RomName);
 
                     ExecuteRomWithEmulator(selectedRom, activeEmu);
                 }
@@ -43310,7 +43335,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
-                TxtStatus.Text = "📂 已開啟 screenshots 截圖資料夾。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusScreenshotFolderOpened");
             }
             catch (Exception ex)
             {
@@ -43344,7 +43369,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
                 }
 
-                TxtStatus.Text = "📂 已開啟 Translations 截圖翻譯資料夾。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusTranslationFolderOpened");
             }
             catch (Exception ex)
             {
@@ -43458,7 +43483,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 RefreshImageCompletenessMarkDisplay();
 
                 TxtStatus.Text =
-                    "✅ 圖檔與說明書相關程式設定已成功儲存！";
+                    LocalizationManager.GetString("StatusMediaSettingsSaved");
             }
 
             win.GameImageScanRequested -= ImageEditorSettingsWindow_GameImageScanRequested;
@@ -43540,7 +43565,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 else
                 {
                     statusText.Text = "完成掃描";
-                    TxtStatus.Text = "🖼️ 遊戲圖檔與說明書掃描完成，圖片與 Manual 存在狀態已寫入 SQLite。";
+                    TxtStatus.Text = LocalizationManager.GetString("StatusImageManualScanComplete");
                     await Task.Delay(600);
                 }
             }
@@ -45850,7 +45875,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 foreach (string name in queryNames)
                 {
-                    TxtStatus.Text = $"🌐 正在搜尋圖片：{name} / {platform}";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusImageSearchProgress"), name, platform);
 
                     // 這次查詢回傳的所有頁面都會處理，不會因第一頁找到圖片就直接回傳。
                     // 若還需補足候選，才繼續試此名稱的其他關鍵字變體；其他明確名稱
@@ -46281,7 +46306,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string platformForVerification = launchBoxPlatform;
 
                 TxtStatus.Text =
-                    $"🌐 正在搜尋【{parsedKeyword.TitleKeyword}】的【{imageTypeDescription}】圖片...";
+                    string.Format(LocalizationManager.GetString("StatusImageSearchQuery"), parsedKeyword.TitleKeyword, imageTypeDescription);
 
                 // 使用者確認的關鍵字作為本次搜尋依據；搜尋函式仍執行平台限定與無平台限定兩階段。
                 List<AISearchedImageResult> results = await SearchGameDatabaseImageAsync(
@@ -46291,7 +46316,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (results.Count > 0)
                 {
-                    TxtStatus.Text = $"✅ 找到【{imageTypeDescription}】圖片（{results.Count} 張）。";
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusImageSearchResult"), imageTypeDescription, results.Count);
                     return results;
                 }
 
@@ -46395,7 +46420,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isEditingMode || _isPreparingEditBackup)
             {
                 TopmostMessageBox.Show(
-                    "請先完成資料編輯或放棄修改，再執行線上圖片搜尋。",
+                    LocalizationManager.GetString("MainFinishEditBeforeOnlineSearch"),
                     "資料編輯中",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -46405,7 +46430,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isOnlineImageSearchActive)
             {
                 TopmostMessageBox.Show(
-                    "目前已有一個線上圖片搜尋工作正在進行，請等待完成後再啟動新的搜尋。",
+                    LocalizationManager.GetString("MainOnlineSearchAlreadyRunning"),
                     "線上圖片搜尋進行中",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -46801,8 +46826,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(reader) || !File.Exists(reader))
             {
                 TopmostMessageBox.Show(
-                    "請先至「系統與管理 → 圖檔與說明書相關程式設定」設定說明書預覽程式。",
-                    "尚未設定說明書預覽程式",
+                    LocalizationManager.GetString("ManualViewerNotConfigured"),
+                    LocalizationManager.GetString("ManualViewerNotConfiguredTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
                 return;
@@ -46820,8 +46845,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch (Exception ex)
             {
                 TopmostMessageBox.Show(
-                    "無法啟動說明書預覽程式：\n\n" + ex.Message,
-                    "開啟說明書失敗",
+                    string.Format(LocalizationManager.GetString("ManualOpenFailed"), ex.Message),
+                    LocalizationManager.GetString("ManualOpenFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -47726,7 +47751,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     catch (Exception ex)
                     {
                         TopmostMessageBox.Show(
-                            "無法開啟說明書資料夾：\n\n" + ex.Message,
+                            string.Format(LocalizationManager.GetString("ManualFolderOpenFailed"), ex.Message),
                             "開啟圖片資料夾失敗",
                             MessageBoxButton.OK,
                             MessageBoxImage.Error);
@@ -47735,7 +47760,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 else
                 {
                     TopmostMessageBox.Show(
-                        "目前平台尚未設定有效的說明書資料夾。",
+                        LocalizationManager.GetString("MainManualFolderNotConfigured"),
                         "開啟說明書資料夾",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
@@ -48004,7 +48029,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GameRom? manualGame = GetCurrentSelectedGame();
                 if (manualGame != null && !IsManualApplicable(manualGame))
                 {
-                    MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(LocalizationManager.GetString("MainManualNotApplicable"), "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 TabItem? manualTab = imageTabControl?.Items
@@ -48082,7 +48107,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 if (game != null && !IsManualApplicable(game))
                 {
-                    MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(LocalizationManager.GetString("MainManualNotApplicable"), "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
                     e.Handled = true;
                     return;
                 }
@@ -48121,7 +48146,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (game != null && !IsManualApplicable(game))
             {
-                MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationManager.GetString("MainManualNotApplicable"), "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
@@ -48134,7 +48159,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!IsSupportedLibraryImageFile(sourceImage))
             {
-                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
                     "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -48142,7 +48167,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string manualFolder = LoadManualPdfPath(game.Platform);
             if (string.IsNullOrWhiteSpace(manualFolder))
             {
-                TopmostMessageBox.Show("目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSetManualFolderFirst"),
                     "無法匯入 Manual 圖片", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -48270,7 +48295,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     await RefreshImageExistsAndPersistForImportAsync(
                         new List<GameRom> { game }, "DragDropManualImageImport");
                 }
-                TxtStatus.Text = $"已匯入「{game.RomName}」的 Manual 圖片：{Path.GetFileName(destinationPath)}";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusManualImageImported"), game.RomName, Path.GetFileName(destinationPath));
             }
             catch (Exception ex)
             {
@@ -48291,7 +48316,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (game != null && !IsManualApplicable(game))
             {
-                MessageBox.Show("此遊戲設定為沒有說明書，無法匯入 Manual。請先確認遊戲媒體種類。", "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationManager.GetString("MainManualNotApplicable"), "素材不適用", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) ||
@@ -48305,7 +48330,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!File.Exists(sourcePdf) ||
                 !string.Equals(Path.GetExtension(sourcePdf), ".pdf", StringComparison.OrdinalIgnoreCase))
             {
-                TopmostMessageBox.Show("請拖曳有效的 PDF 說明書。", "不支援的檔案",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainDropValidPdf"), "不支援的檔案",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -48313,7 +48338,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string manualFolder = LoadManualPdfPath(game.Platform);
             if (string.IsNullOrWhiteSpace(manualFolder))
             {
-                TopmostMessageBox.Show("目前平台尚未設定說明書資料夾，請先到平台圖檔設定指定 Manual 資料夾。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSetManualFolderFirst"),
                     "無法匯入說明書", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -48888,21 +48913,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) || string.IsNullOrWhiteSpace(game.RomPath))
             {
-                TopmostMessageBox.Show("請先選取有效的遊戲，或將圖片拖曳到指定的遊戲卡片上。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainDropImageOnGameCard"),
                     "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (!IsSupportedLibraryImageFile(sourcePath))
             {
-                TopmostMessageBox.Show("請拖曳有效的圖片檔案（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
                     "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(imageType))
             {
-                TopmostMessageBox.Show("請先選擇要匯入的圖片類別。",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectImageCategory"),
                     "尚未選擇圖片類別", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -48986,7 +49011,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (existingImages.Any(path => string.Equals(
                     Path.GetFullPath(path), sourceFullPath, StringComparison.OrdinalIgnoreCase)))
                 {
-                    TopmostMessageBox.Show("這張圖片已經是該遊戲在此類別使用的圖片，無須再次匯入。",
+                    TopmostMessageBox.Show(LocalizationManager.GetString("MainImageAlreadyImported"),
                         "圖片已存在", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
@@ -49101,7 +49126,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
                 }
 
-                TxtStatus.Text = $"已匯入「{game.RomName}」的「{imageType}」圖片：{Path.GetFileName(targetPath)}";
+                TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusGameImageImported"), game.RomName, imageType, Path.GetFileName(targetPath));
             }
             catch (Exception ex)
             {
@@ -50294,7 +50319,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
-                TxtStatus.Text = "❌ 批次修改公司失敗，已停止後續操作。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusBatchCompanyFailed");
             }
         }
         private async void MenuBatchEdit18Plus_Click(object sender, RoutedEventArgs e)
@@ -50458,7 +50483,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
-                TxtStatus.Text = "❌ 批次修改遊戲媒體種類失敗，已停止後續操作。";
+                TxtStatus.Text = LocalizationManager.GetString("StatusBatchMediaFailed");
             }
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows.Markup;
 
 namespace QuickPlayCSharp.Core
@@ -7,7 +7,11 @@ namespace QuickPlayCSharp.Core
     [MarkupExtensionReturnType(typeof(string))]
     public sealed class LocExtension : MarkupExtension
     {
-        public string Key { get; set; }
+        [ConstructorArgument("Key")]
+        public string Key { get; set; } = string.Empty;
+
+        // XAML designer and parser require a public parameterless constructor.
+        public LocExtension() { }
 
         public LocExtension(string key) => Key = key;
 
