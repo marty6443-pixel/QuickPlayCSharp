@@ -1,4 +1,4 @@
-using System.Configuration;
+﻿using System.Configuration;
 using System.Data;
 using System.IO;
 using System.Threading;
@@ -74,6 +74,10 @@ namespace QuickPlayCSharp
                 Shutdown();
                 return;
             }
+
+            // UI 語系必須在 StartupUri 建立任何 WPF 視窗之前套用。
+            // 首次啟動依 Windows UI 語言選擇；之後使用者選擇會優先於系統語言。
+            QuickPlayCSharp.Core.LocalizationManager.Initialize();
 
             base.OnStartup(e);
 

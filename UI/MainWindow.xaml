@@ -2,8 +2,9 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:QuickPlayCSharp.UI"
+        xmlns:core="clr-namespace:QuickPlayCSharp.Core"
         x:Name="UIWindow"
-        Title="GamePowerCenter - 復古遊戲管理前端"
+        Title="{core:Loc WindowTitle}"
         Width="1920" Height="1080" WindowStartupLocation="CenterScreen"
         MinWidth="1200" MinHeight="770"
         Loaded="Window_Loaded"
@@ -49,12 +50,12 @@
             <ToolBar Band="0" BandIndex="0" Background="Transparent">
 
                 <!-- 1. 最核心動作 -->
-                <Button x:Name="BtnLaunchGame" Content="▶ 執行遊戲" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                <Button x:Name="BtnScan" Content="🔎 掃描 ROM" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnLaunchGame" Content="{core:Loc LaunchGame}" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnScan" Content="{core:Loc ScanRom}" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 2. 搜尋與篩選 -->
-                <Button Content="🔍 關鍵字:" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="點擊這裡全選搜尋框文字" VerticalContentAlignment="Center"/>
+                <Button Content="{core:Loc SearchKeyword}" VerticalAlignment="Center" Margin="0,0,4,0" FontWeight="Bold" Background="Transparent" BorderThickness="0" Foreground="Black" Click="BtnSelectAllSearch_Click" Cursor="Hand" ToolTip="{core:Loc SelectAllSearchTip}" VerticalContentAlignment="Center"/>
                 <Grid Margin="0,0,4,0">
                     <ComboBox x:Name="CmbSearchKey"
                               Width="140"
@@ -73,7 +74,7 @@
                               SelectionChanged="CmbSearchKey_SelectionChanged"
                               KeyDown="CmbSearchKey_KeyDown"
                               PreviewMouseLeftButtonDown="CmbSearchKey_PreviewMouseLeftButtonDown"
-                              ToolTip="空白時點擊可開啟歷史關鍵字；輸入文字後自動搜尋" VerticalAlignment="Center">
+                              ToolTip="{core:Loc SearchHistoryTip}" VerticalAlignment="Center">
 
                         <!--
                             ⭐ 搜尋歷史 ComboBox 專用 Template
@@ -109,48 +110,49 @@
                         </ComboBox.Template>
                     </ComboBox>
 
-                    <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="清空關鍵字並還原清單" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <Button x:Name="BtnClearSearch" Content="×" Width="18" Height="18" HorizontalAlignment="Right" Margin="0,0,4,0" Background="Transparent" BorderThickness="0" Foreground="#999" FontWeight="Bold" Cursor="Hand" Visibility="Collapsed" Click="BtnClearSearch_Click" ToolTip="{core:Loc ClearSearchTip}" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 </Grid>
-                <Button x:Name="BtnSearch" Content="🔍 綜合搜尋" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnSearch" Content="{core:Loc CombinedSearch}" Margin="0,0,12,0" Padding="8,4" Click="BtnSearchRom_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 3. 狀態切換 -->
-                <Button x:Name="BtnToggleEdit" Content="🔒 編輯模式" Margin="0,0,6,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                <Button x:Name="BtnCancelEdit" Content="🔄 放棄" Margin="0,0,6,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                <Button x:Name="BtnClearList" Content="🗑️ 清空" Margin="0,0,12,0" Padding="8,4" Click="BtnClearList_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnToggleEdit" Content="{core:Loc EditMode}" Margin="0,0,6,0" Padding="8,4" Click="BtnToggleEdit_Click" Background="#FFE0E0E0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnCancelEdit" Content="{core:Loc CancelEdit}" Margin="0,0,6,0" Padding="8,4" Click="BtnCancelEdit_Click" Visibility="Collapsed" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnClearList" Content="{core:Loc ClearList}" Margin="0,0,12,0" Padding="8,4" Click="BtnClearList_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
                 <!-- 4. 進階設定與管理下拉選單 (把繁雜按鈕全部收納在這裡) -->
                 <Menu Background="Transparent" VerticalAlignment="Center">
-                    <MenuItem Header="⚙️ 系統設定與管理" Padding="8,4" FontWeight="Bold">
-                        <MenuItem x:Name="BtnAddPlatform" Header="➕ 新增平台" Click="BtnAddPlatform_Click"/>
-                        <MenuItem x:Name="BtnEditPlatform" Header="✏️ 修改平台" Click="BtnEditPlatform_Click"/>
+                    <MenuItem Header="{core:Loc SystemSettings}" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="BtnAddPlatform" Header="{core:Loc AddPlatform}" Click="BtnAddPlatform_Click"/>
+                        <MenuItem x:Name="BtnEditPlatform" Header="{core:Loc EditPlatform}" Click="BtnEditPlatform_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="BtnAddSeries" Header="➕ 新增經典系列" Click="BtnAddSeries_Click"/>
-                        <MenuItem x:Name="BtnEditSeries" Header="✏️ 修改經典系列" Click="BtnEditSeries_Click"/>
+                        <MenuItem x:Name="BtnAddSeries" Header="{core:Loc AddSeries}" Click="BtnAddSeries_Click"/>
+                        <MenuItem x:Name="BtnEditSeries" Header="{core:Loc EditSeries}" Click="BtnEditSeries_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="BtnSettings" Header="🎮 設定模擬器" Click="BtnSettings_Click"/>
-                        <MenuItem x:Name="BtnImageSettings" Header="⚙️ 設定圖檔與說明書位置" Click="BtnImageSettings_Click"/>
+                        <MenuItem x:Name="BtnSettings" Header="{core:Loc EmulatorSettings}" Click="BtnSettings_Click"/>
+                        <MenuItem x:Name="MenuUiLanguage" Header="{core:Loc UiLanguageSettings}" Click="MenuUiLanguage_Click"/>
+                        <MenuItem x:Name="BtnImageSettings" Header="{core:Loc ImageManualLocation}" Click="BtnImageSettings_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="BtnExpandAllGroups" Header="📂 展開所有群組" Click="BtnExpandAllGroups_Click"/>
-                        <MenuItem x:Name="BtnCollapseAllGroups" Header="📁 收合所有群組" Click="BtnCollapseAllGroups_Click"/>
+                        <MenuItem x:Name="BtnExpandAllGroups" Header="{core:Loc ExpandAllGroups}" Click="BtnExpandAllGroups_Click"/>
+                        <MenuItem x:Name="BtnCollapseAllGroups" Header="{core:Loc CollapseAllGroups}" Click="BtnCollapseAllGroups_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="BtnBackupManager" Header="💾 備份與還原管理" Click="BtnBackupManager_Click"/>
-                        <MenuItem x:Name="MenuBuildPlatformBasicGameData" Header="🗃️ 建立平台基本遊戲資料" Click="MenuBuildPlatformBasicGameData_Click"/>
-                        <MenuItem x:Name="MenuGameDataFullDiagnostic" Header="📝 遊戲資料完整診斷" Click="MenuGameDataFullDiagnostic_Click"/>
-                        <MenuItem x:Name="BtnImportIni" Header="📥 匯入舊版 INI" Click="BtnImportIni_Click"/>
-                        <MenuItem x:Name="BtnOpenMameParser" Header="🔎 分析 MAME.XML" Click="BtnOpenMameParser_Click"/>
-                        <MenuItem x:Name="BtnMameTextSettings" Header="📖 設定 MAME/Softlist 說明檔位置" Click="BtnMameTextSettings_Click"/>
+                        <MenuItem x:Name="BtnBackupManager" Header="{core:Loc BackupRestore}" Click="BtnBackupManager_Click"/>
+                        <MenuItem x:Name="MenuBuildPlatformBasicGameData" Header="{core:Loc BuildBasicGameData}" Click="MenuBuildPlatformBasicGameData_Click"/>
+                        <MenuItem x:Name="MenuGameDataFullDiagnostic" Header="{core:Loc FullGameDataDiagnostic}" Click="MenuGameDataFullDiagnostic_Click"/>
+                        <MenuItem x:Name="BtnImportIni" Header="{core:Loc ImportLegacyIni}" Click="BtnImportIni_Click"/>
+                        <MenuItem x:Name="BtnOpenMameParser" Header="{core:Loc AnalyzeMameXml}" Click="BtnOpenMameParser_Click"/>
+                        <MenuItem x:Name="BtnMameTextSettings" Header="{core:Loc MameSoftlistTextLocation}" Click="BtnMameTextSettings_Click"/>
                         <Separator />
-                        <MenuItem x:Name="BtnGameNameSettings" Header="🌐 遊戲名稱管理" Click="BtnGameNameSettings_Click"/>
-                        <MenuItem x:Name="BtnTypeSettings" Header="🎮 遊戲類型管理" Click="BtnTypeSettings_Click"/>
-                        <MenuItem x:Name="BtnLanguageSettings" Header="🌐 遊戲語言管理" Click="BtnLanguageSettings_Click"/>
-                        <MenuItem x:Name="MenuImageEditorSettings" Header="🖼️ 圖檔與說明書相關程式設定" Click="MenuImageEditorSettings_Click"/>
+                        <MenuItem x:Name="BtnGameNameSettings" Header="{core:Loc GameNameManagement}" Click="BtnGameNameSettings_Click"/>
+                        <MenuItem x:Name="BtnTypeSettings" Header="{core:Loc GameTypeManagement}" Click="BtnTypeSettings_Click"/>
+                        <MenuItem x:Name="BtnLanguageSettings" Header="{core:Loc GameLanguageManagement}" Click="BtnLanguageSettings_Click"/>
+                        <MenuItem x:Name="MenuImageEditorSettings" Header="{core:Loc ImageEditorProgramSettings}" Click="MenuImageEditorSettings_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="MenuOpenScreenshotFolder" Header="📂 開啟截圖資料夾" Click="MenuOpenScreenshotFolder_Click"/>
-                        <MenuItem x:Name="MenuOpenScreenshotTranslationFolder" Header="📂 開啟截圖翻譯資料夾" Click="MenuOpenTranslationFolder_Click"/>
+                        <MenuItem x:Name="MenuOpenScreenshotFolder" Header="{core:Loc OpenScreenshotFolder}" Click="MenuOpenScreenshotFolder_Click"/>
+                        <MenuItem x:Name="MenuOpenScreenshotTranslationFolder" Header="{core:Loc OpenScreenshotTranslationFolder}" Click="MenuOpenTranslationFolder_Click"/>
                         <Separator x:Name="MenuDatagridSettingSeparator"/>
-                        <MenuItem x:Name="MenuDatagridSetting" Header="📋 資料模式項目管理" Click="MenuDatagridSetting_Click"/>
+                        <MenuItem x:Name="MenuDatagridSetting" Header="{core:Loc DataModeItemManagement}" Click="MenuDatagridSetting_Click"/>
                     </MenuItem>
                 </Menu>
 
@@ -159,12 +161,12 @@
                 <!-- 🎯 檢視模式與圖片種類控制群組 -->
                 <StackPanel Orientation="Horizontal" Margin="0" VerticalAlignment="Center">
                     <!-- 切換顯示模式按鈕 -->
-                    <Button x:Name="BtnToggleViewMode" Content="🔄 切換為：卡片模式" 
+                    <Button x:Name="BtnToggleViewMode" Content="{core:Loc ToggleViewMode}" 
                             Padding="10,5" Margin="0,0,10,0" Click="BtnToggleViewMode_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                     <!-- 僅在「現代模式」才出現的圖片種類與分頁導航容器 -->
                     <StackPanel x:Name="ModernModeOptionsPanel" Orientation="Horizontal" Visibility="Collapsed">
-                        <TextBlock Text="卡片圖片種類：" VerticalAlignment="Center" Foreground="Black" Margin="0,0,6,0"/>
+                        <TextBlock Text="{core:Loc CardImageType}" VerticalAlignment="Center" Foreground="Black" Margin="0,0,6,0"/>
                         <ComboBox x:Name="CmbCardImageType" Width="110" Height="26" VerticalContentAlignment="Center"
                                   SelectionChanged="CmbCardImageType_SelectionChanged" VerticalAlignment="Center">
                             <ComboBoxItem Content="Title" IsSelected="True" VerticalContentAlignment="Center"/>
@@ -179,13 +181,13 @@
 
                 <!-- 說明選單 -->
                 <Menu Background="Transparent" VerticalAlignment="Center">
-                    <MenuItem Header="📖 說明" Padding="8,4" FontWeight="Bold">
-                        <MenuItem x:Name="MenuShortcutHelp" Header="⌨️ 快速功能鍵說明" Click="MenuShortcutHelp_Click"/>
+                    <MenuItem Header="{core:Loc Help}" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="MenuShortcutHelp" Header="{core:Loc ShortcutHelp}" Click="MenuShortcutHelp_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="MenuAbout" Header="ℹ️ 關於 GPC" Click="MenuAbout_Click"/>
-                        <MenuItem x:Name="MenuGitHub" Header="🌐 GitHub 專案網頁" Click="MenuGitHub_Click"/>
+                        <MenuItem x:Name="MenuAbout" Header="{core:Loc AboutGpc}" Click="MenuAbout_Click"/>
+                        <MenuItem x:Name="MenuGitHub" Header="{core:Loc GithubProject}" Click="MenuGitHub_Click"/>
                         <Separator/>
-                        <MenuItem x:Name="MenuGameStatics" Header="📊 GPC遊戲統計" Click="MenuGameStatics_Click"/>
+                        <MenuItem x:Name="MenuGameStatics" Header="{core:Loc GameStatistics}" Click="MenuGameStatics_Click"/>
                     </MenuItem>
                 </Menu>
 
@@ -316,37 +318,37 @@
 
                             <DataGrid.ContextMenu>
                                 <ContextMenu Opened="RomContextMenu_Opened">
-                                    <MenuItem Name="MenuDirectLaunch" Header="▶ 執行遊戲" Click="BtnLaunchGame_RightClick"/>
-                                    <MenuItem Name="MenuLaunchWith" Header="🎮 使用指定模擬器執行"></MenuItem>
+                                    <MenuItem Name="MenuDirectLaunch" Header="{core:Loc LaunchGame}" Click="BtnLaunchGame_RightClick"/>
+                                    <MenuItem Name="MenuLaunchWith" Header="{core:Loc LaunchWithEmulator}"></MenuItem>
 
                                     <!-- ⭐ 傳統模式：資料編輯 / 資料鎖定 / 放棄編輯 -->
                                     <Separator x:Name="MenuSeparatorEdit" Visibility="Visible"/>
                                     <MenuItem Name="MenuEditData"
-                                              Header="✏️ 資料編輯"
+                                              Header="{core:Loc EditData}"
                                               Click="BtnToggleEdit_Click"/>
                                     <MenuItem Name="MenuCancelEdit"
-                                              Header="↩️ 放棄編輯"
+                                              Header="{core:Loc DiscardEdit}"
                                               Click="BtnCancelEdit_Click"
                                               Visibility="Collapsed"/>
 
                                     <Separator x:Name="MenuSeparatorGroup" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuCreateGroup" Header="📦 建立遊戲群組" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuToggleGroup" Header="📂 展開群組" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuUngroup" Header="🔓 取消遊戲群組" Click="MenuUngroup_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuCreateGroup" Header="{core:Loc CreateGameGroup}" Click="MenuCreateGroup_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuToggleGroup" Header="{core:Loc ExpandGroup}" Click="MenuToggleGroup_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuUngroup" Header="{core:Loc UngroupGames}" Click="MenuUngroup_Click" Visibility="Collapsed"/>
                                     <Separator x:Name="MenuExeFav" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuToggleExecutable" Header="❌ 標記為不可執行" Click="MenuToggleExecutable_Click"/>
+                                    <MenuItem Name="MenuToggleExecutable" Header="{core:Loc MarkNotExecutable}" Click="MenuToggleExecutable_Click"/>
                                     <MenuItem Name="MenuBatchToggleExecutable"
-                                              Header="❌ 批次標記為不可執行"
+                                              Header="{core:Loc BatchMarkNotExecutable}"
                                               Click="MenuBatchToggleExecutable_Click"
                                               Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuToggleFavorite" Header="⭐ 加入我的最愛" Click="MenuToggleFavorite_Click"/>
+                                    <MenuItem Name="MenuToggleFavorite" Header="{core:Loc AddFavorite}" Click="MenuToggleFavorite_Click"/>
                                     <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuAddToSeries" Header="➕ 加入經典系列" Visibility="Visible"></MenuItem>
-                                    <MenuItem Name="MenuRemoveFromSeries" Header="❌ 移出經典系列" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuAddToSeries" Header="{core:Loc AddClassicSeries}" Visibility="Visible"></MenuItem>
+                                    <MenuItem Name="MenuRemoveFromSeries" Header="{core:Loc RemoveClassicSeries}" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 批次修改 -->
                                     <Separator x:Name="MenuPlayTimeSeparator" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuResetPlayTime"
-                                              Header="⏱ 重置累積時間"
+                                              Header="{core:Loc ResetPlayTime}"
                                               Click="MenuResetPlayTime_Click"
                                               Visibility="Collapsed"/>
 
@@ -354,19 +356,19 @@
                                            Visibility="Collapsed"/>
 
                                     <MenuItem Name="MenuBatchEdit"
-                                          Header="🛠️ 批次修改"
+                                          Header="{core:Loc BatchEdit}"
                                           Visibility="Collapsed">
 
                                         <MenuItem Name="MenuBatchEditType"
-                                              Header="類型"
+                                              Header="{core:Loc Type}"
                                               Click="MenuBatchEditType_Click"/>
 
                                         <MenuItem Name="MenuBatchEditLanguage"
-                                              Header="語言"
+                                              Header="{core:Loc Language}"
                                               Click="MenuBatchEditLanguage_Click"/>
 
                                         <MenuItem Name="MenuBatchEditCompany"
-                                              Header="公司"
+                                              Header="{core:Loc Company}"
                                               Click="MenuBatchEditCompany_Click"/>
 
                                         <MenuItem Name="MenuBatchEdit18Plus"
@@ -374,34 +376,34 @@
                                               Click="MenuBatchEdit18Plus_Click"/>
 
                                         <MenuItem Name="MenuBatchEditEmulator"
-                                              Header="執行模擬器"
+                                              Header="{core:Loc RunEmulator}"
                                               Click="MenuBatchEditEmulator_Click"/>
 
                                         <MenuItem Name="MenuBatchEditGameMediaType"
-                                              Header="遊戲媒體種類"
+                                              Header="{core:Loc GameMediaType}"
                                               Click="MenuBatchEditGameMediaType_Click"/>
                                         
                                         <MenuItem Name="MenuBatchEditCompleted"
-                                              Header="已通關"
+                                              Header="{core:Loc Completed}"
                                               Click="MenuBatchEditCompleted_Click"/>
 
                                         <MenuItem Name="MenuBatchEditSeries"
-                                              Header="經典系列"
+                                              Header="{core:Loc ClassicSeries}"
                                               Click="MenuBatchEditSeries_Click"/>
                                         
                                     </MenuItem>
                                     <Separator x:Name="MenuSeparatorAlias" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuSearchCrossPlatformSimilar" Header="🔍 跨平台搜尋相似遊戲" Click="MenuSearchCrossPlatformSimilar_Click"/>
-                                    <MenuItem Name="MenuSearchAlias" Header="🔍 搜尋譯名" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuSearchAliasBatch" Header="🔍 批次搜尋遊戲譯名" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuSearchCrossPlatformSimilar" Header="{core:Loc SearchSimilarAcrossPlatforms}" Click="MenuSearchCrossPlatformSimilar_Click"/>
+                                    <MenuItem Name="MenuSearchAlias" Header="{core:Loc SearchTranslatedName}" Click="MenuSearchAlias_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuSearchAliasBatch" Header="{core:Loc BatchSearchTranslatedName}" Click="MenuSearchAliasBatch_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 編輯模式專用刪除 -->
                                     <Separator x:Name="MenuSeparatorDelete" Visibility="Collapsed"/>
-                                    <MenuItem Name="MenuDeleteGame" Header="❌ 刪除" Click="MenuDeleteGame_Click" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuDeleteGame" Header="{core:Loc Delete}" Click="MenuDeleteGame_Click" Visibility="Collapsed"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
 
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="遊戲名稱" Width="300" SortMemberPath="SortWeight" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc GameName}" Width="300" SortMemberPath="SortWeight" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Grid VerticalAlignment="Center" Margin="{Binding DisplayMargin}">
@@ -435,7 +437,7 @@
                                                 <Viewbox Grid.Column="2" Width="13" Height="13" Margin="4,0,2,0"
                                                          VerticalAlignment="Center"
                                                          Visibility="{Binding Converter={StaticResource ImageCompletenessVisibilityConverter}}"
-                                                         ToolTip="素材完整：所有圖片種類與說明書均已存在">
+                                                         ToolTip="{core:Loc MaterialCompleteTip}">
                                                     <Grid Width="13" Height="13">
                                                         <Ellipse Fill="Transparent" Stroke="#169B70" StrokeThickness="1.15"/>
                                                         <Path Data="M 3.0,6.7 L 5.4,9.0 L 10.0,4.1"
@@ -456,7 +458,7 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTemplateColumn Header="類型" Width="180" SortMemberPath="SortGameType" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc Type}" Width="180" SortMemberPath="SortGameType" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding GameType}" VerticalAlignment="Center" Margin="5,0"
@@ -481,7 +483,7 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTemplateColumn Header="語言" Width="100" SortMemberPath="SortLanguage" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc Language}" Width="100" SortMemberPath="SortLanguage" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding Language}" VerticalAlignment="Center" Margin="5,0"
@@ -506,7 +508,7 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="發行年份" SortMemberPath="SortPublishYear" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc ReleaseYear}" SortMemberPath="SortPublishYear" Binding="{Binding PublishYear, UpdateSourceTrigger=PropertyChanged}" Width="80" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -514,7 +516,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="公司" SortMemberPath="SortCompany" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc Company}" SortMemberPath="SortCompany" Binding="{Binding Company, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -524,7 +526,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="運行平台" SortMemberPath="SortPlatform" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc Platform}" SortMemberPath="SortPlatform" Binding="{Binding DisplayPlatform}" IsReadOnly="True" Width="180" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -534,7 +536,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="玩家" SortMemberPath="SortMaxPlayers" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc Players}" SortMemberPath="SortMaxPlayers" Binding="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" Width="50" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -542,7 +544,7 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="檔案路徑" SortMemberPath="SortRomPath" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
+                                <DataGridTextColumn Header="{core:Loc FilePath}" SortMemberPath="SortRomPath" Binding="{Binding RomPath, UpdateSourceTrigger=PropertyChanged}" Width="350">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -578,7 +580,7 @@
                                 </DataGridTemplateColumn>
 
                                 <DataGridComboBoxColumn x:Name="RomEmulatorComboBoxColumn" 
-                                                      Header="執行模擬器" 
+                                                      Header="{core:Loc RunEmulator}" 
                                                       SelectedItemBinding="{Binding Emulator, UpdateSourceTrigger=PropertyChanged}" 
                                                       DisplayMemberPath="EmulatorName" 
                                                       SortMemberPath="SortEmulator" 
@@ -598,7 +600,7 @@
                                     </DataGridComboBoxColumn.EditingElementStyle>
                                 </DataGridComboBoxColumn>
 
-                                <DataGridTextColumn Header="專屬參數" SortMemberPath="SortParameters" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc Parameters}" SortMemberPath="SortParameters" Binding="{Binding Parameters, UpdateSourceTrigger=PropertyChanged}" Width="150" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -608,7 +610,7 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTextColumn Header="累計遊玩時間"
+                                <DataGridTextColumn Header="{core:Loc PlayTime}"
                                                     SortMemberPath="SortTotalPlayTimeSeconds"
                                                     Binding="{Binding TotalPlayTimeDisplay}"
                                                     Width="150"
@@ -623,7 +625,7 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTemplateColumn Header="遊戲媒體種類" Width="180" SortMemberPath="SortGameMediaType" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc GameMediaType}" Width="180" SortMemberPath="SortGameMediaType" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding GameMediaType, Converter={StaticResource GameMediaTypeDisplayConverter}}" VerticalAlignment="Center" Margin="5,0"/>
@@ -632,17 +634,17 @@
                                     <DataGridTemplateColumn.CellEditingTemplate>
                                         <DataTemplate>
                                             <ComboBox SelectedValue="{Binding GameMediaType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SelectedValuePath="Tag" Loaded="GameMediaTypeComboBox_Loaded" DropDownOpened="V20ComboBox_DropDownOpened" SelectionChanged="GameMediaTypeComboBox_SelectionChanged" PreviewKeyDown="GameMediaTypeComboBox_PreviewKeyDown" VerticalContentAlignment="Center">
-                                                <ComboBoxItem Content="預設" Tag="Default"/>
-                                                <ComboBoxItem Content="實體版，有說明書" Tag="PhysicalWithManual"/>
-                                                <ComboBoxItem Content="實體版，無說明書" Tag="PhysicalNoManual"/>
-                                                <ComboBoxItem Content="網路下載版，有說明書" Tag="DigitalWithManual"/>
-                                                <ComboBoxItem Content="網路下載版，無說明書" Tag="DigitalNoManual"/>
+                                                <ComboBoxItem Content="{core:Loc Default}" Tag="Default"/>
+                                                <ComboBoxItem Content="{core:Loc PhysicalWithManual}" Tag="PhysicalWithManual"/>
+                                                <ComboBoxItem Content="{core:Loc PhysicalNoManual}" Tag="PhysicalNoManual"/>
+                                                <ComboBoxItem Content="{core:Loc DigitalWithManual}" Tag="DigitalWithManual"/>
+                                                <ComboBoxItem Content="{core:Loc DigitalNoManual}" Tag="DigitalNoManual"/>
                                             </ComboBox>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTemplateColumn Header="已通關" Width="60" SortMemberPath="SortIsCompleted" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc Completed}" Width="60" SortMemberPath="SortIsCompleted" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#22AA22" FontWeight="Bold" FontSize="12">
@@ -666,7 +668,7 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="備註說明" SortMemberPath="SortComment" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc Notes}" SortMemberPath="SortComment" Binding="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" Width="250" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -677,7 +679,7 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
-                                <DataGridTemplateColumn Header="經典系列" SortMemberPath="Series" Width="180" CanUserResize="True">
+                                <DataGridTemplateColumn Header="{core:Loc ClassicSeries}" SortMemberPath="Series" Width="180" CanUserResize="True">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock VerticalAlignment="Center" Margin="5,0"
@@ -723,7 +725,7 @@
                                     </DataGridTemplateColumn.CellEditingTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTextColumn Header="譯名" SortMemberPath="SortAlternativeName" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300" CanUserResize="True">
+                                <DataGridTextColumn Header="{core:Loc AlternativeName}" SortMemberPath="SortAlternativeName" Binding="{Binding AlternativeName, UpdateSourceTrigger=PropertyChanged}" Width="300" CanUserResize="True">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -754,7 +756,7 @@
 
                                 <Image x:Name="ImgPlatformLogo" Grid.Row="0" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
-                                <GroupBox x:Name="GrpPlatformDesc" Grid.Row="1" Header=" 平台說明 " Margin="0,5,0,0" Padding="5">
+                                <GroupBox x:Name="GrpPlatformDesc" Grid.Row="1" Header="{core:Loc PlatformDescription}" Margin="0,5,0,0" Padding="5">
                                     <TextBox x:Name="TxtPlatformDescriptionView" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                                 </GroupBox>
                             </Grid>
@@ -777,63 +779,63 @@
                         <ContextMenu Opened="RomCardContextMenu_Opened">
 
                             <MenuItem Name="CardMenuDirectLaunch"
-                      Header="▶ 執行遊戲"
+                      Header="{core:Loc LaunchGame}"
                       Click="BtnLaunchGame_RightClick"/>
 
                             <MenuItem Name="CardMenuLaunchWith"
-                      Header="🎮 使用指定模擬器執行"/>
+                      Header="{core:Loc LaunchWithEmulator}"/>
 
                             <Separator Name="CardMenuSeparatorGroup"/>
 
                             <MenuItem Name="CardMenuToggleGroup"
-                      Header="📂 展開群組"
+                      Header="{core:Loc ExpandGroup}"
                                        Click="CardMenuToggleGroup_Click"
                       Visibility="Collapsed"/>
 
                             <MenuItem Name="CardMenuToggleExecutable"
-                      Header="❌ 標記為不可執行"
+                      Header="{core:Loc MarkNotExecutable}"
                                       Click="MenuToggleExecutable_Click"/>
 
                             <MenuItem Name="CardMenuToggleFavorite"
-                      Header="⭐ 加入我的最愛"
+                      Header="{core:Loc AddFavorite}"
                                       Click="MenuToggleFavorite_Click"/>
 
                             <Separator Name="CardMenuSeparatorSeries"
                        Visibility="Collapsed"/>
 
                             <MenuItem Name="CardMenuAddToSeries"
-                      Header="➕ 加入經典系列"/>
+                      Header="{core:Loc AddClassicSeries}"/>
 
                             <MenuItem Name="CardMenuRemoveFromSeries"
-                      Header="❌ 移出經典系列"
+                      Header="{core:Loc RemoveClassicSeries}"
                                       Click="CardMenuRemoveFromSeries_Click"
                       Visibility="Collapsed"/>
 
                             <Separator/>
 
                             <MenuItem Name="CardMenuSearchCrossPlatformSimilar"
-                      Header="🔍 跨平台搜尋相似遊戲"
+                      Header="{core:Loc SearchSimilarAcrossPlatforms}"
                                       Click="MenuSearchCrossPlatformSimilar_Click"/>
 
                             <Separator/>
                             <MenuItem Name="CardMenuImagePreview"
-                      Header="👁️ 圖檔預覽"
+                      Header="{core:Loc ImagePreview}"
                                       Click="CardMenuPreviewImage_Click"/>
 
                             <MenuItem Name="CardMenuImageEdit"
-                      Header="🖼️ 圖片編輯"
+                      Header="{core:Loc ImageEdit}"
                                       Click="CardMenuEditImage_Click"/>
 
                             <MenuItem Name="CardMenuOpenImageFolder"
-                      Header="📁 開啟圖片資料夾"
+                      Header="{core:Loc OpenImageFolder}"
                                       Click="CardMenuOpenImageFolder_Click"/>
 
                             <MenuItem Name="CardMenuAISearchImage"
-                      Header="🌐 線上搜尋圖片"
+                      Header="{core:Loc OnlineImageSearch}"
                                       Click="CardMenuAISearchImage_Click"/>
 
                             <MenuItem Name="CardMenuPreviewManual"
-                      Header="📖 預覽說明書"
+                      Header="{core:Loc PreviewManual}"
                       Visibility="Collapsed"
                                       Click="CardMenuPreviewManual_Click"/>
 
@@ -1071,7 +1073,7 @@
                                         <Viewbox Grid.Column="1" Width="13" Height="13" Margin="4,0,0,0"
                                                  VerticalAlignment="Center"
                                                  Visibility="{Binding Converter={StaticResource ImageCompletenessVisibilityConverter}}"
-                                                 ToolTip="素材完整：所有圖片種類與說明書均已存在">
+                                                 ToolTip="{core:Loc MaterialCompleteTip}">
                                             <Grid Width="13" Height="13">
                                                 <Ellipse Fill="Transparent" Stroke="#169B70" StrokeThickness="1.15"/>
                                                 <Path Data="M 3.0,6.7 L 5.4,9.0 L 10.0,4.1"
@@ -1147,12 +1149,12 @@
 
                         <!-- ⭐ 排序控制放在分頁列左側 -->
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="排序：" VerticalAlignment="Center" Foreground="Black" Margin="2,0,5,0"/>
+                            <TextBlock Text="{core:Loc Sort}" VerticalAlignment="Center" Foreground="Black" Margin="2,0,5,0"/>
                             <ComboBox x:Name="CmbCardSort" Width="105" Height="26" VerticalContentAlignment="Center"
                                       SelectionChanged="CmbCardSort_SelectionChanged" VerticalAlignment="Center"/>
                             <Button x:Name="BtnCardSortDirection" Width="30" Height="26" Margin="3,0,0,0"
                                     Content="↑" FontSize="14" FontWeight="Bold" Padding="0"
-                                    Click="BtnCardSortDirection_Click" ToolTip="目前：遞增，點擊切換為遞減" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                                    Click="BtnCardSortDirection_Click" ToolTip="{core:Loc SortDirectionTip}" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1163,7 +1165,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnFirstPage_Click"
-                ToolTip="第一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
+                ToolTip="{core:Loc FirstPage}" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="⏮"
                        FontSize="11"
@@ -1178,7 +1180,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnPrevPage_Click"
-                ToolTip="上一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
+                ToolTip="{core:Loc PreviousPage}" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="◀"
                        FontSize="9"
@@ -1196,7 +1198,7 @@
                 Maximum="1"
                 Value="1"
                 Thumb.DragCompleted="PageSlider_DragCompleted"
-                ToolTip="快速跳頁"/>
+                ToolTip="{core:Loc QuickPageJump}"/>
 
                         <!-- 頁碼 -->
                         <StackPanel Orientation="Horizontal"
@@ -1209,10 +1211,10 @@
                      TextAlignment="Center"
                      VerticalContentAlignment="Center"
                      KeyDown="TxtCurrentPageInput_KeyDown"
-                     ToolTip="輸入頁面後按 Enter 換頁" VerticalAlignment="Center"/>
+                     ToolTip="{core:Loc EnterPageTip}" VerticalAlignment="Center"/>
 
                             <TextBlock x:Name="TxtTotalPages"
-                       Text=" / 1 頁"
+                       Text="{core:Loc PageOfOne}"
                        VerticalAlignment="Center"
                        Margin="4,0,0,0"
                        FontSize="11"/>
@@ -1225,7 +1227,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnNextPage_Click"
-                ToolTip="下一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
+                ToolTip="{core:Loc NextPage}" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="▶"
                        FontSize="9"
@@ -1240,7 +1242,7 @@
                 Height="26"
                 Margin="1,0"
                 Click="BtnLastPage_Click"
-                ToolTip="最後一頁" VerticalAlignment="Center" VerticalContentAlignment="Center">
+                ToolTip="{core:Loc LastPage}" VerticalAlignment="Center" VerticalContentAlignment="Center">
 
                             <TextBlock Text="⏭"
                        FontSize="11"

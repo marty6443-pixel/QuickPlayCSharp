@@ -2816,6 +2816,7 @@ namespace QuickPlayCSharp.UI
         {
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
+            MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
             InstallGroupSelectionKeyboardHandler();
             InitializeDatagridColumnSettings();
             InitializeSearchHistoryComboBox();
@@ -2844,7 +2845,7 @@ namespace QuickPlayCSharp.UI
             this.DataContext = this;
 
             // 直接從 AboutWindow 讀取統一的版本號來設定標題
-            this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+            this.Title = string.Format(LocalizationManager.GetString("WindowTitleVersion"), QuickPlayCSharp.UI.AboutWindow.AppVersion);
 
             // ⭐ 卡片模式視窗縮放監聽
             this.SizeChanged += MainWindow_SizeChanged;
@@ -2963,7 +2964,7 @@ namespace QuickPlayCSharp.UI
             this.IsVisibleChanged += MainWindow_IsVisibleChanged;
             this.StateChanged += MainWindow_StateChanged;
             this.DataContext = this;
-            this.Title = $"GamePowerCenter - 復古遊戲管理前端 - v{QuickPlayCSharp.UI.AboutWindow.AppVersion}";
+            this.Title = string.Format(LocalizationManager.GetString("WindowTitleVersion"), QuickPlayCSharp.UI.AboutWindow.AppVersion);
 
             this.SizeChanged += MainWindow_SizeChanged;
 
@@ -5861,7 +5862,7 @@ namespace QuickPlayCSharp.UI
                         // 同一 MainWindow 內 F5 時，不能只改旗標；也要把卡片模式視覺控制項
                         // 還原成原本新視窗的 Traditional 初始狀態。
                         _isModernCardView = false;
-                        BtnToggleViewMode.Content = "🔄 切換為：卡片模式";
+                        BtnToggleViewMode.Content = LocalizationManager.GetString("CardMode");
                         if (MenuDatagridSetting != null)
                             MenuDatagridSetting.Visibility = Visibility.Visible;
                         if (MenuDatagridSettingSeparator != null)
@@ -39842,7 +39843,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             //=========================================================
             _isModernCardView = true;
 
-            BtnToggleViewMode.Content = "🔄 切換為：資料模式";
+            BtnToggleViewMode.Content = LocalizationManager.GetString("DataMode");
             if (MenuDatagridSetting != null)
                 MenuDatagridSetting.Visibility = Visibility.Collapsed;
             if (MenuDatagridSettingSeparator != null)
@@ -51283,6 +51284,14 @@ RoutedEventArgs e)
             statWin.ShowDialog();
         }
 
+        private void MenuUiLanguage_Click(object sender, RoutedEventArgs e)
+        {
+            var window = new UiLanguageSettingsWindow
+            {
+                Owner = this
+            };
+            window.ShowDialog();
+        }
     }
 
 /// <summary>
@@ -51424,4 +51433,6 @@ internal static class GpcDebug
             throw new NotSupportedException();
         }
     }
+
+
 }
