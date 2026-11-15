@@ -7,6 +7,7 @@ using System.Diagnostics;
 using Microsoft.VisualBasic.FileIO;
 using System.Windows;
 using System.Windows.Controls;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -95,8 +96,8 @@ namespace QuickPlayCSharp.UI
             ChkFullImageIncludeFlyer.IsChecked = fullImageIncludeFlyer;
 
             CbAIImageSearchMode.Items.Clear();
-            CbAIImageSearchMode.Items.Add("Gemini Image Search（付費 API）");
-            CbAIImageSearchMode.Items.Add("免費測試（Gemini 3.1 Flash-Lite + DuckDuckGo Images）");
+            CbAIImageSearchMode.Items.Add(LocalizationManager.GetString("ImgEditorPaidMode"));
+            CbAIImageSearchMode.Items.Add(LocalizationManager.GetString("ImgEditorFreeMode"));
             CbAIImageSearchMode.SelectedIndex =
                 string.Equals(aiImageSearchMode, "FreeLiteDuckDuckGo", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
@@ -208,8 +209,8 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new OpenFileDialog
             {
-                Filter = "執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
-                Title = "請選擇自訂檔案瀏覽器"
+                Filter = LocalizationManager.GetString("ImgEditorExecutableFilter"),
+                Title = LocalizationManager.GetString("ImgEditorSelectCustomBrowser")
             };
 
             string currentPath = TxtBrowserPath.Text?.Trim() ?? string.Empty;
@@ -250,7 +251,7 @@ namespace QuickPlayCSharp.UI
         // ============================================================
         private void BtnBrowseManualPreview_Click(object sender, RoutedEventArgs e)
         {
-            var dialog = new OpenFileDialog { Filter = "執行檔 (*.exe)|*.exe", Title = "請選擇說明書預覽程式" };
+            var dialog = new OpenFileDialog { Filter = LocalizationManager.GetString("ImgEditorExecutableOnlyFilter"), Title = LocalizationManager.GetString("ImgEditorSelectManualViewer") };
             string currentPath = TxtManualPreviewPath.Text?.Trim() ?? string.Empty;
             if (File.Exists(currentPath)) dialog.InitialDirectory = Path.GetDirectoryName(currentPath);
             if (dialog.ShowDialog() == true) TxtManualPreviewPath.Text = dialog.FileName;
@@ -263,8 +264,8 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new OpenFileDialog
             {
-                Filter = "執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
-                Title = "請選擇圖檔編輯程式"
+                Filter = LocalizationManager.GetString("ImgEditorExecutableFilter"),
+                Title = LocalizationManager.GetString("ImgEditorSelectImageEditor")
             };
 
             string currentPath = TxtEditorPath.Text?.Trim() ?? string.Empty;
@@ -307,8 +308,8 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new OpenFileDialog
             {
-                Filter = "執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
-                Title = "請選擇圖檔預覽程式"
+                Filter = LocalizationManager.GetString("ImgEditorExecutableFilter"),
+                Title = LocalizationManager.GetString("ImgEditorSelectImageViewer")
             };
 
             string currentPath = TxtPreviewPath.Text?.Trim() ?? string.Empty;
@@ -368,8 +369,8 @@ namespace QuickPlayCSharp.UI
                     if (string.IsNullOrWhiteSpace(browserPath) || !File.Exists(browserPath))
                     {
                         TopmostMessageBox.Show(
-                            "自訂檔案瀏覽器尚未設定或檔案不存在，請先確認上方設定。",
-                            "無法開啟資料夾",
+                            LocalizationManager.GetString("ImgEditorCustomBrowserMissing"),
+                            LocalizationManager.GetString("ImgEditorCannotOpenFolder"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Warning);
                         return;
@@ -414,8 +415,8 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 TopmostMessageBox.Show(
-                    $"開啟圖檔暫存資料夾失敗：{ex.Message}",
-                    "錯誤",
+                    string.Format(LocalizationManager.GetString("ImgEditorOpenTempFailed"), ex.Message),
+                    LocalizationManager.GetString("ImgEditorError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -432,7 +433,7 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new Window
             {
-                Title = "清空圖檔暫存資料夾",
+                Title = LocalizationManager.GetString("ImgEditorClearTempTitle"),
                 Width = 430,
                 Height = 155,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -444,7 +445,7 @@ namespace QuickPlayCSharp.UI
             var panel = new StackPanel { Margin = new Thickness(16) };
             panel.Children.Add(new TextBlock
             {
-                Text = "請選擇清空方式：",
+                Text = LocalizationManager.GetString("ImgEditorChooseClearMethod"),
                 Margin = new Thickness(0, 0, 0, 18),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -459,7 +460,7 @@ namespace QuickPlayCSharp.UI
 
             var recycleButton = new Button
             {
-                Content = "清空至資源回收筒",
+                Content = LocalizationManager.GetString("ImgEditorRecycleBin"),
                 MinWidth = 125,
                 Height = 30,
                 Margin = new Thickness(0, 0, 8, 0)
@@ -472,7 +473,7 @@ namespace QuickPlayCSharp.UI
 
             var permanentButton = new Button
             {
-                Content = "完全清空",
+                Content = LocalizationManager.GetString("ImgEditorPermanentClear"),
                 MinWidth = 90,
                 Height = 30,
                 Margin = new Thickness(0, 0, 8, 0)
@@ -485,7 +486,7 @@ namespace QuickPlayCSharp.UI
 
             var cancelButton = new Button
             {
-                Content = "取消",
+                Content = LocalizationManager.GetString("ImgEditorCancel"),
                 MinWidth = 70,
                 Height = 30,
                 IsCancel = true
@@ -519,8 +520,8 @@ namespace QuickPlayCSharp.UI
                 if (!Directory.Exists(tempPath))
                 {
                     TopmostMessageBox.Show(
-                        "圖檔暫存資料夾目前不存在，無需清空。",
-                        "提示",
+                        LocalizationManager.GetString("ImgEditorTempFolderMissing"),
+                        LocalizationManager.GetString("ImgEditorInfo"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                     return;
@@ -559,17 +560,17 @@ namespace QuickPlayCSharp.UI
 
                 TopmostMessageBox.Show(
                     action == TempFolderClearAction.RecycleBin
-                        ? "圖檔暫存資料夾已清空，內容已移至資源回收筒。"
-                        : "圖檔暫存資料夾已完全清空。",
-                    "完成",
+                        ? LocalizationManager.GetString("ImgEditorTempClearedRecycle")
+                        : LocalizationManager.GetString("ImgEditorTempClearedPermanent"),
+                    LocalizationManager.GetString("ImgEditorCompleted"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 TopmostMessageBox.Show(
-                    $"清空圖檔暫存資料夾失敗：{ex.Message}",
-                    "錯誤",
+                    string.Format(LocalizationManager.GetString("ImgEditorClearTempFailed"), ex.Message),
+                    LocalizationManager.GetString("ImgEditorError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -661,8 +662,8 @@ namespace QuickPlayCSharp.UI
                 string.IsNullOrWhiteSpace(browserPath))
             {
                 TopmostMessageBox.Show(
-                    "已選擇「自訂檔案瀏覽器」，請指定瀏覽器程式。",
-                    "設定錯誤",
+                    LocalizationManager.GetString("ImgEditorCustomBrowserRequired"),
+                    LocalizationManager.GetString("ImgEditorSettingsError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -674,8 +675,8 @@ namespace QuickPlayCSharp.UI
                 !File.Exists(browserPath))
             {
                 TopmostMessageBox.Show(
-                    "指定的自訂檔案瀏覽器不存在，請重新選擇。",
-                    "設定錯誤",
+                    LocalizationManager.GetString("ImgEditorCustomBrowserNotFound"),
+                    LocalizationManager.GetString("ImgEditorSettingsError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -690,8 +691,8 @@ namespace QuickPlayCSharp.UI
                 !File.Exists(editorPath))
             {
                 TopmostMessageBox.Show(
-                    "指定的圖檔編輯程式不存在，請重新選擇。",
-                    "設定錯誤",
+                    LocalizationManager.GetString("ImgEditorImageEditorNotFound"),
+                    LocalizationManager.GetString("ImgEditorSettingsError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -706,8 +707,8 @@ namespace QuickPlayCSharp.UI
                 !File.Exists(previewPath))
             {
                 TopmostMessageBox.Show(
-                    "指定的圖檔預覽程式不存在，請重新選擇。",
-                    "設定錯誤",
+                    LocalizationManager.GetString("ImgEditorImageViewerNotFound"),
+                    LocalizationManager.GetString("ImgEditorSettingsError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -718,7 +719,7 @@ namespace QuickPlayCSharp.UI
             string manualPreviewPath = TxtManualPreviewPath.Text?.Trim() ?? string.Empty;
             if (!string.IsNullOrWhiteSpace(manualPreviewPath) && !File.Exists(manualPreviewPath))
             {
-                TopmostMessageBox.Show("指定的說明書預覽程式不存在，請重新選擇。", "設定錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("ImgEditorManualViewerNotFound"), LocalizationManager.GetString("ImgEditorSettingsError"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

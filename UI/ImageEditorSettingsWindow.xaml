@@ -1,7 +1,8 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.ImageEditorSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="圖檔與說明書相關程式設定"
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc ImgEditorTitle}"
         Width="650"
         Height="485"
         WindowStartupLocation="CenterOwner"
@@ -40,7 +41,7 @@
         <!-- 圖檔預覽程式 -->
         <TextBlock Grid.Row="0"
                    Grid.Column="0"
-                   Text="圖檔預覽程式："
+                   Text="{loc:Loc ImgEditorPreviewApp}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -54,21 +55,21 @@
         <Button x:Name="BtnBrowsePreview"
                 Grid.Row="0"
                 Grid.Column="2"
-                Content="瀏覽"
+                Content="{loc:Loc ImgEditorBrowse}"
                 Height="28"
                 Margin="0,0,0,10"
                 Click="BtnBrowsePreview_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
 
         <!-- 說明書預覽程式 -->
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="說明書預覽程式：" VerticalAlignment="Center" Margin="0,0,10,10"/>
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:Loc ImgEditorManualPreviewApp}" VerticalAlignment="Center" Margin="0,0,10,10"/>
         <TextBox x:Name="TxtManualPreviewPath" Grid.Row="1" Grid.Column="1" Height="28" VerticalContentAlignment="Center" Margin="0,0,8,10" VerticalAlignment="Center"/>
-        <Button x:Name="BtnBrowseManualPreview" Grid.Row="1" Grid.Column="2" Content="瀏覽" Height="28" Margin="0,0,0,10" Click="BtnBrowseManualPreview_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+        <Button x:Name="BtnBrowseManualPreview" Grid.Row="1" Grid.Column="2" Content="{loc:Loc ImgEditorBrowse}" Height="28" Margin="0,0,0,10" Click="BtnBrowseManualPreview_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
         <!-- 圖檔編輯程式 -->
         <TextBlock Grid.Row="2"
                    Grid.Column="0"
-                   Text="圖檔編輯程式："
+                   Text="{loc:Loc ImgEditorEditApp}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -82,7 +83,7 @@
         <Button x:Name="BtnBrowse"
                 Grid.Row="2"
                 Grid.Column="2"
-                Content="瀏覽"
+                Content="{loc:Loc ImgEditorBrowse}"
                 Height="28"
                 Margin="0,0,0,10"
                 Click="BtnBrowse_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
@@ -91,7 +92,7 @@
         <!-- 圖檔編輯程式參數 -->
         <TextBlock Grid.Row="3"
                    Grid.Column="0"
-                   Text="圖檔編輯程式參數："
+                   Text="{loc:Loc ImgEditorEditArguments}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -107,7 +108,7 @@
         <!-- 圖檔檔案瀏覽器 -->
         <TextBlock Grid.Row="4"
                    Grid.Column="0"
-                   Text="圖檔檔案瀏覽器："
+                   Text="{loc:Loc ImgEditorFileBrowser}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -119,21 +120,21 @@
 
             <!-- 使用 RadioButton，兩者只能選一個 -->
             <RadioButton x:Name="RdoExplorer"
-                         Content="檔案總管"
+                         Content="{loc:Loc ImgEditorExplorer}"
                          GroupName="BrowserMode"
                          VerticalAlignment="Center"
                          Margin="0,0,18,0"
                          Checked="BrowserMode_Checked" VerticalContentAlignment="Center"/>
 
             <RadioButton x:Name="RdoCustomBrowser"
-                         Content="自訂檔案瀏覽器"
+                         Content="{loc:Loc ImgEditorCustomBrowser}"
                          GroupName="BrowserMode"
                          VerticalAlignment="Center"
                          Margin="0,0,18,0"
                          Checked="BrowserMode_Checked" VerticalContentAlignment="Center"/>
             
             <CheckBox x:Name="ChkBrowserOpenFolder"
-                  Content="用資料夾開啟" 
+                  Content="{loc:Loc ImgEditorOpenFolder}" 
                       VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <!-- 用資料夾開啟 -->
@@ -155,7 +156,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0"
-                       Text="自訂檔案瀏覽器："
+                       Text="{loc:Loc ImgEditorCustomBrowser}"
                        VerticalAlignment="Center"
                        Margin="0,0,10,0"/>
 
@@ -167,7 +168,7 @@
 
             <Button x:Name="BtnBrowseBrowser"
                     Grid.Column="2"
-                    Content="瀏覽"
+                    Content="{loc:Loc ImgEditorBrowse}"
                     Height="28"
                     Click="BtnBrowseBrowser_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
@@ -188,7 +189,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0"
-                       Text="自訂檔案瀏覽器參數："
+                       Text="{loc:Loc ImgEditorCustomBrowserArguments}"
                        VerticalAlignment="Center"
                        Margin="0,0,10,0"/>
 
@@ -206,7 +207,7 @@
         <!-- AI 網路圖片搜尋模式 -->
         <TextBlock Grid.Row="7"
                    Grid.Column="0"
-                   Text="AI 圖片搜尋模式："
+                   Text="{loc:Loc ImgEditorAISearchMode}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"
                    Visibility="Collapsed"
@@ -219,13 +220,13 @@
                   Height="28"
                   VerticalContentAlignment="Center"
                   Margin="0,0,0,10"
-                  ToolTip="付費模式使用 Gemini 3.1 Flash Image + Google Image Search；免費模式使用 Gemini 3.1 Flash-Lite 產生搜尋詞，再由 DuckDuckGo Images 搜尋實際圖片。"
+                  ToolTip="{loc:Loc ImgEditorAISearchModeTip}"
                   Visibility="Collapsed" VerticalAlignment="Center"/>
 
         <!-- AI 網路圖片搜尋模型 -->
         <TextBlock Grid.Row="8"
                    Grid.Column="0"
-                   Text="AI 圖片搜尋模型："
+                   Text="{loc:Loc ImgEditorAISearchModel}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"
                    Visibility="Collapsed"
@@ -239,13 +240,13 @@
                   IsEditable="True"
                   VerticalContentAlignment="Center"
                   Margin="0,0,0,10"
-                  ToolTip="可直接輸入新的 Gemini 模型名稱，儲存後會自動加入下拉清單。"
+                  ToolTip="{loc:Loc ImgEditorAISearchModelTip}"
                   Visibility="Collapsed" VerticalAlignment="Center"/>
 
         <!-- 遊戲截圖儲存格式 -->
         <TextBlock Grid.Row="9"
                    Grid.Column="0"
-                   Text="遊戲截圖儲存格式："
+                   Text="{loc:Loc ImgEditorScreenshotFormat}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -272,7 +273,7 @@
         <!-- 說明書自動生成圖檔格式 -->
         <TextBlock Grid.Row="10"
                    Grid.Column="0"
-                   Text="說明書自動生成圖檔格式："
+                   Text="{loc:Loc ImgEditorManualImageFormat}"
                    VerticalAlignment="Center"
                    Margin="0,0,10,10"/>
 
@@ -300,7 +301,7 @@
                     Orientation="Horizontal"
                     Margin="0,0,0,10">
 
-            <TextBlock Text="顯示圖檔完整旗標?"
+            <TextBlock Text="{loc:Loc ImgEditorShowCompleteness}"
                        VerticalAlignment="Center"
                        Margin="0,0,10,0"/>
 
@@ -316,7 +317,7 @@
                     Grid.ColumnSpan="3"
                     Orientation="Horizontal"
                     Margin="0,0,0,10">
-            <TextBlock Text="全圖檔完整遊戲包括："
+            <TextBlock Text="{loc:Loc ImgEditorFullImageIncludes}"
                        VerticalAlignment="Center"
                        Margin="0,0,12,0"/>
             <CheckBox x:Name="ChkFullImageIncludeBox"
@@ -339,21 +340,21 @@
                     Margin="0,0,0,10">
 
             <Button x:Name="BtnGameImageScan"
-                    Content="遊戲圖檔與說明書掃描"
+                    Content="{loc:Loc ImgEditorGameImageScan}"
                     Width="159"
                     Height="30"
                     Margin="0,0,8,0"
                     Click="BtnGameImageScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnOpenImageTempFolder"
-                    Content="開啟圖檔暫存資料夾"
+                    Content="{loc:Loc ImgEditorOpenTempFolder}"
                     MinWidth="155"
                     Height="30"
                     Margin="0,0,8,0"
                     Click="BtnOpenImageTempFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnClearImageTempFolder"
-                    Content="清空圖檔暫存資料夾"
+                    Content="{loc:Loc ImgEditorClearTempFolder}"
                     MinWidth="155"
                     Height="30"
                     Click="BtnClearImageTempFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
@@ -368,7 +369,7 @@
                     Orientation="Horizontal"
                     Margin="0,0,0,10">
 
-            <TextBlock Text="截圖後是否直接詢問置換原圖庫(Title/ScreenShot)?"
+            <TextBlock Text="{loc:Loc ImgEditorAskReplace}"
                        VerticalAlignment="Center"
                        Margin="0,0,10,0"/>
 
@@ -385,7 +386,7 @@
                     HorizontalAlignment="Right">
 
             <Button x:Name="BtnSave"
-                    Content="儲存設定"
+                    Content="{loc:Loc ImgEditorSave}"
                     Width="80"
                     Height="30"
                     Margin="0,0,8,0"
@@ -393,7 +394,7 @@
                     Click="BtnSave_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
             <Button x:Name="BtnCancel"
-                    Content="取消"
+                    Content="{loc:Loc ImgEditorCancel}"
                     Width="80"
                     Height="30"
                     IsCancel="True"
