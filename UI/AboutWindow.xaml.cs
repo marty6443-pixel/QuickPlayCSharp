@@ -1,5 +1,6 @@
-﻿using System.Windows;
+using System.Windows;
 
+using QuickPlayCSharp.Core;
 namespace QuickPlayCSharp.UI
 {
     public partial class AboutWindow : Window
@@ -12,7 +13,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
 
             // 顯示帶有版號的標題
-            TxtTitleVersion.Text = $"GamePowerCenter - 復古遊戲管理前端 v{AppVersion}";
+            TxtTitleVersion.Text = string.Format(LocalizationManager.GetString("About_VersionTitleFormat"), AppVersion);
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

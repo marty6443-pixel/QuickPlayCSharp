@@ -1,8 +1,9 @@
-﻿using System.Configuration;
+using System.Configuration;
 using System.Data;
 using System.IO;
 using System.Threading;
 using System.Windows;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp
 {
@@ -43,6 +44,9 @@ namespace QuickPlayCSharp
                 return;
             }
 
+            // 語系必須先初始化，確保啟動階段的錯誤訊息也使用使用者選定語言。
+            LocalizationManager.Initialize();
+
             // 啟動時先確認 GPC 必要資料夾存在，避免後續功能因目錄不存在而失敗。
             // 所有目錄統一使用小寫名稱；只建立缺少的目錄，不清除既有內容。
             try
@@ -67,17 +71,13 @@ namespace QuickPlayCSharp
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"無法建立 GPC 必要資料夾，程式將停止啟動。\n\n{ex.Message}",
-                    "資料夾初始化失敗",
+                    string.Format(LocalizationManager.GetString("AppStartupFolderFailureBody"), ex.Message),
+                    LocalizationManager.GetString("AppStartupFolderFailureTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
                 Shutdown();
                 return;
             }
-
-            // UI 語系必須在 StartupUri 建立任何 WPF 視窗之前套用。
-            // 首次啟動依 Windows UI 語言選擇；之後使用者選擇會優先於系統語言。
-            QuickPlayCSharp.Core.LocalizationManager.Initialize();
 
             base.OnStartup(e);
 

@@ -1,7 +1,8 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.BackupManagerWindow"
+<Window x:Class="QuickPlayCSharp.UI.BackupManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="遊戲前端 - 設定檔備份管理" Height="400" Width="500" 
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc Bkp_Title}" Height="400" Width="560" MinWidth="520" SizeToContent="Width" 
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Closing="Window_Closing">
     <Grid Margin="12">
         <Grid.RowDefinitions>
@@ -12,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <!-- 提示標題 -->
-        <TextBlock Grid.Row="0" Text="📦 現有的設定檔備份清單 (ZIP 格式)：" FontWeight="Bold" Margin="0,0,0,8" VerticalAlignment="Center"/>
+        <TextBlock Grid.Row="0" Text="{loc:Loc Bkp_ListHeader}" FontWeight="Bold" Margin="0,0,0,8" VerticalAlignment="Center"/>
 
         <!-- 備份列表 ListBox -->
         <ListBox x:Name="BackupListBox" Grid.Row="1" Margin="0,0,0,12" 
@@ -26,10 +27,10 @@
 
         <!-- 下方按鈕列 -->
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button x:Name="BtnCreate" Content="➕ 產生備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnCreate_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <Button x:Name="BtnRestore" Content="🔄 還原備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <Button x:Name="BtnDelete" Content="🗑️ 移除備份" Width="90" Height="28" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <Button x:Name="BtnClose" Content="關閉" Width="70" Height="28" IsDefault="True" Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnCreate" Content="{loc:Loc Bkp_Create}" Height="28" Padding="9,3" Margin="0,0,8,0" Click="BtnCreate_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnRestore" Content="{loc:Loc Bkp_Restore}" Height="28" Padding="9,3" Margin="0,0,8,0" Click="BtnRestore_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnDelete" Content="{loc:Loc Bkp_Delete}" Height="28" Padding="9,3" Margin="0,0,8,0" Click="BtnDelete_Click" IsEnabled="False" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="BtnClose" Content="{loc:Loc Bkp_Close}" Height="28" Padding="9,3" IsDefault="True" Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

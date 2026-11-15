@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -79,11 +79,11 @@ namespace QuickPlayCSharp.UI
 
                 if (isSoftlist)
                 {
-                    TabArcade.Header = "Softlist掃描";
+                    TabArcade.Header = LocalizationManager.GetString("ASW_TabSoftlistScan");
                 }
                 else
                 {
-                    TabArcade.Header = "大型電玩掃描";
+                    TabArcade.Header = LocalizationManager.GetString("ASW_TabArcade");
                 }
 
                 // 1. 設定模擬器選單
@@ -257,8 +257,8 @@ namespace QuickPlayCSharp.UI
             if (activeExts.Count == 0)
             {
                 TopmostMessageBox.Show(
-                    "目前平台沒有定義任何副檔名格式。",
-                    "系統提示",
+                    LocalizationManager.GetString("ASW_NoExtensionsDefined"),
+                    LocalizationManager.GetString("ASW_SystemNotice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -276,15 +276,15 @@ namespace QuickPlayCSharp.UI
                     ext = ext.Trim();
 
                     if (string.Equals(ext, ".", StringComparison.Ordinal))
-                        return "無副檔名檔案|*";
+                        return LocalizationManager.GetString("ASW_NoExtensionFilesFilter") + "|*";
 
-                    return $"ROM 檔案 ({ext})|*{ext}";
+                    return $"{LocalizationManager.GetString("ASW_RomFilesFilter")} ({ext})|*{ext}";
                 })
                 .ToList();
 
             var dialog = new System.Windows.Forms.OpenFileDialog
             {
-                Title = "選擇要手動加入的 ROM 檔案",
+                Title = LocalizationManager.GetString("ASW_SelectManualRomFiles"),
                 Multiselect = true,
                 CheckFileExists = true,
                 CheckPathExists = true,
@@ -311,8 +311,8 @@ namespace QuickPlayCSharp.UI
                     if (!string.IsNullOrEmpty(Path.GetExtension(file)))
                     {
                         TopmostMessageBox.Show(
-                            "目前選擇的是「無副檔名」格式，請只選擇沒有副檔名的檔案。",
-                            "檔案格式不符",
+                            LocalizationManager.GetString("ASW_NoExtensionMismatchMessage"),
+                            LocalizationManager.GetString("ASW_FileTypeMismatch"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Warning);
 
@@ -349,8 +349,8 @@ namespace QuickPlayCSharp.UI
             if (addedCount == 0 && dialog.FileNames.Length > 0)
             {
                 TopmostMessageBox.Show(
-                    "這次選取的檔案都已經在清單中，沒有新增重複項目。",
-                    "手動增加 ROM",
+                    LocalizationManager.GetString("ASW_NoNewFilesAdded"),
+                    LocalizationManager.GetString("ASW_ManualAddRom"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
@@ -408,7 +408,7 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "請選擇欲加入掃描列表的遊戲 ROM 目錄",
+                Description = LocalizationManager.GetString("ASW_SelectRomFolderToAdd"),
                 ShowNewFolderButton = false
             };
 
@@ -425,7 +425,7 @@ namespace QuickPlayCSharp.UI
                 // 鐵壁防呆：不准重複加入
                 if (_scanFolderList.Contains(selectedPath))
                 {
-                    TopmostMessageBox.Show("該目錄路徑已經存在於下方的掃描清單中！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ASW_FolderAlreadyExists"), LocalizationManager.GetString("ASW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -448,7 +448,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                TopmostMessageBox.Show("請先在左側列表中點選您想要移出的目錄路徑！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("ASW_SelectFolderToRemove"), LocalizationManager.GetString("ASW_Notice"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -457,7 +457,7 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtScanPathManual.Text,
-                "選擇手動掃描資料夾");
+                LocalizationManager.GetString("ASW_SelectManualScanFolder"));
 
             if (selectedPath != null)
             {
@@ -479,7 +479,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (emu_arcade == null)
                 {
-                    TopmostMessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ASW_AssignEmulatorCore"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -493,7 +493,7 @@ namespace QuickPlayCSharp.UI
             {
                 if (emu == null)
                 {
-                    TopmostMessageBox.Show("請指派一個執行模擬器核心！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ASW_AssignEmulatorCore"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -502,7 +502,7 @@ namespace QuickPlayCSharp.UI
                 {
                     if (_scanFolderList.Count == 0)
                     {
-                        TopmostMessageBox.Show("掃描目錄列表不能為空！請至少按【＋】加入一個目標目錄。", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show(LocalizationManager.GetString("ASW_TargetFolderListEmpty"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
@@ -511,7 +511,7 @@ namespace QuickPlayCSharp.UI
                     string manualPath = TxtScanPathManual.Text.Trim();
                     if (string.IsNullOrWhiteSpace(manualPath) || !Directory.Exists(manualPath))
                     {
-                        TopmostMessageBox.Show("請確認手動選擇的目錄路徑是否有效且實體存在！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show(LocalizationManager.GetString("ASW_InvalidManualFolder"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
@@ -519,7 +519,7 @@ namespace QuickPlayCSharp.UI
                 var activeExts = _extList.Where(item => item.IsSelected).Select(item => item.Extension).ToList();
                 if (activeExts.Count == 0)
                 {
-                    TopmostMessageBox.Show("請至少在自動掃描頁勾選一種副檔名格式！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ASW_SelectAtLeastOneExtension"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -533,7 +533,7 @@ namespace QuickPlayCSharp.UI
 
                     if (SelectedManualRomPaths.Count == 0)
                     {
-                        TopmostMessageBox.Show("您選擇了手動增加模式，請按【增加】至少選取一款遊戲！", "系統提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show(LocalizationManager.GetString("ASW_SelectAtLeastOneManualRom"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
 

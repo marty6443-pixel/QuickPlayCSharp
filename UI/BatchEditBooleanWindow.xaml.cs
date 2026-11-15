@@ -1,4 +1,6 @@
-﻿using System.Windows;
+using System.Windows;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -15,7 +17,7 @@ namespace QuickPlayCSharp.UI
             Title = title;
             TxtTitle.Text = title;
             TxtCount.Text =
-                $"已選取：{selectedCount} 款遊戲";
+                string.Format(LocalizationManager.GetString("BEB_SelectedCount"), selectedCount);
         }
 
         private void BtnApply_Click(

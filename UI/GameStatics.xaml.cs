@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Models;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Windows;
 
+using QuickPlayCSharp.Core;
 namespace QuickPlayCSharp.UI
 {
     public partial class GameStatics : Window
@@ -55,7 +56,7 @@ namespace QuickPlayCSharp.UI
 
             // 統計計算可能涉及大量遊戲資料及平台設定檔，不能在 UI
             // 執行緒同步執行，否則視窗會先顯示空白再進入「沒有回應」。
-            Title = "GPC遊戲統計 - 正在計算…";
+            Title = LocalizationManager.GetString("GStat_CalculatingTitle");
             IsEnabled = false;
 
             try
@@ -75,15 +76,15 @@ namespace QuickPlayCSharp.UI
                 PlatformImageStatisticsDataGrid.ItemsSource = _platformImageStatistics;
 
                 Top10DataGrid.ItemsSource = result.Top10;
-                Title = "GPC遊戲統計";
+                Title = LocalizationManager.GetString("GStat_Title");
             }
             catch (Exception ex)
             {
-                Title = "GPC遊戲統計 - 載入失敗";
+                Title = LocalizationManager.GetString("GStat_LoadFailedTitle");
                 MessageBox.Show(
                     this,
-                    $"載入遊戲統計時發生錯誤：\n{ex.Message}",
-                    "GPC遊戲統計",
+                    string.Format(LocalizationManager.GetString("GStat_LoadError"), ex.Message),
+                    LocalizationManager.GetString("GStat_Title"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -116,22 +117,22 @@ namespace QuickPlayCSharp.UI
             BuildImageApplicabilityCache(_allRoms);
             int allGameFiles = actualGames.Count;
 
-            statistics.Add(CreateStatistic("全部遊戲檔案數", allGameFiles, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_AllGameFiles"), allGameFiles, allGameFiles, true));
             int allGames = _allRoms.Count(r => !r.IsGroupChild);
-            statistics.Add(CreateStatistic("全部遊戲數", allGames, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_AllGames"), allGames, allGameFiles, true));
             int groupCount = _allRoms.Count(r => r.IsGroupParent);
-            statistics.Add(CreateStatistic("全部群組數", groupCount, allGames, true));
-            statistics.Add(CreateStatistic("全部平台數", CountPlatforms(), 0, false));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_AllGroups"), groupCount, allGames, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_AllPlatforms"), CountPlatforms(), 0, false));
             int nonExecutableCount = actualGames.Count(r => !r.IsExecutable);
-            statistics.Add(CreateStatistic("不能執行遊戲數", nonExecutableCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_NonExecutableGames"), nonExecutableCount, allGameFiles, true));
             int missingFileCount = actualGames.Count(r => r.IsFileMissing);
-            statistics.Add(CreateStatistic("遊戲檔不存在數", missingFileCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_MissingGameFiles"), missingFileCount, allGameFiles, true));
             int adultCount = actualGames.Count(r => r.Is18Plus);
-            statistics.Add(CreateStatistic("18+遊戲數", adultCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_AdultGames"), adultCount, allGameFiles, true));
             int completedCount = actualGames.Count(r => r.IsCompleted);
-            statistics.Add(CreateStatistic("已通關遊戲數", completedCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_CompletedGames"), completedCount, allGameFiles, true));
             int favoriteCount = actualGames.Count(r => r.IsFavorite);
-            statistics.Add(CreateStatistic("我的最愛遊戲數", favoriteCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_FavoriteGames"), favoriteCount, allGameFiles, true));
 
             int classicSeriesCount = _classicSeriesNames.Count > 0
                 ? _classicSeriesNames.Count
@@ -139,12 +140,12 @@ namespace QuickPlayCSharp.UI
                     .Where(s => !string.IsNullOrWhiteSpace(s))
                     .Select(s => s.Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase).Count();
-            statistics.Add(CreateStatistic("經典系列數", classicSeriesCount, 0, false));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_ClassicSeries"), classicSeriesCount, 0, false));
 
             int classicGameCount = _classicSeriesNames.Count > 0
                 ? actualGames.Count(r => !string.IsNullOrWhiteSpace(r.Series) && _classicSeriesNames.Contains(r.Series.Trim()))
                 : actualGames.Count(r => !string.IsNullOrWhiteSpace(r.Series));
-            statistics.Add(CreateStatistic("經典系列遊戲總數", classicGameCount, allGameFiles, true));
+            statistics.Add(CreateStatistic(LocalizationManager.GetString("GStat_ClassicSeriesGames"), classicGameCount, allGameFiles, true));
 
             // 全圖檔完整遊戲數放在各圖檔種類統計之前。
             // 完整條件依每款遊戲的媒體種類判斷，所有適用圖種（包含 Manual）
@@ -153,7 +154,7 @@ namespace QuickPlayCSharp.UI
             int fullImageCompleteGames = CountFullImageCompleteGames(fullImageStatisticGames);
             int fullImageStatisticDenominator = fullImageStatisticGames.Count;
             statistics.Add(CreateStatisticWithPercentage(
-                "全圖檔完整遊戲數",
+                LocalizationManager.GetString("GStat_FullImageCompleteGames"),
                 fullImageCompleteGames,
                 fullImageStatisticDenominator,
                 fullImageStatisticDenominator > 0 ? $"{fullImageCompleteGames * 100.0 / fullImageStatisticDenominator:0.##}%" : "0%"));
@@ -165,7 +166,7 @@ namespace QuickPlayCSharp.UI
                     ? $"{imageStat.Value.ExistsCount * 100.0 / imageStat.Value.ScannedCount:0.##}%"
                     : "0%";
                 statistics.Add(CreateStatisticWithPercentage(
-                    $"圖檔數：{imageStat.Key}",
+                    string.Format(LocalizationManager.GetString("GStat_ImageCountPrefix"), imageStat.Key),
                     imageStat.Value.ExistsCount,
                     imageStat.Value.ScannedCount,
                     percentage));
@@ -177,7 +178,7 @@ namespace QuickPlayCSharp.UI
             int manualsAvailable = manualApplicableGames.Count(rom =>
                 rom.ImageExists != null && rom.ImageExists.TryGetValue("Manual", out bool exists) && exists);
             statistics.Add(CreateStatisticWithPercentage(
-                "說明書數：Manual",
+                LocalizationManager.GetString("GStat_ManualCountPrefix"),
                 manualsAvailable,
                 manualApplicableGames.Count,
                 manualApplicableGames.Count > 0 ? $"{manualsAvailable * 100.0 / manualApplicableGames.Count:0.##}%" : "0%"));
@@ -476,7 +477,7 @@ namespace QuickPlayCSharp.UI
                 result.Add(new PlatformImageStatistic
                 {
                     Platform = platformGroup.Key,
-                    ImageType = "全圖檔完整遊戲數",
+                    ImageType = LocalizationManager.GetString("GStat_FullImageCompleteGames"),
                     ExistsCount = platformFullImageCompleteGames.ToString("N0"),
                     ScannedCount = platformGameFileCount.ToString("N0"),
                     Percentage = platformGameFileCount > 0
@@ -533,7 +534,7 @@ namespace QuickPlayCSharp.UI
             int rank = 1;
             foreach (GameRom rom in top10)
             {
-                string gameName = string.IsNullOrWhiteSpace(rom.RomName) ? "(未命名遊戲)" : rom.RomName;
+                string gameName = string.IsNullOrWhiteSpace(rom.RomName) ? LocalizationManager.GetString("GStat_UnnamedGame") : rom.RomName;
                 items.Add(new Top10Item
                 {
                     GameName = $"{rank}. {gameName}",

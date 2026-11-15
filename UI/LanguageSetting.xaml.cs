@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -50,8 +52,8 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"讀取 language.json 失敗：{ex.Message}",
-                    "遊戲語言管理", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, string.Format(LocalizationManager.GetString("LS_ReadFailed"), ex.Message),
+                    LocalizationManager.GetString("LS_WindowTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
@@ -94,13 +96,13 @@ namespace QuickPlayCSharp.UI
             Grid.SetRow(input, 1);
             root.Children.Add(input);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-            var ok = new Button { Content = "確定", Width = 82, Height = 32, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-            var cancel = new Button { Content = "取消", Width = 82, Height = 32, IsCancel = true };
+            var ok = new Button { Content = LocalizationManager.GetString("LS_Ok"), Width = 82, Height = 32, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = LocalizationManager.GetString("LS_Cancel"), Width = 82, Height = 32, IsCancel = true };
             ok.Click += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(input.Text))
                 {
-                    MessageBox.Show(dialog, "語言名稱不可空白。", title, MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(dialog, LocalizationManager.GetString("LS_EmptyName"), title, MessageBoxButton.OK, MessageBoxImage.Information);
                     input.Focus();
                     return;
                 }
@@ -117,46 +119,46 @@ namespace QuickPlayCSharp.UI
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
-            string? name = PromptForName("新增語言", "請輸入語言名稱：");
+            string? name = PromptForName(LocalizationManager.GetString("LS_AddPromptTitle"), LocalizationManager.GetString("LS_AddPrompt"));
             if (string.IsNullOrWhiteSpace(name)) return;
             if (_languages.Any(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "這個語言已經存在。", "遊戲語言管理", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, LocalizationManager.GetString("LS_Duplicate"), LocalizationManager.GetString("LS_WindowTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             _languages.Add(name);
             _hasChanges = true;
             RefreshLanguageList(name);
-            TxtStatus.Text = "已新增語言，尚未儲存。";
+            TxtStatus.Text = LocalizationManager.GetString("LS_Added");
         }
 
         private void BtnEdit_Click(object sender, RoutedEventArgs e)
         {
             if (LstLanguages.SelectedItem is not string current) return;
-            string? name = PromptForName("修改語言", "請輸入新的語言名稱：", current);
+            string? name = PromptForName(LocalizationManager.GetString("LS_EditPromptTitle"), LocalizationManager.GetString("LS_EditPrompt"), current);
             if (string.IsNullOrWhiteSpace(name) || string.Equals(name, current, StringComparison.Ordinal)) return;
             if (_languages.Any(x => !string.Equals(x, current, StringComparison.OrdinalIgnoreCase) &&
                                     string.Equals(x, name, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "這個語言名稱已經存在。", "遊戲語言管理", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, LocalizationManager.GetString("LS_Duplicate"), LocalizationManager.GetString("LS_WindowTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             int index = _languages.IndexOf(current);
             _languages[index] = name;
             _hasChanges = true;
             RefreshLanguageList(name);
-            TxtStatus.Text = "已修改語言，尚未儲存。";
+            TxtStatus.Text = LocalizationManager.GetString("LS_Edited");
         }
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
             if (LstLanguages.SelectedItem is not string selected) return;
-            if (MessageBox.Show(this, $"確定要刪除語言「{selected}」嗎？", "刪除語言",
+            if (MessageBox.Show(this, string.Format(LocalizationManager.GetString("LS_DeleteConfirm"), selected), LocalizationManager.GetString("LS_Delete"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _languages.Remove(selected);
             _hasChanges = true;
             RefreshLanguageList();
-            TxtStatus.Text = "已刪除語言，尚未儲存。";
+            TxtStatus.Text = LocalizationManager.GetString("LS_Deleted");
         }
 
         private void MoveSelected(int offset)
@@ -169,7 +171,7 @@ namespace QuickPlayCSharp.UI
             _hasChanges = true;
             RefreshLanguageList(selected);
             LstLanguages.ScrollIntoView(selected);
-            TxtStatus.Text = "已調整語言順序，尚未儲存。";
+            TxtStatus.Text = LocalizationManager.GetString("LS_Reordered");
         }
 
         private void BtnMoveUp_Click(object sender, RoutedEventArgs e) => MoveSelected(-1);
@@ -181,7 +183,7 @@ namespace QuickPlayCSharp.UI
             _languages.Sort(StringComparer.CurrentCultureIgnoreCase);
             _hasChanges = true;
             RefreshLanguageList(selected);
-            TxtStatus.Text = "已依字母順序排序，尚未儲存。";
+            TxtStatus.Text = LocalizationManager.GetString("LS_Sorted");
         }
 
         private void LstLanguages_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -204,20 +206,20 @@ namespace QuickPlayCSharp.UI
                 else
                     File.Move(tempPath, _languageJsonPath);
                 _hasChanges = false;
-                TxtStatus.Text = "語言設定已成功儲存。";
+                TxtStatus.Text = LocalizationManager.GetString("LS_Saved");
                 DialogResult = true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"儲存 language.json 失敗：{ex.Message}",
-                    "遊戲語言管理", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, string.Format(LocalizationManager.GetString("LS_SaveFailed"), ex.Message),
+                    LocalizationManager.GetString("LS_WindowTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
-            if (_hasChanges && MessageBox.Show(this, "目前有尚未儲存的修改，確定要放棄嗎？",
-                "遊戲語言管理", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (_hasChanges && MessageBox.Show(this, LocalizationManager.GetString("LS_UnsavedConfirm"),
+                LocalizationManager.GetString("LS_WindowTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
             DialogResult = false;
         }

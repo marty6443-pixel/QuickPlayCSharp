@@ -1,6 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Windows;
 using QuickPlayCSharp.Models;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -17,13 +19,13 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
 
             TxtTitle.Text =
-                "批次修改執行模擬器";
+                LocalizationManager.GetString("BEE_Title");
 
             TxtCount.Text =
-                $"已選取：{selectedCount} 款遊戲";
+                string.Format(LocalizationManager.GetString("BEE_SelectedCount"), selectedCount);
 
             TxtPlatform.Text =
-                $"平台：{platformName}";
+                string.Format(LocalizationManager.GetString("BEE_Platform"), platformName);
 
             CmbEmulator.ItemsSource =
                 emulators;
@@ -41,8 +43,8 @@ namespace QuickPlayCSharp.UI
             if (SelectedEmulator == null)
             {
                 TopmostMessageBox.Show(
-                    "請選擇執行模擬器。",
-                    "提示",
+                    LocalizationManager.GetString("BEE_SelectEmulator"),
+                    LocalizationManager.GetString("BEE_Notice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 

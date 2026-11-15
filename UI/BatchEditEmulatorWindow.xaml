@@ -1,8 +1,9 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.BatchEditEmulatorWindow"
+<Window x:Class="QuickPlayCSharp.UI.BatchEditEmulatorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="批次修改執行模擬器"
-        Width="460"
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc BEE_Title}"
+        Width="460" MinWidth="460" SizeToContent="Width"
         Height="270"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
@@ -39,13 +40,13 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right">
 
-            <Button Content="取消"
-                    Width="80"
+            <Button Content="{loc:Loc BEE_Cancel}"
+                    MinWidth="80" Padding="12,4"
                     Margin="0,0,8,0"
                     IsCancel="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
-            <Button Content="套用"
-                    Width="80"
+            <Button Content="{loc:Loc BEE_Apply}"
+                    MinWidth="80" Padding="12,4"
                     IsDefault="True"
                     Click="BtnApply_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>

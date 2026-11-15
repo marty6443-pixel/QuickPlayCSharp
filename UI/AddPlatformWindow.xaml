@@ -1,8 +1,9 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
+<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="配置自訂平台與掃描路徑" Height="600" Width="600"
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc APW_Title}" Height="680" Width="760" MinHeight="620" MinWidth="660" SizeToContent="Width"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False">
 
     <Grid Margin="10">
         <Grid.RowDefinitions>
@@ -13,97 +14,97 @@
 
         <TabControl x:Name="GeneralPlatform" Grid.Row="0" SelectionChanged="TabControl_SelectionChanged">
             <!-- 分頁 1：一般平台 (已改為 ListBox 搭配 新增/刪除) -->
-            <TabItem x:Name="TabGeneral" Header=" 一般平台 ">
+            <TabItem x:Name="TabGeneral" Header="{loc:Loc APW_TabGeneral}">
                 <StackPanel Margin="15">
                     <!-- 硬體大類 -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="硬體大類:" VerticalAlignment="Center" FontWeight="Bold"/>
+                        <TextBlock Text="{loc:Loc APW_HardwareCategory}" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,8,0"/>
                         <ComboBox x:Name="CboCategory" Grid.Column="1" Padding="5,3" SelectedIndex="0" VerticalContentAlignment="Center" VerticalAlignment="Center">
-                            <ComboBoxItem Content="家用主機" VerticalContentAlignment="Center"/>
-                            <ComboBoxItem Content="掌上型主機" VerticalContentAlignment="Center"/>
-                            <ComboBoxItem Content="個人電腦" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="{loc:Loc APW_HomeConsole}" Tag="家用主機" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="{loc:Loc APW_HandheldConsole}" Tag="掌上型主機" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="{loc:Loc APW_PersonalComputer}" Tag="個人電腦" VerticalContentAlignment="Center"/>
                         </ComboBox>
                     </Grid>
 
                     <!-- 平台名稱 -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台名稱:" VerticalAlignment="Center"/>
-                        <TextBox x:Name="TxtPlatformName" Grid.Column="1" Padding="4,3" ToolTip="例如: NES、MSX" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtPlatformName" Grid.Column="1" Padding="4,3" ToolTip="{loc:Loc APW_PlatformNameTip}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- 掃描資料夾 (改用 ListBox + 新增/刪除按鈕) -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="75"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="掃描資料夾:" VerticalAlignment="Center" Margin="0,3,0,0"/>
+                        <TextBlock Text="{loc:Loc APW_ScanFolders}" VerticalAlignment="Center" Margin="0,3,8,0"/>
                         <ListBox x:Name="LstScanFolders" Grid.Column="1" Height="65" Margin="0,0,8,0"/>
                         <StackPanel Grid.Column="2" VerticalAlignment="Top">
-                            <Button Content="新增..." Click="BtnAddFolder_Click" Height="26" Margin="0,0,0,4" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                            <Button Content="刪除" Click="BtnRemoveFolder_Click" Height="26" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="{loc:Loc APW_Add}" Click="BtnAddFolder_Click" Height="26" Margin="0,0,0,4" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="{loc:Loc APW_Remove}" Click="BtnRemoveFolder_Click" Height="26" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </Grid>
 
                     <!-- 允許副檔名 (改用 ListBox + 新增/刪除按鈕) -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="75"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="允許副檔名:" VerticalAlignment="Center" Margin="0,3,0,0"/>
+                        <TextBlock Text="{loc:Loc APW_AllowedExtensions}" VerticalAlignment="Center" Margin="0,3,8,0"/>
                         <ListBox x:Name="LstAllowedExtensions" Grid.Column="1" Height="55" Margin="0,0,8,0"/>
                         <StackPanel Grid.Column="2" VerticalAlignment="Top">
-                            <Button Content="新增..." Click="BtnAddExt_Click" Height="26" Margin="0,0,0,4" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                            <Button Content="刪除" Click="BtnRemoveExt_Click" Height="26" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="{loc:Loc APW_Add}" Click="BtnAddExt_Click" Height="26" Margin="0,0,0,4" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Content="{loc:Loc APW_Remove}" Click="BtnRemoveExt_Click" Height="26" Background="#FFFFD2D2" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </Grid>
 
                     <!-- 平台專屬圖示 -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台專屬圖示:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_PlatformIcon}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <Grid Grid.Column="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="58"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="更新" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="線上搜尋圖片對應平台名:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
-                        <TextBox x:Name="TxtOnlineImageSearchPlatformName" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="留白時沿用平台名稱" VerticalAlignment="Center"/>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtOnlineImageSearchPlatformName" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                     </Grid>
                 </StackPanel>
             </TabItem>
 
             <!-- 分頁 2：大型電玩 (Arcade / Softlist) -->
-            <TabItem x:Name="TabArcade" Header=" 大型電玩 ">
+            <TabItem x:Name="TabArcade" Header="{loc:Loc APW_TabArcade}">
                 <StackPanel Margin="15">
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台名稱:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center">
                             <ComboBoxItem Content="Arcade" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="Softlist" VerticalContentAlignment="Center"/>
@@ -113,97 +114,97 @@
                     <!-- ROM 位置 (加上瀏覽按鈕) -->
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="ROM 位置:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_RomLocation}" VerticalAlignment="Center"/>
                         <TextBox x:Name="TxtRomDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                        <Button Content="瀏覽..." Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Content="{loc:Loc APW_Browse}" Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- CHD 位置 (加上瀏覽按鈕) -->
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="CHD 位置:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_ChdLocation}" VerticalAlignment="Center"/>
                         <TextBox x:Name="TxtChdDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                        <Button Content="瀏覽..." Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Content="{loc:Loc APW_Browse}" Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 大型電玩分頁專屬圖示區 -->
                     <Grid Margin="0,0,0,15">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台專屬圖示:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_PlatformIcon}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <Grid Grid.Column="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="58"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview_Arcade" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Arcade" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="更新" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="線上搜尋圖片對應平台名:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
-                        <TextBox x:Name="TxtOnlineImageSearchPlatformName_Arcade" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="留白時沿用平台名稱" VerticalAlignment="Center"/>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtOnlineImageSearchPlatformName_Arcade" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                     </Grid>
 
                 </StackPanel>
             </TabItem>
 
             <!-- 🎯 分頁 3：Softlist (只在大型電玩選擇 Softlist 時出現) -->
-            <TabItem x:Name="TabSoftlist" Header=" Softlist " Visibility="Collapsed">
+            <TabItem x:Name="TabSoftlist" Header="{loc:Loc APW_TabSoftlist}" Visibility="Collapsed">
                 <StackPanel Margin="15">
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="分類名稱:" VerticalAlignment="Center"/>
-                        <TextBox x:Name="TxtSoftlistCategory" Grid.Column="1" Padding="4,3" ToolTip="例如: 軟體清單分類" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_CategoryName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtSoftlistCategory" Grid.Column="1" Padding="4,3" ToolTip="{loc:Loc APW_SoftlistCategoryTip}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- 🎯 Softlist 專屬圖示選擇與預覽區 -->
                     <Grid Margin="0,0,0,15">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="95"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="專屬圖示:" VerticalAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_CustomIcon}" VerticalAlignment="Center"/>
                         <Grid Grid.Column="1">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="58"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview_Softlist" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Softlist" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                            <Button Grid.Column="2" Content="更新" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="線上搜尋圖片對應平台名:" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
-                        <TextBox x:Name="TxtOnlineImageSearchPlatformName_Softlist" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="留白時沿用平台名稱" VerticalAlignment="Center"/>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtOnlineImageSearchPlatformName_Softlist" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                     </Grid>
                 </StackPanel>
             </TabItem>
 
             <!-- 🌟 第四頁：裝置平台設定 -->
-            <TabItem x:Name="TabDevice" Header="Softlist裝置平台設定" Visibility="Collapsed">
+            <TabItem x:Name="TabDevice" Header="{loc:Loc APW_TabDevice}" Visibility="Collapsed">
                 <Grid Margin="15">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -217,60 +218,60 @@
                     </Grid.RowDefinitions>
 
                     <!-- 第一欄：所屬分類 -->
-                    <TextBlock Text="硬體大類:" VerticalAlignment="Center" Margin="0,0,10,12"/>
+                    <TextBlock Text="{loc:Loc APW_HardwareCategory}" VerticalAlignment="Center" Margin="0,0,10,12"/>
                     <ComboBox x:Name="CboDeviceCategory" Height="25" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,0,12" VerticalContentAlignment="Center"/>
 
                     <!-- 第二欄：裝置名稱 -->
-                    <TextBlock Text="裝置名稱:" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="1"/>
+                    <TextBlock Text="{loc:Loc APW_DeviceName}" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="1"/>
                     <TextBox x:Name="TxtDeviceName" Height="25" Grid.Column="1" Grid.Row="1" VerticalContentAlignment="Center" Margin="0,0,0,12" VerticalAlignment="Center"/>
 
                     <!-- 第三欄：XML 檔案位置 -->
-                    <TextBlock Text="XML 檔案位置:" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="2"/>
+                    <TextBlock Text="{loc:Loc APW_XmlFileLocation}" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="2"/>
                     <Grid Grid.Column="1" Grid.Row="2" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtDeviceXmlDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
-                        <Button x:Name="BtnBrowseDeviceXml" Content="瀏覽..." Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceXml_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button x:Name="BtnBrowseDeviceXml" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceXml_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 第四欄：ROM 位置 (加上瀏覽按鈕) -->
-                    <TextBlock Text="ROM 位置:" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="3"/>
+                    <TextBlock Text="{loc:Loc APW_RomLocation}" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="3"/>
                     <Grid Grid.Column="1" Grid.Row="3" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtDeviceRomDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
-                        <Button Content="瀏覽..." Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 第五欄：CHD 位置 (加上瀏覽按鈕) -->
-                    <TextBlock Text="CHD 位置:" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="4"/>
+                    <TextBlock Text="{loc:Loc APW_ChdLocation}" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="4"/>
                     <Grid Grid.Column="1" Grid.Row="4" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtDeviceChdDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
-                        <Button Content="瀏覽..." Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 第六欄：平台專屬圖示 -->
-                    <TextBlock Text="平台專屬圖示:" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="5"/>
+                    <TextBlock Text="{loc:Loc APW_PlatformIcon}" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="5"/>
                     <Grid Grid.Column="1" Grid.Row="5">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="58"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Image x:Name="ImgIconPreview_Device" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Device" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_Device_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                        <Button Grid.Column="2" Content="更新" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="線上搜尋圖片對應平台名:" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="6" TextWrapping="Wrap"/>
-                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="6" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="留白時沿用平台名稱" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="6" TextWrapping="Wrap"/>
+                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="6" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                 </Grid>
             </TabItem>
         </TabControl>
@@ -289,14 +290,14 @@
 
             <Grid Grid.Row="1" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="125"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="45"/>
-                    <ColumnDefinition Width="280"/>
+                    <ColumnDefinition Width="2*"/>
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Grid.Column="0"
-                           Text="截圖翻譯用字型大小:"
+                           Text="{loc:Loc APW_TranslationFontSize}"
                            VerticalAlignment="Center"/>
 
                 <Slider x:Name="SldTranslationFontSize"
@@ -325,7 +326,7 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Center">
                     <TextBlock x:Name="TxtTranslationFontPreview"
-                               Text="測試"
+                               Text="{loc:Loc APW_PreviewSample}"
                                FontSize="36"
                                FontWeight="Bold"
                                FontFamily="Microsoft JhengHei UI"
@@ -335,10 +336,11 @@
                 </Border>
             </Grid>
             <Grid Grid.Row="2" Margin="0,8,0,0">
-                <TextBlock Text="此字型大小會因為最後AI翻譯結果的文字長度與空間而自動調整，請以實際結果為準。"
+                <TextBlock Text="{loc:Loc APW_TranslationFontHint}"
                            VerticalAlignment="Center"
                            Foreground="Red"
-                           />
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Stretch"/>
 
             </Grid>
 
@@ -347,17 +349,17 @@
         <!-- 底部按鈕區 -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button Name="BtnDelete" 
-                    Content="🗑️ 刪除此平台" 
+                    Content="{loc:Loc APW_DeletePlatform}" 
                     Background="#FFF0F0" 
                     BorderBrush="#FFCCCC" 
                     Foreground="Red" 
-                    Width="100" 
+                    MinWidth="100" Padding="12,4" 
                     Margin="0,0,20,0" 
                     Visibility="Collapsed" 
                     Click="BtnDelete_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
-            <Button Content=" 確定儲存平台 " Width="100" Height="28" Margin="0,0,10,0" IsDefault="True" Click="BtnOk_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <Button Content=" 取消 " Width="75" Height="28" IsCancel="True" Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button Content="{loc:Loc APW_SavePlatform}" MinWidth="100" Padding="12,4" Height="28" Margin="0,0,10,0" IsDefault="True" Click="BtnOk_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button Content="{loc:Loc APW_Cancel}" MinWidth="75" Padding="12,4" Height="28" IsCancel="True" Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
     </Grid>
 </Window>

@@ -123,6 +123,7 @@ namespace QuickPlayCSharp.UI
         // 建立群組時使用者最先選取的遊戲；DataGrid.SelectedItems 本身依目前列順序回傳，
         // 不能用它的第一筆來推斷使用者最初點選的 Anchor Child。
         private GameRom? _groupSelectionAnchorRom = null;
+        private string? _multiSelectionPreviousStatus = null;
 
         // Shift + Up / Down keyboard range-selection anchor.
         // Separate from the group Anchor Child established by mouse selection.
@@ -2728,7 +2729,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"儲存資料模式欄位設定失敗：{ex.Message}", LocalizationManager.GetString("DialogTitle001"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), ex.Message), LocalizationManager.GetString("DialogTitle001"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -4355,14 +4356,7 @@ namespace QuickPlayCSharp.UI
 
         private void MenuBuildPlatformBasicGameData_Click(object sender, RoutedEventArgs e)
         {
-            string message =
-                "這個功能會根據目前各個「一般平台」的遊戲資料，建立 / 重建平台基本遊戲資料庫。\n\n" +
-                "資料庫會以遊戲檔案的「無副檔名檔名」作為比對依據，保存遊戲名稱、譯名、類型、語言、公司、年份、玩家數等基本資料。\n\n" +
-                "日後一般平台重新掃描時，只要找到相同檔名，就可以重新套用這些基本資料。\n\n" +
-                "MAME 與 Softlist 不會使用這個資料庫。\n\n" +
-                "Group Parent 不是獨立遊戲；建立資料庫時會使用其 clone A 的資料，Parent 自己的 RomName 不會拿來覆蓋 A。\n\n" +
-                "注意：只有按下這個功能時才會建立或修改平台基本資料庫，平常掃描不會修改資料庫。\n\n" +
-                "確定要建立嗎？";
+            string message = LocalizationManager.GetString("PlatformDataBuildConfirm");
 
             var result = TopmostMessageBox.Show(message, LocalizationManager.GetString("DialogTitle002"), MessageBoxButton.OKCancel, MessageBoxImage.Information);
 
@@ -4373,7 +4367,7 @@ namespace QuickPlayCSharp.UI
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("DialogBodyPlatformDataCreated"),
-                    "完成",
+                    LocalizationManager.GetString("PlatformDataBuildCompletedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
@@ -4438,8 +4432,7 @@ namespace QuickPlayCSharp.UI
                         if (conflicts.Count == 0) continue;
                         conflictingDuplicateCount += conflicts.Count;
                         conflictingDuplicateWarnings.Add(
-                            $"平台={platform.PlatformName}; RomFileName={duplicateGroup.Key}; " +
-                            $"保留第一筆基本資料，忽略 {conflicts.Count} 筆不同資料。");
+                            string.Format(LocalizationManager.GetString("PlatformDataConflictDetail"), platform.PlatformName, duplicateGroup.Key, conflicts.Count));
                     }
 
                     var sourceGames = _allScannedRoms
@@ -4564,17 +4557,17 @@ namespace QuickPlayCSharp.UI
 
                 TxtStatus.Text =
                     string.Format(LocalizationManager.GetString("MainPlatformBaseDataCreated"), platformCount, gameCount) +
-                    (conflictingDuplicateCount > 0 ? $" ⚠️ 同檔名基本資料衝突 {conflictingDuplicateCount} 筆。" : string.Empty);
+                    (conflictingDuplicateCount > 0 ? string.Format(LocalizationManager.GetString("PlatformDataConflictStatus"), conflictingDuplicateCount) : string.Empty);
 
                 if (conflictingDuplicateWarnings.Count > 0)
                 {
                     var warningText = new StringBuilder();
-                    warningText.AppendLine("建立平台基本遊戲資料時，發現同一平台有相同 RomFileName、但其他基本資料不同的項目。");
-                    warningText.AppendLine($"衝突項目數：{conflictingDuplicateCount}");
-                    warningText.AppendLine("每個 RomFileName 僅保留第一筆平台基本資料；其他衝突資料未寫入基本資料庫。使用者清單中的 ROM 不會被合併或刪除。");
+                    warningText.AppendLine(LocalizationManager.GetString("PlatformDataConflictHeader"));
+                    warningText.AppendLine(string.Format(LocalizationManager.GetString("PlatformDataConflictCount"), conflictingDuplicateCount));
+                    warningText.AppendLine(LocalizationManager.GetString("PlatformDataConflictPolicy"));
                     warningText.AppendLine();
                     foreach (string warning in conflictingDuplicateWarnings.Take(100)) warningText.AppendLine(warning);
-                    if (conflictingDuplicateWarnings.Count > 100) warningText.AppendLine($"另有 {conflictingDuplicateWarnings.Count - 100} 組未列出。");
+                    if (conflictingDuplicateWarnings.Count > 100) warningText.AppendLine(string.Format(LocalizationManager.GetString("PlatformDataConflictMore"), conflictingDuplicateWarnings.Count - 100));
                     TopmostMessageBox.Show(warningText.ToString(), LocalizationManager.GetString("DialogTitle003"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
 
@@ -4582,7 +4575,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"建立平台基本遊戲資料時發生錯誤：\n\n{ex.Message}", LocalizationManager.GetString("DialogTitle004"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformDataBuildError"), ex.Message), LocalizationManager.GetString("DialogTitle004"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -4711,7 +4704,7 @@ namespace QuickPlayCSharp.UI
                 string actualMargin = (r.DisplayMargin ?? string.Empty).Trim();
                 if (!string.Equals(actualMargin, expectedMargin, StringComparison.Ordinal))
                 {
-                    issues.Add($"[警告] DisplayMargin 格式不符合預期；來源={sourceLabel}; 平台={r.Platform}; 遊戲={r.RomName}; 檔名={r.RomFileName}; IsGroupParent={r.IsGroupParent}; IsGroupChild={r.IsGroupChild}; GroupId={r.GroupId}; 實際值=[{actualMargin}]; 預期值=[{expectedMargin}]");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDisplayMargin"), LocalizationManager.GetString("DiagSeverityWarning"), sourceLabel, r.Platform, r.RomName, r.RomFileName, r.IsGroupParent, r.IsGroupChild, r.GroupId, actualMargin, expectedMargin));
                 }
             }
 
@@ -4728,7 +4721,7 @@ namespace QuickPlayCSharp.UI
                 int separator = duplicateChildGroup.Key.IndexOf('\u001f');
                 string platform = separator >= 0 ? duplicateChildGroup.Key.Substring(0, separator) : string.Empty;
                 string path = separator >= 0 ? duplicateChildGroup.Key.Substring(separator + 1) : duplicateChildGroup.Key;
-                issues.Add($"[可修復] 同平台同 PathName 的 Child 重複（{duplicateRows.Count} 筆，預計移除 {duplicateRows.Count - 1} 筆）；來源={sourceLabel}; 平台={platform}; RomPath={path}; GroupId={string.Join(",", duplicateRows.Select(r => r.GroupId).Distinct(StringComparer.OrdinalIgnoreCase))}");
+                issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDuplicateChildPath"), LocalizationManager.GetString("DiagSeverityRepairable"), duplicateRows.Count, duplicateRows.Count - 1, sourceLabel, platform, path, string.Join(",", duplicateRows.Select(r => r.GroupId).Distinct(StringComparer.OrdinalIgnoreCase))));
             }
 
             // 同平台同 RomFileName 的項目可以存在多個實體路徑；但若 13 個基本資料欄位不同，列為警告。
@@ -4755,7 +4748,7 @@ namespace QuickPlayCSharp.UI
                     int separator = duplicateGroup.Key.IndexOf('\u001f');
                     string platform = separator >= 0 ? duplicateGroup.Key.Substring(0, separator) : string.Empty;
                     string fileName = separator >= 0 ? duplicateGroup.Key.Substring(separator + 1) : duplicateGroup.Key;
-                    issues.Add($"[警告] 同平台同 RomFileName 的平台基本資料不同；來源={sourceLabel}; 平台={platform}; RomFileName={fileName}; 項目數={records.Count}。基本資料欄位除 RomFileName 外任一不同即視為衝突。");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDuplicateFileConflict"), LocalizationManager.GetString("DiagSeverityWarning"), sourceLabel, platform, fileName, records.Count));
                 }
             }
             var parentsByKey = rows.Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
@@ -4767,20 +4760,20 @@ namespace QuickPlayCSharp.UI
 
             foreach (var r in rows)
             {
-                string who = $"來源={sourceLabel}; 平台={r.Platform}; 遊戲={r.RomName}; 檔名={r.RomFileName}; Parent/Anchor={r.ParentAnchorKey}; GroupId={r.GroupId}";
+                string who = string.Format(LocalizationManager.GetString("DiagIssueContext"), sourceLabel, r.Platform, r.RomName, r.RomFileName, r.ParentAnchorKey, r.GroupId);
                 if (r.IsGroupParent && r.IsGroupChild)
-                    issues.Add($"[異常] 同一筆資料同時標記 Parent 與 Child；{who}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueParentChildBoth"), LocalizationManager.GetString("DiagSeverityError"), who));
                 if ((r.IsGroupParent || r.IsGroupChild) && string.IsNullOrWhiteSpace(r.GroupId))
-                    issues.Add($"[異常] 群組資料缺少 GroupId；{who}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueMissingGroupId"), LocalizationManager.GetString("DiagSeverityError"), who));
                 if (r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId) && !parentsByKey.ContainsKey(DiagnosticGroupKey(r)))
-                    issues.Add($"[異常] 找不到相同平台及 GroupId 的 Parent；{who}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueParentNotFound"), LocalizationManager.GetString("DiagSeverityError"), who));
                 if (r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId) && !childrenByKey.ContainsKey(DiagnosticGroupKey(r)))
-                    issues.Add($"[警告] Parent 沒有對應 Child；{who}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueParentNoChild"), LocalizationManager.GetString("DiagSeverityWarning"), who));
             }
 
             foreach (var pair in parentsByKey.Where(p => p.Value.Count > 1))
                 foreach (var p in pair.Value)
-                    issues.Add($"[異常] 同一平台出現重複 Parent/GroupId（{pair.Value.Count} 筆）；來源={sourceLabel}; 平台={p.Platform}; Parent={p.RomName}; Anchor={p.ParentAnchorKey}; GroupId={p.GroupId}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDuplicateParent"), LocalizationManager.GetString("DiagSeverityError"), pair.Value.Count, sourceLabel, p.Platform, p.RomName, p.ParentAnchorKey, p.GroupId));
 
             foreach (var pair in childrenByKey)
             {
@@ -4791,7 +4784,7 @@ namespace QuickPlayCSharp.UI
                     (!string.IsNullOrWhiteSpace(parent.RomFileName) && string.Equals(parent.RomFileName, c.RomFileName, StringComparison.OrdinalIgnoreCase)) ||
                     (!string.IsNullOrWhiteSpace(parent.RomPath) && string.Equals(parent.RomPath, c.RomPath, StringComparison.OrdinalIgnoreCase)));
                 if (!anchorFound)
-                    issues.Add($"[警告] 找不到與 Parent 檔名或路徑相符的 Anchor Child；來源={sourceLabel}; 平台={parent.Platform}; Parent={parent.RomName}; Anchor={parent.ParentAnchorKey}; GroupId={parent.GroupId}; Child數={pair.Value.Count}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueAnchorChildMissing"), LocalizationManager.GetString("DiagSeverityWarning"), sourceLabel, parent.Platform, parent.RomName, parent.ParentAnchorKey, parent.GroupId, pair.Value.Count));
             }
             return issues;
         }
@@ -4806,7 +4799,7 @@ namespace QuickPlayCSharp.UI
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
                     .Select(ToGameDataDiagnosticRow).ToList();
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Snapshot] RowCount={rows.Count}");
-                var issues = await Task.Run(() => CheckGameDataRows(rows, "目前記憶體"));
+                var issues = await Task.Run(() => CheckGameDataRows(rows, LocalizationManager.GetString("DiagReportSourceMemory")));
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Result] RowCount={rows.Count}; IssueCount={issues.Count}; ElapsedMs={stopwatch.ElapsedMilliseconds}");
                 //foreach (string issue in issues.Take(30)) GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] {issue}");
                 //if (issues.Count > 30) GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] 其餘 {issues.Count - 30} 項略過，請執行完整診斷查看報告。");
@@ -4826,9 +4819,12 @@ namespace QuickPlayCSharp.UI
 
         private static int GetDiagnosticReportCount(string report, string label)
         {
-            string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
+            string line = report.Split(new[] { "\\r\\n", "\\n" }, StringSplitOptions.None)
                 .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
-            int separator = line.IndexOf('：');
+            int separator = line.IndexOf(':');
+            int fullWidthSeparator = line.IndexOf('：');
+            if (separator < 0 || (fullWidthSeparator >= 0 && fullWidthSeparator < separator))
+                separator = fullWidthSeparator;
             return separator >= 0 && int.TryParse(line.Substring(separator + 1).Trim(), out int count) ? count : -1;
         }
 
@@ -4921,20 +4917,20 @@ namespace QuickPlayCSharp.UI
                     // 驗證記憶體中已沒有任何互換旗標，再完整提交 SQLite。
                     int remainingExchangedRows = _allScannedRoms.Count(rom => rom != null && rom.IsNameExchanged);
                     if (remainingExchangedRows != 0)
-                        throw new InvalidDataException($"Phase 1 正規化後仍有 {remainingExchangedRows} 筆 IsNameExchanged=true。");
+                        throw new InvalidDataException(string.Format(LocalizationManager.GetString("DiagRepairPhase1RemainingExchanged"), remainingExchangedRows));
 
                     // 無論本次有沒有需要交換的紀錄，都完整提交一次，確保 SQLite
                     // 與目前 AllScannedRoms 一致，並將所有紀錄的旗標保存為 false。
                     _isDataDirty = true;
                     phase1SqliteWriteSucceeded = await SaveRomCacheToDiskAsync(fullSave: true);
                     if (!phase1SqliteWriteSucceeded)
-                        throw new IOException("SQLite 完整寫入回報失敗；Phase 1 不視為完成。");
+                        throw new IOException(LocalizationManager.GetString("DiagRepairPhase1SqliteWriteFailed"));
 
                     // 寫入後重新讀取 SQLite，確認資料筆數一致且資料庫中已沒有 true 旗標。
                     List<GameRom>? sqliteVerificationRows =
                         RomCacheSqliteStore.ReadItems(GetRomCacheSqlitePath());
                     if (sqliteVerificationRows == null)
-                        throw new IOException("SQLite 寫入後驗證失敗：ReadItems 回傳 null。");
+                        throw new IOException(LocalizationManager.GetString("DiagRepairPhase1ReadBackNull"));
                     if (sqliteVerificationRows.Count != _allScannedRoms.Count)
                         throw new InvalidDataException(
                             $"SQLite 寫入後筆數不一致：記憶體={_allScannedRoms.Count}，SQLite={sqliteVerificationRows.Count}。");
@@ -4971,7 +4967,7 @@ namespace QuickPlayCSharp.UI
                 string report = await BuildAndWriteReportAsync();
 
                 // Phase 2：檢查並依使用者選擇修正 DisplayMargin。
-                int marginMismatchCount = GetDiagnosticReportCount(report, "記憶體 DisplayMargin 格式異常筆數：");
+                int marginMismatchCount = GetDiagnosticReportCount(report, LocalizationManager.GetString("DiagReportMemoryMarginLabel"));
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairCheck] MismatchRows={marginMismatchCount}; ReportPath={reportPath}");
                 if (marginMismatchCount > 0)
                 {
@@ -5003,7 +4999,7 @@ namespace QuickPlayCSharp.UI
                                 _isDataDirty = true;
                                 bool saved = await SaveRomCacheToDiskAsync(fullSave: true);
                                 if (!saved)
-                                    throw new IOException("ROM 快取未能成功提交；請檢查寫入 log，本次 DisplayMargin 修正不視為成功。");
+                                    throw new IOException(LocalizationManager.GetString("DiagRepairDisplayMarginSaveFailed"));
                                 repairHistory.Add(string.Format(LocalizationManager.GetString("DiagnosticRepairDisplayMarginSuccess"), marginMismatchCount, repairedRows));
                                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][DisplayMarginRepairComplete] RepairedRows={repairedRows}; Saved=True");
                             }
@@ -5140,8 +5136,8 @@ namespace QuickPlayCSharp.UI
                 }
                 finalReportDetails.AppendLine();
                 finalReportDetails.AppendLine(LocalizationManager.GetString("DiagnosticRepairFinalSummaryHeader"));
-                finalReportDetails.AppendLine($"異常數量：{GetDiagnosticReportCount(report, "異常數量：")}");
-                finalReportDetails.AppendLine($"警告數量：{GetDiagnosticReportCount(report, "警告數量：")}");
+                finalReportDetails.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryErrors"), GetDiagnosticReportCount(report, LocalizationManager.GetString("DiagReportErrorsLabel"))));
+                finalReportDetails.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryWarnings"), GetDiagnosticReportCount(report, LocalizationManager.GetString("DiagReportWarningsLabel"))));
                 await File.AppendAllTextAsync(reportPath, finalReportDetails.ToString(), new UTF8Encoding(true));
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][FinalReport] RepairActions={repairHistory.Count}; Errors={GetDiagnosticReportCount(report, "異常數量：")}; Warnings={GetDiagnosticReportCount(report, "警告數量：")}; Path={reportPath}");
                 ShowFullDiagnosticSummary(report, reportPath, LocalizationManager.GetString("DialogTitleFullDiagnosticFinal"));
@@ -5219,23 +5215,25 @@ namespace QuickPlayCSharp.UI
             {
                 string line = report.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)
                     .FirstOrDefault(x => x.StartsWith(label, StringComparison.Ordinal)) ?? string.Empty;
-                int separator = line.IndexOf('：');
-                return separator >= 0 ? line.Substring(separator + 1).Trim() : "未知";
+                int separator = line.IndexOf(':');
+                int fullWidthSeparator = line.IndexOf('：');
+                if (separator < 0 || (fullWidthSeparator >= 0 && fullWidthSeparator < separator))
+                    separator = fullWidthSeparator;
+                return separator >= 0 ? line.Substring(separator + 1).Trim() : LocalizationManager.GetString("DiagUnknownValue");
             }
 
-            int.TryParse(GetReportValue("異常數量："), out int errorCount);
-            int.TryParse(GetReportValue("警告數量："), out int warningCount);
+            int.TryParse(GetReportValue(LocalizationManager.GetString("DiagReportErrorsLabel")), out int errorCount);
+            int.TryParse(GetReportValue(LocalizationManager.GetString("DiagReportWarningsLabel")), out int warningCount);
             bool hasIssues = errorCount > 0 || warningCount > 0;
             var summary = new StringBuilder();
             summary.AppendLine(LocalizationManager.GetString("DiagnosticSummaryHeader"));
             summary.AppendLine("========================================");
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryTime"), GetReportValue("診斷時間：")));
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryVersion"), GetReportValue("程式版本：")));
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryMode"), GetReportValue("診斷模式：")));
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryMemoryRows"), GetReportValue("目前記憶體資料筆數：")));
-            const string diskCacheCountLabel = "磁碟 rom_data.sqlite3 資料筆數：";
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryDiskRows"), GetReportValue(diskCacheCountLabel)));
-            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryRecoveryFiles"), GetReportValue("檢查到的 Recovery 檔案數：")));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryTime"), GetReportValue(LocalizationManager.GetString("DiagReportTimeLabel"))));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryVersion"), GetReportValue(LocalizationManager.GetString("DiagReportVersionLabel"))));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryMode"), GetReportValue(LocalizationManager.GetString("DiagReportModeLabel"))));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryMemoryRows"), GetReportValue(LocalizationManager.GetString("DiagReportMemoryRowsLabel"))));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryDiskRows"), GetReportValue(LocalizationManager.GetString("DiagReportDiskRowsLabel"))));
+            summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryRecoveryFiles"), GetReportValue(LocalizationManager.GetString("DiagReportRecoveryFilesLabel"))));
             summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryErrors"), errorCount));
             summary.AppendLine(string.Format(LocalizationManager.GetString("DiagnosticSummaryWarnings"), warningCount));
             summary.AppendLine();
@@ -5253,7 +5251,7 @@ namespace QuickPlayCSharp.UI
         {
             var reportStopwatch = Stopwatch.StartNew();
             var issues = new List<string>();
-            issues.AddRange(CheckGameDataRows(memoryRows, "目前記憶體快取"));
+            issues.AddRange(CheckGameDataRows(memoryRows, LocalizationManager.GetString("DiagReportSourceMemory")));
             int memoryMarginMismatchCount = memoryRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
             //GpcDebug.WriteLine($"[GameDataDiagnostic][Report][MemoryCheck] Rows={memoryRows.Count}; DisplayMarginMismatch={memoryMarginM ismatchCount}; Issues={issues.Count}");
             var sqlitePath = Path.Combine(baseDirectory, "dats", "rom_data.sqlite3");
@@ -5264,31 +5262,31 @@ namespace QuickPlayCSharp.UI
                 if (diagnosticUsesSqlite)
                 {
                     List<GameRom>? cached = RomCacheSqliteStore.ReadItems(sqlitePath);
-                    if (cached == null) issues.Add("[異常] rom_data.sqlite3 讀取結果為 null。");
+                    if (cached == null) issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDiskNull"), LocalizationManager.GetString("DiagSeverityError")));
                     else
                     {
                         diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
-                        const string diskSourceName = "磁碟 SQLite ROM 快取";
+                        string diskSourceName = LocalizationManager.GetString("DiagReportSourceDisk");
                         int diskMarginMismatchCount = diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
                         issues.AddRange(CheckGameDataRows(diskRows, diskSourceName));
                         //GpcDebug.WriteLine($"[GameDataDiagnostic][Report][DiskCheck] Source={diskSourceName}; Rows={diskRows.Count}; DisplayMarginMismatch={diskMarginMismatchCount}; MemoryRows={memoryRows.Count}; CountMatch={diskRows.Count == memoryRows.Count}");
                         if (diskRows.Count != memoryRows.Count)
-                            issues.Add($"[警告] 記憶體與 {diskSourceName} 筆數不同；記憶體={memoryRows.Count}; 磁碟={diskRows.Count}");
+                            issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRowCountMismatch"), LocalizationManager.GetString("DiagSeverityWarning"), diskSourceName, memoryRows.Count, diskRows.Count));
                         var memoryKeys = memoryRows.Select(r => $"{r.Platform}\u001f{r.RomFileName}\u001f{r.GroupId}\u001f{r.IsGroupParent}\u001f{r.IsGroupChild}").ToHashSet(StringComparer.OrdinalIgnoreCase);
                         var diskKeys = diskRows.Select(r => $"{r.Platform}\u001f{r.RomFileName}\u001f{r.GroupId}\u001f{r.IsGroupParent}\u001f{r.IsGroupChild}").ToHashSet(StringComparer.OrdinalIgnoreCase);
-                        foreach (var key in memoryKeys.Except(diskKeys).Take(500)) issues.Add("[警告] 記憶體有、磁碟快取沒有的群組/遊戲識別資料：" + key.Replace('\u001f', '|'));
-                        foreach (var key in diskKeys.Except(memoryKeys).Take(500)) issues.Add("[警告] 磁碟快取有、記憶體沒有的群組/遊戲識別資料：" + key.Replace('\u001f', '|'));
+                        foreach (var key in memoryKeys.Except(diskKeys).Take(500)) issues.Add(string.Format(LocalizationManager.GetString("DiagIssueMemoryOnlyKey"), LocalizationManager.GetString("DiagSeverityWarning"), key.Replace((char)31, '|')));
+                        foreach (var key in diskKeys.Except(memoryKeys).Take(500)) issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDiskOnlyKey"), LocalizationManager.GetString("DiagSeverityWarning"), key.Replace((char)31, '|')));
                     }
                 }
                 else
                 {
-                    issues.Add($"[警告] 找不到有效的 rom_data.sqlite3：{sqlitePath}");
+                    issues.Add(string.Format(LocalizationManager.GetString("DiagIssueSqliteMissing"), LocalizationManager.GetString("DiagSeverityWarning"), sqlitePath));
                 }
             }
             catch (Exception ex)
             {
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Report][CacheException] {ex}");
-                issues.Add($"[異常] 讀取 SQLite ROM 快取失敗：{ex.Message}");
+                issues.Add(string.Format(LocalizationManager.GetString("DiagIssueSqliteReadFailed"), LocalizationManager.GetString("DiagSeverityError"), ex.Message));
             }
 
             // Recovery 檔案只讀取、不呼叫會建立資料夾的 GetPlatformGroupRecoveryPath。
@@ -5308,7 +5306,7 @@ namespace QuickPlayCSharp.UI
                     using var doc = JsonDocument.Parse(File.ReadAllText(recoveryPath));
                     if (!doc.RootElement.TryGetProperty("Groups", out var groups) && !doc.RootElement.TryGetProperty("groups", out groups))
                     {
-                        issues.Add($"[警告] Recovery 缺少 Groups 欄位；平台={platform}; 檔案={recoveryPath}");
+                        issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryGroupsMissing"), LocalizationManager.GetString("DiagSeverityWarning"), platform, recoveryPath));
                         continue;
                     }
                     var recoveryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -5317,39 +5315,39 @@ namespace QuickPlayCSharp.UI
                         string gid = JsonString(g, "GroupId", "groupId");
                         string anchor = JsonString(g, "AnchorRomFileName", "anchorRomFileName");
                         if (string.IsNullOrWhiteSpace(gid))
-                            issues.Add($"[異常] Recovery 群組缺少 GroupId；平台={platform}; Anchor={anchor}; 檔案={recoveryPath}");
+                            issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryGroupIdMissing"), LocalizationManager.GetString("DiagSeverityError"), platform, anchor, recoveryPath));
                         else if (!recoveryIds.Add(gid))
-                            issues.Add($"[異常] Recovery 出現重複 GroupId；平台={platform}; Anchor={anchor}; GroupId={gid}");
+                            issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryDuplicateId"), LocalizationManager.GetString("DiagSeverityError"), platform, anchor, gid));
                         var currentParents = memoryRows.Where(r => r.IsGroupParent && string.Equals(r.Platform, platform, StringComparison.OrdinalIgnoreCase) && string.Equals(r.GroupId, gid, StringComparison.OrdinalIgnoreCase)).ToList();
                         if (currentParents.Count == 0)
-                            issues.Add($"[警告] Recovery 有群組定義，但目前記憶體沒有對應 Parent；平台={platform}; Anchor={anchor}; GroupId={gid}");
+                            issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryParentMissing"), LocalizationManager.GetString("DiagSeverityWarning"), platform, anchor, gid));
                         else if (!string.IsNullOrWhiteSpace(anchor) && !currentParents.Any(p => string.Equals(p.RomFileName, anchor, StringComparison.OrdinalIgnoreCase) || string.Equals(p.RomPath, anchor, StringComparison.OrdinalIgnoreCase)))
-                            issues.Add($"[警告] Recovery Anchor 與目前 Parent 的檔名/路徑不一致；平台={platform}; Parent={currentParents[0].RomName}; Recovery Anchor={anchor}; Parent Anchor={currentParents[0].ParentAnchorKey}; GroupId={gid}");
+                            issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryAnchorMismatch"), LocalizationManager.GetString("DiagSeverityWarning"), platform, currentParents[0].RomName, anchor, currentParents[0].ParentAnchorKey, gid));
                     }
                 }
-                catch (Exception ex) { issues.Add($"[異常] Recovery 檔案讀取/解析失敗；平台={platform}; 檔案={recoveryPath}; 原因={ex.Message}"); }
+                catch (Exception ex) { issues.Add(string.Format(LocalizationManager.GetString("DiagIssueRecoveryReadFailed"), LocalizationManager.GetString("DiagSeverityError"), platform, recoveryPath, ex.Message)); }
             }
 
-            int errors = issues.Count(i => i.StartsWith("[異常]", StringComparison.Ordinal));
+            int errors = issues.Count(i => i.StartsWith(LocalizationManager.GetString("DiagSeverityError"), StringComparison.Ordinal));
             int warnings = issues.Count - errors;
             var sb = new StringBuilder();
-            sb.AppendLine("GamePowerCenter 遊戲資料完整診斷報告");
+            sb.AppendLine(LocalizationManager.GetString("DiagReportTitle"));
             sb.AppendLine("============================================================");
-            sb.AppendLine($"診斷時間：{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
-            sb.AppendLine($"程式版本：{appVersion}");
-            sb.AppendLine("診斷模式：完整診斷（唯讀；不修復、不寫回遊戲資料）");
-            sb.AppendLine($"目前記憶體資料筆數：{memoryRows.Count}");
-            sb.AppendLine($"磁碟 rom_data.sqlite3 資料筆數：{(diskRows == null ? "無法讀取" : diskRows.Count.ToString(CultureInfo.InvariantCulture))}");
-            sb.AppendLine($"檢查到的 Recovery 檔案數：{recoveryFiles}");
-            sb.AppendLine($"記憶體 DisplayMargin 格式異常筆數：{memoryMarginMismatchCount}");
-            sb.AppendLine($"磁碟 DisplayMargin 格式異常筆數：{(diskRows == null ? "無法讀取" : diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal)).ToString(CultureInfo.InvariantCulture))}");
-            sb.AppendLine($"異常數量：{errors}");
-            sb.AppendLine($"警告數量：{warnings}");
+            sb.AppendLine(LocalizationManager.GetString("DiagReportTimeLabel") + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportVersionLabel") + appVersion);
+            sb.AppendLine(LocalizationManager.GetString("DiagReportModeLabel") + LocalizationManager.GetString("DiagReportModeFullReadOnly"));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportMemoryRowsLabel") + memoryRows.Count.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportDiskRowsLabel") + (diskRows == null ? LocalizationManager.GetString("DiagUnknownValue") : diskRows.Count.ToString(CultureInfo.InvariantCulture)));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportRecoveryFilesLabel") + recoveryFiles.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportMemoryMarginLabel") + memoryMarginMismatchCount.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportDiskMarginLabel") + (diskRows == null ? LocalizationManager.GetString("DiagUnknownValue") : diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal)).ToString(CultureInfo.InvariantCulture)));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportErrorsLabel") + errors.ToString(CultureInfo.InvariantCulture));
+            sb.AppendLine(LocalizationManager.GetString("DiagReportWarningsLabel") + warnings.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine();
-            if (issues.Count == 0) sb.AppendLine("未發現群組結構或快取比對問題。");
-            else { sb.AppendLine("詳細結果："); foreach (string issue in issues) sb.AppendLine(issue); }
+            if (issues.Count == 0) sb.AppendLine(LocalizationManager.GetString("DiagReportNoIssues"));
+            else { sb.AppendLine(LocalizationManager.GetString("DiagReportDetails")); foreach (string issue in issues) sb.AppendLine(issue); }
             sb.AppendLine();
-            sb.AppendLine("注意：本報告不檢查 ROM / 圖檔實體存在性，也不會執行 Scan 或自動修復。");
+            sb.AppendLine(LocalizationManager.GetString("DiagReportNote"));
             //GpcDebug.WriteLine($"[GameDataDiagnostic][Report][Complete] MemoryRows={memoryRows.Count}; DiskRows={(diskRows == null ? -1 : diskRows.Count)}; RecoveryFiles={recoveryFiles}; Errors={errors}; Warnings={warnings}; ElapsedMs={reportStopwatch.ElapsedMilliseconds}");
             return sb.ToString();
         }
@@ -6468,7 +6466,7 @@ namespace QuickPlayCSharp.UI
             // 🛡️【讀寫安全撞車防線】：如果此時大庫正在寫入硬碟中，強制全面中斷操作！
             if (_isSavingToDisk)
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("MainCacheWriteBlocksScan"), "防撞鎖定", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainCacheWriteBlocksScan"), LocalizationManager.GetString("DialogTitleCacheWriteLock"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -6478,7 +6476,7 @@ namespace QuickPlayCSharp.UI
             // 1. 確認選中的平台
             if (selectedNode == null || !nodeTag.StartsWith("PLAT_"))
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectPlatformToScan"), "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectPlatformToScan"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -6487,14 +6485,14 @@ namespace QuickPlayCSharp.UI
 
             if (targetPlatformConfig == null || targetPlatformConfig.ScanDirectories.Count == 0)
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("MainScanPathNotConfigured"), "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainScanPathNotConfigured"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             // 2. 檢查模擬器配置數量
             if (targetPlatformConfig.Emulators == null || targetPlatformConfig.Emulators.Count == 0)
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("MainEmulatorNotConfiguredForScan"), "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainEmulatorNotConfiguredForScan"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -10418,7 +10416,7 @@ namespace QuickPlayCSharp.UI
 
                 if (isSoftlistContainer || hasChildDevices)
                 {
-                    TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodySelectEmulatorSettings"), "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodySelectEmulatorSettings"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return; // 🛑 攔截成功，不開啟設定視窗
                 }
             }
@@ -10449,7 +10447,7 @@ namespace QuickPlayCSharp.UI
                 }
                 catch (Exception ex)
                 {
-                    TopmostMessageBox.Show($"更新模擬器設定檔失敗: {ex.Message}", LocalizationManager.GetString("DialogTitle010"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), ex.Message), LocalizationManager.GetString("DialogTitle010"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 finally
                 {
@@ -10538,11 +10536,42 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnAddPlatform_Click(object sender, RoutedEventArgs e)
         {
-            // 🎯 取得目前左側樹狀圖選中的節點 Tag
+            // 新建平台只允許從指定的平台節點進入，避免在收藏、全部遊戲、
+            // 系列或其他非平台節點下建立出錯誤類型的平台。
             var selectedNode = PlatformTreeView.SelectedItem as TreeViewItem;
-            string currentTag = selectedNode?.Tag?.ToString() ?? "";
+            string currentTag = selectedNode?.Tag?.ToString() ?? string.Empty;
 
-            // 將 currentTag 傳入 AddPlatformWindow
+            bool isGeneralCategory =
+                currentTag.Equals("CAT_家用主機", StringComparison.OrdinalIgnoreCase) ||
+                currentTag.Equals("CAT_掌上型主機", StringComparison.OrdinalIgnoreCase) ||
+                currentTag.Equals("CAT_個人電腦", StringComparison.OrdinalIgnoreCase);
+
+            bool isArcadeCategory =
+                currentTag.Equals("CAT_大型電玩", StringComparison.OrdinalIgnoreCase);
+
+            bool isSoftlistSecondLayer =
+                currentTag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase);
+
+            string platformTagName = currentTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase)
+                ? currentTag.Substring("PLAT_".Length)
+                : string.Empty;
+
+            bool isSoftlistThirdLayer =
+                !string.IsNullOrWhiteSpace(platformTagName) &&
+                platformTagName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
+                !platformTagName.Contains(" - ", StringComparison.Ordinal);
+
+            if (!(isGeneralCategory || isArcadeCategory || isSoftlistSecondLayer || isSoftlistThirdLayer))
+            {
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("AddPlatformInvalidSelection"),
+                    LocalizationManager.GetString("DialogTitleNotice"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            // 將經過驗證的節點 Tag 傳入 AddPlatformWindow。
             AddPlatformWindow addWin = new AddPlatformWindow(null, _customPlatforms, currentTag);
             addWin.Owner = this;
 
@@ -10594,7 +10623,7 @@ namespace QuickPlayCSharp.UI
                 }
                 catch (Exception ex)
                 {
-                    TopmostMessageBox.Show($"寫入設定檔失敗！錯誤訊息: {ex.Message}", LocalizationManager.GetString("DialogTitle011"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), ex.Message), LocalizationManager.GetString("DialogTitle011"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 finally
                 {
@@ -10613,7 +10642,7 @@ namespace QuickPlayCSharp.UI
 
             if (nodeTag.StartsWith("CAT_") || nodeTag == "FAVORITE_GAMES" || nodeTag == "ALL_GAMES" || nodeTag == "MAIN_SERIES")
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodyPlatformOrSoftlistRequired"), "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodyPlatformOrSoftlistRequired"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -10811,7 +10840,7 @@ namespace QuickPlayCSharp.UI
                         }
                         catch (Exception ex)
                         {
-                            TopmostMessageBox.Show($"修改寫入硬碟失敗: {ex.Message}", LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                            TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
                         }
                         finally
                         {
@@ -10851,7 +10880,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodySelectSpecificPlatform"), "系統提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodySelectSpecificPlatform"), LocalizationManager.GetString("ASW_SystemNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             //RefreshListKeepSearchMode();
         }
@@ -12090,7 +12119,7 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 throw new InvalidOperationException(
-                    "無法建立實體刪除交易記錄，為避免資料不一致，這次刪除已取消。",
+                    LocalizationManager.GetString("MainPhysicalDeleteJournalCreateFailed"),
                     ex);
             }
         }
@@ -12180,10 +12209,9 @@ namespace QuickPlayCSharp.UI
                 // 仍留在編輯模式；交易記錄保留，下一次鎖定仍可處理剩餘檔案。
                 try { SavePendingPhysicalDeleteJournal(); } catch { }
 
-                return
-                    "有部分實體檔案無法移至資源回收桶，因此這次「資料鎖定」沒有完成。\n\n" +
-                    string.Join("\n\n", failures) +
-                    "\n\n請先確認檔案是否被其他程式使用；也可以按「放棄修改」。";
+                return string.Format(
+                    LocalizationManager.GetString("MainPhysicalDeleteCommitFailed"),
+                    string.Join("\n\n", failures));
             }
 
             _editPendingPhysicalDeletes.Clear();
@@ -12386,7 +12414,7 @@ namespace QuickPlayCSharp.UI
                 // 不能留下「記憶體有改名計畫、記錄檔卻沒有」的狀態。
                 // 這裡直接拋出，讓這次儲存格修改取消。
                 throw new InvalidOperationException(
-                    "無法建立實體檔名交易記錄，為避免關閉程式後產生不一致，這次檔名修改已取消。",
+                    LocalizationManager.GetString("MainPhysicalRenameJournalCreateFailed"),
                     ex);
             }
         }
@@ -12464,9 +12492,9 @@ namespace QuickPlayCSharp.UI
                 {
                     if (File.Exists(newGameFullPath))
                     {
-                        errorMessage =
-                            $"新的遊戲檔案名稱已經存在：\n\n{newGameFullPath}\n\n" +
-                            "為避免覆蓋既有檔案，這次改名已取消。";
+                        errorMessage = string.Format(
+                            LocalizationManager.GetString("MainRenameGameTargetExists"),
+                            newGameFullPath);
                         return false;
                     }
                 }
@@ -12478,7 +12506,7 @@ namespace QuickPlayCSharp.UI
                     string newImageBaseName = Path.GetFileNameWithoutExtension(newGameFullPath);
                     if (string.IsNullOrWhiteSpace(newImageBaseName))
                     {
-                        errorMessage = "新的遊戲檔名無法取得有效的檔名主體。";
+                        errorMessage = LocalizationManager.GetString("MainRenameInvalidGameBaseName");
                         return false;
                     }
 
@@ -12498,7 +12526,9 @@ namespace QuickPlayCSharp.UI
                         string? imageDirectory = Path.GetDirectoryName(oldImageFullPath);
                         if (string.IsNullOrWhiteSpace(imageDirectory))
                         {
-                            errorMessage = $"無法取得圖片資料夾：\n\n{oldImageFullPath}";
+                            errorMessage = string.Format(
+                                LocalizationManager.GetString("MainRenameImageDirectoryMissing"),
+                                oldImageFullPath);
                             return false;
                         }
 
@@ -12509,9 +12539,9 @@ namespace QuickPlayCSharp.UI
                         if (File.Exists(newImageFullPath) &&
                             !string.Equals(oldImageFullPath, newImageFullPath, StringComparison.OrdinalIgnoreCase))
                         {
-                            errorMessage =
-                                $"新的圖片檔案名稱已經存在：\n\n{newImageFullPath}\n\n" +
-                                "為避免覆蓋既有圖片，這次改名已取消。";
+                            errorMessage = string.Format(
+                                LocalizationManager.GetString("MainRenameImageTargetExists"),
+                                newImageFullPath);
                             return false;
                         }
 
@@ -12549,9 +12579,9 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                errorMessage =
-                    "無法建立這次檔名修改的交易記錄；為避免資料不一致，這次修改已取消。\n\n" +
-                    ex.Message;
+                errorMessage = string.Format(
+                    LocalizationManager.GetString("MainRenameTransactionCreateFailed"),
+                    ex.Message);
                 return false;
             }
         }
@@ -12579,12 +12609,13 @@ namespace QuickPlayCSharp.UI
 
                     if (!File.Exists(oldPath))
                         throw new FileNotFoundException(
-                            "找不到要提交的原始檔案。",
+                            string.Format(LocalizationManager.GetString("MainRenameSourceMissing"), oldPath),
                             oldPath);
 
                     if (File.Exists(newPath))
-                        throw new IOException(
-                            $"新的檔案名稱已經存在，為避免覆蓋檔案，提交已取消：\n{newPath}");
+                        throw new IOException(string.Format(
+                            LocalizationManager.GetString("MainRenameCommitTargetExists"),
+                            newPath));
                 }
 
                 foreach (var move in _editPhysicalFileRenames)
@@ -12618,20 +12649,21 @@ namespace QuickPlayCSharp.UI
                     }
                     catch (Exception rollbackEx)
                     {
-                        rollbackErrors.Add(
-                            $"{move.NewPath}\n→ {move.OldPath}\n{rollbackEx.Message}");
+                        rollbackErrors.Add(string.Format(
+                            LocalizationManager.GetString("MainRenameRollbackItem"),
+                            move.NewPath, move.OldPath, rollbackEx.Message));
                     }
                 }
 
-                string message =
-                    "實體檔案尚未完成提交，已嘗試將已改名的檔案復原。\n\n" +
-                    ex.Message;
+                string message = string.Format(
+                    LocalizationManager.GetString("MainRenameCommitFailed"),
+                    ex.Message);
 
                 if (rollbackErrors.Count > 0)
                 {
-                    message +=
-                        "\n\n⚠️ 部分實體檔案無法復原：\n" +
-                        string.Join("\n\n", rollbackErrors);
+                    message += string.Format(
+                        LocalizationManager.GetString("MainRenameRollbackSomeFailed"),
+                        string.Join("\n\n", rollbackErrors));
                 }
 
                 // 失敗時保留交易記錄，讓目前工作階段仍可由「放棄修改」處理。
@@ -12738,9 +12770,9 @@ namespace QuickPlayCSharp.UI
                 "\n",
                 imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
 
-            MessageBoxResult startResult = TopmostMessageBox.Show($"找不到原本對應的遊戲檔案 A，但已找到 {imagePaths.Count} 個對應圖檔 B：\n\n" +
-                imageNames + "\n\n" +
-                $"是否將這些圖檔全部改成新檔名【{newGameBaseName}】？", LocalizationManager.GetString("DialogTitle012"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult startResult = TopmostMessageBox.Show(
+                string.Format(LocalizationManager.GetString("MsgImageRenameMissingOriginal"), imagePaths.Count, imageNames, newGameBaseName),
+                LocalizationManager.GetString("DialogTitle012"), MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             if (startResult != MessageBoxResult.Yes)
             {
@@ -12912,16 +12944,15 @@ namespace QuickPlayCSharp.UI
                     "\n",
                     imagePaths.Select(path => $"• {Path.GetFileName(path)}"));
 
-                result = TopmostMessageBox.Show($"目前原本的遊戲檔案 A 與對應圖檔 B 都存在。\n\n" +
-                    $"A：{Path.GetFileName(oldFullPath)}\n" +
-                    $"B（共 {imagePaths.Count} 個）：\n{imageNames}\n\n" +
-                    "是否一併變動遊戲檔名與所有對應的圖檔檔名？", LocalizationManager.GetString("DialogTitle014"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                result = TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("MsgImageRenameBothExist"), Path.GetFileName(oldFullPath), imagePaths.Count, imageNames),
+                    LocalizationManager.GetString("DialogTitle014"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             }
             else
             {
-                result = TopmostMessageBox.Show($"原本的遊戲檔案 A 存在，但找不到對應的圖檔 B。\n\n" +
-                    $"A：{Path.GetFileName(oldFullPath)}\n\n" +
-                    "是否連遊戲檔名一起變動？", LocalizationManager.GetString("DialogTitle015"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+                result = TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("MsgImageRenameGameOnly"), Path.GetFileName(oldFullPath)),
+                    LocalizationManager.GetString("DialogTitle015"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             }
 
             if (result != MessageBoxResult.Yes)
@@ -16740,7 +16771,7 @@ namespace QuickPlayCSharp.UI
                     {
                         TopmostMessageBox.Show(
                             LocalizationManager.GetString("MainExitEditBeforeCardMode"),
-                            "無法切換卡片模式",
+                            LocalizationManager.GetString("DialogTitleCardModeBlocked"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
                         break;
@@ -16933,9 +16964,37 @@ namespace QuickPlayCSharp.UI
             // 保留此事件供其他既有鍵盤流程使用。
         }
 
+        private void UpdateMultiSelectionStatus()
+        {
+            if (RomDataGrid == null || TxtStatus == null)
+                return;
+
+            List<GameRom> selected = RomDataGrid.SelectedItems.OfType<GameRom>().ToList();
+            if (selected.Count <= 1)
+            {
+                if (_multiSelectionPreviousStatus != null)
+                {
+                    TxtStatus.Text = _multiSelectionPreviousStatus;
+                    _multiSelectionPreviousStatus = null;
+                }
+                return;
+            }
+
+            if (_multiSelectionPreviousStatus == null)
+                _multiSelectionPreviousStatus = TxtStatus.Text;
+
+            int groupCount = selected.Count(r => r.IsGroupParent);
+            int childCount = selected.Count(r => r.IsGroupChild);
+            TxtStatus.Text = string.Format(
+                LocalizationManager.GetString("MainMultiSelectionStatus"),
+                selected.Count,
+                groupCount,
+                childCount);
+        }
+
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-
+            UpdateMultiSelectionStatus();
             UpdateCurrentCellHighlight();
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
 
@@ -18543,6 +18602,78 @@ namespace QuickPlayCSharp.UI
             _gamePlayTimeBaseSeconds = 0;
         }
 
+        // 工具列「執行遊戲」按右鍵：列出目前選取遊戲可使用的所有模擬器。
+        // 左鍵仍維持原本 BtnLaunchGame_Click 的預設模擬器啟動行為。
+        private void LaunchButtonContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            if (sender is not ContextMenu menu)
+                return;
+
+            menu.Items.Clear();
+
+            GameRom? selectedRom = _isModernCardView
+                ? RomCardListBox.SelectedItem as GameRom
+                : RomDataGrid.SelectedItem as GameRom;
+
+            if (selectedRom == null)
+            {
+                menu.Items.Add(new MenuItem
+                {
+                    Header = LocalizationManager.GetString("MainSelectGameToLaunch"),
+                    IsEnabled = false
+                });
+                return;
+            }
+
+            if (!selectedRom.IsExecutable)
+            {
+                menu.Items.Add(new MenuItem
+                {
+                    Header = LocalizationManager.GetString("MenuGameNotExecutable"),
+                    IsEnabled = false
+                });
+                return;
+            }
+
+            var platformConfig = _customPlatforms.FirstOrDefault(p =>
+                p.PlatformName.Equals(selectedRom.Platform, StringComparison.OrdinalIgnoreCase));
+
+            if (platformConfig?.Emulators == null || platformConfig.Emulators.Count == 0)
+            {
+                menu.Items.Add(new MenuItem
+                {
+                    Header = string.Format(
+                        LocalizationManager.GetString("MsgPlatformEmulatorNotConfigured"),
+                        selectedRom.Platform),
+                    IsEnabled = false
+                });
+                return;
+            }
+
+            foreach (var emulator in platformConfig.Emulators)
+            {
+                var item = new MenuItem
+                {
+                    Header = string.Format(
+                        LocalizationManager.GetString("MenuLaunchWithEmulator"),
+                        emulator.EmulatorName),
+                    Tag = emulator
+                };
+
+                item.Click += (menuSender, menuArgs) =>
+                {
+                    if (menuSender is MenuItem selectedItem &&
+                        selectedItem.Tag is Emulator selectedEmulator &&
+                        ValidateEmulatorLaunch(selectedEmulator))
+                    {
+                        ExecuteRomWithEmulator(selectedRom, selectedEmulator);
+                    }
+                };
+
+                menu.Items.Add(item);
+            }
+        }
+
         private void BtnLaunchGame_RightClick(object sender, RoutedEventArgs e)
         {
             GameRom? selectedRom = null;
@@ -18562,7 +18693,7 @@ namespace QuickPlayCSharp.UI
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainSelectGameToLaunch"),
-                    "提示",
+                    LocalizationManager.GetString("DialogTitleNotice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -18649,7 +18780,7 @@ namespace QuickPlayCSharp.UI
                     }
                     catch (Exception ex)
                     {
-                        TopmostMessageBox.Show($"虛擬光碟掛載失敗，模擬器仍將嘗試開啟：\n{ex.Message}", LocalizationManager.GetString("DialogTitle023"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgVirtualDiscMountFailed"), ex.Message), LocalizationManager.GetString("DialogTitle023"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
 
@@ -19173,7 +19304,7 @@ namespace QuickPlayCSharp.UI
                 {
                     this.ShowInTaskbar = true;
                     this.Show();
-                    TopmostMessageBox.Show($"遊戲啟動鏈結崩潰: {ex.Message}", LocalizationManager.GetString("DialogTitle024"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgGameLaunchChainFailed"), ex.Message), LocalizationManager.GetString("DialogTitle024"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -19428,7 +19559,7 @@ namespace QuickPlayCSharp.UI
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainGeminiKeyMissing"),
-                        "截圖並翻譯",
+                        LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                 });
@@ -19711,7 +19842,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         TopmostMessageBox.Show(
                             LocalizationManager.GetString("MainGeminiTranslationFailed") +
                             $"{response.StatusCode}\n{responseText}",
-                            "截圖並翻譯",
+                            LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Error);
                     });
@@ -19958,7 +20089,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         string.Format(LocalizationManager.GetString("MainGeminiTranslationException"), ex.Message),
-                        "截圖並翻譯",
+                        LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                 });
@@ -20673,7 +20804,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             MessageBoxResult result = TopmostMessageBox.Show(
                 LocalizationManager.GetString("MainCapturePreviewProgramNotConfigured"),
-                "擷取遊戲畫面",
+                LocalizationManager.GetString("DialogTitleCaptureGame"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning);
 
@@ -20684,7 +20815,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             TopmostMessageBox.Show(
                 LocalizationManager.GetString("MainTranslatePreviewProgramNotConfigured"),
-                "截圖並翻譯",
+                LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -20729,7 +20860,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     TopmostMessageBox.Show(
                         _pendingScreenshotDialog,
                         LocalizationManager.GetString("MainScreenshotTranslationSelectionPending"),
-                        "截圖並翻譯",
+                        LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 });
@@ -20840,7 +20971,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     {
                         TopmostMessageBox.Show(
                             LocalizationManager.GetString("MainGameWindowNotFound"),
-                            "截圖並翻譯",
+                            LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
                     });
@@ -20870,7 +21001,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         await Dispatcher.InvokeAsync(
                             () => ShowScreenshotWindowSelectionDialog(
                                 screenshotPaths,
-                                "截圖並翻譯"));
+                                LocalizationManager.GetString("DialogTitleScreenshotTranslate")));
 
                     if (selectedIndex < 0 ||
                         selectedIndex >= screenshotPaths.Count)
@@ -20925,7 +21056,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         string.Format(LocalizationManager.GetString("MainScreenshotTranslationFailed"), ex.Message),
-                        "截圖並翻譯",
+                        LocalizationManager.GetString("DialogTitleScreenshotTranslate"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                 });
@@ -20949,7 +21080,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainGameWindowNotFound"),
-                        "擷取遊戲畫面",
+                        LocalizationManager.GetString("DialogTitleCaptureGame"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 });
@@ -21057,9 +21188,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 await Dispatcher.InvokeAsync(() =>
                 {
                     TopmostMessageBox.Show(
-                        "目前找不到正在執行的遊戲視窗。\n\n" +
+                        LocalizationManager.GetString("MsgGameWindowNotFound") + "\n\n" +
                         LocalizationManager.GetString("MainWaitGameStartBeforeCapture"),
-                        "擷取遊戲畫面",
+                        LocalizationManager.GetString("DialogTitleCaptureGame"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                 });
@@ -21113,7 +21244,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         LaunchConfiguredImagePreview(
                             screenshotPaths[0],
                             gameName,
-                            "遊戲截圖",
+                            LocalizationManager.GetString("MainGameScreenshotLabel"),
                             true,
                             previewHandle));
                 }
@@ -21736,8 +21867,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(platformName))
             {
-                errorMessage =
-                    "目前找不到這個遊戲所屬的平台，無法決定 Title / ScreenShot 圖庫位置。";
+                errorMessage = LocalizationManager.GetString("MainImagePlatformMissing");
                 return false;
             }
 
@@ -21759,8 +21889,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (config?.TypeDetails == null)
             {
-                errorMessage =
-                    $"找不到平台「{platformName}」的圖檔設定。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainImagePlatformConfigMissing"), platformName);
                 return false;
             }
 
@@ -21816,14 +21945,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (!string.IsNullOrWhiteSpace(zipPath))
                     {
-                        errorMessage =
-                            $"{imageType} 圖庫目前設定為 ZIP 壓縮檔：\n\n{zipPath}\n\n" +
-                            "目前「直接置換圖庫」功能只支援資料夾型圖庫。";
+                        errorMessage = string.Format(
+                            LocalizationManager.GetString("MainImageZipReplaceUnsupported"),
+                            imageType, zipPath);
                     }
                     else
                     {
-                        errorMessage =
-                            $"找不到 {imageType} 圖庫資料夾。";
+                        errorMessage = string.Format(LocalizationManager.GetString("MainImageFolderMissing"), imageType);
                     }
 
                     return false;
@@ -21833,9 +21961,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         ".zip",
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    errorMessage =
-                        $"{imageType} 圖庫目前是 ZIP 壓縮檔：\n\n{targetFolder}\n\n" +
-                        "目前「直接置換圖庫」功能只支援資料夾型圖庫。";
+                    errorMessage = string.Format(
+                        LocalizationManager.GetString("MainImageZipReplaceUnsupported"),
+                        imageType, targetFolder);
                     return false;
                 }
 
@@ -21843,16 +21971,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (string.IsNullOrWhiteSpace(folderPath))
                 {
-                    errorMessage =
-                        $"找不到 {imageType} 圖庫資料夾。";
+                    errorMessage = string.Format(LocalizationManager.GetString("MainImageFolderMissing"), imageType);
                     return false;
                 }
 
                 return true;
             }
 
-            errorMessage =
-                $"平台「{platformName}」沒有設定 {imageType} 圖庫。";
+            errorMessage = string.Format(LocalizationManager.GetString("MainImagePlatformTypeMissing"), platformName, imageType);
 
             return false;
         }
@@ -21956,8 +22082,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private string CaptureGameWindows(IList<IntPtr> windowHandles)
         {
             if (windowHandles == null || windowHandles.Count == 0)
-                throw new InvalidOperationException(
-                    "沒有可供擷取的遊戲視窗。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureNoGameWindows"));
 
             var bitmaps = new List<System.Drawing.Bitmap>();
 
@@ -21993,8 +22118,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 if (bitmaps.Count == 0)
-                    throw new InvalidOperationException(
-                        "無法擷取任何遊戲視窗。");
+                    throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureNoValidWindow"));
 
                 // 一個視窗：完全沿用原本的截圖結果。
                 System.Drawing.Bitmap finalBitmap;
@@ -22221,8 +22345,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero)
-                throw new InvalidOperationException(
-                    "遊戲視窗 Handle 無效。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureInvalidHandle"));
 
             LogGameCaptureDiagnostic($"Begin window capture: hwnd=0x{hwnd.ToInt64():X}");
 
@@ -22234,8 +22357,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     hwnd,
                     out RECT clientRect))
             {
-                throw new InvalidOperationException(
-                    "無法取得遊戲視窗大小。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureGetWindowSizeFailed"));
             }
 
             int clientWidth =
@@ -22247,8 +22369,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (clientWidth <= 0 ||
                 clientHeight <= 0)
             {
-                throw new InvalidOperationException(
-                    "遊戲視窗目前沒有有效的畫面大小。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureInvalidWindowSize"));
             }
 
             POINT screenPoint =
@@ -22262,8 +22383,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     hwnd,
                     ref screenPoint))
             {
-                throw new InvalidOperationException(
-                    "無法取得遊戲視窗的螢幕座標。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureScreenCoordinatesFailed"));
             }
 
             LogGameCaptureDiagnostic(
@@ -22494,8 +22614,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!screenCaptureSucceeded)
             {
                 LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture were rejected.");
-                throw new InvalidOperationException(
-                    "無法取得有效的遊戲畫面：CopyFromScreen、PrintWindow、GetDC+BitBlt 與 Windows Graphics Capture 均擷取失敗，或只取得全黑／近乎全白畫面。請確認遊戲畫面目前可見；詳細資訊請查看 screenshots/GameCaptureDiagnostics.log。");
+                throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureFailedDetails"));
             }
 
             LogGameCaptureDiagnostic(
@@ -22512,7 +22631,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return null;
 
             if (!GraphicsCaptureSession.IsSupported())
-                throw new NotSupportedException("此 Windows 版本不支援 Windows Graphics Capture。");
+                throw new NotSupportedException(LocalizationManager.GetString("MainCaptureWindowsVersionUnsupported"));
 
             GraphicsCaptureItem? item = null;
             IDirect3DDevice? winRtDevice = null;
@@ -22609,7 +22728,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 LogGameCaptureDiagnostic("WGC: GraphicsCaptureItem created.");
                 SizeInt32 size = item.Size;
                 if (size.Width <= 0 || size.Height <= 0)
-                    throw new InvalidOperationException("Windows Graphics Capture 回報無效的視窗尺寸。");
+                    throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureInvalidWgcWindowSize"));
 
                 LogGameCaptureDiagnostic($"WGC: item size={size.Width}x{size.Height}; creating frame pool.");
                 framePool = Direct3D11CaptureFramePool.CreateFreeThreaded(
@@ -22648,7 +22767,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     session.StartCapture();
                     Task completed = await Task.WhenAny(frameReady.Task, Task.Delay(3000));
                     if (completed != frameReady.Task)
-                        throw new TimeoutException("Windows Graphics Capture 在 3 秒內未收到畫面影格。");
+                        throw new TimeoutException(LocalizationManager.GetString("MainCaptureWgcFrameTimeout"));
 
                     LogGameCaptureDiagnostic("WGC: first frame received; encoding bitmap.");
                     using SoftwareBitmap softwareBitmap = await frameReady.Task;
@@ -23830,11 +23949,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (selectedParents.Count > 0)
             {
                 // 不列出群組名稱，避免一次選取大量群組時警告視窗內容過長。
-                string warningMessage =
-                    $"你選擇了 {selectedParents.Count} 個群組的累計遊玩時間。\n\n" +
-                      "若按下【確定】，這些群組的所有子遊戲累計遊玩時間都會歸零，" +
-                      "各群組也會重新計算為 0 秒。\n\n" +
-                      "若不想重置，請按【取消】。";
+                string warningMessage = string.Format(
+                    LocalizationManager.GetString("MainResetGroupPlayTimeConfirm"),
+                    selectedParents.Count);
 
                 MessageBoxResult result = TopmostMessageBox.Show(
                     warningMessage,
@@ -23957,8 +24074,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 selectedParents.Count > 0
                     ? string.Format(LocalizationManager.GetString("MainGroupPlayTimeReset"), selectedParents.Count)
                     : selectedItems.Count == 1
-                        ? $"⏱ 已重置【{selectedItems[0].RomName}】的累計遊玩時間。"
-                        : $"⏱ 已重置 {selectedItems.Count} 款遊戲的累計遊玩時間。";
+                        ? string.Format(LocalizationManager.GetString("MainResetSinglePlayTimeStatus"), selectedItems[0].RomName)
+                        : string.Format(LocalizationManager.GetString("MainResetMultiplePlayTimeStatus"), selectedItems.Count);
         }
 
 
@@ -25221,23 +25338,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 confirmationMessage =
                     selectedParents.Count == 1
-                        ? $"⚠️ 遊戲【{selectedParents[0].RomName}】是群組容器。\n\n" +
-                          $"若刪除群組，將一併移除群組內的 {totalChildCount} 款子遊戲。\n\n" +
-                          "確定要刪除整個群組嗎？"
-                        : $"⚠️ 您選取了 {selectedParents.Count} 個群組容器。\n\n" +
-                          $"刪除群組將一併移除這些群組內的 {totalChildCount} 款子遊戲。\n\n" +
-                          "確定要刪除整個群組嗎？";
+                        ? string.Format(
+                            LocalizationManager.GetString("MainDeleteGroupConfirmSingle"),
+                            selectedParents[0].RomName, totalChildCount)
+                        : string.Format(
+                            LocalizationManager.GetString("MainDeleteGroupConfirmMultiple"),
+                            selectedParents.Count, totalChildCount);
             }
             else
             {
                 confirmationMessage =
                     selectedRoms.Count == 1
-                        ? $"確定要將遊戲【{selectedRoms[0].RomName}】自目前的顯示清單中移除嗎？"
-                        : $"確定要將選中的【{selectedRoms.Count}】款遊戲自目前的顯示清單中整批移除嗎？";
+                        ? string.Format(LocalizationManager.GetString("MainRemoveSingleGameConfirm"), selectedRoms[0].RomName)
+                        : string.Format(LocalizationManager.GetString("MainRemoveMultipleGamesConfirm"), selectedRoms.Count);
             }
 
-            confirmationMessage +=
-                "\n\n注意：選取的實體檔案不會立即刪除；按下「資料鎖定」時才會依下方選項送入資源回收桶。";
+            confirmationMessage += LocalizationManager.GetString("MainRemoveGamesPhysicalFileNote");
 
             DeletePhysicalFilesDialogResult deleteOptions =
                 ShowDeletePhysicalFilesDialog(confirmationMessage, selectedRoms.Count);
@@ -25507,7 +25623,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainRemoveGameFailed"), ex.Message),
-                    "錯誤",
+                    LocalizationManager.GetString("DialogTitleError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -25767,7 +25883,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TxtStatus.Text = LocalizationManager.GetString("StatusGroupWriteFailed");
                 TopmostMessageBox.Show(
-                    "遊戲已加入目前記憶體中的群組，但資料檔尚未安全寫入。",
+                    LocalizationManager.GetString("MsgGroupSaveNotCommitted"),
                     LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -25926,7 +26042,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 TopmostMessageBox.Show(
-                    "群組預設遊戲已在目前記憶體中變更，但資料檔尚未安全寫入。",
+                    LocalizationManager.GetString("MsgGroupDefaultSaveNotCommitted"),
                     LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -26046,7 +26162,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TxtStatus.Text = LocalizationManager.GetString("SaveGameDataFailedStatus");
                 TopmostMessageBox.Show(
-                    "批次移除已完成於目前記憶體，但資料檔尚未安全寫入。",
+                    LocalizationManager.GetString("MsgBatchRemoveSaveNotCommitted"),
                     LocalizationManager.GetString("SaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -26243,7 +26359,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (selectedRoms.Count < 2)
                 {
-                    TopmostMessageBox.Show("建立群組至少需要選取 2 個遊戲。", LocalizationManager.GetString("DialogTitle027"), MessageBoxButton.OK, MessageBoxImage.Information);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("MsgGroupNeedsTwoGames"), LocalizationManager.GetString("DialogTitle027"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -27090,7 +27206,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MsgWaitForGameDataWrite"),
-                    "防撞鎖定",
+                    LocalizationManager.GetString("DialogTitleCacheWriteLock"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -27177,10 +27293,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ApplyDefaultSort();
 
                 string operationDescription = isFavoriteClear
-                    ? $"已將 {changedCount} 款遊戲移出我的最愛"
+                    ? string.Format(LocalizationManager.GetString("MainClearFavoritesOperation"), changedCount)
                     : isSeriesClear
-                        ? $"已將 {changedCount} 款遊戲移出經典系列「{seriesName}」"
-                        : $"已從 {platformDisplayName} 清除 {changedCount} 筆遊戲快取";
+                        ? string.Format(LocalizationManager.GetString("MainClearSeriesOperation"), changedCount, seriesName)
+                        : string.Format(LocalizationManager.GetString("MainClearListOperation"), platformDisplayName, changedCount);
 
                 TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSqliteSyncProgress"), operationDescription);
 
@@ -27194,10 +27310,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSqliteSyncFailed"), operationDescription);
                     TopmostMessageBox.Show(
-                        $"{operationDescription}，但同步至 SQLite 時發生錯誤。\n\n" +
+                        string.Format(LocalizationManager.GetString("MainClearDataSyncFailed"), operationDescription) +
                         (isMembershipClear
                             ? LocalizationManager.GetString("MainClearDataStillInMemory")
-                            : "實體遊戲檔案不受影響。"),
+                            : LocalizationManager.GetString("MsgPhysicalGameFilesUnaffected")),
                         LocalizationManager.GetString("DialogTitleCacheWriteFailed"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
@@ -27207,10 +27323,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSqliteSyncDone"), operationDescription);
 
                 string successMessage = isFavoriteClear
-                    ? $"已成功將 {changedCount} 款遊戲移出我的最愛。\n\n遊戲資料及 ROM 檔案均已保留。"
+                    ? string.Format(LocalizationManager.GetString("MainClearFavoritesSuccess"), changedCount)
                     : isSeriesClear
-                        ? $"已成功將 {changedCount} 款遊戲移出經典系列「{seriesName}」。\n\n遊戲資料及 ROM 檔案均已保留。"
-                        : $"{platformDisplayName}列表快取已成功清除完畢！\n\n實體遊戲 ROM 檔案不受影響。";
+                        ? string.Format(LocalizationManager.GetString("MainClearSeriesSuccess"), changedCount, seriesName)
+                        : string.Format(LocalizationManager.GetString("MainClearListSuccess"), platformDisplayName);
 
                 TopmostMessageBox.Show(
                     successMessage,
@@ -27223,7 +27339,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GpcDebug.WriteLine($"[ClearList] 清空列表失敗：{ex}");
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainClearPlatformFailed"), platformDisplayName, ex.Message),
-                    "錯誤",
+                    LocalizationManager.GetString("DialogTitleError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -27395,7 +27511,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 如果正在存檔，我們發出警示，但給予使用者選擇
             if (_isSavingToDisk)
             {
-                TopmostMessageBox.Show("系統正在完成最後的資料寫入，視窗即將關閉，請稍候片刻直到處理程序完全結束。", LocalizationManager.GetString("DialogTitle031"), MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("MsgFinalDataWriteWait"), LocalizationManager.GetString("DialogTitle031"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
             if (!_isRebootingByF5)
@@ -28168,13 +28284,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 else
                 {
-                    TopmostMessageBox.Show(LocalizationManager.GetString("MsgIniImportNoMatches"), "比對結果為0", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("MsgIniImportNoMatches"), LocalizationManager.GetString("DialogTitleIniNoMatch"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     TxtStatus.Text = LocalizationManager.GetString("StatusIniNoMatches");
                 }
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"匯入 INI 檔案時發生未預期的錯誤：\n{ex.Message}", LocalizationManager.GetString("DialogTitleImportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgIniImportFailed"), ex.Message), LocalizationManager.GetString("DialogTitleImportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             RefreshListKeepSearchMode();
         }
@@ -29095,7 +29211,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"展開所有群組時發生錯誤：{ex.Message}", LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgExpandGroupsFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -29215,7 +29331,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"收合所有群組時發生錯誤：{ex.Message}", LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgCollapseGroupsFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -31856,8 +31972,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     i.Name == "CardMenuImagePreview" || i.Name == "CardMenuImageEdit" ||
                     i.Name == "CardMenuOpenImageFolder" || i.Name == "CardMenuAISearchImage" ||
                     (i.Header?.ToString()?.Contains("圖片處理", StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (i.Header?.ToString()?.Contains("圖檔預覽", StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (i.Header?.ToString()?.Contains("圖檔編輯", StringComparison.OrdinalIgnoreCase) ?? false));
+                    (i.Header?.ToString()?.Contains(LocalizationManager.GetString("DialogTitleImagePreview"), StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (i.Header?.ToString()?.Contains(LocalizationManager.GetString("DialogTitleImageEdit"), StringComparison.OrdinalIgnoreCase) ?? false));
             }
             else
             {
@@ -31907,7 +32023,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
             {
                 _pendingPlatformSwitchSelection = null;
-                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MainRuntimePlatformNotFound"), sourceRom.DisplayPlatform ?? sourceRom.Platform), "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MainRuntimePlatformNotFound"), sourceRom.DisplayPlatform ?? sourceRom.Platform), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             // SelectedItemChanged 通常同步完成清單刷新；若已完成就立即解除暫存。
@@ -32101,7 +32217,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"遊戲媒體種類已重設，但更新平台基本遊戲資料時發生錯誤：{ex.Message}", LocalizationManager.GetString("DialogTitle032"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgPlatformDataRefreshFailed"), ex.Message), LocalizationManager.GetString("DialogTitle032"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -32904,7 +33020,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     string folderPath = Path.GetDirectoryName(fullManualPath) ?? string.Empty;
                                     if (!File.Exists(fullManualPath))
                                     {
-                                        TopmostMessageBox.Show($"找不到目前遊戲的說明書檔案：\n\n{fullManualPath}", LocalizationManager.GetString("ManualNotFoundTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgManualNotFound"), fullManualPath), LocalizationManager.GetString("ManualNotFoundTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                                         return;
                                     }
 
@@ -34952,7 +35068,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainPreviewImageFileMissing"), _selectedGame.RomName, imageType, folderPath),
-                    "圖檔預覽",
+                    LocalizationManager.GetString("DialogTitleImagePreview"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -34977,7 +35093,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainPreviewProgramNotConfigured"),
-                    "圖檔預覽",
+                    LocalizationManager.GetString("DialogTitleImagePreview"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -34988,7 +35104,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainPreviewProgramPathInvalid"), previewPath),
-                    "圖檔預覽",
+                    LocalizationManager.GetString("DialogTitleImagePreview"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -35024,7 +35140,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainPreviewProgramLaunchFailed"), ex.Message),
-                    "圖檔預覽失敗",
+                    LocalizationManager.GetString("DialogTitleImagePreviewFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
                 return null;
@@ -35081,7 +35197,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainSelectGameFirst"),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -35124,7 +35240,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainEditImageFileMissing"), _selectedGame.RomName, imageType, folderPath),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -35143,7 +35259,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainImageEditorNotConfigured"),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -35154,7 +35270,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainImageEditorPathInvalid"), editorPath),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -35324,7 +35440,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(folderPath) ||
                     !Directory.Exists(folderPath))
                 {
-                    errorMessage = $"圖片資料夾不存在：\n\n{folderPath}";
+                    errorMessage = string.Format(LocalizationManager.GetString("MainOpenImageFolderMissing"), folderPath);
                     return false;
                 }
 
@@ -35348,7 +35464,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         if (hr != 0 || filePidl == IntPtr.Zero)
                         {
-                            errorMessage = "無法解析圖片檔案路徑。";
+                            errorMessage = LocalizationManager.GetString("MainOpenImagePathParseFailed");
                             return false;
                         }
 
@@ -35367,7 +35483,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 shellFolder == IntPtr.Zero ||
                                 childPidl == IntPtr.Zero)
                             {
-                                errorMessage = "無法取得圖片所在資料夾資訊。";
+                                errorMessage = LocalizationManager.GetString("MainOpenImageParentFolderFailed");
                                 return false;
                             }
 
@@ -35382,7 +35498,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                 if (hr != 0 || folderPidl == IntPtr.Zero)
                                 {
-                                    errorMessage = "無法解析圖片所在資料夾。";
+                                    errorMessage = LocalizationManager.GetString("MainOpenImageFolderPathParseFailed");
                                     return false;
                                 }
 
@@ -35433,14 +35549,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (string.IsNullOrWhiteSpace(browserPath))
                 {
-                    errorMessage = "尚未設定自訂檔案瀏覽器。";
+                    errorMessage = LocalizationManager.GetString("MainCustomBrowserNotConfigured");
                     return false;
                 }
 
                 if (!File.Exists(browserPath))
                 {
-                    errorMessage =
-                        $"找不到設定的自訂檔案瀏覽器：\n\n{browserPath}";
+                    errorMessage = string.Format(LocalizationManager.GetString("MainCustomBrowserMissing"), browserPath);
                     return false;
                 }
 
@@ -35518,7 +35633,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_selectedGame == null)
             {
-                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectGameFirst"), "開啟圖片資料夾",
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainSelectGameFirst"), LocalizationManager.GetString("DialogTitleOpenImageFolder"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -35543,7 +35658,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainImageFolderNotFound"), folderPath),
-                    "開啟圖片資料夾",
+                    LocalizationManager.GetString("DialogTitleOpenImageFolder"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -36831,7 +36946,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainReloadFailed"), ex.Message),
-                    "重新載入失敗",
+                    LocalizationManager.GetString("DialogTitleReloadFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -37182,7 +37297,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"無法開啟網頁: {ex.Message}", LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgOpenWebFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         // 點擊選單開啟設定視窗
@@ -37232,7 +37347,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"儲存設定失敗: {ex.Message}", LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private async void BtnGameNameSettings_Click(
@@ -37362,7 +37477,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 GpcDebug.WriteLine(
                     $"[GameTypeSettings] Reload type.json failed: {ex}");
-                TopmostMessageBox.Show($"重新載入遊戲類型失敗：{ex.Message}", LocalizationManager.GetString("DialogTitle033"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgReloadGameTypesFailed"), ex.Message), LocalizationManager.GetString("DialogTitle033"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -37409,7 +37524,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch (Exception ex)
             {
                 GpcDebug.WriteLine($"[LanguageSettings] Reload language.json failed: {ex}");
-                TopmostMessageBox.Show($"重新載入遊戲語言失敗：{ex.Message}", LocalizationManager.GetString("DialogTitle034"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgReloadGameLanguagesFailed"), ex.Message), LocalizationManager.GetString("DialogTitle034"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -37510,7 +37625,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             AddChoiceButton(LocalizationManager.GetString("AiRetry"), "RETRY", true);
             foreach (string service in alternateServices)
                 AddChoiceButton(string.Format(LocalizationManager.GetString("AiSwitchService"), service), service);
-            AddChoiceButton("取消", "CANCEL");
+            AddChoiceButton(LocalizationManager.GetString("Cancel"), "CANCEL");
             root.Children.Add(buttons);
             dialog.Content = root;
             dialog.ShowDialog();
@@ -37721,7 +37836,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainAliasSearchSettingsRequired"),
-                    "提示",
+                    LocalizationManager.GetString("DialogTitleNotice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -37748,7 +37863,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainAliasSearchLanguageAlreadyMatches"), targetNameLang),
-                    "提示",
+                    LocalizationManager.GetString("DialogTitleNotice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -38017,7 +38132,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             TopmostMessageBox.Show(
                 string.Format(LocalizationManager.GetString("MainAiSafetyBlocked"), apiName),
-                "AI 搜尋譯名",
+                LocalizationManager.GetString("DialogTitleAiAliasSearch"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             GpcDebug.WriteLine($"[AI Search Diagnostic][{apiName}] 安全機制拒絕請求。\nResponse: {responseText}");
@@ -39250,7 +39365,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainExitEditBeforeCardMode"),
-                    "無法切換卡片模式",
+                    LocalizationManager.GetString("DialogTitleCardModeBlocked"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
                 return;
@@ -42283,16 +42398,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 MenuItem? missingCrossPlatform =
-                    FindCardMenuItem("MenuSearchCrossPlatformSimilar", "跨平台搜尋相似遊戲");
+                    FindCardMenuItem("MenuSearchCrossPlatformSimilar", LocalizationManager.GetString("SearchSimilarAcrossPlatforms"));
 
                 MenuItem? missingReturnPlatform =
                     FindCardMenuItem("MenuReturnToRunPlatform", "回到");
 
                 MenuItem? missingPreview =
-                    FindCardMenuItem("CardMenuImagePreview", "圖檔預覽");
+                    FindCardMenuItem("CardMenuImagePreview", LocalizationManager.GetString("ImagePreviewAction"));
 
                 MenuItem? missingEdit =
-                    FindCardMenuItem("CardMenuImageEdit", "圖檔編輯");
+                    FindCardMenuItem("CardMenuImageEdit", LocalizationManager.GetString("ImageEditAction"));
 
                 // 若 XAML 中的「圖檔編輯」沒有出現在 ContextMenu.Items 頂層，
                 // 只在「找不到遊戲檔案」的特殊選單中補回這一項。
@@ -42314,13 +42429,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
 
                 MenuItem? missingOpenFolder =
-                    FindCardMenuItem("CardMenuOpenImageFolder", "開啟圖片資料夾");
+                    FindCardMenuItem("CardMenuOpenImageFolder", LocalizationManager.GetString("DialogTitleOpenImageFolder"));
 
                 MenuItem? missingAISearch =
-                    FindCardMenuItem("CardMenuAISearchImage", "線上搜尋圖片");
+                    FindCardMenuItem("CardMenuAISearchImage", LocalizationManager.GetString("OnlineImageSearchAction"));
 
                 MenuItem? missingPreviewManual =
-                    FindCardMenuItem("CardMenuPreviewManual", "預覽說明書");
+                    FindCardMenuItem("CardMenuPreviewManual", LocalizationManager.GetString("PreviewManual"));
 
                 if (missingReturnPlatform != null)
                     missingReturnPlatform.Visibility = Visibility.Visible;
@@ -42497,7 +42612,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 catch (Exception ex)
                 {
-                    TopmostMessageBox.Show($"無法啟動模擬器: {ex.Message}", LocalizationManager.GetString("DialogTitle039"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MsgLaunchEmulatorFailed"), ex.Message), LocalizationManager.GetString("DialogTitle039"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             },
             System.Windows.Threading.DispatcherPriority.Background);
@@ -43149,7 +43264,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainSaveImageManualSettingsFailed"), ex.Message),
-                    "錯誤",
+                    LocalizationManager.GetString("DialogTitleError"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -43171,7 +43286,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         string.Format(LocalizationManager.GetString("MainOpenScreenshotFolderFailed"), errorMessage),
-                        "開啟截圖資料夾失敗",
+                        LocalizationManager.GetString("DialogTitleScreenshotFolderFailed"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                     return;
@@ -43183,7 +43298,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainOpenScreenshotFolderFailed"), ex.Message),
-                    "開啟截圖資料夾失敗",
+                    LocalizationManager.GetString("DialogTitleScreenshotFolderFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -43205,7 +43320,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         string.Format(LocalizationManager.GetString("MainOpenTranslationFolderFailed"), errorMessage),
-                        "開啟截圖翻譯資料夾失敗",
+                        LocalizationManager.GetString("DialogTitleTranslationFolderFailed"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
                     return;
@@ -43217,7 +43332,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainOpenTranslationFolderFailed"), ex.Message),
-                    "開啟截圖翻譯資料夾失敗",
+                    LocalizationManager.GetString("DialogTitleTranslationFolderFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -43349,7 +43464,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_isEditingMode || _isPreparingEditBackup)
             {
                 TopmostMessageBox.Show(
-                    "目前正在資料編輯模式，請先完成或放棄編輯，再執行遊戲圖檔與說明書掃描。",
+                    LocalizationManager.GetString("MsgEditModeBeforeImageManualScan"),
                     LocalizationManager.GetString("DialogTitleImageManualScan"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -43357,7 +43472,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             MessageBoxResult confirm = TopmostMessageBox.Show(
-                "此完整掃描會記錄各類圖檔與說明書是否存在，並提交至 SQLite，可能需要一段時間。啟動掃描請按確定，否則請按取消。",
+                LocalizationManager.GetString("MsgImageManualScanConfirm"),
                 LocalizationManager.GetString("DialogTitleImageManualScan"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Information);
@@ -43704,15 +43819,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (rom == null || string.IsNullOrWhiteSpace(imageType))
             {
-                errorMessage = "找不到目前遊戲或圖片種類。";
+                errorMessage = LocalizationManager.GetString("MainAISearchGameOrTypeMissing");
                 return false;
             }
 
             if (IsImageTypeStoredInZip(rom, imageType))
             {
-                errorMessage =
-                    $"圖片種類【{imageType}】目前設定在 ZIP 壓縮檔中。\n\n" +
-                    "此功能不支援直接寫入 ZIP，因此已禁止 AI 圖片搜尋。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainAISearchZipUnsupported"), imageType);
                 return false;
             }
 
@@ -43725,7 +43838,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (config?.TypeDetails == null)
             {
-                errorMessage = $"找不到平台【{platformName}】的圖片設定。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainAISearchPlatformImageConfigMissing"), platformName);
                 return false;
             }
 
@@ -43739,7 +43852,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             object? detail = pair.Value;
             if (detail == null)
             {
-                errorMessage = $"平台【{platformName}】沒有設定圖片種類【{imageType}】。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainAISearchPlatformTypeMissing"), platformName, imageType);
                 return false;
             }
 
@@ -43749,13 +43862,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.IsNullOrWhiteSpace(folderPath))
             {
-                errorMessage = $"圖片種類【{imageType}】沒有設定圖片資料夾。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainAISearchImageFolderMissing"), imageType);
                 return false;
             }
 
             if (folderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
-                errorMessage = $"圖片種類【{imageType}】目前是 ZIP 圖庫，無法直接寫入。";
+                errorMessage = string.Format(LocalizationManager.GetString("MainAISearchZipFolderUnsupported"), imageType);
                 return false;
             }
 
@@ -43765,24 +43878,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string GetAISearchImageTypeDescription(string imageType)
         {
             if (string.IsNullOrWhiteSpace(imageType))
-                return "遊戲圖片";
+                return LocalizationManager.GetString("OnlineImageTypeGameImage");
 
             if (imageType.Equals("Title", StringComparison.OrdinalIgnoreCase))
-                return "遊戲標題";
+                return LocalizationManager.GetString("OnlineImageTypeTitle");
             if (imageType.Equals("ScreenShot", StringComparison.OrdinalIgnoreCase) ||
                 imageType.Equals("Screenshot", StringComparison.OrdinalIgnoreCase))
-                return "遊戲進行";
+                return LocalizationManager.GetString("OnlineImageTypeGameplay");
             if (imageType.Equals("Front", StringComparison.OrdinalIgnoreCase))
-                return "遊戲包裝封面";
+                return LocalizationManager.GetString("OnlineImageTypeFront");
             if (imageType.Equals("Back", StringComparison.OrdinalIgnoreCase))
-                return "遊戲包裝封底";
+                return LocalizationManager.GetString("OnlineImageTypeBack");
             if (imageType.Equals("Box", StringComparison.OrdinalIgnoreCase))
-                return "遊戲包裝盒立體";
+                return LocalizationManager.GetString("OnlineImageTypeBox");
             if (imageType.Equals("Media", StringComparison.OrdinalIgnoreCase))
-                return "遊戲卡帶或光碟";
+                return LocalizationManager.GetString("OnlineImageTypeMedia");
             if (imageType.Equals("Flyer", StringComparison.OrdinalIgnoreCase))
-                return "遊戲宣傳";
+                return LocalizationManager.GetString("OnlineImageTypeFlyer");
 
+            // 自訂圖檔種類是使用者資料，不進行翻譯或改寫。
             return imageType.Trim();
         }
 
@@ -43817,8 +43931,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             string gpcDirectory = AppDomain.CurrentDomain.BaseDirectory;
             if (string.IsNullOrWhiteSpace(gpcDirectory))
-                throw new DirectoryNotFoundException(
-                    "找不到 GamePowerCenter (GPC) 程式目錄，無法建立線上圖片暫存資料夾。");
+                throw new DirectoryNotFoundException(LocalizationManager.GetString("MainImageTempDirectoryMissing"));
 
             string dir = Path.Combine(gpcDirectory, "temp");
             Directory.CreateDirectory(dir);
@@ -46384,7 +46497,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     string sourceInfo = string.IsNullOrWhiteSpace(result.SourceUri)
                         ? string.Empty
-                        : $"\n\n來源：{result.SourceUri}";
+                        : string.Format(LocalizationManager.GetString("MainOnlineImageSourceLine"), result.SourceUri);
 
                     useResult = TopmostMessageBox.Show(
                         this,
@@ -46445,7 +46558,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             sourceInfo = string.IsNullOrWhiteSpace(result.SourceUri)
                                 ? string.Empty
-                                : $"\n\n來源：{result.SourceUri}";
+                                : string.Format(LocalizationManager.GetString("MainOnlineImageSourceLine"), result.SourceUri);
                             useResult = TopmostMessageBox.Show(
                                 this,
                                 string.Format(
@@ -46455,7 +46568,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     GetAISearchImageTypeDescription(imageType),
                                     result.ImagePath,
                                     sourceInfo),
-                                "線上圖片搜尋結果",
+                                LocalizationManager.GetString("OnlineImageSearchResultsTitle"),
                                 MessageBoxButton.YesNoCancel,
                                 MessageBoxImage.Question);
                             if (useResult != MessageBoxResult.Cancel)
@@ -46735,7 +46848,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("ImagePreviewFileMissing"), selectedRom.RomName, selectedImageType, folderPath),
-                    "圖檔預覽",
+                    LocalizationManager.GetString("DialogTitleImagePreview"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -47034,7 +47147,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainImagePlatformSettingsMissing"), currentPlatformName),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -47138,7 +47251,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainImageTypeSettingsMissing"), currentPlatformName, selectedImageType),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -47200,7 +47313,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("ImagePreviewFileMissing"), selectedRom.RomName, selectedImageType, folderPath),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -47219,7 +47332,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainImageEditorNotConfigured"),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -47230,7 +47343,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainImageEditorPathInvalidWithHint"), editorPath),
-                    "圖檔編輯",
+                    LocalizationManager.GetString("DialogTitleImageEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -47310,7 +47423,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             catch (Exception ex)
             {
                 TopmostMessageBox.Show(
-                    $"無法啟動圖檔編輯程式：\n\n{ex.Message}",
+                    string.Format(LocalizationManager.GetString("MsgImageEditorLaunchFailed"), ex.Message),
                     LocalizationManager.GetString("DialogTitleImageEditorFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -47752,7 +47865,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainOpenImageFolderFailed"), errorMessage),
-                    "開啟圖片資料夾失敗",
+                    LocalizationManager.GetString("ImageFolderOpenFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
                 return;
@@ -47973,7 +48086,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!IsSupportedLibraryImageFile(sourceImage))
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
-                    "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    LocalizationManager.GetString("ManualPdfUnsupportedFileTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -48019,9 +48132,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (existingImages.Length > 0)
                 {
-                    MessageBoxResult confirm = TopmostMessageBox.Show($"遊戲「{game.RomName}」已經有 Manual 預覽圖片：\n\n" +
-                        string.Join("\n", existingImages.Select(path => Path.GetFileName(path))) +
-                        "\n\n是否先備份原圖，再置換成這張圖片？", LocalizationManager.GetString("DialogTitle047"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                    MessageBoxResult confirm = TopmostMessageBox.Show(
+                        string.Format(LocalizationManager.GetString("MsgManualImageReplaceConfirm"), game.RomName, string.Join("\n", existingImages.Select(path => Path.GetFileName(path)))),
+                        LocalizationManager.GetString("DialogTitle047"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
 
                     if (confirm != MessageBoxResult.Yes)
                         return;
@@ -48221,7 +48334,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string destinationImagePath = GetManualPreviewImagePathForRom(game);
                 GpcDebug.WriteLine($"[ManualImport][ResolvedImage] game={game.RomName}; image={destinationImagePath}; exists={File.Exists(destinationImagePath)}");
                 if (!File.Exists(destinationImagePath))
-                    throw new FileNotFoundException("說明書第一頁圖片未成功產生。", destinationImagePath);
+                    throw new FileNotFoundException(LocalizationManager.GetString("MainManualFirstPageImageMissing"), destinationImagePath);
 
                 // 與一般圖片匯入共用既有 ImageExists 掃描及 SQLite 更新流程。
                 // Manual 的存在狀態以 PDF 為準，掃描完成後再刷新目前模式的畫面。
@@ -48646,11 +48759,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
 
             if (decoder.Frames.Count == 0)
-                throw new InvalidDataException("無法讀取圖片內容，請確認 JFIF / WebP 檔案是否完整。");
+                throw new InvalidDataException(LocalizationManager.GetString("MainImageContentReadFailed"));
 
             var frame = decoder.Frames[0];
             if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0)
-                throw new InvalidDataException("圖片尺寸無效，無法轉換成 JPG。");
+                throw new InvalidDataException(LocalizationManager.GetString("MainImageInvalidDimensions"));
 
             // JPG 不支援透明通道，先以白底合成，避免透明區域轉換後變成黑色。
             var visual = new System.Windows.Media.DrawingVisual();
@@ -48714,14 +48827,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (game == null || string.IsNullOrWhiteSpace(game.Platform) || string.IsNullOrWhiteSpace(game.RomPath))
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("MainDropImageOnGameCard"),
-                    "無法匯入圖片", MessageBoxButton.OK, MessageBoxImage.Information);
+                    LocalizationManager.GetString("DialogTitleImageImport"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             if (!IsSupportedLibraryImageFile(sourcePath))
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
-                    "不支援的檔案", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    LocalizationManager.GetString("ManualPdfUnsupportedFileTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -49678,7 +49791,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainBatchTypeSaveWarning"),
-                        "儲存警告",
+                        LocalizationManager.GetString("DialogTitleSaveWarning"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
 
@@ -49701,7 +49814,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchTypeFailed"), ex.Message),
-                    "批次修改失敗",
+                    LocalizationManager.GetString("DialogTitleBatchEditFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -49761,7 +49874,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainBatchLanguageSaveWarning"),
-                        "儲存警告",
+                        LocalizationManager.GetString("DialogTitleSaveWarning"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
 
@@ -49784,7 +49897,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchLanguageFailed"), ex.Message),
-                    "批次修改失敗",
+                    LocalizationManager.GetString("DialogTitleBatchEditFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -49857,7 +49970,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainBatchSeriesSaveWarning"),
-                        "儲存警告",
+                        LocalizationManager.GetString("DialogTitleSaveWarning"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
 
@@ -49880,7 +49993,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchSeriesFailed"), ex.Message),
-                    "批次修改失敗",
+                    LocalizationManager.GetString("DialogTitleBatchEditFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -50072,7 +50185,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainBatchCompanySaveWarning"),
-                        "儲存警告",
+                        LocalizationManager.GetString("DialogTitleSaveWarning"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
 
@@ -50096,7 +50209,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchCompanyFailed"), ex.Message),
-                    "批次修改失敗",
+                    LocalizationManager.GetString("DialogTitleBatchEditFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -50115,7 +50228,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var dialog =
                 new BatchEditBooleanWindow(
-                    "批次修改 18+",
+                    LocalizationManager.GetString("BEB_AdultTitle"),
                     selectedRoms.Count);
 
             dialog.Owner = this;
@@ -50157,7 +50270,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var dialog =
                 new BatchEditBooleanWindow(
-                    "批次修改已通關",
+                    LocalizationManager.GetString("BEB_ClearedTitle"),
                     selectedRoms.Count);
 
             dialog.Owner = this;
@@ -50236,7 +50349,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     TopmostMessageBox.Show(
                         LocalizationManager.GetString("MainBatchMediaSaveWarning"),
-                        "儲存警告",
+                        LocalizationManager.GetString("DialogTitleSaveWarning"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
 
@@ -50256,7 +50369,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GpcDebug.WriteLine($"[BatchEditGameMediaType] Exception: {ex}");
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchMediaFailed"), ex.Message),
-                    "批次修改失敗",
+                    LocalizationManager.GetString("DialogTitleBatchEditFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
 
@@ -50299,7 +50412,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("MainBatchEmulatorSamePlatformRequired"),
-                    "批次修改",
+                    LocalizationManager.GetString("DialogTitleBatchEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 
@@ -50329,7 +50442,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(
                     string.Format(LocalizationManager.GetString("MainBatchEmulatorNotConfigured"), platformName),
-                    "批次修改",
+                    LocalizationManager.GetString("DialogTitleBatchEdit"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 
@@ -50442,9 +50555,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GameRom? debugRom = debugRow?.Item as GameRom;
             }
 
-            // ⭐ 建立群組是在「非編輯模式」進行，因此 Anchor 必須在一般模式記錄。
-            // 第一次未按 Shift / Ctrl 的列點擊建立 Anchor；Shift 範圍選取沿用原 Anchor。
-            // Ctrl 多選若原 Anchor 已不在選取集合，才以本次點選重設。
+            // Anchor 僅由一般單擊建立；Ctrl 切換選取與 Shift 範圍選取期間固定沿用。
             DependencyObject? anchorSource = e.OriginalSource as DependencyObject;
             DataGridRow? anchorRow = FindVisualParent<DataGridRow>(anchorSource);
             if (anchorRow?.Item is GameRom anchorClickedRom)
@@ -50454,15 +50565,38 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 bool ctrlDown = (modifiers & ModifierKeys.Control) != 0;
 
                 if (!shiftDown && !ctrlDown)
+                {
                     _groupSelectionAnchorRom = anchorClickedRom;
-                else if (ctrlDown && !shiftDown &&
-                         (_groupSelectionAnchorRom == null ||
-                          !RomDataGrid.SelectedItems.Contains(_groupSelectionAnchorRom)))
-                    _groupSelectionAnchorRom = anchorClickedRom;
+                }
+                else if (shiftDown && !ctrlDown && !_isEditingMode)
+                {
+                    GameRom? anchor = _groupSelectionAnchorRom;
+                    if (anchor == null || !RomDataGrid.Items.Contains(anchor))
+                    {
+                        anchor = RomDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault()
+                            ?? anchorClickedRom;
+                        _groupSelectionAnchorRom = anchor;
+                    }
 
-            }
-            else
-            {
+                    int first = RomDataGrid.Items.IndexOf(anchor);
+                    int last = RomDataGrid.Items.IndexOf(anchorClickedRom);
+                    if (first >= 0 && last >= 0)
+                    {
+                        RomDataGrid.SelectedItems.Clear();
+                        for (int i = Math.Min(first, last); i <= Math.Max(first, last); i++)
+                        {
+                            if (RomDataGrid.Items[i] is GameRom rangeRom)
+                                RomDataGrid.SelectedItems.Add(rangeRom);
+                        }
+
+                        if (RomDataGrid.CurrentColumn != null)
+                            RomDataGrid.CurrentCell = new DataGridCellInfo(anchorClickedRom, RomDataGrid.CurrentColumn);
+                        _selectedGame = anchorClickedRom;
+                        UpdateMultiSelectionStatus();
+                        e.Handled = true;
+                        return;
+                    }
+                }
             }
 
             DependencyObject? blankMouseSource = e.OriginalSource as DependencyObject;
@@ -51015,7 +51149,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 var button = new Button
                 {
                     Content =
-                        $"第 {i + 1} 視窗    {fileName}",
+                        string.Format(LocalizationManager.GetString("MainCaptureWindowChoice"), i + 1, fileName),
                     Height = 42,
                     Margin = new Thickness(0, 4, 0, 4),
                     HorizontalContentAlignment =
@@ -51204,17 +51338,38 @@ internal static class GpcDebug
 
     }
 
+    public sealed class PlayTimeDisplayConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            long totalSeconds = Math.Max(0L, value is long seconds ? seconds : 0L);
+            if (totalSeconds < 60)
+                return string.Format(LocalizationManager.GetString("MainPlayTimeSeconds"), totalSeconds);
+
+            long hours = totalSeconds / 3600;
+            long minutes = (totalSeconds % 3600) / 60;
+            long remainingSeconds = totalSeconds % 60;
+            if (hours == 0)
+                return string.Format(LocalizationManager.GetString("MainPlayTimeMinutesSeconds"), minutes, remainingSeconds);
+
+            return string.Format(LocalizationManager.GetString("MainPlayTimeHoursMinutesSeconds"), hours, minutes, remainingSeconds);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => Binding.DoNothing;
+    }
+
     public sealed class GameMediaTypeDisplayConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             return value?.ToString() switch
             {
-                "PhysicalWithManual" => "實體版，有說明書",
-                "PhysicalNoManual" => "實體版，無說明書",
-                "DigitalWithManual" => "網路下載版，有說明書",
-                "DigitalNoManual" => "網路下載版，無說明書",
-                _ => "預設"
+                "PhysicalWithManual" => LocalizationManager.GetString("MainMediaPhysicalWithManual"),
+                "PhysicalNoManual" => LocalizationManager.GetString("MainMediaPhysicalNoManual"),
+                "DigitalWithManual" => LocalizationManager.GetString("MainMediaDigitalWithManual"),
+                "DigitalNoManual" => LocalizationManager.GetString("MainMediaDigitalNoManual"),
+                _ => LocalizationManager.GetString("MainDefaultButton")
             };
         }
 

@@ -1,10 +1,10 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.GameNameSettingsWindow"
+<Window x:Class="QuickPlayCSharp.UI.GameNameSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="遊戲名稱管理與 AI 設定" Height="760" Width="600" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
-    <Grid Margin="20">
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc GNS_Title}" Height="760" Width="780" MinWidth="740" MaxWidth="900" MinHeight="600" WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid Margin="20" Grid.IsSharedSizeScope="True">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -17,127 +17,192 @@
 
         <!-- 1. 遊戲名稱語言設定 -->
         <StackPanel Grid.Row="0" Margin="0,0,0,15">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="遊戲名稱語言設定：" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
-            <TextBlock Text="  強烈建議使用English以達到功能最大化"
-               Foreground="Red"
-               FontWeight="Bold" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Vertical" HorizontalAlignment="Stretch">
+                <TextBlock Text="{loc:Loc GNS_NameLanguageSection}" FontWeight="Bold" Margin="0,0,0,3" VerticalAlignment="Center"/>
+                <TextBlock Text="{loc:Loc GNS_EnglishRecommendation}"
+                           Foreground="Red"
+                           FontWeight="Bold"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,5"
+                           TextAlignment="Left"
+                           HorizontalAlignment="Stretch"
+                           Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}"
+                           VerticalAlignment="Center"/>
             </StackPanel>
             <DockPanel>
-                <TextBlock Text="現在遊戲名稱語言：" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="{loc:Loc GNS_CurrentNameLanguage}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <ComboBox x:Name="CbLanguage" Height="26" Width="200" HorizontalAlignment="Left" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
             </DockPanel>
         </StackPanel>
 
         <!-- 2. 重新命名行為二選一 -->
         <StackPanel Grid.Row="1" Margin="0,0,0,15">
-            <TextBlock Text="重新命名行為（搜尋譯名時的處理）：" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
-            <RadioButton x:Name="RbKeepName" Content="維持現在遊戲名稱" GroupName="NameActionGroup" Margin="0,2,0,5" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <RadioButton x:Name="RbChangeToLangName" Content="將遊戲名稱改成遊戲語言名稱" GroupName="NameActionGroup" Margin="0,2,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <TextBlock Text="（目的：AI 搜尋時，只針對遊戲原本名稱與目標遊戲語言不同的部分進行補全與翻譯）" Foreground="Gray" FontSize="11" Margin="20,3,0,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{loc:Loc GNS_RenameBehaviorSection}" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
+            <RadioButton x:Name="RbKeepName" Content="{loc:Loc GNS_KeepCurrentName}" GroupName="NameActionGroup" Margin="0,2,0,5" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <RadioButton x:Name="RbChangeToLangName" Content="{loc:Loc GNS_ChangeToLanguageName}" GroupName="NameActionGroup" Margin="0,2,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <TextBlock Text="{loc:Loc GNS_RenameBehaviorHint}" Foreground="Gray" FontSize="11" TextWrapping="Wrap" Margin="20,3,0,0" VerticalAlignment="Center"/>
         </StackPanel>
 
         <Separator Grid.Row="2" Margin="0,5,0,15"/>
 
         <!-- 3. AI 服務與金鑰設定 -->
-        <TextBlock Text="AI 服務與 API 金鑰設定（支援 Windows DPAPI 安全加密）：(遊戲標題翻譯, 三選一即可)" FontWeight="Bold" Grid.Row="3" Margin="0,0,0,10" VerticalAlignment="Center"/>
+        <TextBlock Text="{loc:Loc GNS_AiSettingsSection}" TextWrapping="Wrap" MaxWidth="720" FontWeight="Bold" Grid.Row="3" Margin="0,0,0,10" VerticalAlignment="Center"/>
 
         <!-- Google Gemini -->
         <StackPanel Grid.Row="4" Margin="0,3">
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Orientation="Vertical">
                 <RadioButton x:Name="RbGemini"
-                 Content="Google Gemini API (推薦，免費額度大)"
-                 GroupName="AIServiceGroup"
-                 IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-
-                <TextBlock Text="  要使用截圖翻譯, 不須選定但需有這個模型與金鑰"
-               Foreground="Red"
-               FontWeight="Bold"
-               VerticalAlignment="Center"/>
+                             Content="{loc:Loc GNS_GeminiService}"
+                             GroupName="AIServiceGroup"
+                             IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <TextBlock Text="{loc:Loc GNS_ScreenshotTranslationHint}"
+                           Foreground="Red"
+                           FontWeight="Bold"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0"
+                           TextAlignment="Left"
+                           HorizontalAlignment="Stretch"
+                           Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}"
+                           VerticalAlignment="Center"/>
             </StackPanel>
-            <DockPanel Margin="20,3,0,0">
-                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <ComboBox x:Name="CbGeminiModel"
+            <Grid Margin="20,3,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ModelLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" x:Name="CbGeminiModel"
                           Height="24"
                           Margin="5,0,10,0"
                           IsEditable="True"
                           IsTextSearchEnabled="True"
                           StaysOpenOnEdit="False" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            </Grid>
             <TextBlock Margin="70,2,0,0" FontSize="11" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://ai.google.dev/gemini-api/docs/models" RequestNavigate="Hyperlink_RequestNavigate">查看 Gemini 模型列表</Hyperlink>
+                <Hyperlink NavigateUri="https://ai.google.dev/gemini-api/docs/models" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_ViewGeminiModels}"/></Hyperlink>
             </TextBlock>
-            <DockPanel Margin="20,5,0,0">
-                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
-                <PasswordBox x:Name="TxtGeminiKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            <Grid Margin="20,5,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ApiKeyLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <PasswordBox Grid.Column="1" x:Name="TxtGeminiKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <TextBlock Margin="70,3,0,0" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://aistudio.google.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Google Gemini 金鑰</Hyperlink>
+                <Hyperlink NavigateUri="https://aistudio.google.com/" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_GetGeminiKey}"/></Hyperlink>
             </TextBlock>
         </StackPanel>
 
         <!-- Groq -->
         <StackPanel Grid.Row="5" Margin="0,8,0,3">
-            <RadioButton x:Name="RbGroq" Content="Groq API (速度極快)" GroupName="AIServiceGroup" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <DockPanel Margin="20,3,0,0">
-                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <ComboBox x:Name="CbGroqModel"
+            <RadioButton x:Name="RbGroq" Content="{loc:Loc GNS_GroqService}" GroupName="AIServiceGroup" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Grid Margin="20,3,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ModelLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" x:Name="CbGroqModel"
                           Height="24"
                           Margin="5,0,10,0"
                           IsEditable="True"
                           IsTextSearchEnabled="True"
                           StaysOpenOnEdit="False" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            </Grid>
             <TextBlock Margin="70,2,0,0" FontSize="11" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://console.groq.com/docs/models" RequestNavigate="Hyperlink_RequestNavigate">查看 Groq 模型列表</Hyperlink>
+                <Hyperlink NavigateUri="https://console.groq.com/docs/models" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_ViewGroqModels}"/></Hyperlink>
             </TextBlock>
-            <DockPanel Margin="20,5,0,0">
-                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
-                <PasswordBox x:Name="TxtGroqKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            <Grid Margin="20,5,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ApiKeyLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <PasswordBox Grid.Column="1" x:Name="TxtGroqKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <TextBlock Margin="70,3,0,0" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://console.groq.com/" RequestNavigate="Hyperlink_RequestNavigate">申請 Groq 金鑰</Hyperlink>
+                <Hyperlink NavigateUri="https://console.groq.com/" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_GetGroqKey}"/></Hyperlink>
             </TextBlock>
         </StackPanel>
 
         <!-- OpenRouter -->
         <StackPanel Grid.Row="6" Margin="0,8,0,10">
-            <RadioButton x:Name="RbOpenRouter" Content="OpenRouter (多模型聚合，部分付費)" GroupName="AIServiceGroup" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <DockPanel Margin="20,3,0,0">
-                <TextBlock Text="模型：" Width="45" VerticalAlignment="Center"/>
-                <ComboBox x:Name="CbOpenRouterModel"
+            <RadioButton x:Name="RbOpenRouter" Content="{loc:Loc GNS_OpenRouterService}" GroupName="AIServiceGroup" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+            <Grid Margin="20,3,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ModelLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" x:Name="CbOpenRouterModel"
                           Height="24"
                           Margin="5,0,10,0"
                           IsEditable="True"
                           IsTextSearchEnabled="True"
                           StaysOpenOnEdit="False" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            </Grid>
             <TextBlock Margin="70,2,0,0" FontSize="11" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://openrouter.ai/models" RequestNavigate="Hyperlink_RequestNavigate">查看 OpenRouter 模型總覽</Hyperlink>
+                <Hyperlink NavigateUri="https://openrouter.ai/models" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_ViewOpenRouterModels}"/></Hyperlink>
             </TextBlock>
-            <DockPanel Margin="20,5,0,0">
-                <TextBlock Text="金鑰：" Width="45" VerticalAlignment="Center"/>
-                <PasswordBox x:Name="TxtOpenRouterKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            <Grid Margin="20,5,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_ApiKeyLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <PasswordBox Grid.Column="1" x:Name="TxtOpenRouterKey" Height="24" Margin="5,0,10,0" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
             <TextBlock Margin="70,3,0,0" VerticalAlignment="Center">
-                <Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="Hyperlink_RequestNavigate">申請 OpenRouter 金鑰</Hyperlink>
+                <Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="Hyperlink_RequestNavigate"><Run Text="{loc:Loc GNS_GetOpenRouterKey}"/></Hyperlink>
             </TextBlock>
         </StackPanel>
 
         <!-- 7. 遊戲翻譯目標語言設定 -->
         <StackPanel Grid.Row="7" Margin="0,5,0,10">
             <Separator Margin="0,0,0,12"/>
-            <TextBlock Text="遊戲翻譯目標語言設定：" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
-            <DockPanel>
-                <TextBlock Text="翻譯成：" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CbTranslationLanguage" Height="26" Width="200" HorizontalAlignment="Left" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-            </DockPanel>
+            <TextBlock Text="{loc:Loc GNS_TranslationLanguageSection}" FontWeight="Bold" Margin="0,0,0,5" VerticalAlignment="Center"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="GNSFieldLabelColumn"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc GNS_TranslateInto}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox Grid.Column="1"
+                          x:Name="CbTranslationLanguage"
+                          Height="26"
+                          Width="200"
+                          HorizontalAlignment="Left"
+                          VerticalContentAlignment="Center"
+                          VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="3"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <Button Content="{loc:Loc GNS_Save}"
+                            MinWidth="90"
+                            Padding="12,4"
+                            Height="30"
+                            Margin="0,0,10,0"
+                            Click="BtnSave_Click"
+                            IsDefault="True"
+                            VerticalAlignment="Center"
+                            VerticalContentAlignment="Center"/>
+                    <Button Content="{loc:Loc GNS_Cancel}"
+                            MinWidth="90"
+                            Padding="12,4"
+                            Height="30"
+                            Click="BtnCancel_Click"
+                            VerticalAlignment="Center"
+                            VerticalContentAlignment="Center"/>
+                </StackPanel>
+            </Grid>
         </StackPanel>
 
-        <!-- 底部按鈕 -->
-        <StackPanel Grid.Row="8" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Content="儲存設定" Width="90" Height="30" Margin="0,0,10,0" Click="BtnSave_Click" IsDefault="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-            <Button Content="取消" Width="90" Height="30" Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-        </StackPanel>
+
     </Grid>
 </Window>

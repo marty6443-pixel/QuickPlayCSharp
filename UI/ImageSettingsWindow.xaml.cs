@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using static QuickPlayCSharp.UI.MainWindow;
 
 namespace QuickPlayCSharp
@@ -31,11 +32,11 @@ namespace QuickPlayCSharp
 
         private static readonly (string Value, string Display)[] GameMediaTypeOptions =
         {
-            ("Default", "預設"),
-            ("PhysicalWithManual", "實體版，有說明書"),
-            ("PhysicalNoManual", "實體版，無說明書"),
-            ("DigitalWithManual", "網路下載版，有說明書"),
-            ("DigitalNoManual", "網路下載版，無說明書")
+            ("Default", LocalizationManager.GetString("ImgSettingsDefaultMedia")),
+            ("PhysicalWithManual", LocalizationManager.GetString("ImgSettingsPhysicalWithManual")),
+            ("PhysicalNoManual", LocalizationManager.GetString("ImgSettingsPhysicalNoManual")),
+            ("DigitalWithManual", LocalizationManager.GetString("ImgSettingsDigitalWithManual")),
+            ("DigitalNoManual", LocalizationManager.GetString("ImgSettingsDigitalNoManual"))
         };
 
         public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null)
@@ -55,6 +56,33 @@ namespace QuickPlayCSharp
 
             LoadConfigs();
             InitializePlatforms(initialPlatform);
+        }
+
+
+        private void ImageSettingsWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            // 依目前語系的左側群組標題實際寬度調整清單欄與視窗，避免長文字被裁切。
+            if (ImageTypeListGroup?.Header is not string header || string.IsNullOrWhiteSpace(header))
+                return;
+
+            var typeface = new System.Windows.Media.Typeface(
+                FontFamily, FontStyle, FontWeight, FontStretch);
+            var formatted = new System.Windows.Media.FormattedText(
+                header,
+                System.Globalization.CultureInfo.CurrentUICulture,
+                FlowDirection,
+                typeface,
+                12,
+                Foreground,
+                VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+            double requiredColumnWidth = Math.Max(260, formatted.Width + 42);
+            double extraWidth = requiredColumnWidth - 260;
+            if (extraWidth > 0)
+            {
+                ImageTypeListColumn.Width = new GridLength(requiredColumnWidth);
+                Width += extraWidth;
+            }
         }
 
         private void LoadConfigs()
@@ -103,7 +131,7 @@ namespace QuickPlayCSharp
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"載入圖檔設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ImgSettingsLoadFailed"), ex.Message), LocalizationManager.GetString("ImgSettingsError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -317,10 +345,10 @@ namespace QuickPlayCSharp
             CmbDefaultGameMediaType.IsEnabled = canChooseMediaType;
 
             LblMediaTypeHint.Text = lockedPlatform
-                ? "MAME／Softlist 固定使用預設"
+                ? LocalizationManager.GetString("ImgSettingsMediaHintLocked")
                 : !hasStandardTypes
-                    ? "七種標準圖片種類不完整，僅能使用預設"
-                    : "平台預設值僅套用於 ROM Scan 新增遊戲";
+                    ? LocalizationManager.GetString("ImgSettingsMediaHintIncomplete")
+                    : LocalizationManager.GetString("ImgSettingsMediaHintDefault");
         }
 
         private List<string> GetDefaultImageTypesForPlatform(string platformName)
@@ -439,7 +467,7 @@ namespace QuickPlayCSharp
             if (LstImageTypes.SelectedItem is string selectedType && _currentConfig != null)
             {
                 _currentSelectedType = selectedType;
-                LblCurrentTypeHint.Text = $"目前設定類型：{selectedType}";
+                LblCurrentTypeHint.Text = string.Format(LocalizationManager.GetString("ImgSettingsCurrentType"), selectedType);
 
                 if (_currentConfig.TypeDetails.TryGetValue(selectedType, out var detail))
                 {
@@ -522,7 +550,7 @@ namespace QuickPlayCSharp
         {
             var inputWindow = new Window
             {
-                Title = "新增圖檔類型",
+                Title = LocalizationManager.GetString("ImgSettingsAddTypeTitle"),
                 Width = 320,
                 Height = 150,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -530,11 +558,11 @@ namespace QuickPlayCSharp
             };
 
             var panel = new StackPanel { Margin = new Thickness(15) };
-            panel.Children.Add(new TextBlock { Text = "請輸入圖檔類型名稱 (例如 Boxart):", Margin = new Thickness(0, 0, 0, 5) });
+            panel.Children.Add(new TextBlock { Text = LocalizationManager.GetString("ImgSettingsEnterTypeName"), Margin = new Thickness(0, 0, 0, 5) });
             var txtInput = new TextBox { Height = 26, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) };
             panel.Children.Add(txtInput);
 
-            var btnOk = new Button { Content = "確定", Width = 80, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
+            var btnOk = new Button { Content = LocalizationManager.GetString("ImgSettingsConfirm"), Width = 80, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
             btnOk.Click += (s, args) => { inputWindow.DialogResult = true; inputWindow.Close(); };
             panel.Children.Add(btnOk);
 
@@ -556,7 +584,7 @@ namespace QuickPlayCSharp
                 }
                 else
                 {
-                    TopmostMessageBox.Show("此圖檔類型已存在！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ImgSettingsTypeExists"), LocalizationManager.GetString("ImgSettingsHint"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
         }
@@ -567,7 +595,7 @@ namespace QuickPlayCSharp
             {
                 if (_currentConfig.ImageTypes.Count <= 1)
                 {
-                    TopmostMessageBox.Show("至少必須保留一個圖檔類型！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ImgSettingsAtLeastOneType"), LocalizationManager.GetString("ImgSettingsHint"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -582,7 +610,7 @@ namespace QuickPlayCSharp
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtFolderPath.Text,
-                "選擇圖片資料夾");
+                LocalizationManager.GetString("ImgSettingsChooseImageFolder"));
 
             if (selectedPath != null)
                 TxtFolderPath.Text = selectedPath;
@@ -592,8 +620,8 @@ namespace QuickPlayCSharp
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtZipPath.Text,
-                "ZIP 檔案 (*.zip)|*.zip|所有檔案 (*.*)|*.*",
-                "選擇 ZIP 檔案");
+                LocalizationManager.GetString("ImgSettingsZipFilter"),
+                LocalizationManager.GetString("ImgSettingsChooseZip"));
 
             if (selectedPath != null)
                 TxtZipPath.Text = selectedPath;
@@ -603,7 +631,7 @@ namespace QuickPlayCSharp
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtPlatformRootPath.Text,
-                "選擇平台圖片根目錄");
+                LocalizationManager.GetString("ImgSettingsChoosePlatformRoot"));
 
             if (selectedPath != null)
                 TxtPlatformRootPath.Text = selectedPath;
@@ -613,7 +641,7 @@ namespace QuickPlayCSharp
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtManualPdfPath.Text,
-                "選擇遊戲說明書 PDF 資料夾");
+                LocalizationManager.GetString("ImgSettingsChooseManualFolder"));
 
             if (selectedPath != null)
                 TxtManualPdfPath.Text = selectedPath;
@@ -632,10 +660,8 @@ namespace QuickPlayCSharp
                 if (resetGamesToDefault)
                 {
                     var result = TopmostMessageBox.Show(
-                        "此平台的七種標準圖片種類並不完整（可能有標準圖種遭到改名或刪除）。\n\n" +
-                        "若繼續儲存，該平台所有現存遊戲及已存在的平台基本遊戲資料，其「遊戲媒體種類」都會重設為「預設」。\n\n" +
-                        "若要先回復標準圖種，請按「否」取消本次儲存，再按「回復預設圖片種類」。\n\n是否仍要繼續儲存？",
-                        "標準圖片種類不完整", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                        LocalizationManager.GetString("ImgSettingsIncompleteConfirm"),
+                        LocalizationManager.GetString("ImgSettingsStandardTypesIncomplete"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
                     if (result != MessageBoxResult.Yes) return;
                 }
 
@@ -697,7 +723,7 @@ namespace QuickPlayCSharp
                         };
                         progressPanel.Children.Add(new TextBlock
                         {
-                            Text = "正在掃描既有圖檔與說明書，並產生說明書預覽圖...",
+                            Text = LocalizationManager.GetString("ImgSettingsSavingProgress"),
                             TextWrapping = TextWrapping.Wrap,
                             Margin = new Thickness(0, 0, 0, 16),
                             FontSize = 14
@@ -711,7 +737,7 @@ namespace QuickPlayCSharp
 
                         progressWindow = new Window
                         {
-                            Title = "媒體資料同步中",
+                            Title = LocalizationManager.GetString("ImgSettingsSyncing"),
                             Content = progressPanel,
                             Owner = this,
                             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -728,8 +754,8 @@ namespace QuickPlayCSharp
 
                         // 成功訊息顯示期間仍停用設定視窗；使用者按下確定後才重新啟用。
                         TopmostMessageBox.Show(
-                            "平台圖檔位置及說明設定已成功儲存，媒體掃描與說明書預覽圖生成作業已完成！",
-                            "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                            LocalizationManager.GetString("ImgSettingsSaveSuccess"),
+                            LocalizationManager.GetString("ImgSettingsComplete"), MessageBoxButton.OK, MessageBoxImage.Information);
 
                         IsEnabled = originalEnabled;
                         this.DialogResult = true;
@@ -742,27 +768,27 @@ namespace QuickPlayCSharp
                             progressWindow.Close();
                         IsEnabled = originalEnabled;
                         TopmostMessageBox.Show(
-                            $"設定檔已儲存，但媒體掃描或說明書預覽圖生成發生錯誤：{scanEx.Message}",
-                            "媒體同步警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            string.Format(LocalizationManager.GetString("ImgSettingsSyncFailed"), scanEx.Message),
+                            LocalizationManager.GetString("ImgSettingsSyncWarning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
 
-                TopmostMessageBox.Show("平台圖檔位置及說明設定已成功儲存，媒體掃描與說明書預覽圖生成作業已完成！", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("ImgSettingsSaveSuccess"), LocalizationManager.GetString("ImgSettingsComplete"), MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;
                 this.Close();
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"儲存設定失敗: {ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ImgSettingsSaveFailed"), ex.Message), LocalizationManager.GetString("ImgSettingsError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private void BtnBrowseRootFile_Click(object sender, RoutedEventArgs e)
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtPlatformRootPath.Text,
-                "圖片檔案 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有檔案 (*.*)|*.*",
-                "選擇圖片檔案");
+                LocalizationManager.GetString("ImgSettingsImageFilter"),
+                LocalizationManager.GetString("ImgSettingsChooseImageFile"));
 
             if (selectedPath != null)
                 TxtPlatformRootPath.Text = selectedPath;

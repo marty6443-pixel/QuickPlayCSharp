@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -43,18 +45,18 @@ namespace QuickPlayCSharp.UI
             // 設定視窗標題與說明文字
             if (mode == BatchEditTypeLanguageMode.Type)
             {
-                Title = "批次修改類型";
-                TxtTitle.Text = "批次修改類型";
+                Title = LocalizationManager.GetString("BET_TypeTitle");
+                TxtTitle.Text = LocalizationManager.GetString("BET_TypeTitle");
             }
             else if (mode == BatchEditTypeLanguageMode.Language)
             {
-                Title = "批次修改語言";
-                TxtTitle.Text = "批次修改語言";
+                Title = LocalizationManager.GetString("BET_LanguageTitle");
+                TxtTitle.Text = LocalizationManager.GetString("BET_LanguageTitle");
             }
             else
             {
-                Title = "批次修改經典系列";
-                TxtTitle.Text = "批次修改經典系列";
+                Title = LocalizationManager.GetString("BET_SeriesTitle");
+                TxtTitle.Text = LocalizationManager.GetString("BET_SeriesTitle");
 
                 // 經典系列只能選擇已登錄的系列（包含空白），
                 // 不允許在這個批次視窗直接輸入未登錄的系列名稱。
@@ -62,7 +64,7 @@ namespace QuickPlayCSharp.UI
                 CmbValue.IsTextSearchEnabled = true;
             }
 
-            TxtSelectedCount.Text = $"已選取 {selectedCount} 款遊戲";
+            TxtSelectedCount.Text = string.Format(LocalizationManager.GetString("BET_SelectedCount"), selectedCount);
 
             // 填入下拉選單
             CmbValue.ItemsSource = values?.ToList() ?? new List<string>();

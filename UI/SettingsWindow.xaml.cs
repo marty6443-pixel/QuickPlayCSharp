@@ -274,12 +274,12 @@ namespace QuickPlayCSharp.UI
         {
             if (_selectedPlatform == null)
             {
-                TopmostMessageBox.Show("請先選擇一個平台類型！");
+                TopmostMessageBox.Show(LocalizationManager.GetString("SettingsSelectPlatformRequired"));
                 return;
             }
 
             // 新增一個乾淨的模擬器
-            Emulator newEmu = new Emulator("新模擬器", "", "\"%ROM%\"", _selectedPlatform.PlatformName);
+            Emulator newEmu = new Emulator(LocalizationManager.GetString("SettingsNewEmulator"), "", "\"%ROM%\"", _selectedPlatform.PlatformName);
             _selectedPlatform.Emulators.Add(newEmu);
             newEmu.UseShellExecute = false; // 🌟 新增時預設為 true
 
@@ -294,7 +294,7 @@ namespace QuickPlayCSharp.UI
         {
             if (_selectedPlatform != null && LstEmulators.SelectedItem is Emulator emu)
             {
-                var result = TopmostMessageBox.Show($"確定要移除模擬器 【{emu.EmulatorName}】 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("SettingsConfirmDelete"), emu.EmulatorName), LocalizationManager.GetString("SettingsConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     _selectedPlatform.Emulators.Remove(emu);
@@ -311,7 +311,7 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrWhiteSpace(TxtEmuName.Text))
             {
-                TopmostMessageBox.Show("模擬器名稱不能留空！");
+                TopmostMessageBox.Show(LocalizationManager.GetString("SettingsNameRequired"));
                 return;
             }
 
@@ -354,7 +354,7 @@ namespace QuickPlayCSharp.UI
             RefreshEmulatorList();
             LstEmulators.SelectedItem = temp;
 
-            TopmostMessageBox.Show($"模擬器【{temp.EmulatorName}】參數已暫存成功！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("SettingsSavedMessage"), temp.EmulatorName), LocalizationManager.GetString("SettingsInfoTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         // 🌟【鐵壁同步防線】：當視窗關閉時，只要有發生過任何變更，強制將 DialogResult 設為 true 傳回 MainWindow！
@@ -391,8 +391,8 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtEmuPath.Text,
-                "可執行檔 (*.exe)|*.exe",
-                "選擇模擬器執行檔");
+                LocalizationManager.GetString("SettingsExecutableFilter"),
+                LocalizationManager.GetString("SettingsChooseExecutable"));
 
             if (selectedPath != null)
                 TxtEmuPath.Text = selectedPath;

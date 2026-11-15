@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -59,13 +60,13 @@ namespace QuickPlayCSharp.UI
             Candidates = candidateList.AsReadOnly();
             PreviewRequested = previewRequested;
 
-            TxtGame.Text = $"遊戲：{gameName ?? string.Empty}";
-            TxtPlatform.Text = $"平台：{platform ?? string.Empty}";
-            TxtImageType.Text = $"圖片種類：{imageTypeDescription ?? string.Empty}";
-            TxtPriorityLanguage.Text = $"優先語言：{(string.IsNullOrWhiteSpace(priorityLanguage) ? "（未指定）" : priorityLanguage)}";
-            TxtFoundCount.Text = candidateList.Count > 0
-                ? $"找到圖片數：{candidateList.Count}"
-                : "找到圖片數：0";
+            TxtGame.Text = LocalizationManager.GetString("OnlineSearchGame") + (gameName ?? string.Empty);
+            TxtPlatform.Text = LocalizationManager.GetString("OnlineSearchPlatform") + (platform ?? string.Empty);
+            TxtImageType.Text = LocalizationManager.GetString("OnlineSearchImageType") + (imageTypeDescription ?? string.Empty);
+            TxtPriorityLanguage.Text = LocalizationManager.GetString("OnlineSearchPriorityLanguage") + (string.IsNullOrWhiteSpace(priorityLanguage) ? LocalizationManager.GetString("OnlineSearchNotSpecified") : priorityLanguage);
+            TxtFoundCount.Text = string.Format(
+                LocalizationManager.GetString("OnlineSearchFoundCount"),
+                candidateList.Count);
 
             BuildSlots(Candidates);
             CandidatesItemsControl.ItemsSource = Slots;
@@ -74,8 +75,8 @@ namespace QuickPlayCSharp.UI
                 CandidatesItemsControl.Visibility = Visibility.Collapsed;
                 EmptyResultPanel.Visibility = Visibility.Visible;
                 TxtEmptyResult.Text = string.IsNullOrWhiteSpace(errorMessage)
-                    ? "找不到符合條件的圖片。"
-                    : $"搜尋發生錯誤：{errorMessage}";
+                    ? LocalizationManager.GetString("OnlineSearchEmpty")
+                    : string.Format(LocalizationManager.GetString("OnlineSearchError"), errorMessage);
             }
             else
             {
@@ -157,8 +158,8 @@ namespace QuickPlayCSharp.UI
             {
                 TopmostMessageBox.Show(
                     this,
-                    $"無法預覽這張圖片：\n\n{ex.Message}",
-                    "線上圖片搜尋",
+                    string.Format(LocalizationManager.GetString("OnlineSearchPreviewFailed"), ex.Message),
+                    LocalizationManager.GetString("OnlineSearchDialogTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }

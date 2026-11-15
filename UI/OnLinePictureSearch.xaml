@@ -1,7 +1,8 @@
 ﻿<Window x:Class="QuickPlayCSharp.UI.OnLinePictureSearch"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="線上圖片搜尋結果"
+        xmlns:core="clr-namespace:QuickPlayCSharp.Core"
+        Title="{core:Loc OnlineSearchTitle}"
         Width="1000"
         Height="760"
         MinWidth="850"
@@ -57,14 +58,14 @@
                                         HorizontalAlignment="Center"
                                         Margin="0,8,0,0"
                                         Visibility="{Binding ButtonVisibility}">
-                                <Button Content="預覽"
+                                <Button Content="{core:Loc OnlineSearchPreview}"
                                         Width="82"
                                         Height="30"
                                         Margin="4,0"
                                         Padding="8,2"
                                         Tag="{Binding Candidate}"
                                         Click="PreviewButton_Click"  VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                                <Button Content="選擇"
+                                <Button Content="{core:Loc OnlineSearchSelect}"
                                         Width="82"
                                         Height="30"
                                         Margin="4,0"
@@ -88,12 +89,12 @@
                     VerticalAlignment="Center">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock x:Name="TxtEmptyResult"
-                               Text="找不到符合條件的圖片。"
+                               Text="{core:Loc OnlineSearchEmpty}"
                                FontSize="20"
                                FontWeight="SemiBold"
                                TextAlignment="Center"
                                Margin="0,0,0,8" />
-                    <TextBlock Text="你可以修改搜尋關鍵字，或不修改直接再次搜尋。"
+                    <TextBlock Text="{core:Loc OnlineSearchEmptyHint}"
                                FontSize="14"
                                Foreground="#FF666666"
                                TextAlignment="Center" />
@@ -111,23 +112,23 @@
                 CornerRadius="4">
             <StackPanel>
                 <TextBlock x:Name="TxtGame"
-                           Text="遊戲："
+                           Text="{core:Loc OnlineSearchGame}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtPlatform"
-                           Text="平台："
+                           Text="{core:Loc OnlineSearchPlatform}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtImageType"
-                           Text="圖片種類："
+                           Text="{core:Loc OnlineSearchImageType}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtPriorityLanguage"
-                           Text="優先語言："
+                           Text="{core:Loc OnlineSearchPriorityLanguage}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtFoundCount"
-                           Text="找到圖片數：0"
+                           Text="{core:Loc OnlineSearchFoundCountZero}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
             </StackPanel>
@@ -137,12 +138,12 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right">
             <Button x:Name="BtnRetrySearch"
-                    Content="重新搜尋"
+                    Content="{core:Loc OnlineSearchRetry}"
                     Width="110"
                     Height="34"
                     Margin="0,0,8,0"
                     Click="RetryButton_Click" />
-            <Button Content="關閉"
+            <Button Content="{core:Loc OnlineSearchClose}"
                     Width="100"
                     Height="34"
                     IsCancel="True"

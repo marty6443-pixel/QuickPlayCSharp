@@ -1,7 +1,8 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.GameStatics"
+<Window x:Class="QuickPlayCSharp.UI.GameStatics"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="GPC遊戲統計"
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc GStat_Title}"
         Width="900"
         Height="900"
         MinWidth="700"
@@ -39,7 +40,7 @@
         <!-- ===================================================== -->
 
         <TextBlock Grid.Row="0"
-                   Text="📊 GPC遊戲統計"
+                   Text="{loc:Loc GStat_Title}"
                    FontSize="22"
                    FontWeight="Bold"
                    Margin="4,0,0,10" VerticalAlignment="Center"/>
@@ -74,25 +75,25 @@
 
                 <DataGrid.Columns>
 
-                    <DataGridTextColumn Header="名稱"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Name}"
                                         Binding="{Binding Name}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="*"
                                         MinWidth="260"/>
 
-                    <DataGridTextColumn Header="數量"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Count}"
                                         Binding="{Binding Count}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="150"
                                         MinWidth="120"/>
 
-                    <DataGridTextColumn Header="基準遊戲數"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Denominator}"
                                         Binding="{Binding Denominator}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="190"
                                         MinWidth="160"/>
 
-                    <DataGridTextColumn Header="百分比"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Percentage}"
                                         Binding="{Binding Percentage}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="160"
@@ -165,7 +166,7 @@
                     Orientation="Horizontal"
                     Margin="4,0,0,8">
 
-            <TextBlock Text="平台圖檔與說明書統計"
+            <TextBlock Text="{loc:Loc GStat_PlatformImageStatisticsTitle}"
                        FontSize="18"
                        FontWeight="Bold"
                        VerticalAlignment="Center"/>
@@ -207,31 +208,31 @@
 
                 <DataGrid.Columns>
 
-                    <DataGridTextColumn Header="平台"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Platform}"
                                         Binding="{Binding Platform}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="*"
                                         MinWidth="260"/>
 
-                    <DataGridTextColumn Header="圖片種類或說明書"
+                    <DataGridTextColumn Header="{loc:Loc GStat_ImageTypeOrManual}"
                                         Binding="{Binding ImageType}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="220"
                                         MinWidth="160"/>
 
-                    <DataGridTextColumn Header="有圖遊戲數"
+                    <DataGridTextColumn Header="{loc:Loc GStat_GamesWithImage}"
                                         Binding="{Binding ExistsCount}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="130"
                                         MinWidth="110"/>
 
-                    <DataGridTextColumn Header="基準遊戲數"
+                    <DataGridTextColumn Header="{loc:Loc GStat_Denominator}"
                                         Binding="{Binding ScannedCount}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="140"
                                         MinWidth="120"/>
 
-                    <DataGridTextColumn Header="完成率"
+                    <DataGridTextColumn Header="{loc:Loc GStat_CompletionRate}"
                                         Binding="{Binding Percentage}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="110"
@@ -283,7 +284,7 @@
         <!-- ===================================================== -->
 
         <TextBlock Grid.Row="6"
-                   Text="遊玩最長時間遊戲 Top 10:"
+                   Text="{loc:Loc GStat_Top10Title}"
                    FontSize="18"
                    FontWeight="Bold"
                    Margin="4,0,0,8" VerticalAlignment="Center"/>
@@ -318,19 +319,19 @@
 
                 <DataGrid.Columns>
 
-                    <DataGridTextColumn Header="遊戲名稱"
+                    <DataGridTextColumn Header="{loc:Loc GStat_GameName}"
                                         Binding="{Binding GameName}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="*"
                                         MinWidth="320"/>
 
-                    <DataGridTextColumn Header="運行平台"
+                    <DataGridTextColumn Header="{loc:Loc GStat_RuntimePlatform}"
                                         Binding="{Binding Platform}"
                                         ElementStyle="{StaticResource DataGridTextBlockCenterStyle}"
                                         Width="300"
                                         MinWidth="220"/>
 
-                    <DataGridTextColumn Header="累計遊玩時間"
+                    <DataGridTextColumn Header="{loc:Loc GStat_TotalPlayTime}"
                                         Binding="{Binding PlayTime}"
                                         ElementStyle="{StaticResource DataGridTextBlockRightStyle}"
                                         Width="180"
@@ -397,8 +398,9 @@
                     HorizontalAlignment="Right"
                     Margin="0,10,0,0">
 
-            <Button Content="關閉"
-                    Width="90"
+            <Button Content="{loc:Loc GStat_Close}"
+                    MinWidth="90"
+                    Padding="12,4"
                     Height="32"
                     Click="BtnClose_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 

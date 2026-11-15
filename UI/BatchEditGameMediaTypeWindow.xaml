@@ -1,8 +1,9 @@
 <Window x:Class="QuickPlayCSharp.UI.BatchEditGameMediaTypeWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="批次修改遊戲媒體種類"
-        Width="500"
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc BEM_Title}"
+        Width="500" MinWidth="500" SizeToContent="Width"
         Height="330"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
@@ -17,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock x:Name="TxtTitle"
-                   Text="批次修改遊戲媒體種類"
+                   Text="{loc:Loc BEM_Title}"
                    FontSize="20"
                    FontWeight="Bold"
                    Margin="0,0,0,12"/>
@@ -42,13 +43,13 @@
         <StackPanel Grid.Row="3"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right">
-            <Button Content="取消"
-                    Width="80"
+            <Button Content="{loc:Loc BEM_Cancel}"
+                    MinWidth="80" Padding="12,4"
                     Height="32"
                     Margin="0,0,10,0"
                     IsCancel="True"/>
-            <Button Content="套用"
-                    Width="80"
+            <Button Content="{loc:Loc BEM_Apply}"
+                    MinWidth="80" Padding="12,4"
                     Height="32"
                     IsDefault="True"
                     Click="BtnApply_Click"/>

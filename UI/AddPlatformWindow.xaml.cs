@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -237,7 +237,7 @@ namespace QuickPlayCSharp.UI
                         tabGeneral.Visibility = Visibility.Visible; // 🎯 確保一般平台分頁標籤顯示
                     }
 
-                    this.Title = "修改自訂平台配置";
+                    this.Title = LocalizationManager.GetString("APW_EditTitle");
                     TxtPlatformName.Text = existingConfig.PlatformName;
                     TxtPlatformName.IsReadOnly = true;
 
@@ -264,7 +264,7 @@ namespace QuickPlayCSharp.UI
 
                     foreach (ComboBoxItem item in CboCategory.Items)
                     {
-                        if (item.Content.ToString() == existingConfig.Category)
+                        if (item.Tag?.ToString() == existingConfig.Category)
                         {
                             CboCategory.SelectedItem = item;
                             break;
@@ -279,69 +279,63 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                // 🌟【新增平台模式】：根據主視窗傳進來的 contextTag 自動對應分頁與選單
-                if (!string.IsNullOrEmpty(contextTag))
+                // 新增平台時，依照來源節點只顯示對應的單一分頁。
+                // MainWindow 已先驗證 contextTag；此處仍保留明確判斷，避免錯誤分頁被意外顯示。
+                foreach (TabItem tab in GeneralPlatform.Items)
+                    tab.Visibility = Visibility.Collapsed;
+
+                contextTag ??= string.Empty;
+                if (contextTag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (contextTag.StartsWith("CAT_"))
-                    {
-                        string catName = contextTag.Replace("CAT_", "");
-                        if (catName == "家用主機" || catName == "掌上型主機" || catName == "個人電腦")
-                        {
-                            GeneralPlatform.SelectedIndex = 0; // 第一頁
-                            foreach (ComboBoxItem item in CboCategory.Items)
-                            {
-                                if (item.Content.ToString() == catName)
-                                {
-                                    CboCategory.SelectedItem = item;
-                                    break;
-                                }
-                            }
-                        }
-                        else if (catName == "大型電玩")
-                        {
-                            GeneralPlatform.SelectedIndex = 1; // 第二頁
-                        }
-                        else
-                        {
-                            GeneralPlatform.SelectedIndex = 0;
-                        }
-                    }
-                    else if (contextTag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
-                    {
-                        GeneralPlatform.SelectedIndex = 2; // 第三頁：Softlist
-                    }
-                    else if (contextTag.StartsWith("PLAT_"))
-                    {
-                        string platName = contextTag.Replace("PLAT_", "");
-                        bool isThirdLayerContainer = platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !platName.Contains(" - ");
+                    string catName = contextTag.Substring("CAT_".Length);
 
-                        if (isThirdLayerContainer)
-                        {
-                            GeneralPlatform.SelectedIndex = 3; // 第四頁：裝置平台
-                            string cleanThirdName = platName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
-
-                            foreach (var item in CboDeviceCategory.Items)
-                            {
-                                if (item.ToString()?.Equals(cleanThirdName, StringComparison.OrdinalIgnoreCase) == true)
-                                {
-                                    CboDeviceCategory.SelectedItem = item;
-                                    break;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            GeneralPlatform.SelectedIndex = 0; // 預設
-                        }
+                    if (catName.Equals("大型電玩", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TabArcade.Visibility = Visibility.Visible;
+                        GeneralPlatform.SelectedItem = TabArcade;
                     }
                     else
                     {
-                        GeneralPlatform.SelectedIndex = 0; // 其他預設
+                        TabGeneral.Visibility = Visibility.Visible;
+                        GeneralPlatform.SelectedItem = TabGeneral;
+
+                        foreach (ComboBoxItem item in CboCategory.Items)
+                        {
+                            if (string.Equals(item.Tag?.ToString(), catName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                CboCategory.SelectedItem = item;
+                                break;
+                            }
+                        }
                     }
                 }
-                else
+                else if (contextTag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
                 {
-                    GeneralPlatform.SelectedIndex = 0;
+                    TabSoftlist.Visibility = Visibility.Visible;
+                    GeneralPlatform.SelectedItem = TabSoftlist;
+                }
+                else if (contextTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                {
+                    string platName = contextTag.Substring("PLAT_".Length);
+                    bool isThirdLayerContainer =
+                        platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
+                        !platName.Contains(" - ", StringComparison.Ordinal);
+
+                    if (isThirdLayerContainer)
+                    {
+                        TabDevice.Visibility = Visibility.Visible;
+                        GeneralPlatform.SelectedItem = TabDevice;
+
+                        string cleanThirdName = platName.Substring(0, platName.Length - 3).Trim();
+                        foreach (var item in CboDeviceCategory.Items)
+                        {
+                            if (string.Equals(item?.ToString(), cleanThirdName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                CboDeviceCategory.SelectedItem = item;
+                                break;
+                            }
+                        }
+                    }
                 }
 
                 // 新增平台時的預設圖示處理
@@ -379,7 +373,7 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "選擇遊戲 ROM 掃描資料夾"
+                Description = LocalizationManager.GetString("APW_SelectRomScanFolder")
             };
 
             if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
@@ -402,7 +396,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                TopmostMessageBox.Show("請先在列表中點選要刪除的資料夾！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("APW_SelectFolderToRemove"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -411,7 +405,7 @@ namespace QuickPlayCSharp.UI
         {
             Window inputWin = new Window
             {
-                Title = "新增副檔名",
+                Title = LocalizationManager.GetString("APW_AddExtensionTitle"),
                 Width = 280,
                 Height = 160,
                 ResizeMode = ResizeMode.NoResize,
@@ -420,12 +414,12 @@ namespace QuickPlayCSharp.UI
             };
 
             StackPanel panel = new StackPanel { Margin = new Thickness(15) };
-            panel.Children.Add(new TextBlock { Text = "請輸入副檔名 (例如: .nes 或 noext):", Margin = new Thickness(0, 0, 0, 5) });
+            panel.Children.Add(new TextBlock { Text = LocalizationManager.GetString("APW_EnterExtensionPrompt"), Margin = new Thickness(0, 0, 0, 5) });
 
             TextBox txtInput = new TextBox { Height = 26, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) };
             panel.Children.Add(txtInput);
 
-            Button btnOk = new Button { Content = "確定", Width = 80, Height = 26, HorizontalAlignment = HorizontalAlignment.Right };
+            Button btnOk = new Button { Content = LocalizationManager.GetString("APW_Confirm"), Width = 80, Height = 26, HorizontalAlignment = HorizontalAlignment.Right };
             btnOk.Click += (s, args) => {
                 if (!string.IsNullOrWhiteSpace(txtInput.Text))
                 {
@@ -461,7 +455,7 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                TopmostMessageBox.Show("請先在列表中點選要刪除的副檔名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(LocalizationManager.GetString("APW_SelectExtensionToRemove"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -526,7 +520,7 @@ namespace QuickPlayCSharp.UI
             }
             catch
             {
-                TxtTranslationFontPreview.Text = "測試";
+                TxtTranslationFontPreview.Text = LocalizationManager.GetString("APW_PreviewSample");
             }
 
             UpdateTranslationFontPreview();
@@ -559,11 +553,11 @@ namespace QuickPlayCSharp.UI
             {
                 if (string.IsNullOrWhiteSpace(TxtPlatformName.Text))
                 {
-                    TopmostMessageBox.Show("請輸入平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("APW_EnterPlatformName"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                SelectedCategory = (CboCategory.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "家用主機";
+                SelectedCategory = (CboCategory.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "家用主機";
                 PlatformName = TxtPlatformName.Text.Trim();
 
                 // 🎯 核心傳出：傳出選中的「純檔名」
@@ -583,7 +577,7 @@ namespace QuickPlayCSharp.UI
 
                 if (ParsedDirectories.Count == 0)
                 {
-                    TopmostMessageBox.Show("請至少加入一個真實存在的掃描資料夾路徑喔！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("APW_AddExistingScanFolder"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
             }
@@ -606,7 +600,7 @@ namespace QuickPlayCSharp.UI
                 string rawName = TxtSoftlistCategory.Text.Trim();
                 if (string.IsNullOrWhiteSpace(rawName))
                 {
-                    TopmostMessageBox.Show("請輸入 Softlist 平台名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("APW_EnterSoftlistName"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -627,14 +621,14 @@ namespace QuickPlayCSharp.UI
 
                 if (string.IsNullOrWhiteSpace(deviceName) || string.IsNullOrWhiteSpace(xmlPath))
                 {
-                    TopmostMessageBox.Show("請選擇 XML 檔案以自動帶入裝置名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("APW_SelectDeviceXml"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
                 string thirdLayerBaseName = CboDeviceCategory.SelectedItem?.ToString() ?? "";
                 if (string.IsNullOrWhiteSpace(thirdLayerBaseName))
                 {
-                    TopmostMessageBox.Show("請選擇所屬的硬體大類（第三層名稱）！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("APW_SelectDeviceCategory"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -669,7 +663,7 @@ namespace QuickPlayCSharp.UI
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
-            var result = TopmostMessageBox.Show("您確定要澈底刪除此平台嗎？\n此操作將移除配置且無法復原！", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var result = TopmostMessageBox.Show(LocalizationManager.GetString("APW_DeleteConfirmMessage"), LocalizationManager.GetString("APW_DeleteConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result == MessageBoxResult.Yes)
             {
                 IsDeleted = true;
@@ -879,8 +873,8 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtDeviceXmlDir.Text,
-                "XML 檔案 (*.xml)|*.xml|所有檔案 (*.*)|*.*",
-                "選擇裝置專屬的 XML 檔案");
+                LocalizationManager.GetString("APW_XmlFileFilter"),
+                LocalizationManager.GetString("APW_SelectDeviceXmlFile"));
 
             if (selectedPath != null)
             {
@@ -897,7 +891,7 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtRomDir.Text,
-                "選擇大型電玩 ROM 資料夾");
+                LocalizationManager.GetString("APW_SelectArcadeRomFolder"));
 
             if (selectedPath != null)
                 TxtRomDir.Text = selectedPath;
@@ -908,7 +902,7 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtChdDir.Text,
-                "選擇大型電玩 CHD 資料夾");
+                LocalizationManager.GetString("APW_SelectArcadeChdFolder"));
 
             if (selectedPath != null)
                 TxtChdDir.Text = selectedPath;
@@ -918,7 +912,7 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtDeviceRomDir.Text,
-                "選擇裝置平台 ROM 資料夾");
+                LocalizationManager.GetString("APW_SelectDeviceRomFolder"));
 
             if (selectedPath != null)
                 TxtDeviceRomDir.Text = selectedPath;
@@ -929,7 +923,7 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFolder(
                 TxtDeviceChdDir.Text,
-                "選擇裝置平台 CHD 資料夾");
+                LocalizationManager.GetString("APW_SelectDeviceChdFolder"));
 
             if (selectedPath != null)
                 TxtDeviceChdDir.Text = selectedPath;

@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -139,8 +139,8 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtSeriesImagePath.Text,
-                "圖片檔案 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp|所有檔案 (*.*)|*.*",
-                "選擇系列代表圖片");
+                $"{LocalizationManager.GetString("SW_ImageFilter")}|*.jpg;*.jpeg;*.png;*.bmp|{LocalizationManager.GetString("SW_AllFiles")}|*.*",
+                LocalizationManager.GetString("SW_SelectImage"));
 
             if (selectedPath != null)
                 TxtSeriesImagePath.Text = selectedPath;
@@ -150,7 +150,7 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrWhiteSpace(TxtSeriesName.Text))
             {
-                TopmostMessageBox.Show("請輸入正確的系列名稱！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("SW_InvalidName"), LocalizationManager.GetString("SW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             DialogResult = true;
@@ -158,7 +158,12 @@ namespace QuickPlayCSharp.UI
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
-            var res = TopmostMessageBox.Show($"確定要刪除系列【{TxtSeriesName.Text}】嗎？\n移除後該系列旗下的遊戲將全部回歸無系列狀態。", "刪除確認", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            var res = TopmostMessageBox.Show(
+                string.Format(LocalizationManager.GetString("SW_DeleteConfirm"), TxtSeriesName.Text),
+                LocalizationManager.GetString("SW_DeleteConfirmTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
             if (res == MessageBoxResult.Yes)
             {
                 IsDeleted = true;

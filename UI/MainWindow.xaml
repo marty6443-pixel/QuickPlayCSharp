@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
+<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:QuickPlayCSharp.UI"
@@ -13,6 +13,7 @@
 
         <local:ImageCompletenessVisibilityConverter x:Key="ImageCompletenessVisibilityConverter"/>
         <local:GameMediaTypeDisplayConverter x:Key="GameMediaTypeDisplayConverter"/>
+        <local:PlayTimeDisplayConverter x:Key="PlayTimeDisplayConverter"/>
 
         <!-- 🎯 強制指定系統選取時的背景色為深藍色 -->
         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#0078D7"/>
@@ -50,7 +51,11 @@
             <ToolBar Band="0" BandIndex="0" Background="Transparent">
 
                 <!-- 1. 最核心動作 -->
-                <Button x:Name="BtnLaunchGame" Content="{core:Loc LaunchGame}" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnLaunchGame" Content="{core:Loc LaunchGame}" Margin="0,0,8,0" Padding="8,4" Click="BtnLaunchGame_Click" FontWeight="Bold" VerticalAlignment="Center" VerticalContentAlignment="Center">
+                    <Button.ContextMenu>
+                        <ContextMenu Opened="LaunchButtonContextMenu_Opened"/>
+                    </Button.ContextMenu>
+                </Button>
                 <Button x:Name="BtnScan" Content="{core:Loc ScanRom}" Margin="0,0,8,0" Padding="8,4" Click="BtnScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                 <Separator Margin="4,0"/>
 
@@ -131,7 +136,6 @@
                         <MenuItem x:Name="BtnEditSeries" Header="{core:Loc EditSeries}" Click="BtnEditSeries_Click"/>
                         <Separator/>
                         <MenuItem x:Name="BtnSettings" Header="{core:Loc EmulatorSettings}" Click="BtnSettings_Click"/>
-                        <MenuItem x:Name="MenuUiLanguage" Header="{core:Loc UiLanguageSettings}" Click="MenuUiLanguage_Click"/>
                         <MenuItem x:Name="BtnImageSettings" Header="{core:Loc ImageManualLocation}" Click="BtnImageSettings_Click"/>
                         <Separator/>
                         <MenuItem x:Name="BtnExpandAllGroups" Header="{core:Loc ExpandAllGroups}" Click="BtnExpandAllGroups_Click"/>
@@ -144,6 +148,7 @@
                         <MenuItem x:Name="BtnOpenMameParser" Header="{core:Loc AnalyzeMameXml}" Click="BtnOpenMameParser_Click"/>
                         <MenuItem x:Name="BtnMameTextSettings" Header="{core:Loc MameSoftlistTextLocation}" Click="BtnMameTextSettings_Click"/>
                         <Separator />
+                        <MenuItem x:Name="MenuUiLanguage" Header="{core:Loc UiLanguageSettings}" Click="MenuUiLanguage_Click"/>
                         <MenuItem x:Name="BtnGameNameSettings" Header="{core:Loc GameNameManagement}" Click="BtnGameNameSettings_Click"/>
                         <MenuItem x:Name="BtnTypeSettings" Header="{core:Loc GameTypeManagement}" Click="BtnTypeSettings_Click"/>
                         <MenuItem x:Name="BtnLanguageSettings" Header="{core:Loc GameLanguageManagement}" Click="BtnLanguageSettings_Click"/>
@@ -612,7 +617,7 @@
 
                                 <DataGridTextColumn Header="{core:Loc PlayTime}"
                                                     SortMemberPath="SortTotalPlayTimeSeconds"
-                                                    Binding="{Binding TotalPlayTimeDisplay}"
+                                                    Binding="{Binding TotalPlayTimeSeconds, Converter={StaticResource PlayTimeDisplayConverter}}"
                                                     Width="150"
                                                     IsReadOnly="True"
                                                     CanUserResize="True">

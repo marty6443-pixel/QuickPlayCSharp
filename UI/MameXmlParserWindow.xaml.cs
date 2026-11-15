@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System.Diagnostics;
@@ -19,6 +19,7 @@ namespace QuickPlayCSharp.UI
         public MameXmlParserWindow()
         {
             InitializeComponent();
+            ChkUseMameExe_Changed(this, new RoutedEventArgs());
             LoadExistingDbInfo(); // 初始化時呼叫
         }
         private void LoadExistingDbInfo()
@@ -40,10 +41,12 @@ namespace QuickPlayCSharp.UI
             if (LblXmlPath == null || TxtXmlPath == null) return;
 
             bool useMameExe = ChkUseMameExe.IsChecked == true;
-            LblXmlPath.Text = useMameExe ? "MAME.exe 檔案：" : "MAME.xml 檔案：";
+            LblXmlPath.Text = useMameExe
+                ? LocalizationManager.GetString("Mame_ExeFileLabel")
+                : LocalizationManager.GetString("Mame_XmlFileLabel");
             TxtXmlPath.ToolTip = useMameExe
-                ? "請選擇 mame.exe；產生的 XML 會暫存於 temp\\mame.xml"
-                : "請選擇既有的 MAME XML 檔案";
+                ? LocalizationManager.GetString("Mame_ExeToolTip")
+                : LocalizationManager.GetString("Mame_XmlToolTip");
         }
 
         private void BtnGenerate_Click(object sender, RoutedEventArgs e)
@@ -60,20 +63,25 @@ namespace QuickPlayCSharp.UI
 
             if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath))
             {
-                TopmostMessageBox.Show(useMameExe ? "請選擇有效的 MAME.exe 檔案！" : "請選擇有效的 XML 檔案！");
+                TopmostMessageBox.Show(useMameExe
+                    ? LocalizationManager.GetString("Mame_InvalidExe")
+                    : LocalizationManager.GetString("Mame_InvalidXml"));
                 return;
             }
 
             if (useMameExe && !string.Equals(Path.GetExtension(inputPath), ".exe", StringComparison.OrdinalIgnoreCase))
             {
-                TopmostMessageBox.Show("請選擇 MAME 執行檔（.exe）。");
+                TopmostMessageBox.Show(LocalizationManager.GetString("Mame_ExeRequired"));
                 return;
             }
 
             BtnGenerate.Visibility = Visibility.Collapsed;
             PbParse.Visibility = Visibility.Visible;
             PbParse.Value = 0;
-            TxtParserStatus.Text = useMameExe ? "正在使用 MAME 產生 XML..." : "解析中...";
+            TxtParserStatus.Visibility = Visibility.Visible;
+            TxtParserStatus.Text = useMameExe
+                ? LocalizationManager.GetString("Mame_StatusUsingExe")
+                : LocalizationManager.GetString("Mame_StatusParsing");
 
             string catPath = TxtCatIniPath.Text.Trim();
             string langPath = TxtLangIniPath.Text.Trim();
@@ -92,13 +100,13 @@ namespace QuickPlayCSharp.UI
                     token.ThrowIfCancellationRequested();
 
                     if (!File.Exists(xmlPath) || new FileInfo(xmlPath).Length == 0)
-                        throw new InvalidOperationException("MAME 未產生有效的 XML 檔案。請確認 mame.exe 是否可正常執行。");
+                        throw new InvalidOperationException(LocalizationManager.GetString("Mame_InvalidGeneratedXml"));
 
                     // 先讀取根節點，確認產生的檔案是有效的 MAME XML。
                     _ = GetMameXmlVersion(xmlPath);
                 }
 
-                TxtParserStatus.Text = "解析 MAME XML...";
+                TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingXml");
                 token.ThrowIfCancellationRequested();
 
                 string mameVer = GetMameXmlVersion(xmlPath);
@@ -107,7 +115,7 @@ namespace QuickPlayCSharp.UI
 
                 int totalGames = await Task.Run(() => GetTotalGames(xmlPath), token);
                 if (totalGames <= 0)
-                    throw new InvalidDataException("MAME XML 中沒有找到任何 machine 項目，無法產生資料庫。");
+                    throw new InvalidDataException(LocalizationManager.GetString("Mame_NoMachineEntries"));
 
                 IProgress<int> progress = new Progress<int>(value => PbParse.Value = Math.Min(value, 100));
                 var games = await Task.Run(() =>
@@ -120,7 +128,7 @@ namespace QuickPlayCSharp.UI
 
                     if (File.Exists(catPath))
                     {
-                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = "解析 Category INI...");
+                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingCategory"));
                         ApplyTypeData(list, catPath, new Progress<int>(p =>
                         {
                             int percent = 40 + (int)((p / (double)totalGames) * 30);
@@ -130,7 +138,7 @@ namespace QuickPlayCSharp.UI
 
                     if (File.Exists(langPath))
                     {
-                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = "解析 Language INI...");
+                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingLanguage"));
                         ApplyLanguageData(list, langPath, new Progress<int>(p =>
                         {
                             int percent = 70 + (int)((p / (double)totalGames) * 30);
@@ -144,7 +152,7 @@ namespace QuickPlayCSharp.UI
 
                 token.ThrowIfCancellationRequested();
                 PbParse.Value = 100;
-                TxtParserStatus.Text = "解析完成！開始產生資料庫";
+                TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusGenerateDb");
 
                 var db = new MameDbRoot
                 {
@@ -160,17 +168,21 @@ namespace QuickPlayCSharp.UI
                 TxtDbVersionLang.Text = langVer;
                 TxtDbVersionCat.Text = catVer;
 
-                TopmostMessageBox.Show("資料庫產生完成！");
+                TopmostMessageBox.Show(LocalizationManager.GetString("Mame_Complete"));
                 Close();
             }
             catch (OperationCanceledException)
             {
-                TxtParserStatus.Text = "已取消作業。";
+                TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusCancelled");
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show($"產生資料庫失敗：{ex.Message}", "MAME 資料庫產生器", MessageBoxButton.OK, MessageBoxImage.Error);
-                TxtParserStatus.Text = "作業失敗。";
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("Mame_GenerateFailed"), ex.Message),
+                    LocalizationManager.GetString("Mame_Title"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusFailed");
             }
             finally
             {
@@ -187,7 +199,7 @@ namespace QuickPlayCSharp.UI
 
         private async Task GenerateMameXmlAsync(string mameExePath, string xmlOutputPath, CancellationToken token)
         {
-            TxtParserStatus.Text = "正在執行 mame.exe -listxml，請稍候...";
+            TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusGeneratingXml");
             PbParse.IsIndeterminate = true;
 
             string? outputDirectory = Path.GetDirectoryName(xmlOutputPath);
@@ -211,7 +223,7 @@ namespace QuickPlayCSharp.UI
             try
             {
                 using var process = new Process { StartInfo = startInfo };
-                if (!process.Start()) throw new InvalidOperationException("無法啟動 MAME 執行檔。");
+                if (!process.Start()) throw new InvalidOperationException(LocalizationManager.GetString("Mame_CannotStartExe"));
 
                 Task<string> readErrorTask = process.StandardError.ReadToEndAsync();
                 using (var outputStream = new FileStream(tempXmlPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, useAsync: true))
@@ -231,16 +243,21 @@ namespace QuickPlayCSharp.UI
 
                 string errorText = await readErrorTask;
                 if (process.ExitCode != 0)
-                    throw new InvalidOperationException($"MAME 執行失敗（結束碼 {process.ExitCode}）。\n{errorText.Trim()}");
+                    throw new InvalidOperationException(string.Format(
+                        LocalizationManager.GetString("Mame_ProcessFailed"),
+                        process.ExitCode,
+                        errorText.Trim()));
 
                 var tempInfo = new FileInfo(tempXmlPath);
                 if (!tempInfo.Exists || tempInfo.Length == 0)
-                    throw new InvalidDataException("MAME 的 -listxml 沒有輸出內容。" + (string.IsNullOrWhiteSpace(errorText) ? "" : "\n" + errorText.Trim()));
+                    throw new InvalidDataException(string.Format(
+                        LocalizationManager.GetString("Mame_ListXmlEmpty"),
+                        string.IsNullOrWhiteSpace(errorText) ? string.Empty : "\n" + errorText.Trim()));
 
                 // 驗證完整 XML 與版本資訊，成功後才替換正式檔案。
                 string generatedVersion = GetMameXmlVersion(tempXmlPath);
-                if (string.IsNullOrWhiteSpace(generatedVersion) || generatedVersion == "未知")
-                    throw new InvalidDataException("MAME 已結束，但產生的 XML 不含有效的 MAME 版本資訊。");
+                if (string.IsNullOrWhiteSpace(generatedVersion) || generatedVersion == LocalizationManager.GetString("Mame_Unknown"))
+                    throw new InvalidDataException(LocalizationManager.GetString("Mame_NoVersionInXml"));
 
                 File.Move(tempXmlPath, xmlOutputPath, overwrite: true);
             }
@@ -284,7 +301,10 @@ namespace QuickPlayCSharp.UI
         {
             if (BtnGenerate.Visibility == Visibility.Collapsed)
             {
-                var result = TopmostMessageBox.Show("確定終止產生 MAME 資料庫？", "確認", MessageBoxButton.YesNo);
+                var result = TopmostMessageBox.Show(
+                    LocalizationManager.GetString("Mame_TerminateConfirm"),
+                    LocalizationManager.GetString("Mame_Confirm"),
+                    MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
                     _cts.Cancel(); // 觸發取消訊號！背景工作會在下一次檢查點自動停止
@@ -302,8 +322,12 @@ namespace QuickPlayCSharp.UI
             bool useMameExe = ChkUseMameExe.IsChecked == true;
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtXmlPath.Text,
-                useMameExe ? "MAME executable (*.exe)|*.exe|All files (*.*)|*.*" : "XML files (*.xml)|*.xml|All files (*.*)|*.*",
-                useMameExe ? "選擇 MAME 執行檔" : "選擇 XML 檔案");
+                useMameExe
+                    ? $"{LocalizationManager.GetString("Mame_ExeFilter")}|*.exe|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*"
+                    : $"{LocalizationManager.GetString("Mame_XmlFilter")}|*.xml|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
+                useMameExe
+                    ? LocalizationManager.GetString("Mame_SelectExeDialog")
+                    : LocalizationManager.GetString("Mame_SelectXmlDialog"));
 
             if (selectedPath != null)
                 TxtXmlPath.Text = selectedPath;
@@ -312,8 +336,8 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtLangIniPath.Text,
-                "INI files (*.ini)|*.ini|All files (*.*)|*.*",
-                "選擇 Language INI");
+                $"{LocalizationManager.GetString("Mame_IniFilter")}|*.ini|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
+                LocalizationManager.GetString("Mame_SelectLanguageIni"));
 
             if (selectedPath != null)
                 TxtLangIniPath.Text = selectedPath;
@@ -323,8 +347,8 @@ namespace QuickPlayCSharp.UI
         {
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtCatIniPath.Text,
-                "INI files (*.ini)|*.ini|All files (*.*)|*.*",
-                "選擇 Category INI");
+                $"{LocalizationManager.GetString("Mame_IniFilter")}|*.ini|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
+                LocalizationManager.GetString("Mame_SelectCategoryIni"));
 
             if (selectedPath != null)
                 TxtCatIniPath.Text = selectedPath;
@@ -427,7 +451,7 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                throw new Exception($"儲存資料庫時發生錯誤: {ex.Message}");
+                throw new Exception(string.Format(LocalizationManager.GetString("Mame_SaveDbFailed"), ex.Message));
             }
         }
         private void ApplyTypeData(List<MameGameInfo> games, string iniPath, IProgress<int> progress, CancellationToken token)
@@ -507,16 +531,16 @@ namespace QuickPlayCSharp.UI
                     if (reader.Name == "mame" && reader.NodeType == XmlNodeType.Element)
                     {
                         string? build = reader.GetAttribute("build"); // 修正型別宣告
-                        return (!string.IsNullOrEmpty(build) && build.Length >= 5) ? build.Substring(0, 5) : "未知";
+                        return (!string.IsNullOrEmpty(build) && build.Length >= 5) ? build.Substring(0, 5) : LocalizationManager.GetString("Mame_Unknown");
                     }
                 }
             }
-            return "未知";
+            return LocalizationManager.GetString("Mame_Unknown");
         }
 
         private string GetIniVersion(string iniPath)
         {
-            if (!File.Exists(iniPath)) return "尚未建立";
+            if (!File.Exists(iniPath)) return LocalizationManager.GetString("Mame_NotCreated");
 
             // 讀取第五行 (索引為 4)
             var lines = File.ReadAllLines(iniPath);
@@ -537,7 +561,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
-            return "未知";
+            return LocalizationManager.GetString("Mame_Unknown");
         }
     }
 }

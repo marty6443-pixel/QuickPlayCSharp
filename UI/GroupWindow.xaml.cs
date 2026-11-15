@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Models;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +13,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using static QuickPlayCSharp.UI.MainWindow;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -39,7 +41,7 @@ namespace QuickPlayCSharp.UI
                 true,
                 null)
         {
-            TxtGroupName.Text = parentRom?.RomName ?? "未命名群組";
+            TxtGroupName.Text = parentRom?.RomName ?? LocalizationManager.GetString("GW_UndefinedGroup");
             TxtGroupAlternativeName.Text = parentRom?.AlternativeName ?? string.Empty;
         }
 
@@ -145,18 +147,18 @@ namespace QuickPlayCSharp.UI
             _anchorSelectionMode = anchorSelectionMode;
 
             var firstSelectedRom = _selectedRoms.FirstOrDefault();
-            TxtGroupName.Text = firstSelectedRom?.RomName ?? "未命名群組";
+            TxtGroupName.Text = firstSelectedRom?.RomName ?? LocalizationManager.GetString("GW_UndefinedGroup");
             TxtGroupAlternativeName.Text = firstSelectedRom?.AlternativeName ?? string.Empty;
 
             CboDefaultRom.ItemsSource = _selectedRoms;
 
             if (_anchorSelectionMode)
             {
-                Title = "變更群組預設遊戲";
-                TxtGroupNameLabel.Text = "目前群組:";
+                Title = LocalizationManager.GetString("GW_ChangeAnchorTitle");
+                TxtGroupNameLabel.Text = LocalizationManager.GetString("GW_CurrentGroup");
                 TxtGroupName.IsReadOnly = true;
                 TxtGroupAlternativeName.IsReadOnly = true;
-                BtnConfirm.Content = "確定變更預設遊戲";
+                BtnConfirm.Content = LocalizationManager.GetString("GW_ChangeAnchor");
 
                 // BuildAnchorFirstList 已經把目前 Anchor 放在第 1 筆。
                 // 因此這裡直接選第一筆，完全不再依賴原始 children 排序。
@@ -175,7 +177,7 @@ namespace QuickPlayCSharp.UI
 
             if (defaultRom == null)
             {
-                TopmostMessageBox.Show("請選擇一個預設啟動的遊戲！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                TopmostMessageBox.Show(LocalizationManager.GetString("GW_SelectDefault"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

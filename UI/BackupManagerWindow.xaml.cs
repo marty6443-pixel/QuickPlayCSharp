@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.ComponentModel;
 using QuickPlayCSharp.Data;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -85,10 +86,8 @@ namespace QuickPlayCSharp.UI
 
             // 先詢問是否在備份前建立 / 重建一般平台基本遊戲資料。
             var buildBasicDataResult = TopmostMessageBox.Show(
-                "是否要先建立平台基本遊戲資料，再進行備份？\n\n" +
-                "選擇「是」會先建立平台基本遊戲資料，最後備份。\n" +
-                "選擇「否」則直接備份目前 dats 資料夾。",
-                "備份前設定",
+                LocalizationManager.GetString("Bkp_PreBackupQuestion"),
+                LocalizationManager.GetString("Bkp_PreBackupTitle"),
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Question);
 
@@ -106,14 +105,14 @@ namespace QuickPlayCSharp.UI
             BtnRestore.IsEnabled = false;
             BtnDelete.IsEnabled = false;
             BackupListBox.IsEnabled = false;
-            SetBackupStatus("正在準備備份…");
-            Title = _originalWindowTitle + " — 備份準備中…";
+            SetBackupStatus(LocalizationManager.GetString("Bkp_StatusPreparing"));
+            Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitlePreparingSuffix");
 
             try
             {
                 if (!Directory.Exists(_datsDir))
                 {
-                    TopmostMessageBox.Show("找不到 dats 資料夾，無法進行備份！", "錯誤", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    TopmostMessageBox.Show(LocalizationManager.GetString("Bkp_MissingDats"), LocalizationManager.GetString("Bkp_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -123,8 +122,8 @@ namespace QuickPlayCSharp.UI
                 // 使用者選「是」才建立一般平台基本遊戲資料；失敗則中止備份。
                 if (buildBasicDataResult == MessageBoxResult.Yes)
                 {
-                    SetBackupStatus("正在建立平台基本遊戲資料，請稍候…");
-                    Title = _originalWindowTitle + " — 正在建立平台基本遊戲資料…";
+                    SetBackupStatus(LocalizationManager.GetString("Bkp_StatusBuildingBasicData"));
+                    Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitleBuildingBasicDataSuffix");
                     // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
                     // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
                     // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
@@ -133,8 +132,8 @@ namespace QuickPlayCSharp.UI
                     if (!basicDataBuilt)
                     {
                         TopmostMessageBox.Show(
-                            "建立平台基本遊戲資料失敗，已取消備份。",
-                            "備份取消",
+                            LocalizationManager.GetString("Bkp_BasicDataBuildFailed"),
+                            LocalizationManager.GetString("Bkp_CancelledTitle"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Warning);
                         return;
@@ -152,7 +151,7 @@ namespace QuickPlayCSharp.UI
 
                 void ShowWriteWaitingStatus(string sqlitePath)
                 {
-                    SetBackupStatus($"背景仍在寫入 {Path.GetFileName(sqlitePath)}，正在等待寫入完成…\n備份管理視窗會保持開啟，請稍候。");
+                    SetBackupStatus(string.Format(LocalizationManager.GetString("Bkp_StatusWaitingForWrite"), Path.GetFileName(sqlitePath)));
                     if (IsVisible) Activate();
                 }
 
@@ -163,17 +162,13 @@ namespace QuickPlayCSharp.UI
                         onWaitingForWrite: ShowWriteWaitingStatus,
                         onWaitTimeout: sqlitePath =>
                         {
-                            SetBackupStatus($"資料庫 {Path.GetFileName(sqlitePath)} 已等待超過 1 分鐘，請選擇是否繼續等待。");
+                            SetBackupStatus(string.Format(LocalizationManager.GetString("Bkp_StatusWriteWaitTimeout"), Path.GetFileName(sqlitePath)));
                             if (IsVisible) Activate();
                             MessageBoxResult choice = TopmostMessageBox.Show(
-                                $"背景資料寫入 {Path.GetFileName(sqlitePath)} 已等待超過 1 分鐘。\n\n" +
-                                "要繼續等待寫入完成嗎？\n" +
-                                "選擇「是」：再等待 1 分鐘，若仍未完成會再次詢問。\n" +
-                                "選擇「否」：取消本次備份，讓你先檢查背景寫入狀態。",
-                                "背景寫入等待時間較長",
+                                string.Format(LocalizationManager.GetString("Bkp_WriteWaitQuestion"), Path.GetFileName(sqlitePath)),
+                                LocalizationManager.GetString("Bkp_WriteWaitTitle"),
                                 MessageBoxButton.YesNo,
                                 MessageBoxImage.Warning);
-
                             if (choice == MessageBoxResult.Yes)
                             {
                                 ShowWriteWaitingStatus(sqlitePath);
@@ -195,23 +190,21 @@ namespace QuickPlayCSharp.UI
                     if (userCancelledWriteWait)
                     {
                         TopmostMessageBox.Show(
-                            "已依照你的選擇取消本次備份。背景寫入仍可能持續進行，請確認完成後再重新備份。",
-                            "已取消備份", MessageBoxButton.OK, MessageBoxImage.Information);
+                            LocalizationManager.GetString("Bkp_UserCancelled"),
+                            LocalizationManager.GetString("Bkp_Cancelled"), MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                     else
                     {
                         TopmostMessageBox.Show(
-                            "ROM SQLite 備份準備未能完成，因此已安全取消本次備份。\n\n" +
-                            "GPC 會先等待掃描、編輯及背景寫入結束，並嘗試同步尚未保存的 ROM 變更。\n" +
-                            "如果仍無法建立通過驗證的一致性快照，請稍後重試，並保留 GpcDebug 記錄供診斷。",
-                            "備份未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            LocalizationManager.GetString("Bkp_SnapshotPrepareFailed"),
+                            LocalizationManager.GetString("Bkp_NotCompleted"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                     return;
                 }
 
                 try
                 {
-                    SetBackupStatus("SQLite 快照已建立，正在複製 dats 備份資料…");
+                    SetBackupStatus(LocalizationManager.GetString("Bkp_StatusSnapshotCreated"));
                     CopyDatsForBackup(_datsDir, stagingDir);
                 }
                 catch
@@ -224,8 +217,8 @@ namespace QuickPlayCSharp.UI
                 string zipFileName = $"{timeStr}.zip";
                 string targetZipPath = Path.Combine(_backupDir, zipFileName);
                 partialZipPath = targetZipPath + ".partial";
-                SetBackupStatus("正在壓縮備份檔，請稍候…");
-                Title = _originalWindowTitle + " — 正在壓縮備份，視窗仍可回應…";
+                SetBackupStatus(LocalizationManager.GetString("Bkp_StatusCompressing"));
+                Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitleCompressingSuffix");
 
                 // ZIP 壓縮是 CPU / 磁碟密集工作，移到背景執行，避免凍結 WPF UI。
                 // 先寫入 .partial，壓縮成功後才改成正式 .zip，避免留下看似完成的壞備份。
@@ -242,9 +235,9 @@ namespace QuickPlayCSharp.UI
                 File.Move(partialZipPath, targetZipPath);
                 partialZipPath = null;
 
-                SetBackupStatus("備份完成。");
+                SetBackupStatus(LocalizationManager.GetString("Bkp_StatusComplete"));
                 Title = _originalWindowTitle;
-                TopmostMessageBox.Show($"備份成功！\n檔名：{zipFileName}", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("Bkp_Success"), zipFileName), LocalizationManager.GetString("Bkp_Complete"), MessageBoxButton.OK, MessageBoxImage.Information);
                 LoadBackupList();
             }
             catch (Exception ex)
@@ -254,7 +247,7 @@ namespace QuickPlayCSharp.UI
                     try { if (File.Exists(partialZipPath)) File.Delete(partialZipPath); }
                     catch { /* 清理失敗不覆蓋原始備份錯誤。 */ }
                 }
-                TopmostMessageBox.Show($"產生備份失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("Bkp_CreateFailed"), ex.Message), LocalizationManager.GetString("Bkp_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -291,7 +284,7 @@ namespace QuickPlayCSharp.UI
             if (_isBackupRunning)
             {
                 e.Cancel = true;
-                SetBackupStatus("備份仍在進行中，請等待完成後再關閉視窗。");
+                SetBackupStatus(LocalizationManager.GetString("Bkp_StatusRunningCannotClose"));
                 Activate();
             }
         }
@@ -305,10 +298,10 @@ namespace QuickPlayCSharp.UI
                 return;
 
             var result = TopmostMessageBox.Show(
-                $"確定要還原備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？\n\n" +
-                "程式將先驗證備份，再關閉並安全替換 dats。\n" +
-                "還原成功後會刪除 temp\\dats_rollback_...；若回復失敗則保留資料供救援。",
-                "確認安全還原", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                string.Format(LocalizationManager.GetString("Bkp_RestoreConfirm"), Path.GetFileName(selectedItem.FilePath)),
+                LocalizationManager.GetString("Bkp_RestoreConfirmTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
             if (result != MessageBoxResult.Yes)
                 return;
 
@@ -327,14 +320,14 @@ namespace QuickPlayCSharp.UI
                 using (var archive = ZipFile.OpenRead(selectedItem.FilePath))
                 {
                     if (archive.Entries.Count == 0)
-                        throw new InvalidDataException("備份 ZIP 是空的。");
+                        throw new InvalidDataException(LocalizationManager.GetString("Bkp_EmptyZip"));
 
                     string stagingRoot = Path.GetFullPath(stagingDir) + Path.DirectorySeparatorChar;
                     foreach (var entry in archive.Entries)
                     {
                         string destinationPath = Path.GetFullPath(Path.Combine(stagingDir, entry.FullName));
                         if (!destinationPath.StartsWith(stagingRoot, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException($"備份檔包含不安全的路徑：{entry.FullName}");
+                            throw new InvalidDataException(string.Format(LocalizationManager.GetString("Bkp_UnsafeZipPath"), entry.FullName));
 
                         if (string.IsNullOrEmpty(entry.Name))
                         {
@@ -356,17 +349,14 @@ namespace QuickPlayCSharp.UI
                     : "rom_cache.sqlite3";
                 string stagedSqlite = Path.Combine(stagingDir, stagedSqliteFileName);
                 if (!File.Exists(stagedSqlite))
-                    throw new InvalidDataException(
-                        "備份 ZIP 解壓後找不到 dats\\rom_data.sqlite3 或舊版 dats\\rom_cache.sqlite3。\n" +
-                        "此備份不包含可還原的 SQLite ROM 快取；現有資料尚未被替換。");
-
+                    throw new InvalidDataException(LocalizationManager.GetString("Bkp_MissingSqlite"));
                 if (!RomCacheSqliteStore.IsValidDatabase(stagedSqlite))
                     throw new InvalidDataException(
-                        $"備份中的 {stagedSqliteFileName} 完整性或結構驗證失敗，已拒絕還原。");
+                        string.Format(LocalizationManager.GetString("Bkp_InvalidSqlite"), stagedSqliteFileName));
 
                 // 由 PowerShell 外部程序等待本程式退出，再替換 dats；避免呼叫 RebootMainWindow/F5。
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName
-                    ?? throw new InvalidOperationException("無法取得主程式執行檔路徑。");
+                    ?? throw new InvalidOperationException(LocalizationManager.GetString("Bkp_MissingExePath"));
                 int currentPid = Process.GetCurrentProcess().Id;
 
                 string ps = $@"
@@ -427,15 +417,14 @@ try {{
                 var restoreProcess = Process.Start(psi);
                 if (restoreProcess == null)
                 {
-                    throw new InvalidOperationException("無法啟動安全還原程序。");
+                    throw new InvalidOperationException(LocalizationManager.GetString("Bkp_CannotStartRestore"));
                 }
                 restoreProcess.Dispose();
                 TopmostMessageBox.Show(
-                    "備份已通過初步驗證。程式即將關閉，由獨立程序在主程式完全退出後替換 dats。\n\n" +
-                    "還原成功後會清除 temp\\dats_rollback_...；若回復失敗則保留以供救援。\n" +
-                    "若有問題，請查看 logs\\restore_log.txt。",
-                    "準備還原", MessageBoxButton.OK, MessageBoxImage.Information);
-
+                    LocalizationManager.GetString("Bkp_RestoreLaunchInfo"),
+                    LocalizationManager.GetString("Bkp_PrepareRestoreTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
                 // 明確告知主視窗這次關閉是為了還原；OnClosing 必須跳過舊 RAM 的 ROM 快取與選取狀態寫入。
                 // 否則 async OnClosing 可能在外部程序替換 dats 後，將還原前的 B 再寫回 SQLite。
                 _mainWindow.PrepareForBackupRestoreShutdown();
@@ -445,8 +434,10 @@ try {{
             {
                 try { if (Directory.Exists(stagingDir)) await DeleteDirectoryWithRetryAsync(stagingDir, 3, 300); } catch { }
                 TopmostMessageBox.Show(
-                    $"還原未執行，現有 dats 尚未被替換。\n\n原因：{ex.Message}",
-                    "安全還原已中止", MessageBoxButton.OK, MessageBoxImage.Error);
+                    string.Format(LocalizationManager.GetString("Bkp_RestoreAborted"), ex.Message),
+                    LocalizationManager.GetString("Bkp_RestoreAbortedTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
             }
         }
 
@@ -481,7 +472,7 @@ try {{
                     await Task.Delay(delayMs);
             }
 
-            throw new IOException($"無法移動資料夾，已重試 {attempts} 次：{source}", lastError);
+            throw new IOException(string.Format(LocalizationManager.GetString("Bkp_MoveDirectoryFailed"), attempts, source), lastError);
         }
 
         private static async Task DeleteDirectoryWithRetryAsync(string directory, int attempts, int delayMs)
@@ -509,7 +500,7 @@ try {{
                     await Task.Delay(delayMs);
             }
 
-            throw new IOException($"無法刪除資料夾，已重試 {attempts} 次：{directory}", lastError);
+            throw new IOException(string.Format(LocalizationManager.GetString("Bkp_DeleteDirectoryFailed"), attempts, directory), lastError);
         }
 
         // 3. 移除備份：直接把選取的檔案砍掉
@@ -517,7 +508,7 @@ try {{
         {
             if (BackupListBox.SelectedItem is BackupItem selectedItem)
             {
-                var result = TopmostMessageBox.Show($"確定要刪除備份 [{Path.GetFileName(selectedItem.FilePath)}] 嗎？", "確認刪除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("Bkp_DeleteConfirm"), Path.GetFileName(selectedItem.FilePath)), LocalizationManager.GetString("Bkp_DeleteConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     try
@@ -530,7 +521,7 @@ try {{
                     }
                     catch (Exception ex)
                     {
-                        TopmostMessageBox.Show($"刪除失敗：{ex.Message}", "錯誤", MessageBoxButton.OK, MessageBoxImage.Error);
+                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("Bkp_DeleteFailed"), ex.Message), LocalizationManager.GetString("Bkp_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
                     }
                 }
             }

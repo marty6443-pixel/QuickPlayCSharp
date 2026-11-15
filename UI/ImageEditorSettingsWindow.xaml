@@ -1,9 +1,9 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.ImageEditorSettingsWindow"
+<Window x:Class="QuickPlayCSharp.UI.ImageEditorSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
         Title="{loc:Loc ImgEditorTitle}"
-        Width="650"
+        Width="650" MinWidth="650" SizeToContent="Width"
         Height="485"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
@@ -34,7 +34,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="140"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
 
@@ -152,7 +152,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="140"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0"
@@ -185,7 +185,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="140"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <TextBlock Grid.Column="0"
@@ -341,7 +341,7 @@
 
             <Button x:Name="BtnGameImageScan"
                     Content="{loc:Loc ImgEditorGameImageScan}"
-                    Width="159"
+                    MinWidth="159" Padding="12,4"
                     Height="30"
                     Margin="0,0,8,0"
                     Click="BtnGameImageScan_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
@@ -387,7 +387,7 @@
 
             <Button x:Name="BtnSave"
                     Content="{loc:Loc ImgEditorSave}"
-                    Width="80"
+                    MinWidth="80" Padding="12,4"
                     Height="30"
                     Margin="0,0,8,0"
                     IsDefault="True"
@@ -395,7 +395,7 @@
 
             <Button x:Name="BtnCancel"
                     Content="{loc:Loc ImgEditorCancel}"
-                    Width="80"
+                    MinWidth="80" Padding="12,4"
                     Height="30"
                     IsCancel="True"
                     Click="BtnCancel_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>

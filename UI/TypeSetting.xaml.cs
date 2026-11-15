@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -7,11 +7,14 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
     public partial class TypeSetting : Window
     {
+        private static string T(string key) => LocalizationManager.GetString(key);
+        private static string TF(string key, params object[] args) => string.Format(T(key), args);
         private sealed class GameTypeEntry
         {
             public string FirstLevel { get; set; } = string.Empty;
@@ -98,8 +101,8 @@ namespace QuickPlayCSharp.UI
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    $"讀取遊戲類型設定失敗：\n{ex.Message}",
-                    "讀取失敗",
+                    TF("TypeSettingLoadFailed", ex.Message),
+                    T("TypeSettingReadFailed"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -209,8 +212,8 @@ namespace QuickPlayCSharp.UI
                 HorizontalAlignment = HorizontalAlignment.Right
             };
 
-            var ok = new Button { Content = "確定", Width = 76, Height = 30, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-            var cancel = new Button { Content = "取消", Width = 76, Height = 30, IsCancel = true };
+            var ok = new Button { Content = T("TypeSettingPromptConfirm"), Width = 76, Height = 30, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = T("TypeSettingPromptCancel"), Width = 76, Height = 30, IsCancel = true };
             buttons.Children.Add(ok);
             buttons.Children.Add(cancel);
             Grid.SetRow(buttons, 2);
@@ -222,7 +225,7 @@ namespace QuickPlayCSharp.UI
                 string value = input.Text.Trim();
                 if (value.Length == 0)
                 {
-                    MessageBox.Show(dialog, "名稱不可空白。", "輸入錯誤",
+                    MessageBox.Show(dialog, T("TypeSettingNameRequired"), T("TypeSettingInputError"),
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                     input.Focus();
                     return;
@@ -247,18 +250,18 @@ namespace QuickPlayCSharp.UI
         private void MarkChanged(string message)
         {
             _hasChanges = true;
-            TxtStatus.Text = message + "（尚未儲存）";
+            TxtStatus.Text = message + T("TypeSettingUnsavedSuffix");
         }
 
         private void BtnAddFirst_Click(object sender, RoutedEventArgs e)
         {
-            string? name = PromptForName("新增第一階類型", "請輸入第一階類型名稱：");
+            string? name = PromptForName(T("TypeSettingPromptAddFirstTitle"), T("TypeSettingPromptAddFirst"));
             if (name == null)
                 return;
 
             if (_firstLevels.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                MessageBox.Show(this, "此第一階類型已存在。", "重複項目",
+                MessageBox.Show(this, T("TypeSettingFirstExists"), T("TypeSettingDuplicate"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -267,7 +270,7 @@ namespace QuickPlayCSharp.UI
             _secondLevels[name] = new List<string>();
             RefreshAllControls(name);
             LstFirstLevel.SelectedIndex = _firstLevels.Count - 1;
-            MarkChanged("已新增第一階類型");
+            MarkChanged(T("TypeSettingAddedFirst"));
         }
 
         private void BtnEditFirst_Click(object sender, RoutedEventArgs e)
@@ -277,7 +280,7 @@ namespace QuickPlayCSharp.UI
                 return;
 
             string oldName = _firstLevels[index];
-            string? newName = PromptForName("修改第一階類型", "請輸入新的第一階類型名稱：", oldName);
+            string? newName = PromptForName(T("TypeSettingPromptEditFirstTitle"), T("TypeSettingPromptEditFirst"), oldName);
             if (newName == null || string.Equals(oldName, newName, StringComparison.Ordinal))
                 return;
 
@@ -285,7 +288,7 @@ namespace QuickPlayCSharp.UI
                 !string.Equals(x, oldName, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(x, newName, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "此第一階類型已存在。", "重複項目",
+                MessageBox.Show(this, T("TypeSettingFirstExists"), T("TypeSettingDuplicate"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -297,7 +300,7 @@ namespace QuickPlayCSharp.UI
 
             RefreshAllControls(newName);
             LstFirstLevel.SelectedIndex = index;
-            MarkChanged("已修改第一階類型");
+            MarkChanged(T("TypeSettingEditedFirst"));
         }
 
         private void BtnDeleteFirst_Click(object sender, RoutedEventArgs e)
@@ -312,9 +315,9 @@ namespace QuickPlayCSharp.UI
             MessageBoxResult confirm = MessageBox.Show(
                 this,
                 childCount > 0
-                    ? $"確定刪除「{name}」及其底下 {childCount} 個第二階類型？"
-                    : $"確定刪除「{name}」？",
-                "確認刪除",
+                    ? TF("TypeSettingDeleteFirstWithChildren", name, childCount)
+                    : TF("TypeSettingDeleteFirst", name),
+                T("TypeSettingConfirmDelete"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
@@ -324,7 +327,7 @@ namespace QuickPlayCSharp.UI
             _firstLevels.RemoveAt(index);
             _secondLevels.Remove(name);
             RefreshAllControls();
-            MarkChanged("已刪除第一階類型及其第二階類型");
+            MarkChanged(T("TypeSettingDeletedFirst"));
         }
 
         private void MoveItem(List<string> items, ListBox listBox, int delta, string description)
@@ -348,17 +351,17 @@ namespace QuickPlayCSharp.UI
         }
 
         private void BtnMoveFirstUp_Click(object sender, RoutedEventArgs e) =>
-            MoveItem(_firstLevels, LstFirstLevel, -1, "已將第一階類型上移");
+            MoveItem(_firstLevels, LstFirstLevel, -1, T("TypeSettingMovedFirstUp"));
 
         private void BtnMoveFirstDown_Click(object sender, RoutedEventArgs e) =>
-            MoveItem(_firstLevels, LstFirstLevel, 1, "已將第一階類型下移");
+            MoveItem(_firstLevels, LstFirstLevel, 1, T("TypeSettingMovedFirstDown"));
 
         private void BtnSortFirst_Click(object sender, RoutedEventArgs e)
         {
             string? selected = LstFirstLevel.SelectedItem is FirstLevelItem item ? item.Name : null;
             _firstLevels.Sort(StringComparer.CurrentCultureIgnoreCase);
             RefreshAllControls(selected);
-            MarkChanged("已依字母順序排列第一階類型");
+            MarkChanged(T("TypeSettingSortedFirst"));
         }
 
         private void BtnAddSecond_Click(object sender, RoutedEventArgs e)
@@ -366,26 +369,26 @@ namespace QuickPlayCSharp.UI
             string? first = SelectedFirstLevel;
             if (string.IsNullOrWhiteSpace(first))
             {
-                MessageBox.Show(this, "請先選擇第一階類型。", "提示",
+                MessageBox.Show(this, T("TypeSettingSelectFirst"), T("TypeSettingHint"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            string? name = PromptForName("新增第二階類型", $"請輸入「{first}」底下的第二階類型名稱：");
+            string? name = PromptForName(T("TypeSettingPromptAddSecondTitle"), TF("TypeSettingPromptAddSecond", first));
             if (name == null)
                 return;
 
             List<string> items = _secondLevels[first];
             if (items.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                MessageBox.Show(this, "此第二階類型已存在。", "重複項目",
+                MessageBox.Show(this, T("TypeSettingSecondExists"), T("TypeSettingDuplicate"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             items.Add(name);
             RefreshSecondLevelList(name);
-            MarkChanged("已新增第二階類型");
+            MarkChanged(T("TypeSettingAddedSecond"));
         }
 
         private void BtnEditSecond_Click(object sender, RoutedEventArgs e)
@@ -400,7 +403,7 @@ namespace QuickPlayCSharp.UI
                 return;
 
             string oldName = items[index];
-            string? newName = PromptForName("修改第二階類型", "請輸入新的第二階類型名稱：", oldName);
+            string? newName = PromptForName(T("TypeSettingPromptEditSecondTitle"), T("TypeSettingPromptEditSecond"), oldName);
             if (newName == null || string.Equals(oldName, newName, StringComparison.Ordinal))
                 return;
 
@@ -408,14 +411,14 @@ namespace QuickPlayCSharp.UI
                 !string.Equals(x, oldName, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(x, newName, StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show(this, "此第二階類型已存在。", "重複項目",
+                MessageBox.Show(this, T("TypeSettingSecondExists"), T("TypeSettingDuplicate"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             items[index] = newName;
             RefreshSecondLevelList(newName);
-            MarkChanged("已修改第二階類型");
+            MarkChanged(T("TypeSettingEditedSecond"));
         }
 
         private void BtnDeleteSecond_Click(object sender, RoutedEventArgs e)
@@ -430,27 +433,27 @@ namespace QuickPlayCSharp.UI
                 return;
 
             string name = items[index];
-            if (MessageBox.Show(this, $"確定刪除第二階類型「{name}」？", "確認刪除",
+            if (MessageBox.Show(this, TF("TypeSettingDeleteSecond", name), T("TypeSettingConfirmDelete"),
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
 
             items.RemoveAt(index);
             RefreshSecondLevelList();
-            MarkChanged("已刪除第二階類型");
+            MarkChanged(T("TypeSettingDeletedSecond"));
         }
 
         private void BtnMoveSecondUp_Click(object sender, RoutedEventArgs e)
         {
             string? first = SelectedFirstLevel;
             if (first != null && _secondLevels.TryGetValue(first, out var items))
-                MoveItem(items, LstSecondLevel, -1, "已將第二階類型上移");
+                MoveItem(items, LstSecondLevel, -1, T("TypeSettingMovedSecondUp"));
         }
 
         private void BtnMoveSecondDown_Click(object sender, RoutedEventArgs e)
         {
             string? first = SelectedFirstLevel;
             if (first != null && _secondLevels.TryGetValue(first, out var items))
-                MoveItem(items, LstSecondLevel, 1, "已將第二階類型下移");
+                MoveItem(items, LstSecondLevel, 1, T("TypeSettingMovedSecondDown"));
         }
 
         private void BtnSortSecond_Click(object sender, RoutedEventArgs e)
@@ -462,7 +465,7 @@ namespace QuickPlayCSharp.UI
             string? selected = LstSecondLevel.SelectedItem is SecondLevelItem item ? item.Name : null;
             items.Sort(StringComparer.CurrentCultureIgnoreCase);
             RefreshSecondLevelList(selected);
-            MarkChanged($"已依字母順序排列「{first}」的第二階類型");
+            MarkChanged(TF("TypeSettingSortedSecond", first));
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -511,8 +514,8 @@ namespace QuickPlayCSharp.UI
             {
                 MessageBox.Show(
                     this,
-                    $"儲存遊戲類型設定失敗：\n{ex.Message}",
-                    "儲存失敗",
+                    TF("TypeSettingSaveFailed", ex.Message),
+                    T("TypeSettingSaveFailedTitle"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
@@ -521,7 +524,7 @@ namespace QuickPlayCSharp.UI
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
             if (_hasChanges &&
-                MessageBox.Show(this, "目前有尚未儲存的修改，確定放棄？", "確認取消",
+                MessageBox.Show(this, T("TypeSettingUnsavedConfirm"), T("TypeSettingConfirmCancel"),
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
 

@@ -1,4 +1,6 @@
-﻿using System.Windows;
+using System.Windows;
+
+using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
 {
@@ -12,7 +14,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
 
             TxtCount.Text =
-                $"已選取：{selectedCount} 款遊戲";
+                string.Format(LocalizationManager.GetString("BEC_SelectedCount"), selectedCount);
         }
 
         private void BtnApply_Click(object sender, RoutedEventArgs e)
@@ -20,8 +22,8 @@ namespace QuickPlayCSharp.UI
             if (string.IsNullOrWhiteSpace(TxtCompany.Text))
             {
                 TopmostMessageBox.Show(
-                    "請輸入公司名稱。",
-                    "提示",
+                    LocalizationManager.GetString("BEC_EnterCompany"),
+                    LocalizationManager.GetString("BEC_Notice"),
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
 

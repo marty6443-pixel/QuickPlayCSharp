@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 
+using QuickPlayCSharp.Core;
+
 namespace QuickPlayCSharp.UI
 {
     /// <summary>
@@ -9,13 +11,13 @@ namespace QuickPlayCSharp.UI
     /// </summary>
     public partial class BatchEditGameMediaTypeWindow : Window
     {
-        private static readonly (string Value, string Display, string Description)[] Options =
+        private static readonly (string Value, string DisplayKey, string DescriptionKey)[] Options =
         {
-            ("Default", "預設", "全圖檔完整定義：依平台實際定義的圖檔種類與說明書設定。"),
-            ("PhysicalWithManual", "實體版，有說明書", "全圖檔完整定義：7 種標準圖檔，並包含 Manual。"),
-            ("PhysicalNoManual", "實體版，無說明書", "全圖檔完整定義：7 種標準圖檔，不包含 Manual。"),
-            ("DigitalWithManual", "網路下載版，有說明書", "全圖檔完整定義：Title、ScreenShot、Front、Flyer，以及 Manual。"),
-            ("DigitalNoManual", "網路下載版，無說明書", "全圖檔完整定義：Title、ScreenShot、Front、Flyer；不包含 Manual。")
+            ("Default", "BEM_Default", "BEM_DefaultDesc"),
+            ("PhysicalWithManual", "BEM_PhysicalWithManual", "BEM_PhysicalWithManualDesc"),
+            ("PhysicalNoManual", "BEM_PhysicalNoManual", "BEM_PhysicalNoManualDesc"),
+            ("DigitalWithManual", "BEM_DigitalWithManual", "BEM_DigitalWithManualDesc"),
+            ("DigitalNoManual", "BEM_DigitalNoManual", "BEM_DigitalNoManualDesc")
         };
 
         public string? SelectedValue { get; private set; }
@@ -24,12 +26,12 @@ namespace QuickPlayCSharp.UI
         {
             InitializeComponent();
 
-            TxtSelectedCount.Text = $"已選取：{selectedCount} 款遊戲";
+            TxtSelectedCount.Text = string.Format(LocalizationManager.GetString("BEM_SelectedCount"), selectedCount);
             foreach (var option in Options)
             {
                 CmbMediaType.Items.Add(new ComboBoxItem
                 {
-                    Content = option.Display,
+                    Content = LocalizationManager.GetString(option.DisplayKey),
                     Tag = option.Value
                 });
             }
@@ -43,7 +45,7 @@ namespace QuickPlayCSharp.UI
         {
             string? value = (CmbMediaType.SelectedItem as ComboBoxItem)?.Tag?.ToString();
             var option = System.Array.Find(Options, x => x.Value == value);
-            TxtDescription.Text = option.Description ?? string.Empty;
+            TxtDescription.Text = string.IsNullOrEmpty(option.Value) ? string.Empty : LocalizationManager.GetString(option.DescriptionKey);
         }
 
         private void BtnApply_Click(object sender, RoutedEventArgs e)
@@ -51,7 +53,7 @@ namespace QuickPlayCSharp.UI
             SelectedValue = (CmbMediaType.SelectedItem as ComboBoxItem)?.Tag?.ToString();
             if (string.IsNullOrWhiteSpace(SelectedValue))
             {
-                MessageBox.Show("請選擇遊戲媒體種類。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocalizationManager.GetString("BEM_SelectMediaType"), LocalizationManager.GetString("BEM_Notice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
