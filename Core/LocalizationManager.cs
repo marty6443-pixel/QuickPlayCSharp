@@ -26,9 +26,15 @@ namespace QuickPlayCSharp.Core
         public static IReadOnlyList<LanguageOption> SupportedLanguages { get; } = new[]
         {
             new LanguageOption("zh-TW", "繁體中文"),
+            new LanguageOption("zh-CN", "简体中文"),
             new LanguageOption("en-US", "English"),
             new LanguageOption("ja-JP", "日本語"),
-            new LanguageOption("ko-KR", "한국어")
+            new LanguageOption("ko-KR", "한국어"),
+            new LanguageOption("fr-FR", "Français"),
+            new LanguageOption("es-ES", "Español"),
+            new LanguageOption("pt-PT", "Português (Portugal)"),
+            new LanguageOption("de-DE", "Deutsch"),
+            new LanguageOption("it-IT", "Italiano")
         };
 
         public static string CurrentCultureCode { get; private set; } = "zh-TW";
@@ -87,11 +93,20 @@ namespace QuickPlayCSharp.Core
             string windowsCulture = CultureInfo.CurrentUICulture.Name;
             if (IsSupported(windowsCulture)) return windowsCulture;
 
-            // 例如 Windows 為 zh-HK/zh-CN 時，採用同語系家族的繁體中文；
-            // 其他未支援語言則使用英文作為通用回退。
-            if (windowsCulture.StartsWith("zh", StringComparison.OrdinalIgnoreCase)) return "zh-TW";
+            // 將 Windows 的地區變體對應到 GPC 提供的標準介面語言。
+            if (windowsCulture.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase) ||
+                windowsCulture.Equals("zh-CN", StringComparison.OrdinalIgnoreCase) ||
+                windowsCulture.Equals("zh-SG", StringComparison.OrdinalIgnoreCase))
+                return "zh-CN";
+            if (windowsCulture.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                return "zh-TW";
             if (windowsCulture.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) return "ja-JP";
             if (windowsCulture.StartsWith("ko", StringComparison.OrdinalIgnoreCase)) return "ko-KR";
+            if (windowsCulture.StartsWith("fr", StringComparison.OrdinalIgnoreCase)) return "fr-FR";
+            if (windowsCulture.StartsWith("es", StringComparison.OrdinalIgnoreCase)) return "es-ES";
+            if (windowsCulture.StartsWith("pt", StringComparison.OrdinalIgnoreCase)) return "pt-PT";
+            if (windowsCulture.StartsWith("de", StringComparison.OrdinalIgnoreCase)) return "de-DE";
+            if (windowsCulture.StartsWith("it", StringComparison.OrdinalIgnoreCase)) return "it-IT";
             return "en-US";
         }
 

@@ -1,0 +1,4343 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="UiLanguageTitle" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="UiLanguageDescription" xml:space="preserve">
+    <value>选择 GPC 界面语言：</value>
+  </data>
+  <data name="UiLanguageRestartNote" xml:space="preserve">
+    <value>语言更改将在下次重新启动 GPC 时生效。首次启动时，GPC 会自动采用 Windows 显示语言。</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="UiLanguageSavedMessage" xml:space="preserve">
+    <value>语言偏好设置已保存。请重新启动 GPC 以应用更改。</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
+    <value>无法保存语言偏好设置：{0}</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="MenuUiLanguage" xml:space="preserve">
+    <value>🌐 界面语言...</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>GamePowerCenter - 复古游戏管理器</value>
+  </data>
+  <data name="LaunchGame" xml:space="preserve">
+    <value>▶ 启动游戏</value>
+  </data>
+  <data name="ScanRom" xml:space="preserve">
+    <value>🔎 扫描 ROM</value>
+  </data>
+  <data name="SearchKeyword" xml:space="preserve">
+    <value>🔍 关键词：</value>
+  </data>
+  <data name="SelectAllSearchTip" xml:space="preserve">
+    <value>单击可选中搜索框中的全部文字</value>
+  </data>
+  <data name="SearchHistoryTip" xml:space="preserve">
+    <value>输入框为空时单击可显示搜索历史；输入文字即可开始搜索</value>
+  </data>
+  <data name="ClearSearchTip" xml:space="preserve">
+    <value>清除关键词并恢复列表</value>
+  </data>
+  <data name="CombinedSearch" xml:space="preserve">
+    <value>🔍 搜索</value>
+  </data>
+  <data name="EditMode" xml:space="preserve">
+    <value>🔒 编辑模式</value>
+  </data>
+  <data name="CancelEdit" xml:space="preserve">
+    <value>🔄 取消</value>
+  </data>
+  <data name="ClearList" xml:space="preserve">
+    <value>🗑️ 清除</value>
+  </data>
+  <data name="SystemSettings" xml:space="preserve">
+    <value>⚙️ 系统设置与管理</value>
+  </data>
+  <data name="AddPlatform" xml:space="preserve">
+    <value>➕ 新建平台</value>
+  </data>
+  <data name="EditPlatform" xml:space="preserve">
+    <value>✏️ 编辑平台</value>
+  </data>
+  <data name="AddSeries" xml:space="preserve">
+    <value>➕ 新建经典系列</value>
+  </data>
+  <data name="EditSeries" xml:space="preserve">
+    <value>✏️ 编辑经典系列</value>
+  </data>
+  <data name="EmulatorSettings" xml:space="preserve">
+    <value>🎮 模拟器设置</value>
+  </data>
+  <data name="UiLanguageSettings" xml:space="preserve">
+    <value>🌐 界面语言...</value>
+  </data>
+  <data name="ImageManualLocation" xml:space="preserve">
+    <value>⚙️ 图片与说明书位置</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>📂 展开所有群组</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>📁 折叠所有群组</value>
+  </data>
+  <data name="BackupRestore" xml:space="preserve">
+    <value>💾 备份与还原</value>
+  </data>
+  <data name="BuildBasicGameData" xml:space="preserve">
+    <value>🗃️ 建立平台游戏基础资料</value>
+  </data>
+  <data name="FullGameDataDiagnostic" xml:space="preserve">
+    <value>📝 完整游戏资料诊断</value>
+  </data>
+  <data name="ImportLegacyIni" xml:space="preserve">
+    <value>📥 导入旧版 INI</value>
+  </data>
+  <data name="AnalyzeMameXml" xml:space="preserve">
+    <value>🔎 分析 MAME.XML</value>
+  </data>
+  <data name="MameSoftlistTextLocation" xml:space="preserve">
+    <value>📖 MAME/Softlist 说明文件路径</value>
+  </data>
+  <data name="GameNameManagement" xml:space="preserve">
+    <value>🌐 游戏名称管理</value>
+  </data>
+  <data name="GameTypeManagement" xml:space="preserve">
+    <value>🎮 游戏类型管理</value>
+  </data>
+  <data name="GameLanguageManagement" xml:space="preserve">
+    <value>🌐 游戏语言管理</value>
+  </data>
+  <data name="ImageEditorProgramSettings" xml:space="preserve">
+    <value>🖼️ 图片与说明书工具设置</value>
+  </data>
+  <data name="OpenScreenshotFolder" xml:space="preserve">
+    <value>📂 打开截图文件夹</value>
+  </data>
+  <data name="OpenScreenshotTranslationFolder" xml:space="preserve">
+    <value>📂 打开截图翻译文件夹</value>
+  </data>
+  <data name="DataModeItemManagement" xml:space="preserve">
+    <value>📋 资料视图项目管理</value>
+  </data>
+  <data name="ToggleViewMode" xml:space="preserve">
+    <value>🔄 切换至：卡片视图</value>
+  </data>
+  <data name="CardImageType" xml:space="preserve">
+    <value>卡片图片类型：</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>📖 帮助</value>
+  </data>
+  <data name="ShortcutHelp" xml:space="preserve">
+    <value>⌨️ 键盘快捷键</value>
+  </data>
+  <data name="AboutGpc" xml:space="preserve">
+    <value>ℹ️ 关于 GPC</value>
+  </data>
+  <data name="GithubProject" xml:space="preserve">
+    <value>🌐 GitHub 项目</value>
+  </data>
+  <data name="GameStatistics" xml:space="preserve">
+    <value>📊 GPC 游戏统计</value>
+  </data>
+  <data name="LaunchWithEmulator" xml:space="preserve">
+    <value>🎮 使用所选模拟器启动</value>
+  </data>
+  <data name="EditData" xml:space="preserve">
+    <value>✏️ 编辑资料</value>
+  </data>
+  <data name="DiscardEdit" xml:space="preserve">
+    <value>↩️ 放弃更改</value>
+  </data>
+  <data name="CreateGameGroup" xml:space="preserve">
+    <value>📦 建立游戏群组</value>
+  </data>
+  <data name="ExpandGroup" xml:space="preserve">
+    <value>📂 展开群组</value>
+  </data>
+  <data name="UngroupGames" xml:space="preserve">
+    <value>🔓 解除群组</value>
+  </data>
+  <data name="MarkNotExecutable" xml:space="preserve">
+    <value>❌ 标记为无法执行</value>
+  </data>
+  <data name="BatchMarkNotExecutable" xml:space="preserve">
+    <value>❌ 批量标记为无法执行</value>
+  </data>
+  <data name="AddFavorite" xml:space="preserve">
+    <value>⭐ 加入收藏</value>
+  </data>
+  <data name="AddClassicSeries" xml:space="preserve">
+    <value>➕ 加入经典系列</value>
+  </data>
+  <data name="RemoveClassicSeries" xml:space="preserve">
+    <value>❌ 从经典系列移除</value>
+  </data>
+  <data name="ResetPlayTime" xml:space="preserve">
+    <value>⏱ 重置游玩时间</value>
+  </data>
+  <data name="BatchEdit" xml:space="preserve">
+    <value>🛠️ 批量编辑</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Company" xml:space="preserve">
+    <value>公司</value>
+  </data>
+  <data name="RunEmulator" xml:space="preserve">
+    <value>模拟器</value>
+  </data>
+  <data name="GameMediaType" xml:space="preserve">
+    <value>游戏媒体类型</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="ClassicSeries" xml:space="preserve">
+    <value>经典系列</value>
+  </data>
+  <data name="SearchSimilarAcrossPlatforms" xml:space="preserve">
+    <value>🔍 跨平台查找相似游戏</value>
+  </data>
+  <data name="SearchTranslatedName" xml:space="preserve">
+    <value>🔍 搜索译名</value>
+  </data>
+  <data name="BatchSearchTranslatedName" xml:space="preserve">
+    <value>🔍 批量搜索游戏译名</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>❌ 删除</value>
+  </data>
+  <data name="GameName" xml:space="preserve">
+    <value>游戏名称</value>
+  </data>
+  <data name="MaterialCompleteTip" xml:space="preserve">
+    <value>媒体资料完整：所有图片类型和说明书均已具备</value>
+  </data>
+  <data name="ReleaseYear" xml:space="preserve">
+    <value>发行年份</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>平台</value>
+  </data>
+  <data name="Players" xml:space="preserve">
+    <value>玩家人数</value>
+  </data>
+  <data name="FilePath" xml:space="preserve">
+    <value>文件路径</value>
+  </data>
+  <data name="Parameters" xml:space="preserve">
+    <value>自定义参数</value>
+  </data>
+  <data name="PlayTime" xml:space="preserve">
+    <value>累计游玩时间</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="PhysicalWithManual" xml:space="preserve">
+    <value>实体版，含说明书</value>
+  </data>
+  <data name="PhysicalNoManual" xml:space="preserve">
+    <value>实体版，不含说明书</value>
+  </data>
+  <data name="DigitalWithManual" xml:space="preserve">
+    <value>数字版，含说明书</value>
+  </data>
+  <data name="DigitalNoManual" xml:space="preserve">
+    <value>数字版，不含说明书</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>备注</value>
+  </data>
+  <data name="AlternativeName" xml:space="preserve">
+    <value>别名</value>
+  </data>
+  <data name="PlatformDescription" xml:space="preserve">
+    <value>平台说明</value>
+  </data>
+  <data name="ImagePreview" xml:space="preserve">
+    <value>👁️ 图片预览</value>
+  </data>
+  <data name="ImageEdit" xml:space="preserve">
+    <value>🖼️ 编辑图片</value>
+  </data>
+  <data name="OpenImageFolder" xml:space="preserve">
+    <value>📁 打开图片文件夹</value>
+  </data>
+  <data name="OnlineImageSearch" xml:space="preserve">
+    <value>🌐 在线搜索图片</value>
+  </data>
+  <data name="PreviewManual" xml:space="preserve">
+    <value>📖 预览说明书</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>排序：</value>
+  </data>
+  <data name="SortDirectionTip" xml:space="preserve">
+    <value>当前：升序；单击切换为降序</value>
+  </data>
+  <data name="FirstPage" xml:space="preserve">
+    <value>第一页</value>
+  </data>
+  <data name="PreviousPage" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="QuickPageJump" xml:space="preserve">
+    <value>快速跳转页面</value>
+  </data>
+  <data name="EnterPageTip" xml:space="preserve">
+    <value>输入页码并按 Enter</value>
+  </data>
+  <data name="PageOfOne" xml:space="preserve">
+    <value> / 共 1 页</value>
+  </data>
+  <data name="NextPage" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="LastPage" xml:space="preserve">
+    <value>最后一页</value>
+  </data>
+  <data name="CardMode" xml:space="preserve">
+    <value>🔄 切换至：卡片视图</value>
+  </data>
+  <data name="DataMode" xml:space="preserve">
+    <value>🔄 切换至：数据视图</value>
+  </data>
+  <data name="WindowTitleVersion" xml:space="preserve">
+    <value>GamePowerCenter - 复古游戏管理器 - v{0}</value>
+  </data>
+  <data name="MainOnlineSearchBlocksScan" xml:space="preserve">
+    <value>正在进行在线图片搜索。请等待搜索完成后再扫描 ROM。</value>
+  </data>
+  <data name="MainCacheWriteBlocksScan" xml:space="preserve">
+    <value>正在安全保存游戏数据库。请等待保存完成后再开始扫描。</value>
+  </data>
+  <data name="MainSelectPlatformToScan" xml:space="preserve">
+    <value>请先在导航树中选择一个具体平台。</value>
+  </data>
+  <data name="MainScanPathNotConfigured" xml:space="preserve">
+    <value>此平台未设置有效的扫描路径。请单击“编辑平台”配置资料夹。</value>
+  </data>
+  <data name="MainEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>此平台尚未配置模拟器。请先在设置中添加模拟器。</value>
+  </data>
+  <data name="MainRomScanInProgress" xml:space="preserve">
+    <value>ROM 扫描正在进行中。MAME 扫描可能需要较长时间。</value>
+  </data>
+  <data name="MainWaitScanBeforeSwitchPlatform" xml:space="preserve">
+    <value>请等待扫描完成后再切换平台。</value>
+  </data>
+  <data name="MainScanCancelledNoEmulator" xml:space="preserve">
+    <value>尚未选择用于运行游戏的模拟器，扫描已取消。</value>
+  </data>
+  <data name="MainSelectGameToLaunch" xml:space="preserve">
+    <value>请先从右侧列表中选择一个游戏。</value>
+  </data>
+  <data name="MainGamePlatformMissing" xml:space="preserve">
+    <value>此游戏未指定平台，因此无法匹配模拟器。</value>
+  </data>
+  <data name="MainGeminiConfigRequired" xml:space="preserve">
+    <value>翻译截图前，请输入 Google Gemini API 模型和 API 密钥。</value>
+  </data>
+  <data name="MainGeminiKeyMissing" xml:space="preserve">
+    <value>尚未设置 Gemini API 密钥，无法翻译游戏画面。</value>
+  </data>
+  <data name="MainGameWindowNotFound" xml:space="preserve">
+    <value>找不到正在运行的游戏窗口。</value>
+  </data>
+  <data name="MainSelectGameFirst" xml:space="preserve">
+    <value>请先选择一个游戏。</value>
+  </data>
+  <data name="MainImageEditorNotConfigured" xml:space="preserve">
+    <value>请先设置图片编辑器。</value>
+  </data>
+  <data name="MainManualPdfNotFound" xml:space="preserve">
+    <value>找不到当前游戏的 PDF 说明书。</value>
+  </data>
+  <data name="MainManualViewerNotConfigured" xml:space="preserve">
+    <value>请先设置说明书阅读器。</value>
+  </data>
+  <data name="MainManualFolderNotConfigured" xml:space="preserve">
+    <value>此平台未设置有效的说明书资料夹。</value>
+  </data>
+  <data name="MainSelectImageCategory" xml:space="preserve">
+    <value>请先选择要导入的图片类别。</value>
+  </data>
+  <data name="MainDropValidPdf" xml:space="preserve">
+    <value>请拖放有效的 PDF 说明书。</value>
+  </data>
+  <data name="MainDropImageOnGameCard" xml:space="preserve">
+    <value>请选择有效游戏，或将图片拖放到对应的游戏卡片上。</value>
+  </data>
+  <data name="MainDropSupportedImage" xml:space="preserve">
+    <value>请拖放支持的图片文件（JPG、JPEG、JFIF、PNG、GIF 或 WebP）。</value>
+  </data>
+  <data name="MainImageAlreadyImported" xml:space="preserve">
+    <value>此图片已用于该游戏的此类别，无需重复导入。</value>
+  </data>
+  <data name="MainExitEditBeforeCardMode" xml:space="preserve">
+    <value>切换到卡片视图前，请先退出资料编辑模式。</value>
+  </data>
+  <data name="MainFinishEditBeforeOnlineSearch" xml:space="preserve">
+    <value>开始在线图片搜索前，请先完成或放弃资料编辑。</value>
+  </data>
+  <data name="MainOnlineSearchAlreadyRunning" xml:space="preserve">
+    <value>在线图片搜索已在进行中。请等待完成后再开始另一次搜索。</value>
+  </data>
+  <data name="MainWaitNameSearchBeforeEdit" xml:space="preserve">
+    <value>正在搜索游戏名称翻译。请等待完成后再进入编辑模式。</value>
+  </data>
+  <data name="MainWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>正在进行在线图片搜索。请等待完成后再进入资料编辑模式。</value>
+  </data>
+  <data name="MainManualNotApplicable" xml:space="preserve">
+    <value>此游戏的媒体类型设置为不含说明书，因此无法导入说明书。请检查游戏媒体类型。</value>
+  </data>
+  <data name="MainSetManualFolderFirst" xml:space="preserve">
+    <value>此平台尚未设置说明书资料夹。请先在平台图片设置中指定 Manual 资料夹。</value>
+  </data>
+  <data name="MainWaitGameStartBeforeCapture" xml:space="preserve">
+    <value>请确认游戏已完全启动后再进行截图。</value>
+  </data>
+  <data name="FavoritesNode" xml:space="preserve">
+    <value>收藏夹</value>
+  </data>
+  <data name="AllGamesNode" xml:space="preserve">
+    <value>所有游戏</value>
+  </data>
+  <data name="ArcadeCategory" xml:space="preserve">
+    <value>街机</value>
+  </data>
+  <data name="ConsoleCategory" xml:space="preserve">
+    <value>家用主机</value>
+  </data>
+  <data name="HandheldCategory" xml:space="preserve">
+    <value>掌上主机</value>
+  </data>
+  <data name="PcCategory" xml:space="preserve">
+    <value>个人电脑</value>
+  </data>
+  <data name="ClassicSeriesNode" xml:space="preserve">
+    <value>经典系列</value>
+  </data>
+  <data name="AddClassicSeriesNode" xml:space="preserve">
+    <value>➕ 添加经典系列</value>
+  </data>
+  <data name="EditDataAction" xml:space="preserve">
+    <value>✏️ 编辑资料</value>
+  </data>
+  <data name="LockDataAction" xml:space="preserve">
+    <value>🔒 锁定资料</value>
+  </data>
+  <data name="MarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 标记为无法执行</value>
+  </data>
+  <data name="RestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 标记为可执行</value>
+  </data>
+  <data name="BatchMarkNotExecutableAction" xml:space="preserve">
+    <value>❌ 批量标记为无法执行（{0}）</value>
+  </data>
+  <data name="BatchRestoreExecutableAction" xml:space="preserve">
+    <value>⭕ 批量标记为可执行（{0}）</value>
+  </data>
+  <data name="AddFavoriteAction" xml:space="preserve">
+    <value>⭐ 添加到收藏夹</value>
+  </data>
+  <data name="RemoveFavoriteAction" xml:space="preserve">
+    <value>❌ 从收藏夹移除</value>
+  </data>
+  <data name="BatchAddFavoriteAction" xml:space="preserve">
+    <value>⭐ 批量添加到收藏夹（{0}）</value>
+  </data>
+  <data name="BatchRemoveFavoriteAction" xml:space="preserve">
+    <value>❌ 批量从收藏夹移除（{0}）</value>
+  </data>
+  <data name="GroupAddAllFavoritesAction" xml:space="preserve">
+    <value>⭐ 全部添加到收藏夹</value>
+  </data>
+  <data name="GroupRemoveAllFavoritesAction" xml:space="preserve">
+    <value>❌ 全部从收藏夹移除</value>
+  </data>
+  <data name="ResetPlayTimeAction" xml:space="preserve">
+    <value>⏱ 重置游玩时间</value>
+  </data>
+  <data name="ResetPlayTimeCountAction" xml:space="preserve">
+    <value>⏱ 重置游玩时间（{0}）</value>
+  </data>
+  <data name="BatchEditAction" xml:space="preserve">
+    <value>🛠️ 批量编辑</value>
+  </data>
+  <data name="ImagePreviewAction" xml:space="preserve">
+    <value>👁️ 图片预览</value>
+  </data>
+  <data name="ImageEditAction" xml:space="preserve">
+    <value>🖼️ 编辑图片</value>
+  </data>
+  <data name="OpenImageFolderAction" xml:space="preserve">
+    <value>📁 打开图片资料夹</value>
+  </data>
+  <data name="OnlineImageSearchAction" xml:space="preserve">
+    <value>🌐 在线搜索图片</value>
+  </data>
+  <data name="ToggleViewModeAction" xml:space="preserve">
+    <value>🔄 切换至：卡片视图</value>
+  </data>
+  <data name="BatchExpandGroupsAction" xml:space="preserve">
+    <value>📂 批量展开群组</value>
+  </data>
+  <data name="BatchCollapseGroupsAction" xml:space="preserve">
+    <value>📁 批量折叠群组</value>
+  </data>
+  <data name="GroupExpandedCountAction" xml:space="preserve">
+    <value>📂 批量展开群组（{0}）</value>
+  </data>
+  <data name="GroupCollapsedCountAction" xml:space="preserve">
+    <value>📁 批量折叠群组（{0}）</value>
+  </data>
+  <data name="BatchEditCountAction" xml:space="preserve">
+    <value>🛠️ 批量编辑（{0}）</value>
+  </data>
+  <data name="BatchSearchAliasesMenu" xml:space="preserve">
+    <value>🔍 批量搜索游戏译名（{0}）</value>
+  </data>
+  <data name="ReturnToPlatformMenu" xml:space="preserve">
+    <value>↩ 返回 {0} 平台</value>
+  </data>
+  <data name="CollapseGroupMenu" xml:space="preserve">
+    <value>📁 折叠群组</value>
+  </data>
+  <data name="ExpandGroupMenu" xml:space="preserve">
+    <value>📂 展开群组</value>
+  </data>
+  <data name="ChangeGroupDefaultMenu" xml:space="preserve">
+    <value>🎯 更改此群组的默认游戏</value>
+  </data>
+  <data name="AddPlatformMenu" xml:space="preserve">
+    <value>➕ 添加平台</value>
+  </data>
+  <data name="EditPlatformMenu" xml:space="preserve">
+    <value>✏️ 编辑平台</value>
+  </data>
+  <data name="SetEmulatorMenu" xml:space="preserve">
+    <value>🎮 配置模拟器</value>
+  </data>
+  <data name="AnalyzeMameMenu" xml:space="preserve">
+    <value>🔎 分析 MAME.XML</value>
+  </data>
+  <data name="ScanRomMenu" xml:space="preserve">
+    <value>🔎 扫描 ROM</value>
+  </data>
+  <data name="ImportIniMenu" xml:space="preserve">
+    <value>📥 导入旧版 INI</value>
+  </data>
+  <data name="ImageManualLocationMenu" xml:space="preserve">
+    <value>⚙️ 配置图片与说明书位置</value>
+  </data>
+  <data name="ClearListMenu" xml:space="preserve">
+    <value>🗑️ 清除列表</value>
+  </data>
+  <data name="EditSeriesMenu" xml:space="preserve">
+    <value>✏️ 编辑系列</value>
+  </data>
+  <data name="StatusReady" xml:space="preserve">
+    <value>就绪</value>
+  </data>
+  <data name="CategoryArcade" xml:space="preserve">
+    <value>街机</value>
+  </data>
+  <data name="CategoryConsole" xml:space="preserve">
+    <value>家用主机</value>
+  </data>
+  <data name="CategoryHandheld" xml:space="preserve">
+    <value>掌上主机</value>
+  </data>
+  <data name="CategoryPC" xml:space="preserve">
+    <value>个人电脑</value>
+  </data>
+  <data name="FavoriteTreeContext" xml:space="preserve">
+    <value>⭐ 收藏夹</value>
+  </data>
+  <data name="AllGamesTreeContext" xml:space="preserve">
+    <value>🎮 所有游戏</value>
+  </data>
+  <data name="BatchSearchPlatformAliasesMenu" xml:space="preserve">
+    <value>🔍 批量搜索平台游戏译名</value>
+  </data>
+  <data name="ManualTab" xml:space="preserve">
+    <value>说明书</value>
+  </data>
+  <data name="PlatformDescriptionHeader" xml:space="preserve">
+    <value>平台说明</value>
+  </data>
+  <data name="SeriesDescriptionHeader" xml:space="preserve">
+    <value>系列说明</value>
+  </data>
+  <data name="ManualReadingMode" xml:space="preserve">
+    <value>阅读模式：</value>
+  </data>
+  <data name="ManualSinglePage" xml:space="preserve">
+    <value>单页</value>
+  </data>
+  <data name="ManualDoublePage" xml:space="preserve">
+    <value>双页</value>
+  </data>
+  <data name="ManualFlipMode" xml:space="preserve">
+    <value>总览模式</value>
+  </data>
+  <data name="ManualDoublePageStart" xml:space="preserve">
+    <value>双页起始位置：</value>
+  </data>
+  <data name="ManualFirstPageStart" xml:space="preserve">
+    <value>从第 1 页开始</value>
+  </data>
+  <data name="ManualSecondPageStart" xml:space="preserve">
+    <value>从第 2 页开始</value>
+  </data>
+  <data name="ManualReadingOrder" xml:space="preserve">
+    <value>阅读顺序：</value>
+  </data>
+  <data name="ManualLeftToRight" xml:space="preserve">
+    <value>从左到右</value>
+  </data>
+  <data name="ManualRightToLeft" xml:space="preserve">
+    <value>从右到左</value>
+  </data>
+  <data name="ManualPreviewButton" xml:space="preserve">
+    <value>预览说明书</value>
+  </data>
+  <data name="ManualPreviewTip" xml:space="preserve">
+    <value>使用已配置的 PDF 阅读器打开当前游戏说明书</value>
+  </data>
+  <data name="ManualFolderButton" xml:space="preserve">
+    <value>说明书资料夹</value>
+  </data>
+  <data name="ManualFolderTip" xml:space="preserve">
+    <value>打开说明书资料夹，并使用已配置的文件浏览器选择当前说明书</value>
+  </data>
+  <data name="ManualViewerNotConfiguredTitle" xml:space="preserve">
+    <value>未配置说明书阅读器</value>
+  </data>
+  <data name="ManualViewerNotConfigured" xml:space="preserve">
+    <value>请先在系统设置 → 图片与说明书工具设置中配置说明书预览程序。</value>
+  </data>
+  <data name="ManualOpenFailedTitle" xml:space="preserve">
+    <value>无法打开说明书</value>
+  </data>
+  <data name="ManualOpenFailed" xml:space="preserve">
+    <value>无法启动说明书预览程序：
+
+{0}</value>
+  </data>
+  <data name="ManualNotFoundTitle" xml:space="preserve">
+    <value>找不到说明书</value>
+  </data>
+  <data name="ManualNotFound" xml:space="preserve">
+    <value>找不到当前游戏的说明书文件：
+
+{0}</value>
+  </data>
+  <data name="ManualFolderOpenFailedTitle" xml:space="preserve">
+    <value>无法打开说明书资料夹</value>
+  </data>
+  <data name="ManualFolderOpenFailed" xml:space="preserve">
+    <value>无法打开说明书资料夹：
+
+{0}</value>
+  </data>
+  <data name="ManualPageLabel" xml:space="preserve">
+    <value>第 {0} 页 / 共 {1} 页</value>
+  </data>
+  <data name="ManualPageInputTip" xml:space="preserve">
+    <value>输入页码，然后按 Enter 或“前往”</value>
+  </data>
+  <data name="ManualGoToPage" xml:space="preserve">
+    <value>前往</value>
+  </data>
+  <data name="ManualGoToPageTip" xml:space="preserve">
+    <value>前往指定页面</value>
+  </data>
+  <data name="ManualPreviousPage" xml:space="preserve">
+    <value>◀ 上一页</value>
+  </data>
+  <data name="ManualNextPage" xml:space="preserve">
+    <value>下一页 ▶</value>
+  </data>
+  <data name="ManualZoomOutTip" xml:space="preserve">
+    <value>缩小</value>
+  </data>
+  <data name="ManualZoomInTip" xml:space="preserve">
+    <value>放大</value>
+  </data>
+  <data name="ManualZoomInputTip" xml:space="preserve">
+    <value>输入缩放百分比（5–300），然后按 Enter</value>
+  </data>
+  <data name="ManualResetZoom" xml:space="preserve">
+    <value>适合视窗</value>
+  </data>
+  <data name="ManualResetZoomTip" xml:space="preserve">
+    <value>恢复为自动适配的最佳宽度</value>
+  </data>
+  <data name="ManualPdfOpenError" xml:space="preserve">
+    <value>PDFium 无法打开此说明书。</value>
+  </data>
+  <data name="ManualFolderOpenedStatus" xml:space="preserve">
+    <value>📂 已使用 {0} 打开当前游戏说明书所在位置。</value>
+  </data>
+  <data name="ManualBrowserCustomFolder" xml:space="preserve">
+    <value>自定义文件浏览器（资料夹）</value>
+  </data>
+  <data name="ManualBrowserCustom" xml:space="preserve">
+    <value>自定义文件浏览器</value>
+  </data>
+  <data name="ManualBrowserExplorer" xml:space="preserve">
+    <value>文件资源管理器</value>
+  </data>
+  <data name="BatchUngroupMenu" xml:space="preserve">
+    <value>❌ 批量解除游戏群组（{0}）</value>
+  </data>
+  <data name="BatchJoinGroupMenu" xml:space="preserve">
+    <value>➕ 批量加入“{0}”群组（{1}）</value>
+  </data>
+  <data name="JoinGroupMenu" xml:space="preserve">
+    <value>➕ 加入“{0}”群组</value>
+  </data>
+  <data name="BatchRemoveFromGroupMenu" xml:space="preserve">
+    <value>➖ 批量从“{0}”群组移除（{1}）</value>
+  </data>
+  <data name="BatchUngroupConfirmTitle" xml:space="preserve">
+    <value>批量解除游戏群组</value>
+  </data>
+  <data name="BatchUngroupConfirm" xml:space="preserve">
+    <value>确定要解除 {0} 个游戏群组吗？
+
+这些群组中的游戏将恢复为独立项目。</value>
+  </data>
+  <data name="SavingGameDataStatus" xml:space="preserve">
+    <value>正在保存游戏资料...</value>
+  </data>
+  <data name="SaveGameDataFailedStatus" xml:space="preserve">
+    <value>⚠️ 写入游戏资料文件失败。</value>
+  </data>
+  <data name="BatchUngroupSavedStatus" xml:space="preserve">
+    <value>🔓 已成功解除 {0} 个游戏群组。</value>
+  </data>
+  <data name="BatchUngroupMemoryOnly" xml:space="preserve">
+    <value>批量解除群组已在内存中完成，但无法安全保存资料文件。</value>
+  </data>
+  <data name="SaveFailedTitle" xml:space="preserve">
+    <value>保存失败</value>
+  </data>
+  <data name="BatchJoinNoValidGamesStatus" xml:space="preserve">
+    <value>⚠️ 没有可加入群组的有效游戏。</value>
+  </data>
+  <data name="BatchJoinProgressStatus" xml:space="preserve">
+    <value>📦 正在将 {0} 个项目加入群组“{1}”...</value>
+  </data>
+  <data name="BatchJoinCompleteStatus" xml:space="preserve">
+    <value>✅ 已成功将 {0} 个项目加入群组“{1}”；当前视图已保留。</value>
+  </data>
+  <data name="ManualPageRangeLabel" xml:space="preserve">
+    <value>第 {0}–{1} 页 / 共 {2} 页</value>
+  </data>
+  <data name="CardSortAscendingTip" xml:space="preserve">
+    <value>当前：升序。点击切换为降序</value>
+  </data>
+  <data name="CardSortDescendingTip" xml:space="preserve">
+    <value>当前：降序。点击切换为升序</value>
+  </data>
+  <data name="ManualGoToPageLabel" xml:space="preserve">
+    <value>跳转到页面：</value>
+  </data>
+  <data name="ManualZoomLabel" xml:space="preserve">
+    <value>缩放：</value>
+  </data>
+  <data name="StatusReloadingCache" xml:space="preserve">
+    <value>SQLite 模式：正在重新载入已提交的 ROM 缓存…</value>
+  </data>
+  <data name="StatusReloadComplete" xml:space="preserve">
+    <value>✅ F5 重新载入完成。</value>
+  </data>
+  <data name="StatusReloadFailed" xml:space="preserve">
+    <value>⚠️ F5 重新载入失败：{0}</value>
+  </data>
+  <data name="StatusBackupSync" xml:space="preserve">
+    <value>💾 正在同步数据，以便进行备份…</value>
+  </data>
+  <data name="StatusMamePathSaved" xml:space="preserve">
+    <value>✅ MAME 和 Softlist 数据文件路径已成功保存！</value>
+  </data>
+  <data name="StatusGameNameSettingsUpdated" xml:space="preserve">
+    <value>✅ 游戏名称管理设置已更新，视图也已刷新！</value>
+  </data>
+  <data name="StatusSearchHistoryCleared" xml:space="preserve">
+    <value>🧹 已清除关键字，并恢复游戏列表。</value>
+  </data>
+  <data name="StatusImageManualScanComplete" xml:space="preserve">
+    <value>🖼️ 游戏图片和说明书扫描已完成。可用状态已保存到 SQLite。</value>
+  </data>
+  <data name="StatusScreenshotFolderOpened" xml:space="preserve">
+    <value>📂 已打开截图文件夹。</value>
+  </data>
+  <data name="StatusTranslationFolderOpened" xml:space="preserve">
+    <value>📂 已打开 Translations 截图翻译文件夹。</value>
+  </data>
+  <data name="StatusAiSearchFailed" xml:space="preserve">
+    <value>❌ AI 搜索失败或未返回有效结果。</value>
+  </data>
+  <data name="StatusOnlineImageSearchBusy" xml:space="preserve">
+    <value>⚠️ 在线图片搜索仍在执行中。目前无法进行 ROM 扫描。</value>
+  </data>
+  <data name="StatusEditModeBusy" xml:space="preserve">
+    <value>⚠️ 在线图片搜索仍在执行中，暂时无法进入数据编辑模式。</value>
+  </data>
+  <data name="StatusDataCacheSaving" xml:space="preserve">
+    <value>⚠️ 系统正在安全写入磁盘缓存。请稍候再按 F5。</value>
+  </data>
+  <data name="StatusDataLockRequired" xml:space="preserve">
+    <value>⚠️ 按 F5 重新载入前，请先完成“锁定数据”或“放弃变更”。</value>
+  </data>
+  <data name="StatusRomScanBusy" xml:space="preserve">
+    <value>⚠️ ROM 扫描尚未完成。请稍候再按 F5 重新载入。</value>
+  </data>
+  <data name="StatusGameLaunchFailedMissingRom" xml:space="preserve">
+    <value>❌ 启动失败！文件不存在：{0}。已取消启动游戏。</value>
+  </data>
+  <data name="StatusRomCacheCommitted" xml:space="preserve">
+    <value>💾 完整 ROM 同步已提交至 SQLite。</value>
+  </data>
+  <data name="StatusJoyToKeyStarted" xml:space="preserve">
+    <value>🕹️ JoyToKey 已启动。正在等待控制器环境…</value>
+  </data>
+  <data name="StatusVirtualDiscMountSent" xml:space="preserve">
+    <value>💿 已发送虚拟光盘挂载命令。正在等待 Windows 载入光盘…</value>
+  </data>
+  <data name="StatusGameMonitorPreparing" xml:space="preserve">
+    <value>🔍 正在准备监控环境…</value>
+  </data>
+  <data name="StatusGameWindowSearching" xml:space="preserve">
+    <value>🔍 正在寻找启动器界面和实际游戏窗口…</value>
+  </data>
+  <data name="ManualCoverImageTab" xml:space="preserve">
+    <value>封面图片</value>
+  </data>
+  <data name="ManualPdfReadingTab" xml:space="preserve">
+    <value>PDF 阅读器</value>
+  </data>
+  <data name="StatusDataIssues" xml:space="preserve">
+    <value>⚠️ 游戏数据可能存在 {0} 个问题。请执行完整游戏数据诊断。</value>
+  </data>
+  <data name="StatusPlatformCreated" xml:space="preserve">
+    <value>平台 {0} 已成功建立并保存。</value>
+  </data>
+  <data name="StatusSoftlistParsing" xml:space="preserve">
+    <value>🔒 正在解析 Softlist XML。扫描完成前请勿切换平台。</value>
+  </data>
+  <data name="StatusSoftlistScanComplete" xml:space="preserve">
+    <value>🔍 Softlist XML 扫描完成：匹配 {0} 款游戏；缺失清单已导出。</value>
+  </data>
+  <data name="StatusScanSummary" xml:space="preserve">
+    <value>🔒 数据库：{0}；已找到：{1}；缺失：{2}。扫描期间请勿切换平台。</value>
+  </data>
+  <data name="StatusManualRomScan" xml:space="preserve">
+    <value>🔒 正在扫描选取的 {0} 款游戏，请稍候。</value>
+  </data>
+  <data name="StatusDirectoryScan" xml:space="preserve">
+    <value>🔒 正在扫描目录：{0}。请稍候。</value>
+  </data>
+  <data name="StatusEscRestored" xml:space="preserve">
+    <value>↩️ 已按下 ESC。已从内存缓存还原原始值。</value>
+  </data>
+  <data name="StatusEmptyGameName" xml:space="preserve">
+    <value>⚠️ 游戏名称不能为空。已还原原始名称。</value>
+  </data>
+  <data name="StatusNameListSwapped" xml:space="preserve">
+    <value>🔄 名称列表已切换；备用名称已提升为主要名称。</value>
+  </data>
+  <data name="StatusSqliteIncremental" xml:space="preserve">
+    <value>💾 SQLite 增量保存：新增 {0}、更新 {1}、删除 {2}。</value>
+  </data>
+  <data name="StatusShortcutFailed" xml:space="preserve">
+    <value>⚠️ 快捷方式 {0} 失败：{1}</value>
+  </data>
+  <data name="StatusF5OnlineBusy" xml:space="preserve">
+    <value>⚠️ 在线图片搜索正在执行中，无法使用 F5 重新载入。</value>
+  </data>
+  <data name="StatusF5Initializing" xml:space="preserve">
+    <value>⚠️ 应用程序正在初始化或还原视图。请稍后再试 F5。</value>
+  </data>
+  <data name="StatusPreparingGame" xml:space="preserve">
+    <value>正在准备启动游戏“{0}”…</value>
+  </data>
+  <data name="StatusJoyToKeyFailed" xml:space="preserve">
+    <value>⚠️ JoyToKey 启动失败：{0}</value>
+  </data>
+  <data name="StatusEmulatorStarting" xml:space="preserve">
+    <value>▶ 正在启动“{0}”的模拟器…</value>
+  </data>
+  <data name="StatusGameExited" xml:space="preserve">
+    <value>🎮 游戏“{0}”已结束。主窗口已还原。</value>
+  </data>
+  <data name="StatusVirtualDiscUnmountFailed" xml:space="preserve">
+    <value>⚠️ 卸载虚拟光盘失败：{0}</value>
+  </data>
+  <data name="StatusLauncherProcessUnavailable" xml:space="preserve">
+    <value>⚠️ 无法存取启动器模拟器进程。</value>
+  </data>
+  <data name="StatusCacheWriteWait" xml:space="preserve">
+    <value>⚠️ 正在安全写入缓存。切换平台前请稍候。</value>
+  </data>
+  <data name="StatusRomScanWait" xml:space="preserve">
+    <value>🔒 ROM 扫描正在进行中。MAME 扫描可能需要更长时间，请稍候。</value>
+  </data>
+  <data name="StatusEscapeRestored" xml:space="preserve">
+    <value>↩️ 已按下 ESC：已从内存快照还原原始值。</value>
+  </data>
+  <data name="StatusEmptyGameNameRestored" xml:space="preserve">
+    <value>⚠️ 游戏名称不能为空。已还原原始名称。</value>
+  </data>
+  <data name="StatusNameListSwitched" xml:space="preserve">
+    <value>🔄 名称列表已变更。备用名称现已成为主要名称。</value>
+  </data>
+  <data name="StatusProtectedMamePath" xml:space="preserve">
+    <value>🔒 MAME / Softlist 标准路径受保护，无法编辑。</value>
+  </data>
+  <data name="StatusEditPreparing" xml:space="preserve">
+    <value>⏳ 正在准备编辑模式…</value>
+  </data>
+  <data name="StatusEditUnlocked" xml:space="preserve">
+    <value>⚠️ 已解锁编辑。若要还原变更，请选择“放弃变更”。</value>
+  </data>
+  <data name="StatusEditStillPreparing" xml:space="preserve">
+    <value>⏳ 编辑模式仍在准备中，请稍候…</value>
+  </data>
+  <data name="StatusGroupCacheSaving" xml:space="preserve">
+    <value>⏳ 正在同步群组并保存缓存…</value>
+  </data>
+  <data name="StatusDataLockedSaved" xml:space="preserve">
+    <value>🔒 数据已成功锁定并保存。</value>
+  </data>
+  <data name="StatusDiscardInProgress" xml:space="preserve">
+    <value>🔒 正在放弃变更并还原数据。暂时无法切换平台。</value>
+  </data>
+  <data name="StatusDiscardComplete" xml:space="preserve">
+    <value>↩️ 已放弃变更，包括尚未提交的文件重命名。</value>
+  </data>
+  <data name="StatusFileRestorePartial" xml:space="preserve">
+    <value>⚠️ 已从内存还原数据，但部分文件名无法还原。</value>
+  </data>
+  <data name="StatusF5CacheBusy" xml:space="preserve">
+    <value>⚠️ 正在保存磁盘缓存。完成前请勿按 F5。</value>
+  </data>
+  <data name="StatusLauncherProcessMissing" xml:space="preserve">
+    <value>⚠️ 无法取得启动器进程。</value>
+  </data>
+  <data name="StatusShortcutProcessMissing" xml:space="preserve">
+    <value>⚠️ 无法侦测由快捷方式启动的游戏进程。</value>
+  </data>
+  <data name="StatusReadOnlyRemove" xml:space="preserve">
+    <value>🔒 只读模式：请先启用“编辑数据”再移除游戏。</value>
+  </data>
+  <data name="StatusSelectGamesToRemove" xml:space="preserve">
+    <value>⚠️ 请先从游戏列表中选择要移除的游戏。</value>
+  </data>
+  <data name="StatusGroupWriteFailed" xml:space="preserve">
+    <value>⚠️ 将游戏加入群组后，保存游戏数据失败。</value>
+  </data>
+  <data name="StatusGroupCacheFailed" xml:space="preserve">
+    <value>⚠️ 群组已在内存中建立，但缓存保存失败。请暂勿重新启动。</value>
+  </data>
+  <data name="StatusIniParsing" xml:space="preserve">
+    <value>正在解析 INI 文件结构…</value>
+  </data>
+  <data name="StatusIniNoMatches" xml:space="preserve">
+    <value>⚠️ INI 导入未套用任何数据（没有符合的项目）。</value>
+  </data>
+  <data name="StatusUiForcedShown" xml:space="preserve">
+    <value>⚠️ UI 已还原。GPC 已停止追踪正在运行的游戏；游戏本身并未关闭。</value>
+  </data>
+  <data name="StatusImageSqliteCommitFailed" xml:space="preserve">
+    <value>⚠️ 图片状态已更新，但 SQLite 提交失败。请检查磁盘空间和权限。</value>
+  </data>
+  <data name="StatusGameNameSettingsUnchanged" xml:space="preserve">
+    <value>✅ 游戏名称设置没有变更。</value>
+  </data>
+  <data name="StatusGameNameRefresh" xml:space="preserve">
+    <value>🔄 游戏名称设置已变更，正在刷新显示名称…</value>
+  </data>
+  <data name="StatusBatchCompanyFailed" xml:space="preserve">
+    <value>❌ 批次编辑公司失败。后续操作已停止。</value>
+  </data>
+  <data name="StatusBatchMediaFailed" xml:space="preserve">
+    <value>❌ 批次编辑媒体类型失败。后续操作已停止。</value>
+  </data>
+  <data name="StatusScanNewMediaCheck" xml:space="preserve">
+    <value>🔍 正在检查 {0} 款新加入游戏的图片和说明书…</value>
+  </data>
+  <data name="StatusScanMediaSyncFailed" xml:space="preserve">
+    <value>⚠️ ROM 扫描已完成，但图片／说明书状态同步失败：{0}</value>
+  </data>
+  <data name="StatusEditStartFailed" xml:space="preserve">
+    <value>⚠️ 无法进入编辑模式：{0}</value>
+  </data>
+  <data name="StatusIniImportDone" xml:space="preserve">
+    <value>📥 INI 导入完成：已还原 {0} 款游戏的 QuickPlay 中继资料。</value>
+  </data>
+  <data name="CardPageOfTotal" xml:space="preserve">
+    <value> / 共 {0} 页</value>
+  </data>
+  <data name="ManualCoverLoadFailed" xml:space="preserve">
+    <value>无法载入说明书第一页的图片：
+{0}</value>
+  </data>
+  <data name="ManualCoverNotGenerated" xml:space="preserve">
+    <value>尚未产生封面图片。
+请重新汇入 PDF 以产生封面。</value>
+  </data>
+  <data name="ManualCoverImageNotFound" xml:space="preserve">
+    <value>找不到说明书第一页的图片。</value>
+  </data>
+  <data name="StatusSeriesLoaded" xml:space="preserve">
+    <value>已载入经典系列“{0}”中的游戏：{1} 款游戏（{2} 个游戏文件）。</value>
+  </data>
+  <data name="StatusFavoritesLoaded" xml:space="preserve">
+    <value>★ 已载入收藏游戏：{0} 款游戏（{1} 个游戏文件）。</value>
+  </data>
+  <data name="StatusAllGamesLoaded" xml:space="preserve">
+    <value>目前视图：所有游戏。已载入 {0} 款游戏（{1} 个游戏文件{2}）。</value>
+  </data>
+  <data name="StatusCategoryLoaded" xml:space="preserve">
+    <value>目前分类：“{0}”。包含 {1} 款游戏（{2} 个游戏文件{3}）。</value>
+  </data>
+  <data name="StatusSoftlistLoaded" xml:space="preserve">
+    <value>已载入 Softlist 平台的所有游戏：{0} 款游戏（{1} 个游戏文件{2}）。</value>
+  </data>
+  <data name="StatusPlatformLoaded" xml:space="preserve">
+    <value>已载入平台“{0}”的游戏：{1} 款游戏（{2} 个游戏文件{3}）。</value>
+  </data>
+  <data name="StatusAllEmulatorConfigsSaved" xml:space="preserve">
+    <value>所有平台的多模拟器配置均已成功更新并保存。</value>
+  </data>
+  <data name="StatusWaitOnlineImageSearchBeforeRomScan" xml:space="preserve">
+    <value>⚠️ 在线图片搜索仍在执行中，目前无法进行 ROM 扫描。</value>
+  </data>
+  <data name="StatusSoftlistRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Softlist ROM 比对完成，正在检查游戏图片状态…</value>
+  </data>
+  <data name="StatusArcadeRomMatchedCheckingImages" xml:space="preserve">
+    <value>🔍 Arcade ROM 比对完成，正在检查游戏图片状态…</value>
+  </data>
+  <data name="StatusRomFullSyncCommitted" xml:space="preserve">
+    <value>💾 完整 ROM 同步已提交至 SQLite。</value>
+  </data>
+  <data name="StatusWaitOnlineSearchBeforeEdit" xml:space="preserve">
+    <value>⚠️ 在线图片搜索仍在执行中，目前无法编辑数据。</value>
+  </data>
+  <data name="StatusFindingGameWindow" xml:space="preserve">
+    <value>🔍 正在寻找启动器界面和实际游戏窗口…</value>
+  </data>
+  <data name="StatusPreparingMonitor" xml:space="preserve">
+    <value>🔍 正在准备监控环境…</value>
+  </data>
+  <data name="StatusMonitoringShortcutGame" xml:space="preserve">
+    <value>🔍 正在监控由快捷方式启动的游戏…</value>
+  </data>
+  <data name="StatusEmulatorProcessUnavailable" xml:space="preserve">
+    <value>⚠️ 无法取得模拟器进程。</value>
+  </data>
+  <data name="StatusVirtualDiscMountRequested" xml:space="preserve">
+    <value>💿 已发送虚拟光盘挂载命令。正在等待 Windows 载入磁盘机…</value>
+  </data>
+  <data name="StatusVirtualDiscCleanup" xml:space="preserve">
+    <value>♻️ 正在清理虚拟磁盘机…</value>
+  </data>
+  <data name="StatusNoValidGamesForSeries" xml:space="preserve">
+    <value>⚠️ 没有可加入经典系列的有效游戏项目。</value>
+  </data>
+  <data name="StatusAddingGameToGroup" xml:space="preserve">
+    <value>正在将游戏“{0}”加入其所属群组…</value>
+  </data>
+  <data name="StatusCreatingGameGroup" xml:space="preserve">
+    <value>正在建立群组“{0}”…</value>
+  </data>
+  <data name="StatusGroupDefaultChanged" xml:space="preserve">
+    <value>🎯 群组“{0}”的默认游戏已变更为“{1}”。</value>
+  </data>
+  <data name="ManualJumpToPageLabel" xml:space="preserve">
+    <value>跳转到页面：</value>
+  </data>
+  <data name="ManualImageEditorLaunchFailed" xml:space="preserve">
+    <value>无法启动图像编辑器：
+
+{0}</value>
+  </data>
+  <data name="ManualImageFolderNotFound" xml:space="preserve">
+    <value>找不到说明书图片文件夹：
+
+{0}</value>
+  </data>
+  <data name="ManualImageFolderOpenFailed" xml:space="preserve">
+    <value>无法打开图片文件夹：
+
+{0}</value>
+  </data>
+  <data name="StatusClassicSeriesRoot" xml:space="preserve">
+    <value>目前视图：经典系列根目录。请展开树状目录并选择下方的系列。</value>
+  </data>
+  <data name="StatusSoftlistParentLoaded" xml:space="preserve">
+    <value>已载入 Softlist 平台“{0}”及其所有设备游戏：{1} 款游戏（{2} 个游戏文件{3}）。</value>
+  </data>
+  <data name="StatusAllSoftlistLoaded" xml:space="preserve">
+    <value>目前视图：所有 Softlist 平台游戏。{0} 款游戏（{1} 个游戏文件{2}）。</value>
+  </data>
+  <data name="StatusBasicPlatformDataBuilt" xml:space="preserve">
+    <value>🗃️ 已建立 {0} 个平台的基本游戏数据（{1} 个项目）。</value>
+  </data>
+  <data name="StatusWaitCacheBeforeSwitch" xml:space="preserve">
+    <value>⚠️ 正在安全保存缓存。切换平台前请稍候。</value>
+  </data>
+  <data name="StatusRomScanWaitComplete" xml:space="preserve">
+    <value>🔒 ROM 扫描正在进行中。MAME 扫描可能需要较长时间，请等待完成。</value>
+  </data>
+  <data name="StatusSearchPrefixGame" xml:space="preserve">
+    <value>🔍 正在寻找名称以“{0}”开头的游戏…</value>
+  </data>
+  <data name="StatusSearchPrefixFallback" xml:space="preserve">
+    <value>🔍 找不到符合多字母前缀的游戏。正在尝试下一个前缀“{0}”…</value>
+  </data>
+  <data name="StatusScreenshotReplaced" xml:space="preserve">
+    <value>✅ 已替换 {0} 收藏集中的截图：{1}</value>
+  </data>
+  <data name="StatusSeriesBatchAdding" xml:space="preserve">
+    <value>📦 正在将 {0} 个项目加入经典系列“{1}”…</value>
+  </data>
+  <data name="StatusSeriesBatchAdded" xml:space="preserve">
+    <value>✅ 已将 {0} 个项目加入经典系列：“{1}”。</value>
+  </data>
+  <data name="StatusReadOnlyRemoveGames" xml:space="preserve">
+    <value>🔒 只读模式。请先启用“编辑数据”再移除游戏。</value>
+  </data>
+  <data name="StatusSelectGamesForRemoval" xml:space="preserve">
+    <value>⚠️ 请在右侧游戏列表中选择要移除的游戏。</value>
+  </data>
+  <data name="StatusPendingRemovedGames" xml:space="preserve">
+    <value>❌ [待保存变更] 已移除 {0} 款游戏。请选择“锁定数据”以保存，或“放弃变更”以还原。</value>
+  </data>
+  <data name="StatusGroupAddedOne" xml:space="preserve">
+    <value>🎉 已将“{0}”加入群组“{1}”。</value>
+  </data>
+  <data name="StatusGroupBatchRemoved" xml:space="preserve">
+    <value>🔓 已从群组“{0}”移除 {1} 款游戏。该群组已解散。</value>
+  </data>
+  <data name="StatusGroupBatchRemovedAnchor" xml:space="preserve">
+    <value>🔓 已从群组“{0}”移除 {1} 款游戏。“{2}”现在是锚点游戏。</value>
+  </data>
+  <data name="StatusGroupCreatedSaved" xml:space="preserve">
+    <value>🎉 群组“{0}”已建立。群组及目前的编辑内容均已保存。</value>
+  </data>
+  <data name="StatusGroupUngrouped" xml:space="preserve">
+    <value>🔓 群组“{0}”已解散。所有子游戏现在都是独立项目。</value>
+  </data>
+  <data name="StatusGroupsExpanded" xml:space="preserve">
+    <value>📂 已展开 {0} 个群组。</value>
+  </data>
+  <data name="StatusGroupsCollapsed" xml:space="preserve">
+    <value>📁 已折叠 {0} 个群组。</value>
+  </data>
+  <data name="StatusGameMarkedBroken" xml:space="preserve">
+    <value>⚠️ 游戏“{0}”已标记为损坏／无法执行。</value>
+  </data>
+  <data name="StatusGameRestoredExecutable" xml:space="preserve">
+    <value>✅ 游戏“{0}”已恢复为可执行状态。</value>
+  </data>
+  <data name="StatusFavoritesAddedGroup" xml:space="preserve">
+    <value>⭐ 已将群组“{0}”中的全部 {1} 款游戏加入收藏。</value>
+  </data>
+  <data name="StatusFavoritesRemovedGroup" xml:space="preserve">
+    <value>💔 已将群组“{0}”中的所有游戏从收藏中移除。</value>
+  </data>
+  <data name="StatusSearchResultCount" xml:space="preserve">
+    <value>在目前范围内搜索“{0}”，找到 {1} 款符合的游戏。</value>
+  </data>
+  <data name="StatusClassicSeriesCreated" xml:space="preserve">
+    <value>🎉 已建立经典系列：{0}</value>
+  </data>
+  <data name="StatusClassicSeriesDeleted" xml:space="preserve">
+    <value>❌ 经典系列“{0}”已删除。</value>
+  </data>
+  <data name="StatusClassicSeriesRenamed" xml:space="preserve">
+    <value>✏️ 经典系列“{0}”已更新。</value>
+  </data>
+  <data name="StatusClassicSeriesRemovedBatch" xml:space="preserve">
+    <value>❌ 已从经典系列中移除 {0} 个项目。</value>
+  </data>
+  <data name="StatusMediaSettingsSaved" xml:space="preserve">
+    <value>✅ 图片与说明书设置已成功保存！</value>
+  </data>
+  <data name="StatusImageSearchStarted" xml:space="preserve">
+    <value>🌐 正在搜索图片：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchFound" xml:space="preserve">
+    <value>✅ 找到 {0}（{1} 张候选图片）。</value>
+  </data>
+  <data name="StatusManualPreviewUpdated" xml:space="preserve">
+    <value>“{0}”的说明书预览图片已更新。</value>
+  </data>
+  <data name="MenuLaunchWithEmulator" xml:space="preserve">
+    <value>▶ 使用 {0} 启动</value>
+  </data>
+  <data name="MenuNoEmulatorConfigured" xml:space="preserve">
+    <value>（此平台尚未设置模拟器）</value>
+  </data>
+  <data name="StatusLaunchFileMissing" xml:space="preserve">
+    <value>❌ 启动失败。找不到文件：{0}。无法启动游戏。</value>
+  </data>
+  <data name="StatusImageSearchProgress" xml:space="preserve">
+    <value>🌐 正在搜索图片：{0} / {1}</value>
+  </data>
+  <data name="StatusImageSearchResult" xml:space="preserve">
+    <value>✅ 为 {0} 找到 {1} 张图片。</value>
+  </data>
+  <data name="StatusManualImageImported" xml:space="preserve">
+    <value>已为“{0}”汇入说明书图片：{1}</value>
+  </data>
+  <data name="StatusGameImageImported" xml:space="preserve">
+    <value>已为“{0}”汇入 {1} 图片：{2}</value>
+  </data>
+  <data name="StatusImageSearchQuery" xml:space="preserve">
+    <value>🌐 正在为“{0}”搜索 {1} 张图片…</value>
+  </data>
+  <data name="DialogNoticeTitle" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="DialogErrorTitle" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="StatusPlatformNoEmulators" xml:space="preserve">
+    <value>平台“{0}”尚未设置模拟器。请先在“编辑平台”中设置模拟器。</value>
+  </data>
+  <data name="StatusCallingEmulatorToLaunch" xml:space="preserve">
+    <value>正在使用 {0} 启动游戏“{1}”…</value>
+  </data>
+  <data name="StatusEditModePreparing" xml:space="preserve">
+    <value>⏳ 正在准备编辑模式…</value>
+  </data>
+  <data name="StatusEditModeUnlocked" xml:space="preserve">
+    <value>⚠️ 已解锁编辑。若要还原编辑内容，请选择“放弃变更”。</value>
+  </data>
+  <data name="StatusEditModePreparingWait" xml:space="preserve">
+    <value>⏳ 正在准备编辑模式，请稍候…</value>
+  </data>
+  <data name="StatusGroupCacheSync" xml:space="preserve">
+    <value>⏳ 正在同步群组关系并保存缓存…</value>
+  </data>
+  <data name="StatusDataRelocked" xml:space="preserve">
+    <value>🔒 数据已重新锁定并保存。</value>
+  </data>
+  <data name="StatusDiscardChangesWait" xml:space="preserve">
+    <value>🔒 正在放弃变更并还原数据。暂时无法切换平台。</value>
+  </data>
+  <data name="StatusDiscardChangesDone" xml:space="preserve">
+    <value>↩️ 已放弃变更，包括尚未提交的文件重命名。</value>
+  </data>
+  <data name="StatusDiscardRestorePartial" xml:space="preserve">
+    <value>⚠️ 已从内存快照还原数据，但部分文件名无法还原。</value>
+  </data>
+  <data name="StatusCacheWaitF5" xml:space="preserve">
+    <value>⚠️ 正在安全保存磁盘缓存。完成前请勿按 F5 重新载入。</value>
+  </data>
+  <data name="StatusGamePrefixSearch" xml:space="preserve">
+    <value>🔍 正在寻找名称以“{0}”开头的游戏…</value>
+  </data>
+  <data name="StatusGamePrefixFallback" xml:space="preserve">
+    <value>🔍 找不到符合多字符前缀的游戏。正在搜索下一个前缀“{0}”…</value>
+  </data>
+  <data name="StatusSeriesAddProgress" xml:space="preserve">
+    <value>📦 正在将 {0} 个项目加入经典系列 [{1}]…</value>
+  </data>
+  <data name="StatusSeriesAddDone" xml:space="preserve">
+    <value>✅ 已成功将 {0} 个项目加入经典系列：{1}。当前视图已保留。</value>
+  </data>
+  <data name="StatusBatchUngroupDone" xml:space="preserve">
+    <value>🔓 已从群组“{0}”移除 {1} 款游戏。该群组已解散。</value>
+  </data>
+  <data name="StatusUngroupDone" xml:space="preserve">
+    <value>🔓 游戏已从群组“{0}”中移除。该群组已解散。</value>
+  </data>
+  <data name="StatusUngroupAllDone" xml:space="preserve">
+    <value>🔓 群组“{0}”已成功解散。所有子游戏现在都是独立项目。</value>
+  </data>
+  <data name="StatusSqliteSyncProgress" xml:space="preserve">
+    <value>{0}，正在后台同步至 SQLite…</value>
+  </data>
+  <data name="StatusSqliteSyncFailed" xml:space="preserve">
+    <value>⚠️ {0}，但 SQLite 同步失败。请稍后重试。</value>
+  </data>
+  <data name="StatusSqliteSyncDone" xml:space="preserve">
+    <value>✅ {0}，且 SQLite 同步已完成！</value>
+  </data>
+  <data name="StatusSearchResults" xml:space="preserve">
+    <value>在目前范围内搜索 [{0}]，找到 {1} 款符合的游戏。</value>
+  </data>
+  <data name="StatusSeriesSaveFailed" xml:space="preserve">
+    <value>保存系列设置失败：{0}</value>
+  </data>
+  <data name="StatusSeriesCreated" xml:space="preserve">
+    <value>🎉 已成功建立经典系列：{0}</value>
+  </data>
+  <data name="StatusSeriesDeleted" xml:space="preserve">
+    <value>❌ 经典系列 [{0}] 已成功删除。</value>
+  </data>
+  <data name="StatusSeriesRenamed" xml:space="preserve">
+    <value>✏️ 经典系列 [{0}] 已更新。</value>
+  </data>
+  <data name="StatusSeriesRemoveProgress" xml:space="preserve">
+    <value>❌ 正在从经典系列中移除 {0} 个项目…</value>
+  </data>
+  <data name="StatusSeriesRemoveDone" xml:space="preserve">
+    <value>❌ 已成功从经典系列中移除 {0} 个项目。当前视图已保留。</value>
+  </data>
+  <data name="StatusQuickSearch" xml:space="preserve">
+    <value>⌨️ 键盘快速搜索：“{0}”</value>
+  </data>
+  <data name="StatusExpandAllGroups" xml:space="preserve">
+    <value>🔓 当前列表中的所有游戏群组均已展开。（⚠️ 群组展开期间仍会锁定平台切换；仍可排序。）</value>
+  </data>
+  <data name="StatusCollapseAllGroups" xml:space="preserve">
+    <value>🔒 当前列表中的所有游戏群组均已折叠。（{0} 个项目）</value>
+  </data>
+  <data name="StatusMediaUpdateFailed" xml:space="preserve">
+    <value>⚠️ [{0}] 的媒体状态已更新，但写入 SQLite 失败。</value>
+  </data>
+  <data name="StatusMediaSyncFailed" xml:space="preserve">
+    <value>⚠️ [{0}] 的媒体数据同步失败：{1}</value>
+  </data>
+  <data name="StatusAliasSearchProgress" xml:space="preserve">
+    <value>正在搜索译名：[{0}]（{1}/{2}）</value>
+  </data>
+  <data name="StatusAliasSearchDone" xml:space="preserve">
+    <value>就绪（上次批次搜索已完成：{0}/{1}）</value>
+  </data>
+  <data name="StatusCrossPlatformSearch" xml:space="preserve">
+    <value>🔍 跨平台搜索：已使用 [{0}] 搜索所有游戏。</value>
+  </data>
+  <data name="StatusPlatformAliasSearch" xml:space="preserve">
+    <value>正在平台 [{0}] 中搜索译名：[{1}]（{2}/{3}）</value>
+  </data>
+  <data name="StatusPlatformAliasDone" xml:space="preserve">
+    <value>就绪（平台批次搜索已完成：{0}/{1}）</value>
+  </data>
+  <data name="DialogTitle001" xml:space="preserve">
+    <value>资料视图项目管理</value>
+  </data>
+  <data name="DialogTitle002" xml:space="preserve">
+    <value>建立平台基本游戏数据</value>
+  </data>
+  <data name="DialogTitle003" xml:space="preserve">
+    <value>平台基本资料冲突警告</value>
+  </data>
+  <data name="DialogTitle004" xml:space="preserve">
+    <value>建立失败</value>
+  </data>
+  <data name="DialogTitle005" xml:space="preserve">
+    <value>完整游戏资料诊断</value>
+  </data>
+  <data name="DialogTitle006" xml:space="preserve">
+    <value>完整游戏资料诊断 - 第一阶段失败</value>
+  </data>
+  <data name="DialogTitle007" xml:space="preserve">
+    <value>游戏资料诊断 - DisplayMargin 修复</value>
+  </data>
+  <data name="DialogTitle008" xml:space="preserve">
+    <value>扫描错误</value>
+  </data>
+  <data name="DialogTitle009" xml:space="preserve">
+    <value>扫描进行中</value>
+  </data>
+  <data name="DialogTitle010" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="DialogTitle011" xml:space="preserve">
+    <value>保存失败</value>
+  </data>
+  <data name="DialogTitle012" xml:space="preserve">
+    <value>确认同步图片文件名</value>
+  </data>
+  <data name="DialogTitle013" xml:space="preserve">
+    <value>图片重命名失败</value>
+  </data>
+  <data name="DialogTitle014" xml:space="preserve">
+    <value>同时重命名游戏与图片</value>
+  </data>
+  <data name="DialogTitle015" xml:space="preserve">
+    <value>确认同步游戏文件名</value>
+  </data>
+  <data name="DialogTitle016" xml:space="preserve">
+    <value>文件重命名失败</value>
+  </data>
+  <data name="DialogTitle017" xml:space="preserve">
+    <value>请等待标题搜索完成</value>
+  </data>
+  <data name="DialogTitle018" xml:space="preserve">
+    <value>实体文件名提交失败</value>
+  </data>
+  <data name="DialogTitle019" xml:space="preserve">
+    <value>实体文件删除失败</value>
+  </data>
+  <data name="DialogTitle020" xml:space="preserve">
+    <value>确认放弃变更</value>
+  </data>
+  <data name="DialogTitle021" xml:space="preserve">
+    <value>部分文件无法还原</value>
+  </data>
+  <data name="DialogTitle022" xml:space="preserve">
+    <value>还原失败</value>
+  </data>
+  <data name="DialogTitle023" xml:space="preserve">
+    <value>自动化警告</value>
+  </data>
+  <data name="DialogTitle024" xml:space="preserve">
+    <value>启动错误</value>
+  </data>
+  <data name="DialogTitle025" xml:space="preserve">
+    <value>截图翻译</value>
+  </data>
+  <data name="DialogTitle026" xml:space="preserve">
+    <value>游戏画面截取失败</value>
+  </data>
+  <data name="DialogTitle027" xml:space="preserve">
+    <value>建立群组</value>
+  </data>
+  <data name="DialogTitle028" xml:space="preserve">
+    <value>群组保存失败</value>
+  </data>
+  <data name="DialogTitle029" xml:space="preserve">
+    <value>确认解散群组</value>
+  </data>
+  <data name="DialogTitle030" xml:space="preserve">
+    <value>解散群组保存失败</value>
+  </data>
+  <data name="DialogTitle031" xml:space="preserve">
+    <value>后台写入进行中</value>
+  </data>
+  <data name="DialogTitle032" xml:space="preserve">
+    <value>平台基本资料更新警告</value>
+  </data>
+  <data name="DialogTitle033" xml:space="preserve">
+    <value>游戏类型管理</value>
+  </data>
+  <data name="DialogTitle034" xml:space="preserve">
+    <value>游戏语言管理</value>
+  </data>
+  <data name="DialogTitle035" xml:space="preserve">
+    <value>确认批次游戏标题搜索</value>
+  </data>
+  <data name="DialogTitle036" xml:space="preserve">
+    <value>AI 搜索错误</value>
+  </data>
+  <data name="DialogTitle037" xml:space="preserve">
+    <value>确认批次平台标题搜索</value>
+  </data>
+  <data name="DialogTitle038" xml:space="preserve">
+    <value>AI 搜索错误</value>
+  </data>
+  <data name="DialogTitle039" xml:space="preserve">
+    <value>启动失败</value>
+  </data>
+  <data name="DialogTitle040" xml:space="preserve">
+    <value>游戏图片与说明书扫描失败</value>
+  </data>
+  <data name="DialogTitle041" xml:space="preserve">
+    <value>编辑数据</value>
+  </data>
+  <data name="DialogTitle042" xml:space="preserve">
+    <value>在线图片替换失败</value>
+  </data>
+  <data name="DialogTitle043" xml:space="preserve">
+    <value>在线图片处理</value>
+  </data>
+  <data name="DialogTitle044" xml:space="preserve">
+    <value>预览说明书</value>
+  </data>
+  <data name="DialogTitle045" xml:space="preserve">
+    <value>未设置图片编辑器</value>
+  </data>
+  <data name="DialogTitle046" xml:space="preserve">
+    <value>打开说明书文件夹</value>
+  </data>
+  <data name="DialogTitle047" xml:space="preserve">
+    <value>确认替换说明书图片</value>
+  </data>
+  <data name="DialogTitle048" xml:space="preserve">
+    <value>导入说明书图片失败</value>
+  </data>
+  <data name="DialogTitle049" xml:space="preserve">
+    <value>覆盖说明书</value>
+  </data>
+  <data name="DialogTitle050" xml:space="preserve">
+    <value>说明书导入完成</value>
+  </data>
+  <data name="DialogTitle051" xml:space="preserve">
+    <value>无法打开图片编辑器</value>
+  </data>
+  <data name="DialogTitle052" xml:space="preserve">
+    <value>找不到图片文件</value>
+  </data>
+  <data name="DialogTitle053" xml:space="preserve">
+    <value>未选择图片类别</value>
+  </data>
+  <data name="DialogTitle054" xml:space="preserve">
+    <value>不支持 ZIP 图片压缩包</value>
+  </data>
+  <data name="DialogTitle055" xml:space="preserve">
+    <value>确认替换图片</value>
+  </data>
+  <data name="DialogTitle056" xml:space="preserve">
+    <value>图片导入失败</value>
+  </data>
+  <data name="DialogTitle057" xml:space="preserve">
+    <value>批次编辑公司</value>
+  </data>
+  <data name="DialogTitle058" xml:space="preserve">
+    <value>批次编辑游戏媒体类型</value>
+  </data>
+  <data name="DialogBodyPlatformDataCreated" xml:space="preserve">
+    <value>平台基本游戏数据已成功建立。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticRunning" xml:space="preserve">
+    <value>完整游戏资料诊断已在执行中，请稍候。</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticIntro" xml:space="preserve">
+    <value>完整游戏资料诊断会检查游戏资料与磁盘缓存，并扫描所有平台的游戏图片及说明书。
+
+此过程可能超过一分钟。如果发现可修复的数据问题，系统会询问您是否修复。
+
+诊断期间主窗口将暂时停用。是否继续？</value>
+  </data>
+  <data name="DialogBodyDiagnosticPhase1Failed" xml:space="preserve">
+    <value>完整游戏资料诊断第一阶段（规范化名称交换状态）未完成，因此已停止其余诊断。
+
+内存中的名称与标记已还原。再次执行诊断前，请检查 SQLite 写入记录。
+
+错误：{0}</value>
+  </data>
+  <data name="DialogBodyDiagnosticMarginPrompt" xml:space="preserve">
+    <value>完整游戏资料诊断发现 {0} 款游戏的 DisplayMargin 值异常。
+
+修复规则：
+• 一般游戏与群组父项目：0,0,0,0
+• 群组子项目：24,0,0,0
+
+现在修复这些项目，并将变更写入目前使用的 ROM 缓存（SQLite / JSON）吗？
+
+选择“否”会保留原数据，并继续执行下一项检查。</value>
+  </data>
+  <data name="DialogBodyDiagnosticRepairFailed" xml:space="preserve">
+    <value>DisplayMargin 修复未完成：
+{0}
+
+内存中的 DisplayMargin 值已还原。诊断将继续执行下一项检查。
+
+请检查缓存写入记录与诊断报告：
+{1}</value>
+  </data>
+  <data name="DialogBodyDuplicateChildRepairFailed" xml:space="preserve">
+    <value>重复的子项目 PathName 修复未完成：
+{0}
+
+诊断将继续执行并产生最终报告。
+
+请检查缓存写入记录：
+{1}</value>
+  </data>
+  <data name="DialogBodyFullDiagnosticFailed" xml:space="preserve">
+    <value>完整游戏资料诊断失败：{0}</value>
+  </data>
+  <data name="DialogBodyStartupInitializationFailed" xml:space="preserve">
+    <value>初始化失败：{0}</value>
+  </data>
+  <data name="DialogBodySelectEmulatorSettings" xml:space="preserve">
+    <value>请先在设备设置中配置模拟器。</value>
+  </data>
+  <data name="DialogBodyPlatformOrSoftlistRequired" xml:space="preserve">
+    <value>请选择特定平台或 Softlist 容器进行编辑。</value>
+  </data>
+  <data name="DialogBodySelectSpecificPlatform" xml:space="preserve">
+    <value>请在左侧树状目录中选择要修改的特定平台，然后点击此按钮。</value>
+  </data>
+  <data name="DialogBodyOnlineSearchBlocksScan" xml:space="preserve">
+    <value>在线图片搜索正在执行中。请等待完成后再开始扫描。</value>
+  </data>
+  <data name="DialogBodyCacheWriteBlocksScan" xml:space="preserve">
+    <value>缓存正在写入中。请稍候再开始扫描。</value>
+  </data>
+  <data name="DialogBodySelectPlatformToScan" xml:space="preserve">
+    <value>请先选择要扫描的平台。</value>
+  </data>
+  <data name="DialogBodyScanPathNotConfigured" xml:space="preserve">
+    <value>尚未设置扫描路径。请先设置平台扫描路径。</value>
+  </data>
+  <data name="DialogBodyEmulatorNotConfiguredForScan" xml:space="preserve">
+    <value>此平台尚未设置模拟器。请先配置模拟器。</value>
+  </data>
+  <data name="DialogBodyScanUnexpectedError" xml:space="preserve">
+    <value>扫描期间发生未预期的错误：{0}</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSoftlist" xml:space="preserve">
+    <value>[扫描诊断报告]
+平台类型：Softlist 设备平台（{0}）
+- 从 XML 解析的项目总数：{1}
+- 成功比对并加入列表：{2}
+- 缺失文件清单已保存至：dats/Softlist</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticArcade" xml:space="preserve">
+    <value>[扫描诊断报告]
+平台类型：Arcade（{0}）
+- 数据库中的游戏总数：{1}
+- 成功比对并加入列表：{2}
+- 缺失文件清单已保存至：logs/platforms/mame_lost.log</value>
+  </data>
+  <data name="DialogBodyScanDiagnosticSummary" xml:space="preserve">
+    <value>[扫描诊断报告]
+平台：{0}
+- 扫描模式：{1}
+- 找到项目：{2}
+- 新增游戏：{3}
+- 跳过重复文件：{4}
+- 已套用平台基本资料、先前用户资料及群组还原规则。</value>
+  </data>
+  <data name="DialogBodyScanOrAddFailed" xml:space="preserve">
+    <value>扫描或新增游戏时发生错误：{0}</value>
+  </data>
+  <data name="StatusMissingFilesSuffix" xml:space="preserve">
+    <value>；缺少 {0} 个</value>
+  </data>
+  <data name="StatusImageManualScanRunning" xml:space="preserve">
+    <value>扫描中…</value>
+  </data>
+  <data name="StatusImageManualScanSaving" xml:space="preserve">
+    <value>保存中…</value>
+  </data>
+  <data name="StatusImageManualScanSaveFailed" xml:space="preserve">
+    <value>扫描完成，但保存失败</value>
+  </data>
+  <data name="StatusImageManualScanDone" xml:space="preserve">
+    <value>扫描完成</value>
+  </data>
+  <data name="StatusImageManualScanFailed" xml:space="preserve">
+    <value>扫描失败</value>
+  </data>
+  <data name="MsgImageManualScanSaveFailed" xml:space="preserve">
+    <value>图片与说明书状态扫描已完成，但 SQLite 同步失败。
+
+现有已提交的缓存不会被无效数据覆盖。请稍后重试。</value>
+  </data>
+  <data name="DialogBodyManualImageDropTarget" xml:space="preserve">
+    <value>将图片拖曳至对应的游戏卡片上。</value>
+  </data>
+  <data name="DialogTitleManualImageImport" xml:space="preserve">
+    <value>无法汇入说明书图片</value>
+  </data>
+  <data name="DialogBodyManualImageNameUnknown" xml:space="preserve">
+    <value>无法确定此游戏的说明书图片文件名。</value>
+  </data>
+  <data name="DialogTitleImportFailed" xml:space="preserve">
+    <value>汇入失败</value>
+  </data>
+  <data name="DialogBodyManualImageAlreadyCurrent" xml:space="preserve">
+    <value>此图片已经是该游戏的说明书图片，无须重复汇入。</value>
+  </data>
+  <data name="DialogTitleImageAlreadyExists" xml:space="preserve">
+    <value>图片已存在</value>
+  </data>
+  <data name="DialogBodyManualImageImportFailed" xml:space="preserve">
+    <value>汇入说明书图片失败：
+
+{0}</value>
+  </data>
+  <data name="DialogBodyManualPdfDropTarget" xml:space="preserve">
+    <value>请先选择有效游戏，或将 PDF 拖曳至对应的游戏卡片或说明书分页。</value>
+  </data>
+  <data name="DialogTitleManualPdfImport" xml:space="preserve">
+    <value>无法汇入说明书</value>
+  </data>
+  <data name="DialogBodyManualPdfNameUnknown" xml:space="preserve">
+    <value>无法确定此游戏的说明书文件名。</value>
+  </data>
+  <data name="DialogBodyImageEditorLaunchFailed" xml:space="preserve">
+    <value>无法启动图片编辑器：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleImageEditorFailed" xml:space="preserve">
+    <value>图片编辑器启动失败</value>
+  </data>
+  <data name="DialogBodyManualPdfImportFailed" xml:space="preserve">
+    <value>汇入说明书或产生第一页图片失败：
+
+{0}</value>
+  </data>
+  <data name="DialogTitleManualPdfImportFailed" xml:space="preserve">
+    <value>说明书导入失败</value>
+  </data>
+  <data name="ManualPdfOverwriteConfirm" xml:space="preserve">
+    <value>此游戏已有说明书：
+
+{0}
+
+要覆盖吗？原始 PDF 将先备份到 Temp 文件夹。</value>
+  </data>
+  <data name="ManualPdfImportCompleted" xml:space="preserve">
+    <value>已为所选游戏导入说明书：
+{0}
+
+{1}：
+{2}
+
+要立即使用已配置的图片编辑器打开此图片吗？</value>
+  </data>
+  <data name="ManualPreviewCreatedLabel" xml:space="preserve">
+    <value>已创建首页图片</value>
+  </data>
+  <data name="ManualPreviewUpdatedLabel" xml:space="preserve">
+    <value>首页图片已更新或保留</value>
+  </data>
+  <data name="ManualEditorNotConfigured" xml:space="preserve">
+    <value>未配置有效的图片编辑器。
+
+请前往“系统设置”→“图片与说明书工具设置”配置编辑器。</value>
+  </data>
+  <data name="ManualPreviewImageMissing" xml:space="preserve">
+    <value>找不到说明书的首页图片：
+
+{0}</value>
+  </data>
+  <data name="ManualPreviewNotFound" xml:space="preserve">
+    <value>找不到说明书预览图片。请确认说明书文件夹中存在同名 PDF。</value>
+  </data>
+  <data name="ManualPreviewMissingForGame" xml:space="preserve">
+    <value>游戏“{0}”没有说明书预览图片。请确认说明书文件夹中存在同名 PDF。</value>
+  </data>
+  <data name="ImagePreviewFileMissing" xml:space="preserve">
+    <value>找不到游戏“{0}”及图片类型“{1}”对应的图片文件。
+
+预期位置：
+{2}</value>
+  </data>
+  <data name="ManualPdfUnsupportedFileTitle" xml:space="preserve">
+    <value>不支持的文件</value>
+  </data>
+  <data name="ManualNotApplicableTitle" xml:space="preserve">
+    <value>不适用的内容</value>
+  </data>
+  <data name="ManualNotFoundBody" xml:space="preserve">
+    <value>找不到此游戏的 PDF 说明书。</value>
+  </data>
+  <data name="ImageTypeNotApplicableBody" xml:space="preserve">
+    <value>此游戏未配置“{0}”图片类型。请检查游戏的媒体类型。</value>
+  </data>
+  <data name="ImageTypeNotApplicableTitle" xml:space="preserve">
+    <value>不适用的图片类型</value>
+  </data>
+  <data name="ImageImportGameNameMissing" xml:space="preserve">
+    <value>无法确定此游戏的文件名，因此未导入任何图片。</value>
+  </data>
+  <data name="ImageImportGameNameMissingTitle" xml:space="preserve">
+    <value>无法导入图片</value>
+  </data>
+  <data name="ImageImportZipUnsupportedBody" xml:space="preserve">
+    <value>“{0}”图片类别目前储存在 ZIP 压缩文件中。
+
+拖放导入目前不支持写入 ZIP 格式的媒体库。没有任何文件被更改。
+若要使用拖放导入，请先将此图片类别改为一般文件夹。</value>
+  </data>
+  <data name="ImageImportOverwriteConfirm" xml:space="preserve">
+    <value>“{0}”的“{1}”类别中已有图片：
+
+{2}
+
+替换前要备份现有图片吗？</value>
+  </data>
+  <data name="ImageImportFileLockedBody" xml:space="preserve">
+    <value>导入“{0}”图片时无法存取文件。该图片可能仍在预览中，或正由图片编辑器使用。
+
+请关闭图片预览或编辑器，然后选择“重试”。系统会尽可能从备份还原原始图片。
+
+{1}</value>
+  </data>
+  <data name="ImageImportFileLockedTitle" xml:space="preserve">
+    <value>图片文件正在使用中</value>
+  </data>
+  <data name="ImageImportFailedBody" xml:space="preserve">
+    <value>导入“{0}”图片失败：
+
+{1}</value>
+  </data>
+  <data name="CompanyNameRequiredBody" xml:space="preserve">
+    <value>公司名称不能为空。未执行任何批次变更。</value>
+  </data>
+  <data name="OnlineImageReplaceFailedBody" xml:space="preserve">
+    <value>使用在线搜索结果替换图片失败：
+
+{0}
+
+AI 生成的图片仍可在此位置取得：
+{1}</value>
+  </data>
+  <data name="OnlineImageRenameFailedBody" xml:space="preserve">
+    <value>重命名 AI 图片失败：
+
+{0}
+
+目前图片位置：
+{1}</value>
+  </data>
+  <data name="PlatformBatchSearchCompletedBody" xml:space="preserve">
+    <value>平台批次搜索完成！
+- 进度：{0}/{1}
+- 已取得翻译：{2}</value>
+  </data>
+  <data name="PlatformBatchSearchCancelledBody" xml:space="preserve">
+    <value>已使用 Ctrl+C 安全取消平台搜索。
+已搜索游戏：{0}/{1}。</value>
+  </data>
+  <data name="PlatformBatchSearchErrorBody" xml:space="preserve">
+    <value>平台批次搜索期间发生错误：{0}</value>
+  </data>
+  <data name="DialogTitleCompleted" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="DialogTitleCancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="DialogTitleError" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="StatusGeneralScanComplete" xml:space="preserve">
+    <value>🔍 [{0}] 扫描完成。新增 {1} 款游戏，跳过 {2} 个重复项目。已根据文件名自动还原现有数据与群组。</value>
+  </data>
+  <data name="DialogTitleScanSettings" xml:space="preserve">
+    <value>扫描设置</value>
+  </data>
+  <data name="DialogTitleOnlineSearchRunning" xml:space="preserve">
+    <value>在线搜索进行中</value>
+  </data>
+  <data name="DialogTitleScanReport" xml:space="preserve">
+    <value>扫描报告</value>
+  </data>
+  <data name="MsgImageManualScanFailed" xml:space="preserve">
+    <value>游戏图片与说明书扫描失败：{0}</value>
+  </data>
+  <data name="DialogTitleNotice" xml:space="preserve">
+    <value>注意</value>
+  </data>
+  <data name="DialogTitleCacheWriteFailed" xml:space="preserve">
+    <value>缓存写入失败</value>
+  </data>
+  <data name="DialogTitleSqliteUpdateFailed" xml:space="preserve">
+    <value>SQLite 更新失败</value>
+  </data>
+  <data name="DialogTitleImageManualScan" xml:space="preserve">
+    <value>游戏图片与说明书扫描</value>
+  </data>
+  <data name="MsgBackupCacheWriteFailed" xml:space="preserve">
+    <value>ROM 缓存尚未安全保存，无法开启备份管理器。</value>
+  </data>
+  <data name="MsgPlatformNoGamesForSearch" xml:space="preserve">
+    <value>此平台没有可供搜索的游戏。</value>
+  </data>
+  <data name="MsgAiSettingsRequired" xml:space="preserve">
+    <value>尚未配置 AI 服务与游戏名称管理。请先完成设置。</value>
+  </data>
+  <data name="MsgSelectGameForCrossPlatformSearch" xml:space="preserve">
+    <value>使用“跨平台搜索相似游戏”前，请先选择一款游戏。</value>
+  </data>
+  <data name="MsgNoKeywordsForCrossPlatformSearch" xml:space="preserve">
+    <value>此游戏没有可用于跨平台搜索的关键词。</value>
+  </data>
+  <data name="MsgSelectValidPlatform" xml:space="preserve">
+    <value>请先在左侧选择有效的平台。</value>
+  </data>
+  <data name="MsgConfigureImageManualPaths" xml:space="preserve">
+    <value>请先在设备设置中配置图片与说明书的位置。</value>
+  </data>
+  <data name="MsgConfirmDiscardAllEdits" xml:space="preserve">
+    <value>要放弃所有变更，并将游戏数据库还原至编辑前的状态吗？</value>
+  </data>
+  <data name="StatusDiscardingEdits" xml:space="preserve">
+    <value>🔒 正在放弃变更并还原数据。请稍候；目前暂时无法切换平台。</value>
+  </data>
+  <data name="StatusEditsDiscarded" xml:space="preserve">
+    <value>↩️ 已放弃变更。数据变更与尚未提交的文件重命名均已取消。</value>
+  </data>
+  <data name="StatusDiscardFilesPartialFailed" xml:space="preserve">
+    <value>⚠️ 已从内存快照还原数据，但部分实体文件无法重新命名还原。</value>
+  </data>
+  <data name="MsgDiscardFilesRestoreFailedPrefix" xml:space="preserve">
+    <value>内存中的数据已还原，但下列文件无法自动恢复原文件名：</value>
+  </data>
+  <data name="MsgDiscardFilesRestoreFailedSuffix" xml:space="preserve">
+    <value>请检查这些文件是否已被其他应用程序移动、删除或重新命名。</value>
+  </data>
+  <data name="MsgDiscardEditsFailed" xml:space="preserve">
+    <value>放弃变更时发生错误：{0}</value>
+  </data>
+  <data name="StatusGroupCacheWriteFailed" xml:space="preserve">
+    <value>⚠️ 群组已在内存中建立，但写入缓存失败。请勿立即重新启动。</value>
+  </data>
+  <data name="MsgGroupCreatedCacheWriteFailed" xml:space="preserve">
+    <value>群组已建立，但变更尚未安全提交至 SQLite。
+
+请检查磁盘与权限后重试。请勿重新启动，否则可能遗失尚未保存的数据。</value>
+  </data>
+  <data name="StatusGroupCreated" xml:space="preserve">
+    <value>🎉 群组“{0}”已成功建立。群组与目前的编辑内容均已保存。</value>
+  </data>
+  <data name="MsgConfirmUngroup" xml:space="preserve">
+    <value>确定要取消群组“{0}”吗？
+其中的游戏将再次显示为独立游戏。</value>
+  </data>
+  <data name="MsgUngroupCacheWriteFailed" xml:space="preserve">
+    <value>群组已在内存中移除，但游戏数据尚未安全保存。
+
+请检查磁盘与权限后重试。重新启动可能导致数据遗失。</value>
+  </data>
+  <data name="MsgConfirmClearPlatformCache" xml:space="preserve">
+    <value>⚠️ [警告] 确定要清除“{0}”类别中的所有游戏缓存项目吗？</value>
+  </data>
+  <data name="MsgClearPlatformCacheWarning" xml:space="preserve">
+    <value>此变更将直接写入磁盘，并清除此类别的游戏缓存。</value>
+  </data>
+  <data name="MsgClearPlatformCacheRomUnaffected" xml:space="preserve">
+    <value>（注意：这不会删除磁盘上的实体游戏 ROM 文件。）</value>
+  </data>
+  <data name="MsgWaitForGameDataWrite" xml:space="preserve">
+    <value>游戏数据正在安全保存。请稍候再清除列表。</value>
+  </data>
+  <data name="MsgSeriesNameAlreadyExists" xml:space="preserve">
+    <value>已存在同名系列！</value>
+  </data>
+  <data name="MsgSelectClassicSeriesFirst" xml:space="preserve">
+    <value>请先在左侧树状目录中选择要编辑或删除的“经典系列”。</value>
+  </data>
+  <data name="MsgIniImportSucceeded" xml:space="preserve">
+    <value>🎉 导入成功！已为 {0} 款游戏比对并升级历史说明。</value>
+  </data>
+  <data name="MsgIniImportNoMatches" xml:space="preserve">
+    <value>INI 导入完成，但目前游戏列表中的 RomFileName 均未与 INI 文件中的区段名称匹配。</value>
+  </data>
+  <data name="MsgInvalidEmulatorSettings" xml:space="preserve">
+    <value>模拟器设置无效，无法启动游戏。</value>
+  </data>
+  <data name="MsgEmulatorExecutableNotConfigured" xml:space="preserve">
+    <value>尚未设置模拟器执行文件路径。</value>
+  </data>
+  <data name="MsgEmulatorExecutableNotFound" xml:space="preserve">
+    <value>找不到模拟器执行文件：
+{0}
+请检查设置的路径是否正确。</value>
+  </data>
+  <data name="MsgPlatformEmulatorNotConfigured" xml:space="preserve">
+    <value>平台“{0}”尚未配置模拟器。
+请前往“编辑平台”并先指定模拟器核心。</value>
+  </data>
+  <data name="MsgMediaTypeBatchEditNotAllowed" xml:space="preserve">
+    <value>MAME 与 Softlist 游戏的媒体类型固定为“默认”，无法批次变更。</value>
+  </data>
+  <data name="DialogTitleFullDiagnostic" xml:space="preserve">
+    <value>完整游戏资料诊断</value>
+  </data>
+  <data name="DialogTitleDiagnosticRepairFailed" xml:space="preserve">
+    <value>游戏资料诊断－修复失败</value>
+  </data>
+  <data name="DialogTitleDuplicateChildRepair" xml:space="preserve">
+    <value>完整游戏资料诊断－重复的子项目 PathName</value>
+  </data>
+  <data name="MsgConfirmFullDiagnostic" xml:space="preserve">
+    <value>完整游戏资料诊断会检查游戏资料与磁盘缓存，并扫描所有平台的游戏图片及说明书。
+
+此操作可能超过一分钟。如果发现可修复的数据问题，系统会询问您是否修复。
+
+诊断期间主窗口将暂时停用。是否继续？</value>
+  </data>
+  <data name="MsgConfirmDisplayMarginRepair" xml:space="preserve">
+    <value>完整游戏资料诊断发现 {0} 款游戏的 DisplayMargin 格式异常。
+
+修复规则：
+• 一般游戏与群组父项目：0,0,0,0
+• 群组子项目：24,0,0,0
+
+现在修复这些记录并保存至目前的 ROM 缓存（SQLite / JSON）吗？
+
+选择“否”可保留数据不变，并继续检查下一个问题。</value>
+  </data>
+  <data name="MsgDuplicateChildRepairPrompt" xml:space="preserve">
+    <value>诊断发现一般平台上存在 RomPath 相同的重复 Child 记录。
+此修复规则不适用于 MAME、Arcade 或 Softlist（包括 -SL 平台）。
+
+重复的 PathName 群组：{0}
+要移除的多余 Child 记录：{1}
+
+选择“修复”可保留每组中的第一个 Child，移除路径相同的其余 Child，并保存至目前的 ROM 缓存（SQLite 模式会写入 SQLite）。之后将重新执行诊断并显示更新后的报告。
+
+选择“取消”可保持游戏数据不变；只有诊断结果与取消记录会写入日志。
+
+报告文件：{2}</value>
+  </data>
+  <data name="ButtonRepair" xml:space="preserve">
+    <value>修复</value>
+  </data>
+  <data name="ButtonCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="DiagnosticSummaryHeader" xml:space="preserve">
+    <value>GamePowerCenter 完整游戏资料诊断报告</value>
+  </data>
+  <data name="DiagnosticSummaryTime" xml:space="preserve">
+    <value>诊断时间：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryVersion" xml:space="preserve">
+    <value>应用程序版本：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryMode" xml:space="preserve">
+    <value>诊断模式：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryMemoryRows" xml:space="preserve">
+    <value>目前内存中的记录：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryDiskRows" xml:space="preserve">
+    <value>磁盘 rom_data.sqlite3 中的记录：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryRecoveryFiles" xml:space="preserve">
+    <value>找到的复原文件：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryErrors" xml:space="preserve">
+    <value>错误：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryWarnings" xml:space="preserve">
+    <value>警告：{0}</value>
+  </data>
+  <data name="DiagnosticSummaryHasIssues" xml:space="preserve">
+    <value>⚠️ 诊断发现错误或警告。详细信息请参阅日志文件。</value>
+  </data>
+  <data name="DiagnosticSummaryPassed" xml:space="preserve">
+    <value>成功！未发现错误或警告。游戏资料诊断通过。</value>
+  </data>
+  <data name="DiagnosticSummaryReportPath" xml:space="preserve">
+    <value>详细报告：{0}</value>
+  </data>
+  <data name="DialogTitleFullDiagnosticFinal" xml:space="preserve">
+    <value>完整游戏资料诊断－最终报告</value>
+  </data>
+  <data name="DiagnosticRepairHistoryHeader" xml:space="preserve">
+    <value>修复流程摘要</value>
+  </data>
+  <data name="DiagnosticRepairHistoryCompletedAt" xml:space="preserve">
+    <value>完成时间：{0}</value>
+  </data>
+  <data name="DiagnosticRepairHistoryNoAction" xml:space="preserve">
+    <value>结果：未发现需要用户确认的 DisplayMargin 或重复 Child PathName 问题。</value>
+  </data>
+  <data name="DiagnosticRepairPhase1Success" xml:space="preserve">
+    <value>阶段 1－名称交换状态规范化：成功；已还原名称={0}；剩余 IsNameExchanged=true=0；完整 SQLite 写入=成功；耗时={1} 毫秒</value>
+  </data>
+  <data name="DiagnosticRepairDisplayMarginSuccess" xml:space="preserve">
+    <value>DisplayMargin 修复：成功；初始不一致={0}；已修复={1}；缓存保存=成功</value>
+  </data>
+  <data name="DiagnosticRepairDisplayMarginNoChange" xml:space="preserve">
+    <value>DisplayMargin 修复：无须变更；初始不一致={0}；已修复=0</value>
+  </data>
+  <data name="DiagnosticRepairDisplayMarginFailed" xml:space="preserve">
+    <value>DisplayMargin 修复：失败；初始不一致={0}；内存字段已还原；错误={1}</value>
+  </data>
+  <data name="DiagnosticRepairDisplayMarginSkipped" xml:space="preserve">
+    <value>DisplayMargin 修复：用户选择“否”；数据未变更；初始不一致={0}</value>
+  </data>
+  <data name="DiagnosticRepairDuplicateSuccess" xml:space="preserve">
+    <value>重复 Child PathName 修复：成功；重复群组={0}；已移除记录={1}；缓存保存=成功</value>
+  </data>
+  <data name="DiagnosticRepairDuplicateFailed" xml:space="preserve">
+    <value>重复 Child PathName 修复：失败；重复群组={0}；计划移除记录={1}；错误={2}</value>
+  </data>
+  <data name="DiagnosticRepairDuplicateSkipped" xml:space="preserve">
+    <value>重复 Child PathName 修复：用户已取消；数据未变更；重复群组={0}；重复记录={1}</value>
+  </data>
+  <data name="DiagnosticRepairImageScanSummary" xml:space="preserve">
+    <value>阶段 4－游戏图片与说明书扫描：ROM 记录={0}；ImageExists 变更={1}；缓存提交={2}；耗时={3} 毫秒</value>
+  </data>
+  <data name="DiagnosticRepairImageScanSaveFailed" xml:space="preserve">
+    <value>阶段 4－游戏图片与说明书扫描：扫描已完成，但 SQLite 缓存提交失败。请检查写入日志并重新执行完整诊断。</value>
+  </data>
+  <data name="DiagnosticRepairImageScanFailed" xml:space="preserve">
+    <value>阶段 4－游戏图片与说明书扫描：失败；错误={0}</value>
+  </data>
+  <data name="DiagnosticRepairFinalSummaryHeader" xml:space="preserve">
+    <value>最终诊断摘要：</value>
+  </data>
+  <data name="AiAliasSearchFailedTitle" xml:space="preserve">
+    <value>AI 别名搜索失败</value>
+  </data>
+  <data name="AiAliasSearchFailedBody" xml:space="preserve">
+    <value>AI 搜索失败或未返回有效结果。
+您可以重试或切换至其他 AI 服务。</value>
+  </data>
+  <data name="AiRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="AiSwitchService" xml:space="preserve">
+    <value>使用 {0} 搜索</value>
+  </data>
+  <data name="AiBatchSearchWarning" xml:space="preserve">
+    <value>1. AI 返回的翻译可能不正确。
+2. 免费 API 密钥可能在处理少量游戏后就停止运作。
+3. 此搜索可能需要较长时间。您可以随时按 Ctrl+C 取消。
+
+要开始搜索符合条件的 {0} 款游戏吗？</value>
+  </data>
+  <data name="AiPlatformBatchSearchWarning" xml:space="preserve">
+    <value>1. AI 返回的翻译可能不正确。
+2. 免费 API 密钥可能在处理少量游戏后就停止运作。
+3. 此搜索可能需要较长时间。您可以随时按 Ctrl+C 取消。
+
+要开始搜索平台 [{0}] 中符合条件的 {1} 款游戏（包括子游戏）吗？</value>
+  </data>
+  <data name="AiBatchSearchNoGamesSameLanguage" xml:space="preserve">
+    <value>此平台上的所有游戏都已使用目标语言（{0}），无须搜索。</value>
+  </data>
+  <data name="AiBatchSearchFailedGame" xml:space="preserve">
+    <value>AI 搜索失败或未返回有效结果（游戏：{0}）。批次作业已停止。</value>
+  </data>
+  <data name="AiPlatformBatchSearchFailedGame" xml:space="preserve">
+    <value>AI 搜索失败或未返回有效结果（平台游戏：{0}）。平台批次作业已停止。</value>
+  </data>
+  <data name="AiBatchSearchSqliteFailed" xml:space="preserve">
+    <value>无法安全更新 SQLite 名称数据（游戏：{0}）。批次作业已停止。</value>
+  </data>
+  <data name="AiPlatformBatchSearchSqliteFailed" xml:space="preserve">
+    <value>无法安全更新 SQLite 名称数据（平台游戏：{0}）。平台批次作业已停止。</value>
+  </data>
+  <data name="AiBatchSearchCompletedBody" xml:space="preserve">
+    <value>批次搜索完成！
+- 已处理：{0}/{1}
+- 已取得别名：{2}</value>
+  </data>
+  <data name="AiBatchSearchCancelledBody" xml:space="preserve">
+    <value>已使用 Ctrl+C 安全取消搜索。
+已完成：{0}/{1} 款游戏。</value>
+  </data>
+  <data name="AiBatchSearchErrorBody" xml:space="preserve">
+    <value>批次搜索期间发生错误：{0}</value>
+  </data>
+  <data name="CommonNotRequired" xml:space="preserve">
+    <value>不需要</value>
+  </data>
+  <data name="CommonSuccess" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="CommonFailed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="AiAliasSearchInProgressBody" xml:space="preserve">
+    <value>别名搜索已在进行中。请等待其完成后再开始新的搜索。</value>
+  </data>
+  <data name="AiAliasSearchInProgressTitle" xml:space="preserve">
+    <value>别名搜索进行中</value>
+  </data>
+  <data name="ImagePreviewFileMissingTitle" xml:space="preserve">
+    <value>图片预览</value>
+  </data>
+  <data name="ImageEditorNotConfiguredBody" xml:space="preserve">
+    <value>请先前往“系统与管理”→“图片与说明书程序设置”配置图片编辑器。</value>
+  </data>
+  <data name="ImageEditLaunchFailedBody" xml:space="preserve">
+    <value>无法启动图片编辑器：
+
+{0}</value>
+  </data>
+  <data name="ImageFolderOpenTitle" xml:space="preserve">
+    <value>打开图片文件夹</value>
+  </data>
+  <data name="ImageFolderOpenFailedTitle" xml:space="preserve">
+    <value>打开图片文件夹失败</value>
+  </data>
+  <data name="ImageFolderPlatformConfigMissing" xml:space="preserve">
+    <value>未找到平台 [{0}] 的图片设置。</value>
+  </data>
+  <data name="ImageFolderTypeMissing" xml:space="preserve">
+    <value>平台 [{0}] 未配置图片类型 [{1}]。</value>
+  </data>
+  <data name="ImageFolderPathNotConfigured" xml:space="preserve">
+    <value>未配置图片类型 [{0}] 的图片文件夹。</value>
+  </data>
+  <data name="ImageFolderNotFound" xml:space="preserve">
+    <value>图片文件夹不存在：
+
+{0}</value>
+  </data>
+  <data name="ImageFolderLaunchFailed" xml:space="preserve">
+    <value>无法打开图片文件夹：
+
+{0}</value>
+  </data>
+  <data name="ImageFolderOpenedStatus" xml:space="preserve">
+    <value>📂 已使用 [{0}] 打开 [{1}] 图片文件夹。</value>
+  </data>
+  <data name="ImageEditedStatus" xml:space="preserve">
+    <value>🖼️ [{0}] 的 [{1}] 图片已修改。游戏卡片图片已自动刷新。</value>
+  </data>
+  <data name="OnlineImageSearchResultsTitle" xml:space="preserve">
+    <value>在线图片搜索结果</value>
+  </data>
+  <data name="OnlineImageSearchPriorityLanguage" xml:space="preserve">
+    <value>
+首选语言：{0}</value>
+  </data>
+  <data name="OnlineImageSearchRelaxBody" xml:space="preserve">
+    <value>LaunchBox 找不到符合目前条件的图片。
+
+游戏：{0}
+平台：{1}
+图片类型：{2}{3}
+
+要放宽搜索关键词并重试吗？</value>
+  </data>
+  <data name="OnlineImageSearchRelaxButton" xml:space="preserve">
+    <value>放宽关键词并重试</value>
+  </data>
+  <data name="EditOnlineImageSearchKeywordTitle" xml:space="preserve">
+    <value>编辑在线图片搜索关键词</value>
+  </data>
+  <data name="EditOnlineImageSearchKeywordBody" xml:space="preserve">
+    <value>请检查在线图片搜索关键词。
+
+游戏：{0}
+本地平台：{1}
+图片类型：{2}{3}
+
+默认关键词包含 platform: XXX。如果本地平台名称与 LaunchBox 不同，可以编辑 platform: 后面的名称。
+只会执行平台限定搜索。首选语言仅用于排列地区版本的优先级，不会排除其他语言或地区的图片。最多提供 6 张不同图片。游戏标题会使用 platform: 之前的文字进行匹配。</value>
+  </data>
+  <data name="OnlineImageSearchEditableKeywordLabel" xml:space="preserve">
+    <value>搜索关键词（可编辑）：</value>
+  </data>
+  <data name="OnlineImageSearchStartButton" xml:space="preserve">
+    <value>开始搜索</value>
+  </data>
+  <data name="OnlineImageSearchEmptyTitleKeywordBody" xml:space="preserve">
+    <value>游戏标题关键词不能为空。请输入 platform: XXX 之前的游戏名称。</value>
+  </data>
+  <data name="ManualPdfImportFailedBody" xml:space="preserve">
+    <value>导入说明书失败：
+
+{0}</value>
+  </data>
+  <data name="ManualPdfRenderFailedBody" xml:space="preserve">
+    <value>PDF 说明书渲染失败：{0}</value>
+  </data>
+  <data name="CommonConfirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="OnlineImageSearchUseImageConfirmBody" xml:space="preserve">
+    <value>在线搜索找到 [{0}]（{1}）的图片。
+
+图片类型：{2}
+临时文件：{3}{4}
+
+要使用此图片吗？
+
+是：备份原图片（如果有），并替换目前媒体库中的图片。
+否：将此图片保留在 Temp，并使用游戏文件名与图片类型重新命名。
+取消：返回候选清单并选择其他图片。</value>
+  </data>
+  <data name="OnlineImageSearchImageReplacedStatus" xml:space="preserve">
+    <value>✅ 已使用在线找到的图片替换媒体库中 [{1}] 的 [{0}] 图片。</value>
+  </data>
+  <data name="OnlineImageSearchImageKeptStatus" xml:space="preserve">
+    <value>ℹ️ 媒体库未变更。在线找到的 [{0}] 图片已保留在 Temp。</value>
+  </data>
+  <data name="ScreenshotReplaceDialogTitle" xml:space="preserve">
+    <value>选择截图库替换项目</value>
+  </data>
+  <data name="ScreenshotReplaceMultiPrompt" xml:space="preserve">
+    <value>已捕获 {0} 个窗口。请选择一张截图及要替换的媒体库。</value>
+  </data>
+  <data name="ScreenshotWindowFirst" xml:space="preserve">
+    <value>窗口 1</value>
+  </data>
+  <data name="ScreenshotWindowSecond" xml:space="preserve">
+    <value>窗口 2</value>
+  </data>
+  <data name="ScreenshotWindowNth" xml:space="preserve">
+    <value>窗口 {0}</value>
+  </data>
+  <data name="ScreenshotReplaceTitleButton" xml:space="preserve">
+    <value>替换标题图</value>
+  </data>
+  <data name="ScreenshotReplaceScreenShotButton" xml:space="preserve">
+    <value>替换截图</value>
+  </data>
+  <data name="ScreenshotCompletedDialogTitle" xml:space="preserve">
+    <value>截图完成</value>
+  </data>
+  <data name="ScreenshotCompletedReplacePrompt" xml:space="preserve">
+    <value>截图已捕获。现在要替换媒体库中现有的图片吗？</value>
+  </data>
+  <data name="ImageImportPlatformConfigMissing" xml:space="preserve">
+    <value>找不到平台“{0}”的图片类别设置。</value>
+  </data>
+  <data name="ImageImportTypeConfigMissing" xml:space="preserve">
+    <value>平台“{0}”没有“{1}”的图片类别设置。</value>
+  </data>
+  <data name="ImageImportFolderRequired" xml:space="preserve">
+    <value>“{0}”已设置为 ZIP 媒体库，或没有独立文件夹。
+
+拖放导入只会写入类别文件夹，不会修改 ZIP 压缩文件。请先为此类别配置文件夹路径。</value>
+  </data>
+  <data name="ImageImportGpcDirectoryMissing" xml:space="preserve">
+    <value>找不到 GamePowerCenter 应用程序目录。</value>
+  </data>
+  <data name="MainEditPreparing" xml:space="preserve">
+    <value>⏳ 正在准备编辑模式…</value>
+  </data>
+  <data name="MainEditUnlocked" xml:space="preserve">
+    <value>⚠️ 已解除编辑锁定。您现在可以修改游戏数据。若要还原，请选择 [放弃变更]。</value>
+  </data>
+  <data name="MainEditStillPreparing" xml:space="preserve">
+    <value>⏳ 编辑模式仍在准备中，请稍候…</value>
+  </data>
+  <data name="MainEditSavingGroups" xml:space="preserve">
+    <value>⏳ 正在同步群组关系并保存缓存…</value>
+  </data>
+  <data name="MainEditLockedSaved" xml:space="preserve">
+    <value>🔒 数据已重新锁定并保存。</value>
+  </data>
+  <data name="MainGroupExpanded" xml:space="preserve">
+    <value>📂 已展开群组 [{0}]。</value>
+  </data>
+  <data name="MainGroupExpandedPlatformLocked" xml:space="preserve">
+    <value>（⚠️ 群组已展开。左侧平台切换仍被锁定，但仍可排序。）</value>
+  </data>
+  <data name="MainGroupCollapsed" xml:space="preserve">
+    <value>已折叠群组 [{0}]。</value>
+  </data>
+  <data name="MainGameMarkedUnexecutable" xml:space="preserve">
+    <value>⚠️ 游戏 [{0}] 已标记为损坏／无法启动。</value>
+  </data>
+  <data name="MainGameRestoredExecutable" xml:space="preserve">
+    <value>✅ 游戏 [{0}] 已恢复为可执行状态。</value>
+  </data>
+  <data name="MainBatchGamesRestoredExecutable" xml:space="preserve">
+    <value>⭕ 已将 {0} 款游戏恢复为可执行状态。</value>
+  </data>
+  <data name="MainBatchGamesAlreadyExecutable" xml:space="preserve">
+    <value>ℹ️ 所选的 {0} 款游戏均已可执行。</value>
+  </data>
+  <data name="MainBatchGamesMarkedUnexecutable" xml:space="preserve">
+    <value>⚠️ 已将 {0} 款游戏标记为无法启动。</value>
+  </data>
+  <data name="MainBatchGamesAlreadyUnexecutable" xml:space="preserve">
+    <value>ℹ️ 所選的 {0} 個遊戲均已標記為無法啟動。</value>
+  </data>
+  <data name="MainGroupGamesAddedFavorites" xml:space="preserve">
+    <value>⭐ 已將群組 [{0}] 中的全部 {1} 個遊戲加入收藏！</value>
+  </data>
+  <data name="MainGroupGamesRemovedFavorites" xml:space="preserve">
+    <value>💔 已將群組 [{0}] 中的所有遊戲從收藏中移除。</value>
+  </data>
+  <data name="MainGameAddedFavorite" xml:space="preserve">
+    <value>⭐ 已將遊戲 [{0}] 加入收藏！</value>
+  </data>
+  <data name="MainGamesAddedFavorites" xml:space="preserve">
+    <value>⭐ 已將所選的全部 {0} 個遊戲加入收藏！</value>
+  </data>
+  <data name="MainGameRemovedFavorite" xml:space="preserve">
+    <value>💔 已將遊戲 [{0}] 從收藏中移除。</value>
+  </data>
+  <data name="MainGamesRemovedFavorites" xml:space="preserve">
+    <value>💔 已將所選的全部 {0} 個遊戲從收藏中移除。</value>
+  </data>
+  <data name="MainNoSeriesCreated" xml:space="preserve">
+    <value>（尚未建立任何系列）</value>
+  </data>
+  <data name="MainTrayForceShowUi" xml:space="preserve">
+    <value>強制顯示介面</value>
+  </data>
+  <data name="MainTrayCaptureGame" xml:space="preserve">
+    <value>📷 擷取遊戲畫面</value>
+  </data>
+  <data name="MainTrayCaptureTranslate" xml:space="preserve">
+    <value>🌐 擷取並翻譯</value>
+  </data>
+  <data name="MainTrayExit" xml:space="preserve">
+    <value>結束</value>
+  </data>
+  <data name="MainTrayForceShowUiStatus" xml:space="preserve">
+    <value>⚠️ 已強制顯示介面。GPC 已停止追蹤先前執行的遊戲；遊戲本身並未關閉。</value>
+  </data>
+  <data name="MainAliasSearchSettingsRequired" xml:space="preserve">
+    <value>尚未設定 AI 服務與遊戲名稱管理。請先完成設定。</value>
+  </data>
+  <data name="MainAliasSearchLanguageAlreadyMatches" xml:space="preserve">
+    <value>此遊戲已是 [{0}]，符合目標顯示語言，無須搜尋別名。</value>
+  </data>
+  <data name="MainScreenshotTranslationSelectionPending" xml:space="preserve">
+    <value>正在等待您選擇要翻譯的截圖。
+
+請選擇第一張或第二張截圖並完成翻譯，再開始其他操作。</value>
+  </data>
+  <data name="MainGeminiTranslationFailed" xml:space="preserve">
+    <value>Gemini Vision 翻譯失敗：
+
+{0}</value>
+  </data>
+  <data name="MainGeminiTranslationException" xml:space="preserve">
+    <value>Gemini Vision 翻譯發生例外：
+
+{0}</value>
+  </data>
+  <data name="MainCapturePreviewProgramNotConfigured" xml:space="preserve">
+    <value>使用擷取功能前，請先設定圖片預覽程式。
+
+若選擇「確定」，仍會繼續擷取；請至 screenshots 資料夾查看圖片。</value>
+  </data>
+  <data name="MainTranslatePreviewProgramNotConfigured" xml:space="preserve">
+    <value>使用截圖翻譯前，請先設定圖片預覽程式。</value>
+  </data>
+  <data name="MainScreenshotTranslationFailed" xml:space="preserve">
+    <value>擷取並翻譯失敗：
+
+{0}</value>
+  </data>
+  <data name="MainGameCaptureFailed" xml:space="preserve">
+    <value>擷取遊戲畫面失敗：
+
+{0}</value>
+  </data>
+  <data name="MainResetGroupPlayTimeTitle" xml:space="preserve">
+    <value>⚠️ 重設群組遊玩時間</value>
+  </data>
+  <data name="MainRemoveGameFailed" xml:space="preserve">
+    <value>移除遊戲時發生錯誤：{0}</value>
+  </data>
+  <data name="MainClearDataStillInMemory" xml:space="preserve">
+    <value>遊戲資料仍保留在記憶體中。請暫時不要關閉應用程式。</value>
+  </data>
+  <data name="MainClearFavoritesSucceeded" xml:space="preserve">
+    <value>已成功清除收藏</value>
+  </data>
+  <data name="MainClearSeriesSucceeded" xml:space="preserve">
+    <value>已成功清除系列</value>
+  </data>
+  <data name="MainClearPlatformSucceeded" xml:space="preserve">
+    <value>已成功清除平台資料</value>
+  </data>
+  <data name="MainClearPlatformFailed" xml:space="preserve">
+    <value>清除 {0} 時發生錯誤：{1}</value>
+  </data>
+  <data name="MainRuntimePlatformNotFound" xml:space="preserve">
+    <value>找不到對應執行階段平台「{0}」的平台。</value>
+  </data>
+  <data name="MainReloadFailed" xml:space="preserve">
+    <value>F5 重新載入失敗：
+
+{0}
+
+原始視窗已保留。若快取已成功提交，請確認畫面狀態後再試一次。</value>
+  </data>
+  <data name="MainAiSafetyBlocked" xml:space="preserve">
+    <value>{0} 的安全机制拒绝了请求，请改用其他 API 进行翻译。</value>
+  </data>
+  <data name="MainSaveImageManualSettingsFailed" xml:space="preserve">
+    <value>保存图像和说明书相关程序设置失败：{0}</value>
+  </data>
+  <data name="MainOpenScreenshotFolderFailed" xml:space="preserve">
+    <value>无法打开截图文件夹：
+
+{0}</value>
+  </data>
+  <data name="MainOpenTranslationFolderFailed" xml:space="preserve">
+    <value>无法打开截图翻译文件夹：
+
+{0}</value>
+  </data>
+  <data name="MainImagePlatformSettingsMissing" xml:space="preserve">
+    <value>找不到平台【{0}】的图片设置。</value>
+  </data>
+  <data name="MainImageTypeSettingsMissing" xml:space="preserve">
+    <value>平台【{0}】未设置图片类型【{1}】。</value>
+  </data>
+  <data name="MainBatchTypeSaveWarning" xml:space="preserve">
+    <value>类型已在内存中修改，但写入数据时发生问题。请暂时不要关闭程序。</value>
+  </data>
+  <data name="MainBatchTypeFailed" xml:space="preserve">
+    <value>批量修改类型时发生错误，已停止此次操作。
+
+{0}</value>
+  </data>
+  <data name="MainBatchLanguageSaveWarning" xml:space="preserve">
+    <value>语言已在内存中修改，但写入数据时发生问题。请暂时不要关闭程序。</value>
+  </data>
+  <data name="MainBatchLanguageFailed" xml:space="preserve">
+    <value>批量修改语言时发生错误，已停止此次操作。
+
+{0}</value>
+  </data>
+  <data name="MainBatchSeriesSaveWarning" xml:space="preserve">
+    <value>经典系列已在内存中修改，但写入数据时发生问题。请暂时不要关闭程序。</value>
+  </data>
+  <data name="MainBatchSeriesFailed" xml:space="preserve">
+    <value>批量修改经典系列时发生错误，已停止此次操作。
+
+{0}</value>
+  </data>
+  <data name="MainBatchCompanySaveWarning" xml:space="preserve">
+    <value>公司已在内存中修改，但写入数据时发生问题。请暂时不要关闭程序。</value>
+  </data>
+  <data name="MainBatchCompanyFailed" xml:space="preserve">
+    <value>批量修改公司时发生错误，已停止此次操作。
+
+{0}</value>
+  </data>
+  <data name="MainBatchMediaSaveWarning" xml:space="preserve">
+    <value>游戏媒体类型已在内存中修改，但写入数据时发生问题。请暂时不要关闭程序。</value>
+  </data>
+  <data name="MainBatchMediaFailed" xml:space="preserve">
+    <value>批量修改游戏媒体类型时发生错误，已停止此次操作。
+
+{0}</value>
+  </data>
+  <data name="MainBatchEmulatorSamePlatformRequired" xml:space="preserve">
+    <value>只有选择相同平台的游戏，才能批量修改执行模拟器。</value>
+  </data>
+  <data name="MainBatchEmulatorNotConfigured" xml:space="preserve">
+    <value>平台【{0}】目前尚未设置任何模拟器。</value>
+  </data>
+  <data name="MainImageLibraryReplaceFailedTitle" xml:space="preserve">
+    <value>替换图片库失败</value>
+  </data>
+  <data name="MainImageLibraryReplaceFailed" xml:space="preserve">
+    <value>替换 {0} 图片库失败：
+
+{1}</value>
+  </data>
+  <data name="MainPreviewProgramNotConfigured" xml:space="preserve">
+    <value>尚未设置图片预览程序。
+
+请先前往“系统与管理 → 图片与说明书相关程序设置”进行设置。</value>
+  </data>
+  <data name="MainPreviewProgramPathInvalid" xml:space="preserve">
+    <value>找不到已设置的图片预览程序：
+
+{0}
+
+请重新设置图片预览程序。</value>
+  </data>
+  <data name="MainPreviewProgramLaunchFailed" xml:space="preserve">
+    <value>无法启动图片预览程序：
+
+{0}</value>
+  </data>
+  <data name="MainEditImageFileMissing" xml:space="preserve">
+    <value>游戏【{0}】的图片类型【{1}】找不到实际图片文件。
+
+预期位置：
+{2}</value>
+  </data>
+  <data name="MainImageEditorPathInvalid" xml:space="preserve">
+    <value>找不到已设置的图片编辑程序：
+
+{0}</value>
+  </data>
+  <data name="MainImageFolderNotFound" xml:space="preserve">
+    <value>找不到图片文件夹：
+
+{0}</value>
+  </data>
+  <data name="MainOpenImageFolderFailed" xml:space="preserve">
+    <value>无法打开图片文件夹：
+
+{0}</value>
+  </data>
+  <data name="MainOnlineImageUseConfirmation" xml:space="preserve">
+    <value>在线搜索已找到游戏【{0}】的【{1}】图片。
+
+图片类型：{2}
+临时位置：{3}{4}
+
+是否使用此图片？
+
+是：备份原图片（如果存在），并替换到当前图片库。
+否：将此图片保留在 Temp 中，并以“游戏文件名+图片类型”重新命名。
+取消：返回候选图片窗口，重新选择。</value>
+  </data>
+  <data name="MainPlatformBaseDataCreated" xml:space="preserve">
+    <value>🗃️ 已建立 {0} 个普通平台的基本游戏数据，共 {1} 条。</value>
+  </data>
+  <data name="MainCustomPlatformDeleted" xml:space="preserve">
+    <value>✅ 自定义平台已删除，并已即时刷新画面！</value>
+  </data>
+  <data name="MainCustomPlatformUpdated" xml:space="preserve">
+    <value>✅ 自定义平台已更新，并已即时刷新画面！</value>
+  </data>
+  <data name="MainProtectedStandardRomPath" xml:space="preserve">
+    <value>🔒 MAME / Softlist 的标准文件路径受到保护，在编辑模式下不得修改。</value>
+  </data>
+  <data name="MainEditRollbackProgress" xml:space="preserve">
+    <value>🔄 正在还原编辑前的数据... {0:N0} / {1:N0}</value>
+  </data>
+  <data name="MainCacheWriteInProgress" xml:space="preserve">
+    <value>⚠️ 系统正在安全写入硬盘缓存，请等待提示完成后再按 F5 重新载入！</value>
+  </data>
+  <data name="MainSearchPrefixProgress" xml:space="preserve">
+    <value>🔍 正在查找以“{0}”开头的游戏...</value>
+  </data>
+  <data name="MainSearchPrefixFallback" xml:space="preserve">
+    <value>🔍 找不到以多字母前缀开头的游戏，改为查找下一个以“{0}”开头的游戏...</value>
+  </data>
+  <data name="MainScreenshotReplacedLibrary" xml:space="preserve">
+    <value>✅ 已将截图替换到 {0} 图片库：{1}</value>
+  </data>
+  <data name="MainShortcutGameProcessNotDetected" xml:space="preserve">
+    <value>⚠️ 无法检测通过快捷方式启动的游戏进程。</value>
+  </data>
+  <data name="MainGroupPlayTimeReset" xml:space="preserve">
+    <value>⏱ 已重置 {0} 个群组的累计游戏时间（所有子游戏均已归零）。</value>
+  </data>
+  <data name="MainEditRemovedGamesPending" xml:space="preserve">
+    <value>❌【暂存修改】已移除 {0} 个游戏项目。
+您可以按“资料锁定”保存，或按“放弃修改”还原！</value>
+  </data>
+  <data name="MainGameAddedToGroup" xml:space="preserve">
+    <value>🎉 已将“{0}”加入群组“{1}”。</value>
+  </data>
+  <data name="MainGamesAddedToGroup" xml:space="preserve">
+    <value>🎉 已将 {0} 款游戏加入群组“{1}”。</value>
+  </data>
+  <data name="MainGroupChildrenRemovedWithNewAnchor" xml:space="preserve">
+    <value>🔓 已从群组“{0}”批量移除 {1} 款游戏，并改由“{2}”担任 Anchor。</value>
+  </data>
+  <data name="MainGroupChildrenRemoved" xml:space="preserve">
+    <value>🔓 已从群组“{0}”批量移除 {1} 款游戏。</value>
+  </data>
+  <data name="MainGroupChildRemovedWithNewAnchor" xml:space="preserve">
+    <value>🔓 已从群组“{0}”移除“{1}”，并改由“{2}”担任 Anchor。</value>
+  </data>
+  <data name="MainGroupChildRemoved" xml:space="preserve">
+    <value>🔓 已从群组“{0}”移除“{1}”。</value>
+  </data>
+  <data name="MainNoValidGamesForSeries" xml:space="preserve">
+    <value>⚠️ 没有可加入经典系列的有效游戏项目。</value>
+  </data>
+  <data name="MainAddingGamesToSeries" xml:space="preserve">
+    <value>📦 正在将 {0} 个项目加入经典系列“{1}”...</value>
+  </data>
+  <data name="MainGamesAddedToSeries" xml:space="preserve">
+    <value>✅ 已成功将 {0} 个项目加入经典系列“{1}”，并保持当前视野。</value>
+  </data>
+  <data name="MainCardGroupExpanded" xml:space="preserve">
+    <value>📂 已展开群组【{0}】，卡片页面已重新排列并定位到群组 Parent。</value>
+  </data>
+  <data name="MainCardGroupCollapsed" xml:space="preserve">
+    <value>📁 已收起群组【{0}】，卡片页面已重新排列并定位到群组 Parent。</value>
+  </data>
+  <data name="MainRemovingGamesFromSeries" xml:space="preserve">
+    <value>❌ 正在将 {0} 个项目从经典系列中移出...</value>
+  </data>
+  <data name="MainGamesRemovedFromSeries" xml:space="preserve">
+    <value>✅ 已将 {0} 个项目移出经典系列。</value>
+  </data>
+  <data name="MainAliasSearchProgress" xml:space="preserve">
+    <value>🔍 正在通过【{0}】搜索游戏【{1}】在 {2} 下的译名...</value>
+  </data>
+  <data name="MainAliasSearchSucceeded" xml:space="preserve">
+    <value>✅ 成功取得游戏译名【{0}】并同步更新！</value>
+  </data>
+  <data name="MainManualPreviewImageUpdated" xml:space="preserve">
+    <value>“{0}”的 Manual 预览图片已更新。</value>
+  </data>
+  <data name="MainBatchTypeWriteIncomplete" xml:space="preserve">
+    <value>⚠️ 已修改 {0} 款游戏的类型，但数据写入尚未完成。</value>
+  </data>
+  <data name="MainBatchTypeUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款游戏的类型修改为“{1}”。</value>
+  </data>
+  <data name="MainBatchTypeOperationStopped" xml:space="preserve">
+    <value>❌ 批量修改类型失败，已停止后续操作。</value>
+  </data>
+  <data name="MainBatchLanguageWriteIncomplete" xml:space="preserve">
+    <value>⚠️ 已修改 {0} 款游戏的语言，但数据写入尚未完成。</value>
+  </data>
+  <data name="MainBatchLanguageUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款游戏的语言修改为“{1}”。</value>
+  </data>
+  <data name="MainBatchLanguageOperationStopped" xml:space="preserve">
+    <value>❌ 批量修改语言失败，已停止后续操作。</value>
+  </data>
+  <data name="MainBatchSeriesWriteIncomplete" xml:space="preserve">
+    <value>⚠️ 已修改 {0} 款游戏的经典系列，但数据写入尚未完成。</value>
+  </data>
+  <data name="MainBatchSeriesCleared" xml:space="preserve">
+    <value>✅ 已清除 {0} 款游戏的经典系列。</value>
+  </data>
+  <data name="MainBatchSeriesUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款游戏的经典系列修改为“{1}”。</value>
+  </data>
+  <data name="MainBatchSeriesOperationStopped" xml:space="preserve">
+    <value>❌ 批量修改经典系列失败，已停止后续操作。</value>
+  </data>
+  <data name="MainBatchCompanyWriteIncomplete" xml:space="preserve">
+    <value>⚠️ 已修改 {0} 款游戏的公司，但数据写入尚未完成。</value>
+  </data>
+  <data name="MainBatchCompanyUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款游戏的公司修改为“{1}”。</value>
+  </data>
+  <data name="MainBatchAdultFlagUpdated" xml:space="preserve">
+    <value>✅ 已完成 {0} 款游戏的 18+ 设置修改。</value>
+  </data>
+  <data name="MainBatchCompletedFlagUpdated" xml:space="preserve">
+    <value>✅ 已完成 {0} 款游戏的“已通关”设置修改。</value>
+  </data>
+  <data name="MainBatchMediaWriteIncomplete" xml:space="preserve">
+    <value>⚠️ 已修改 {0} 款游戏的媒体类型，但数据写入尚未完成。</value>
+  </data>
+  <data name="MainBatchMediaUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款游戏的媒体类型修改为“{1}”。</value>
+  </data>
+  <data name="MainBatchEmulatorUpdated" xml:space="preserve">
+    <value>✅ 已将 {0} 款【{1}】游戏的运行模拟器修改为“{2}”。</value>
+  </data>
+  <data name="MainImageEditorPathInvalidWithHint" xml:space="preserve">
+    <value>找不到已设置的图片编辑程序：
+
+{0}
+
+请重新设置图片编辑程序。</value>
+  </data>
+  <data name="MainTrayIconInitializationFailed" xml:space="preserve">
+    <value>通知区域图标初始化失败：{0}</value>
+  </data>
+  <data name="MainBatchGroupsExpanded" xml:space="preserve">
+    <value>📂 已批量展开 {0} 个群组。</value>
+  </data>
+  <data name="MainBatchGroupsCollapsed" xml:space="preserve">
+    <value>📁 已批量收起 {0} 个群组。</value>
+  </data>
+  <data name="MainHistoryXmlParseFailed" xml:space="preserve">
+    <value>❌ History.xml 解析失败：{0}</value>
+  </data>
+  <data name="MainImagePreviewOpened" xml:space="preserve">
+    <value>👁️ 已使用图片预览程序打开【{0}】的【{1}】图片。</value>
+  </data>
+  <data name="MainGameImageUpdated" xml:space="preserve">
+    <value>🖼️【{0}】的【{1}】图片已更新。</value>
+  </data>
+  <data name="MainImageFolderOpened" xml:space="preserve">
+    <value>📂 已使用【{0}】打开【{1}】图片文件夹。</value>
+  </data>
+  <data name="MainGameNameSettingsUnchanged" xml:space="preserve">
+    <value>✅ 游戏名称管理设置没有发生变化。</value>
+  </data>
+  <data name="MainGameNameSettingsRefreshing" xml:space="preserve">
+    <value>🔄 检测到游戏名称管理设置已变更，正在即时刷新显示名称...</value>
+  </data>
+  <data name="MainImageSearchCandidatesFound" xml:space="preserve">
+    <value>✅ 找到 {0}（{1} 张候选图片）</value>
+  </data>
+  <data name="MainImageEditorOpened" xml:space="preserve">
+    <value>🖼️ 已使用图片编辑程序打开【{0}】的【{1}】图片。</value>
+  </data>
+  <data name="MainTrackingLauncherWindowProcess" xml:space="preserve">
+    <value>👁️ 正在监控前导界面：{0}（PID {1}），等待窗口：{2}</value>
+  </data>
+  <data name="MainTrackingLauncherWindow" xml:space="preserve">
+    <value>👁️ 正在监控前导界面，等待窗口：{0}</value>
+  </data>
+  <data name="MainGameWindowFound" xml:space="preserve">
+    <value>👁️ 已找到实际游戏窗口：{0} → {1}（PID {2}）</value>
+  </data>
+  <data name="MainMonitoringEmulator" xml:space="preserve">
+    <value>👁️ 正在监控：{0}（PID {1}）</value>
+  </data>
+  <data name="MainEmulatorExited" xml:space="preserve">
+    <value>🎮 模拟器已结束：{0}</value>
+  </data>
+  <data name="MainMonitoringGame" xml:space="preserve">
+    <value>👁️ 正在监控：{0}（PID {1}）</value>
+  </data>
+  <data name="MainGameExited" xml:space="preserve">
+    <value>🎮 游戏已结束：{0}</value>
+  </data>
+  <data name="MainConfirmClearFavorites" xml:space="preserve">
+    <value>确定要将“我的最爱”中的所有游戏全部移出收藏吗？
+
+这只会取消游戏的收藏标记，不会删除游戏数据、ROM 文件或其他设置。</value>
+  </data>
+  <data name="MainConfirmClearFavoritesTitle" xml:space="preserve">
+    <value>清空我的最爱确认</value>
+  </data>
+  <data name="MainConfirmClearSeries" xml:space="preserve">
+    <value>确定要将经典系列“{0}”中的所有游戏全部移出此系列吗？
+
+这只会清除游戏的系列归属，不会删除游戏数据、ROM 文件或其他设置。</value>
+  </data>
+  <data name="MainConfirmClearSeriesTitle" xml:space="preserve">
+    <value>清空经典系列确认</value>
+  </data>
+  <data name="MainConfirmClearPlatformTitle" xml:space="preserve">
+    <value>分流清除列表确认</value>
+  </data>
+  <data name="MainDeleteGameConfirmTitle" xml:space="preserve">
+    <value>删除游戏确认</value>
+  </data>
+  <data name="MainDeleteGameFileCheckbox" xml:space="preserve">
+    <value>同时删除游戏文件</value>
+  </data>
+  <data name="MainDeleteRelatedImagesCheckbox" xml:space="preserve">
+    <value>同时删除所有相关图片文件</value>
+  </data>
+  <data name="MainConfirmDeleteButton" xml:space="preserve">
+    <value>确定删除</value>
+  </data>
+  <data name="MainDefaultButton" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="MainScreenshotGeminiTranslating" xml:space="preserve">
+    <value>正在截取画面并连接 Gemini 进行翻译，请稍候</value>
+  </data>
+  <data name="MainScreenshotTranslationTip" xml:space="preserve">
+    <value>建议将游戏窗口设为全屏或最大化后再进行截图翻译，以获得最佳效果。</value>
+  </data>
+  <data name="MainScreenshotTranslateTitle" xml:space="preserve">
+    <value>截图并翻译</value>
+  </data>
+  <data name="MainSearchByNamePathAlias" xml:space="preserve">
+    <value>按“游戏名称／文件路径／译名”搜索</value>
+  </data>
+  <data name="MainSearchByGameName" xml:space="preserve">
+    <value>按“游戏名称”搜索</value>
+  </data>
+  <data name="MainSearchByCompany" xml:space="preserve">
+    <value>按“发行公司”搜索</value>
+  </data>
+  <data name="MainSearchByYear" xml:space="preserve">
+    <value>按“发行年份”搜索</value>
+  </data>
+  <data name="MainSearchByGenre" xml:space="preserve">
+    <value>按“游戏类型”搜索</value>
+  </data>
+  <data name="MainSelectQuickPlayIniTitle" xml:space="preserve">
+    <value>请选择原本由 QuickPlay 导出的 INI 文件</value>
+  </data>
+  <data name="MainShortcutHelpTitle" xml:space="preserve">
+    <value>快捷键说明</value>
+  </data>
+  <data name="MainApiErrorTitle" xml:space="preserve">
+    <value>API 错误</value>
+  </data>
+  <data name="MainChooseScreenshotToTranslate" xml:space="preserve">
+    <value>检测到多个游戏窗口，请选择要翻译的截图：</value>
+  </data>
+  <data name="MainFavoritesCount" xml:space="preserve">
+    <value>我的最爱 ({0})</value>
+  </data>
+  <data name="MainAllGamesCount" xml:space="preserve">
+    <value>全部游戏 ({0})</value>
+  </data>
+  <data name="MainNotifyIconDescription" xml:space="preserve">
+    <value>Game Power Center - 复古游戏管理前端</value>
+  </data>
+  <data name="MainShortcutF1" xml:space="preserve">
+    <value>快捷键说明</value>
+  </data>
+  <data name="MainShortcutF2" xml:space="preserve">
+    <value>更改搜索模式（直接循环切换，不打开下拉菜单）</value>
+  </data>
+  <data name="MainShortcutF3" xml:space="preserve">
+    <value>全选搜索栏内容</value>
+  </data>
+  <data name="MainShortcutF4" xml:space="preserve">
+    <value>清除搜索</value>
+  </data>
+  <data name="MainShortcutF5" xml:space="preserve">
+    <value>重新加载 GPC 数据</value>
+  </data>
+  <data name="MainShortcutF6" xml:space="preserve">
+    <value>切换显示模式（传统模式／卡片模式）</value>
+  </data>
+  <data name="MainShortcutF7" xml:space="preserve">
+    <value>传统模式：切换数据编辑模式；卡片模式：切换卡片图片类型</value>
+  </data>
+  <data name="MainShortcutF8" xml:space="preserve">
+    <value>传统模式：放弃当前的数据修改；卡片模式：切换排序</value>
+  </data>
+  <data name="MainShortcutF9" xml:space="preserve">
+    <value>清空当前平台的游戏列表</value>
+  </data>
+  <data name="MainShortcutF10" xml:space="preserve">
+    <value>扫描 ROM</value>
+  </data>
+  <data name="MainShortcutF11" xml:space="preserve">
+    <value>展开所有群组</value>
+  </data>
+  <data name="MainShortcutF12" xml:space="preserve">
+    <value>收起所有群组</value>
+  </data>
+  <data name="ButtonClose" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="MainPreviewImageFileMissing" xml:space="preserve">
+    <value>游戏【{0}】的图片类型【{1}】找不到实际图片文件。
+
+预期位置：
+{2}</value>
+  </data>
+  <data name="ImgEditorTitle" xml:space="preserve">
+    <value>图像与说明书相关程序设置</value>
+  </data>
+  <data name="ImgEditorPreviewApp" xml:space="preserve">
+    <value>图像预览程序：</value>
+  </data>
+  <data name="ImgEditorManualPreviewApp" xml:space="preserve">
+    <value>说明书预览程序：</value>
+  </data>
+  <data name="ImgEditorEditApp" xml:space="preserve">
+    <value>图像编辑程序：</value>
+  </data>
+  <data name="ImgEditorEditArguments" xml:space="preserve">
+    <value>图像编辑程序参数：</value>
+  </data>
+  <data name="ImgEditorFileBrowser" xml:space="preserve">
+    <value>图像文件浏览器：</value>
+  </data>
+  <data name="ImgEditorExplorer" xml:space="preserve">
+    <value>文件资源管理器</value>
+  </data>
+  <data name="ImgEditorCustomBrowser" xml:space="preserve">
+    <value>自定义文件浏览器</value>
+  </data>
+  <data name="ImgEditorOpenFolder" xml:space="preserve">
+    <value>用文件夹打开</value>
+  </data>
+  <data name="ImgEditorCustomBrowserArguments" xml:space="preserve">
+    <value>自定义文件浏览器参数：</value>
+  </data>
+  <data name="ImgEditorAISearchMode" xml:space="preserve">
+    <value>AI 图片搜索模式：</value>
+  </data>
+  <data name="ImgEditorAISearchModeTip" xml:space="preserve">
+    <value>付费模式使用 Gemini 3.1 Flash Image + Google Image Search；免费模式使用 Gemini 3.1 Flash-Lite 生成搜索词，再通过 DuckDuckGo Images 搜索实际图片。</value>
+  </data>
+  <data name="ImgEditorAISearchModel" xml:space="preserve">
+    <value>AI 图片搜索模型：</value>
+  </data>
+  <data name="ImgEditorAISearchModelTip" xml:space="preserve">
+    <value>可直接输入新的 Gemini 模型名称，保存后会自动加入下拉列表。</value>
+  </data>
+  <data name="ImgEditorScreenshotFormat" xml:space="preserve">
+    <value>游戏截图保存格式：</value>
+  </data>
+  <data name="ImgEditorManualImageFormat" xml:space="preserve">
+    <value>说明书自动生成图片格式：</value>
+  </data>
+  <data name="ImgEditorAskReplace" xml:space="preserve">
+    <value>截图后是否直接询问是否替换原图片库（Title/ScreenShot）？</value>
+  </data>
+  <data name="ImgEditorShowCompleteness" xml:space="preserve">
+    <value>显示图片完整度标记？</value>
+  </data>
+  <data name="ImgEditorFullImageIncludes" xml:space="preserve">
+    <value>完整图片游戏包括：</value>
+  </data>
+  <data name="ImgEditorGameImageScan" xml:space="preserve">
+    <value>游戏图片与说明书扫描</value>
+  </data>
+  <data name="ImgEditorOpenTempFolder" xml:space="preserve">
+    <value>打开图片临时文件夹</value>
+  </data>
+  <data name="ImgEditorClearTempFolder" xml:space="preserve">
+    <value>清空图片临时文件夹</value>
+  </data>
+  <data name="ImgEditorSave" xml:space="preserve">
+    <value>保存设置</value>
+  </data>
+  <data name="ImgEditorBrowse" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="ImgEditorCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="ImgEditorPaidMode" xml:space="preserve">
+    <value>Gemini Image Search（付费 API）</value>
+  </data>
+  <data name="ImgEditorFreeMode" xml:space="preserve">
+    <value>免费测试（Gemini 3.1 Flash-Lite + DuckDuckGo Images）</value>
+  </data>
+  <data name="ImgEditorExecutableFilter" xml:space="preserve">
+    <value>可执行文件 (*.exe)|*.exe|所有文件 (*.*)|*.*</value>
+  </data>
+  <data name="ImgEditorExecutableOnlyFilter" xml:space="preserve">
+    <value>可执行文件 (*.exe)|*.exe</value>
+  </data>
+  <data name="ImgEditorSelectCustomBrowser" xml:space="preserve">
+    <value>请选择自定义文件浏览器</value>
+  </data>
+  <data name="ImgEditorSelectManualViewer" xml:space="preserve">
+    <value>请选择说明书预览程序</value>
+  </data>
+  <data name="ImgEditorSelectImageEditor" xml:space="preserve">
+    <value>请选择图片编辑程序</value>
+  </data>
+  <data name="ImgEditorSelectImageViewer" xml:space="preserve">
+    <value>请选择图片预览程序</value>
+  </data>
+  <data name="ImgEditorCustomBrowserMissing" xml:space="preserve">
+    <value>尚未设置自定义文件浏览器或文件不存在，请先确认上方设置。</value>
+  </data>
+  <data name="ImgEditorCannotOpenFolder" xml:space="preserve">
+    <value>无法打开文件夹</value>
+  </data>
+  <data name="ImgEditorOpenTempFailed" xml:space="preserve">
+    <value>打开图片临时文件夹失败：{0}</value>
+  </data>
+  <data name="ImgEditorClearTempTitle" xml:space="preserve">
+    <value>清空图片临时文件夹</value>
+  </data>
+  <data name="ImgEditorChooseClearMethod" xml:space="preserve">
+    <value>请选择清空方式：</value>
+  </data>
+  <data name="ImgEditorRecycleBin" xml:space="preserve">
+    <value>移至回收站</value>
+  </data>
+  <data name="ImgEditorPermanentClear" xml:space="preserve">
+    <value>彻底清空</value>
+  </data>
+  <data name="ImgEditorTempFolderMissing" xml:space="preserve">
+    <value>图片临时文件夹目前不存在，无需清空。</value>
+  </data>
+  <data name="ImgEditorInfo" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="ImgEditorTempClearedRecycle" xml:space="preserve">
+    <value>图片临时文件夹已清空，内容已移至回收站。</value>
+  </data>
+  <data name="ImgEditorTempClearedPermanent" xml:space="preserve">
+    <value>图片临时文件夹已彻底清空。</value>
+  </data>
+  <data name="ImgEditorCompleted" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="ImgEditorClearTempFailed" xml:space="preserve">
+    <value>清空图片临时文件夹失败：{0}</value>
+  </data>
+  <data name="ImgEditorCustomBrowserRequired" xml:space="preserve">
+    <value>已选择“自定义文件浏览器”，请指定浏览器程序。</value>
+  </data>
+  <data name="ImgEditorCustomBrowserNotFound" xml:space="preserve">
+    <value>指定的自定义文件浏览器不存在，请重新选择。</value>
+  </data>
+  <data name="ImgEditorImageEditorNotFound" xml:space="preserve">
+    <value>指定的图片编辑程序不存在，请重新选择。</value>
+  </data>
+  <data name="ImgEditorImageViewerNotFound" xml:space="preserve">
+    <value>指定的图片预览程序不存在，请重新选择。</value>
+  </data>
+  <data name="ImgEditorManualViewerNotFound" xml:space="preserve">
+    <value>指定的说明书预览程序不存在，请重新选择。</value>
+  </data>
+  <data name="ImgEditorSettingsError" xml:space="preserve">
+    <value>设置错误</value>
+  </data>
+  <data name="ImgEditorError" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="MainPlayTimeSeconds" xml:space="preserve">
+    <value>{0}秒</value>
+  </data>
+  <data name="MainPlayTimeMinutesSeconds" xml:space="preserve">
+    <value>{0}分{1:00}秒</value>
+  </data>
+  <data name="MainPlayTimeHoursMinutesSeconds" xml:space="preserve">
+    <value>{0}小时{1:00}分{2:00}秒</value>
+  </data>
+  <data name="MainMediaPhysicalWithManual" xml:space="preserve">
+    <value>实体版，有说明书</value>
+  </data>
+  <data name="MainMediaPhysicalNoManual" xml:space="preserve">
+    <value>实体版，无说明书</value>
+  </data>
+  <data name="MainMediaDigitalWithManual" xml:space="preserve">
+    <value>数字下载版，有说明书</value>
+  </data>
+  <data name="MainMediaDigitalNoManual" xml:space="preserve">
+    <value>数字下载版，无说明书</value>
+  </data>
+  <data name="MainMultiSelectionStatus" xml:space="preserve">
+    <value>已选择 {0} 款游戏（含 {1} 个群组、{2} 个子游戏）</value>
+  </data>
+  <data name="OnlineSearchTitle" xml:space="preserve">
+    <value>在线图片搜索结果</value>
+  </data>
+  <data name="OnlineSearchPreview" xml:space="preserve">
+    <value>预览</value>
+  </data>
+  <data name="OnlineSearchSelect" xml:space="preserve">
+    <value>选择</value>
+  </data>
+  <data name="OnlineSearchEmpty" xml:space="preserve">
+    <value>找不到符合条件的图片。</value>
+  </data>
+  <data name="OnlineSearchEmptyHint" xml:space="preserve">
+    <value>你可以修改搜索关键词，或保持不变直接再次搜索。</value>
+  </data>
+  <data name="OnlineSearchGame" xml:space="preserve">
+    <value>游戏：</value>
+  </data>
+  <data name="OnlineSearchPlatform" xml:space="preserve">
+    <value>平台：</value>
+  </data>
+  <data name="OnlineSearchImageType" xml:space="preserve">
+    <value>图片类型：</value>
+  </data>
+  <data name="OnlineSearchPriorityLanguage" xml:space="preserve">
+    <value>优先语言：</value>
+  </data>
+  <data name="OnlineSearchNotSpecified" xml:space="preserve">
+    <value>（未指定）</value>
+  </data>
+  <data name="OnlineSearchFoundCount" xml:space="preserve">
+    <value>找到图片数：{0}</value>
+  </data>
+  <data name="OnlineSearchRetry" xml:space="preserve">
+    <value>重新搜索</value>
+  </data>
+  <data name="OnlineSearchClose" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="OnlineSearchError" xml:space="preserve">
+    <value>搜索时发生错误：{0}</value>
+  </data>
+  <data name="OnlineSearchPreviewFailed" xml:space="preserve">
+    <value>无法预览此图片：
+
+{0}</value>
+  </data>
+  <data name="OnlineSearchDialogTitle" xml:space="preserve">
+    <value>在线图片搜索</value>
+  </data>
+  <data name="OnlineSearchFoundCountZero" xml:space="preserve">
+    <value>找到图片数：0</value>
+  </data>
+  <data name="ImgSettingsTitle" xml:space="preserve">
+    <value>设置图片与说明书位置</value>
+  </data>
+  <data name="ImgSettingsSelectPlatformType" xml:space="preserve">
+    <value>选择平台类型：</value>
+  </data>
+  <data name="ImgSettingsGameMediaType" xml:space="preserve">
+    <value>游戏媒体类型：</value>
+  </data>
+  <data name="ImgSettingsMediaHintDefault" xml:space="preserve">
+    <value>平台默认值仅应用于 ROM Scan 新增的游戏</value>
+  </data>
+  <data name="ImgSettingsMediaHintLocked" xml:space="preserve">
+    <value>MAME／Softlist 固定使用默认值</value>
+  </data>
+  <data name="ImgSettingsMediaHintIncomplete" xml:space="preserve">
+    <value>七种标准图片类型不完整时，仅能使用默认值</value>
+  </data>
+  <data name="ImgSettingsImageTypeList" xml:space="preserve">
+    <value>图片类型列表（点击可设置对应来源）</value>
+  </data>
+  <data name="ImgSettingsMoveUp" xml:space="preserve">
+    <value>▲ 上移</value>
+  </data>
+  <data name="ImgSettingsMoveDown" xml:space="preserve">
+    <value>▼ 下移</value>
+  </data>
+  <data name="ImgSettingsAdd" xml:space="preserve">
+    <value>＋ 添加</value>
+  </data>
+  <data name="ImgSettingsRemove" xml:space="preserve">
+    <value>－ 移除</value>
+  </data>
+  <data name="ImgSettingsRestoreDefaults" xml:space="preserve">
+    <value>恢复默认图片类型</value>
+  </data>
+  <data name="ImgSettingsSourceGroup" xml:space="preserve">
+    <value>当前图片类型的读取来源设置</value>
+  </data>
+  <data name="ImgSettingsCurrentType" xml:space="preserve">
+    <value>当前设置类型：{0}</value>
+  </data>
+  <data name="ImgSettingsReadFolder" xml:space="preserve">
+    <value>从文件夹读取</value>
+  </data>
+  <data name="ImgSettingsReadZip" xml:space="preserve">
+    <value>从 ZIP 文件读取</value>
+  </data>
+  <data name="ImgSettingsBrowse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="ImgSettingsPlatformRoot" xml:space="preserve">
+    <value>平台图片位置</value>
+  </data>
+  <data name="ImgSettingsManualSource" xml:space="preserve">
+    <value>当前说明书的读取来源设置</value>
+  </data>
+  <data name="ImgSettingsManualPdfTip" xml:space="preserve">
+    <value>选择此平台的 PDF 说明书</value>
+  </data>
+  <data name="ImgSettingsPlatformDescription" xml:space="preserve">
+    <value>平台说明</value>
+  </data>
+  <data name="ImgSettingsSave" xml:space="preserve">
+    <value>保存此平台的图片与说明书位置设置</value>
+  </data>
+  <data name="ImgSettingsDefaultMedia" xml:space="preserve">
+    <value>默认</value>
+  </data>
+  <data name="ImgSettingsPhysicalWithManual" xml:space="preserve">
+    <value>实体版，有说明书</value>
+  </data>
+  <data name="ImgSettingsPhysicalNoManual" xml:space="preserve">
+    <value>实体版，无说明书</value>
+  </data>
+  <data name="ImgSettingsDigitalWithManual" xml:space="preserve">
+    <value>数字下载版，有说明书</value>
+  </data>
+  <data name="ImgSettingsDigitalNoManual" xml:space="preserve">
+    <value>数字下载版，无说明书</value>
+  </data>
+  <data name="ImgSettingsLoadFailed" xml:space="preserve">
+    <value>加载图片设置失败：{0}</value>
+  </data>
+  <data name="ImgSettingsError" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="ImgSettingsAddTypeTitle" xml:space="preserve">
+    <value>新增图片类型</value>
+  </data>
+  <data name="ImgSettingsEnterTypeName" xml:space="preserve">
+    <value>请输入图片类型名称（例如 Boxart）：</value>
+  </data>
+  <data name="ImgSettingsConfirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="ImgSettingsTypeExists" xml:space="preserve">
+    <value>此图片类型已存在！</value>
+  </data>
+  <data name="ImgSettingsAtLeastOneType" xml:space="preserve">
+    <value>至少必须保留一个图片类型！</value>
+  </data>
+  <data name="ImgSettingsHint" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="ImgSettingsChooseImageFolder" xml:space="preserve">
+    <value>选择图片文件夹</value>
+  </data>
+  <data name="ImgSettingsZipFilter" xml:space="preserve">
+    <value>ZIP 文件 (*.zip)|*.zip|所有文件 (*.*)|*.*</value>
+  </data>
+  <data name="ImgSettingsChooseZip" xml:space="preserve">
+    <value>选择 ZIP 文件</value>
+  </data>
+  <data name="ImgSettingsChoosePlatformRoot" xml:space="preserve">
+    <value>选择平台图片根目录</value>
+  </data>
+  <data name="ImgSettingsChooseManualFolder" xml:space="preserve">
+    <value>选择游戏说明书 PDF 文件夹</value>
+  </data>
+  <data name="ImgSettingsIncompleteConfirm" xml:space="preserve">
+    <value>此平台的七种标准图片类型不完整（可能有标准图片类型被重命名或删除）。
+
+如果继续保存，该平台所有现有游戏及已存在的平台基本游戏数据中的“游戏媒体类型”都将重置为“默认”。
+
+若要先恢复标准图片类型，请按“否”取消本次保存，然后按“恢复默认图片类型”。
+
+仍要继续保存吗？</value>
+  </data>
+  <data name="ImgSettingsStandardTypesIncomplete" xml:space="preserve">
+    <value>标准图片类型不完整</value>
+  </data>
+  <data name="ImgSettingsSavingProgress" xml:space="preserve">
+    <value>正在扫描现有图片和说明书，并生成说明书预览图...</value>
+  </data>
+  <data name="ImgSettingsSyncing" xml:space="preserve">
+    <value>媒体数据同步中</value>
+  </data>
+  <data name="ImgSettingsSaveSuccess" xml:space="preserve">
+    <value>平台图片位置及说明设置已成功保存，媒体扫描和说明书预览图生成作业已完成！</value>
+  </data>
+  <data name="ImgSettingsComplete" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="ImgSettingsSyncFailed" xml:space="preserve">
+    <value>设置文件已保存，但媒体扫描或说明书预览图生成时发生错误：{0}</value>
+  </data>
+  <data name="ImgSettingsSyncWarning" xml:space="preserve">
+    <value>媒体同步警告</value>
+  </data>
+  <data name="ImgSettingsSaveFailed" xml:space="preserve">
+    <value>保存设置失败：{0}</value>
+  </data>
+  <data name="ImgSettingsChooseImageFile" xml:space="preserve">
+    <value>选择图片文件</value>
+  </data>
+  <data name="ImgSettingsImageFilter" xml:space="preserve">
+    <value>图片文件 (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|所有文件 (*.*)|*.*</value>
+  </data>
+  <data name="ImgSettingsCurrentTypeInitial" xml:space="preserve">
+    <value>当前设置类型：-</value>
+  </data>
+  <data name="TypeSettingTitle" xml:space="preserve">
+    <value>游戏类型管理</value>
+  </data>
+  <data name="TypeSettingSubtitle" xml:space="preserve">
+    <value>管理游戏类型的一级和二级分类，变更将保存至 dats\type.json。</value>
+  </data>
+  <data name="TypeSettingTabFirst" xml:space="preserve">
+    <value>一级类型管理</value>
+  </data>
+  <data name="TypeSettingTabSecond" xml:space="preserve">
+    <value>二级类型管理</value>
+  </data>
+  <data name="TypeSettingFirstLevel" xml:space="preserve">
+    <value>一级类型</value>
+  </data>
+  <data name="TypeSettingParentFirst" xml:space="preserve">
+    <value>所属一级类型</value>
+  </data>
+  <data name="TypeSettingAdd" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="TypeSettingEdit" xml:space="preserve">
+    <value>修改</value>
+  </data>
+  <data name="TypeSettingDelete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="TypeSettingMoveUp" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="TypeSettingMoveDown" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="TypeSettingSort" xml:space="preserve">
+    <value>按字母顺序排序</value>
+  </data>
+  <data name="TypeSettingStatusSavedHint" xml:space="preserve">
+    <value>修改完成后请点击“保存”。</value>
+  </data>
+  <data name="TypeSettingCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="TypeSettingSave" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="TypeSettingUnsavedSuffix" xml:space="preserve">
+    <value>（尚未保存）</value>
+  </data>
+  <data name="TypeSettingPromptAddFirstTitle" xml:space="preserve">
+    <value>新增一级类型</value>
+  </data>
+  <data name="TypeSettingPromptAddFirst" xml:space="preserve">
+    <value>请输入一级类型名称：</value>
+  </data>
+  <data name="TypeSettingPromptEditFirstTitle" xml:space="preserve">
+    <value>修改一级类型</value>
+  </data>
+  <data name="TypeSettingPromptEditFirst" xml:space="preserve">
+    <value>请输入新的一级类型名称：</value>
+  </data>
+  <data name="TypeSettingPromptAddSecondTitle" xml:space="preserve">
+    <value>新增二级类型</value>
+  </data>
+  <data name="TypeSettingPromptAddSecond" xml:space="preserve">
+    <value>请输入“{0}”下的二级类型名称：</value>
+  </data>
+  <data name="TypeSettingPromptEditSecondTitle" xml:space="preserve">
+    <value>修改二级类型</value>
+  </data>
+  <data name="TypeSettingPromptEditSecond" xml:space="preserve">
+    <value>请输入新的二级类型名称：</value>
+  </data>
+  <data name="TypeSettingPromptConfirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="TypeSettingPromptCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="TypeSettingNameRequired" xml:space="preserve">
+    <value>名称不能为空。</value>
+  </data>
+  <data name="TypeSettingInputError" xml:space="preserve">
+    <value>输入错误</value>
+  </data>
+  <data name="TypeSettingFirstExists" xml:space="preserve">
+    <value>此一级类型已存在。</value>
+  </data>
+  <data name="TypeSettingSecondExists" xml:space="preserve">
+    <value>此二级类型已存在。</value>
+  </data>
+  <data name="TypeSettingDuplicate" xml:space="preserve">
+    <value>重复项目</value>
+  </data>
+  <data name="TypeSettingDeleteFirstWithChildren" xml:space="preserve">
+    <value>确定删除“{0}”及其下的 {1} 个二级类型吗？</value>
+  </data>
+  <data name="TypeSettingDeleteFirst" xml:space="preserve">
+    <value>确定删除“{0}”吗？</value>
+  </data>
+  <data name="TypeSettingConfirmDelete" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="TypeSettingChanged" xml:space="preserve">
+    <value>已修改</value>
+  </data>
+  <data name="TypeSettingUnsaved" xml:space="preserve">
+    <value>尚未保存</value>
+  </data>
+  <data name="TypeSettingAddedFirst" xml:space="preserve">
+    <value>已新增一级类型</value>
+  </data>
+  <data name="TypeSettingEditedFirst" xml:space="preserve">
+    <value>已修改一级类型</value>
+  </data>
+  <data name="TypeSettingDeletedFirst" xml:space="preserve">
+    <value>已删除一级类型及其二级类型</value>
+  </data>
+  <data name="TypeSettingMovedFirstUp" xml:space="preserve">
+    <value>已将一级类型上移</value>
+  </data>
+  <data name="TypeSettingMovedFirstDown" xml:space="preserve">
+    <value>已将一级类型下移</value>
+  </data>
+  <data name="TypeSettingSortedFirst" xml:space="preserve">
+    <value>已按字母顺序排列一级类型</value>
+  </data>
+  <data name="TypeSettingSelectFirst" xml:space="preserve">
+    <value>请先选择一级类型。</value>
+  </data>
+  <data name="TypeSettingHint" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="TypeSettingAddedSecond" xml:space="preserve">
+    <value>已新增二级类型</value>
+  </data>
+  <data name="TypeSettingEditedSecond" xml:space="preserve">
+    <value>已修改二级类型</value>
+  </data>
+  <data name="TypeSettingDeleteSecond" xml:space="preserve">
+    <value>确定删除二级类型“{0}”吗？</value>
+  </data>
+  <data name="TypeSettingDeletedSecond" xml:space="preserve">
+    <value>已删除二级类型</value>
+  </data>
+  <data name="TypeSettingMovedSecondUp" xml:space="preserve">
+    <value>已将二级类型上移</value>
+  </data>
+  <data name="TypeSettingMovedSecondDown" xml:space="preserve">
+    <value>已将二级类型下移</value>
+  </data>
+  <data name="TypeSettingSortedSecond" xml:space="preserve">
+    <value>已按字母顺序排列“{0}”的二级类型</value>
+  </data>
+  <data name="TypeSettingLoadFailed" xml:space="preserve">
+    <value>读取游戏类型设置失败：
+{0}</value>
+  </data>
+  <data name="TypeSettingReadFailed" xml:space="preserve">
+    <value>读取失败</value>
+  </data>
+  <data name="TypeSettingSaveFailed" xml:space="preserve">
+    <value>保存游戏类型设置失败：
+{0}</value>
+  </data>
+  <data name="TypeSettingSaveFailedTitle" xml:space="preserve">
+    <value>保存失败</value>
+  </data>
+  <data name="TypeSettingUnsavedConfirm" xml:space="preserve">
+    <value>当前有尚未保存的修改，确定要放弃吗？</value>
+  </data>
+  <data name="TypeSettingConfirmCancel" xml:space="preserve">
+    <value>确认取消</value>
+  </data>
+  <data name="OnlineImageTypeGameImage" xml:space="preserve">
+    <value>游戏图片</value>
+  </data>
+  <data name="OnlineImageTypeTitle" xml:space="preserve">
+    <value>游戏标题</value>
+  </data>
+  <data name="OnlineImageTypeGameplay" xml:space="preserve">
+    <value>游戏玩法画面</value>
+  </data>
+  <data name="OnlineImageTypeFront" xml:space="preserve">
+    <value>游戏包装正面</value>
+  </data>
+  <data name="OnlineImageTypeBack" xml:space="preserve">
+    <value>游戏包装背面</value>
+  </data>
+  <data name="OnlineImageTypeBox" xml:space="preserve">
+    <value>游戏包装盒立体图</value>
+  </data>
+  <data name="OnlineImageTypeMedia" xml:space="preserve">
+    <value>游戏卡带或光盘</value>
+  </data>
+  <data name="OnlineImageTypeFlyer" xml:space="preserve">
+    <value>游戏宣传图片</value>
+  </data>
+<data name="SettingsWindowTitle" xml:space="preserve"><value>全平台模拟器管理中心</value></data><data name="SettingsSelectPlatform" xml:space="preserve"><value>1. 选择平台类型：</value></data><data name="SettingsEmulatorList" xml:space="preserve"><value>2. 模拟器列表：</value></data><data name="SettingsMoveUp" xml:space="preserve"><value>🔼 上移</value></data><data name="SettingsMoveDown" xml:space="preserve"><value>🔽 下移</value></data><data name="SettingsAddEmulator" xml:space="preserve"><value>➕ 添加模拟器</value></data><data name="SettingsRemove" xml:space="preserve"><value>❌ 移除</value></data><data name="SettingsDetails" xml:space="preserve"><value>3. 模拟器详细参数设置</value></data><data name="SettingsEmulatorName" xml:space="preserve"><value>模拟器名称：</value></data><data name="SettingsExecutablePath" xml:space="preserve"><value>模拟器可执行文件路径：</value></data><data name="SettingsBrowse" xml:space="preserve"><value>浏览...</value></data><data name="SettingsUseShortcut" xml:space="preserve"><value>使用快捷方式运行（PC Game 模式）</value></data><data name="SettingsArguments" xml:space="preserve"><value>默认启动参数（Arguments）：</value></data><data name="SettingsUseShell" xml:space="preserve"><value>使用 shell 调用命令行</value></data><data name="SettingsLauncher" xml:space="preserve"><value>模拟器可执行文件是启动器界面</value></data><data name="SettingsGameWindowName" xml:space="preserve"><value>实际模拟器窗口名称：</value></data><data name="SettingsGameWindowTip" xml:space="preserve"><value>从窗口标题开头开始匹配，无需输入完整标题。</value></data><data name="SettingsMountBefore" xml:space="preserve"><value>运行模拟器前挂载光盘</value></data><data name="SettingsMountCommand" xml:space="preserve"><value>挂载命令行：</value></data><data name="SettingsMountExample" xml:space="preserve"><value>例如："C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -mount M, "%ROM%"</value></data><data name="SettingsUnmountAfter" xml:space="preserve"><value>运行模拟器后卸载光盘</value></data><data name="SettingsUnmountCommand" xml:space="preserve"><value>卸载命令行：</value></data><data name="SettingsUnmountExample" xml:space="preserve"><value>例如："C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -unmount M</value></data><data name="SettingsJoyToKey" xml:space="preserve"><value>启动游戏时同步开启手柄键盘映射软件</value></data><data name="SettingsJoyToKeyCommand" xml:space="preserve"><value>手柄键盘映射软件命令行：</value></data><data name="SettingsJoyToKeyExample" xml:space="preserve"><value>例如：C:\Tools\JoyToKey\JoyToKey.exe -r "PC98_Config"</value></data><data name="SettingsMergeWindows" xml:space="preserve"><value>如果有双窗口，则合并截图</value></data><data name="SettingsMergeWindowsTip" xml:space="preserve"><value>仅对勾选此项的模拟器生效：截取游戏画面时，会将同一 Process 的多个游戏窗口合并为一张图片。</value></data><data name="SettingsSaveEmulator" xml:space="preserve"><value>💾 保存此模拟器设置</value></data><data name="SettingsArgumentsReference" xml:space="preserve"><value>命令行参数参考</value></data><data name="SettingsRomFullPath" xml:space="preserve"><value>ROM 完整路径（含扩展名）</value></data><data name="SettingsRomPathNoExt" xml:space="preserve"><value>ROM 完整路径（不含扩展名）</value></data><data name="SettingsRomName" xml:space="preserve"><value>ROM 文件名（不含扩展名）</value></data><data name="SettingsMameRomName" xml:space="preserve"><value>MAME 使用的 ROM 内部名称</value></data><data name="SettingsArgumentsAutoReplace" xml:space="preserve"><value>将参数输入此字段即可自动替换。</value></data><data name="SettingsSelectPlatformRequired" xml:space="preserve"><value>请先选择一个平台类型！</value></data><data name="SettingsNewEmulator" xml:space="preserve"><value>新模拟器</value></data><data name="SettingsConfirmDelete" xml:space="preserve"><value>确定要移除模拟器【{0}】吗？</value></data><data name="SettingsConfirmTitle" xml:space="preserve"><value>确认删除</value></data><data name="SettingsNameRequired" xml:space="preserve"><value>模拟器名称不能为空！</value></data><data name="SettingsSavedMessage" xml:space="preserve"><value>模拟器【{0}】的参数已成功暂存！</value></data><data name="SettingsInfoTitle" xml:space="preserve"><value>提示</value></data><data name="SettingsExecutableFilter" xml:space="preserve"><value>可执行文件 (*.exe)|*.exe</value></data><data name="SettingsChooseExecutable" xml:space="preserve"><value>选择模拟器可执行文件</value></data>
+  <data name="APW_Title" xml:space="preserve">
+    <value>配置自定义平台与扫描路径</value>
+  </data>
+  <data name="APW_EditTitle" xml:space="preserve">
+    <value>修改自定义平台配置</value>
+  </data>
+  <data name="APW_TabGeneral" xml:space="preserve">
+    <value>常规平台</value>
+  </data>
+  <data name="APW_HardwareCategory" xml:space="preserve">
+    <value>硬件类别：</value>
+  </data>
+  <data name="APW_HomeConsole" xml:space="preserve">
+    <value>家用主机</value>
+  </data>
+  <data name="APW_HandheldConsole" xml:space="preserve">
+    <value>掌上型主机</value>
+  </data>
+  <data name="APW_PersonalComputer" xml:space="preserve">
+    <value>个人电脑</value>
+  </data>
+  <data name="APW_PlatformName" xml:space="preserve">
+    <value>平台名称：</value>
+  </data>
+  <data name="APW_PlatformNameTip" xml:space="preserve">
+    <value>例如：NES、MSX</value>
+  </data>
+  <data name="APW_ScanFolders" xml:space="preserve">
+    <value>扫描文件夹：</value>
+  </data>
+  <data name="APW_Add" xml:space="preserve">
+    <value>新增...</value>
+  </data>
+  <data name="APW_Remove" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="APW_AllowedExtensions" xml:space="preserve">
+    <value>允许的扩展名：</value>
+  </data>
+  <data name="APW_PlatformIcon" xml:space="preserve">
+    <value>平台专属图标：</value>
+  </data>
+  <data name="APW_Refresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="APW_OnlineImageSearchName" xml:space="preserve">
+    <value>在线图片搜索对应的平台名称：</value>
+  </data>
+  <data name="APW_OnlineImageSearchTip" xml:space="preserve">
+    <value>留空时沿用平台名称</value>
+  </data>
+  <data name="APW_TabArcade" xml:space="preserve">
+    <value>大型电玩</value>
+  </data>
+  <data name="APW_RomLocation" xml:space="preserve">
+    <value>ROM 位置：</value>
+  </data>
+  <data name="APW_Browse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="APW_ChdLocation" xml:space="preserve">
+    <value>CHD 位置：</value>
+  </data>
+  <data name="APW_TabSoftlist" xml:space="preserve">
+    <value>Softlist</value>
+  </data>
+  <data name="APW_CategoryName" xml:space="preserve">
+    <value>分类名称：</value>
+  </data>
+  <data name="APW_SoftlistCategoryTip" xml:space="preserve">
+    <value>例如：软件列表分类</value>
+  </data>
+  <data name="APW_CustomIcon" xml:space="preserve">
+    <value>专属图标：</value>
+  </data>
+  <data name="APW_TabDevice" xml:space="preserve">
+    <value>Softlist 设备平台设置</value>
+  </data>
+  <data name="APW_DeviceName" xml:space="preserve">
+    <value>设备名称：</value>
+  </data>
+  <data name="APW_XmlFileLocation" xml:space="preserve">
+    <value>XML 文件位置：</value>
+  </data>
+  <data name="APW_TranslationFontSize" xml:space="preserve">
+    <value>截图翻译用字体大小：</value>
+  </data>
+  <data name="APW_PreviewSample" xml:space="preserve">
+    <value>测试</value>
+  </data>
+  <data name="APW_TranslationFontHint" xml:space="preserve">
+    <value>此字体大小会根据最终 AI 翻译结果的文字长度与可用空间自动调整，请以实际结果为准。</value>
+  </data>
+  <data name="APW_DeletePlatform" xml:space="preserve">
+    <value>🗑️ 删除此平台</value>
+  </data>
+  <data name="APW_SavePlatform" xml:space="preserve">
+    <value>确定保存平台</value>
+  </data>
+  <data name="APW_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="APW_SelectRomScanFolder" xml:space="preserve">
+    <value>选择游戏 ROM 扫描文件夹</value>
+  </data>
+  <data name="APW_SelectFolderToRemove" xml:space="preserve">
+    <value>请先在列表中选择要删除的文件夹！</value>
+  </data>
+  <data name="APW_Notice" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="APW_AddExtensionTitle" xml:space="preserve">
+    <value>新增扩展名</value>
+  </data>
+  <data name="APW_EnterExtensionPrompt" xml:space="preserve">
+    <value>请输入扩展名（例如：.nes 或 noext）：</value>
+  </data>
+  <data name="APW_Confirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="APW_SelectExtensionToRemove" xml:space="preserve">
+    <value>请先在列表中选择要删除的扩展名！</value>
+  </data>
+  <data name="APW_EnterPlatformName" xml:space="preserve">
+    <value>请输入平台名称！</value>
+  </data>
+  <data name="APW_AddExistingScanFolder" xml:space="preserve">
+    <value>请至少添加一个真实存在的扫描文件夹路径！</value>
+  </data>
+  <data name="APW_EnterSoftlistName" xml:space="preserve">
+    <value>请输入 Softlist 平台名称！</value>
+  </data>
+  <data name="APW_SelectDeviceXml" xml:space="preserve">
+    <value>请选择 XML 文件以自动填入设备名称！</value>
+  </data>
+  <data name="APW_SelectDeviceCategory" xml:space="preserve">
+    <value>请选择所属的硬件大类（第三层名称）！</value>
+  </data>
+  <data name="APW_DeleteConfirmMessage" xml:space="preserve">
+    <value>确定要彻底删除此平台吗？
+此操作将移除配置且无法恢复！</value>
+  </data>
+  <data name="APW_DeleteConfirmTitle" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="APW_XmlFileFilter" xml:space="preserve">
+    <value>XML 文件 (*.xml)|*.xml|所有文件 (*.*)|*.*</value>
+  </data>
+  <data name="APW_SelectDeviceXmlFile" xml:space="preserve">
+    <value>选择设备专属的 XML 文件</value>
+  </data>
+  <data name="APW_SelectArcadeRomFolder" xml:space="preserve">
+    <value>选择大型电玩 ROM 文件夹</value>
+  </data>
+  <data name="APW_SelectArcadeChdFolder" xml:space="preserve">
+    <value>选择大型电玩 CHD 文件夹</value>
+  </data>
+  <data name="APW_SelectDeviceRomFolder" xml:space="preserve">
+    <value>选择设备平台 ROM 文件夹</value>
+  </data>
+  <data name="APW_SelectDeviceChdFolder" xml:space="preserve">
+    <value>选择设备平台 CHD 文件夹</value>
+  </data>
+
+  <data name="ASW_Title" xml:space="preserve">
+    <value>高级 ROM 扫描设置</value>
+  </data>
+  <data name="ASW_TabAutoScan" xml:space="preserve">
+    <value>自动扫描 ROM</value>
+  </data>
+  <data name="ASW_AutoEmulatorLabel" xml:space="preserve">
+    <value>1. 指定本次启动的模拟器核心：</value>
+  </data>
+  <data name="ASW_TargetFoldersLabel" xml:space="preserve">
+    <value>2. 确认扫描目标目录列表（支持多选多个目录）：</value>
+  </data>
+  <data name="ASW_AddFolderTip" xml:space="preserve">
+    <value>点击添加新的扫描目录</value>
+  </data>
+  <data name="ASW_RemoveFolderTip" xml:space="preserve">
+    <value>将选中的目录从列表中移除</value>
+  </data>
+  <data name="ASW_ExtensionsLabel" xml:space="preserve">
+    <value>3. 勾选要纳入扫描的文件扩展名格式：</value>
+  </data>
+  <data name="ASW_TabManual" xml:space="preserve">
+    <value>手动添加 ROM</value>
+  </data>
+  <data name="ASW_EmulatorAssignment" xml:space="preserve">
+    <value>核心指派：</value>
+  </data>
+  <data name="ASW_TargetDirectory" xml:space="preserve">
+    <value>目标目录：</value>
+  </data>
+  <data name="ASW_Browse" xml:space="preserve">
+    <value>浏览...</value>
+  </data>
+  <data name="ASW_ExtensionFilter" xml:space="preserve">
+    <value>扩展名筛选：</value>
+  </data>
+  <data name="ASW_ExtensionFilterTip" xml:space="preserve">
+    <value>请前往自动扫描页面勾选文件扩展名</value>
+  </data>
+  <data name="ASW_ManualFilesLabel" xml:space="preserve">
+    <value>4. 请选择要手动添加的 ROM 文件：</value>
+  </data>
+  <data name="ASW_AddFiles" xml:space="preserve">
+    <value>＋ 添加</value>
+  </data>
+  <data name="ASW_RemoveFiles" xml:space="preserve">
+    <value>－ 移除</value>
+  </data>
+  <data name="ASW_TabArcade" xml:space="preserve">
+    <value>大型电玩扫描</value>
+  </data>
+  <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
+    <value>2. 确认扫描目标目录（如有错误，请前往修改平台处进行修改）：</value>
+  </data>
+  <data name="ASW_RomPath" xml:space="preserve">
+    <value>ROM 路径：</value>
+  </data>
+  <data name="ASW_ChdPath" xml:space="preserve">
+    <value>CHD 路径：</value>
+  </data>
+  <data name="ASW_ArcadeExtensionsLabel" xml:space="preserve">
+    <value>3. 扫描的文件扩展名格式：</value>
+  </data>
+  <data name="ASW_RomExtension" xml:space="preserve">
+    <value>ROM 的文件扩展名：</value>
+  </data>
+  <data name="ASW_ChdExtension" xml:space="preserve">
+    <value>CHD 的文件扩展名：</value>
+  </data>
+  <data name="ASW_RomMode" xml:space="preserve">
+    <value>4. ROM 模式：</value>
+  </data>
+  <data name="ASW_ChdMode" xml:space="preserve">
+    <value>5. CHD 模式：</value>
+  </data>
+  <data name="ASW_RomOrganization" xml:space="preserve">
+    <value>6. ROM 整理：</value>
+  </data>
+  <data name="ASW_MergeType" xml:space="preserve">
+    <value>合并类型</value>
+  </data>
+  <data name="ASW_NonMergeType" xml:space="preserve">
+    <value>非合并类型</value>
+  </data>
+  <data name="ASW_AutoGroup" xml:space="preserve">
+    <value>自动分组（依据 MAME 代号）</value>
+  </data>
+  <data name="ASW_ConfirmAdd" xml:space="preserve">
+    <value>确定添加</value>
+  </data>
+  <data name="ASW_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="ASW_TabSoftlistScan" xml:space="preserve">
+    <value>Softlist 扫描</value>
+  </data>
+  <data name="ASW_NoExtensionsDefined" xml:space="preserve">
+    <value>当前平台未定义任何文件扩展名格式。</value>
+  </data>
+  <data name="ASW_SystemNotice" xml:space="preserve">
+    <value>系统提示</value>
+  </data>
+  <data name="ASW_NoExtensionFilesFilter" xml:space="preserve">
+    <value>无扩展名文件</value>
+  </data>
+  <data name="ASW_RomFilesFilter" xml:space="preserve">
+    <value>ROM 文件</value>
+  </data>
+  <data name="ASW_SelectManualRomFiles" xml:space="preserve">
+    <value>选择要手动添加的 ROM 文件</value>
+  </data>
+  <data name="ASW_NoExtensionMismatchMessage" xml:space="preserve">
+    <value>当前选择的是“无扩展名”格式，请仅选择没有扩展名的文件。</value>
+  </data>
+  <data name="ASW_FileTypeMismatch" xml:space="preserve">
+    <value>文件格式不匹配</value>
+  </data>
+  <data name="ASW_NoNewFilesAdded" xml:space="preserve">
+    <value>本次选择的文件都已存在于列表中，没有添加重复项目。</value>
+  </data>
+  <data name="ASW_ManualAddRom" xml:space="preserve">
+    <value>手动添加 ROM</value>
+  </data>
+  <data name="ASW_SelectRomFolderToAdd" xml:space="preserve">
+    <value>请选择要加入扫描列表的游戏 ROM 目录</value>
+  </data>
+  <data name="ASW_Notice" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="ASW_FolderAlreadyExists" xml:space="preserve">
+    <value>该目录路径已存在于下方的扫描列表中！</value>
+  </data>
+  <data name="ASW_SelectFolderToRemove" xml:space="preserve">
+    <value>请先在左侧列表中选择要移除的目录路径！</value>
+  </data>
+  <data name="ASW_SelectManualScanFolder" xml:space="preserve">
+    <value>选择手动扫描文件夹</value>
+  </data>
+  <data name="ASW_AssignEmulatorCore" xml:space="preserve">
+    <value>请指定一个要执行的模拟器核心！</value>
+  </data>
+  <data name="ASW_TargetFolderListEmpty" xml:space="preserve">
+    <value>扫描目录列表不能为空！请至少点击【＋】添加一个目标目录。</value>
+  </data>
+  <data name="ASW_InvalidManualFolder" xml:space="preserve">
+    <value>请确认手动选择的目录路径有效且实际存在！</value>
+  </data>
+  <data name="ASW_SelectAtLeastOneExtension" xml:space="preserve">
+    <value>请至少在自动扫描页面勾选一种文件扩展名格式！</value>
+  </data>
+  <data name="ASW_SelectAtLeastOneManualRom" xml:space="preserve">
+    <value>您选择了手动添加模式，请点击【添加】至少选择一款游戏！</value>
+  </data>
+
+  <data name="Bkp_Title" xml:space="preserve">
+    <value>游戏前端 - 设置文件备份管理</value>
+  </data>
+  <data name="Bkp_ListHeader" xml:space="preserve">
+    <value>📦 现有设置文件备份列表（ZIP 格式）：</value>
+  </data>
+  <data name="Bkp_Create" xml:space="preserve">
+    <value>➕ 创建备份</value>
+  </data>
+  <data name="Bkp_Restore" xml:space="preserve">
+    <value>🔄 还原备份</value>
+  </data>
+  <data name="Bkp_Delete" xml:space="preserve">
+    <value>🗑️ 删除备份</value>
+  </data>
+  <data name="Bkp_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Bkp_PreBackupQuestion" xml:space="preserve">
+    <value>是否要先创建平台基本游戏数据，再进行备份？
+
+选择“是”会先创建平台基本游戏数据，然后进行备份。
+选择“否”则直接备份当前 dats 文件夹。</value>
+  </data>
+  <data name="Bkp_PreBackupTitle" xml:space="preserve">
+    <value>备份前设置</value>
+  </data>
+  <data name="Bkp_StatusPreparing" xml:space="preserve">
+    <value>正在准备备份…</value>
+  </data>
+  <data name="Bkp_TitlePreparingSuffix" xml:space="preserve">
+    <value>— 正在准备备份…</value>
+  </data>
+  <data name="Bkp_MissingDats" xml:space="preserve">
+    <value>找不到 dats 文件夹，无法进行备份！</value>
+  </data>
+  <data name="Bkp_Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Bkp_StatusBuildingBasicData" xml:space="preserve">
+    <value>正在创建平台基本游戏数据，请稍候…</value>
+  </data>
+  <data name="Bkp_TitleBuildingBasicDataSuffix" xml:space="preserve">
+    <value>— 正在创建平台基本游戏数据…</value>
+  </data>
+  <data name="Bkp_BasicDataBuildFailed" xml:space="preserve">
+    <value>创建平台基本游戏数据失败，已取消备份。</value>
+  </data>
+  <data name="Bkp_CancelledTitle" xml:space="preserve">
+    <value>备份已取消</value>
+  </data>
+  <data name="Bkp_StatusWaitingForWrite" xml:space="preserve">
+    <value>后台仍在写入 {0}，正在等待写入完成…
+备份管理窗口将保持打开，请稍候。</value>
+  </data>
+  <data name="Bkp_StatusWriteWaitTimeout" xml:space="preserve">
+    <value>等待数据库 {0} 写入完成已超过 1 分钟。请选择是否继续。</value>
+  </data>
+  <data name="Bkp_WriteWaitQuestion" xml:space="preserve">
+    <value>后台数据写入 {0} 已等待超过 1 分钟。
+
+要继续等待写入完成吗？
+选择“是”：再等待 1 分钟，如果仍未完成会再次询问。
+选择“否”：取消本次备份，以便先检查后台写入状态。</value>
+  </data>
+  <data name="Bkp_WriteWaitTitle" xml:space="preserve">
+    <value>后台写入等待时间较长</value>
+  </data>
+  <data name="Bkp_UserCancelled" xml:space="preserve">
+    <value>已根据你的选择取消本次备份。后台写入可能仍在继续，请确认写入完成后再重新备份。</value>
+  </data>
+  <data name="Bkp_Cancelled" xml:space="preserve">
+    <value>备份已取消</value>
+  </data>
+  <data name="Bkp_SnapshotPrepareFailed" xml:space="preserve">
+    <value>ROM SQLite 备份准备未能完成，因此已安全取消本次备份。
+
+GPC 会先等待扫描、编辑及后台写入结束，并尝试同步尚未保存的 ROM 更改。
+如果仍无法创建通过验证的一致性快照，请稍后重试，并保留 GpcDebug 记录以供诊断。</value>
+  </data>
+  <data name="Bkp_NotCompleted" xml:space="preserve">
+    <value>备份未完成</value>
+  </data>
+  <data name="Bkp_StatusSnapshotCreated" xml:space="preserve">
+    <value>SQLite 快照已创建，正在复制 dats 备份数据…</value>
+  </data>
+  <data name="Bkp_StatusCompressing" xml:space="preserve">
+    <value>正在压缩备份文件，请稍候…</value>
+  </data>
+  <data name="Bkp_TitleCompressingSuffix" xml:space="preserve">
+    <value>— 正在压缩备份，窗口仍可响应…</value>
+  </data>
+  <data name="Bkp_StatusComplete" xml:space="preserve">
+    <value>备份完成。</value>
+  </data>
+  <data name="Bkp_Success" xml:space="preserve">
+    <value>备份成功！
+文件名：{0}</value>
+  </data>
+  <data name="Bkp_Complete" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="Bkp_CreateFailed" xml:space="preserve">
+    <value>创建备份失败：{0}</value>
+  </data>
+  <data name="Bkp_StatusRunningCannotClose" xml:space="preserve">
+    <value>备份仍在进行中，请等待完成后再关闭窗口。</value>
+  </data>
+  <data name="Bkp_RestoreConfirm" xml:space="preserve">
+    <value>确定要还原备份 [{0}] 吗？
+
+程序将先验证备份，然后关闭并安全替换 dats。
+还原成功后会删除 temp\dats_rollback_...；如果回滚失败，则会保留数据以供恢复。</value>
+  </data>
+  <data name="Bkp_RestoreConfirmTitle" xml:space="preserve">
+    <value>确认安全还原</value>
+  </data>
+  <data name="Bkp_EmptyZip" xml:space="preserve">
+    <value>备份 ZIP 为空。</value>
+  </data>
+  <data name="Bkp_UnsafeZipPath" xml:space="preserve">
+    <value>备份文件包含不安全的路径：{0}</value>
+  </data>
+  <data name="Bkp_MissingSqlite" xml:space="preserve">
+    <value>备份 ZIP 解压后找不到 dats\rom_data.sqlite3 或旧版 dats\rom_cache.sqlite3。
+此备份不包含可还原的 SQLite ROM 缓存；现有数据尚未被替换。</value>
+  </data>
+  <data name="Bkp_InvalidSqlite" xml:space="preserve">
+    <value>备份中的 {0} 完整性或结构验证失败，已拒绝还原。</value>
+  </data>
+  <data name="Bkp_MissingExePath" xml:space="preserve">
+    <value>无法获取主程序可执行文件路径。</value>
+  </data>
+  <data name="Bkp_CannotStartRestore" xml:space="preserve">
+    <value>无法启动安全还原程序。</value>
+  </data>
+  <data name="Bkp_RestoreLaunchInfo" xml:space="preserve">
+    <value>备份已通过初步验证。程序即将关闭，独立进程将在主程序完全退出后替换 dats。
+
+还原成功后将清除 temp\dats_rollback_...；如果回滚失败，则会保留以供恢复。
+如有问题，请查看 logs\restore_log.txt。</value>
+  </data>
+  <data name="Bkp_PrepareRestoreTitle" xml:space="preserve">
+    <value>准备还原</value>
+  </data>
+  <data name="Bkp_RestoreAborted" xml:space="preserve">
+    <value>未执行还原，现有 dats 尚未被替换。
+
+原因：{0}</value>
+  </data>
+  <data name="Bkp_RestoreAbortedTitle" xml:space="preserve">
+    <value>安全还原已中止</value>
+  </data>
+  <data name="Bkp_MoveDirectoryFailed" xml:space="preserve">
+    <value>无法移动文件夹，已重试 {0} 次：{1}</value>
+  </data>
+  <data name="Bkp_DeleteDirectoryFailed" xml:space="preserve">
+    <value>无法删除文件夹，已重试 {0} 次：{1}</value>
+  </data>
+  <data name="Bkp_DeleteConfirm" xml:space="preserve">
+    <value>确定要删除备份 [{0}] 吗？</value>
+  </data>
+  <data name="Bkp_DeleteConfirmTitle" xml:space="preserve">
+    <value>确认删除</value>
+  </data>
+  <data name="Bkp_DeleteFailed" xml:space="preserve">
+    <value>删除失败：{0}</value>
+  </data>
+  <data name="Mame_Title" xml:space="preserve">
+    <value>MAME 数据库生成器</value>
+  </data>
+  <data name="Mame_GenerateDatabase" xml:space="preserve">
+    <value>生成数据库</value>
+  </data>
+  <data name="Mame_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Mame_TabSettings" xml:space="preserve">
+    <value>MAME 设置</value>
+  </data>
+  <data name="Mame_XmlPathLabel" xml:space="preserve">
+    <value>MAME.xml 文件：</value>
+  </data>
+  <data name="Mame_UseMameExe" xml:space="preserve">
+    <value>使用 MAME 可执行文件生成</value>
+  </data>
+  <data name="Mame_LanguageIniLabel" xml:space="preserve">
+    <value>Language.ini 文件：</value>
+  </data>
+  <data name="Mame_CategoryIniLabel" xml:space="preserve">
+    <value>Category.ini 文件：</value>
+  </data>
+  <data name="Mame_VersionLabel" xml:space="preserve">
+    <value>MAME 版本：</value>
+  </data>
+  <data name="Mame_LanguageVersionLabel" xml:space="preserve">
+    <value>Language 版本：</value>
+  </data>
+  <data name="Mame_CategoryVersionLabel" xml:space="preserve">
+    <value>Category 版本：</value>
+  </data>
+  <data name="Mame_NotCreated" xml:space="preserve">
+    <value>尚未创建</value>
+  </data>
+  <data name="Mame_Waiting" xml:space="preserve">
+    <value>等待操作...</value>
+  </data>
+  <data name="Mame_ExeFileLabel" xml:space="preserve">
+    <value>MAME.exe 文件：</value>
+  </data>
+  <data name="Mame_XmlFileLabel" xml:space="preserve">
+    <value>MAME.xml 文件：</value>
+  </data>
+  <data name="Mame_ExeToolTip" xml:space="preserve">
+    <value>请选择 mame.exe；生成的 XML 将暂存于 temp\mame.xml</value>
+  </data>
+  <data name="Mame_XmlToolTip" xml:space="preserve">
+    <value>请选择现有的 MAME XML 文件</value>
+  </data>
+  <data name="Mame_InvalidExe" xml:space="preserve">
+    <value>请选择有效的 MAME.exe 文件！</value>
+  </data>
+  <data name="Mame_InvalidXml" xml:space="preserve">
+    <value>请选择有效的 XML 文件！</value>
+  </data>
+  <data name="Mame_ExeRequired" xml:space="preserve">
+    <value>请选择 MAME 可执行文件（.exe）。</value>
+  </data>
+  <data name="Mame_StatusUsingExe" xml:space="preserve">
+    <value>正在使用 MAME 生成 XML...</value>
+  </data>
+  <data name="Mame_StatusParsing" xml:space="preserve">
+    <value>正在解析...</value>
+  </data>
+  <data name="Mame_InvalidGeneratedXml" xml:space="preserve">
+    <value>MAME 未生成有效的 XML 文件。请确认 mame.exe 是否可以正常运行。</value>
+  </data>
+  <data name="Mame_StatusParsingXml" xml:space="preserve">
+    <value>正在解析 MAME XML...</value>
+  </data>
+  <data name="Mame_NoMachineEntries" xml:space="preserve">
+    <value>在 MAME XML 中未找到任何 machine 项目，无法生成数据库。</value>
+  </data>
+  <data name="Mame_StatusParsingCategory" xml:space="preserve">
+    <value>正在解析 Category INI...</value>
+  </data>
+  <data name="Mame_StatusParsingLanguage" xml:space="preserve">
+    <value>正在解析 Language INI...</value>
+  </data>
+  <data name="Mame_StatusGenerateDb" xml:space="preserve">
+    <value>解析完成！开始生成数据库</value>
+  </data>
+  <data name="Mame_StatusComplete" xml:space="preserve">
+    <value>解析完成！</value>
+  </data>
+  <data name="Mame_Complete" xml:space="preserve">
+    <value>数据库生成完成！</value>
+  </data>
+  <data name="Mame_StatusCancelled" xml:space="preserve">
+    <value>操作已取消。</value>
+  </data>
+  <data name="Mame_GenerateFailed" xml:space="preserve">
+    <value>生成数据库失败：{0}</value>
+  </data>
+  <data name="Mame_StatusFailed" xml:space="preserve">
+    <value>操作失败。</value>
+  </data>
+  <data name="Mame_StatusGeneratingXml" xml:space="preserve">
+    <value>正在执行 mame.exe -listxml，请稍候...</value>
+  </data>
+  <data name="Mame_CannotStartExe" xml:space="preserve">
+    <value>无法启动 MAME 可执行文件。</value>
+  </data>
+  <data name="Mame_ProcessFailed" xml:space="preserve">
+    <value>MAME 执行失败（退出代码 {0}）。
+{1}</value>
+  </data>
+  <data name="Mame_ListXmlEmpty" xml:space="preserve">
+    <value>MAME -listxml 没有输出内容。{0}</value>
+  </data>
+  <data name="Mame_NoVersionInXml" xml:space="preserve">
+    <value>MAME 已结束，但生成的 XML 不包含有效的 MAME 版本信息。</value>
+  </data>
+  <data name="Mame_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Mame_TerminateConfirm" xml:space="preserve">
+    <value>确定要终止 MAME 数据库生成吗？</value>
+  </data>
+  <data name="Mame_SelectExeDialog" xml:space="preserve">
+    <value>选择 MAME 可执行文件</value>
+  </data>
+  <data name="Mame_SelectXmlDialog" xml:space="preserve">
+    <value>选择 XML 文件</value>
+  </data>
+  <data name="Mame_SelectLanguageIni" xml:space="preserve">
+    <value>选择 Language INI</value>
+  </data>
+  <data name="Mame_SelectCategoryIni" xml:space="preserve">
+    <value>选择 Category INI</value>
+  </data>
+  <data name="Mame_SaveDbFailed" xml:space="preserve">
+    <value>保存数据库时发生错误：{0}</value>
+  </data>
+  <data name="Mame_Unknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="Mame_ExeFilter" xml:space="preserve">
+    <value>MAME 可执行文件 (*.exe)</value>
+  </data>
+  <data name="Mame_XmlFilter" xml:space="preserve">
+    <value>XML 文件 (*.xml)</value>
+  </data>
+  <data name="Mame_IniFilter" xml:space="preserve">
+    <value>INI 文件 (*.ini)</value>
+  </data>
+  <data name="Mame_AllFilesFilter" xml:space="preserve">
+    <value>所有文件 (*.*)</value>
+  </data>
+  <data name="AddPlatformInvalidSelection" xml:space="preserve">
+    <value>请先在左侧平台树状图中选择以下任一节点，然后使用“新建平台”：街机、家用主机、掌上游戏机、个人电脑，或 Softlist 第二／第三层平台。</value>
+  </data>
+  <data name="MenuGameNotExecutable" xml:space="preserve">
+    <value>当前选中的游戏无法直接运行。</value>
+  </data>
+
+  <data name="GNS_Title" xml:space="preserve">
+    <value>游戏名称管理与 AI 设置</value>
+  </data>
+  <data name="GNS_NameLanguageSection" xml:space="preserve">
+    <value>游戏名称语言设置：</value>
+  </data>
+  <data name="GNS_EnglishRecommendation" xml:space="preserve">
+    <value>强烈建议使用 English，以获得最佳效果。</value>
+  </data>
+  <data name="GNS_CurrentNameLanguage" xml:space="preserve">
+    <value>当前游戏名称语言：</value>
+  </data>
+  <data name="GNS_RenameBehaviorSection" xml:space="preserve">
+    <value>重命名行为（搜索译名时的处理方式）：</value>
+  </data>
+  <data name="GNS_KeepCurrentName" xml:space="preserve">
+    <value>保留当前游戏名称</value>
+  </data>
+  <data name="GNS_ChangeToLanguageName" xml:space="preserve">
+    <value>将游戏名称更改为游戏语言名称</value>
+  </data>
+  <data name="GNS_RenameBehaviorHint" xml:space="preserve">
+    <value>（目的：AI 搜索时，仅针对原始游戏名称与目标游戏语言不同的部分进行补全和翻译）</value>
+  </data>
+  <data name="GNS_AiSettingsSection" xml:space="preserve">
+    <value>AI 服务与 API 密钥设置（支持 Windows DPAPI 安全加密）：游戏标题翻译三选一即可</value>
+  </data>
+  <data name="GNS_GeminiService" xml:space="preserve">
+    <value>Google Gemini API（推荐，免费额度较大）</value>
+  </data>
+  <data name="GNS_ScreenshotTranslationHint" xml:space="preserve">
+    <value>截图翻译无需选择此服务，但必须设置此服务可用的模型和密钥</value>
+  </data>
+  <data name="GNS_ModelLabel" xml:space="preserve">
+    <value>模型：</value>
+  </data>
+  <data name="GNS_ViewGeminiModels" xml:space="preserve">
+    <value>查看 Gemini 模型列表</value>
+  </data>
+  <data name="GNS_ApiKeyLabel" xml:space="preserve">
+    <value>密钥：</value>
+  </data>
+  <data name="GNS_GetGeminiKey" xml:space="preserve">
+    <value>申请 Google Gemini 密钥</value>
+  </data>
+  <data name="GNS_GroqService" xml:space="preserve">
+    <value>Groq API（速度极快）</value>
+  </data>
+  <data name="GNS_ViewGroqModels" xml:space="preserve">
+    <value>查看 Groq 模型列表</value>
+  </data>
+  <data name="GNS_GetGroqKey" xml:space="preserve">
+    <value>申请 Groq 密钥</value>
+  </data>
+  <data name="GNS_OpenRouterService" xml:space="preserve">
+    <value>OpenRouter（多模型整合，部分模型需付费）</value>
+  </data>
+  <data name="GNS_ViewOpenRouterModels" xml:space="preserve">
+    <value>查看 OpenRouter 模型总览</value>
+  </data>
+  <data name="GNS_GetOpenRouterKey" xml:space="preserve">
+    <value>申请 OpenRouter 密钥</value>
+  </data>
+  <data name="GNS_TranslationLanguageSection" xml:space="preserve">
+    <value>游戏翻译目标语言设置：</value>
+  </data>
+  <data name="GNS_TranslateInto" xml:space="preserve">
+    <value>翻译成：</value>
+  </data>
+  <data name="GNS_Save" xml:space="preserve">
+    <value>保存设置</value>
+  </data>
+  <data name="GNS_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="GNS_SaveSuccess" xml:space="preserve">
+    <value>游戏名称与 AI 设置已安全保存！</value>
+  </data>
+<data name="LS_Title" xml:space="preserve"><value>游戏语言管理</value></data><data name="LS_Description" xml:space="preserve"><value>管理游戏可使用的语言，变更将保存到 dats\language.json。</value></data><data name="LS_ListHeader" xml:space="preserve"><value>语言列表</value></data><data name="LS_Add" xml:space="preserve"><value>添加</value></data><data name="LS_Edit" xml:space="preserve"><value>修改</value></data><data name="LS_Delete" xml:space="preserve"><value>删除</value></data><data name="LS_MoveUp" xml:space="preserve"><value>上移</value></data><data name="LS_MoveDown" xml:space="preserve"><value>下移</value></data><data name="LS_SortAlphabetically" xml:space="preserve"><value>按字母顺序排序</value></data><data name="LS_SaveHint" xml:space="preserve"><value>修改完成后请点击“保存”。</value></data><data name="LS_Cancel" xml:space="preserve"><value>取消</value></data><data name="LS_Save" xml:space="preserve"><value>保存</value></data><data name="LS_Ok" xml:space="preserve"><value>确定</value></data><data name="LS_EmptyName" xml:space="preserve"><value>语言名称不能为空。</value></data><data name="LS_AddPromptTitle" xml:space="preserve"><value>添加语言</value></data><data name="LS_EditPromptTitle" xml:space="preserve"><value>修改语言</value></data><data name="LS_AddPrompt" xml:space="preserve"><value>请输入语言名称：</value></data><data name="LS_EditPrompt" xml:space="preserve"><value>请输入新的语言名称：</value></data><data name="LS_Duplicate" xml:space="preserve"><value>此语言已存在。</value></data><data name="LS_Added" xml:space="preserve"><value>已添加语言，尚未保存。</value></data><data name="LS_Edited" xml:space="preserve"><value>已修改语言，尚未保存。</value></data><data name="LS_DeleteConfirm" xml:space="preserve"><value>确定要删除语言“{0}”吗？</value></data><data name="LS_Deleted" xml:space="preserve"><value>已删除语言，尚未保存。</value></data><data name="LS_Reordered" xml:space="preserve"><value>已调整语言顺序，尚未保存。</value></data><data name="LS_Sorted" xml:space="preserve"><value>已按字母顺序排序，尚未保存。</value></data><data name="LS_Saved" xml:space="preserve"><value>语言设置已成功保存。</value></data><data name="LS_ReadFailed" xml:space="preserve"><value>读取 language.json 失败：{0}</value></data><data name="LS_SaveFailed" xml:space="preserve"><value>保存 language.json 失败：{0}</value></data><data name="LS_UnsavedConfirm" xml:space="preserve"><value>当前有尚未保存的修改，确定要放弃吗？</value></data><data name="LS_WindowTitle" xml:space="preserve"><value>游戏语言管理</value></data><data name="MTS_Title" xml:space="preserve"><value>MAME 与 Softlist 说明文件路径设置</value></data><data name="MTS_MameInfoPath" xml:space="preserve"><value>mameinfo.dat 文件路径：</value></data><data name="MTS_HistoryPath" xml:space="preserve"><value>history.dat 文件路径：</value></data><data name="MTS_CommandPath" xml:space="preserve"><value>command.dat 文件路径：</value></data><data name="MTS_Browse" xml:space="preserve"><value>浏览...</value></data><data name="MTS_Save" xml:space="preserve"><value>保存设置</value></data><data name="MTS_Cancel" xml:space="preserve"><value>取消</value></data><data name="MTS_MameInfoFilter" xml:space="preserve"><value>mameinfo.dat 文件 (mameinfo.dat)</value></data><data name="MTS_HistoryFilter" xml:space="preserve"><value>History 文件 (history.dat;history.xml)</value></data><data name="MTS_CommandFilter" xml:space="preserve"><value>command.dat 文件 (command.dat)</value></data><data name="MTS_AllFiles" xml:space="preserve"><value>所有文件 (*.*)</value></data><data name="MTS_SelectMameInfo" xml:space="preserve"><value>请选择 mameinfo.dat</value></data><data name="MTS_SelectHistory" xml:space="preserve"><value>请选择 History 文件</value></data><data name="MTS_SelectCommand" xml:space="preserve"><value>请选择 command.dat</value></data><data name="DGS_Title" xml:space="preserve"><value>数据模式项目管理</value></data><data name="DGS_Description" xml:space="preserve"><value>勾选要显示的字段，并调整字段顺序。游戏名称固定在第一列。</value></data><data name="DGS_Fixed" xml:space="preserve"><value>固定</value></data><data name="DGS_MoveUp" xml:space="preserve"><value>↑ 上移</value></data><data name="DGS_MoveDown" xml:space="preserve"><value>↓ 下移</value></data><data name="DGS_Save" xml:space="preserve"><value>保存</value></data><data name="DGS_Cancel" xml:space="preserve"><value>取消</value></data><data name="GW_Title" xml:space="preserve"><value>创建游戏群组</value></data><data name="GW_GroupName" xml:space="preserve"><value>群组名称（默认为选中的第一款游戏）：</value></data><data name="GW_AlternativeName" xml:space="preserve"><value>群组译名（默认为选中的第一款游戏）：</value></data><data name="GW_DefaultGame" xml:space="preserve"><value>群组默认启动游戏：</value></data><data name="GW_Create" xml:space="preserve"><value>确认创建群组</value></data><data name="GW_Cancel" xml:space="preserve"><value>取消</value></data><data name="GW_UndefinedGroup" xml:space="preserve"><value>未命名群组</value></data><data name="GW_ChangeAnchorTitle" xml:space="preserve"><value>更改群组默认游戏</value></data><data name="GW_CurrentGroup" xml:space="preserve"><value>当前群组：</value></data><data name="GW_ChangeAnchor" xml:space="preserve"><value>确认更改默认游戏</value></data><data name="GW_SelectDefault" xml:space="preserve"><value>请选择一个默认启动的游戏！</value></data><data name="SW_Title" xml:space="preserve"><value>系列设置中心</value></data><data name="SW_Name" xml:space="preserve"><value>系列名称：</value></data><data name="SW_Icon" xml:space="preserve"><value>系列图标：</value></data><data name="SW_Refresh" xml:space="preserve"><value>更新</value></data><data name="SW_ImagePath" xml:space="preserve"><value>代表图片路径：</value></data><data name="SW_Browse" xml:space="preserve"><value>浏览...</value></data><data name="SW_Description" xml:space="preserve"><value>系列说明（支持换行）：</value></data><data name="SW_Save" xml:space="preserve"><value>确认保存</value></data><data name="SW_Delete" xml:space="preserve"><value>🗑️ 删除</value></data><data name="SW_Cancel" xml:space="preserve"><value>取消</value></data><data name="SW_ImageFilter" xml:space="preserve"><value>图片文件 (*.jpg;*.jpeg;*.png;*.bmp)</value></data><data name="SW_AllFiles" xml:space="preserve"><value>所有文件 (*.*)</value></data><data name="SW_SelectImage" xml:space="preserve"><value>选择系列代表图片</value></data><data name="SW_InvalidName" xml:space="preserve"><value>请输入正确的系列名称！</value></data><data name="SW_Notice" xml:space="preserve"><value>提示</value></data><data name="SW_DeleteConfirm" xml:space="preserve"><value>确定要删除系列【{0}】吗？\n移除后，该系列下的所有游戏都将恢复为无系列状态。</value></data><data name="SW_DeleteConfirmTitle" xml:space="preserve"><value>确认删除</value></data><data name="BEB_Title" xml:space="preserve"><value>批量修改</value></data><data name="BEB_Unchanged" xml:space="preserve"><value>不变</value></data><data name="BEB_Yes" xml:space="preserve"><value>是</value></data><data name="BEB_No" xml:space="preserve"><value>否</value></data><data name="BEB_Cancel" xml:space="preserve"><value>取消</value></data><data name="BEB_Apply" xml:space="preserve"><value>应用</value></data><data name="BEB_SelectedCount" xml:space="preserve"><value>已选择：{0} 款游戏</value></data><data name="BEC_Title" xml:space="preserve"><value>批量修改公司</value></data><data name="BEC_Company" xml:space="preserve"><value>公司：</value></data><data name="BEC_Cancel" xml:space="preserve"><value>取消</value></data><data name="BEC_Apply" xml:space="preserve"><value>应用</value></data><data name="BEC_SelectedCount" xml:space="preserve"><value>已选择：{0} 款游戏</value></data><data name="BEC_EnterCompany" xml:space="preserve"><value>请输入公司名称。</value></data><data name="BEC_Notice" xml:space="preserve"><value>提示</value></data><data name="BEE_Title" xml:space="preserve"><value>批量修改运行模拟器</value></data><data name="BEE_Cancel" xml:space="preserve"><value>取消</value></data><data name="BEE_Apply" xml:space="preserve"><value>应用</value></data><data name="BEE_SelectedCount" xml:space="preserve"><value>已选择：{0} 款游戏</value></data><data name="BEE_Platform" xml:space="preserve"><value>平台：{0}</value></data><data name="BEE_SelectEmulator" xml:space="preserve"><value>请选择运行模拟器。</value></data><data name="BEE_Notice" xml:space="preserve"><value>提示</value></data><data name="BEM_Title" xml:space="preserve"><value>批量修改游戏媒体类型</value></data><data name="BEM_Cancel" xml:space="preserve"><value>取消</value></data><data name="BEM_Apply" xml:space="preserve"><value>应用</value></data><data name="BEM_SelectedCount" xml:space="preserve"><value>已选择：{0} 款游戏</value></data><data name="BEM_Default" xml:space="preserve"><value>默认</value></data><data name="BEM_DefaultDesc" xml:space="preserve"><value>完整图片定义：根据平台实际定义的图片类型和说明书设置。</value></data><data name="BEM_PhysicalWithManual" xml:space="preserve"><value>实体版，含说明书</value></data><data name="BEM_PhysicalWithManualDesc" xml:space="preserve"><value>完整图片定义：7 种标准图片，并包含 Manual。</value></data><data name="BEM_PhysicalNoManual" xml:space="preserve"><value>实体版，不含说明书</value></data><data name="BEM_PhysicalNoManualDesc" xml:space="preserve"><value>完整图片定义：7 种标准图片，不包含 Manual。</value></data><data name="BEM_DigitalWithManual" xml:space="preserve"><value>数字下载版，含说明书</value></data><data name="BEM_DigitalWithManualDesc" xml:space="preserve"><value>完整图片定义：Title、ScreenShot、Front、Flyer，以及 Manual。</value></data><data name="BEM_DigitalNoManual" xml:space="preserve"><value>数字下载版，不含说明书</value></data><data name="BEM_DigitalNoManualDesc" xml:space="preserve"><value>完整图片定义：Title、ScreenShot、Front、Flyer；不包含 Manual。</value></data><data name="BEM_SelectMediaType" xml:space="preserve"><value>请选择游戏媒体类型。</value></data><data name="BEM_Notice" xml:space="preserve"><value>提示</value></data><data name="BET_Title" xml:space="preserve"><value>批量修改</value></data><data name="BET_TypeTitle" xml:space="preserve"><value>批量修改类型</value></data><data name="BET_LanguageTitle" xml:space="preserve"><value>批量修改语言</value></data><data name="BET_SeriesTitle" xml:space="preserve"><value>批量修改经典系列</value></data><data name="BET_SelectedCount" xml:space="preserve"><value>已选择 {0} 款游戏</value></data><data name="BET_SelectedCountDefault" xml:space="preserve"><value>已选择 2 款游戏</value></data><data name="BET_Cancel" xml:space="preserve"><value>取消</value></data><data name="BET_Apply" xml:space="preserve"><value>应用</value></data><data name="BEB_AdultTitle" xml:space="preserve"><value>批量修改 18+</value></data><data name="BEB_ClearedTitle" xml:space="preserve"><value>批量修改已通关状态</value></data><data name="GStat_Title" xml:space="preserve"><value>GPC 游戏统计</value></data><data name="GStat_CalculatingTitle" xml:space="preserve"><value>GPC 游戏统计 - 正在计算…</value></data><data name="GStat_LoadFailedTitle" xml:space="preserve"><value>GPC 游戏统计 - 加载失败</value></data><data name="GStat_LoadError" xml:space="preserve"><value>加载游戏统计时发生错误：
+{0}</value></data><data name="GStat_Name" xml:space="preserve"><value>名称</value></data><data name="GStat_Count" xml:space="preserve"><value>数量</value></data><data name="GStat_Denominator" xml:space="preserve"><value>基准游戏数</value></data><data name="GStat_Percentage" xml:space="preserve"><value>百分比</value></data><data name="GStat_PlatformImageStatisticsTitle" xml:space="preserve"><value>平台图片与说明书统计</value></data><data name="GStat_Platform" xml:space="preserve"><value>平台</value></data><data name="GStat_ImageTypeOrManual" xml:space="preserve"><value>图片类型或说明书</value></data><data name="GStat_GamesWithImage" xml:space="preserve"><value>有图片的游戏数</value></data><data name="GStat_BaselineGameCount" xml:space="preserve"><value>基准游戏数</value></data><data name="GStat_CompletionRate" xml:space="preserve"><value>完成率</value></data><data name="GStat_Top10Title" xml:space="preserve"><value>游玩时间最长的游戏 Top 10：</value></data><data name="GStat_GameName" xml:space="preserve"><value>游戏名称</value></data><data name="GStat_RuntimePlatform" xml:space="preserve"><value>运行平台</value></data><data name="GStat_TotalPlayTime" xml:space="preserve"><value>累计游玩时间</value></data><data name="GStat_Close" xml:space="preserve"><value>关闭</value></data><data name="GStat_AllGameFiles" xml:space="preserve"><value>全部游戏文件数</value></data><data name="GStat_AllGames" xml:space="preserve"><value>全部游戏数</value></data><data name="GStat_AllGroups" xml:space="preserve"><value>全部群组数</value></data><data name="GStat_AllPlatforms" xml:space="preserve"><value>全部平台数</value></data><data name="GStat_NonExecutableGames" xml:space="preserve"><value>不可执行游戏数</value></data><data name="GStat_MissingGameFiles" xml:space="preserve"><value>游戏文件不存在数</value></data><data name="GStat_AdultGames" xml:space="preserve"><value>18+ 游戏数</value></data><data name="GStat_CompletedGames" xml:space="preserve"><value>已通关游戏数</value></data><data name="GStat_FavoriteGames" xml:space="preserve"><value>我的最爱游戏数</value></data><data name="GStat_ClassicSeries" xml:space="preserve"><value>经典系列数</value></data><data name="GStat_ClassicSeriesGames" xml:space="preserve"><value>经典系列游戏总数</value></data><data name="GStat_FullImageCompleteGames" xml:space="preserve"><value>完整图片游戏数</value></data><data name="GStat_ImageCountPrefix" xml:space="preserve"><value>图片数：{0}</value></data><data name="GStat_ManualCountPrefix" xml:space="preserve"><value>说明书数：Manual</value></data><data name="GStat_UnnamedGame" xml:space="preserve"><value>（未命名游戏）</value></data><data name="About_Title" xml:space="preserve"><value>关于 GamePowerCenter</value></data><data name="About_Author" xml:space="preserve"><value>作者：Marty Chen</value></data><data name="About_License" xml:space="preserve"><value>本软件以 GPL v3 许可证开源</value></data><data name="About_Confirm" xml:space="preserve"><value>确定</value></data><data name="About_VersionTitleFormat" xml:space="preserve"><value>GamePowerCenter - 复古游戏管理前端 v{0}</value></data><data name="Loading_Title" xml:space="preserve"><value>加载中</value></data><data name="Loading_Initializing" xml:space="preserve"><value>正在初始化系统...</value></data><data name="PlatformDataBuildConfirm" xml:space="preserve"><value>此功能会根据目前各个“普通平台”的游戏数据，建立／重建平台基本游戏数据库。
+
+数据库会以游戏文件的“无扩展名文件名”作为比对依据，保存游戏名称、译名、类型、语言、公司、年份、玩家人数等基本资料。
+
+日后普通平台重新扫描时，只要找到相同文件名，就可以重新套用这些基本资料。
+
+MAME 与 Softlist 不会使用此数据库。
+
+Group Parent 不是独立游戏；建立数据库时会使用其 clone A 的资料，Parent 自己的 RomName 不会用来覆盖 A。
+
+注意：只有按下此功能时才会建立或修改平台基本数据库，平时扫描不会修改数据库。
+
+确定要建立吗？</value></data><data name="PlatformDataBuildCompletedTitle" xml:space="preserve"><value>完成</value></data><data name="PlatformDataConflictHeader" xml:space="preserve"><value>建立平台基本游戏资料时，发现同一平台存在 RomFileName 相同、但其他基本资料不同的项目。</value></data><data name="PlatformDataConflictCount" xml:space="preserve"><value>冲突项目数：{0}</value></data><data name="PlatformDataConflictPolicy" xml:space="preserve"><value>每个 RomFileName 仅保留第一笔平台基本资料；其他冲突资料不会写入基本资料库。用户清单中的 ROM 不会被合并或删除。</value></data><data name="PlatformDataConflictMore" xml:space="preserve"><value>另有 {0} 组未列出。</value></data><data name="PlatformDataBuildError" xml:space="preserve"><value>建立平台基本游戏资料时发生错误：
+
+{0}</value></data><data name="DiagSeverityWarning" xml:space="preserve"><value>[警告]</value></data><data name="DiagSeverityError" xml:space="preserve"><value>[异常]</value></data><data name="DiagSeverityRepairable" xml:space="preserve"><value>[可修复]</value></data><data name="DiagReportSourceMemory" xml:space="preserve"><value>目前内存缓存</value></data><data name="DiagReportSourceDisk" xml:space="preserve"><value>磁盘 SQLite ROM 缓存</value></data><data name="DiagReportTitle" xml:space="preserve"><value>GamePowerCenter 游戏数据完整性诊断报告</value></data><data name="DiagReportTimeLabel" xml:space="preserve"><value>诊断时间：</value></data><data name="DiagReportVersionLabel" xml:space="preserve"><value>程序版本：</value></data><data name="DiagReportModeLabel" xml:space="preserve"><value>诊断模式：</value></data><data name="DiagReportMemoryRowsLabel" xml:space="preserve"><value>当前内存数据笔数：</value></data><data name="DiagReportDiskRowsLabel" xml:space="preserve"><value>磁盘 rom_data.sqlite3 数据笔数：</value></data><data name="DiagReportRecoveryFilesLabel" xml:space="preserve"><value>检测到的 Recovery 文件数：</value></data><data name="DiagReportMemoryMarginLabel" xml:space="preserve"><value>内存 DisplayMargin 格式异常笔数：</value></data><data name="DiagReportDiskMarginLabel" xml:space="preserve"><value>磁盘 DisplayMargin 格式异常笔数：</value></data><data name="DiagReportErrorsLabel" xml:space="preserve"><value>异常数量：</value></data><data name="DiagReportWarningsLabel" xml:space="preserve"><value>警告数量：</value></data><data name="DiagReportNoIssues" xml:space="preserve"><value>未发现群组结构或缓存比对问题。</value></data><data name="DiagReportDetails" xml:space="preserve"><value>详细结果：</value></data><data name="DiagReportNote" xml:space="preserve"><value>注意：本报告不检查 ROM／图片文件是否实际存在，也不会执行 Scan 或自动修复。</value></data><data name="DiagIssueDisplayMargin" xml:space="preserve"><value>{0} DisplayMargin 格式不符合预期；来源={1}; 平台={2}; 游戏={3}; 文件名={4}; IsGroupParent={5}; IsGroupChild={6}; GroupId={7}; 实际值=[{8}]; 预期值=[{9}]</value></data><data name="DiagIssueDuplicateChildPath" xml:space="preserve"><value>{0} 同平台同 PathName 的 Child 重复（{1} 笔，预计移除 {2} 笔）；来源={3}; 平台={4}; RomPath={5}; GroupId={6}</value></data><data name="DiagIssueDuplicateFileConflict" xml:space="preserve"><value>{0} 同平台同 RomFileName 的平台基本资料不同；来源={1}; 平台={2}; RomFileName={3}; 项目数={4}。除 RomFileName 外，任一基本资料字段不同即视为冲突。</value></data><data name="DiagIssueParentChildBoth" xml:space="preserve"><value>{0} 同一笔资料同时标记为 Parent 与 Child；{1}</value></data><data name="DiagIssueMissingGroupId" xml:space="preserve"><value>{0} 群组资料缺少 GroupId；{1}</value></data><data name="DiagIssueParentNotFound" xml:space="preserve"><value>{0} 找不到相同平台及 GroupId 的 Parent；{1}</value></data><data name="DiagIssueParentNoChild" xml:space="preserve"><value>{0} Parent 没有对应的 Child；{1}</value></data><data name="DiagIssueDuplicateParent" xml:space="preserve"><value>{0} 同一平台出现重复的 Parent/GroupId（{1} 笔）；来源={2}; 平台={3}; Parent={4}; Anchor={5}; GroupId={6}</value></data><data name="DiagIssueAnchorChildMissing" xml:space="preserve"><value>{0} 找不到文件名或路径与 Parent 相符的 Anchor Child；来源={1}; 平台={2}; Parent={3}; Anchor={4}; GroupId={5}; Child 数={6}</value></data><data name="DiagIssueDiskNull" xml:space="preserve"><value>{0} rom_data.sqlite3 读取结果为 null。</value></data><data name="DiagIssueRowCountMismatch" xml:space="preserve"><value>{0} 内存与 {1} 笔数不同；内存={2}; 磁盘={3}</value></data><data name="DiagIssueMemoryOnlyKey" xml:space="preserve"><value>{0} 内存中有、磁盘缓存中没有的群组／游戏识别资料：{1}</value></data><data name="DiagIssueDiskOnlyKey" xml:space="preserve"><value>{0} 磁盘缓存中有、内存中没有的群组／游戏识别资料：{1}</value></data><data name="DiagIssueSqliteMissing" xml:space="preserve"><value>{0} 找不到有效的 rom_data.sqlite3：{1}</value></data><data name="DiagIssueSqliteReadFailed" xml:space="preserve"><value>{0} 读取 SQLite ROM 缓存失败：{1}</value></data><data name="DiagIssueRecoveryGroupsMissing" xml:space="preserve"><value>{0} Recovery 缺少 Groups 字段；平台={1}; 文件={2}</value></data><data name="DiagIssueRecoveryGroupIdMissing" xml:space="preserve"><value>{0} Recovery 群组缺少 GroupId；平台={1}; Anchor={2}; 文件={3}</value></data><data name="DiagIssueRecoveryDuplicateId" xml:space="preserve"><value>{0} Recovery 出现重复的 GroupId；平台={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryParentMissing" xml:space="preserve"><value>{0} Recovery 中有群组定义，但当前内存中没有对应的 Parent；平台={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryAnchorMismatch" xml:space="preserve"><value>{0} Recovery Anchor 与当前 Parent 的文件名／路径不一致；平台={1}; Parent={2}; Recovery Anchor={3}; Parent Anchor={4}; GroupId={5}</value></data><data name="DiagIssueRecoveryReadFailed" xml:space="preserve"><value>{0} Recovery 文件读取／解析失败；平台={1}; 文件={2}; 原因={3}</value></data><data name="DiagReportModeFullReadOnly" xml:space="preserve"><value>完整诊断（只读；不修复、不写回游戏数据）</value></data><data name="PlatformDataConflictDetail" xml:space="preserve"><value>平台={0}; RomFileName={1}; 保留第一笔基本资料，忽略 {2} 笔不同资料。</value></data><data name="DiagIssueContext" xml:space="preserve"><value>来源={0}; 平台={1}; 游戏={2}; 文件名={3}; Parent/Anchor={4}; GroupId={5}</value></data><data name="DiagUnknownValue" xml:space="preserve"><value>未知</value></data><data name="DialogTitleCacheWriteLock" xml:space="preserve"><value>防冲突锁定</value></data><data name="DialogTitleIniNoMatch" xml:space="preserve"><value>比对结果为 0</value></data><data name="DialogTitleOpenImageFolder" xml:space="preserve"><value>打开图片文件夹</value></data><data name="DialogTitleImageImport" xml:space="preserve"><value>无法导入图片</value></data><data name="MsgImageRenameMissingOriginal" xml:space="preserve"><value>找不到原本对应的游戏文件 A，但已找到 {0} 个对应图片文件 B：
+
+{1}
+
+是否将这些图片文件全部改为新文件名【{2}】？</value></data><data name="MsgImageRenameBothExist" xml:space="preserve"><value>原本的游戏文件 A 与对应图片文件 B 都存在。
+
+A：{0}
+B（共 {1} 个）：
+{2}
+
+是否同时更改游戏文件名与所有对应图片文件名？</value></data><data name="MsgImageRenameGameOnly" xml:space="preserve"><value>原本的游戏文件 A 存在，但找不到对应的图片文件 B。
+
+A：{0}
+
+是否同时更改游戏文件名？</value></data><data name="MsgManualImageReplaceConfirm" xml:space="preserve"><value>游戏“{0}”已经有 Manual 预览图片：
+
+{1}
+
+是否先备份原图，再替换为这张图片？</value></data><data name="MsgGroupNeedsTwoGames" xml:space="preserve"><value>建立群组至少需要选择 2 个游戏。</value></data><data name="MsgFinalDataWriteWait" xml:space="preserve"><value>系统正在完成最后的数据写入，窗口即将关闭，请稍候片刻，直到处理程序完全结束。</value></data><data name="MsgIniImportFailed" xml:space="preserve"><value>导入 INI 文件时发生未预期的错误：
+{0}</value></data><data name="MsgExpandGroupsFailed" xml:space="preserve"><value>展开所有群组时发生错误：{0}</value></data><data name="MsgCollapseGroupsFailed" xml:space="preserve"><value>收起所有群组时发生错误：{0}</value></data><data name="MsgPlatformDataRefreshFailed" xml:space="preserve"><value>游戏媒体类型已重设，但更新平台基本游戏资料时发生错误：{0}</value></data><data name="MsgManualNotFound" xml:space="preserve"><value>找不到当前游戏的说明书文件：
+
+{0}</value></data><data name="MsgOpenWebFailed" xml:space="preserve"><value>无法打开网页：{0}</value></data><data name="MsgSaveSettingsFailed" xml:space="preserve"><value>保存设置失败：{0}</value></data><data name="MsgReloadGameTypesFailed" xml:space="preserve"><value>重新加载游戏类型失败：{0}</value></data><data name="MsgReloadGameLanguagesFailed" xml:space="preserve"><value>重新加载游戏语言失败：{0}</value></data><data name="MsgLaunchEmulatorFailed" xml:space="preserve"><value>无法启动模拟器：{0}</value></data><data name="MsgVirtualDiscMountFailed" xml:space="preserve"><value>虚拟光盘挂载失败，模拟器仍将尝试启动：
+{0}</value></data><data name="MsgGameLaunchChainFailed" xml:space="preserve"><value>游戏启动流程发生错误：{0}</value></data><data name="AppStartupFolderFailureTitle" xml:space="preserve"><value>文件夹初始化失败</value></data><data name="AppStartupFolderFailureBody" xml:space="preserve"><value>无法创建 GPC 必需的文件夹，程序将停止启动。
+
+{0}</value></data><data name="DialogTitleSaveWarning" xml:space="preserve"><value>保存警告</value></data><data name="DialogTitleBatchEditFailed" xml:space="preserve"><value>批量修改失败</value></data><data name="DialogTitleBatchEdit" xml:space="preserve"><value>批量修改</value></data><data name="DialogTitleCardModeBlocked" xml:space="preserve"><value>无法切换卡片模式</value></data><data name="DialogTitleImageEdit" xml:space="preserve"><value>图片编辑</value></data><data name="DialogTitleImagePreview" xml:space="preserve"><value>图片预览</value></data><data name="DialogTitleImagePreviewFailed" xml:space="preserve"><value>图片预览失败</value></data><data name="DialogTitleScreenshotTranslate" xml:space="preserve"><value>截图并翻译</value></data><data name="DialogTitleCaptureGame" xml:space="preserve"><value>截取游戏画面</value></data><data name="DialogTitleScreenshotFolderFailed" xml:space="preserve"><value>打开截图文件夹失败</value></data><data name="DialogTitleTranslationFolderFailed" xml:space="preserve"><value>打开截图翻译文件夹失败</value></data><data name="DialogTitleReloadFailed" xml:space="preserve"><value>重新加载失败</value></data><data name="DialogTitleAiAliasSearch" xml:space="preserve"><value>AI 搜索译名</value></data><data name="MsgImageEditorLaunchFailed" xml:space="preserve"><value>无法启动图片编辑程序：
+
+{0}</value></data><data name="MsgGameWindowNotFound" xml:space="preserve"><value>目前找不到正在运行的游戏窗口。</value></data><data name="MsgGroupSaveNotCommitted" xml:space="preserve"><value>游戏已加入当前内存中的群组，但数据文件尚未安全写入。</value></data><data name="MsgGroupDefaultSaveNotCommitted" xml:space="preserve"><value>群组默认游戏已在当前内存中变更，但数据文件尚未安全写入。</value></data><data name="MsgBatchRemoveSaveNotCommitted" xml:space="preserve"><value>批量移除已在当前内存中完成，但数据文件尚未安全写入。</value></data><data name="MsgPhysicalGameFilesUnaffected" xml:space="preserve"><value>实体游戏文件不受影响。</value></data><data name="MsgEditModeBeforeImageManualScan" xml:space="preserve"><value>当前处于数据编辑模式，请先完成或放弃编辑，再执行游戏图片与说明书扫描。</value></data><data name="MsgImageManualScanConfirm" xml:space="preserve"><value>此完整扫描会记录各类图片及说明书是否存在，并提交至 SQLite，可能需要一段时间。开始扫描请按确定，否则请按取消。</value></data><data name="MainClearDataSyncFailed" xml:space="preserve"><value>已完成 {0}，但同步至 SQLite 时发生错误。
+
+</value></data><data name="OnlineImageSourceLine" xml:space="preserve"><value>
+
+来源：{0}</value></data><data name="PlatformDataConflictStatus" xml:space="preserve"><value> ⚠️ 同文件名基本资料冲突 {0} 笔。</value></data><data name="DiagRepairPhase1RemainingExchanged" xml:space="preserve"><value>Phase 1 正规化后仍有 {0} 笔 IsNameExchanged=true。</value></data><data name="DiagRepairPhase1SqliteWriteFailed" xml:space="preserve"><value>SQLite 完整写入报告失败；Phase 1 不视为完成。</value></data><data name="DiagRepairPhase1ReadBackNull" xml:space="preserve"><value>SQLite 写入后验证失败：ReadItems 返回 null。</value></data><data name="DiagRepairPhase1CountMismatch" xml:space="preserve"><value>SQLite 写入后记录数不一致：内存={0}，SQLite={1}。</value></data><data name="DiagRepairPhase1ExchangeRemaining" xml:space="preserve"><value>SQLite 写入后仍有 {0} 条 IsNameExchanged=true。</value></data><data name="DiagRepairDisplayMarginSaveFailed" xml:space="preserve"><value>ROM 缓存未能成功提交；请检查写入日志，本次 DisplayMargin 修正不视为成功。</value></data><data name="MainPhysicalDeleteJournalCreateFailed" xml:space="preserve"><value>无法创建实体删除事务记录。为避免数据不一致，本次删除已取消。</value></data><data name="MainPhysicalDeleteCommitFailed" xml:space="preserve"><value>部分实体文件无法移至回收站，因此本次“数据锁定”未完成。
+
+{0}
+
+请确认文件是否正被其他程序使用；也可以选择“放弃修改”。</value></data><data name="MainPhysicalRenameJournalCreateFailed" xml:space="preserve"><value>无法创建实体文件名事务记录。为避免数据不一致，本次文件名修改已取消。</value></data><data name="MainRenameGameTargetExists" xml:space="preserve"><value>新的游戏文件名已经存在：
+
+{0}
+
+为避免覆盖现有文件，本次重命名已取消。</value></data><data name="MainRenameInvalidGameBaseName" xml:space="preserve"><value>无法从新的游戏文件名取得有效的文件名主体。</value></data><data name="MainRenameImageDirectoryMissing" xml:space="preserve"><value>无法取得图片文件夹：
+
+{0}</value></data><data name="MainRenameImageTargetExists" xml:space="preserve"><value>新的图片文件名已经存在：
+
+{0}
+
+为避免覆盖现有图片，本次重命名已取消。</value></data><data name="MainRenameTransactionCreateFailed" xml:space="preserve"><value>无法创建本次文件名修改的事务记录。为避免数据不一致，本次修改已取消。
+
+{0}</value></data><data name="MainRenameSourceMissing" xml:space="preserve"><value>找不到要提交的原始文件：
+
+{0}</value></data><data name="MainRenameCommitTargetExists" xml:space="preserve"><value>新的文件名已经存在，为避免覆盖文件，提交已取消：
+
+{0}</value></data><data name="MainRenameRollbackItem" xml:space="preserve"><value>{0}
+→ {1}
+{2}</value></data><data name="MainRenameCommitFailed" xml:space="preserve"><value>实体文件尚未完成提交，已尝试将已重命名的文件恢复原状。
+
+{0}</value></data><data name="MainRenameRollbackSomeFailed" xml:space="preserve"><value>
+
+⚠️ 部分实体文件无法恢复：
+{0}</value></data><data name="MainResetGroupPlayTimeConfirm" xml:space="preserve"><value>你选择了 {0} 个群组的累计游玩时间。
+
+若按下“确定”，这些群组的所有子游戏累计游玩时间都会归零，各群组也会重新计算为 0 秒。
+
+若不想重置，请按“取消”。</value></data><data name="MainResetSinglePlayTimeStatus" xml:space="preserve"><value>⏱ 已重置【{0}】的累计游玩时间。</value></data><data name="MainResetMultiplePlayTimeStatus" xml:space="preserve"><value>⏱ 已重置 {0} 款游戏的累计游玩时间。</value></data><data name="MainDeleteGroupConfirmSingle" xml:space="preserve"><value>⚠️ 游戏【{0}】是群组容器。
+
+若删除群组，将一并移除群组内的 {1} 款子游戏。
+
+确定要删除整个群组吗？</value></data><data name="MainDeleteGroupConfirmMultiple" xml:space="preserve"><value>⚠️ 您选择了 {0} 个群组容器。
+
+删除群组将一并移除这些群组内的 {1} 款子游戏。
+
+确定要删除整个群组吗？</value></data><data name="MainRemoveSingleGameConfirm" xml:space="preserve"><value>确定要将游戏【{0}】从当前显示列表中移除吗？</value></data><data name="MainRemoveMultipleGamesConfirm" xml:space="preserve"><value>确定要将选中的【{0}】款游戏从当前显示列表中批量移除吗？</value></data><data name="MainRemoveGamesPhysicalFileNote" xml:space="preserve"><value>
+
+注意：选中的实体文件不会立即删除；按下“数据锁定”时才会根据下方选项移至回收站。</value></data><data name="MainClearFavoritesOperation" xml:space="preserve"><value>已将 {0} 款游戏移出我的最爱</value></data><data name="MainClearSeriesOperation" xml:space="preserve"><value>已将 {0} 款游戏移出经典系列“{1}”</value></data><data name="MainClearListOperation" xml:space="preserve"><value>已从 {0} 清除 {1} 条游戏缓存</value></data><data name="MainClearFavoritesSuccess" xml:space="preserve"><value>已成功将 {0} 款游戏移出我的最爱。
+
+游戏数据及 ROM 文件均已保留。</value></data><data name="MainClearSeriesSuccess" xml:space="preserve"><value>已成功将 {0} 款游戏移出经典系列“{1}”。
+
+游戏数据及 ROM 文件均已保留。</value></data><data name="MainClearListSuccess" xml:space="preserve"><value>{0} 列表缓存已成功清除！
+
+实体游戏 ROM 文件不受影响。</value></data><data name="MainImagePlatformMissing" xml:space="preserve"><value>目前找不到此游戏所属的平台，无法确定 Title / ScreenShot 图片库位置。</value></data><data name="MainImagePlatformConfigMissing" xml:space="preserve"><value>找不到平台“{0}”的图片设置。</value></data><data name="MainImageZipReplaceUnsupported" xml:space="preserve"><value>{0} 图片库目前设置为 ZIP 压缩文件：
+
+{1}
+
+目前的直接替换功能仅支持文件夹类型的图片库。</value></data><data name="MainImageFolderMissing" xml:space="preserve"><value>找不到 {0} 图片库文件夹。</value></data><data name="MainImagePlatformTypeMissing" xml:space="preserve"><value>平台“{0}”未设置 {1} 图片库。</value></data><data name="MainImageTypeFolderMissing" xml:space="preserve"><value>{0} 图片库未设置图片文件夹。</value></data><data name="MainImageZipWriteUnsupported" xml:space="preserve"><value>{0} 图片库目前是 ZIP 压缩文件，无法直接写入。</value></data><data name="MainAISearchGameOrTypeMissing" xml:space="preserve"><value>找不到当前游戏或图片类型。</value></data><data name="MainAISearchZipUnsupported" xml:space="preserve"><value>{0} 图片类型目前设置在 ZIP 压缩文件中。
+
+此功能不支持直接写入 ZIP，因此已禁止 AI 图片搜索。</value></data><data name="MainAISearchPlatformImageConfigMissing" xml:space="preserve"><value>找不到平台【{0}】的图片设置。</value></data><data name="MainAISearchPlatformTypeMissing" xml:space="preserve"><value>平台【{0}】未设置图片类型【{1}】。</value></data><data name="MainAISearchImageFolderMissing" xml:space="preserve"><value>图片类型【{0}】未设置图片文件夹。</value></data><data name="MainAISearchZipFolderUnsupported" xml:space="preserve"><value>图片类型【{0}】目前是 ZIP 图片库，无法直接写入。</value></data><data name="MainImageTempDirectoryMissing" xml:space="preserve"><value>找不到 GamePowerCenter (GPC) 程序目录，无法创建在线图片暂存文件夹。</value></data><data name="MainCaptureNoGameWindows" xml:space="preserve"><value>没有可供截取的游戏窗口。</value></data><data name="MainCaptureNoValidWindow" xml:space="preserve"><value>无法截取任何游戏窗口。</value></data><data name="MainCaptureInvalidHandle" xml:space="preserve"><value>游戏窗口 Handle 无效。</value></data><data name="MainCaptureGetWindowSizeFailed" xml:space="preserve"><value>无法取得游戏窗口大小。</value></data><data name="MainCaptureInvalidWindowSize" xml:space="preserve"><value>游戏窗口目前没有有效的画面大小。</value></data><data name="MainCaptureScreenCoordinatesFailed" xml:space="preserve"><value>无法取得游戏窗口的屏幕坐标。</value></data><data name="MainCaptureFailedDetails" xml:space="preserve"><value>无法取得有效的游戏画面：CopyFromScreen、PrintWindow、GetDC+BitBlt 和 Windows Graphics Capture 均截取失败，或只取得全黑／近乎全白的画面。请确认游戏画面当前可见；详细信息请查看 screenshots/GameCaptureDiagnostics.log。</value></data><data name="MainCaptureWindowsVersionUnsupported" xml:space="preserve"><value>目前的 Windows 版本不支持 Windows Graphics Capture。</value></data><data name="MainOpenImageFolderMissing" xml:space="preserve"><value>图片文件夹不存在：
+
+{0}</value></data><data name="MainOpenImagePathParseFailed" xml:space="preserve"><value>无法解析图片文件路径。</value></data><data name="MainOpenImageParentFolderFailed" xml:space="preserve"><value>无法取得图片所在文件夹的信息。</value></data><data name="MainOpenImageFolderPathParseFailed" xml:space="preserve"><value>无法解析图片所在文件夹。</value></data><data name="MainCustomBrowserNotConfigured" xml:space="preserve"><value>尚未设置自定义文件浏览器。</value></data><data name="MainCustomBrowserMissing" xml:space="preserve"><value>找不到已设置的自定义文件浏览器：
+
+{0}</value></data><data name="MainOnlineImageSourceLine" xml:space="preserve"><value>
+
+来源：{0}</value></data><data name="MainCaptureWindowChoice" xml:space="preserve"><value>第 {0} 个窗口    {1}</value></data><data name="MainGameScreenshotLabel" xml:space="preserve"><value>游戏截图</value></data><data name="MainCaptureInvalidWgcWindowSize" xml:space="preserve"><value>Windows Graphics Capture 返回了无效的窗口尺寸。</value></data><data name="MainCaptureWgcFrameTimeout" xml:space="preserve"><value>Windows Graphics Capture 在 3 秒内未收到画面帧。</value></data><data name="MainImageContentReadFailed" xml:space="preserve"><value>无法读取图片内容，请确认 JFIF / WebP 文件是否完整。</value></data><data name="MainImageInvalidDimensions" xml:space="preserve"><value>图片尺寸无效，无法转换为 JPG。</value></data><data name="MainManualFirstPageImageMissing" xml:space="preserve"><value>说明书第一页图片未能成功生成。</value></data></root>
