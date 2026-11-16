@@ -94,7 +94,8 @@
                                FontWeight="SemiBold"
                                TextAlignment="Center"
                                Margin="0,0,0,8" />
-                    <TextBlock Text="{core:Loc OnlineSearchEmptyHint}"
+                    <TextBlock x:Name="EmptyResultHint"
+                               Text="{core:Loc OnlineSearchEmptyHint}"
                                FontSize="14"
                                Foreground="#FF666666"
                                TextAlignment="Center" />
@@ -131,6 +132,10 @@
                            Text="{core:Loc OnlineSearchFoundCountZero}"
                            FontSize="13"
                            Margin="0,1"  VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtGamePageLink"
+                           FontSize="13"
+                           Margin="0,3,0,1"
+                           Visibility="Collapsed"/>
             </StackPanel>
         </Border>
 

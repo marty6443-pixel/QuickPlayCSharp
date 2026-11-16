@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -400,6 +400,8 @@ namespace QuickPlayCSharp.UI
         private string _onlineImageSearchLastKeyword = string.Empty;
         private string _onlineImageSearchError = string.Empty;
         private bool _onlineImageSearchWasCancelled = false;
+        private bool _onlineImageSearchGamePageFound = false;
+        private string _onlineImageSearchGamePageUrl = string.Empty;
 
         private readonly SemaphoreSlim _imageScanGate = new SemaphoreSlim(1, 1);
 
@@ -45898,6 +45900,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             if (!titleMatches)
                                 continue;
 
+                            // 已找到符合遊戲名稱／別名的 LaunchBox 遊戲頁面；
+                            // 即使該頁面沒有目前要求的圖片種類，也要與「完全找不到遊戲頁面」區分。
+                            _onlineImageSearchGamePageFound = true;
+                            if (string.IsNullOrWhiteSpace(_onlineImageSearchGamePageUrl))
+                                _onlineImageSearchGamePageUrl = page;
+
                             List<AISearchedImageResult> pageResults =
                                 await ScrapeDatabasePageForImageAsync(
                                     client,
@@ -46154,6 +46162,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             _onlineImageSearchError = string.Empty;
             _onlineImageSearchWasCancelled = false;
+            _onlineImageSearchGamePageFound = false;
+            _onlineImageSearchGamePageUrl = string.Empty;
 
             if (rom == null || string.IsNullOrWhiteSpace(imageType))
                 return new List<AISearchedImageResult>();
@@ -46464,7 +46474,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             candidate.ImagePath,
                             originalRom.RomName ?? string.Empty,
                             imageType),
-                        _onlineImageSearchError);
+                        _onlineImageSearchError,
+                        _onlineImageSearchGamePageFound,
+                                _onlineImageSearchGamePageUrl);
                     resultWindow.Owner = this;
 
                     if (resultWindow.ShowDialog() != true)
@@ -46528,7 +46540,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     candidate.ImagePath,
                                     originalRom.RomName ?? string.Empty,
                                     imageType),
-                                _onlineImageSearchError);
+                                _onlineImageSearchError,
+                                _onlineImageSearchGamePageFound,
+                                _onlineImageSearchGamePageUrl);
                             chooseAgainWindow.Owner = this;
 
                             if (chooseAgainWindow.ShowDialog() != true)

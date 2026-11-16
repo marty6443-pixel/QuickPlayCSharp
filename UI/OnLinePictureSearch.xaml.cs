@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using QuickPlayCSharp.Core;
@@ -49,7 +50,9 @@ namespace QuickPlayCSharp.UI
             string priorityLanguage,
             IEnumerable<OnlinePictureCandidate> candidates,
             Action<OnlinePictureCandidate>? previewRequested = null,
-            string errorMessage = "")
+            string errorMessage = "",
+            bool gamePageFound = false,
+            string gamePageUrl = "")
             : this()
         {
             var candidateList = (candidates ?? Enumerable.Empty<OnlinePictureCandidate>())
@@ -68,15 +71,65 @@ namespace QuickPlayCSharp.UI
                 LocalizationManager.GetString("OnlineSearchFoundCount"),
                 candidateList.Count);
 
+            TxtGamePageLink.Visibility = Visibility.Collapsed;
+            if (gamePageFound &&
+                Uri.TryCreate(gamePageUrl, UriKind.Absolute, out Uri? gamePageUri) &&
+                (gamePageUri.Scheme == Uri.UriSchemeHttp || gamePageUri.Scheme == Uri.UriSchemeHttps))
+            {
+                var link = new Hyperlink(new Run(LocalizationManager.GetString("OnlineSearchOpenGamePage")))
+                {
+                    NavigateUri = gamePageUri
+                };
+                link.RequestNavigate += (sender, e) =>
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri)
+                        {
+                            UseShellExecute = true
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        TopmostMessageBox.Show(
+                            this,
+                            string.Format(LocalizationManager.GetString("OnlineSearchOpenGamePageFailed"), ex.Message),
+                            LocalizationManager.GetString("OnlineSearchDialogTitle"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+                    }
+                    e.Handled = true;
+                };
+                TxtGamePageLink.Inlines.Clear();
+                TxtGamePageLink.Inlines.Add(link);
+                TxtGamePageLink.Visibility = Visibility.Visible;
+            }
+
             BuildSlots(Candidates);
             CandidatesItemsControl.ItemsSource = Slots;
             if (candidateList.Count == 0)
             {
                 CandidatesItemsControl.Visibility = Visibility.Collapsed;
                 EmptyResultPanel.Visibility = Visibility.Visible;
-                TxtEmptyResult.Text = string.IsNullOrWhiteSpace(errorMessage)
-                    ? LocalizationManager.GetString("OnlineSearchEmpty")
-                    : string.Format(LocalizationManager.GetString("OnlineSearchError"), errorMessage);
+                if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    TxtEmptyResult.Text = string.Format(
+                        LocalizationManager.GetString("OnlineSearchError"), errorMessage);
+                }
+                else
+                {
+                    TxtEmptyResult.Text = gamePageFound
+                        ? string.Format(
+                            LocalizationManager.GetString("OnlineSearchNoImagesGameFound"),
+                            imageTypeDescription ?? string.Empty)
+                        : LocalizationManager.GetString("OnlineSearchGameNotFound");
+                }
+
+                // 兩種無結果狀態各自提供對應的操作提示。
+                EmptyResultHint.Text = LocalizationManager.GetString(
+                    gamePageFound
+                        ? "OnlineSearchNoImagesGameFoundHint"
+                        : "OnlineSearchGameNotFoundHint");
             }
             else
             {
