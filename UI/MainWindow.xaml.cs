@@ -23014,6 +23014,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         [return: System.Runtime.InteropServices.MarshalAs(
             System.Runtime.InteropServices.UnmanagedType.Bool)]
+        private static extern bool IsWindow(
+            IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(
+            System.Runtime.InteropServices.UnmanagedType.Bool)]
         private static extern bool IsWindowVisible(
             IntPtr hWnd);
 
@@ -23036,7 +23042,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static bool TryFindWindowByTitle(
             string wndName,
             out IntPtr windowHandle,
-            out int processId)
+            out int processId,
+            HashSet<int>? excludedProcessIds = null)
         {
             windowHandle = IntPtr.Zero;
             processId = 0;
@@ -23115,9 +23122,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (pid == 0)
                         return true;
 
+                    int candidateProcessId = unchecked((int)pid);
+                    if (excludedProcessIds != null &&
+                        excludedProcessIds.Contains(candidateProcessId))
+                    {
+                        return true;
+                    }
+
                     foundWindowHandle = hWnd;
-                    foundProcessId =
-                        unchecked((int)pid);
+                    foundProcessId = candidateProcessId;
 
                     found = true;
                     return false;
@@ -23135,6 +23148,59 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             return found;
+        }
+
+        // WndName 模式不能只等待 Process 結束：
+        // 有些移植遊戲關閉遊戲視窗後，啟動器／背景 Process 仍會繼續存活。
+        // 因此同時監控「指定視窗是否仍存在」與「視窗所屬 Process 是否結束」。
+        private async Task WaitForGameWindowOrProcessExitAsync(
+            IntPtr windowHandle,
+            int expectedProcessId,
+            System.Diagnostics.Process windowProcess,
+            System.Threading.CancellationToken cancellationToken)
+        {
+
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                bool processExited;
+                try
+                {
+                    processExited = windowProcess.HasExited;
+                }
+                catch
+                {
+                    processExited = true;
+                }
+
+                if (processExited)
+                {
+                    return;
+                }
+
+                bool windowExists = false;
+                int currentWindowPid = 0;
+
+                try
+                {
+                    windowExists = windowHandle != IntPtr.Zero && IsWindow(windowHandle);
+                    if (windowExists)
+                    {
+                        GetWindowThreadProcessId(windowHandle, out uint pid);
+                        currentWindowPid = unchecked((int)pid);
+                        windowExists = currentWindowPid == expectedProcessId;
+                    }
+                }
+                catch
+                {
+                }
+
+                if (!windowExists)
+                {
+                    return;
+                }
+
+                await Task.Delay(500, cancellationToken);
+            }
         }
 
         private async Task WaitForGameExit(
@@ -23162,6 +23228,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!string.IsNullOrWhiteSpace(wndName))
             {
+
                 TxtStatus.Text = LocalizationManager.GetString("StatusFindingGameWindow");
 
                 var launcherExclusions = new HashSet<string>(
@@ -23175,6 +23242,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 };
 
                 System.Diagnostics.Process? firstProcess = null;
+                HashSet<int>? shortcutExistingProcessIds = null;
 
                 // ---------------------------------------------------------
                 // A. 原生模擬器：
@@ -23217,6 +23285,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     var beforeProcessIds =
                         shortcutBeforeProcessIds ??
                         CaptureCurrentProcessIds();
+                    shortcutExistingProcessIds = beforeProcessIds;
 
                     const int shortcutStartupGraceMs = 5000;
 
@@ -23231,8 +23300,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         // 先找實際遊戲視窗。
                         if (TryFindWindowByTitle(
                                 wndName,
-                                out _,
-                                out int earlyWndPid))
+                                out IntPtr earlyWndHandle,
+                                out int earlyWndPid,
+                                beforeProcessIds))
                         {
                             try
                             {
@@ -23261,7 +23331,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                     try
                                     {
-                                        await earlyProcess.WaitForExitAsync(
+                                        await WaitForGameWindowOrProcessExitAsync(
+                                            earlyWndHandle,
+                                            earlyWndPid,
+                                            earlyProcess,
                                             cancellationToken);
                                     }
                                     catch (OperationCanceledException)
@@ -23371,8 +23444,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             if (TryFindWindowByTitle(
                                     wndName,
-                                    out _,
-                                    out int finalWndPid))
+                                    out IntPtr finalWndHandle,
+                                    out int finalWndPid,
+                                    beforeProcessIds))
                             {
                                 try
                                 {
@@ -23387,7 +23461,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                         try
                                         {
-                                            await finalProcess.WaitForExitAsync(
+                                            await WaitForGameWindowOrProcessExitAsync(
+                                                finalWndHandle,
+                                                finalWndPid,
+                                                finalProcess,
                                                 cancellationToken);
                                         }
                                         catch (OperationCanceledException)
@@ -23434,9 +23511,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     if (TryFindWindowByTitle(
                             wndName,
-                            out _,
-                            out int wndPid))
+                            out IntPtr wndHandle,
+                            out int wndPid,
+                            emu.UseShortcutLaunch ? shortcutExistingProcessIds : null))
                     {
+
                         System.Diagnostics.Process? windowProcess = null;
 
                         try
@@ -23468,7 +23547,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 // 控制權轉交真正遊戲 Process。
                                 try
                                 {
-                                    await windowProcess.WaitForExitAsync(
+                                    await WaitForGameWindowOrProcessExitAsync(
+                                        wndHandle,
+                                        wndPid,
+                                        windowProcess,
                                         cancellationToken);
                                 }
                                 catch (OperationCanceledException)
@@ -23507,7 +23589,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     }
 
                     if (exited)
+                    {
                         break;
+                    }
 
                     try
                     {
@@ -23534,7 +23618,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (TryFindWindowByTitle(
                             wndName,
                             out _,
-                            out int finalWndPid))
+                            out int finalWndPid,
+                            emu.UseShortcutLaunch ? shortcutExistingProcessIds : null))
                     {
                         try
                         {
@@ -51191,6 +51276,8 @@ internal static class GpcDebug
             Debug.WriteLine($"[GpcDebug][LogWriteFailed] {ex}");
         }
     }
+
+
 }
 
 
