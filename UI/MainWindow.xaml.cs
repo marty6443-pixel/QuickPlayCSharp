@@ -22421,18 +22421,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         System.Drawing.CopyPixelOperation.SourceCopy);
                 }
 
-                string screenBitmapDescription = DescribeCaptureBitmap(bitmap);
-                bool screenBitmapBlack = IsBitmapEffectivelyBlack(bitmap);
-                bool screenBitmapWhite = IsBitmapEffectivelyWhite(bitmap);
-                // 黑畫面或幾乎全白畫面都視為無效擷取結果。
-                // PrintWindow 回傳 true 不代表內容一定有效，因此兩種來源都要檢查。
-                screenCaptureSucceeded = !screenBitmapBlack && !screenBitmapWhite;
-                if (screenCaptureSucceeded)
-                    captureSource = "CopyFromScreen";
+                // CopyFromScreen 未發生例外且成功完成，就接受畫面。
+                // 不以黑／白像素比例判斷有效性，避免誤拒絕遊戲本身的深色或淺色畫面。
+                screenCaptureSucceeded = true;
+                captureSource = "CopyFromScreen";
 
                 LogGameCaptureDiagnostic(
-                    $"CopyFromScreen completed: blackCheck={screenBitmapBlack}; whiteCheck={screenBitmapWhite}; " +
-                    $"accepted={screenCaptureSucceeded}; {screenBitmapDescription}");
+                    $"CopyFromScreen completed: accepted={screenCaptureSucceeded}; {DescribeCaptureBitmap(bitmap)}");
             }
             catch (Exception ex)
             {
@@ -22444,7 +22439,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!screenCaptureSucceeded)
             {
-                LogGameCaptureDiagnostic("CopyFromScreen result rejected (black/white invalid-image check); trying PrintWindow PW_CLIENTONLY.");
+                LogGameCaptureDiagnostic("CopyFromScreen failed; trying PrintWindow PW_CLIENTONLY.");
 
                 using (System.Drawing.Graphics graphics =
                     System.Drawing.Graphics.FromImage(bitmap))
@@ -22460,20 +22455,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 hdc,
                                 PW_CLIENTONLY);
 
-                        // API 回傳成功不等於畫面有效；拒絕全黑或近乎全白的結果。
-                        bool printWindowBlack = IsBitmapEffectivelyBlack(bitmap);
-                        bool printWindowWhite = IsBitmapEffectivelyWhite(bitmap);
-                        screenCaptureSucceeded =
-                            printWindowReturned &&
-                            !printWindowBlack &&
-                            !printWindowWhite;
+                        // 只依 PrintWindow API 的回傳值判斷是否成功，不檢查畫面明暗。
+                        screenCaptureSucceeded = printWindowReturned;
 
                         if (screenCaptureSucceeded)
                             captureSource = "PrintWindow";
 
                         LogGameCaptureDiagnostic(
-                            $"PrintWindow validation: returned={printWindowReturned}; " +
-                            $"blackCheck={printWindowBlack}; whiteCheck={printWindowWhite}; " +
+                            $"PrintWindow result: returned={printWindowReturned}; " +
                             $"accepted={screenCaptureSucceeded}");
                     }
                     finally
@@ -22493,7 +22482,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!screenCaptureSucceeded)
             {
-                LogGameCaptureDiagnostic("PrintWindow result rejected; trying fallback GetDC(hwnd) + BitBlt.");
+                LogGameCaptureDiagnostic("PrintWindow failed; trying fallback GetDC(hwnd) + BitBlt.");
                 IntPtr sourceHdc = IntPtr.Zero;
                 try
                 {
@@ -22528,16 +22517,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 graphics.ReleaseHdc(destinationHdc);
                             }
 
-                            bool bitBltBlack = IsBitmapEffectivelyBlack(bitmap);
-                            bool bitBltWhite = IsBitmapEffectivelyWhite(bitmap);
-                            screenCaptureSucceeded = bitBltReturned && !bitBltBlack && !bitBltWhite;
+                            // 只依 BitBlt API 的回傳值判斷是否成功，不檢查畫面明暗。
+                            screenCaptureSucceeded = bitBltReturned;
                             if (screenCaptureSucceeded)
                                 captureSource = "GetDC+BitBlt";
 
                             LogGameCaptureDiagnostic(
-                                $"GetDC+BitBlt validation: returned={bitBltReturned}; Win32Error={bitBltError}; " +
-                                $"blackCheck={bitBltBlack}; whiteCheck={bitBltWhite}; accepted={screenCaptureSucceeded}; " +
-                                DescribeCaptureBitmap(bitmap));
+                                $"GetDC+BitBlt result: returned={bitBltReturned}; Win32Error={bitBltError}; " +
+                                $"accepted={screenCaptureSucceeded}; {DescribeCaptureBitmap(bitmap)}");
                         }
                     }
                 }
@@ -22559,7 +22546,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // =========================================================
             if (!screenCaptureSucceeded)
             {
-                LogGameCaptureDiagnostic("GDI capture modes rejected; trying Windows Graphics Capture.");
+                LogGameCaptureDiagnostic("GDI capture methods failed; trying Windows Graphics Capture.");
                 try
                 {
                     // WGC 的 WinRT 資源需要在建立它們的 UI STA 執行緒上清理。
@@ -22587,20 +22574,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (wgcBitmap != null)
                     {
-                        bool wgcBlack = IsBitmapEffectivelyBlack(wgcBitmap);
-                        bool wgcWhite = IsBitmapEffectivelyWhite(wgcBitmap);
-                        screenCaptureSucceeded = !wgcBlack && !wgcWhite;
+                        // WGC 成功取得 Bitmap 即接受，不因畫面全黑或全白而拒絕。
+                        screenCaptureSucceeded = true;
 
                         LogGameCaptureDiagnostic(
-                            $"Windows Graphics Capture validation: blackCheck={wgcBlack}; " +
-                            $"whiteCheck={wgcWhite}; accepted={screenCaptureSucceeded}; " +
+                            $"Windows Graphics Capture result: accepted={screenCaptureSucceeded}; " +
                             DescribeCaptureBitmap(wgcBitmap));
 
-                        if (screenCaptureSucceeded)
-                        {
-                            LogGameCaptureDiagnostic("Capture selected final source=WindowsGraphicsCapture.");
-                            return new System.Drawing.Bitmap(wgcBitmap);
-                        }
+                        LogGameCaptureDiagnostic("Capture selected final source=WindowsGraphicsCapture.");
+                        return new System.Drawing.Bitmap(wgcBitmap);
                     }
                     else
                     {
@@ -22615,7 +22597,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (!screenCaptureSucceeded)
             {
-                LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture were rejected.");
+                LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture did not return a usable capture.");
                 throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureFailedDetails"));
             }
 
@@ -22852,75 +22834,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 IntPtr monitor,
                 ref Guid iid,
                 out IntPtr result);
-        }
-
-        private static bool IsBitmapEffectivelyWhite(System.Drawing.Bitmap bitmap)
-        {
-            if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
-                return false;
-
-            int[] xs = { 0, bitmap.Width / 4, bitmap.Width / 2,
-                Math.Max(0, bitmap.Width * 3 / 4), Math.Max(0, bitmap.Width - 1) };
-            int[] ys = { 0, bitmap.Height / 4, bitmap.Height / 2,
-                Math.Max(0, bitmap.Height * 3 / 4), Math.Max(0, bitmap.Height - 1) };
-
-            int white = 0;
-            int total = 0;
-            foreach (int y in ys)
-            {
-                foreach (int x in xs)
-                {
-                    System.Drawing.Color c = bitmap.GetPixel(x, y);
-                    total++;
-                    if (c.R >= 245 && c.G >= 245 && c.B >= 245)
-                        white++;
-                }
-            }
-
-            return total > 0 && white >= total * 0.9;
-        }
-
-        private static bool IsBitmapEffectivelyBlack(System.Drawing.Bitmap bitmap)
-        {
-            if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
-                return true;
-
-            // 不需要掃描全部像素；抽樣即可判斷 PrintWindow / GDI 擷取
-            // 是否只得到一張幾乎全黑的畫面。
-            int[] xs =
-            {
-                0,
-                bitmap.Width / 4,
-                bitmap.Width / 2,
-                Math.Max(0, bitmap.Width * 3 / 4),
-                Math.Max(0, bitmap.Width - 1)
-            };
-
-            int[] ys =
-            {
-                0,
-                bitmap.Height / 4,
-                bitmap.Height / 2,
-                Math.Max(0, bitmap.Height * 3 / 4),
-                Math.Max(0, bitmap.Height - 1)
-            };
-
-            int nonBlackSamples = 0;
-            int totalSamples = 0;
-
-            foreach (int y in ys)
-            {
-                foreach (int x in xs)
-                {
-                    System.Drawing.Color pixel = bitmap.GetPixel(x, y);
-                    totalSamples++;
-
-                    if (pixel.R > 8 || pixel.G > 8 || pixel.B > 8)
-                        nonBlackSamples++;
-                }
-            }
-
-            return totalSamples == 0 || nonBlackSamples == 0;
         }
 
         private static string SanitizeScreenshotFileName(string fileName)
