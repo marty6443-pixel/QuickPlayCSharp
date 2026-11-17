@@ -276,6 +276,10 @@
                                     <Setter Property="CanContentScroll" Value="True"/>
                                 </Style>
                                 <Style TargetType="DataGridCell">
+                                    <!-- 滑鼠停留時顯示儲存格完整文字，避免欄寬不足造成內容無法閱讀 -->
+                                    <Setter Property="ToolTip" Value="{Binding Content.Text, RelativeSource={RelativeSource Self}}"/>
+                                    <Setter Property="ToolTipService.InitialShowDelay" Value="300"/>
+                                    <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
                                     <!-- 統一所有遊戲列表儲存格的垂直內容對齊 -->
                                     <Setter Property="VerticalContentAlignment" Value="Center"/>
                                     <Setter Property="BorderThickness" Value="0"/>
