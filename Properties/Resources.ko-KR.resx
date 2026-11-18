@@ -3506,7 +3506,138 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   <data name="OnlineImageTypeFlyer" xml:space="preserve">
     <value>게임 홍보 이미지</value>
   </data>
-<data name="SettingsWindowTitle" xml:space="preserve"><value>전체 플랫폼 에뮬레이터 관리</value></data><data name="SettingsSelectPlatform" xml:space="preserve"><value>1. 플랫폼 선택:</value></data><data name="SettingsEmulatorList" xml:space="preserve"><value>2. 에뮬레이터 목록:</value></data><data name="SettingsMoveUp" xml:space="preserve"><value>🔼 위로</value></data><data name="SettingsMoveDown" xml:space="preserve"><value>🔽 아래로</value></data><data name="SettingsAddEmulator" xml:space="preserve"><value>➕ 에뮬레이터 추가</value></data><data name="SettingsRemove" xml:space="preserve"><value>❌ 제거</value></data><data name="SettingsDetails" xml:space="preserve"><value>3. 에뮬레이터 세부 설정</value></data><data name="SettingsEmulatorName" xml:space="preserve"><value>에뮬레이터 이름:</value></data><data name="SettingsExecutablePath" xml:space="preserve"><value>에뮬레이터 실행 파일 경로:</value></data><data name="SettingsBrowse" xml:space="preserve"><value>찾아보기...</value></data><data name="SettingsUseShortcut" xml:space="preserve"><value>바로 가기로 실행 (PC Game 모드)</value></data><data name="SettingsArguments" xml:space="preserve"><value>기본 실행 인수:</value></data><data name="SettingsUseShell" xml:space="preserve"><value>셸을 사용하여 명령줄 실행</value></data><data name="SettingsLauncher" xml:space="preserve"><value>에뮬레이터 실행 파일이 런처임</value></data><data name="SettingsGameWindowName" xml:space="preserve"><value>실제 에뮬레이터 창 이름:</value></data><data name="SettingsGameWindowTip" xml:space="preserve"><value>창 제목의 시작 부분부터 비교합니다. 전체 제목을 입력할 필요는 없습니다.</value></data><data name="SettingsMountBefore" xml:space="preserve"><value>에뮬레이터 실행 전에 디스크 마운트</value></data><data name="SettingsMountCommand" xml:space="preserve"><value>마운트 명령:</value></data><data name="SettingsMountExample" xml:space="preserve"><value>예: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -mount M, "%ROM%"</value></data><data name="SettingsUnmountAfter" xml:space="preserve"><value>에뮬레이터 종료 후 디스크 마운트 해제</value></data><data name="SettingsUnmountCommand" xml:space="preserve"><value>마운트 해제 명령:</value></data><data name="SettingsUnmountExample" xml:space="preserve"><value>예: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -unmount M</value></data><data name="SettingsJoyToKey" xml:space="preserve"><value>게임 실행 시 JoyToKey 함께 실행</value></data><data name="SettingsJoyToKeyCommand" xml:space="preserve"><value>JoyToKey 명령:</value></data><data name="SettingsJoyToKeyExample" xml:space="preserve"><value>예: C:\Tools\JoyToKey\JoyToKey.exe -r "PC98_Config"</value></data><data name="SettingsMergeWindows" xml:space="preserve"><value>여러 창이 있으면 스크린샷 병합</value></data><data name="SettingsMergeWindowsTip" xml:space="preserve"><value>이 옵션을 켠 에뮬레이터만 동일 프로세스의 여러 게임 창을 하나의 스크린샷으로 합칩니다.</value></data><data name="SettingsSaveEmulator" xml:space="preserve"><value>💾 에뮬레이터 설정 저장</value></data><data name="SettingsArgumentsReference" xml:space="preserve"><value>명령줄 인수 참조</value></data><data name="SettingsRomFullPath" xml:space="preserve"><value>ROM 전체 경로 (확장자 포함)</value></data><data name="SettingsRomPathNoExt" xml:space="preserve"><value>ROM 전체 경로 (확장자 제외)</value></data><data name="SettingsRomName" xml:space="preserve"><value>ROM 파일 이름 (확장자 제외)</value></data><data name="SettingsMameRomName" xml:space="preserve"><value>MAME에서 사용하는 ROM 내부 이름</value></data><data name="SettingsArgumentsAutoReplace" xml:space="preserve"><value>여기에 인수를 입력하면 자동으로 대체됩니다.</value></data><data name="SettingsSelectPlatformRequired" xml:space="preserve"><value>먼저 플랫폼을 선택하세요!</value></data><data name="SettingsNewEmulator" xml:space="preserve"><value>새 에뮬레이터</value></data><data name="SettingsConfirmDelete" xml:space="preserve"><value>에뮬레이터 [{0}]을(를) 제거하시겠습니까?</value></data><data name="SettingsConfirmTitle" xml:space="preserve"><value>삭제 확인</value></data><data name="SettingsNameRequired" xml:space="preserve"><value>에뮬레이터 이름은 비워 둘 수 없습니다!</value></data><data name="SettingsSavedMessage" xml:space="preserve"><value>에뮬레이터 [{0}] 설정이 임시 저장되었습니다!</value></data><data name="SettingsInfoTitle" xml:space="preserve"><value>안내</value></data><data name="SettingsExecutableFilter" xml:space="preserve"><value>실행 파일 (*.exe)|*.exe</value></data><data name="SettingsChooseExecutable" xml:space="preserve"><value>에뮬레이터 실행 파일 선택</value></data>
+  <data name="SettingsWindowTitle" xml:space="preserve">
+    <value>전체 플랫폼 에뮬레이터 관리</value>
+  </data>
+  <data name="SettingsSelectPlatform" xml:space="preserve">
+    <value>1. 플랫폼 선택:</value>
+  </data>
+  <data name="SettingsEmulatorList" xml:space="preserve">
+    <value>2. 에뮬레이터 목록:</value>
+  </data>
+  <data name="SettingsMoveUp" xml:space="preserve">
+    <value>🔼 위로</value>
+  </data>
+  <data name="SettingsMoveDown" xml:space="preserve">
+    <value>🔽 아래로</value>
+  </data>
+  <data name="SettingsAddEmulator" xml:space="preserve">
+    <value>➕ 에뮬레이터 추가</value>
+  </data>
+  <data name="SettingsRemove" xml:space="preserve">
+    <value>❌ 제거</value>
+  </data>
+  <data name="SettingsDetails" xml:space="preserve">
+    <value>3. 에뮬레이터 세부 설정</value>
+  </data>
+  <data name="SettingsEmulatorName" xml:space="preserve">
+    <value>에뮬레이터 이름:</value>
+  </data>
+  <data name="SettingsExecutablePath" xml:space="preserve">
+    <value>에뮬레이터 실행 파일 경로:</value>
+  </data>
+  <data name="SettingsBrowse" xml:space="preserve">
+    <value>찾아보기...</value>
+  </data>
+  <data name="SettingsUseShortcut" xml:space="preserve">
+    <value>바로 가기로 실행 (PC Game 모드)</value>
+  </data>
+  <data name="SettingsArguments" xml:space="preserve">
+    <value>기본 실행 인수:</value>
+  </data>
+  <data name="SettingsUseShell" xml:space="preserve">
+    <value>셸을 사용하여 명령줄 실행</value>
+  </data>
+  <data name="SettingsLauncher" xml:space="preserve">
+    <value>에뮬레이터 실행 파일이 런처임</value>
+  </data>
+  <data name="SettingsGameWindowName" xml:space="preserve">
+    <value>실제 에뮬레이터 창 이름:</value>
+  </data>
+  <data name="SettingsGameWindowTip" xml:space="preserve">
+    <value>창 제목의 시작 부분부터 비교합니다. 전체 제목을 입력할 필요는 없습니다.</value>
+  </data>
+  <data name="SettingsMountBefore" xml:space="preserve">
+    <value>에뮬레이터 실행 전에 디스크 마운트</value>
+  </data>
+  <data name="SettingsMountCommand" xml:space="preserve">
+    <value>마운트 명령:</value>
+  </data>
+  <data name="SettingsMountExample" xml:space="preserve">
+    <value>예: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -mount M, "%ROM%"</value>
+  </data>
+  <data name="SettingsUnmountAfter" xml:space="preserve">
+    <value>에뮬레이터 종료 후 디스크 마운트 해제</value>
+  </data>
+  <data name="SettingsUnmountCommand" xml:space="preserve">
+    <value>마운트 해제 명령:</value>
+  </data>
+  <data name="SettingsUnmountExample" xml:space="preserve">
+    <value>예: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -unmount M</value>
+  </data>
+  <data name="SettingsJoyToKey" xml:space="preserve">
+    <value>게임 실행 시 JoyToKey 함께 실행</value>
+  </data>
+  <data name="SettingsJoyToKeyCommand" xml:space="preserve">
+    <value>JoyToKey 명령:</value>
+  </data>
+  <data name="SettingsJoyToKeyExample" xml:space="preserve">
+    <value>예: C:\Tools\JoyToKey\JoyToKey.exe -r "PC98_Config"</value>
+  </data>
+  <data name="SettingsMergeWindows" xml:space="preserve">
+    <value>여러 창이 있으면 스크린샷 병합</value>
+  </data>
+  <data name="SettingsMergeWindowsTip" xml:space="preserve">
+    <value>이 옵션을 켠 에뮬레이터만 동일 프로세스의 여러 게임 창을 하나의 스크린샷으로 합칩니다.</value>
+  </data>
+  <data name="SettingsSaveEmulator" xml:space="preserve">
+    <value>💾 에뮬레이터 설정 저장</value>
+  </data>
+  <data name="SettingsArgumentsReference" xml:space="preserve">
+    <value>명령줄 인수 참조</value>
+  </data>
+  <data name="SettingsRomFullPath" xml:space="preserve">
+    <value>ROM 전체 경로 (확장자 포함)</value>
+  </data>
+  <data name="SettingsRomPathNoExt" xml:space="preserve">
+    <value>ROM 전체 경로 (확장자 제외)</value>
+  </data>
+  <data name="SettingsRomName" xml:space="preserve">
+    <value>ROM 파일 이름 (확장자 제외)</value>
+  </data>
+  <data name="SettingsMameRomName" xml:space="preserve">
+    <value>MAME에서 사용하는 ROM 내부 이름</value>
+  </data>
+  <data name="SettingsArgumentsAutoReplace" xml:space="preserve">
+    <value>여기에 인수를 입력하면 자동으로 대체됩니다.</value>
+  </data>
+  <data name="SettingsSelectPlatformRequired" xml:space="preserve">
+    <value>먼저 플랫폼을 선택하세요!</value>
+  </data>
+  <data name="SettingsNewEmulator" xml:space="preserve">
+    <value>새 에뮬레이터</value>
+  </data>
+  <data name="SettingsConfirmDelete" xml:space="preserve">
+    <value>에뮬레이터 [{0}]을(를) 제거하시겠습니까?</value>
+  </data>
+  <data name="SettingsConfirmTitle" xml:space="preserve">
+    <value>삭제 확인</value>
+  </data>
+  <data name="SettingsNameRequired" xml:space="preserve">
+    <value>에뮬레이터 이름은 비워 둘 수 없습니다!</value>
+  </data>
+  <data name="SettingsSavedMessage" xml:space="preserve">
+    <value>에뮬레이터 [{0}] 설정이 임시 저장되었습니다!</value>
+  </data>
+  <data name="SettingsInfoTitle" xml:space="preserve">
+    <value>안내</value>
+  </data>
+  <data name="SettingsExecutableFilter" xml:space="preserve">
+    <value>실행 파일 (*.exe)|*.exe</value>
+  </data>
+  <data name="SettingsChooseExecutable" xml:space="preserve">
+    <value>에뮬레이터 실행 파일 선택</value>
+  </data>
   <data name="APW_Title" xml:space="preserve">
     <value>사용자 지정 플랫폼 및 검색 경로 구성</value>
   </data>
@@ -3670,7 +3801,6 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   <data name="APW_SelectDeviceChdFolder" xml:space="preserve">
     <value>장치 플랫폼 CHD 폴더 선택</value>
   </data>
-
   <data name="ASW_Title" xml:space="preserve">
     <value>고급 ROM 검색 설정</value>
   </data>
@@ -3824,7 +3954,6 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   <data name="ASW_SelectAtLeastOneManualRom" xml:space="preserve">
     <value>수동 추가 모드를 선택했습니다. [추가]를 눌러 게임을 하나 이상 선택하세요.</value>
   </data>
-
   <data name="Bkp_Title" xml:space="preserve">
     <value>게임 프런트엔드 - 백업 관리자</value>
   </data>
@@ -3855,9 +3984,6 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   <data name="Bkp_StatusPreparing" xml:space="preserve">
     <value>백업 준비 중…</value>
   </data>
-  <data name="Bkp_TitlePreparingSuffix" xml:space="preserve">
-    <value>— 백업 준비 중…</value>
-  </data>
   <data name="Bkp_MissingDats" xml:space="preserve">
     <value>dats 폴더를 찾을 수 없어 백업할 수 없습니다.</value>
   </data>
@@ -3866,9 +3992,6 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   </data>
   <data name="Bkp_StatusBuildingBasicData" xml:space="preserve">
     <value>플랫폼 기본 게임 데이터를 생성하는 중입니다. 잠시 기다려 주세요…</value>
-  </data>
-  <data name="Bkp_TitleBuildingBasicDataSuffix" xml:space="preserve">
-    <value>— 플랫폼 기본 데이터 생성 중…</value>
   </data>
   <data name="Bkp_BasicDataBuildFailed" xml:space="preserve">
     <value>플랫폼 기본 게임 데이터를 생성하지 못해 백업이 취소되었습니다.</value>
@@ -3913,9 +4036,6 @@ GPC는 검색, 편집 및 백그라운드 쓰기가 끝날 때까지 기다린 �
   </data>
   <data name="Bkp_StatusCompressing" xml:space="preserve">
     <value>백업 파일을 압축하는 중입니다. 잠시 기다려 주세요…</value>
-  </data>
-  <data name="Bkp_TitleCompressingSuffix" xml:space="preserve">
-    <value>— 백업 압축 중(창은 계속 응답합니다)…</value>
   </data>
   <data name="Bkp_StatusComplete" xml:space="preserve">
     <value>백업이 완료되었습니다.</value>
@@ -4150,7 +4270,6 @@ GPC는 검색, 편집 및 백그라운드 쓰기가 끝날 때까지 기다린 �
   <data name="MenuGameNotExecutable" xml:space="preserve">
     <value>선택한 게임은 직접 실행할 수 없습니다.</value>
   </data>
-
   <data name="GNS_Title" xml:space="preserve">
     <value>게임 이름 관리 및 AI 설정</value>
   </data>
@@ -4229,8 +4348,510 @@ GPC는 검색, 편집 및 백그라운드 쓰기가 끝날 때까지 기다린 �
   <data name="GNS_SaveSuccess" xml:space="preserve">
     <value>게임 이름 및 AI 설정이 안전하게 저장되었습니다!</value>
   </data>
-<data name="LS_Title" xml:space="preserve"><value>게임 언어 관리</value></data><data name="LS_Description" xml:space="preserve"><value>게임에서 사용할 언어를 관리합니다. 변경 사항은 dats\language.json에 저장됩니다.</value></data><data name="LS_ListHeader" xml:space="preserve"><value>언어 목록</value></data><data name="LS_Add" xml:space="preserve"><value>추가</value></data><data name="LS_Edit" xml:space="preserve"><value>편집</value></data><data name="LS_Delete" xml:space="preserve"><value>삭제</value></data><data name="LS_MoveUp" xml:space="preserve"><value>위로</value></data><data name="LS_MoveDown" xml:space="preserve"><value>아래로</value></data><data name="LS_SortAlphabetically" xml:space="preserve"><value>알파벳순 정렬</value></data><data name="LS_SaveHint" xml:space="preserve"><value>편집을 마친 후 '저장'을 누르세요.</value></data><data name="LS_Cancel" xml:space="preserve"><value>취소</value></data><data name="LS_Save" xml:space="preserve"><value>저장</value></data><data name="LS_Ok" xml:space="preserve"><value>확인</value></data><data name="LS_EmptyName" xml:space="preserve"><value>언어 이름은 비워 둘 수 없습니다.</value></data><data name="LS_AddPromptTitle" xml:space="preserve"><value>언어 추가</value></data><data name="LS_EditPromptTitle" xml:space="preserve"><value>언어 편집</value></data><data name="LS_AddPrompt" xml:space="preserve"><value>언어 이름을 입력하세요:</value></data><data name="LS_EditPrompt" xml:space="preserve"><value>새 언어 이름을 입력하세요:</value></data><data name="LS_Duplicate" xml:space="preserve"><value>이미 존재하는 언어입니다.</value></data><data name="LS_Added" xml:space="preserve"><value>언어를 추가했습니다. 변경 사항은 아직 저장되지 않았습니다.</value></data><data name="LS_Edited" xml:space="preserve"><value>언어를 수정했습니다. 변경 사항은 아직 저장되지 않았습니다.</value></data><data name="LS_DeleteConfirm" xml:space="preserve"><value>언어 "{0}"을(를) 삭제하시겠습니까?</value></data><data name="LS_Deleted" xml:space="preserve"><value>언어를 삭제했습니다. 변경 사항은 아직 저장되지 않았습니다.</value></data><data name="LS_Reordered" xml:space="preserve"><value>언어 순서를 변경했습니다. 변경 사항은 아직 저장되지 않았습니다.</value></data><data name="LS_Sorted" xml:space="preserve"><value>알파벳순으로 정렬했습니다. 변경 사항은 아직 저장되지 않았습니다.</value></data><data name="LS_Saved" xml:space="preserve"><value>언어 설정을 저장했습니다.</value></data><data name="LS_ReadFailed" xml:space="preserve"><value>language.json 읽기 실패: {0}</value></data><data name="LS_SaveFailed" xml:space="preserve"><value>language.json 저장 실패: {0}</value></data><data name="LS_UnsavedConfirm" xml:space="preserve"><value>저장하지 않은 변경 사항이 있습니다. 취소하시겠습니까?</value></data><data name="LS_WindowTitle" xml:space="preserve"><value>게임 언어 관리</value></data><data name="MTS_Title" xml:space="preserve"><value>MAME 및 Softlist 데이터 파일 경로 설정</value></data><data name="MTS_MameInfoPath" xml:space="preserve"><value>mameinfo.dat 파일 경로:</value></data><data name="MTS_HistoryPath" xml:space="preserve"><value>history.dat 파일 경로:</value></data><data name="MTS_CommandPath" xml:space="preserve"><value>command.dat 파일 경로:</value></data><data name="MTS_Browse" xml:space="preserve"><value>찾아보기...</value></data><data name="MTS_Save" xml:space="preserve"><value>설정 저장</value></data><data name="MTS_Cancel" xml:space="preserve"><value>취소</value></data><data name="MTS_MameInfoFilter" xml:space="preserve"><value>mameinfo.dat 파일 (mameinfo.dat)</value></data><data name="MTS_HistoryFilter" xml:space="preserve"><value>History 파일 (history.dat;history.xml)</value></data><data name="MTS_CommandFilter" xml:space="preserve"><value>command.dat 파일 (command.dat)</value></data><data name="MTS_AllFiles" xml:space="preserve"><value>모든 파일 (*.*)</value></data><data name="MTS_SelectMameInfo" xml:space="preserve"><value>mameinfo.dat 선택</value></data><data name="MTS_SelectHistory" xml:space="preserve"><value>History 파일 선택</value></data><data name="MTS_SelectCommand" xml:space="preserve"><value>command.dat 선택</value></data><data name="DGS_Title" xml:space="preserve"><value>데이터 모드 항목 관리</value></data><data name="DGS_Description" xml:space="preserve"><value>표시할 열을 선택하고 순서를 조정하세요. 게임 이름은 항상 첫 번째 열에 고정됩니다.</value></data><data name="DGS_Fixed" xml:space="preserve"><value>고정</value></data><data name="DGS_MoveUp" xml:space="preserve"><value>↑ 위로</value></data><data name="DGS_MoveDown" xml:space="preserve"><value>↓ 아래로</value></data><data name="DGS_Save" xml:space="preserve"><value>저장</value></data><data name="DGS_Cancel" xml:space="preserve"><value>취소</value></data><data name="GW_Title" xml:space="preserve"><value>게임 그룹 만들기</value></data><data name="GW_GroupName" xml:space="preserve"><value>그룹 이름(기본값은 첫 번째로 선택한 게임):</value></data><data name="GW_AlternativeName" xml:space="preserve"><value>그룹 대체 이름(기본값은 첫 번째로 선택한 게임):</value></data><data name="GW_DefaultGame" xml:space="preserve"><value>그룹 기본 실행 게임:</value></data><data name="GW_Create" xml:space="preserve"><value>그룹 만들기</value></data><data name="GW_Cancel" xml:space="preserve"><value>취소</value></data><data name="GW_UndefinedGroup" xml:space="preserve"><value>이름 없는 그룹</value></data><data name="GW_ChangeAnchorTitle" xml:space="preserve"><value>그룹 기본 게임 변경</value></data><data name="GW_CurrentGroup" xml:space="preserve"><value>현재 그룹:</value></data><data name="GW_ChangeAnchor" xml:space="preserve"><value>기본 게임 변경</value></data><data name="GW_SelectDefault" xml:space="preserve"><value>기본 실행 게임을 선택하세요!</value></data><data name="SW_Title" xml:space="preserve"><value>시리즈 설정</value></data><data name="SW_Name" xml:space="preserve"><value>시리즈 이름:</value></data><data name="SW_Icon" xml:space="preserve"><value>시리즈 아이콘:</value></data><data name="SW_Refresh" xml:space="preserve"><value>새로 고침</value></data><data name="SW_ImagePath" xml:space="preserve"><value>대표 이미지 경로:</value></data><data name="SW_Browse" xml:space="preserve"><value>찾아보기...</value></data><data name="SW_Description" xml:space="preserve"><value>시리즈 설명(여러 줄 지원):</value></data><data name="SW_Save" xml:space="preserve"><value>저장</value></data><data name="SW_Delete" xml:space="preserve"><value>🗑️ 삭제</value></data><data name="SW_Cancel" xml:space="preserve"><value>취소</value></data><data name="SW_ImageFilter" xml:space="preserve"><value>이미지 파일 (*.jpg;*.jpeg;*.png;*.bmp)</value></data><data name="SW_AllFiles" xml:space="preserve"><value>모든 파일 (*.*)</value></data><data name="SW_SelectImage" xml:space="preserve"><value>시리즈 대표 이미지 선택</value></data><data name="SW_InvalidName" xml:space="preserve"><value>올바른 시리즈 이름을 입력하세요!</value></data><data name="SW_Notice" xml:space="preserve"><value>알림</value></data><data name="SW_DeleteConfirm" xml:space="preserve"><value>시리즈 [{0}]을(를) 삭제하시겠습니까?\n삭제하면 이 시리즈의 모든 게임이 시리즈 없음 상태가 됩니다.</value></data><data name="SW_DeleteConfirmTitle" xml:space="preserve"><value>삭제 확인</value></data><data name="BEB_Title" xml:space="preserve"><value>일괄 수정</value></data><data name="BEB_Unchanged" xml:space="preserve"><value>변경 안 함</value></data><data name="BEB_Yes" xml:space="preserve"><value>예</value></data><data name="BEB_No" xml:space="preserve"><value>아니요</value></data><data name="BEB_Cancel" xml:space="preserve"><value>취소</value></data><data name="BEB_Apply" xml:space="preserve"><value>적용</value></data><data name="BEB_SelectedCount" xml:space="preserve"><value>선택됨: 게임 {0}개</value></data><data name="BEC_Title" xml:space="preserve"><value>회사 일괄 수정</value></data><data name="BEC_Company" xml:space="preserve"><value>회사:</value></data><data name="BEC_Cancel" xml:space="preserve"><value>취소</value></data><data name="BEC_Apply" xml:space="preserve"><value>적용</value></data><data name="BEC_SelectedCount" xml:space="preserve"><value>선택됨: 게임 {0}개</value></data><data name="BEC_EnterCompany" xml:space="preserve"><value>회사 이름을 입력하세요.</value></data><data name="BEC_Notice" xml:space="preserve"><value>알림</value></data><data name="BEE_Title" xml:space="preserve"><value>에뮬레이터 일괄 수정</value></data><data name="BEE_Cancel" xml:space="preserve"><value>취소</value></data><data name="BEE_Apply" xml:space="preserve"><value>적용</value></data><data name="BEE_SelectedCount" xml:space="preserve"><value>선택됨: 게임 {0}개</value></data><data name="BEE_Platform" xml:space="preserve"><value>플랫폼: {0}</value></data><data name="BEE_SelectEmulator" xml:space="preserve"><value>실행할 에뮬레이터를 선택하세요.</value></data><data name="BEE_Notice" xml:space="preserve"><value>알림</value></data><data name="BEM_Title" xml:space="preserve"><value>게임 미디어 유형 일괄 수정</value></data><data name="BEM_Cancel" xml:space="preserve"><value>취소</value></data><data name="BEM_Apply" xml:space="preserve"><value>적용</value></data><data name="BEM_SelectedCount" xml:space="preserve"><value>선택됨: 게임 {0}개</value></data><data name="BEM_Default" xml:space="preserve"><value>기본값</value></data><data name="BEM_DefaultDesc" xml:space="preserve"><value>전체 미디어 정의: 플랫폼에 정의된 이미지 유형 및 설명서 설정을 사용합니다.</value></data><data name="BEM_PhysicalWithManual" xml:space="preserve"><value>실물판, 설명서 있음</value></data><data name="BEM_PhysicalWithManualDesc" xml:space="preserve"><value>전체 미디어 정의: Manual을 포함한 표준 이미지 7종.</value></data><data name="BEM_PhysicalNoManual" xml:space="preserve"><value>실물판, 설명서 없음</value></data><data name="BEM_PhysicalNoManualDesc" xml:space="preserve"><value>전체 미디어 정의: Manual을 제외한 표준 이미지 7종.</value></data><data name="BEM_DigitalWithManual" xml:space="preserve"><value>다운로드판, 설명서 있음</value></data><data name="BEM_DigitalWithManualDesc" xml:space="preserve"><value>전체 미디어 정의: Title, ScreenShot, Front, Flyer 및 Manual.</value></data><data name="BEM_DigitalNoManual" xml:space="preserve"><value>다운로드판, 설명서 없음</value></data><data name="BEM_DigitalNoManualDesc" xml:space="preserve"><value>전체 미디어 정의: Title, ScreenShot, Front, Flyer 포함, Manual 제외.</value></data><data name="BEM_SelectMediaType" xml:space="preserve"><value>게임 미디어 유형을 선택하세요.</value></data><data name="BEM_Notice" xml:space="preserve"><value>알림</value></data><data name="BET_Title" xml:space="preserve"><value>일괄 수정</value></data><data name="BET_TypeTitle" xml:space="preserve"><value>유형 일괄 수정</value></data><data name="BET_LanguageTitle" xml:space="preserve"><value>언어 일괄 수정</value></data><data name="BET_SeriesTitle" xml:space="preserve"><value>클래식 시리즈 일괄 수정</value></data><data name="BET_SelectedCount" xml:space="preserve"><value>게임 {0}개 선택됨</value></data><data name="BET_SelectedCountDefault" xml:space="preserve"><value>게임 2개 선택됨</value></data><data name="BET_Cancel" xml:space="preserve"><value>취소</value></data><data name="BET_Apply" xml:space="preserve"><value>적용</value></data><data name="BEB_AdultTitle" xml:space="preserve"><value>18+ 일괄 수정</value></data><data name="BEB_ClearedTitle" xml:space="preserve"><value>클리어 완료 상태 일괄 수정</value></data><data name="GStat_Title" xml:space="preserve"><value>GPC 게임 통계</value></data><data name="GStat_CalculatingTitle" xml:space="preserve"><value>GPC 게임 통계 - 계산 중…</value></data><data name="GStat_LoadFailedTitle" xml:space="preserve"><value>GPC 게임 통계 - 로드 실패</value></data><data name="GStat_LoadError" xml:space="preserve"><value>게임 통계를 불러오는 중 오류가 발생했습니다:
-{0}</value></data><data name="GStat_Name" xml:space="preserve"><value>이름</value></data><data name="GStat_Count" xml:space="preserve"><value>개수</value></data><data name="GStat_Denominator" xml:space="preserve"><value>기준 게임 수</value></data><data name="GStat_Percentage" xml:space="preserve"><value>백분율</value></data><data name="GStat_PlatformImageStatisticsTitle" xml:space="preserve"><value>플랫폼 이미지 및 설명서 통계</value></data><data name="GStat_Platform" xml:space="preserve"><value>플랫폼</value></data><data name="GStat_ImageTypeOrManual" xml:space="preserve"><value>이미지 유형 또는 설명서</value></data><data name="GStat_GamesWithImage" xml:space="preserve"><value>이미지가 있는 게임 수</value></data><data name="GStat_BaselineGameCount" xml:space="preserve"><value>기준 게임 수</value></data><data name="GStat_CompletionRate" xml:space="preserve"><value>완료율</value></data><data name="GStat_Top10Title" xml:space="preserve"><value>플레이 시간이 긴 게임 Top 10:</value></data><data name="GStat_GameName" xml:space="preserve"><value>게임 이름</value></data><data name="GStat_RuntimePlatform" xml:space="preserve"><value>실행 플랫폼</value></data><data name="GStat_TotalPlayTime" xml:space="preserve"><value>누적 플레이 시간</value></data><data name="GStat_Close" xml:space="preserve"><value>닫기</value></data><data name="GStat_AllGameFiles" xml:space="preserve"><value>전체 게임 파일 수</value></data><data name="GStat_AllGames" xml:space="preserve"><value>전체 게임 수</value></data><data name="GStat_AllGroups" xml:space="preserve"><value>전체 그룹 수</value></data><data name="GStat_AllPlatforms" xml:space="preserve"><value>전체 플랫폼 수</value></data><data name="GStat_NonExecutableGames" xml:space="preserve"><value>실행할 수 없는 게임 수</value></data><data name="GStat_MissingGameFiles" xml:space="preserve"><value>게임 파일이 없는 수</value></data><data name="GStat_AdultGames" xml:space="preserve"><value>18+ 게임 수</value></data><data name="GStat_CompletedGames" xml:space="preserve"><value>클리어한 게임 수</value></data><data name="GStat_FavoriteGames" xml:space="preserve"><value>즐겨찾기 게임 수</value></data><data name="GStat_ClassicSeries" xml:space="preserve"><value>클래식 시리즈 수</value></data><data name="GStat_ClassicSeriesGames" xml:space="preserve"><value>클래식 시리즈 게임 수</value></data><data name="GStat_FullImageCompleteGames" xml:space="preserve"><value>이미지 세트가 완성된 게임 수</value></data><data name="GStat_ImageCountPrefix" xml:space="preserve"><value>이미지 수: {0}</value></data><data name="GStat_ManualCountPrefix" xml:space="preserve"><value>설명서 수: Manual</value></data><data name="GStat_UnnamedGame" xml:space="preserve"><value>(이름 없는 게임)</value></data><data name="About_Title" xml:space="preserve"><value>GamePowerCenter 정보</value></data><data name="About_Author" xml:space="preserve"><value>작성자: Marty Chen</value></data><data name="About_License" xml:space="preserve"><value>이 소프트웨어는 GPL v3 라이선스에 따라 공개된 오픈 소스 소프트웨어입니다.</value></data><data name="About_Confirm" xml:space="preserve"><value>확인</value></data><data name="About_VersionTitleFormat" xml:space="preserve"><value>GamePowerCenter - 레트로 게임 관리 프런트엔드 v{0}</value></data><data name="Loading_Title" xml:space="preserve"><value>로딩 중</value></data><data name="Loading_Initializing" xml:space="preserve"><value>시스템 초기화 중...</value></data><data name="PlatformDataBuildConfirm" xml:space="preserve"><value>이 기능은 현재 각 일반 플랫폼의 게임 데이터를 사용하여 플랫폼 기본 게임 데이터베이스를 생성하거나 다시 만듭니다.
+  <data name="LS_Title" xml:space="preserve">
+    <value>게임 언어 관리</value>
+  </data>
+  <data name="LS_Description" xml:space="preserve">
+    <value>게임에서 사용할 언어를 관리합니다. 변경 사항은 dats\language.json에 저장됩니다.</value>
+  </data>
+  <data name="LS_ListHeader" xml:space="preserve">
+    <value>언어 목록</value>
+  </data>
+  <data name="LS_Add" xml:space="preserve">
+    <value>추가</value>
+  </data>
+  <data name="LS_Edit" xml:space="preserve">
+    <value>편집</value>
+  </data>
+  <data name="LS_Delete" xml:space="preserve">
+    <value>삭제</value>
+  </data>
+  <data name="LS_MoveUp" xml:space="preserve">
+    <value>위로</value>
+  </data>
+  <data name="LS_MoveDown" xml:space="preserve">
+    <value>아래로</value>
+  </data>
+  <data name="LS_SortAlphabetically" xml:space="preserve">
+    <value>알파벳순 정렬</value>
+  </data>
+  <data name="LS_SaveHint" xml:space="preserve">
+    <value>편집을 마친 후 '저장'을 누르세요.</value>
+  </data>
+  <data name="LS_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="LS_Save" xml:space="preserve">
+    <value>저장</value>
+  </data>
+  <data name="LS_Ok" xml:space="preserve">
+    <value>확인</value>
+  </data>
+  <data name="LS_EmptyName" xml:space="preserve">
+    <value>언어 이름은 비워 둘 수 없습니다.</value>
+  </data>
+  <data name="LS_AddPromptTitle" xml:space="preserve">
+    <value>언어 추가</value>
+  </data>
+  <data name="LS_EditPromptTitle" xml:space="preserve">
+    <value>언어 편집</value>
+  </data>
+  <data name="LS_AddPrompt" xml:space="preserve">
+    <value>언어 이름을 입력하세요:</value>
+  </data>
+  <data name="LS_EditPrompt" xml:space="preserve">
+    <value>새 언어 이름을 입력하세요:</value>
+  </data>
+  <data name="LS_Duplicate" xml:space="preserve">
+    <value>이미 존재하는 언어입니다.</value>
+  </data>
+  <data name="LS_Added" xml:space="preserve">
+    <value>언어를 추가했습니다. 변경 사항은 아직 저장되지 않았습니다.</value>
+  </data>
+  <data name="LS_Edited" xml:space="preserve">
+    <value>언어를 수정했습니다. 변경 사항은 아직 저장되지 않았습니다.</value>
+  </data>
+  <data name="LS_DeleteConfirm" xml:space="preserve">
+    <value>언어 "{0}"을(를) 삭제하시겠습니까?</value>
+  </data>
+  <data name="LS_Deleted" xml:space="preserve">
+    <value>언어를 삭제했습니다. 변경 사항은 아직 저장되지 않았습니다.</value>
+  </data>
+  <data name="LS_Reordered" xml:space="preserve">
+    <value>언어 순서를 변경했습니다. 변경 사항은 아직 저장되지 않았습니다.</value>
+  </data>
+  <data name="LS_Sorted" xml:space="preserve">
+    <value>알파벳순으로 정렬했습니다. 변경 사항은 아직 저장되지 않았습니다.</value>
+  </data>
+  <data name="LS_Saved" xml:space="preserve">
+    <value>언어 설정을 저장했습니다.</value>
+  </data>
+  <data name="LS_ReadFailed" xml:space="preserve">
+    <value>language.json 읽기 실패: {0}</value>
+  </data>
+  <data name="LS_SaveFailed" xml:space="preserve">
+    <value>language.json 저장 실패: {0}</value>
+  </data>
+  <data name="LS_UnsavedConfirm" xml:space="preserve">
+    <value>저장하지 않은 변경 사항이 있습니다. 취소하시겠습니까?</value>
+  </data>
+  <data name="LS_WindowTitle" xml:space="preserve">
+    <value>게임 언어 관리</value>
+  </data>
+  <data name="MTS_Title" xml:space="preserve">
+    <value>MAME 및 Softlist 데이터 파일 경로 설정</value>
+  </data>
+  <data name="MTS_MameInfoPath" xml:space="preserve">
+    <value>mameinfo.dat 파일 경로:</value>
+  </data>
+  <data name="MTS_HistoryPath" xml:space="preserve">
+    <value>history.dat 파일 경로:</value>
+  </data>
+  <data name="MTS_CommandPath" xml:space="preserve">
+    <value>command.dat 파일 경로:</value>
+  </data>
+  <data name="MTS_Browse" xml:space="preserve">
+    <value>찾아보기...</value>
+  </data>
+  <data name="MTS_Save" xml:space="preserve">
+    <value>설정 저장</value>
+  </data>
+  <data name="MTS_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="MTS_MameInfoFilter" xml:space="preserve">
+    <value>mameinfo.dat 파일 (mameinfo.dat)</value>
+  </data>
+  <data name="MTS_HistoryFilter" xml:space="preserve">
+    <value>History 파일 (history.dat;history.xml)</value>
+  </data>
+  <data name="MTS_CommandFilter" xml:space="preserve">
+    <value>command.dat 파일 (command.dat)</value>
+  </data>
+  <data name="MTS_AllFiles" xml:space="preserve">
+    <value>모든 파일 (*.*)</value>
+  </data>
+  <data name="MTS_SelectMameInfo" xml:space="preserve">
+    <value>mameinfo.dat 선택</value>
+  </data>
+  <data name="MTS_SelectHistory" xml:space="preserve">
+    <value>History 파일 선택</value>
+  </data>
+  <data name="MTS_SelectCommand" xml:space="preserve">
+    <value>command.dat 선택</value>
+  </data>
+  <data name="DGS_Title" xml:space="preserve">
+    <value>데이터 모드 항목 관리</value>
+  </data>
+  <data name="DGS_Description" xml:space="preserve">
+    <value>표시할 열을 선택하고 순서를 조정하세요. 게임 이름은 항상 첫 번째 열에 고정됩니다.</value>
+  </data>
+  <data name="DGS_Fixed" xml:space="preserve">
+    <value>고정</value>
+  </data>
+  <data name="DGS_MoveUp" xml:space="preserve">
+    <value>↑ 위로</value>
+  </data>
+  <data name="DGS_MoveDown" xml:space="preserve">
+    <value>↓ 아래로</value>
+  </data>
+  <data name="DGS_Save" xml:space="preserve">
+    <value>저장</value>
+  </data>
+  <data name="DGS_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="GW_Title" xml:space="preserve">
+    <value>게임 그룹 만들기</value>
+  </data>
+  <data name="GW_GroupName" xml:space="preserve">
+    <value>그룹 이름(기본값은 첫 번째로 선택한 게임):</value>
+  </data>
+  <data name="GW_AlternativeName" xml:space="preserve">
+    <value>그룹 대체 이름(기본값은 첫 번째로 선택한 게임):</value>
+  </data>
+  <data name="GW_DefaultGame" xml:space="preserve">
+    <value>그룹 기본 실행 게임:</value>
+  </data>
+  <data name="GW_Create" xml:space="preserve">
+    <value>그룹 만들기</value>
+  </data>
+  <data name="GW_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="GW_UndefinedGroup" xml:space="preserve">
+    <value>이름 없는 그룹</value>
+  </data>
+  <data name="GW_ChangeAnchorTitle" xml:space="preserve">
+    <value>그룹 기본 게임 변경</value>
+  </data>
+  <data name="GW_CurrentGroup" xml:space="preserve">
+    <value>현재 그룹:</value>
+  </data>
+  <data name="GW_ChangeAnchor" xml:space="preserve">
+    <value>기본 게임 변경</value>
+  </data>
+  <data name="GW_SelectDefault" xml:space="preserve">
+    <value>기본 실행 게임을 선택하세요!</value>
+  </data>
+  <data name="SW_Title" xml:space="preserve">
+    <value>시리즈 설정</value>
+  </data>
+  <data name="SW_Name" xml:space="preserve">
+    <value>시리즈 이름:</value>
+  </data>
+  <data name="SW_Icon" xml:space="preserve">
+    <value>시리즈 아이콘:</value>
+  </data>
+  <data name="SW_Refresh" xml:space="preserve">
+    <value>새로 고침</value>
+  </data>
+  <data name="SW_ImagePath" xml:space="preserve">
+    <value>대표 이미지 경로:</value>
+  </data>
+  <data name="SW_Browse" xml:space="preserve">
+    <value>찾아보기...</value>
+  </data>
+  <data name="SW_Description" xml:space="preserve">
+    <value>시리즈 설명(여러 줄 지원):</value>
+  </data>
+  <data name="SW_Save" xml:space="preserve">
+    <value>저장</value>
+  </data>
+  <data name="SW_Delete" xml:space="preserve">
+    <value>🗑️ 삭제</value>
+  </data>
+  <data name="SW_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="SW_ImageFilter" xml:space="preserve">
+    <value>이미지 파일 (*.jpg;*.jpeg;*.png;*.bmp)</value>
+  </data>
+  <data name="SW_AllFiles" xml:space="preserve">
+    <value>모든 파일 (*.*)</value>
+  </data>
+  <data name="SW_SelectImage" xml:space="preserve">
+    <value>시리즈 대표 이미지 선택</value>
+  </data>
+  <data name="SW_InvalidName" xml:space="preserve">
+    <value>올바른 시리즈 이름을 입력하세요!</value>
+  </data>
+  <data name="SW_Notice" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="SW_DeleteConfirm" xml:space="preserve">
+    <value>시리즈 [{0}]을(를) 삭제하시겠습니까?\n삭제하면 이 시리즈의 모든 게임이 시리즈 없음 상태가 됩니다.</value>
+  </data>
+  <data name="SW_DeleteConfirmTitle" xml:space="preserve">
+    <value>삭제 확인</value>
+  </data>
+  <data name="BEB_Title" xml:space="preserve">
+    <value>일괄 수정</value>
+  </data>
+  <data name="BEB_Unchanged" xml:space="preserve">
+    <value>변경 안 함</value>
+  </data>
+  <data name="BEB_Yes" xml:space="preserve">
+    <value>예</value>
+  </data>
+  <data name="BEB_No" xml:space="preserve">
+    <value>아니요</value>
+  </data>
+  <data name="BEB_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="BEB_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="BEB_SelectedCount" xml:space="preserve">
+    <value>선택됨: 게임 {0}개</value>
+  </data>
+  <data name="BEC_Title" xml:space="preserve">
+    <value>회사 일괄 수정</value>
+  </data>
+  <data name="BEC_Company" xml:space="preserve">
+    <value>회사:</value>
+  </data>
+  <data name="BEC_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="BEC_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="BEC_SelectedCount" xml:space="preserve">
+    <value>선택됨: 게임 {0}개</value>
+  </data>
+  <data name="BEC_EnterCompany" xml:space="preserve">
+    <value>회사 이름을 입력하세요.</value>
+  </data>
+  <data name="BEC_Notice" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="BEE_Title" xml:space="preserve">
+    <value>에뮬레이터 일괄 수정</value>
+  </data>
+  <data name="BEE_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="BEE_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="BEE_SelectedCount" xml:space="preserve">
+    <value>선택됨: 게임 {0}개</value>
+  </data>
+  <data name="BEE_Platform" xml:space="preserve">
+    <value>플랫폼: {0}</value>
+  </data>
+  <data name="BEE_SelectEmulator" xml:space="preserve">
+    <value>실행할 에뮬레이터를 선택하세요.</value>
+  </data>
+  <data name="BEE_Notice" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="BEM_Title" xml:space="preserve">
+    <value>게임 미디어 유형 일괄 수정</value>
+  </data>
+  <data name="BEM_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="BEM_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="BEM_SelectedCount" xml:space="preserve">
+    <value>선택됨: 게임 {0}개</value>
+  </data>
+  <data name="BEM_Default" xml:space="preserve">
+    <value>기본값</value>
+  </data>
+  <data name="BEM_DefaultDesc" xml:space="preserve">
+    <value>전체 미디어 정의: 플랫폼에 정의된 이미지 유형 및 설명서 설정을 사용합니다.</value>
+  </data>
+  <data name="BEM_PhysicalWithManual" xml:space="preserve">
+    <value>실물판, 설명서 있음</value>
+  </data>
+  <data name="BEM_PhysicalWithManualDesc" xml:space="preserve">
+    <value>전체 미디어 정의: Manual을 포함한 표준 이미지 7종.</value>
+  </data>
+  <data name="BEM_PhysicalNoManual" xml:space="preserve">
+    <value>실물판, 설명서 없음</value>
+  </data>
+  <data name="BEM_PhysicalNoManualDesc" xml:space="preserve">
+    <value>전체 미디어 정의: Manual을 제외한 표준 이미지 7종.</value>
+  </data>
+  <data name="BEM_DigitalWithManual" xml:space="preserve">
+    <value>다운로드판, 설명서 있음</value>
+  </data>
+  <data name="BEM_DigitalWithManualDesc" xml:space="preserve">
+    <value>전체 미디어 정의: Title, ScreenShot, Front, Flyer 및 Manual.</value>
+  </data>
+  <data name="BEM_DigitalNoManual" xml:space="preserve">
+    <value>다운로드판, 설명서 없음</value>
+  </data>
+  <data name="BEM_DigitalNoManualDesc" xml:space="preserve">
+    <value>전체 미디어 정의: Title, ScreenShot, Front, Flyer 포함, Manual 제외.</value>
+  </data>
+  <data name="BEM_SelectMediaType" xml:space="preserve">
+    <value>게임 미디어 유형을 선택하세요.</value>
+  </data>
+  <data name="BEM_Notice" xml:space="preserve">
+    <value>알림</value>
+  </data>
+  <data name="BET_Title" xml:space="preserve">
+    <value>일괄 수정</value>
+  </data>
+  <data name="BET_TypeTitle" xml:space="preserve">
+    <value>유형 일괄 수정</value>
+  </data>
+  <data name="BET_LanguageTitle" xml:space="preserve">
+    <value>언어 일괄 수정</value>
+  </data>
+  <data name="BET_SeriesTitle" xml:space="preserve">
+    <value>클래식 시리즈 일괄 수정</value>
+  </data>
+  <data name="BET_SelectedCount" xml:space="preserve">
+    <value>게임 {0}개 선택됨</value>
+  </data>
+  <data name="BET_SelectedCountDefault" xml:space="preserve">
+    <value>게임 2개 선택됨</value>
+  </data>
+  <data name="BET_Cancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="BET_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="BEB_AdultTitle" xml:space="preserve">
+    <value>18+ 일괄 수정</value>
+  </data>
+  <data name="BEB_ClearedTitle" xml:space="preserve">
+    <value>클리어 완료 상태 일괄 수정</value>
+  </data>
+  <data name="GStat_Title" xml:space="preserve">
+    <value>GPC 게임 통계</value>
+  </data>
+  <data name="GStat_CalculatingTitle" xml:space="preserve">
+    <value>GPC 게임 통계 - 계산 중…</value>
+  </data>
+  <data name="GStat_LoadFailedTitle" xml:space="preserve">
+    <value>GPC 게임 통계 - 로드 실패</value>
+  </data>
+  <data name="GStat_LoadError" xml:space="preserve">
+    <value>게임 통계를 불러오는 중 오류가 발생했습니다:
+{0}</value>
+  </data>
+  <data name="GStat_Name" xml:space="preserve">
+    <value>이름</value>
+  </data>
+  <data name="GStat_Count" xml:space="preserve">
+    <value>개수</value>
+  </data>
+  <data name="GStat_Denominator" xml:space="preserve">
+    <value>기준 게임 수</value>
+  </data>
+  <data name="GStat_Percentage" xml:space="preserve">
+    <value>백분율</value>
+  </data>
+  <data name="GStat_PlatformImageStatisticsTitle" xml:space="preserve">
+    <value>플랫폼 이미지 및 설명서 통계</value>
+  </data>
+  <data name="GStat_Platform" xml:space="preserve">
+    <value>플랫폼</value>
+  </data>
+  <data name="GStat_ImageTypeOrManual" xml:space="preserve">
+    <value>이미지 유형 또는 설명서</value>
+  </data>
+  <data name="GStat_GamesWithImage" xml:space="preserve">
+    <value>이미지가 있는 게임 수</value>
+  </data>
+  <data name="GStat_BaselineGameCount" xml:space="preserve">
+    <value>기준 게임 수</value>
+  </data>
+  <data name="GStat_CompletionRate" xml:space="preserve">
+    <value>완료율</value>
+  </data>
+  <data name="GStat_Top10Title" xml:space="preserve">
+    <value>플레이 시간이 긴 게임 Top 10:</value>
+  </data>
+  <data name="GStat_GameName" xml:space="preserve">
+    <value>게임 이름</value>
+  </data>
+  <data name="GStat_RuntimePlatform" xml:space="preserve">
+    <value>실행 플랫폼</value>
+  </data>
+  <data name="GStat_TotalPlayTime" xml:space="preserve">
+    <value>누적 플레이 시간</value>
+  </data>
+  <data name="GStat_Close" xml:space="preserve">
+    <value>닫기</value>
+  </data>
+  <data name="GStat_AllGameFiles" xml:space="preserve">
+    <value>전체 게임 파일 수</value>
+  </data>
+  <data name="GStat_AllGames" xml:space="preserve">
+    <value>전체 게임 수</value>
+  </data>
+  <data name="GStat_AllGroups" xml:space="preserve">
+    <value>전체 그룹 수</value>
+  </data>
+  <data name="GStat_AllPlatforms" xml:space="preserve">
+    <value>전체 플랫폼 수</value>
+  </data>
+  <data name="GStat_NonExecutableGames" xml:space="preserve">
+    <value>실행할 수 없는 게임 수</value>
+  </data>
+  <data name="GStat_MissingGameFiles" xml:space="preserve">
+    <value>게임 파일이 없는 수</value>
+  </data>
+  <data name="GStat_AdultGames" xml:space="preserve">
+    <value>18+ 게임 수</value>
+  </data>
+  <data name="GStat_CompletedGames" xml:space="preserve">
+    <value>클리어한 게임 수</value>
+  </data>
+  <data name="GStat_FavoriteGames" xml:space="preserve">
+    <value>즐겨찾기 게임 수</value>
+  </data>
+  <data name="GStat_ClassicSeries" xml:space="preserve">
+    <value>클래식 시리즈 수</value>
+  </data>
+  <data name="GStat_ClassicSeriesGames" xml:space="preserve">
+    <value>클래식 시리즈 게임 수</value>
+  </data>
+  <data name="GStat_FullImageCompleteGames" xml:space="preserve">
+    <value>이미지 세트가 완성된 게임 수</value>
+  </data>
+  <data name="GStat_ImageCountPrefix" xml:space="preserve">
+    <value>이미지 수: {0}</value>
+  </data>
+  <data name="GStat_ManualCountPrefix" xml:space="preserve">
+    <value>설명서 수: Manual</value>
+  </data>
+  <data name="GStat_UnnamedGame" xml:space="preserve">
+    <value>(이름 없는 게임)</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>GamePowerCenter 정보</value>
+  </data>
+  <data name="About_Author" xml:space="preserve">
+    <value>작성자: Marty Chen</value>
+  </data>
+  <data name="About_License" xml:space="preserve">
+    <value>이 소프트웨어는 GPL v3 라이선스에 따라 공개된 오픈 소스 소프트웨어입니다.</value>
+  </data>
+  <data name="About_Confirm" xml:space="preserve">
+    <value>확인</value>
+  </data>
+  <data name="About_VersionTitleFormat" xml:space="preserve">
+    <value>GamePowerCenter - 레트로 게임 관리 프런트엔드 v{0}</value>
+  </data>
+  <data name="Loading_Title" xml:space="preserve">
+    <value>로딩 중</value>
+  </data>
+  <data name="Loading_Initializing" xml:space="preserve">
+    <value>시스템 초기화 중...</value>
+  </data>
+  <data name="PlatformDataBuildConfirm" xml:space="preserve">
+    <value>이 기능은 현재 각 일반 플랫폼의 게임 데이터를 사용하여 플랫폼 기본 게임 데이터베이스를 생성하거나 다시 만듭니다.
 
 게임 파일의 확장자를 제외한 파일명을 비교 기준으로 사용하며, 게임 이름, 대체 이름, 유형, 언어, 회사, 출시 연도, 플레이어 수 등의 기본 정보를 저장합니다.
 
@@ -4242,95 +4863,616 @@ Group Parent는 독립 게임이 아닙니다. 데이터베이스 생성 시 clo
 
 참고: 이 기능을 실행할 때만 플랫폼 기본 데이터베이스가 생성되거나 수정됩니다. 일반 스캔은 데이터베이스를 변경하지 않습니다.
 
-데이터베이스를 생성하시겠습니까?</value></data><data name="PlatformDataBuildCompletedTitle" xml:space="preserve"><value>완료</value></data><data name="PlatformDataConflictHeader" xml:space="preserve"><value>플랫폼 기본 게임 데이터베이스를 생성하는 중 같은 플랫폼에서 RomFileName은 같지만 다른 기본 정보가 서로 다른 항목이 발견되었습니다.</value></data><data name="PlatformDataConflictCount" xml:space="preserve"><value>충돌 항목 수: {0}</value></data><data name="PlatformDataConflictPolicy" xml:space="preserve"><value>각 RomFileName에 대해 첫 번째 플랫폼 기본 정보만 유지합니다. 나머지 충돌 데이터는 기본 게임 데이터베이스에 기록되지 않습니다. 사용자 게임 목록의 ROM은 병합되거나 삭제되지 않습니다.</value></data><data name="PlatformDataConflictMore" xml:space="preserve"><value>추가 {0}개 그룹은 목록에 표시되지 않았습니다.</value></data><data name="PlatformDataBuildError" xml:space="preserve"><value>플랫폼 기본 게임 데이터를 생성하는 중 오류가 발생했습니다:
+데이터베이스를 생성하시겠습니까?</value>
+  </data>
+  <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
+    <value>완료</value>
+  </data>
+  <data name="PlatformDataConflictHeader" xml:space="preserve">
+    <value>플랫폼 기본 게임 데이터베이스를 생성하는 중 같은 플랫폼에서 RomFileName은 같지만 다른 기본 정보가 서로 다른 항목이 발견되었습니다.</value>
+  </data>
+  <data name="PlatformDataConflictCount" xml:space="preserve">
+    <value>충돌 항목 수: {0}</value>
+  </data>
+  <data name="PlatformDataConflictPolicy" xml:space="preserve">
+    <value>각 RomFileName에 대해 첫 번째 플랫폼 기본 정보만 유지합니다. 나머지 충돌 데이터는 기본 게임 데이터베이스에 기록되지 않습니다. 사용자 게임 목록의 ROM은 병합되거나 삭제되지 않습니다.</value>
+  </data>
+  <data name="PlatformDataConflictMore" xml:space="preserve">
+    <value>추가 {0}개 그룹은 목록에 표시되지 않았습니다.</value>
+  </data>
+  <data name="PlatformDataBuildError" xml:space="preserve">
+    <value>플랫폼 기본 게임 데이터를 생성하는 중 오류가 발생했습니다:
 
-{0}</value></data><data name="DiagSeverityWarning" xml:space="preserve"><value>[경고]</value></data><data name="DiagSeverityError" xml:space="preserve"><value>[오류]</value></data><data name="DiagSeverityRepairable" xml:space="preserve"><value>[복구 가능]</value></data><data name="DiagReportSourceMemory" xml:space="preserve"><value>현재 메모리 캐시</value></data><data name="DiagReportSourceDisk" xml:space="preserve"><value>디스크의 SQLite ROM 캐시</value></data><data name="DiagReportTitle" xml:space="preserve"><value>GamePowerCenter 전체 게임 데이터 진단 보고서</value></data><data name="DiagReportTimeLabel" xml:space="preserve"><value>진단 시간: </value></data><data name="DiagReportVersionLabel" xml:space="preserve"><value>애플리케이션 버전: </value></data><data name="DiagReportModeLabel" xml:space="preserve"><value>진단 모드: </value></data><data name="DiagReportMemoryRowsLabel" xml:space="preserve"><value>현재 메모리 레코드 수: </value></data><data name="DiagReportDiskRowsLabel" xml:space="preserve"><value>디스크 rom_data.sqlite3 레코드 수: </value></data><data name="DiagReportRecoveryFilesLabel" xml:space="preserve"><value>발견된 Recovery 파일 수: </value></data><data name="DiagReportMemoryMarginLabel" xml:space="preserve"><value>메모리 DisplayMargin 형식 불일치 수: </value></data><data name="DiagReportDiskMarginLabel" xml:space="preserve"><value>디스크 DisplayMargin 형식 불일치 수: </value></data><data name="DiagReportErrorsLabel" xml:space="preserve"><value>오류 수: </value></data><data name="DiagReportWarningsLabel" xml:space="preserve"><value>경고 수: </value></data><data name="DiagReportNoIssues" xml:space="preserve"><value>그룹 구조 또는 캐시 비교 문제가 발견되지 않았습니다.</value></data><data name="DiagReportDetails" xml:space="preserve"><value>세부 결과: </value></data><data name="DiagReportNote" xml:space="preserve"><value>참고: 이 보고서는 ROM/이미지 파일의 실제 존재 여부를 확인하지 않으며 스캔이나 자동 복구를 실행하지 않습니다.</value></data><data name="DiagIssueDisplayMargin" xml:space="preserve"><value>{0} DisplayMargin 형식 불일치; 소스={1}; 플랫폼={2}; 게임={3}; 파일명={4}; IsGroupParent={5}; IsGroupChild={6}; GroupId={7}; 실제=[{8}]; 예상=[{9}]</value></data><data name="DiagIssueDuplicateChildPath" xml:space="preserve"><value>{0} 동일 플랫폼에서 PathName이 중복된 Child({1}개, {2}개 제거 예정); 소스={3}; 플랫폼={4}; RomPath={5}; GroupId={6}</value></data><data name="DiagIssueDuplicateFileConflict" xml:space="preserve"><value>{0} 동일 플랫폼에서 같은 RomFileName의 기본 데이터가 다릅니다; 소스={1}; 플랫폼={2}; RomFileName={3}; 항목 수={4}. RomFileName 이외의 기본 데이터 필드가 하나라도 다르면 충돌로 간주합니다.</value></data><data name="DiagIssueParentChildBoth" xml:space="preserve"><value>{0} 하나의 레코드가 Parent와 Child로 동시에 표시되어 있습니다; {1}</value></data><data name="DiagIssueMissingGroupId" xml:space="preserve"><value>{0} 그룹 데이터에 GroupId가 없습니다; {1}</value></data><data name="DiagIssueParentNotFound" xml:space="preserve"><value>{0} 동일한 플랫폼 및 GroupId의 Parent를 찾을 수 없습니다; {1}</value></data><data name="DiagIssueParentNoChild" xml:space="preserve"><value>{0} Parent에 해당하는 Child가 없습니다; {1}</value></data><data name="DiagIssueDuplicateParent" xml:space="preserve"><value>{0} 동일 플랫폼에 중복 Parent/GroupId가 있습니다({1}개); 소스={2}; 플랫폼={3}; Parent={4}; Anchor={5}; GroupId={6}</value></data><data name="DiagIssueAnchorChildMissing" xml:space="preserve"><value>{0} Parent 파일명 또는 경로와 일치하는 Anchor Child가 없습니다; 소스={1}; 플랫폼={2}; Parent={3}; Anchor={4}; GroupId={5}; Child 수={6}</value></data><data name="DiagIssueDiskNull" xml:space="preserve"><value>{0} rom_data.sqlite3 읽기 결과가 null입니다.</value></data><data name="DiagIssueRowCountMismatch" xml:space="preserve"><value>{0} 메모리와 {1}의 레코드 수가 다릅니다; 메모리={2}; 디스크={3}</value></data><data name="DiagIssueMemoryOnlyKey" xml:space="preserve"><value>{0} 메모리에는 있지만 디스크 캐시에는 없는 그룹/게임 식별 정보: {1}</value></data><data name="DiagIssueDiskOnlyKey" xml:space="preserve"><value>{0} 디스크 캐시에는 있지만 메모리에는 없는 그룹/게임 식별 정보: {1}</value></data><data name="DiagIssueSqliteMissing" xml:space="preserve"><value>{0} 유효한 rom_data.sqlite3을 찾을 수 없습니다: {1}</value></data><data name="DiagIssueSqliteReadFailed" xml:space="preserve"><value>{0} SQLite ROM 캐시 읽기 실패: {1}</value></data><data name="DiagIssueRecoveryGroupsMissing" xml:space="preserve"><value>{0} Recovery에 Groups 필드가 없습니다; 플랫폼={1}; 파일={2}</value></data><data name="DiagIssueRecoveryGroupIdMissing" xml:space="preserve"><value>{0} Recovery 그룹에 GroupId가 없습니다; 플랫폼={1}; Anchor={2}; 파일={3}</value></data><data name="DiagIssueRecoveryDuplicateId" xml:space="preserve"><value>{0} Recovery에 중복 GroupId가 있습니다; 플랫폼={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryParentMissing" xml:space="preserve"><value>{0} Recovery에 그룹 정의가 있지만 현재 메모리에 해당 Parent가 없습니다; 플랫폼={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryAnchorMismatch" xml:space="preserve"><value>{0} Recovery Anchor가 현재 Parent 파일명/경로와 일치하지 않습니다; 플랫폼={1}; Parent={2}; Recovery Anchor={3}; Parent Anchor={4}; GroupId={5}</value></data><data name="DiagIssueRecoveryReadFailed" xml:space="preserve"><value>{0} Recovery 파일 읽기/분석 실패; 플랫폼={1}; 파일={2}; 원인={3}</value></data><data name="DiagReportModeFullReadOnly" xml:space="preserve"><value>전체 진단(읽기 전용, 복구 및 게임 데이터 쓰기 작업 없음)</value></data><data name="PlatformDataConflictDetail" xml:space="preserve"><value>플랫폼={0}; RomFileName={1}; 첫 번째 기본 데이터만 유지하고 서로 다른 {2}개 항목은 무시합니다.</value></data><data name="DiagIssueContext" xml:space="preserve"><value>소스={0}; 플랫폼={1}; 게임={2}; 파일명={3}; Parent/Anchor={4}; GroupId={5}</value></data><data name="DiagUnknownValue" xml:space="preserve"><value>알 수 없음</value></data><data name="DialogTitleCacheWriteLock" xml:space="preserve"><value>캐시 쓰기 잠금</value></data><data name="DialogTitleIniNoMatch" xml:space="preserve"><value>일치 항목 없음</value></data><data name="DialogTitleOpenImageFolder" xml:space="preserve"><value>이미지 폴더 열기</value></data><data name="DialogTitleImageImport" xml:space="preserve"><value>이미지를 가져올 수 없음</value></data><data name="MsgImageRenameMissingOriginal" xml:space="preserve"><value>원본 게임 파일 A를 찾을 수 없지만 일치하는 이미지 파일 B {0}개를 찾았습니다:
+{0}</value>
+  </data>
+  <data name="DiagSeverityWarning" xml:space="preserve">
+    <value>[경고]</value>
+  </data>
+  <data name="DiagSeverityError" xml:space="preserve">
+    <value>[오류]</value>
+  </data>
+  <data name="DiagSeverityRepairable" xml:space="preserve">
+    <value>[복구 가능]</value>
+  </data>
+  <data name="DiagReportSourceMemory" xml:space="preserve">
+    <value>현재 메모리 캐시</value>
+  </data>
+  <data name="DiagReportSourceDisk" xml:space="preserve">
+    <value>디스크의 SQLite ROM 캐시</value>
+  </data>
+  <data name="DiagReportTitle" xml:space="preserve">
+    <value>GamePowerCenter 전체 게임 데이터 진단 보고서</value>
+  </data>
+  <data name="DiagReportTimeLabel" xml:space="preserve">
+    <value>진단 시간: </value>
+  </data>
+  <data name="DiagReportVersionLabel" xml:space="preserve">
+    <value>애플리케이션 버전: </value>
+  </data>
+  <data name="DiagReportModeLabel" xml:space="preserve">
+    <value>진단 모드: </value>
+  </data>
+  <data name="DiagReportMemoryRowsLabel" xml:space="preserve">
+    <value>현재 메모리 레코드 수: </value>
+  </data>
+  <data name="DiagReportDiskRowsLabel" xml:space="preserve">
+    <value>디스크 rom_data.sqlite3 레코드 수: </value>
+  </data>
+  <data name="DiagReportRecoveryFilesLabel" xml:space="preserve">
+    <value>발견된 Recovery 파일 수: </value>
+  </data>
+  <data name="DiagReportMemoryMarginLabel" xml:space="preserve">
+    <value>메모리 DisplayMargin 형식 불일치 수: </value>
+  </data>
+  <data name="DiagReportDiskMarginLabel" xml:space="preserve">
+    <value>디스크 DisplayMargin 형식 불일치 수: </value>
+  </data>
+  <data name="DiagReportErrorsLabel" xml:space="preserve">
+    <value>오류 수: </value>
+  </data>
+  <data name="DiagReportWarningsLabel" xml:space="preserve">
+    <value>경고 수: </value>
+  </data>
+  <data name="DiagReportNoIssues" xml:space="preserve">
+    <value>그룹 구조 또는 캐시 비교 문제가 발견되지 않았습니다.</value>
+  </data>
+  <data name="DiagReportDetails" xml:space="preserve">
+    <value>세부 결과: </value>
+  </data>
+  <data name="DiagReportNote" xml:space="preserve">
+    <value>참고: 이 보고서는 ROM/이미지 파일의 실제 존재 여부를 확인하지 않으며 스캔이나 자동 복구를 실행하지 않습니다.</value>
+  </data>
+  <data name="DiagIssueDisplayMargin" xml:space="preserve">
+    <value>{0} DisplayMargin 형식 불일치; 소스={1}; 플랫폼={2}; 게임={3}; 파일명={4}; IsGroupParent={5}; IsGroupChild={6}; GroupId={7}; 실제=[{8}]; 예상=[{9}]</value>
+  </data>
+  <data name="DiagIssueDuplicateChildPath" xml:space="preserve">
+    <value>{0} 동일 플랫폼에서 PathName이 중복된 Child({1}개, {2}개 제거 예정); 소스={3}; 플랫폼={4}; RomPath={5}; GroupId={6}</value>
+  </data>
+  <data name="DiagIssueDuplicateFileConflict" xml:space="preserve">
+    <value>{0} 동일 플랫폼에서 같은 RomFileName의 기본 데이터가 다릅니다; 소스={1}; 플랫폼={2}; RomFileName={3}; 항목 수={4}. RomFileName 이외의 기본 데이터 필드가 하나라도 다르면 충돌로 간주합니다.</value>
+  </data>
+  <data name="DiagIssueParentChildBoth" xml:space="preserve">
+    <value>{0} 하나의 레코드가 Parent와 Child로 동시에 표시되어 있습니다; {1}</value>
+  </data>
+  <data name="DiagIssueMissingGroupId" xml:space="preserve">
+    <value>{0} 그룹 데이터에 GroupId가 없습니다; {1}</value>
+  </data>
+  <data name="DiagIssueParentNotFound" xml:space="preserve">
+    <value>{0} 동일한 플랫폼 및 GroupId의 Parent를 찾을 수 없습니다; {1}</value>
+  </data>
+  <data name="DiagIssueParentNoChild" xml:space="preserve">
+    <value>{0} Parent에 해당하는 Child가 없습니다; {1}</value>
+  </data>
+  <data name="DiagIssueDuplicateParent" xml:space="preserve">
+    <value>{0} 동일 플랫폼에 중복 Parent/GroupId가 있습니다({1}개); 소스={2}; 플랫폼={3}; Parent={4}; Anchor={5}; GroupId={6}</value>
+  </data>
+  <data name="DiagIssueAnchorChildMissing" xml:space="preserve">
+    <value>{0} Parent 파일명 또는 경로와 일치하는 Anchor Child가 없습니다; 소스={1}; 플랫폼={2}; Parent={3}; Anchor={4}; GroupId={5}; Child 수={6}</value>
+  </data>
+  <data name="DiagIssueDiskNull" xml:space="preserve">
+    <value>{0} rom_data.sqlite3 읽기 결과가 null입니다.</value>
+  </data>
+  <data name="DiagIssueRowCountMismatch" xml:space="preserve">
+    <value>{0} 메모리와 {1}의 레코드 수가 다릅니다; 메모리={2}; 디스크={3}</value>
+  </data>
+  <data name="DiagIssueMemoryOnlyKey" xml:space="preserve">
+    <value>{0} 메모리에는 있지만 디스크 캐시에는 없는 그룹/게임 식별 정보: {1}</value>
+  </data>
+  <data name="DiagIssueDiskOnlyKey" xml:space="preserve">
+    <value>{0} 디스크 캐시에는 있지만 메모리에는 없는 그룹/게임 식별 정보: {1}</value>
+  </data>
+  <data name="DiagIssueSqliteMissing" xml:space="preserve">
+    <value>{0} 유효한 rom_data.sqlite3을 찾을 수 없습니다: {1}</value>
+  </data>
+  <data name="DiagIssueSqliteReadFailed" xml:space="preserve">
+    <value>{0} SQLite ROM 캐시 읽기 실패: {1}</value>
+  </data>
+  <data name="DiagIssueRecoveryGroupsMissing" xml:space="preserve">
+    <value>{0} Recovery에 Groups 필드가 없습니다; 플랫폼={1}; 파일={2}</value>
+  </data>
+  <data name="DiagIssueRecoveryGroupIdMissing" xml:space="preserve">
+    <value>{0} Recovery 그룹에 GroupId가 없습니다; 플랫폼={1}; Anchor={2}; 파일={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryDuplicateId" xml:space="preserve">
+    <value>{0} Recovery에 중복 GroupId가 있습니다; 플랫폼={1}; Anchor={2}; GroupId={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryParentMissing" xml:space="preserve">
+    <value>{0} Recovery에 그룹 정의가 있지만 현재 메모리에 해당 Parent가 없습니다; 플랫폼={1}; Anchor={2}; GroupId={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryAnchorMismatch" xml:space="preserve">
+    <value>{0} Recovery Anchor가 현재 Parent 파일명/경로와 일치하지 않습니다; 플랫폼={1}; Parent={2}; Recovery Anchor={3}; Parent Anchor={4}; GroupId={5}</value>
+  </data>
+  <data name="DiagIssueRecoveryReadFailed" xml:space="preserve">
+    <value>{0} Recovery 파일 읽기/분석 실패; 플랫폼={1}; 파일={2}; 원인={3}</value>
+  </data>
+  <data name="DiagReportModeFullReadOnly" xml:space="preserve">
+    <value>전체 진단(읽기 전용, 복구 및 게임 데이터 쓰기 작업 없음)</value>
+  </data>
+  <data name="PlatformDataConflictDetail" xml:space="preserve">
+    <value>플랫폼={0}; RomFileName={1}; 첫 번째 기본 데이터만 유지하고 서로 다른 {2}개 항목은 무시합니다.</value>
+  </data>
+  <data name="DiagIssueContext" xml:space="preserve">
+    <value>소스={0}; 플랫폼={1}; 게임={2}; 파일명={3}; Parent/Anchor={4}; GroupId={5}</value>
+  </data>
+  <data name="DiagUnknownValue" xml:space="preserve">
+    <value>알 수 없음</value>
+  </data>
+  <data name="DialogTitleCacheWriteLock" xml:space="preserve">
+    <value>캐시 쓰기 잠금</value>
+  </data>
+  <data name="DialogTitleIniNoMatch" xml:space="preserve">
+    <value>일치 항목 없음</value>
+  </data>
+  <data name="DialogTitleOpenImageFolder" xml:space="preserve">
+    <value>이미지 폴더 열기</value>
+  </data>
+  <data name="DialogTitleImageImport" xml:space="preserve">
+    <value>이미지를 가져올 수 없음</value>
+  </data>
+  <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
+    <value>원본 게임 파일 A를 찾을 수 없지만 일치하는 이미지 파일 B {0}개를 찾았습니다:
 
 {1}
 
-이 이미지 파일을 모두 새 파일명 "{2}"(으)로 변경하시겠습니까?</value></data><data name="MsgImageRenameBothExist" xml:space="preserve"><value>원본 게임 파일 A와 해당 이미지 파일 B가 모두 존재합니다.
+이 이미지 파일을 모두 새 파일명 "{2}"(으)로 변경하시겠습니까?</value>
+  </data>
+  <data name="MsgImageRenameBothExist" xml:space="preserve">
+    <value>원본 게임 파일 A와 해당 이미지 파일 B가 모두 존재합니다.
 
 A: {0}
 B({1}개):
 {2}
 
-게임 파일명과 해당 이미지 파일명을 함께 변경하시겠습니까?</value></data><data name="MsgImageRenameGameOnly" xml:space="preserve"><value>원본 게임 파일 A는 있지만 해당 이미지 파일 B를 찾을 수 없습니다.
+게임 파일명과 해당 이미지 파일명을 함께 변경하시겠습니까?</value>
+  </data>
+  <data name="MsgImageRenameGameOnly" xml:space="preserve">
+    <value>원본 게임 파일 A는 있지만 해당 이미지 파일 B를 찾을 수 없습니다.
 
 A: {0}
 
-게임 파일명도 변경하시겠습니까?</value></data><data name="MsgManualImageReplaceConfirm" xml:space="preserve"><value>게임 "{0}"에 이미 Manual 미리보기 이미지가 있습니다:
+게임 파일명도 변경하시겠습니까?</value>
+  </data>
+  <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
+    <value>게임 "{0}"에 이미 Manual 미리보기 이미지가 있습니다:
 
 {1}
 
-기존 이미지를 백업한 후 이 이미지로 바꾸시겠습니까?</value></data><data name="MsgGroupNeedsTwoGames" xml:space="preserve"><value>그룹을 만들려면 게임을 2개 이상 선택하세요.</value></data><data name="MsgFinalDataWriteWait" xml:space="preserve"><value>시스템이 마지막 데이터를 기록하고 있으며 창이 곧 닫힙니다. 작업이 완전히 끝날 때까지 잠시 기다려 주세요.</value></data><data name="MsgIniImportFailed" xml:space="preserve"><value>INI 파일을 가져오는 중 예기치 않은 오류가 발생했습니다:
-{0}</value></data><data name="MsgExpandGroupsFailed" xml:space="preserve"><value>모든 그룹을 펼치는 중 오류가 발생했습니다: {0}</value></data><data name="MsgCollapseGroupsFailed" xml:space="preserve"><value>모든 그룹을 접는 중 오류가 발생했습니다: {0}</value></data><data name="MsgPlatformDataRefreshFailed" xml:space="preserve"><value>게임 미디어 유형은 초기화되었지만 플랫폼 기본 게임 데이터를 업데이트하는 중 오류가 발생했습니다: {0}</value></data><data name="MsgManualNotFound" xml:space="preserve"><value>현재 게임의 설명서 파일을 찾을 수 없습니다:
+기존 이미지를 백업한 후 이 이미지로 바꾸시겠습니까?</value>
+  </data>
+  <data name="MsgGroupNeedsTwoGames" xml:space="preserve">
+    <value>그룹을 만들려면 게임을 2개 이상 선택하세요.</value>
+  </data>
+  <data name="MsgFinalDataWriteWait" xml:space="preserve">
+    <value>시스템이 마지막 데이터를 기록하고 있으며 창이 곧 닫힙니다. 작업이 완전히 끝날 때까지 잠시 기다려 주세요.</value>
+  </data>
+  <data name="MsgIniImportFailed" xml:space="preserve">
+    <value>INI 파일을 가져오는 중 예기치 않은 오류가 발생했습니다:
+{0}</value>
+  </data>
+  <data name="MsgExpandGroupsFailed" xml:space="preserve">
+    <value>모든 그룹을 펼치는 중 오류가 발생했습니다: {0}</value>
+  </data>
+  <data name="MsgCollapseGroupsFailed" xml:space="preserve">
+    <value>모든 그룹을 접는 중 오류가 발생했습니다: {0}</value>
+  </data>
+  <data name="MsgPlatformDataRefreshFailed" xml:space="preserve">
+    <value>게임 미디어 유형은 초기화되었지만 플랫폼 기본 게임 데이터를 업데이트하는 중 오류가 발생했습니다: {0}</value>
+  </data>
+  <data name="MsgManualNotFound" xml:space="preserve">
+    <value>현재 게임의 설명서 파일을 찾을 수 없습니다:
 
-{0}</value></data><data name="MsgOpenWebFailed" xml:space="preserve"><value>웹 페이지를 열 수 없습니다: {0}</value></data><data name="MsgSaveSettingsFailed" xml:space="preserve"><value>설정을 저장하지 못했습니다: {0}</value></data><data name="MsgReloadGameTypesFailed" xml:space="preserve"><value>게임 유형을 다시 불러오지 못했습니다: {0}</value></data><data name="MsgReloadGameLanguagesFailed" xml:space="preserve"><value>게임 언어를 다시 불러오지 못했습니다: {0}</value></data><data name="MsgLaunchEmulatorFailed" xml:space="preserve"><value>에뮬레이터를 실행할 수 없습니다: {0}</value></data><data name="MsgVirtualDiscMountFailed" xml:space="preserve"><value>가상 디스크를 마운트하지 못했습니다. 에뮬레이터는 계속 실행을 시도합니다:
-{0}</value></data><data name="MsgGameLaunchChainFailed" xml:space="preserve"><value>게임 실행 과정에서 오류가 발생했습니다: {0}</value></data><data name="AppStartupFolderFailureTitle" xml:space="preserve"><value>폴더 초기화 실패</value></data><data name="AppStartupFolderFailureBody" xml:space="preserve"><value>GPC 필수 폴더를 만들 수 없습니다. 프로그램을 종료합니다.
+{0}</value>
+  </data>
+  <data name="MsgOpenWebFailed" xml:space="preserve">
+    <value>웹 페이지를 열 수 없습니다: {0}</value>
+  </data>
+  <data name="MsgSaveSettingsFailed" xml:space="preserve">
+    <value>설정을 저장하지 못했습니다: {0}</value>
+  </data>
+  <data name="MsgReloadGameTypesFailed" xml:space="preserve">
+    <value>게임 유형을 다시 불러오지 못했습니다: {0}</value>
+  </data>
+  <data name="MsgReloadGameLanguagesFailed" xml:space="preserve">
+    <value>게임 언어를 다시 불러오지 못했습니다: {0}</value>
+  </data>
+  <data name="MsgLaunchEmulatorFailed" xml:space="preserve">
+    <value>에뮬레이터를 실행할 수 없습니다: {0}</value>
+  </data>
+  <data name="MsgVirtualDiscMountFailed" xml:space="preserve">
+    <value>가상 디스크를 마운트하지 못했습니다. 에뮬레이터는 계속 실행을 시도합니다:
+{0}</value>
+  </data>
+  <data name="MsgGameLaunchChainFailed" xml:space="preserve">
+    <value>게임 실행 과정에서 오류가 발생했습니다: {0}</value>
+  </data>
+  <data name="AppStartupFolderFailureTitle" xml:space="preserve">
+    <value>폴더 초기화 실패</value>
+  </data>
+  <data name="AppStartupFolderFailureBody" xml:space="preserve">
+    <value>GPC 필수 폴더를 만들 수 없습니다. 프로그램을 종료합니다.
 
-{0}</value></data><data name="DialogTitleSaveWarning" xml:space="preserve"><value>저장 경고</value></data><data name="DialogTitleBatchEditFailed" xml:space="preserve"><value>일괄 수정 실패</value></data><data name="DialogTitleBatchEdit" xml:space="preserve"><value>일괄 수정</value></data><data name="DialogTitleCardModeBlocked" xml:space="preserve"><value>카드 모드로 전환할 수 없음</value></data><data name="DialogTitleImageEdit" xml:space="preserve"><value>이미지 편집</value></data><data name="DialogTitleImagePreview" xml:space="preserve"><value>이미지 미리보기</value></data><data name="DialogTitleImagePreviewFailed" xml:space="preserve"><value>이미지 미리보기 실패</value></data><data name="DialogTitleScreenshotTranslate" xml:space="preserve"><value>화면 캡처 및 번역</value></data><data name="DialogTitleCaptureGame" xml:space="preserve"><value>게임 화면 캡처</value></data><data name="DialogTitleScreenshotFolderFailed" xml:space="preserve"><value>스크린샷 폴더 열기 실패</value></data><data name="DialogTitleTranslationFolderFailed" xml:space="preserve"><value>스크린샷 번역 폴더 열기 실패</value></data><data name="DialogTitleReloadFailed" xml:space="preserve"><value>다시 불러오기 실패</value></data><data name="DialogTitleAiAliasSearch" xml:space="preserve"><value>AI 번역 이름 검색</value></data><data name="MsgImageEditorLaunchFailed" xml:space="preserve"><value>이미지 편집기를 실행할 수 없습니다:
+{0}</value>
+  </data>
+  <data name="DialogTitleSaveWarning" xml:space="preserve">
+    <value>저장 경고</value>
+  </data>
+  <data name="DialogTitleBatchEditFailed" xml:space="preserve">
+    <value>일괄 수정 실패</value>
+  </data>
+  <data name="DialogTitleBatchEdit" xml:space="preserve">
+    <value>일괄 수정</value>
+  </data>
+  <data name="DialogTitleCardModeBlocked" xml:space="preserve">
+    <value>카드 모드로 전환할 수 없음</value>
+  </data>
+  <data name="DialogTitleImageEdit" xml:space="preserve">
+    <value>이미지 편집</value>
+  </data>
+  <data name="DialogTitleImagePreview" xml:space="preserve">
+    <value>이미지 미리보기</value>
+  </data>
+  <data name="DialogTitleImagePreviewFailed" xml:space="preserve">
+    <value>이미지 미리보기 실패</value>
+  </data>
+  <data name="DialogTitleScreenshotTranslate" xml:space="preserve">
+    <value>화면 캡처 및 번역</value>
+  </data>
+  <data name="DialogTitleCaptureGame" xml:space="preserve">
+    <value>게임 화면 캡처</value>
+  </data>
+  <data name="DialogTitleScreenshotFolderFailed" xml:space="preserve">
+    <value>스크린샷 폴더 열기 실패</value>
+  </data>
+  <data name="DialogTitleTranslationFolderFailed" xml:space="preserve">
+    <value>스크린샷 번역 폴더 열기 실패</value>
+  </data>
+  <data name="DialogTitleReloadFailed" xml:space="preserve">
+    <value>다시 불러오기 실패</value>
+  </data>
+  <data name="DialogTitleAiAliasSearch" xml:space="preserve">
+    <value>AI 번역 이름 검색</value>
+  </data>
+  <data name="MsgImageEditorLaunchFailed" xml:space="preserve">
+    <value>이미지 편집기를 실행할 수 없습니다:
 
-{0}</value></data><data name="MsgGameWindowNotFound" xml:space="preserve"><value>실행 중인 게임 창을 찾을 수 없습니다.</value></data><data name="MsgGroupSaveNotCommitted" xml:space="preserve"><value>게임이 현재 메모리 그룹에 추가되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value></data><data name="MsgGroupDefaultSaveNotCommitted" xml:space="preserve"><value>그룹 기본 게임이 메모리에서 변경되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value></data><data name="MsgBatchRemoveSaveNotCommitted" xml:space="preserve"><value>일괄 제거가 메모리에서 완료되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value></data><data name="MsgPhysicalGameFilesUnaffected" xml:space="preserve"><value>실제 게임 파일에는 영향을 주지 않습니다.</value></data><data name="MsgEditModeBeforeImageManualScan" xml:space="preserve"><value>데이터 편집 모드가 활성화되어 있습니다. 게임 이미지 및 설명서를 스캔하기 전에 편집을 완료하거나 취소하세요.</value></data><data name="MsgImageManualScanConfirm" xml:space="preserve"><value>이 전체 스캔은 이미지 유형 및 설명서의 존재 여부를 기록하고 SQLite에 반영합니다. 시간이 걸릴 수 있습니다. 시작하려면 확인을, 취소하려면 취소를 선택하세요.</value></data><data name="MainClearDataSyncFailed" xml:space="preserve"><value>{0} 작업은 완료되었지만 SQLite 동기화 중 오류가 발생했습니다.
+{0}</value>
+  </data>
+  <data name="MsgGameWindowNotFound" xml:space="preserve">
+    <value>실행 중인 게임 창을 찾을 수 없습니다.</value>
+  </data>
+  <data name="MsgGroupSaveNotCommitted" xml:space="preserve">
+    <value>게임이 현재 메모리 그룹에 추가되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value>
+  </data>
+  <data name="MsgGroupDefaultSaveNotCommitted" xml:space="preserve">
+    <value>그룹 기본 게임이 메모리에서 변경되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value>
+  </data>
+  <data name="MsgBatchRemoveSaveNotCommitted" xml:space="preserve">
+    <value>일괄 제거가 메모리에서 완료되었지만 데이터 파일은 아직 안전하게 기록되지 않았습니다.</value>
+  </data>
+  <data name="MsgPhysicalGameFilesUnaffected" xml:space="preserve">
+    <value>실제 게임 파일에는 영향을 주지 않습니다.</value>
+  </data>
+  <data name="MsgEditModeBeforeImageManualScan" xml:space="preserve">
+    <value>데이터 편집 모드가 활성화되어 있습니다. 게임 이미지 및 설명서를 스캔하기 전에 편집을 완료하거나 취소하세요.</value>
+  </data>
+  <data name="MsgImageManualScanConfirm" xml:space="preserve">
+    <value>이 전체 스캔은 이미지 유형 및 설명서의 존재 여부를 기록하고 SQLite에 반영합니다. 시간이 걸릴 수 있습니다. 시작하려면 확인을, 취소하려면 취소를 선택하세요.</value>
+  </data>
+  <data name="MainClearDataSyncFailed" xml:space="preserve">
+    <value>{0} 작업은 완료되었지만 SQLite 동기화 중 오류가 발생했습니다.
 
-</value></data><data name="OnlineImageSourceLine" xml:space="preserve"><value>
+</value>
+  </data>
+  <data name="OnlineImageSourceLine" xml:space="preserve">
+    <value>
 
-출처: {0}</value></data><data name="PlatformDataConflictStatus" xml:space="preserve"><value> ⚠️ 동일 파일명의 기본 데이터 충돌 {0}개.</value></data><data name="DiagRepairPhase1RemainingExchanged" xml:space="preserve"><value>Phase 1 정규화 후에도 IsNameExchanged=true인 레코드가 {0}개 남아 있습니다.</value></data><data name="DiagRepairPhase1SqliteWriteFailed" xml:space="preserve"><value>SQLite 전체 쓰기 실패가 보고되었습니다. Phase 1은 완료된 것으로 처리하지 않습니다.</value></data><data name="DiagRepairPhase1ReadBackNull" xml:space="preserve"><value>SQLite 기록 후 검증 실패: ReadItems가 null을 반환했습니다.</value></data><data name="DiagRepairPhase1CountMismatch" xml:space="preserve"><value>SQLite 기록 후 항목 수 불일치: 메모리={0}, SQLite={1}.</value></data><data name="DiagRepairPhase1ExchangeRemaining" xml:space="preserve"><value>SQLite 기록 후에도 IsNameExchanged=true인 레코드가 {0}개 남아 있습니다.</value></data><data name="DiagRepairDisplayMarginSaveFailed" xml:space="preserve"><value>ROM 캐시를 커밋하지 못했습니다. 기록 로그를 확인하세요. 이번 DisplayMargin 수정은 성공으로 처리되지 않습니다.</value></data><data name="MainPhysicalDeleteJournalCreateFailed" xml:space="preserve"><value>실제 파일 삭제 트랜잭션 로그를 만들 수 없습니다. 데이터 불일치를 방지하기 위해 삭제를 취소했습니다.</value></data><data name="MainPhysicalDeleteCommitFailed" xml:space="preserve"><value>일부 실제 파일을 휴지통으로 이동하지 못해 데이터 확정 작업이 완료되지 않았습니다.
+출처: {0}</value>
+  </data>
+  <data name="PlatformDataConflictStatus" xml:space="preserve">
+    <value> ⚠️ 동일 파일명의 기본 데이터 충돌 {0}개.</value>
+  </data>
+  <data name="DiagRepairPhase1RemainingExchanged" xml:space="preserve">
+    <value>Phase 1 정규화 후에도 IsNameExchanged=true인 레코드가 {0}개 남아 있습니다.</value>
+  </data>
+  <data name="DiagRepairPhase1SqliteWriteFailed" xml:space="preserve">
+    <value>SQLite 전체 쓰기 실패가 보고되었습니다. Phase 1은 완료된 것으로 처리하지 않습니다.</value>
+  </data>
+  <data name="DiagRepairPhase1ReadBackNull" xml:space="preserve">
+    <value>SQLite 기록 후 검증 실패: ReadItems가 null을 반환했습니다.</value>
+  </data>
+  <data name="DiagRepairPhase1CountMismatch" xml:space="preserve">
+    <value>SQLite 기록 후 항목 수 불일치: 메모리={0}, SQLite={1}.</value>
+  </data>
+  <data name="DiagRepairPhase1ExchangeRemaining" xml:space="preserve">
+    <value>SQLite 기록 후에도 IsNameExchanged=true인 레코드가 {0}개 남아 있습니다.</value>
+  </data>
+  <data name="DiagRepairDisplayMarginSaveFailed" xml:space="preserve">
+    <value>ROM 캐시를 커밋하지 못했습니다. 기록 로그를 확인하세요. 이번 DisplayMargin 수정은 성공으로 처리되지 않습니다.</value>
+  </data>
+  <data name="MainPhysicalDeleteJournalCreateFailed" xml:space="preserve">
+    <value>실제 파일 삭제 트랜잭션 로그를 만들 수 없습니다. 데이터 불일치를 방지하기 위해 삭제를 취소했습니다.</value>
+  </data>
+  <data name="MainPhysicalDeleteCommitFailed" xml:space="preserve">
+    <value>일부 실제 파일을 휴지통으로 이동하지 못해 데이터 확정 작업이 완료되지 않았습니다.
 
 {0}
 
-다른 프로그램에서 파일을 사용 중인지 확인하거나 '변경 취소'를 선택하세요.</value></data><data name="MainPhysicalRenameJournalCreateFailed" xml:space="preserve"><value>실제 파일 이름 변경 트랜잭션 로그를 만들 수 없습니다. 데이터 불일치를 방지하기 위해 이름 변경을 취소했습니다.</value></data><data name="MainRenameGameTargetExists" xml:space="preserve"><value>새 게임 파일 이름이 이미 존재합니다.
+다른 프로그램에서 파일을 사용 중인지 확인하거나 '변경 취소'를 선택하세요.</value>
+  </data>
+  <data name="MainPhysicalRenameJournalCreateFailed" xml:space="preserve">
+    <value>실제 파일 이름 변경 트랜잭션 로그를 만들 수 없습니다. 데이터 불일치를 방지하기 위해 이름 변경을 취소했습니다.</value>
+  </data>
+  <data name="MainRenameGameTargetExists" xml:space="preserve">
+    <value>새 게임 파일 이름이 이미 존재합니다.
 
 {0}
 
-기존 파일을 덮어쓰지 않도록 이름 변경을 취소했습니다.</value></data><data name="MainRenameInvalidGameBaseName" xml:space="preserve"><value>새 게임 파일 이름에서 유효한 기본 파일명을 가져올 수 없습니다.</value></data><data name="MainRenameImageDirectoryMissing" xml:space="preserve"><value>이미지 폴더를 확인할 수 없습니다.
+기존 파일을 덮어쓰지 않도록 이름 변경을 취소했습니다.</value>
+  </data>
+  <data name="MainRenameInvalidGameBaseName" xml:space="preserve">
+    <value>새 게임 파일 이름에서 유효한 기본 파일명을 가져올 수 없습니다.</value>
+  </data>
+  <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
+    <value>이미지 폴더를 확인할 수 없습니다.
 
-{0}</value></data><data name="MainRenameImageTargetExists" xml:space="preserve"><value>새 이미지 파일 이름이 이미 존재합니다.
+{0}</value>
+  </data>
+  <data name="MainRenameImageTargetExists" xml:space="preserve">
+    <value>새 이미지 파일 이름이 이미 존재합니다.
 
 {0}
 
-기존 이미지를 덮어쓰지 않도록 이름 변경을 취소했습니다.</value></data><data name="MainRenameTransactionCreateFailed" xml:space="preserve"><value>이번 이름 변경의 트랜잭션 기록을 만들 수 없습니다. 데이터 불일치를 방지하기 위해 작업을 취소했습니다.
+기존 이미지를 덮어쓰지 않도록 이름 변경을 취소했습니다.</value>
+  </data>
+  <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
+    <value>이번 이름 변경의 트랜잭션 기록을 만들 수 없습니다. 데이터 불일치를 방지하기 위해 작업을 취소했습니다.
 
-{0}</value></data><data name="MainRenameSourceMissing" xml:space="preserve"><value>확정할 원본 파일을 찾을 수 없습니다.
+{0}</value>
+  </data>
+  <data name="MainRenameSourceMissing" xml:space="preserve">
+    <value>확정할 원본 파일을 찾을 수 없습니다.
 
-{0}</value></data><data name="MainRenameCommitTargetExists" xml:space="preserve"><value>새 파일 이름이 이미 존재합니다. 덮어쓰기를 방지하기 위해 확정을 취소했습니다.
+{0}</value>
+  </data>
+  <data name="MainRenameCommitTargetExists" xml:space="preserve">
+    <value>새 파일 이름이 이미 존재합니다. 덮어쓰기를 방지하기 위해 확정을 취소했습니다.
 
-{0}</value></data><data name="MainRenameRollbackItem" xml:space="preserve"><value>{0}
+{0}</value>
+  </data>
+  <data name="MainRenameRollbackItem" xml:space="preserve">
+    <value>{0}
 → {1}
-{2}</value></data><data name="MainRenameCommitFailed" xml:space="preserve"><value>실제 파일 변경이 확정되지 않았습니다. 이미 이름이 변경된 파일을 복원하려고 시도했습니다.
+{2}</value>
+  </data>
+  <data name="MainRenameCommitFailed" xml:space="preserve">
+    <value>실제 파일 변경이 확정되지 않았습니다. 이미 이름이 변경된 파일을 복원하려고 시도했습니다.
 
-{0}</value></data><data name="MainRenameRollbackSomeFailed" xml:space="preserve"><value>
+{0}</value>
+  </data>
+  <data name="MainRenameRollbackSomeFailed" xml:space="preserve">
+    <value>
 
 ⚠️ 일부 실제 파일을 복원하지 못했습니다.
-{0}</value></data><data name="MainResetGroupPlayTimeConfirm" xml:space="preserve"><value>누적 플레이 시간을 초기화할 그룹을 {0}개 선택했습니다.
+{0}</value>
+  </data>
+  <data name="MainResetGroupPlayTimeConfirm" xml:space="preserve">
+    <value>누적 플레이 시간을 초기화할 그룹을 {0}개 선택했습니다.
 
 확인을 선택하면 해당 그룹의 모든 하위 게임 누적 플레이 시간이 0으로 초기화되고 그룹 합계도 0초로 다시 계산됩니다.
 
-초기화하지 않으려면 취소를 선택하세요.</value></data><data name="MainResetSinglePlayTimeStatus" xml:space="preserve"><value>⏱ "{0}"의 누적 플레이 시간을 초기화했습니다.</value></data><data name="MainResetMultiplePlayTimeStatus" xml:space="preserve"><value>⏱ 게임 {0}개의 누적 플레이 시간을 초기화했습니다.</value></data><data name="MainDeleteGroupConfirmSingle" xml:space="preserve"><value>⚠️ "{0}"은(는) 그룹 컨테이너입니다.
+초기화하지 않으려면 취소를 선택하세요.</value>
+  </data>
+  <data name="MainResetSinglePlayTimeStatus" xml:space="preserve">
+    <value>⏱ "{0}"의 누적 플레이 시간을 초기화했습니다.</value>
+  </data>
+  <data name="MainResetMultiplePlayTimeStatus" xml:space="preserve">
+    <value>⏱ 게임 {0}개의 누적 플레이 시간을 초기화했습니다.</value>
+  </data>
+  <data name="MainDeleteGroupConfirmSingle" xml:space="preserve">
+    <value>⚠️ "{0}"은(는) 그룹 컨테이너입니다.
 
 이 그룹을 삭제하면 그룹 내 하위 게임 {1}개도 함께 제거됩니다.
 
-그룹 전체를 삭제하시겠습니까?</value></data><data name="MainDeleteGroupConfirmMultiple" xml:space="preserve"><value>⚠️ 그룹 컨테이너 {0}개를 선택했습니다.
+그룹 전체를 삭제하시겠습니까?</value>
+  </data>
+  <data name="MainDeleteGroupConfirmMultiple" xml:space="preserve">
+    <value>⚠️ 그룹 컨테이너 {0}개를 선택했습니다.
 
 이 그룹들을 삭제하면 하위 게임 {1}개도 함께 제거됩니다.
 
-선택한 그룹을 삭제하시겠습니까?</value></data><data name="MainRemoveSingleGameConfirm" xml:space="preserve"><value>현재 표시 목록에서 "{0}" 게임을 제거하시겠습니까?</value></data><data name="MainRemoveMultipleGamesConfirm" xml:space="preserve"><value>현재 표시 목록에서 선택한 게임 {0}개를 모두 제거하시겠습니까?</value></data><data name="MainRemoveGamesPhysicalFileNote" xml:space="preserve"><value>
+선택한 그룹을 삭제하시겠습니까?</value>
+  </data>
+  <data name="MainRemoveSingleGameConfirm" xml:space="preserve">
+    <value>현재 표시 목록에서 "{0}" 게임을 제거하시겠습니까?</value>
+  </data>
+  <data name="MainRemoveMultipleGamesConfirm" xml:space="preserve">
+    <value>현재 표시 목록에서 선택한 게임 {0}개를 모두 제거하시겠습니까?</value>
+  </data>
+  <data name="MainRemoveGamesPhysicalFileNote" xml:space="preserve">
+    <value>
 
-참고: 선택한 실제 파일은 즉시 삭제되지 않습니다. 데이터 확정을 선택할 때 아래 옵션에 따라 휴지통으로 이동됩니다.</value></data><data name="MainClearFavoritesOperation" xml:space="preserve"><value>즐겨찾기에서 게임 {0}개를 제거했습니다</value></data><data name="MainClearSeriesOperation" xml:space="preserve"><value>클래식 시리즈 "{1}"에서 게임 {0}개를 제거했습니다</value></data><data name="MainClearListOperation" xml:space="preserve"><value>{0}에서 게임 캐시 {1}개를 삭제했습니다</value></data><data name="MainClearFavoritesSuccess" xml:space="preserve"><value>즐겨찾기에서 게임 {0}개를 제거했습니다.
+참고: 선택한 실제 파일은 즉시 삭제되지 않습니다. 데이터 확정을 선택할 때 아래 옵션에 따라 휴지통으로 이동됩니다.</value>
+  </data>
+  <data name="MainClearFavoritesOperation" xml:space="preserve">
+    <value>즐겨찾기에서 게임 {0}개를 제거했습니다</value>
+  </data>
+  <data name="MainClearSeriesOperation" xml:space="preserve">
+    <value>클래식 시리즈 "{1}"에서 게임 {0}개를 제거했습니다</value>
+  </data>
+  <data name="MainClearListOperation" xml:space="preserve">
+    <value>{0}에서 게임 캐시 {1}개를 삭제했습니다</value>
+  </data>
+  <data name="MainClearFavoritesSuccess" xml:space="preserve">
+    <value>즐겨찾기에서 게임 {0}개를 제거했습니다.
 
-게임 데이터와 ROM 파일은 유지됩니다.</value></data><data name="MainClearSeriesSuccess" xml:space="preserve"><value>클래식 시리즈 "{1}"에서 게임 {0}개를 제거했습니다.
+게임 데이터와 ROM 파일은 유지됩니다.</value>
+  </data>
+  <data name="MainClearSeriesSuccess" xml:space="preserve">
+    <value>클래식 시리즈 "{1}"에서 게임 {0}개를 제거했습니다.
 
-게임 데이터와 ROM 파일은 유지됩니다.</value></data><data name="MainClearListSuccess" xml:space="preserve"><value>{0} 목록 캐시를 성공적으로 삭제했습니다.
+게임 데이터와 ROM 파일은 유지됩니다.</value>
+  </data>
+  <data name="MainClearListSuccess" xml:space="preserve">
+    <value>{0} 목록 캐시를 성공적으로 삭제했습니다.
 
-실제 게임 ROM 파일에는 영향을 주지 않습니다.</value></data><data name="MainImagePlatformMissing" xml:space="preserve"><value>게임의 플랫폼을 찾을 수 없어 Title / Screenshot 이미지 라이브러리 위치를 결정할 수 없습니다.</value></data><data name="MainImagePlatformConfigMissing" xml:space="preserve"><value>플랫폼 "{0}"의 이미지 설정을 찾을 수 없습니다.</value></data><data name="MainImageZipReplaceUnsupported" xml:space="preserve"><value>{0} 이미지 라이브러리가 ZIP 압축 파일로 설정되어 있습니다.
+실제 게임 ROM 파일에는 영향을 주지 않습니다.</value>
+  </data>
+  <data name="MainImagePlatformMissing" xml:space="preserve">
+    <value>게임의 플랫폼을 찾을 수 없어 Title / Screenshot 이미지 라이브러리 위치를 결정할 수 없습니다.</value>
+  </data>
+  <data name="MainImagePlatformConfigMissing" xml:space="preserve">
+    <value>플랫폼 "{0}"의 이미지 설정을 찾을 수 없습니다.</value>
+  </data>
+  <data name="MainImageZipReplaceUnsupported" xml:space="preserve">
+    <value>{0} 이미지 라이브러리가 ZIP 압축 파일로 설정되어 있습니다.
 
 {1}
 
-직접 교체 기능은 현재 폴더 형식의 이미지 라이브러리만 지원합니다.</value></data><data name="MainImageFolderMissing" xml:space="preserve"><value>{0} 이미지 라이브러리 폴더를 찾을 수 없습니다.</value></data><data name="MainImagePlatformTypeMissing" xml:space="preserve"><value>플랫폼 "{0}"에 {1} 이미지 라이브러리 설정이 없습니다.</value></data><data name="MainImageTypeFolderMissing" xml:space="preserve"><value>{0} 이미지 라이브러리에 이미지 폴더가 설정되어 있지 않습니다.</value></data><data name="MainImageZipWriteUnsupported" xml:space="preserve"><value>{0} 이미지 라이브러리는 ZIP 압축 파일이므로 직접 기록할 수 없습니다.</value></data><data name="MainAISearchGameOrTypeMissing" xml:space="preserve"><value>현재 게임 또는 이미지 유형을 찾을 수 없습니다.</value></data><data name="MainAISearchZipUnsupported" xml:space="preserve"><value>{0} 이미지 유형은 현재 ZIP 압축 파일에 저장되어 있습니다.
+직접 교체 기능은 현재 폴더 형식의 이미지 라이브러리만 지원합니다.</value>
+  </data>
+  <data name="MainImageFolderMissing" xml:space="preserve">
+    <value>{0} 이미지 라이브러리 폴더를 찾을 수 없습니다.</value>
+  </data>
+  <data name="MainImagePlatformTypeMissing" xml:space="preserve">
+    <value>플랫폼 "{0}"에 {1} 이미지 라이브러리 설정이 없습니다.</value>
+  </data>
+  <data name="MainImageTypeFolderMissing" xml:space="preserve">
+    <value>{0} 이미지 라이브러리에 이미지 폴더가 설정되어 있지 않습니다.</value>
+  </data>
+  <data name="MainImageZipWriteUnsupported" xml:space="preserve">
+    <value>{0} 이미지 라이브러리는 ZIP 압축 파일이므로 직접 기록할 수 없습니다.</value>
+  </data>
+  <data name="MainAISearchGameOrTypeMissing" xml:space="preserve">
+    <value>현재 게임 또는 이미지 유형을 찾을 수 없습니다.</value>
+  </data>
+  <data name="MainAISearchZipUnsupported" xml:space="preserve">
+    <value>{0} 이미지 유형은 현재 ZIP 압축 파일에 저장되어 있습니다.
 
-ZIP에 직접 기록하는 기능을 지원하지 않으므로 AI 이미지 검색을 비활성화했습니다.</value></data><data name="MainAISearchPlatformImageConfigMissing" xml:space="preserve"><value>플랫폼 [{0}]의 이미지 설정을 찾을 수 없습니다.</value></data><data name="MainAISearchPlatformTypeMissing" xml:space="preserve"><value>플랫폼 [{0}]에 이미지 유형 [{1}] 설정이 없습니다.</value></data><data name="MainAISearchImageFolderMissing" xml:space="preserve"><value>이미지 유형 [{0}]에 이미지 폴더가 설정되어 있지 않습니다.</value></data><data name="MainAISearchZipFolderUnsupported" xml:space="preserve"><value>이미지 유형 [{0}]은 ZIP 라이브러리를 사용하므로 직접 기록할 수 없습니다.</value></data><data name="MainImageTempDirectoryMissing" xml:space="preserve"><value>GamePowerCenter (GPC) 프로그램 폴더를 찾을 수 없어 온라인 이미지 임시 폴더를 만들 수 없습니다.</value></data><data name="MainCaptureNoGameWindows" xml:space="preserve"><value>캡처할 수 있는 게임 창이 없습니다.</value></data><data name="MainCaptureNoValidWindow" xml:space="preserve"><value>게임 창을 캡처할 수 없습니다.</value></data><data name="MainCaptureInvalidHandle" xml:space="preserve"><value>게임 창 핸들이 잘못되었습니다.</value></data><data name="MainCaptureGetWindowSizeFailed" xml:space="preserve"><value>게임 창 크기를 가져올 수 없습니다.</value></data><data name="MainCaptureInvalidWindowSize" xml:space="preserve"><value>게임 창에 유효한 화면 크기가 없습니다.</value></data><data name="MainCaptureScreenCoordinatesFailed" xml:space="preserve"><value>게임 창의 화면 좌표를 가져올 수 없습니다.</value></data><data name="MainCaptureFailedDetails" xml:space="preserve"><value>유효한 게임 화면을 캡처하지 못했습니다. CopyFromScreen, PrintWindow, GetDC+BitBlt 및 Windows Graphics Capture가 모두 실패했거나 거의 전체가 검은색 또는 흰색인 이미지를 반환했습니다. 게임 화면이 표시되어 있는지 확인하세요. 자세한 내용은 screenshots/GameCaptureDiagnostics.log를 확인하세요.</value></data><data name="MainCaptureWindowsVersionUnsupported" xml:space="preserve"><value>현재 Windows 버전은 Windows Graphics Capture를 지원하지 않습니다.</value></data><data name="MainOpenImageFolderMissing" xml:space="preserve"><value>이미지 폴더가 존재하지 않습니다.
+ZIP에 직접 기록하는 기능을 지원하지 않으므로 AI 이미지 검색을 비활성화했습니다.</value>
+  </data>
+  <data name="MainAISearchPlatformImageConfigMissing" xml:space="preserve">
+    <value>플랫폼 [{0}]의 이미지 설정을 찾을 수 없습니다.</value>
+  </data>
+  <data name="MainAISearchPlatformTypeMissing" xml:space="preserve">
+    <value>플랫폼 [{0}]에 이미지 유형 [{1}] 설정이 없습니다.</value>
+  </data>
+  <data name="MainAISearchImageFolderMissing" xml:space="preserve">
+    <value>이미지 유형 [{0}]에 이미지 폴더가 설정되어 있지 않습니다.</value>
+  </data>
+  <data name="MainAISearchZipFolderUnsupported" xml:space="preserve">
+    <value>이미지 유형 [{0}]은 ZIP 라이브러리를 사용하므로 직접 기록할 수 없습니다.</value>
+  </data>
+  <data name="MainImageTempDirectoryMissing" xml:space="preserve">
+    <value>GamePowerCenter (GPC) 프로그램 폴더를 찾을 수 없어 온라인 이미지 임시 폴더를 만들 수 없습니다.</value>
+  </data>
+  <data name="MainCaptureNoGameWindows" xml:space="preserve">
+    <value>캡처할 수 있는 게임 창이 없습니다.</value>
+  </data>
+  <data name="MainCaptureNoValidWindow" xml:space="preserve">
+    <value>게임 창을 캡처할 수 없습니다.</value>
+  </data>
+  <data name="MainCaptureInvalidHandle" xml:space="preserve">
+    <value>게임 창 핸들이 잘못되었습니다.</value>
+  </data>
+  <data name="MainCaptureGetWindowSizeFailed" xml:space="preserve">
+    <value>게임 창 크기를 가져올 수 없습니다.</value>
+  </data>
+  <data name="MainCaptureInvalidWindowSize" xml:space="preserve">
+    <value>게임 창에 유효한 화면 크기가 없습니다.</value>
+  </data>
+  <data name="MainCaptureScreenCoordinatesFailed" xml:space="preserve">
+    <value>게임 창의 화면 좌표를 가져올 수 없습니다.</value>
+  </data>
+  <data name="MainCaptureFailedDetails" xml:space="preserve">
+    <value>유효한 게임 화면을 캡처하지 못했습니다. CopyFromScreen, PrintWindow, GetDC+BitBlt 및 Windows Graphics Capture가 모두 실패했거나 거의 전체가 검은색 또는 흰색인 이미지를 반환했습니다. 게임 화면이 표시되어 있는지 확인하세요. 자세한 내용은 screenshots/GameCaptureDiagnostics.log를 확인하세요.</value>
+  </data>
+  <data name="MainCaptureWindowsVersionUnsupported" xml:space="preserve">
+    <value>현재 Windows 버전은 Windows Graphics Capture를 지원하지 않습니다.</value>
+  </data>
+  <data name="MainOpenImageFolderMissing" xml:space="preserve">
+    <value>이미지 폴더가 존재하지 않습니다.
 
-{0}</value></data><data name="MainOpenImagePathParseFailed" xml:space="preserve"><value>이미지 파일 경로를 분석할 수 없습니다.</value></data><data name="MainOpenImageParentFolderFailed" xml:space="preserve"><value>이미지가 있는 폴더 정보를 가져올 수 없습니다.</value></data><data name="MainOpenImageFolderPathParseFailed" xml:space="preserve"><value>이미지 폴더 경로를 분석할 수 없습니다.</value></data><data name="MainCustomBrowserNotConfigured" xml:space="preserve"><value>사용자 지정 파일 브라우저가 설정되어 있지 않습니다.</value></data><data name="MainCustomBrowserMissing" xml:space="preserve"><value>설정된 사용자 지정 파일 브라우저를 찾을 수 없습니다.
+{0}</value>
+  </data>
+  <data name="MainOpenImagePathParseFailed" xml:space="preserve">
+    <value>이미지 파일 경로를 분석할 수 없습니다.</value>
+  </data>
+  <data name="MainOpenImageParentFolderFailed" xml:space="preserve">
+    <value>이미지가 있는 폴더 정보를 가져올 수 없습니다.</value>
+  </data>
+  <data name="MainOpenImageFolderPathParseFailed" xml:space="preserve">
+    <value>이미지 폴더 경로를 분석할 수 없습니다.</value>
+  </data>
+  <data name="MainCustomBrowserNotConfigured" xml:space="preserve">
+    <value>사용자 지정 파일 브라우저가 설정되어 있지 않습니다.</value>
+  </data>
+  <data name="MainCustomBrowserMissing" xml:space="preserve">
+    <value>설정된 사용자 지정 파일 브라우저를 찾을 수 없습니다.
 
-{0}</value></data><data name="MainOnlineImageSourceLine" xml:space="preserve"><value>
+{0}</value>
+  </data>
+  <data name="MainOnlineImageSourceLine" xml:space="preserve">
+    <value>
 
-출처: {0}</value></data><data name="MainCaptureWindowChoice" xml:space="preserve"><value>창 {0}    {1}</value></data><data name="MainGameScreenshotLabel" xml:space="preserve"><value>게임 스크린샷</value></data><data name="MainCaptureInvalidWgcWindowSize" xml:space="preserve"><value>Windows Graphics Capture가 잘못된 창 크기를 반환했습니다.</value></data><data name="MainCaptureWgcFrameTimeout" xml:space="preserve"><value>Windows Graphics Capture가 3초 이내에 프레임을 수신하지 못했습니다.</value></data><data name="MainImageContentReadFailed" xml:space="preserve"><value>이미지 내용을 읽을 수 없습니다. JFIF / WebP 파일이 정상인지 확인하세요.</value></data><data name="MainImageInvalidDimensions" xml:space="preserve"><value>이미지 크기가 잘못되어 JPG로 변환할 수 없습니다.</value></data><data name="MainManualFirstPageImageMissing" xml:space="preserve"><value>설명서 첫 페이지 이미지를 생성하지 못했습니다.</value></data><data name="OnlineSearchNoImagesGameFound" xml:space="preserve"><value>게임 페이지는 찾았지만 사용할 수 있는 "{0}" 이미지가 없습니다.</value></data><data name="OnlineSearchNoImagesGameFoundHint" xml:space="preserve"><value>이미지 유형을 변경하거나 검색어를 수정한 후 다시 검색해 보세요.</value></data><data name="OnlineSearchGameNotFound" xml:space="preserve"><value>게임 페이지를 찾을 수 없습니다.</value></data><data name="OnlineSearchGameNotFoundHint" xml:space="preserve"><value>게임 이름이나 플랫폼 검색어를 확인하거나 검색어를 수정한 후 다시 검색해 보세요.</value></data><data name="OnlineSearchOpenGamePage" xml:space="preserve"><value>게임 정보 페이지 열기</value></data><data name="OnlineSearchOpenGamePageFailed" xml:space="preserve"><value>게임 정보 페이지를 열 수 없습니다: {0}</value></data></root>
+출처: {0}</value>
+  </data>
+  <data name="MainCaptureWindowChoice" xml:space="preserve">
+    <value>창 {0}    {1}</value>
+  </data>
+  <data name="MainGameScreenshotLabel" xml:space="preserve">
+    <value>게임 스크린샷</value>
+  </data>
+  <data name="MainCaptureInvalidWgcWindowSize" xml:space="preserve">
+    <value>Windows Graphics Capture가 잘못된 창 크기를 반환했습니다.</value>
+  </data>
+  <data name="MainCaptureWgcFrameTimeout" xml:space="preserve">
+    <value>Windows Graphics Capture가 3초 이내에 프레임을 수신하지 못했습니다.</value>
+  </data>
+  <data name="MainImageContentReadFailed" xml:space="preserve">
+    <value>이미지 내용을 읽을 수 없습니다. JFIF / WebP 파일이 정상인지 확인하세요.</value>
+  </data>
+  <data name="MainImageInvalidDimensions" xml:space="preserve">
+    <value>이미지 크기가 잘못되어 JPG로 변환할 수 없습니다.</value>
+  </data>
+  <data name="MainManualFirstPageImageMissing" xml:space="preserve">
+    <value>설명서 첫 페이지 이미지를 생성하지 못했습니다.</value>
+  </data>
+  <data name="OnlineSearchNoImagesGameFound" xml:space="preserve">
+    <value>게임 페이지는 찾았지만 사용할 수 있는 "{0}" 이미지가 없습니다.</value>
+  </data>
+  <data name="OnlineSearchNoImagesGameFoundHint" xml:space="preserve">
+    <value>이미지 유형을 변경하거나 검색어를 수정한 후 다시 검색해 보세요.</value>
+  </data>
+  <data name="OnlineSearchGameNotFound" xml:space="preserve">
+    <value>게임 페이지를 찾을 수 없습니다.</value>
+  </data>
+  <data name="OnlineSearchGameNotFoundHint" xml:space="preserve">
+    <value>게임 이름이나 플랫폼 검색어를 확인하거나 검색어를 수정한 후 다시 검색해 보세요.</value>
+  </data>
+  <data name="OnlineSearchOpenGamePage" xml:space="preserve">
+    <value>게임 정보 페이지 열기</value>
+  </data>
+  <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
+    <value>게임 정보 페이지를 열 수 없습니다: {0}</value>
+  </data>
+</root>

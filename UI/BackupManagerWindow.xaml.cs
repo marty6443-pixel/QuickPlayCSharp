@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -106,7 +106,6 @@ namespace QuickPlayCSharp.UI
             BtnDelete.IsEnabled = false;
             BackupListBox.IsEnabled = false;
             SetBackupStatus(LocalizationManager.GetString("Bkp_StatusPreparing"));
-            Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitlePreparingSuffix");
 
             try
             {
@@ -123,7 +122,6 @@ namespace QuickPlayCSharp.UI
                 if (buildBasicDataResult == MessageBoxResult.Yes)
                 {
                     SetBackupStatus(LocalizationManager.GetString("Bkp_StatusBuildingBasicData"));
-                    Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitleBuildingBasicDataSuffix");
                     // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
                     // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
                     // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
@@ -218,7 +216,6 @@ namespace QuickPlayCSharp.UI
                 string targetZipPath = Path.Combine(_backupDir, zipFileName);
                 partialZipPath = targetZipPath + ".partial";
                 SetBackupStatus(LocalizationManager.GetString("Bkp_StatusCompressing"));
-                Title = _originalWindowTitle + " " + LocalizationManager.GetString("Bkp_TitleCompressingSuffix");
 
                 // ZIP 壓縮是 CPU / 磁碟密集工作，移到背景執行，避免凍結 WPF UI。
                 // 先寫入 .partial，壓縮成功後才改成正式 .zip，避免留下看似完成的壞備份。

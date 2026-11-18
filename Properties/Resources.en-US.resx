@@ -3506,7 +3506,138 @@ Do you still want to continue?</value>
   <data name="OnlineImageTypeFlyer" xml:space="preserve">
     <value>Game Flyer</value>
   </data>
-<data name="SettingsWindowTitle" xml:space="preserve"><value>Platform Emulator Manager</value></data><data name="SettingsSelectPlatform" xml:space="preserve"><value>1. Select platform:</value></data><data name="SettingsEmulatorList" xml:space="preserve"><value>2. Emulator list:</value></data><data name="SettingsMoveUp" xml:space="preserve"><value>🔼 Move up</value></data><data name="SettingsMoveDown" xml:space="preserve"><value>🔽 Move down</value></data><data name="SettingsAddEmulator" xml:space="preserve"><value>➕ Add emulator</value></data><data name="SettingsRemove" xml:space="preserve"><value>❌ Remove</value></data><data name="SettingsDetails" xml:space="preserve"><value>3. Emulator details</value></data><data name="SettingsEmulatorName" xml:space="preserve"><value>Emulator name:</value></data><data name="SettingsExecutablePath" xml:space="preserve"><value>Emulator executable path:</value></data><data name="SettingsBrowse" xml:space="preserve"><value>Browse...</value></data><data name="SettingsUseShortcut" xml:space="preserve"><value>Launch using shortcut (PC Game mode)</value></data><data name="SettingsArguments" xml:space="preserve"><value>Default launch arguments:</value></data><data name="SettingsUseShell" xml:space="preserve"><value>Use shell to execute command line</value></data><data name="SettingsLauncher" xml:space="preserve"><value>Emulator executable is a launcher</value></data><data name="SettingsGameWindowName" xml:space="preserve"><value>Actual emulator window title:</value></data><data name="SettingsGameWindowTip" xml:space="preserve"><value>Matches from the beginning of the window title; the full title is not required.</value></data><data name="SettingsMountBefore" xml:space="preserve"><value>Mount disc before launching emulator</value></data><data name="SettingsMountCommand" xml:space="preserve"><value>Mount command:</value></data><data name="SettingsMountExample" xml:space="preserve"><value>Example: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -mount M, "%ROM%"</value></data><data name="SettingsUnmountAfter" xml:space="preserve"><value>Unmount disc after emulator exits</value></data><data name="SettingsUnmountCommand" xml:space="preserve"><value>Unmount command:</value></data><data name="SettingsUnmountExample" xml:space="preserve"><value>Example: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -unmount M</value></data><data name="SettingsJoyToKey" xml:space="preserve"><value>Launch JoyToKey with the game</value></data><data name="SettingsJoyToKeyCommand" xml:space="preserve"><value>JoyToKey command:</value></data><data name="SettingsJoyToKeyExample" xml:space="preserve"><value>Example: C:\Tools\JoyToKey\JoyToKey.exe -r "PC98_Config"</value></data><data name="SettingsMergeWindows" xml:space="preserve"><value>Merge windows when taking screenshots</value></data><data name="SettingsMergeWindowsTip" xml:space="preserve"><value>Only emulators with this option enabled combine multiple game windows from the same process into one screenshot.</value></data><data name="SettingsSaveEmulator" xml:space="preserve"><value>💾 Save emulator settings</value></data><data name="SettingsArgumentsReference" xml:space="preserve"><value>Command-line argument reference</value></data><data name="SettingsRomFullPath" xml:space="preserve"><value>Full ROM path (with extension)</value></data><data name="SettingsRomPathNoExt" xml:space="preserve"><value>Full ROM path (without extension)</value></data><data name="SettingsRomName" xml:space="preserve"><value>ROM filename (without extension)</value></data><data name="SettingsMameRomName" xml:space="preserve"><value>Internal ROM name used by MAME</value></data><data name="SettingsArgumentsAutoReplace" xml:space="preserve"><value>Enter an argument here and it will be replaced automatically.</value></data><data name="SettingsSelectPlatformRequired" xml:space="preserve"><value>Please select a platform first!</value></data><data name="SettingsNewEmulator" xml:space="preserve"><value>New emulator</value></data><data name="SettingsConfirmDelete" xml:space="preserve"><value>Are you sure you want to remove emulator [{0}]?</value></data><data name="SettingsConfirmTitle" xml:space="preserve"><value>Confirm removal</value></data><data name="SettingsNameRequired" xml:space="preserve"><value>Emulator name cannot be empty!</value></data><data name="SettingsSavedMessage" xml:space="preserve"><value>Settings for emulator [{0}] have been saved temporarily!</value></data><data name="SettingsInfoTitle" xml:space="preserve"><value>Information</value></data><data name="SettingsExecutableFilter" xml:space="preserve"><value>Executable files (*.exe)|*.exe</value></data><data name="SettingsChooseExecutable" xml:space="preserve"><value>Select emulator executable</value></data>
+  <data name="SettingsWindowTitle" xml:space="preserve">
+    <value>Platform Emulator Manager</value>
+  </data>
+  <data name="SettingsSelectPlatform" xml:space="preserve">
+    <value>1. Select platform:</value>
+  </data>
+  <data name="SettingsEmulatorList" xml:space="preserve">
+    <value>2. Emulator list:</value>
+  </data>
+  <data name="SettingsMoveUp" xml:space="preserve">
+    <value>🔼 Move up</value>
+  </data>
+  <data name="SettingsMoveDown" xml:space="preserve">
+    <value>🔽 Move down</value>
+  </data>
+  <data name="SettingsAddEmulator" xml:space="preserve">
+    <value>➕ Add emulator</value>
+  </data>
+  <data name="SettingsRemove" xml:space="preserve">
+    <value>❌ Remove</value>
+  </data>
+  <data name="SettingsDetails" xml:space="preserve">
+    <value>3. Emulator details</value>
+  </data>
+  <data name="SettingsEmulatorName" xml:space="preserve">
+    <value>Emulator name:</value>
+  </data>
+  <data name="SettingsExecutablePath" xml:space="preserve">
+    <value>Emulator executable path:</value>
+  </data>
+  <data name="SettingsBrowse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="SettingsUseShortcut" xml:space="preserve">
+    <value>Launch using shortcut (PC Game mode)</value>
+  </data>
+  <data name="SettingsArguments" xml:space="preserve">
+    <value>Default launch arguments:</value>
+  </data>
+  <data name="SettingsUseShell" xml:space="preserve">
+    <value>Use shell to execute command line</value>
+  </data>
+  <data name="SettingsLauncher" xml:space="preserve">
+    <value>Emulator executable is a launcher</value>
+  </data>
+  <data name="SettingsGameWindowName" xml:space="preserve">
+    <value>Actual emulator window title:</value>
+  </data>
+  <data name="SettingsGameWindowTip" xml:space="preserve">
+    <value>Matches from the beginning of the window title; the full title is not required.</value>
+  </data>
+  <data name="SettingsMountBefore" xml:space="preserve">
+    <value>Mount disc before launching emulator</value>
+  </data>
+  <data name="SettingsMountCommand" xml:space="preserve">
+    <value>Mount command:</value>
+  </data>
+  <data name="SettingsMountExample" xml:space="preserve">
+    <value>Example: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -mount M, "%ROM%"</value>
+  </data>
+  <data name="SettingsUnmountAfter" xml:space="preserve">
+    <value>Unmount disc after emulator exits</value>
+  </data>
+  <data name="SettingsUnmountCommand" xml:space="preserve">
+    <value>Unmount command:</value>
+  </data>
+  <data name="SettingsUnmountExample" xml:space="preserve">
+    <value>Example: "C:\Program Files\DAEMON Tools Lite\DTCommandLine.exe" -unmount M</value>
+  </data>
+  <data name="SettingsJoyToKey" xml:space="preserve">
+    <value>Launch JoyToKey with the game</value>
+  </data>
+  <data name="SettingsJoyToKeyCommand" xml:space="preserve">
+    <value>JoyToKey command:</value>
+  </data>
+  <data name="SettingsJoyToKeyExample" xml:space="preserve">
+    <value>Example: C:\Tools\JoyToKey\JoyToKey.exe -r "PC98_Config"</value>
+  </data>
+  <data name="SettingsMergeWindows" xml:space="preserve">
+    <value>Merge windows when taking screenshots</value>
+  </data>
+  <data name="SettingsMergeWindowsTip" xml:space="preserve">
+    <value>Only emulators with this option enabled combine multiple game windows from the same process into one screenshot.</value>
+  </data>
+  <data name="SettingsSaveEmulator" xml:space="preserve">
+    <value>💾 Save emulator settings</value>
+  </data>
+  <data name="SettingsArgumentsReference" xml:space="preserve">
+    <value>Command-line argument reference</value>
+  </data>
+  <data name="SettingsRomFullPath" xml:space="preserve">
+    <value>Full ROM path (with extension)</value>
+  </data>
+  <data name="SettingsRomPathNoExt" xml:space="preserve">
+    <value>Full ROM path (without extension)</value>
+  </data>
+  <data name="SettingsRomName" xml:space="preserve">
+    <value>ROM filename (without extension)</value>
+  </data>
+  <data name="SettingsMameRomName" xml:space="preserve">
+    <value>Internal ROM name used by MAME</value>
+  </data>
+  <data name="SettingsArgumentsAutoReplace" xml:space="preserve">
+    <value>Enter an argument here and it will be replaced automatically.</value>
+  </data>
+  <data name="SettingsSelectPlatformRequired" xml:space="preserve">
+    <value>Please select a platform first!</value>
+  </data>
+  <data name="SettingsNewEmulator" xml:space="preserve">
+    <value>New emulator</value>
+  </data>
+  <data name="SettingsConfirmDelete" xml:space="preserve">
+    <value>Are you sure you want to remove emulator [{0}]?</value>
+  </data>
+  <data name="SettingsConfirmTitle" xml:space="preserve">
+    <value>Confirm removal</value>
+  </data>
+  <data name="SettingsNameRequired" xml:space="preserve">
+    <value>Emulator name cannot be empty!</value>
+  </data>
+  <data name="SettingsSavedMessage" xml:space="preserve">
+    <value>Settings for emulator [{0}] have been saved temporarily!</value>
+  </data>
+  <data name="SettingsInfoTitle" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="SettingsExecutableFilter" xml:space="preserve">
+    <value>Executable files (*.exe)|*.exe</value>
+  </data>
+  <data name="SettingsChooseExecutable" xml:space="preserve">
+    <value>Select emulator executable</value>
+  </data>
   <data name="APW_Title" xml:space="preserve">
     <value>Configure Custom Platform and Scan Paths</value>
   </data>
@@ -3670,7 +3801,6 @@ This will remove its configuration and cannot be undone!</value>
   <data name="APW_SelectDeviceChdFolder" xml:space="preserve">
     <value>Select Device Platform CHD Folder</value>
   </data>
-
   <data name="ASW_Title" xml:space="preserve">
     <value>Advanced ROM Scan Settings</value>
   </data>
@@ -3824,7 +3954,6 @@ This will remove its configuration and cannot be undone!</value>
   <data name="ASW_SelectAtLeastOneManualRom" xml:space="preserve">
     <value>You selected Manual Add mode. Click [Add] and select at least one game.</value>
   </data>
-
   <data name="Bkp_Title" xml:space="preserve">
     <value>Game Frontend - Backup Manager</value>
   </data>
@@ -3855,9 +3984,6 @@ Choose No to back up the current dats folder directly.</value>
   <data name="Bkp_StatusPreparing" xml:space="preserve">
     <value>Preparing backup…</value>
   </data>
-  <data name="Bkp_TitlePreparingSuffix" xml:space="preserve">
-    <value>— Preparing Backup…</value>
-  </data>
   <data name="Bkp_MissingDats" xml:space="preserve">
     <value>The dats folder could not be found. Backup cannot continue.</value>
   </data>
@@ -3866,9 +3992,6 @@ Choose No to back up the current dats folder directly.</value>
   </data>
   <data name="Bkp_StatusBuildingBasicData" xml:space="preserve">
     <value>Building basic platform game data. Please wait…</value>
-  </data>
-  <data name="Bkp_TitleBuildingBasicDataSuffix" xml:space="preserve">
-    <value>— Building Basic Platform Data…</value>
   </data>
   <data name="Bkp_BasicDataBuildFailed" xml:space="preserve">
     <value>Failed to build basic platform game data. The backup was cancelled.</value>
@@ -3913,9 +4036,6 @@ If a validated consistent snapshot still cannot be created, try again later and 
   </data>
   <data name="Bkp_StatusCompressing" xml:space="preserve">
     <value>Compressing backup file. Please wait…</value>
-  </data>
-  <data name="Bkp_TitleCompressingSuffix" xml:space="preserve">
-    <value>— Compressing Backup; the window remains responsive…</value>
   </data>
   <data name="Bkp_StatusComplete" xml:space="preserve">
     <value>Backup completed.</value>
@@ -4150,7 +4270,6 @@ Reason: {0}</value>
   <data name="MenuGameNotExecutable" xml:space="preserve">
     <value>The selected game cannot be launched directly.</value>
   </data>
-
   <data name="GNS_Title" xml:space="preserve">
     <value>Game Name Management &amp; AI Settings</value>
   </data>
@@ -4229,8 +4348,510 @@ Reason: {0}</value>
   <data name="GNS_SaveSuccess" xml:space="preserve">
     <value>Game name and AI settings were saved securely!</value>
   </data>
-<data name="LS_Title" xml:space="preserve"><value>Game Language Manager</value></data><data name="LS_Description" xml:space="preserve"><value>Manage the languages available for games. Changes are saved to dats\language.json.</value></data><data name="LS_ListHeader" xml:space="preserve"><value>Language List</value></data><data name="LS_Add" xml:space="preserve"><value>Add</value></data><data name="LS_Edit" xml:space="preserve"><value>Edit</value></data><data name="LS_Delete" xml:space="preserve"><value>Delete</value></data><data name="LS_MoveUp" xml:space="preserve"><value>Move Up</value></data><data name="LS_MoveDown" xml:space="preserve"><value>Move Down</value></data><data name="LS_SortAlphabetically" xml:space="preserve"><value>Sort Alphabetically</value></data><data name="LS_SaveHint" xml:space="preserve"><value>Select Save after you finish editing.</value></data><data name="LS_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="LS_Save" xml:space="preserve"><value>Save</value></data><data name="LS_Ok" xml:space="preserve"><value>OK</value></data><data name="LS_EmptyName" xml:space="preserve"><value>The language name cannot be empty.</value></data><data name="LS_AddPromptTitle" xml:space="preserve"><value>Add Language</value></data><data name="LS_EditPromptTitle" xml:space="preserve"><value>Edit Language</value></data><data name="LS_AddPrompt" xml:space="preserve"><value>Enter a language name:</value></data><data name="LS_EditPrompt" xml:space="preserve"><value>Enter the new language name:</value></data><data name="LS_Duplicate" xml:space="preserve"><value>This language already exists.</value></data><data name="LS_Added" xml:space="preserve"><value>Language added. Changes have not been saved yet.</value></data><data name="LS_Edited" xml:space="preserve"><value>Language updated. Changes have not been saved yet.</value></data><data name="LS_DeleteConfirm" xml:space="preserve"><value>Are you sure you want to delete the language "{0}"?</value></data><data name="LS_Deleted" xml:space="preserve"><value>Language deleted. Changes have not been saved yet.</value></data><data name="LS_Reordered" xml:space="preserve"><value>Language order changed. Changes have not been saved yet.</value></data><data name="LS_Sorted" xml:space="preserve"><value>Sorted alphabetically. Changes have not been saved yet.</value></data><data name="LS_Saved" xml:space="preserve"><value>Language settings saved successfully.</value></data><data name="LS_ReadFailed" xml:space="preserve"><value>Failed to read language.json: {0}</value></data><data name="LS_SaveFailed" xml:space="preserve"><value>Failed to save language.json: {0}</value></data><data name="LS_UnsavedConfirm" xml:space="preserve"><value>There are unsaved changes. Are you sure you want to discard them?</value></data><data name="LS_WindowTitle" xml:space="preserve"><value>Game Language Manager</value></data><data name="MTS_Title" xml:space="preserve"><value>MAME and Softlist Data File Paths</value></data><data name="MTS_MameInfoPath" xml:space="preserve"><value>mameinfo.dat file path:</value></data><data name="MTS_HistoryPath" xml:space="preserve"><value>history.dat file path:</value></data><data name="MTS_CommandPath" xml:space="preserve"><value>command.dat file path:</value></data><data name="MTS_Browse" xml:space="preserve"><value>Browse...</value></data><data name="MTS_Save" xml:space="preserve"><value>Save Settings</value></data><data name="MTS_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="MTS_MameInfoFilter" xml:space="preserve"><value>mameinfo.dat files (mameinfo.dat)</value></data><data name="MTS_HistoryFilter" xml:space="preserve"><value>History files (history.dat;history.xml)</value></data><data name="MTS_CommandFilter" xml:space="preserve"><value>command.dat files (command.dat)</value></data><data name="MTS_AllFiles" xml:space="preserve"><value>All files (*.*)</value></data><data name="MTS_SelectMameInfo" xml:space="preserve"><value>Select mameinfo.dat</value></data><data name="MTS_SelectHistory" xml:space="preserve"><value>Select History file</value></data><data name="MTS_SelectCommand" xml:space="preserve"><value>Select command.dat</value></data><data name="DGS_Title" xml:space="preserve"><value>Data Mode Column Settings</value></data><data name="DGS_Description" xml:space="preserve"><value>Select the columns to display and arrange their order. Game Name is always the first column.</value></data><data name="DGS_Fixed" xml:space="preserve"><value>Fixed</value></data><data name="DGS_MoveUp" xml:space="preserve"><value>↑ Move Up</value></data><data name="DGS_MoveDown" xml:space="preserve"><value>↓ Move Down</value></data><data name="DGS_Save" xml:space="preserve"><value>Save</value></data><data name="DGS_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="GW_Title" xml:space="preserve"><value>Create Game Group</value></data><data name="GW_GroupName" xml:space="preserve"><value>Group Name (defaults to the first selected game):</value></data><data name="GW_AlternativeName" xml:space="preserve"><value>Alternative Group Name (defaults to the first selected game):</value></data><data name="GW_DefaultGame" xml:space="preserve"><value>Default Game to Launch for the Group:</value></data><data name="GW_Create" xml:space="preserve"><value>Create Group</value></data><data name="GW_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="GW_UndefinedGroup" xml:space="preserve"><value>Unnamed Group</value></data><data name="GW_ChangeAnchorTitle" xml:space="preserve"><value>Change Group Default Game</value></data><data name="GW_CurrentGroup" xml:space="preserve"><value>Current Group:</value></data><data name="GW_ChangeAnchor" xml:space="preserve"><value>Change Default Game</value></data><data name="GW_SelectDefault" xml:space="preserve"><value>Please select a default game to launch!</value></data><data name="SW_Title" xml:space="preserve"><value>Series Settings</value></data><data name="SW_Name" xml:space="preserve"><value>Series Name:</value></data><data name="SW_Icon" xml:space="preserve"><value>Series Icon:</value></data><data name="SW_Refresh" xml:space="preserve"><value>Refresh</value></data><data name="SW_ImagePath" xml:space="preserve"><value>Representative Image Path:</value></data><data name="SW_Browse" xml:space="preserve"><value>Browse...</value></data><data name="SW_Description" xml:space="preserve"><value>Series Description (supports multiple lines):</value></data><data name="SW_Save" xml:space="preserve"><value>Save</value></data><data name="SW_Delete" xml:space="preserve"><value>🗑️ Delete</value></data><data name="SW_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="SW_ImageFilter" xml:space="preserve"><value>Image files (*.jpg;*.jpeg;*.png;*.bmp)</value></data><data name="SW_AllFiles" xml:space="preserve"><value>All files (*.*)</value></data><data name="SW_SelectImage" xml:space="preserve"><value>Select Series Representative Image</value></data><data name="SW_InvalidName" xml:space="preserve"><value>Please enter a valid series name!</value></data><data name="SW_Notice" xml:space="preserve"><value>Notice</value></data><data name="SW_DeleteConfirm" xml:space="preserve"><value>Are you sure you want to delete series [{0}]?\nAll games in this series will become ungrouped.</value></data><data name="SW_DeleteConfirmTitle" xml:space="preserve"><value>Confirm Delete</value></data><data name="BEB_Title" xml:space="preserve"><value>Batch Edit</value></data><data name="BEB_Unchanged" xml:space="preserve"><value>Unchanged</value></data><data name="BEB_Yes" xml:space="preserve"><value>Yes</value></data><data name="BEB_No" xml:space="preserve"><value>No</value></data><data name="BEB_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="BEB_Apply" xml:space="preserve"><value>Apply</value></data><data name="BEB_SelectedCount" xml:space="preserve"><value>Selected: {0} games</value></data><data name="BEC_Title" xml:space="preserve"><value>Batch Edit Company</value></data><data name="BEC_Company" xml:space="preserve"><value>Company:</value></data><data name="BEC_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="BEC_Apply" xml:space="preserve"><value>Apply</value></data><data name="BEC_SelectedCount" xml:space="preserve"><value>Selected: {0} games</value></data><data name="BEC_EnterCompany" xml:space="preserve"><value>Please enter a company name.</value></data><data name="BEC_Notice" xml:space="preserve"><value>Notice</value></data><data name="BEE_Title" xml:space="preserve"><value>Batch Edit Emulator</value></data><data name="BEE_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="BEE_Apply" xml:space="preserve"><value>Apply</value></data><data name="BEE_SelectedCount" xml:space="preserve"><value>Selected: {0} games</value></data><data name="BEE_Platform" xml:space="preserve"><value>Platform: {0}</value></data><data name="BEE_SelectEmulator" xml:space="preserve"><value>Please select an emulator.</value></data><data name="BEE_Notice" xml:space="preserve"><value>Notice</value></data><data name="BEM_Title" xml:space="preserve"><value>Batch Edit Game Media Type</value></data><data name="BEM_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="BEM_Apply" xml:space="preserve"><value>Apply</value></data><data name="BEM_SelectedCount" xml:space="preserve"><value>Selected: {0} games</value></data><data name="BEM_Default" xml:space="preserve"><value>Default</value></data><data name="BEM_DefaultDesc" xml:space="preserve"><value>Complete media definition: Uses the image types and manual settings defined by the platform.</value></data><data name="BEM_PhysicalWithManual" xml:space="preserve"><value>Physical, with manual</value></data><data name="BEM_PhysicalWithManualDesc" xml:space="preserve"><value>Complete media definition: 7 standard image types, including Manual.</value></data><data name="BEM_PhysicalNoManual" xml:space="preserve"><value>Physical, no manual</value></data><data name="BEM_PhysicalNoManualDesc" xml:space="preserve"><value>Complete media definition: 7 standard image types, excluding Manual.</value></data><data name="BEM_DigitalWithManual" xml:space="preserve"><value>Digital, with manual</value></data><data name="BEM_DigitalWithManualDesc" xml:space="preserve"><value>Complete media definition: Title, ScreenShot, Front, Flyer, and Manual.</value></data><data name="BEM_DigitalNoManual" xml:space="preserve"><value>Digital, no manual</value></data><data name="BEM_DigitalNoManualDesc" xml:space="preserve"><value>Complete media definition: Title, ScreenShot, Front, and Flyer; excludes Manual.</value></data><data name="BEM_SelectMediaType" xml:space="preserve"><value>Please select a game media type.</value></data><data name="BEM_Notice" xml:space="preserve"><value>Notice</value></data><data name="BET_Title" xml:space="preserve"><value>Batch Edit</value></data><data name="BET_TypeTitle" xml:space="preserve"><value>Batch Edit Type</value></data><data name="BET_LanguageTitle" xml:space="preserve"><value>Batch Edit Language</value></data><data name="BET_SeriesTitle" xml:space="preserve"><value>Batch Edit Series</value></data><data name="BET_SelectedCount" xml:space="preserve"><value>Selected {0} games</value></data><data name="BET_SelectedCountDefault" xml:space="preserve"><value>Selected 2 games</value></data><data name="BET_Cancel" xml:space="preserve"><value>Cancel</value></data><data name="BET_Apply" xml:space="preserve"><value>Apply</value></data><data name="BEB_AdultTitle" xml:space="preserve"><value>Batch Edit 18+</value></data><data name="BEB_ClearedTitle" xml:space="preserve"><value>Batch Edit Completion Status</value></data><data name="GStat_Title" xml:space="preserve"><value>GPC Game Statistics</value></data><data name="GStat_CalculatingTitle" xml:space="preserve"><value>GPC Game Statistics - Calculating…</value></data><data name="GStat_LoadFailedTitle" xml:space="preserve"><value>GPC Game Statistics - Load Failed</value></data><data name="GStat_LoadError" xml:space="preserve"><value>An error occurred while loading game statistics:
-{0}</value></data><data name="GStat_Name" xml:space="preserve"><value>Name</value></data><data name="GStat_Count" xml:space="preserve"><value>Count</value></data><data name="GStat_Denominator" xml:space="preserve"><value>Baseline Games</value></data><data name="GStat_Percentage" xml:space="preserve"><value>Percentage</value></data><data name="GStat_PlatformImageStatisticsTitle" xml:space="preserve"><value>Platform Image and Manual Statistics</value></data><data name="GStat_Platform" xml:space="preserve"><value>Platform</value></data><data name="GStat_ImageTypeOrManual" xml:space="preserve"><value>Image Type or Manual</value></data><data name="GStat_GamesWithImage" xml:space="preserve"><value>Games with Image</value></data><data name="GStat_BaselineGameCount" xml:space="preserve"><value>Baseline Game Count</value></data><data name="GStat_CompletionRate" xml:space="preserve"><value>Completion Rate</value></data><data name="GStat_Top10Title" xml:space="preserve"><value>Top 10 Games by Play Time:</value></data><data name="GStat_GameName" xml:space="preserve"><value>Game Name</value></data><data name="GStat_RuntimePlatform" xml:space="preserve"><value>Platform</value></data><data name="GStat_TotalPlayTime" xml:space="preserve"><value>Total Play Time</value></data><data name="GStat_Close" xml:space="preserve"><value>Close</value></data><data name="GStat_AllGameFiles" xml:space="preserve"><value>Total Game Files</value></data><data name="GStat_AllGames" xml:space="preserve"><value>Total Games</value></data><data name="GStat_AllGroups" xml:space="preserve"><value>Total Groups</value></data><data name="GStat_AllPlatforms" xml:space="preserve"><value>Total Platforms</value></data><data name="GStat_NonExecutableGames" xml:space="preserve"><value>Non-executable Games</value></data><data name="GStat_MissingGameFiles" xml:space="preserve"><value>Missing Game Files</value></data><data name="GStat_AdultGames" xml:space="preserve"><value>18+ Games</value></data><data name="GStat_CompletedGames" xml:space="preserve"><value>Completed Games</value></data><data name="GStat_FavoriteGames" xml:space="preserve"><value>Favorite Games</value></data><data name="GStat_ClassicSeries" xml:space="preserve"><value>Classic Series</value></data><data name="GStat_ClassicSeriesGames" xml:space="preserve"><value>Total Classic Series Games</value></data><data name="GStat_FullImageCompleteGames" xml:space="preserve"><value>Games with Complete Image Sets</value></data><data name="GStat_ImageCountPrefix" xml:space="preserve"><value>Image Count: {0}</value></data><data name="GStat_ManualCountPrefix" xml:space="preserve"><value>Manual Count</value></data><data name="GStat_UnnamedGame" xml:space="preserve"><value>(Unnamed Game)</value></data><data name="About_Title" xml:space="preserve"><value>About GamePowerCenter</value></data><data name="About_Author" xml:space="preserve"><value>Author: Marty Chen</value></data><data name="About_License" xml:space="preserve"><value>This software is open source under the GPL v3 license.</value></data><data name="About_Confirm" xml:space="preserve"><value>OK</value></data><data name="About_VersionTitleFormat" xml:space="preserve"><value>GamePowerCenter - Retro Game Management Frontend v{0}</value></data><data name="Loading_Title" xml:space="preserve"><value>Loading</value></data><data name="Loading_Initializing" xml:space="preserve"><value>Initializing system...</value></data><data name="PlatformDataBuildConfirm" xml:space="preserve"><value>This function creates or rebuilds the platform base-game database using game data from the current general platforms.
+  <data name="LS_Title" xml:space="preserve">
+    <value>Game Language Manager</value>
+  </data>
+  <data name="LS_Description" xml:space="preserve">
+    <value>Manage the languages available for games. Changes are saved to dats\language.json.</value>
+  </data>
+  <data name="LS_ListHeader" xml:space="preserve">
+    <value>Language List</value>
+  </data>
+  <data name="LS_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="LS_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="LS_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="LS_MoveUp" xml:space="preserve">
+    <value>Move Up</value>
+  </data>
+  <data name="LS_MoveDown" xml:space="preserve">
+    <value>Move Down</value>
+  </data>
+  <data name="LS_SortAlphabetically" xml:space="preserve">
+    <value>Sort Alphabetically</value>
+  </data>
+  <data name="LS_SaveHint" xml:space="preserve">
+    <value>Select Save after you finish editing.</value>
+  </data>
+  <data name="LS_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LS_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="LS_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="LS_EmptyName" xml:space="preserve">
+    <value>The language name cannot be empty.</value>
+  </data>
+  <data name="LS_AddPromptTitle" xml:space="preserve">
+    <value>Add Language</value>
+  </data>
+  <data name="LS_EditPromptTitle" xml:space="preserve">
+    <value>Edit Language</value>
+  </data>
+  <data name="LS_AddPrompt" xml:space="preserve">
+    <value>Enter a language name:</value>
+  </data>
+  <data name="LS_EditPrompt" xml:space="preserve">
+    <value>Enter the new language name:</value>
+  </data>
+  <data name="LS_Duplicate" xml:space="preserve">
+    <value>This language already exists.</value>
+  </data>
+  <data name="LS_Added" xml:space="preserve">
+    <value>Language added. Changes have not been saved yet.</value>
+  </data>
+  <data name="LS_Edited" xml:space="preserve">
+    <value>Language updated. Changes have not been saved yet.</value>
+  </data>
+  <data name="LS_DeleteConfirm" xml:space="preserve">
+    <value>Are you sure you want to delete the language "{0}"?</value>
+  </data>
+  <data name="LS_Deleted" xml:space="preserve">
+    <value>Language deleted. Changes have not been saved yet.</value>
+  </data>
+  <data name="LS_Reordered" xml:space="preserve">
+    <value>Language order changed. Changes have not been saved yet.</value>
+  </data>
+  <data name="LS_Sorted" xml:space="preserve">
+    <value>Sorted alphabetically. Changes have not been saved yet.</value>
+  </data>
+  <data name="LS_Saved" xml:space="preserve">
+    <value>Language settings saved successfully.</value>
+  </data>
+  <data name="LS_ReadFailed" xml:space="preserve">
+    <value>Failed to read language.json: {0}</value>
+  </data>
+  <data name="LS_SaveFailed" xml:space="preserve">
+    <value>Failed to save language.json: {0}</value>
+  </data>
+  <data name="LS_UnsavedConfirm" xml:space="preserve">
+    <value>There are unsaved changes. Are you sure you want to discard them?</value>
+  </data>
+  <data name="LS_WindowTitle" xml:space="preserve">
+    <value>Game Language Manager</value>
+  </data>
+  <data name="MTS_Title" xml:space="preserve">
+    <value>MAME and Softlist Data File Paths</value>
+  </data>
+  <data name="MTS_MameInfoPath" xml:space="preserve">
+    <value>mameinfo.dat file path:</value>
+  </data>
+  <data name="MTS_HistoryPath" xml:space="preserve">
+    <value>history.dat file path:</value>
+  </data>
+  <data name="MTS_CommandPath" xml:space="preserve">
+    <value>command.dat file path:</value>
+  </data>
+  <data name="MTS_Browse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="MTS_Save" xml:space="preserve">
+    <value>Save Settings</value>
+  </data>
+  <data name="MTS_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="MTS_MameInfoFilter" xml:space="preserve">
+    <value>mameinfo.dat files (mameinfo.dat)</value>
+  </data>
+  <data name="MTS_HistoryFilter" xml:space="preserve">
+    <value>History files (history.dat;history.xml)</value>
+  </data>
+  <data name="MTS_CommandFilter" xml:space="preserve">
+    <value>command.dat files (command.dat)</value>
+  </data>
+  <data name="MTS_AllFiles" xml:space="preserve">
+    <value>All files (*.*)</value>
+  </data>
+  <data name="MTS_SelectMameInfo" xml:space="preserve">
+    <value>Select mameinfo.dat</value>
+  </data>
+  <data name="MTS_SelectHistory" xml:space="preserve">
+    <value>Select History file</value>
+  </data>
+  <data name="MTS_SelectCommand" xml:space="preserve">
+    <value>Select command.dat</value>
+  </data>
+  <data name="DGS_Title" xml:space="preserve">
+    <value>Data Mode Column Settings</value>
+  </data>
+  <data name="DGS_Description" xml:space="preserve">
+    <value>Select the columns to display and arrange their order. Game Name is always the first column.</value>
+  </data>
+  <data name="DGS_Fixed" xml:space="preserve">
+    <value>Fixed</value>
+  </data>
+  <data name="DGS_MoveUp" xml:space="preserve">
+    <value>↑ Move Up</value>
+  </data>
+  <data name="DGS_MoveDown" xml:space="preserve">
+    <value>↓ Move Down</value>
+  </data>
+  <data name="DGS_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="DGS_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="GW_Title" xml:space="preserve">
+    <value>Create Game Group</value>
+  </data>
+  <data name="GW_GroupName" xml:space="preserve">
+    <value>Group Name (defaults to the first selected game):</value>
+  </data>
+  <data name="GW_AlternativeName" xml:space="preserve">
+    <value>Alternative Group Name (defaults to the first selected game):</value>
+  </data>
+  <data name="GW_DefaultGame" xml:space="preserve">
+    <value>Default Game to Launch for the Group:</value>
+  </data>
+  <data name="GW_Create" xml:space="preserve">
+    <value>Create Group</value>
+  </data>
+  <data name="GW_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="GW_UndefinedGroup" xml:space="preserve">
+    <value>Unnamed Group</value>
+  </data>
+  <data name="GW_ChangeAnchorTitle" xml:space="preserve">
+    <value>Change Group Default Game</value>
+  </data>
+  <data name="GW_CurrentGroup" xml:space="preserve">
+    <value>Current Group:</value>
+  </data>
+  <data name="GW_ChangeAnchor" xml:space="preserve">
+    <value>Change Default Game</value>
+  </data>
+  <data name="GW_SelectDefault" xml:space="preserve">
+    <value>Please select a default game to launch!</value>
+  </data>
+  <data name="SW_Title" xml:space="preserve">
+    <value>Series Settings</value>
+  </data>
+  <data name="SW_Name" xml:space="preserve">
+    <value>Series Name:</value>
+  </data>
+  <data name="SW_Icon" xml:space="preserve">
+    <value>Series Icon:</value>
+  </data>
+  <data name="SW_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SW_ImagePath" xml:space="preserve">
+    <value>Representative Image Path:</value>
+  </data>
+  <data name="SW_Browse" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="SW_Description" xml:space="preserve">
+    <value>Series Description (supports multiple lines):</value>
+  </data>
+  <data name="SW_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SW_Delete" xml:space="preserve">
+    <value>🗑️ Delete</value>
+  </data>
+  <data name="SW_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SW_ImageFilter" xml:space="preserve">
+    <value>Image files (*.jpg;*.jpeg;*.png;*.bmp)</value>
+  </data>
+  <data name="SW_AllFiles" xml:space="preserve">
+    <value>All files (*.*)</value>
+  </data>
+  <data name="SW_SelectImage" xml:space="preserve">
+    <value>Select Series Representative Image</value>
+  </data>
+  <data name="SW_InvalidName" xml:space="preserve">
+    <value>Please enter a valid series name!</value>
+  </data>
+  <data name="SW_Notice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="SW_DeleteConfirm" xml:space="preserve">
+    <value>Are you sure you want to delete series [{0}]?\nAll games in this series will become ungrouped.</value>
+  </data>
+  <data name="SW_DeleteConfirmTitle" xml:space="preserve">
+    <value>Confirm Delete</value>
+  </data>
+  <data name="BEB_Title" xml:space="preserve">
+    <value>Batch Edit</value>
+  </data>
+  <data name="BEB_Unchanged" xml:space="preserve">
+    <value>Unchanged</value>
+  </data>
+  <data name="BEB_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="BEB_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="BEB_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BEB_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BEB_SelectedCount" xml:space="preserve">
+    <value>Selected: {0} games</value>
+  </data>
+  <data name="BEC_Title" xml:space="preserve">
+    <value>Batch Edit Company</value>
+  </data>
+  <data name="BEC_Company" xml:space="preserve">
+    <value>Company:</value>
+  </data>
+  <data name="BEC_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BEC_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BEC_SelectedCount" xml:space="preserve">
+    <value>Selected: {0} games</value>
+  </data>
+  <data name="BEC_EnterCompany" xml:space="preserve">
+    <value>Please enter a company name.</value>
+  </data>
+  <data name="BEC_Notice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="BEE_Title" xml:space="preserve">
+    <value>Batch Edit Emulator</value>
+  </data>
+  <data name="BEE_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BEE_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BEE_SelectedCount" xml:space="preserve">
+    <value>Selected: {0} games</value>
+  </data>
+  <data name="BEE_Platform" xml:space="preserve">
+    <value>Platform: {0}</value>
+  </data>
+  <data name="BEE_SelectEmulator" xml:space="preserve">
+    <value>Please select an emulator.</value>
+  </data>
+  <data name="BEE_Notice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="BEM_Title" xml:space="preserve">
+    <value>Batch Edit Game Media Type</value>
+  </data>
+  <data name="BEM_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BEM_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BEM_SelectedCount" xml:space="preserve">
+    <value>Selected: {0} games</value>
+  </data>
+  <data name="BEM_Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="BEM_DefaultDesc" xml:space="preserve">
+    <value>Complete media definition: Uses the image types and manual settings defined by the platform.</value>
+  </data>
+  <data name="BEM_PhysicalWithManual" xml:space="preserve">
+    <value>Physical, with manual</value>
+  </data>
+  <data name="BEM_PhysicalWithManualDesc" xml:space="preserve">
+    <value>Complete media definition: 7 standard image types, including Manual.</value>
+  </data>
+  <data name="BEM_PhysicalNoManual" xml:space="preserve">
+    <value>Physical, no manual</value>
+  </data>
+  <data name="BEM_PhysicalNoManualDesc" xml:space="preserve">
+    <value>Complete media definition: 7 standard image types, excluding Manual.</value>
+  </data>
+  <data name="BEM_DigitalWithManual" xml:space="preserve">
+    <value>Digital, with manual</value>
+  </data>
+  <data name="BEM_DigitalWithManualDesc" xml:space="preserve">
+    <value>Complete media definition: Title, ScreenShot, Front, Flyer, and Manual.</value>
+  </data>
+  <data name="BEM_DigitalNoManual" xml:space="preserve">
+    <value>Digital, no manual</value>
+  </data>
+  <data name="BEM_DigitalNoManualDesc" xml:space="preserve">
+    <value>Complete media definition: Title, ScreenShot, Front, and Flyer; excludes Manual.</value>
+  </data>
+  <data name="BEM_SelectMediaType" xml:space="preserve">
+    <value>Please select a game media type.</value>
+  </data>
+  <data name="BEM_Notice" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="BET_Title" xml:space="preserve">
+    <value>Batch Edit</value>
+  </data>
+  <data name="BET_TypeTitle" xml:space="preserve">
+    <value>Batch Edit Type</value>
+  </data>
+  <data name="BET_LanguageTitle" xml:space="preserve">
+    <value>Batch Edit Language</value>
+  </data>
+  <data name="BET_SeriesTitle" xml:space="preserve">
+    <value>Batch Edit Series</value>
+  </data>
+  <data name="BET_SelectedCount" xml:space="preserve">
+    <value>Selected {0} games</value>
+  </data>
+  <data name="BET_SelectedCountDefault" xml:space="preserve">
+    <value>Selected 2 games</value>
+  </data>
+  <data name="BET_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="BET_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="BEB_AdultTitle" xml:space="preserve">
+    <value>Batch Edit 18+</value>
+  </data>
+  <data name="BEB_ClearedTitle" xml:space="preserve">
+    <value>Batch Edit Completion Status</value>
+  </data>
+  <data name="GStat_Title" xml:space="preserve">
+    <value>GPC Game Statistics</value>
+  </data>
+  <data name="GStat_CalculatingTitle" xml:space="preserve">
+    <value>GPC Game Statistics - Calculating…</value>
+  </data>
+  <data name="GStat_LoadFailedTitle" xml:space="preserve">
+    <value>GPC Game Statistics - Load Failed</value>
+  </data>
+  <data name="GStat_LoadError" xml:space="preserve">
+    <value>An error occurred while loading game statistics:
+{0}</value>
+  </data>
+  <data name="GStat_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="GStat_Count" xml:space="preserve">
+    <value>Count</value>
+  </data>
+  <data name="GStat_Denominator" xml:space="preserve">
+    <value>Baseline Games</value>
+  </data>
+  <data name="GStat_Percentage" xml:space="preserve">
+    <value>Percentage</value>
+  </data>
+  <data name="GStat_PlatformImageStatisticsTitle" xml:space="preserve">
+    <value>Platform Image and Manual Statistics</value>
+  </data>
+  <data name="GStat_Platform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
+  <data name="GStat_ImageTypeOrManual" xml:space="preserve">
+    <value>Image Type or Manual</value>
+  </data>
+  <data name="GStat_GamesWithImage" xml:space="preserve">
+    <value>Games with Image</value>
+  </data>
+  <data name="GStat_BaselineGameCount" xml:space="preserve">
+    <value>Baseline Game Count</value>
+  </data>
+  <data name="GStat_CompletionRate" xml:space="preserve">
+    <value>Completion Rate</value>
+  </data>
+  <data name="GStat_Top10Title" xml:space="preserve">
+    <value>Top 10 Games by Play Time:</value>
+  </data>
+  <data name="GStat_GameName" xml:space="preserve">
+    <value>Game Name</value>
+  </data>
+  <data name="GStat_RuntimePlatform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
+  <data name="GStat_TotalPlayTime" xml:space="preserve">
+    <value>Total Play Time</value>
+  </data>
+  <data name="GStat_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="GStat_AllGameFiles" xml:space="preserve">
+    <value>Total Game Files</value>
+  </data>
+  <data name="GStat_AllGames" xml:space="preserve">
+    <value>Total Games</value>
+  </data>
+  <data name="GStat_AllGroups" xml:space="preserve">
+    <value>Total Groups</value>
+  </data>
+  <data name="GStat_AllPlatforms" xml:space="preserve">
+    <value>Total Platforms</value>
+  </data>
+  <data name="GStat_NonExecutableGames" xml:space="preserve">
+    <value>Non-executable Games</value>
+  </data>
+  <data name="GStat_MissingGameFiles" xml:space="preserve">
+    <value>Missing Game Files</value>
+  </data>
+  <data name="GStat_AdultGames" xml:space="preserve">
+    <value>18+ Games</value>
+  </data>
+  <data name="GStat_CompletedGames" xml:space="preserve">
+    <value>Completed Games</value>
+  </data>
+  <data name="GStat_FavoriteGames" xml:space="preserve">
+    <value>Favorite Games</value>
+  </data>
+  <data name="GStat_ClassicSeries" xml:space="preserve">
+    <value>Classic Series</value>
+  </data>
+  <data name="GStat_ClassicSeriesGames" xml:space="preserve">
+    <value>Total Classic Series Games</value>
+  </data>
+  <data name="GStat_FullImageCompleteGames" xml:space="preserve">
+    <value>Games with Complete Image Sets</value>
+  </data>
+  <data name="GStat_ImageCountPrefix" xml:space="preserve">
+    <value>Image Count: {0}</value>
+  </data>
+  <data name="GStat_ManualCountPrefix" xml:space="preserve">
+    <value>Manual Count</value>
+  </data>
+  <data name="GStat_UnnamedGame" xml:space="preserve">
+    <value>(Unnamed Game)</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>About GamePowerCenter</value>
+  </data>
+  <data name="About_Author" xml:space="preserve">
+    <value>Author: Marty Chen</value>
+  </data>
+  <data name="About_License" xml:space="preserve">
+    <value>This software is open source under the GPL v3 license.</value>
+  </data>
+  <data name="About_Confirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="About_VersionTitleFormat" xml:space="preserve">
+    <value>GamePowerCenter - Retro Game Management Frontend v{0}</value>
+  </data>
+  <data name="Loading_Title" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="Loading_Initializing" xml:space="preserve">
+    <value>Initializing system...</value>
+  </data>
+  <data name="PlatformDataBuildConfirm" xml:space="preserve">
+    <value>This function creates or rebuilds the platform base-game database using game data from the current general platforms.
 
 Records are matched by each game's filename without its extension. The database stores basic information such as game name, alternative name, type, language, company, year, and player count.
 
@@ -4242,95 +4863,616 @@ A Group Parent is not an independent game. Its clone A data is used when buildin
 
 Note: The database is created or modified only when you run this function. Normal scans do not modify it.
 
-Do you want to build the database?</value></data><data name="PlatformDataBuildCompletedTitle" xml:space="preserve"><value>Completed</value></data><data name="PlatformDataConflictHeader" xml:space="preserve"><value>Conflicting platform records were found while building the platform base-game database: entries on the same platform share a RomFileName but have different basic data.</value></data><data name="PlatformDataConflictCount" xml:space="preserve"><value>Conflicting entries: {0}</value></data><data name="PlatformDataConflictPolicy" xml:space="preserve"><value>Only the first platform record for each RomFileName is retained. Other conflicting records are not written to the base-game database. ROMs in the user's game list are not merged or deleted.</value></data><data name="PlatformDataConflictMore" xml:space="preserve"><value>{0} additional groups are not listed.</value></data><data name="PlatformDataBuildError" xml:space="preserve"><value>An error occurred while building platform base-game data:
+Do you want to build the database?</value>
+  </data>
+  <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="PlatformDataConflictHeader" xml:space="preserve">
+    <value>Conflicting platform records were found while building the platform base-game database: entries on the same platform share a RomFileName but have different basic data.</value>
+  </data>
+  <data name="PlatformDataConflictCount" xml:space="preserve">
+    <value>Conflicting entries: {0}</value>
+  </data>
+  <data name="PlatformDataConflictPolicy" xml:space="preserve">
+    <value>Only the first platform record for each RomFileName is retained. Other conflicting records are not written to the base-game database. ROMs in the user's game list are not merged or deleted.</value>
+  </data>
+  <data name="PlatformDataConflictMore" xml:space="preserve">
+    <value>{0} additional groups are not listed.</value>
+  </data>
+  <data name="PlatformDataBuildError" xml:space="preserve">
+    <value>An error occurred while building platform base-game data:
 
-{0}</value></data><data name="DiagSeverityWarning" xml:space="preserve"><value>[Warning]</value></data><data name="DiagSeverityError" xml:space="preserve"><value>[Error]</value></data><data name="DiagSeverityRepairable" xml:space="preserve"><value>[Repairable]</value></data><data name="DiagReportSourceMemory" xml:space="preserve"><value>Current in-memory cache</value></data><data name="DiagReportSourceDisk" xml:space="preserve"><value>SQLite ROM cache on disk</value></data><data name="DiagReportTitle" xml:space="preserve"><value>GamePowerCenter Full Game Data Diagnostic Report</value></data><data name="DiagReportTimeLabel" xml:space="preserve"><value>Diagnostic time: </value></data><data name="DiagReportVersionLabel" xml:space="preserve"><value>Application version: </value></data><data name="DiagReportModeLabel" xml:space="preserve"><value>Diagnostic mode: </value></data><data name="DiagReportMemoryRowsLabel" xml:space="preserve"><value>Current in-memory records: </value></data><data name="DiagReportDiskRowsLabel" xml:space="preserve"><value>Records in rom_data.sqlite3 on disk: </value></data><data name="DiagReportRecoveryFilesLabel" xml:space="preserve"><value>Recovery files found: </value></data><data name="DiagReportMemoryMarginLabel" xml:space="preserve"><value>In-memory DisplayMargin format mismatches: </value></data><data name="DiagReportDiskMarginLabel" xml:space="preserve"><value>On-disk DisplayMargin format mismatches: </value></data><data name="DiagReportErrorsLabel" xml:space="preserve"><value>Errors: </value></data><data name="DiagReportWarningsLabel" xml:space="preserve"><value>Warnings: </value></data><data name="DiagReportNoIssues" xml:space="preserve"><value>No group-structure or cache-comparison issues were found.</value></data><data name="DiagReportDetails" xml:space="preserve"><value>Detailed results: </value></data><data name="DiagReportNote" xml:space="preserve"><value>Note: This report does not check whether ROM or image files physically exist, and it does not run a scan or perform automatic repairs.</value></data><data name="DiagIssueDisplayMargin" xml:space="preserve"><value>{0} DisplayMargin format mismatch; source={1}; platform={2}; game={3}; filename={4}; IsGroupParent={5}; IsGroupChild={6}; GroupId={7}; actual=[{8}]; expected=[{9}]</value></data><data name="DiagIssueDuplicateChildPath" xml:space="preserve"><value>{0} Duplicate Child entries with the same PathName on one platform ({1} records; {2} planned for removal); source={3}; platform={4}; RomPath={5}; GroupId={6}</value></data><data name="DiagIssueDuplicateFileConflict" xml:space="preserve"><value>{0} Platform base data differs for the same RomFileName on one platform; source={1}; platform={2}; RomFileName={3}; entries={4}. Any differing base-data field other than RomFileName is considered a conflict.</value></data><data name="DiagIssueParentChildBoth" xml:space="preserve"><value>{0} A record is marked as both Parent and Child; {1}</value></data><data name="DiagIssueMissingGroupId" xml:space="preserve"><value>{0} Group record is missing GroupId; {1}</value></data><data name="DiagIssueParentNotFound" xml:space="preserve"><value>{0} No Parent found with the same platform and GroupId; {1}</value></data><data name="DiagIssueParentNoChild" xml:space="preserve"><value>{0} Parent has no matching Child; {1}</value></data><data name="DiagIssueDuplicateParent" xml:space="preserve"><value>{0} Duplicate Parent/GroupId on the same platform ({1} records); source={2}; platform={3}; Parent={4}; Anchor={5}; GroupId={6}</value></data><data name="DiagIssueAnchorChildMissing" xml:space="preserve"><value>{0} No Anchor Child matches the Parent filename or path; source={1}; platform={2}; Parent={3}; Anchor={4}; GroupId={5}; Child count={6}</value></data><data name="DiagIssueDiskNull" xml:space="preserve"><value>{0} rom_data.sqlite3 read result was null.</value></data><data name="DiagIssueRowCountMismatch" xml:space="preserve"><value>{0} In-memory and {1} record counts differ; memory={2}; disk={3}</value></data><data name="DiagIssueMemoryOnlyKey" xml:space="preserve"><value>{0} Group/game identity exists in memory but not in the disk cache: {1}</value></data><data name="DiagIssueDiskOnlyKey" xml:space="preserve"><value>{0} Group/game identity exists in the disk cache but not in memory: {1}</value></data><data name="DiagIssueSqliteMissing" xml:space="preserve"><value>{0} No valid rom_data.sqlite3 was found: {1}</value></data><data name="DiagIssueSqliteReadFailed" xml:space="preserve"><value>{0} Failed to read the SQLite ROM cache: {1}</value></data><data name="DiagIssueRecoveryGroupsMissing" xml:space="preserve"><value>{0} Recovery is missing the Groups field; platform={1}; file={2}</value></data><data name="DiagIssueRecoveryGroupIdMissing" xml:space="preserve"><value>{0} Recovery group is missing GroupId; platform={1}; Anchor={2}; file={3}</value></data><data name="DiagIssueRecoveryDuplicateId" xml:space="preserve"><value>{0} Duplicate GroupId in Recovery; platform={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryParentMissing" xml:space="preserve"><value>{0} Recovery contains a group definition, but no matching Parent exists in memory; platform={1}; Anchor={2}; GroupId={3}</value></data><data name="DiagIssueRecoveryAnchorMismatch" xml:space="preserve"><value>{0} Recovery Anchor does not match the current Parent filename/path; platform={1}; Parent={2}; Recovery Anchor={3}; Parent Anchor={4}; GroupId={5}</value></data><data name="DiagIssueRecoveryReadFailed" xml:space="preserve"><value>{0} Failed to read or parse the Recovery file; platform={1}; file={2}; reason={3}</value></data><data name="DiagReportModeFullReadOnly" xml:space="preserve"><value>Full diagnostic (read-only; no repairs and no game-data write-back)</value></data><data name="PlatformDataConflictDetail" xml:space="preserve"><value>Platform={0}; RomFileName={1}; the first base-data record is retained and {2} differing record(s) are ignored.</value></data><data name="DiagIssueContext" xml:space="preserve"><value>source={0}; platform={1}; game={2}; filename={3}; Parent/Anchor={4}; GroupId={5}</value></data><data name="DiagUnknownValue" xml:space="preserve"><value>Unknown</value></data><data name="DialogTitleCacheWriteLock" xml:space="preserve"><value>Cache Write Lock</value></data><data name="DialogTitleIniNoMatch" xml:space="preserve"><value>No Matches Found</value></data><data name="DialogTitleOpenImageFolder" xml:space="preserve"><value>Open Image Folder</value></data><data name="DialogTitleImageImport" xml:space="preserve"><value>Unable to Import Image</value></data><data name="MsgImageRenameMissingOriginal" xml:space="preserve"><value>The original game file A was not found, but {0} matching image file(s) B were found:
+{0}</value>
+  </data>
+  <data name="DiagSeverityWarning" xml:space="preserve">
+    <value>[Warning]</value>
+  </data>
+  <data name="DiagSeverityError" xml:space="preserve">
+    <value>[Error]</value>
+  </data>
+  <data name="DiagSeverityRepairable" xml:space="preserve">
+    <value>[Repairable]</value>
+  </data>
+  <data name="DiagReportSourceMemory" xml:space="preserve">
+    <value>Current in-memory cache</value>
+  </data>
+  <data name="DiagReportSourceDisk" xml:space="preserve">
+    <value>SQLite ROM cache on disk</value>
+  </data>
+  <data name="DiagReportTitle" xml:space="preserve">
+    <value>GamePowerCenter Full Game Data Diagnostic Report</value>
+  </data>
+  <data name="DiagReportTimeLabel" xml:space="preserve">
+    <value>Diagnostic time: </value>
+  </data>
+  <data name="DiagReportVersionLabel" xml:space="preserve">
+    <value>Application version: </value>
+  </data>
+  <data name="DiagReportModeLabel" xml:space="preserve">
+    <value>Diagnostic mode: </value>
+  </data>
+  <data name="DiagReportMemoryRowsLabel" xml:space="preserve">
+    <value>Current in-memory records: </value>
+  </data>
+  <data name="DiagReportDiskRowsLabel" xml:space="preserve">
+    <value>Records in rom_data.sqlite3 on disk: </value>
+  </data>
+  <data name="DiagReportRecoveryFilesLabel" xml:space="preserve">
+    <value>Recovery files found: </value>
+  </data>
+  <data name="DiagReportMemoryMarginLabel" xml:space="preserve">
+    <value>In-memory DisplayMargin format mismatches: </value>
+  </data>
+  <data name="DiagReportDiskMarginLabel" xml:space="preserve">
+    <value>On-disk DisplayMargin format mismatches: </value>
+  </data>
+  <data name="DiagReportErrorsLabel" xml:space="preserve">
+    <value>Errors: </value>
+  </data>
+  <data name="DiagReportWarningsLabel" xml:space="preserve">
+    <value>Warnings: </value>
+  </data>
+  <data name="DiagReportNoIssues" xml:space="preserve">
+    <value>No group-structure or cache-comparison issues were found.</value>
+  </data>
+  <data name="DiagReportDetails" xml:space="preserve">
+    <value>Detailed results: </value>
+  </data>
+  <data name="DiagReportNote" xml:space="preserve">
+    <value>Note: This report does not check whether ROM or image files physically exist, and it does not run a scan or perform automatic repairs.</value>
+  </data>
+  <data name="DiagIssueDisplayMargin" xml:space="preserve">
+    <value>{0} DisplayMargin format mismatch; source={1}; platform={2}; game={3}; filename={4}; IsGroupParent={5}; IsGroupChild={6}; GroupId={7}; actual=[{8}]; expected=[{9}]</value>
+  </data>
+  <data name="DiagIssueDuplicateChildPath" xml:space="preserve">
+    <value>{0} Duplicate Child entries with the same PathName on one platform ({1} records; {2} planned for removal); source={3}; platform={4}; RomPath={5}; GroupId={6}</value>
+  </data>
+  <data name="DiagIssueDuplicateFileConflict" xml:space="preserve">
+    <value>{0} Platform base data differs for the same RomFileName on one platform; source={1}; platform={2}; RomFileName={3}; entries={4}. Any differing base-data field other than RomFileName is considered a conflict.</value>
+  </data>
+  <data name="DiagIssueParentChildBoth" xml:space="preserve">
+    <value>{0} A record is marked as both Parent and Child; {1}</value>
+  </data>
+  <data name="DiagIssueMissingGroupId" xml:space="preserve">
+    <value>{0} Group record is missing GroupId; {1}</value>
+  </data>
+  <data name="DiagIssueParentNotFound" xml:space="preserve">
+    <value>{0} No Parent found with the same platform and GroupId; {1}</value>
+  </data>
+  <data name="DiagIssueParentNoChild" xml:space="preserve">
+    <value>{0} Parent has no matching Child; {1}</value>
+  </data>
+  <data name="DiagIssueDuplicateParent" xml:space="preserve">
+    <value>{0} Duplicate Parent/GroupId on the same platform ({1} records); source={2}; platform={3}; Parent={4}; Anchor={5}; GroupId={6}</value>
+  </data>
+  <data name="DiagIssueAnchorChildMissing" xml:space="preserve">
+    <value>{0} No Anchor Child matches the Parent filename or path; source={1}; platform={2}; Parent={3}; Anchor={4}; GroupId={5}; Child count={6}</value>
+  </data>
+  <data name="DiagIssueDiskNull" xml:space="preserve">
+    <value>{0} rom_data.sqlite3 read result was null.</value>
+  </data>
+  <data name="DiagIssueRowCountMismatch" xml:space="preserve">
+    <value>{0} In-memory and {1} record counts differ; memory={2}; disk={3}</value>
+  </data>
+  <data name="DiagIssueMemoryOnlyKey" xml:space="preserve">
+    <value>{0} Group/game identity exists in memory but not in the disk cache: {1}</value>
+  </data>
+  <data name="DiagIssueDiskOnlyKey" xml:space="preserve">
+    <value>{0} Group/game identity exists in the disk cache but not in memory: {1}</value>
+  </data>
+  <data name="DiagIssueSqliteMissing" xml:space="preserve">
+    <value>{0} No valid rom_data.sqlite3 was found: {1}</value>
+  </data>
+  <data name="DiagIssueSqliteReadFailed" xml:space="preserve">
+    <value>{0} Failed to read the SQLite ROM cache: {1}</value>
+  </data>
+  <data name="DiagIssueRecoveryGroupsMissing" xml:space="preserve">
+    <value>{0} Recovery is missing the Groups field; platform={1}; file={2}</value>
+  </data>
+  <data name="DiagIssueRecoveryGroupIdMissing" xml:space="preserve">
+    <value>{0} Recovery group is missing GroupId; platform={1}; Anchor={2}; file={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryDuplicateId" xml:space="preserve">
+    <value>{0} Duplicate GroupId in Recovery; platform={1}; Anchor={2}; GroupId={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryParentMissing" xml:space="preserve">
+    <value>{0} Recovery contains a group definition, but no matching Parent exists in memory; platform={1}; Anchor={2}; GroupId={3}</value>
+  </data>
+  <data name="DiagIssueRecoveryAnchorMismatch" xml:space="preserve">
+    <value>{0} Recovery Anchor does not match the current Parent filename/path; platform={1}; Parent={2}; Recovery Anchor={3}; Parent Anchor={4}; GroupId={5}</value>
+  </data>
+  <data name="DiagIssueRecoveryReadFailed" xml:space="preserve">
+    <value>{0} Failed to read or parse the Recovery file; platform={1}; file={2}; reason={3}</value>
+  </data>
+  <data name="DiagReportModeFullReadOnly" xml:space="preserve">
+    <value>Full diagnostic (read-only; no repairs and no game-data write-back)</value>
+  </data>
+  <data name="PlatformDataConflictDetail" xml:space="preserve">
+    <value>Platform={0}; RomFileName={1}; the first base-data record is retained and {2} differing record(s) are ignored.</value>
+  </data>
+  <data name="DiagIssueContext" xml:space="preserve">
+    <value>source={0}; platform={1}; game={2}; filename={3}; Parent/Anchor={4}; GroupId={5}</value>
+  </data>
+  <data name="DiagUnknownValue" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="DialogTitleCacheWriteLock" xml:space="preserve">
+    <value>Cache Write Lock</value>
+  </data>
+  <data name="DialogTitleIniNoMatch" xml:space="preserve">
+    <value>No Matches Found</value>
+  </data>
+  <data name="DialogTitleOpenImageFolder" xml:space="preserve">
+    <value>Open Image Folder</value>
+  </data>
+  <data name="DialogTitleImageImport" xml:space="preserve">
+    <value>Unable to Import Image</value>
+  </data>
+  <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
+    <value>The original game file A was not found, but {0} matching image file(s) B were found:
 
 {1}
 
-Rename all these images to the new filename "{2}"?</value></data><data name="MsgImageRenameBothExist" xml:space="preserve"><value>Both the original game file A and its matching image files B exist.
+Rename all these images to the new filename "{2}"?</value>
+  </data>
+  <data name="MsgImageRenameBothExist" xml:space="preserve">
+    <value>Both the original game file A and its matching image files B exist.
 
 A: {0}
 B ({1} files):
 {2}
 
-Rename the game file and all matching image files together?</value></data><data name="MsgImageRenameGameOnly" xml:space="preserve"><value>The original game file A exists, but no matching image file B was found.
+Rename the game file and all matching image files together?</value>
+  </data>
+  <data name="MsgImageRenameGameOnly" xml:space="preserve">
+    <value>The original game file A exists, but no matching image file B was found.
 
 A: {0}
 
-Do you also want to rename the game file?</value></data><data name="MsgManualImageReplaceConfirm" xml:space="preserve"><value>Game "{0}" already has a Manual preview image:
+Do you also want to rename the game file?</value>
+  </data>
+  <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
+    <value>Game "{0}" already has a Manual preview image:
 
 {1}
 
-Back up the existing image before replacing it with this one?</value></data><data name="MsgGroupNeedsTwoGames" xml:space="preserve"><value>Select at least 2 games to create a group.</value></data><data name="MsgFinalDataWriteWait" xml:space="preserve"><value>The system is completing the final data write and the window is about to close. Please wait until the operation has fully finished.</value></data><data name="MsgIniImportFailed" xml:space="preserve"><value>An unexpected error occurred while importing the INI file:
-{0}</value></data><data name="MsgExpandGroupsFailed" xml:space="preserve"><value>An error occurred while expanding all groups: {0}</value></data><data name="MsgCollapseGroupsFailed" xml:space="preserve"><value>An error occurred while collapsing all groups: {0}</value></data><data name="MsgPlatformDataRefreshFailed" xml:space="preserve"><value>The game media type was reset, but an error occurred while updating the platform base-game data: {0}</value></data><data name="MsgManualNotFound" xml:space="preserve"><value>The manual file for the current game could not be found:
+Back up the existing image before replacing it with this one?</value>
+  </data>
+  <data name="MsgGroupNeedsTwoGames" xml:space="preserve">
+    <value>Select at least 2 games to create a group.</value>
+  </data>
+  <data name="MsgFinalDataWriteWait" xml:space="preserve">
+    <value>The system is completing the final data write and the window is about to close. Please wait until the operation has fully finished.</value>
+  </data>
+  <data name="MsgIniImportFailed" xml:space="preserve">
+    <value>An unexpected error occurred while importing the INI file:
+{0}</value>
+  </data>
+  <data name="MsgExpandGroupsFailed" xml:space="preserve">
+    <value>An error occurred while expanding all groups: {0}</value>
+  </data>
+  <data name="MsgCollapseGroupsFailed" xml:space="preserve">
+    <value>An error occurred while collapsing all groups: {0}</value>
+  </data>
+  <data name="MsgPlatformDataRefreshFailed" xml:space="preserve">
+    <value>The game media type was reset, but an error occurred while updating the platform base-game data: {0}</value>
+  </data>
+  <data name="MsgManualNotFound" xml:space="preserve">
+    <value>The manual file for the current game could not be found:
 
-{0}</value></data><data name="MsgOpenWebFailed" xml:space="preserve"><value>Unable to open the web page: {0}</value></data><data name="MsgSaveSettingsFailed" xml:space="preserve"><value>Failed to save settings: {0}</value></data><data name="MsgReloadGameTypesFailed" xml:space="preserve"><value>Failed to reload game types: {0}</value></data><data name="MsgReloadGameLanguagesFailed" xml:space="preserve"><value>Failed to reload game languages: {0}</value></data><data name="MsgLaunchEmulatorFailed" xml:space="preserve"><value>Unable to launch the emulator: {0}</value></data><data name="MsgVirtualDiscMountFailed" xml:space="preserve"><value>The virtual disc could not be mounted. The emulator will still attempt to launch:
-{0}</value></data><data name="MsgGameLaunchChainFailed" xml:space="preserve"><value>The game launch sequence failed: {0}</value></data><data name="AppStartupFolderFailureTitle" xml:space="preserve"><value>Folder Initialization Failed</value></data><data name="AppStartupFolderFailureBody" xml:space="preserve"><value>Unable to create the required GPC folders. The application will now exit.
+{0}</value>
+  </data>
+  <data name="MsgOpenWebFailed" xml:space="preserve">
+    <value>Unable to open the web page: {0}</value>
+  </data>
+  <data name="MsgSaveSettingsFailed" xml:space="preserve">
+    <value>Failed to save settings: {0}</value>
+  </data>
+  <data name="MsgReloadGameTypesFailed" xml:space="preserve">
+    <value>Failed to reload game types: {0}</value>
+  </data>
+  <data name="MsgReloadGameLanguagesFailed" xml:space="preserve">
+    <value>Failed to reload game languages: {0}</value>
+  </data>
+  <data name="MsgLaunchEmulatorFailed" xml:space="preserve">
+    <value>Unable to launch the emulator: {0}</value>
+  </data>
+  <data name="MsgVirtualDiscMountFailed" xml:space="preserve">
+    <value>The virtual disc could not be mounted. The emulator will still attempt to launch:
+{0}</value>
+  </data>
+  <data name="MsgGameLaunchChainFailed" xml:space="preserve">
+    <value>The game launch sequence failed: {0}</value>
+  </data>
+  <data name="AppStartupFolderFailureTitle" xml:space="preserve">
+    <value>Folder Initialization Failed</value>
+  </data>
+  <data name="AppStartupFolderFailureBody" xml:space="preserve">
+    <value>Unable to create the required GPC folders. The application will now exit.
 
-{0}</value></data><data name="DialogTitleSaveWarning" xml:space="preserve"><value>Save Warning</value></data><data name="DialogTitleBatchEditFailed" xml:space="preserve"><value>Batch Edit Failed</value></data><data name="DialogTitleBatchEdit" xml:space="preserve"><value>Batch Edit</value></data><data name="DialogTitleCardModeBlocked" xml:space="preserve"><value>Cannot Switch to Card Mode</value></data><data name="DialogTitleImageEdit" xml:space="preserve"><value>Image Editor</value></data><data name="DialogTitleImagePreview" xml:space="preserve"><value>Image Preview</value></data><data name="DialogTitleImagePreviewFailed" xml:space="preserve"><value>Image Preview Failed</value></data><data name="DialogTitleScreenshotTranslate" xml:space="preserve"><value>Capture and Translate</value></data><data name="DialogTitleCaptureGame" xml:space="preserve"><value>Capture Game Screen</value></data><data name="DialogTitleScreenshotFolderFailed" xml:space="preserve"><value>Failed to Open Screenshot Folder</value></data><data name="DialogTitleTranslationFolderFailed" xml:space="preserve"><value>Failed to Open Screenshot Translation Folder</value></data><data name="DialogTitleReloadFailed" xml:space="preserve"><value>Reload Failed</value></data><data name="DialogTitleAiAliasSearch" xml:space="preserve"><value>AI Translation Search</value></data><data name="MsgImageEditorLaunchFailed" xml:space="preserve"><value>Unable to launch the image editor:
+{0}</value>
+  </data>
+  <data name="DialogTitleSaveWarning" xml:space="preserve">
+    <value>Save Warning</value>
+  </data>
+  <data name="DialogTitleBatchEditFailed" xml:space="preserve">
+    <value>Batch Edit Failed</value>
+  </data>
+  <data name="DialogTitleBatchEdit" xml:space="preserve">
+    <value>Batch Edit</value>
+  </data>
+  <data name="DialogTitleCardModeBlocked" xml:space="preserve">
+    <value>Cannot Switch to Card Mode</value>
+  </data>
+  <data name="DialogTitleImageEdit" xml:space="preserve">
+    <value>Image Editor</value>
+  </data>
+  <data name="DialogTitleImagePreview" xml:space="preserve">
+    <value>Image Preview</value>
+  </data>
+  <data name="DialogTitleImagePreviewFailed" xml:space="preserve">
+    <value>Image Preview Failed</value>
+  </data>
+  <data name="DialogTitleScreenshotTranslate" xml:space="preserve">
+    <value>Capture and Translate</value>
+  </data>
+  <data name="DialogTitleCaptureGame" xml:space="preserve">
+    <value>Capture Game Screen</value>
+  </data>
+  <data name="DialogTitleScreenshotFolderFailed" xml:space="preserve">
+    <value>Failed to Open Screenshot Folder</value>
+  </data>
+  <data name="DialogTitleTranslationFolderFailed" xml:space="preserve">
+    <value>Failed to Open Screenshot Translation Folder</value>
+  </data>
+  <data name="DialogTitleReloadFailed" xml:space="preserve">
+    <value>Reload Failed</value>
+  </data>
+  <data name="DialogTitleAiAliasSearch" xml:space="preserve">
+    <value>AI Translation Search</value>
+  </data>
+  <data name="MsgImageEditorLaunchFailed" xml:space="preserve">
+    <value>Unable to launch the image editor:
 
-{0}</value></data><data name="MsgGameWindowNotFound" xml:space="preserve"><value>The running game window could not be found.</value></data><data name="MsgGroupSaveNotCommitted" xml:space="preserve"><value>The game was added to the in-memory group, but the data file has not been safely written.</value></data><data name="MsgGroupDefaultSaveNotCommitted" xml:space="preserve"><value>The group's default game was changed in memory, but the data file has not been safely written.</value></data><data name="MsgBatchRemoveSaveNotCommitted" xml:space="preserve"><value>The batch removal was completed in memory, but the data file has not been safely written.</value></data><data name="MsgPhysicalGameFilesUnaffected" xml:space="preserve"><value>Physical game files are not affected.</value></data><data name="MsgEditModeBeforeImageManualScan" xml:space="preserve"><value>Data editing mode is active. Finish or discard your edits before scanning game images and manuals.</value></data><data name="MsgImageManualScanConfirm" xml:space="preserve"><value>This full scan records whether each image type and manual exists, then commits the results to SQLite. It may take some time. Select OK to start or Cancel to stop.</value></data><data name="MainClearDataSyncFailed" xml:space="preserve"><value>{0} completed, but synchronization to SQLite failed.
+{0}</value>
+  </data>
+  <data name="MsgGameWindowNotFound" xml:space="preserve">
+    <value>The running game window could not be found.</value>
+  </data>
+  <data name="MsgGroupSaveNotCommitted" xml:space="preserve">
+    <value>The game was added to the in-memory group, but the data file has not been safely written.</value>
+  </data>
+  <data name="MsgGroupDefaultSaveNotCommitted" xml:space="preserve">
+    <value>The group's default game was changed in memory, but the data file has not been safely written.</value>
+  </data>
+  <data name="MsgBatchRemoveSaveNotCommitted" xml:space="preserve">
+    <value>The batch removal was completed in memory, but the data file has not been safely written.</value>
+  </data>
+  <data name="MsgPhysicalGameFilesUnaffected" xml:space="preserve">
+    <value>Physical game files are not affected.</value>
+  </data>
+  <data name="MsgEditModeBeforeImageManualScan" xml:space="preserve">
+    <value>Data editing mode is active. Finish or discard your edits before scanning game images and manuals.</value>
+  </data>
+  <data name="MsgImageManualScanConfirm" xml:space="preserve">
+    <value>This full scan records whether each image type and manual exists, then commits the results to SQLite. It may take some time. Select OK to start or Cancel to stop.</value>
+  </data>
+  <data name="MainClearDataSyncFailed" xml:space="preserve">
+    <value>{0} completed, but synchronization to SQLite failed.
 
-</value></data><data name="OnlineImageSourceLine" xml:space="preserve"><value>
+</value>
+  </data>
+  <data name="OnlineImageSourceLine" xml:space="preserve">
+    <value>
 
-Source: {0}</value></data><data name="PlatformDataConflictStatus" xml:space="preserve"><value> ⚠️ {0} conflicting base-data record(s) with the same filename.</value></data><data name="DiagRepairPhase1RemainingExchanged" xml:space="preserve"><value>{0} record(s) still have IsNameExchanged=true after Phase 1 normalization.</value></data><data name="DiagRepairPhase1SqliteWriteFailed" xml:space="preserve"><value>The full SQLite write reported failure; Phase 1 is not considered complete.</value></data><data name="DiagRepairPhase1ReadBackNull" xml:space="preserve"><value>Post-write SQLite verification failed: ReadItems returned null.</value></data><data name="DiagRepairPhase1CountMismatch" xml:space="preserve"><value>Post-write SQLite record count mismatch: memory={0}, SQLite={1}.</value></data><data name="DiagRepairPhase1ExchangeRemaining" xml:space="preserve"><value>{0} record(s) still have IsNameExchanged=true after the SQLite write.</value></data><data name="DiagRepairDisplayMarginSaveFailed" xml:space="preserve"><value>The ROM cache could not be committed. Check the write log; this DisplayMargin repair is not considered successful.</value></data><data name="MainPhysicalDeleteJournalCreateFailed" xml:space="preserve"><value>Could not create the physical-delete transaction journal. The deletion was canceled to prevent data inconsistency.</value></data><data name="MainPhysicalDeleteCommitFailed" xml:space="preserve"><value>Some physical files could not be moved to the Recycle Bin, so this Data Lock operation was not completed.
+Source: {0}</value>
+  </data>
+  <data name="PlatformDataConflictStatus" xml:space="preserve">
+    <value> ⚠️ {0} conflicting base-data record(s) with the same filename.</value>
+  </data>
+  <data name="DiagRepairPhase1RemainingExchanged" xml:space="preserve">
+    <value>{0} record(s) still have IsNameExchanged=true after Phase 1 normalization.</value>
+  </data>
+  <data name="DiagRepairPhase1SqliteWriteFailed" xml:space="preserve">
+    <value>The full SQLite write reported failure; Phase 1 is not considered complete.</value>
+  </data>
+  <data name="DiagRepairPhase1ReadBackNull" xml:space="preserve">
+    <value>Post-write SQLite verification failed: ReadItems returned null.</value>
+  </data>
+  <data name="DiagRepairPhase1CountMismatch" xml:space="preserve">
+    <value>Post-write SQLite record count mismatch: memory={0}, SQLite={1}.</value>
+  </data>
+  <data name="DiagRepairPhase1ExchangeRemaining" xml:space="preserve">
+    <value>{0} record(s) still have IsNameExchanged=true after the SQLite write.</value>
+  </data>
+  <data name="DiagRepairDisplayMarginSaveFailed" xml:space="preserve">
+    <value>The ROM cache could not be committed. Check the write log; this DisplayMargin repair is not considered successful.</value>
+  </data>
+  <data name="MainPhysicalDeleteJournalCreateFailed" xml:space="preserve">
+    <value>Could not create the physical-delete transaction journal. The deletion was canceled to prevent data inconsistency.</value>
+  </data>
+  <data name="MainPhysicalDeleteCommitFailed" xml:space="preserve">
+    <value>Some physical files could not be moved to the Recycle Bin, so this Data Lock operation was not completed.
 
 {0}
 
-Check whether another program is using the files, or choose Discard Changes.</value></data><data name="MainPhysicalRenameJournalCreateFailed" xml:space="preserve"><value>Could not create the physical-file rename transaction journal. The rename was canceled to prevent data inconsistency.</value></data><data name="MainRenameGameTargetExists" xml:space="preserve"><value>The new game filename already exists:
+Check whether another program is using the files, or choose Discard Changes.</value>
+  </data>
+  <data name="MainPhysicalRenameJournalCreateFailed" xml:space="preserve">
+    <value>Could not create the physical-file rename transaction journal. The rename was canceled to prevent data inconsistency.</value>
+  </data>
+  <data name="MainRenameGameTargetExists" xml:space="preserve">
+    <value>The new game filename already exists:
 
 {0}
 
-The rename was canceled to avoid overwriting the existing file.</value></data><data name="MainRenameInvalidGameBaseName" xml:space="preserve"><value>Could not obtain a valid base filename from the new game filename.</value></data><data name="MainRenameImageDirectoryMissing" xml:space="preserve"><value>Could not determine the image folder:
+The rename was canceled to avoid overwriting the existing file.</value>
+  </data>
+  <data name="MainRenameInvalidGameBaseName" xml:space="preserve">
+    <value>Could not obtain a valid base filename from the new game filename.</value>
+  </data>
+  <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
+    <value>Could not determine the image folder:
 
-{0}</value></data><data name="MainRenameImageTargetExists" xml:space="preserve"><value>The new image filename already exists:
+{0}</value>
+  </data>
+  <data name="MainRenameImageTargetExists" xml:space="preserve">
+    <value>The new image filename already exists:
 
 {0}
 
-The rename was canceled to avoid overwriting the existing image.</value></data><data name="MainRenameTransactionCreateFailed" xml:space="preserve"><value>Could not create the transaction record for this rename. The operation was canceled to prevent data inconsistency.
+The rename was canceled to avoid overwriting the existing image.</value>
+  </data>
+  <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
+    <value>Could not create the transaction record for this rename. The operation was canceled to prevent data inconsistency.
 
-{0}</value></data><data name="MainRenameSourceMissing" xml:space="preserve"><value>The original file to commit could not be found:
+{0}</value>
+  </data>
+  <data name="MainRenameSourceMissing" xml:space="preserve">
+    <value>The original file to commit could not be found:
 
-{0}</value></data><data name="MainRenameCommitTargetExists" xml:space="preserve"><value>The new filename already exists. The commit was canceled to avoid overwriting it:
+{0}</value>
+  </data>
+  <data name="MainRenameCommitTargetExists" xml:space="preserve">
+    <value>The new filename already exists. The commit was canceled to avoid overwriting it:
 
-{0}</value></data><data name="MainRenameRollbackItem" xml:space="preserve"><value>{0}
+{0}</value>
+  </data>
+  <data name="MainRenameRollbackItem" xml:space="preserve">
+    <value>{0}
 → {1}
-{2}</value></data><data name="MainRenameCommitFailed" xml:space="preserve"><value>The physical-file changes were not committed. An attempt was made to restore files that had already been renamed.
+{2}</value>
+  </data>
+  <data name="MainRenameCommitFailed" xml:space="preserve">
+    <value>The physical-file changes were not committed. An attempt was made to restore files that had already been renamed.
 
-{0}</value></data><data name="MainRenameRollbackSomeFailed" xml:space="preserve"><value>
+{0}</value>
+  </data>
+  <data name="MainRenameRollbackSomeFailed" xml:space="preserve">
+    <value>
 
 ⚠️ Some physical files could not be restored:
-{0}</value></data><data name="MainResetGroupPlayTimeConfirm" xml:space="preserve"><value>You selected the accumulated play time of {0} group(s).
+{0}</value>
+  </data>
+  <data name="MainResetGroupPlayTimeConfirm" xml:space="preserve">
+    <value>You selected the accumulated play time of {0} group(s).
 
 Selecting OK resets the accumulated play time of every child game in these groups to zero, and each group total will be recalculated as 0 seconds.
 
-Select Cancel to keep the current values.</value></data><data name="MainResetSinglePlayTimeStatus" xml:space="preserve"><value>⏱ Reset the accumulated play time for "{0}".</value></data><data name="MainResetMultiplePlayTimeStatus" xml:space="preserve"><value>⏱ Reset the accumulated play time for {0} game(s).</value></data><data name="MainDeleteGroupConfirmSingle" xml:space="preserve"><value>⚠️ "{0}" is a group container.
+Select Cancel to keep the current values.</value>
+  </data>
+  <data name="MainResetSinglePlayTimeStatus" xml:space="preserve">
+    <value>⏱ Reset the accumulated play time for "{0}".</value>
+  </data>
+  <data name="MainResetMultiplePlayTimeStatus" xml:space="preserve">
+    <value>⏱ Reset the accumulated play time for {0} game(s).</value>
+  </data>
+  <data name="MainDeleteGroupConfirmSingle" xml:space="preserve">
+    <value>⚠️ "{0}" is a group container.
 
 Deleting this group will also remove its {1} child game(s).
 
-Do you want to delete the entire group?</value></data><data name="MainDeleteGroupConfirmMultiple" xml:space="preserve"><value>⚠️ You selected {0} group container(s).
+Do you want to delete the entire group?</value>
+  </data>
+  <data name="MainDeleteGroupConfirmMultiple" xml:space="preserve">
+    <value>⚠️ You selected {0} group container(s).
 
 Deleting these groups will also remove their {1} child game(s).
 
-Do you want to delete the selected groups?</value></data><data name="MainRemoveSingleGameConfirm" xml:space="preserve"><value>Remove "{0}" from the current display list?</value></data><data name="MainRemoveMultipleGamesConfirm" xml:space="preserve"><value>Remove the selected {0} game(s) from the current display list?</value></data><data name="MainRemoveGamesPhysicalFileNote" xml:space="preserve"><value>
+Do you want to delete the selected groups?</value>
+  </data>
+  <data name="MainRemoveSingleGameConfirm" xml:space="preserve">
+    <value>Remove "{0}" from the current display list?</value>
+  </data>
+  <data name="MainRemoveMultipleGamesConfirm" xml:space="preserve">
+    <value>Remove the selected {0} game(s) from the current display list?</value>
+  </data>
+  <data name="MainRemoveGamesPhysicalFileNote" xml:space="preserve">
+    <value>
 
-Note: The selected physical files are not deleted immediately. They are sent to the Recycle Bin according to the options below only when you select Data Lock.</value></data><data name="MainClearFavoritesOperation" xml:space="preserve"><value>Removed {0} game(s) from Favorites</value></data><data name="MainClearSeriesOperation" xml:space="preserve"><value>Removed {0} game(s) from Classic Series "{1}"</value></data><data name="MainClearListOperation" xml:space="preserve"><value>Cleared {1} game cache record(s) from {0}</value></data><data name="MainClearFavoritesSuccess" xml:space="preserve"><value>Successfully removed {0} game(s) from Favorites.
+Note: The selected physical files are not deleted immediately. They are sent to the Recycle Bin according to the options below only when you select Data Lock.</value>
+  </data>
+  <data name="MainClearFavoritesOperation" xml:space="preserve">
+    <value>Removed {0} game(s) from Favorites</value>
+  </data>
+  <data name="MainClearSeriesOperation" xml:space="preserve">
+    <value>Removed {0} game(s) from Classic Series "{1}"</value>
+  </data>
+  <data name="MainClearListOperation" xml:space="preserve">
+    <value>Cleared {1} game cache record(s) from {0}</value>
+  </data>
+  <data name="MainClearFavoritesSuccess" xml:space="preserve">
+    <value>Successfully removed {0} game(s) from Favorites.
 
-Game data and ROM files have been retained.</value></data><data name="MainClearSeriesSuccess" xml:space="preserve"><value>Successfully removed {0} game(s) from Classic Series "{1}".
+Game data and ROM files have been retained.</value>
+  </data>
+  <data name="MainClearSeriesSuccess" xml:space="preserve">
+    <value>Successfully removed {0} game(s) from Classic Series "{1}".
 
-Game data and ROM files have been retained.</value></data><data name="MainClearListSuccess" xml:space="preserve"><value>The {0} list cache was cleared successfully.
+Game data and ROM files have been retained.</value>
+  </data>
+  <data name="MainClearListSuccess" xml:space="preserve">
+    <value>The {0} list cache was cleared successfully.
 
-Physical game ROM files are not affected.</value></data><data name="MainImagePlatformMissing" xml:space="preserve"><value>The game's platform could not be found, so the Title / Screenshot image-library location cannot be determined.</value></data><data name="MainImagePlatformConfigMissing" xml:space="preserve"><value>Image settings for platform "{0}" could not be found.</value></data><data name="MainImageZipReplaceUnsupported" xml:space="preserve"><value>The {0} image library is configured as a ZIP archive:
+Physical game ROM files are not affected.</value>
+  </data>
+  <data name="MainImagePlatformMissing" xml:space="preserve">
+    <value>The game's platform could not be found, so the Title / Screenshot image-library location cannot be determined.</value>
+  </data>
+  <data name="MainImagePlatformConfigMissing" xml:space="preserve">
+    <value>Image settings for platform "{0}" could not be found.</value>
+  </data>
+  <data name="MainImageZipReplaceUnsupported" xml:space="preserve">
+    <value>The {0} image library is configured as a ZIP archive:
 
 {1}
 
-Direct replacement currently supports folder-based image libraries only.</value></data><data name="MainImageFolderMissing" xml:space="preserve"><value>The {0} image-library folder could not be found.</value></data><data name="MainImagePlatformTypeMissing" xml:space="preserve"><value>Platform "{0}" has no {1} image-library configuration.</value></data><data name="MainImageTypeFolderMissing" xml:space="preserve"><value>The {0} image library has no image folder configured.</value></data><data name="MainImageZipWriteUnsupported" xml:space="preserve"><value>The {0} image library is a ZIP archive and cannot be written to directly.</value></data><data name="MainAISearchGameOrTypeMissing" xml:space="preserve"><value>The current game or image type could not be found.</value></data><data name="MainAISearchZipUnsupported" xml:space="preserve"><value>The {0} image type is currently stored in a ZIP archive.
+Direct replacement currently supports folder-based image libraries only.</value>
+  </data>
+  <data name="MainImageFolderMissing" xml:space="preserve">
+    <value>The {0} image-library folder could not be found.</value>
+  </data>
+  <data name="MainImagePlatformTypeMissing" xml:space="preserve">
+    <value>Platform "{0}" has no {1} image-library configuration.</value>
+  </data>
+  <data name="MainImageTypeFolderMissing" xml:space="preserve">
+    <value>The {0} image library has no image folder configured.</value>
+  </data>
+  <data name="MainImageZipWriteUnsupported" xml:space="preserve">
+    <value>The {0} image library is a ZIP archive and cannot be written to directly.</value>
+  </data>
+  <data name="MainAISearchGameOrTypeMissing" xml:space="preserve">
+    <value>The current game or image type could not be found.</value>
+  </data>
+  <data name="MainAISearchZipUnsupported" xml:space="preserve">
+    <value>The {0} image type is currently stored in a ZIP archive.
 
-Direct writing to ZIP archives is not supported, so AI image search has been disabled.</value></data><data name="MainAISearchPlatformImageConfigMissing" xml:space="preserve"><value>Image settings for platform [{0}] could not be found.</value></data><data name="MainAISearchPlatformTypeMissing" xml:space="preserve"><value>Platform [{0}] has no configuration for image type [{1}].</value></data><data name="MainAISearchImageFolderMissing" xml:space="preserve"><value>No image folder is configured for image type [{0}].</value></data><data name="MainAISearchZipFolderUnsupported" xml:space="preserve"><value>Image type [{0}] uses a ZIP library, which cannot be written to directly.</value></data><data name="MainImageTempDirectoryMissing" xml:space="preserve"><value>The GamePowerCenter (GPC) application directory could not be found, so the online-image temporary folder cannot be created.</value></data><data name="MainCaptureNoGameWindows" xml:space="preserve"><value>No game window is available for capture.</value></data><data name="MainCaptureNoValidWindow" xml:space="preserve"><value>No game window could be captured.</value></data><data name="MainCaptureInvalidHandle" xml:space="preserve"><value>The game-window handle is invalid.</value></data><data name="MainCaptureGetWindowSizeFailed" xml:space="preserve"><value>Could not retrieve the game-window size.</value></data><data name="MainCaptureInvalidWindowSize" xml:space="preserve"><value>The game window currently has no valid display size.</value></data><data name="MainCaptureScreenCoordinatesFailed" xml:space="preserve"><value>Could not retrieve the game window's screen coordinates.</value></data><data name="MainCaptureFailedDetails" xml:space="preserve"><value>Could not capture a valid game image. CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture all failed or returned an almost entirely black or white image. Make sure the game window is visible. See screenshots/GameCaptureDiagnostics.log for details.</value></data><data name="MainCaptureWindowsVersionUnsupported" xml:space="preserve"><value>This version of Windows does not support Windows Graphics Capture.</value></data><data name="MainOpenImageFolderMissing" xml:space="preserve"><value>The image folder does not exist:
+Direct writing to ZIP archives is not supported, so AI image search has been disabled.</value>
+  </data>
+  <data name="MainAISearchPlatformImageConfigMissing" xml:space="preserve">
+    <value>Image settings for platform [{0}] could not be found.</value>
+  </data>
+  <data name="MainAISearchPlatformTypeMissing" xml:space="preserve">
+    <value>Platform [{0}] has no configuration for image type [{1}].</value>
+  </data>
+  <data name="MainAISearchImageFolderMissing" xml:space="preserve">
+    <value>No image folder is configured for image type [{0}].</value>
+  </data>
+  <data name="MainAISearchZipFolderUnsupported" xml:space="preserve">
+    <value>Image type [{0}] uses a ZIP library, which cannot be written to directly.</value>
+  </data>
+  <data name="MainImageTempDirectoryMissing" xml:space="preserve">
+    <value>The GamePowerCenter (GPC) application directory could not be found, so the online-image temporary folder cannot be created.</value>
+  </data>
+  <data name="MainCaptureNoGameWindows" xml:space="preserve">
+    <value>No game window is available for capture.</value>
+  </data>
+  <data name="MainCaptureNoValidWindow" xml:space="preserve">
+    <value>No game window could be captured.</value>
+  </data>
+  <data name="MainCaptureInvalidHandle" xml:space="preserve">
+    <value>The game-window handle is invalid.</value>
+  </data>
+  <data name="MainCaptureGetWindowSizeFailed" xml:space="preserve">
+    <value>Could not retrieve the game-window size.</value>
+  </data>
+  <data name="MainCaptureInvalidWindowSize" xml:space="preserve">
+    <value>The game window currently has no valid display size.</value>
+  </data>
+  <data name="MainCaptureScreenCoordinatesFailed" xml:space="preserve">
+    <value>Could not retrieve the game window's screen coordinates.</value>
+  </data>
+  <data name="MainCaptureFailedDetails" xml:space="preserve">
+    <value>Could not capture a valid game image. CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture all failed or returned an almost entirely black or white image. Make sure the game window is visible. See screenshots/GameCaptureDiagnostics.log for details.</value>
+  </data>
+  <data name="MainCaptureWindowsVersionUnsupported" xml:space="preserve">
+    <value>This version of Windows does not support Windows Graphics Capture.</value>
+  </data>
+  <data name="MainOpenImageFolderMissing" xml:space="preserve">
+    <value>The image folder does not exist:
 
-{0}</value></data><data name="MainOpenImagePathParseFailed" xml:space="preserve"><value>Could not parse the image-file path.</value></data><data name="MainOpenImageParentFolderFailed" xml:space="preserve"><value>Could not retrieve the image's parent-folder information.</value></data><data name="MainOpenImageFolderPathParseFailed" xml:space="preserve"><value>Could not parse the image folder path.</value></data><data name="MainCustomBrowserNotConfigured" xml:space="preserve"><value>No custom file browser has been configured.</value></data><data name="MainCustomBrowserMissing" xml:space="preserve"><value>The configured custom file browser could not be found:
+{0}</value>
+  </data>
+  <data name="MainOpenImagePathParseFailed" xml:space="preserve">
+    <value>Could not parse the image-file path.</value>
+  </data>
+  <data name="MainOpenImageParentFolderFailed" xml:space="preserve">
+    <value>Could not retrieve the image's parent-folder information.</value>
+  </data>
+  <data name="MainOpenImageFolderPathParseFailed" xml:space="preserve">
+    <value>Could not parse the image folder path.</value>
+  </data>
+  <data name="MainCustomBrowserNotConfigured" xml:space="preserve">
+    <value>No custom file browser has been configured.</value>
+  </data>
+  <data name="MainCustomBrowserMissing" xml:space="preserve">
+    <value>The configured custom file browser could not be found:
 
-{0}</value></data><data name="MainOnlineImageSourceLine" xml:space="preserve"><value>
+{0}</value>
+  </data>
+  <data name="MainOnlineImageSourceLine" xml:space="preserve">
+    <value>
 
-Source: {0}</value></data><data name="MainCaptureWindowChoice" xml:space="preserve"><value>Window {0}    {1}</value></data><data name="MainGameScreenshotLabel" xml:space="preserve"><value>Game Screenshot</value></data><data name="MainCaptureInvalidWgcWindowSize" xml:space="preserve"><value>Windows Graphics Capture returned an invalid window size.</value></data><data name="MainCaptureWgcFrameTimeout" xml:space="preserve"><value>Windows Graphics Capture did not receive a frame within 3 seconds.</value></data><data name="MainImageContentReadFailed" xml:space="preserve"><value>Could not read the image content. Check whether the JFIF / WebP file is complete.</value></data><data name="MainImageInvalidDimensions" xml:space="preserve"><value>The image dimensions are invalid and it cannot be converted to JPG.</value></data><data name="MainManualFirstPageImageMissing" xml:space="preserve"><value>The first-page image for the manual could not be generated.</value></data><data name="OnlineSearchNoImagesGameFound" xml:space="preserve"><value>The game page was found, but no "{0}" images are available.</value></data><data name="OnlineSearchNoImagesGameFoundHint" xml:space="preserve"><value>Try a different image type, or edit the search keywords and search again.</value></data><data name="OnlineSearchGameNotFound" xml:space="preserve"><value>No game page could be found.</value></data><data name="OnlineSearchGameNotFoundHint" xml:space="preserve"><value>Check the game name or platform keyword, or edit the search keywords and try again.</value></data><data name="OnlineSearchOpenGamePage" xml:space="preserve"><value>Open game database page</value></data><data name="OnlineSearchOpenGamePageFailed" xml:space="preserve"><value>Unable to open the game database page: {0}</value></data></root>
+Source: {0}</value>
+  </data>
+  <data name="MainCaptureWindowChoice" xml:space="preserve">
+    <value>Window {0}    {1}</value>
+  </data>
+  <data name="MainGameScreenshotLabel" xml:space="preserve">
+    <value>Game Screenshot</value>
+  </data>
+  <data name="MainCaptureInvalidWgcWindowSize" xml:space="preserve">
+    <value>Windows Graphics Capture returned an invalid window size.</value>
+  </data>
+  <data name="MainCaptureWgcFrameTimeout" xml:space="preserve">
+    <value>Windows Graphics Capture did not receive a frame within 3 seconds.</value>
+  </data>
+  <data name="MainImageContentReadFailed" xml:space="preserve">
+    <value>Could not read the image content. Check whether the JFIF / WebP file is complete.</value>
+  </data>
+  <data name="MainImageInvalidDimensions" xml:space="preserve">
+    <value>The image dimensions are invalid and it cannot be converted to JPG.</value>
+  </data>
+  <data name="MainManualFirstPageImageMissing" xml:space="preserve">
+    <value>The first-page image for the manual could not be generated.</value>
+  </data>
+  <data name="OnlineSearchNoImagesGameFound" xml:space="preserve">
+    <value>The game page was found, but no "{0}" images are available.</value>
+  </data>
+  <data name="OnlineSearchNoImagesGameFoundHint" xml:space="preserve">
+    <value>Try a different image type, or edit the search keywords and search again.</value>
+  </data>
+  <data name="OnlineSearchGameNotFound" xml:space="preserve">
+    <value>No game page could be found.</value>
+  </data>
+  <data name="OnlineSearchGameNotFoundHint" xml:space="preserve">
+    <value>Check the game name or platform keyword, or edit the search keywords and try again.</value>
+  </data>
+  <data name="OnlineSearchOpenGamePage" xml:space="preserve">
+    <value>Open game database page</value>
+  </data>
+  <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
+    <value>Unable to open the game database page: {0}</value>
+  </data>
+</root>
