@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -47910,41 +47910,407 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             ".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp"
         };
 
+        private static readonly HttpClient DragDropImageHttpClient = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+
+        private static readonly string[] DragDropImageUrlFormats =
+        {
+            "UniformResourceLocatorW", "UniformResourceLocator", "text/uri-list",
+            DataFormats.Html, DataFormats.UnicodeText, DataFormats.Text
+        };
+
+        private static bool CanAcceptDroppedImage(IDataObject data)
+        {
+            if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files &&
+                files.Any(file => IsSupportedLibraryImageFile(file)))
+                return true;
+
+            // Browsers may expose a dragged image as a virtual file instead of a URL/Bitmap.
+            if (data.GetDataPresent("FileContents"))
+                return true;
+
+            return data.GetDataPresent(DataFormats.Bitmap) || ExtractDroppedImageUrl(data) != null;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern ushort RegisterClipboardFormat(string lpszFormat);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern UIntPtr GlobalSize(IntPtr hMem);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GlobalLock(IntPtr hMem);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GlobalUnlock(IntPtr hMem);
+
+        [DllImport("ole32.dll")]
+        private static extern void ReleaseStgMedium(ref System.Runtime.InteropServices.ComTypes.STGMEDIUM medium);
+
+        private const int DVASPECT_CONTENT = 1;
+        private const int TYMED_HGLOBAL = 1;
+        private const int TYMED_ISTREAM = 4;
+
+        private static byte[]? TryGetDroppedVirtualFileBytes(IDataObject data)
+        {
+            // Use native OLE IDataObject with indexed FileContents (lindex=0), as Explorer does.
+            try
+            {
+                if (data is not System.Runtime.InteropServices.ComTypes.IDataObject oleData)
+                    return null;
+
+                System.Runtime.InteropServices.ComTypes.FORMATETC format = new System.Runtime.InteropServices.ComTypes.FORMATETC
+                {
+                    cfFormat = unchecked((short)RegisterClipboardFormat("FileContents")),
+                    ptd = IntPtr.Zero,
+                    dwAspect = System.Runtime.InteropServices.ComTypes.DVASPECT.DVASPECT_CONTENT,
+                    lindex = 0,
+                    tymed = System.Runtime.InteropServices.ComTypes.TYMED.TYMED_ISTREAM | System.Runtime.InteropServices.ComTypes.TYMED.TYMED_HGLOBAL
+                };
+                oleData.GetData(ref format, out System.Runtime.InteropServices.ComTypes.STGMEDIUM medium);
+                try
+                {
+                    if (medium.tymed == System.Runtime.InteropServices.ComTypes.TYMED.TYMED_ISTREAM && medium.unionmember != IntPtr.Zero)
+                    {
+                        var oleStream = (System.Runtime.InteropServices.ComTypes.IStream)Marshal.GetObjectForIUnknown(medium.unionmember);
+                        using MemoryStream output = new MemoryStream();
+                        byte[] buffer = new byte[81920];
+                        IntPtr readPointer = Marshal.AllocHGlobal(sizeof(int));
+                        try
+                        {
+                            while (true)
+                            {
+                                Marshal.WriteInt32(readPointer, 0);
+                                oleStream.Read(buffer, buffer.Length, readPointer);
+                                int read = Marshal.ReadInt32(readPointer);
+                                if (read <= 0) break;
+                                output.Write(buffer, 0, read);
+                                if (output.Length > 50L * 1024 * 1024) return null;
+                            }
+                        }
+                        finally { Marshal.FreeHGlobal(readPointer); }
+                        return output.Length > 0 ? output.ToArray() : null;
+                    }
+                    if (medium.tymed == System.Runtime.InteropServices.ComTypes.TYMED.TYMED_HGLOBAL && medium.unionmember != IntPtr.Zero)
+                    {
+                        long size = (long)GlobalSize(medium.unionmember);
+                        if (size <= 0 || size > 50L * 1024 * 1024) return null;
+                        IntPtr pointer = GlobalLock(medium.unionmember);
+                        if (pointer == IntPtr.Zero) return null;
+                        try
+                        {
+                            byte[] bytes = new byte[checked((int)size)];
+                            Marshal.Copy(pointer, bytes, 0, bytes.Length);
+                            return bytes;
+                        }
+                        finally { GlobalUnlock(medium.unionmember); }
+                    }
+                }
+                finally { ReleaseStgMedium(ref medium); }
+            }
+            catch { /* Try the WPF IDataObject fallback below. */ }
+
+            // Some WPF/browser IDataObject wrappers do not expose the COM interface cast,
+            // but still provide FileContents through their managed data-format adapter.
+            try
+            {
+                object? managedValue = data.GetData("FileContents", true);
+                if (managedValue is byte[] managedBytes && managedBytes.Length > 0 && managedBytes.Length <= 50L * 1024 * 1024)
+                    return managedBytes;
+                if (managedValue is MemoryStream managedMemory && managedMemory.Length > 0 && managedMemory.Length <= 50L * 1024 * 1024)
+                    return managedMemory.ToArray();
+                if (managedValue is Stream managedStream)
+                {
+                    using (managedStream)
+                    using (MemoryStream output = new MemoryStream())
+                    {
+                        managedStream.CopyTo(output);
+                        return output.Length > 0 && output.Length <= 50L * 1024 * 1024 ? output.ToArray() : null;
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static string? GetDroppedVirtualFileName(IDataObject data)
+        {
+            try
+            {
+                if (data is not System.Runtime.InteropServices.ComTypes.IDataObject oleData)
+                    return null;
+                System.Runtime.InteropServices.ComTypes.FORMATETC format = new System.Runtime.InteropServices.ComTypes.FORMATETC
+                {
+                    cfFormat = unchecked((short)RegisterClipboardFormat("FileGroupDescriptorW")),
+                    ptd = IntPtr.Zero,
+                    dwAspect = System.Runtime.InteropServices.ComTypes.DVASPECT.DVASPECT_CONTENT,
+                    lindex = -1,
+                    tymed = System.Runtime.InteropServices.ComTypes.TYMED.TYMED_HGLOBAL
+                };
+                oleData.GetData(ref format, out System.Runtime.InteropServices.ComTypes.STGMEDIUM medium);
+                try
+                {
+                    if (medium.tymed != System.Runtime.InteropServices.ComTypes.TYMED.TYMED_HGLOBAL || medium.unionmember == IntPtr.Zero) return null;
+                    IntPtr pointer = GlobalLock(medium.unionmember);
+                    if (pointer == IntPtr.Zero) return null;
+                    try
+                    {
+                        int count = Marshal.ReadInt32(pointer);
+                        if (count < 1 || count > 32) return null;
+                        // FILEDESCRIPTORW: cFileName offset=72; fixed WCHAR[260].
+                        string name = Marshal.PtrToStringUni(IntPtr.Add(pointer, 4 + 72), 260) ?? string.Empty;
+                        int nul = name.IndexOf('\0');
+                        return nul >= 0 ? name.Substring(0, nul) : name;
+                    }
+                    finally { GlobalUnlock(medium.unionmember); }
+                }
+                finally { ReleaseStgMedium(ref medium); }
+            }
+            catch { return null; }
+        }
+
+        private static string GetImageExtensionFromBytes(byte[] bytes)
+        {
+            if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+                return ".png";
+            if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+                return ".jpg";
+            if (bytes.Length >= 6 && (Encoding.ASCII.GetString(bytes, 0, 6) == "GIF87a" || Encoding.ASCII.GetString(bytes, 0, 6) == "GIF89a"))
+                return ".gif";
+            if (bytes.Length >= 12 && Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" && Encoding.ASCII.GetString(bytes, 8, 4) == "WEBP")
+                return ".webp";
+            return string.Empty;
+        }
+
+        private static string? SaveDroppedVirtualImageBytes(byte[] bytes)
+        {
+            string extension = GetImageExtensionFromBytes(bytes);
+            if (string.IsNullOrEmpty(extension) || bytes.Length > 50L * 1024 * 1024)
+                return null;
+
+            string tempDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+            Directory.CreateDirectory(tempDirectory);
+            string tempPath = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N") + extension);
+            File.WriteAllBytes(tempPath, bytes);
+            if (IsSupportedLibraryImageFile(tempPath))
+                return tempPath;
+            try { File.Delete(tempPath); } catch { }
+            return null;
+        }
+
+        private static string? ExtractDroppedImageUrl(IDataObject data)
+        {
+            foreach (string format in DragDropImageUrlFormats)
+            {
+                if (!data.GetDataPresent(format))
+                    continue;
+
+                object? value;
+                try { value = data.GetData(format); }
+                catch { continue; }
+                string text = value switch
+                {
+                    string stringValue => stringValue,
+                    MemoryStream stream => Encoding.UTF8.GetString(stream.ToArray()),
+                    byte[] bytes => Encoding.UTF8.GetString(bytes),
+                    _ => value?.ToString() ?? string.Empty
+                };
+                if (string.IsNullOrWhiteSpace(text))
+                    continue;
+
+                // CF_HTML 通常包含 StartFragment/EndFragment，圖片網址可能位於 img 的 src。
+                Match srcMatch = Regex.Match(text, @"<img\b[^>]*?\bsrc\s*=\s*['""]([^'""]+)['""]", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                if (srcMatch.Success && TryNormalizeHttpImageUrl(srcMatch.Groups[1].Value, out string imageUrl))
+                    return imageUrl;
+
+                // URL 格式可能附帶 CR/LF 或 HTML 包裝，逐行嘗試解析。
+                foreach (string candidate in text.Split(new[] { '\r', '\n', '\0', '\t', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string cleaned = candidate.Trim().Trim('"', '\'');
+                    if (TryNormalizeHttpImageUrl(cleaned, out imageUrl))
+                        return imageUrl;
+                }
+            }
+            return null;
+        }
+
+        private static bool TryNormalizeHttpImageUrl(string candidate, out string normalized)
+        {
+            normalized = string.Empty;
+            candidate = WebUtility.HtmlDecode(candidate.Trim());
+            if (Uri.TryCreate(candidate, UriKind.Absolute, out Uri? uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                normalized = uri.AbsoluteUri;
+                return true;
+            }
+            return false;
+        }
+
+        private static string GetImageExtensionFromContentType(string? contentType, string url)
+        {
+            string mediaType = (contentType ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+            string extension = mediaType switch
+            {
+                "image/jpeg" or "image/jpg" or "image/pjpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/gif" => ".gif",
+                "image/webp" => ".webp",
+                _ => string.Empty
+            };
+            if (!string.IsNullOrEmpty(extension))
+                return extension;
+
+            string urlExtension = Path.GetExtension(Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : url);
+            return DragDropSupportedSourceExtensions.Contains(urlExtension, StringComparer.OrdinalIgnoreCase)
+                ? urlExtension
+                : ".jpg";
+        }
+
+        /// <summary>
+        /// 取得拖曳來源圖片：支援本機檔案，以及瀏覽器提供的圖片 URL / HTML img src。
+        /// 網頁圖片先下載至暫存檔，再交給既有匯入流程處理。
+        /// </summary>
+        private static async Task<(string? Path, bool IsTemporary)> ResolveDroppedImageSourceAsync(IDataObject data)
+        {
+            if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
+            {
+                string? localImage = files.FirstOrDefault(file => File.Exists(file) && IsSupportedLibraryImageFile(file));
+                if (!string.IsNullOrWhiteSpace(localImage))
+                    return (localImage, false);
+            }
+
+            // 某些瀏覽器會以虛擬檔案（FileContents）提供圖片內容，這比重新下載 URL 更可靠，
+            // 也可避免 GameFAQs 等網站對 GPC 的直接 HTTP 請求回覆 403。
+            byte[]? virtualFileBytes = TryGetDroppedVirtualFileBytes(data);
+            if (virtualFileBytes != null)
+            {
+                string? virtualFilePath = SaveDroppedVirtualImageBytes(virtualFileBytes);
+                if (!string.IsNullOrWhiteSpace(virtualFilePath))
+                    return (virtualFilePath, true);
+            }
+
+            // 部分瀏覽器不提供網址，而是直接提供拖曳影像的 Bitmap 資料。
+            if (data.GetDataPresent(DataFormats.Bitmap) &&
+                data.GetData(DataFormats.Bitmap) is System.Windows.Media.Imaging.BitmapSource bitmap)
+            {
+                string bitmapDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+                Directory.CreateDirectory(bitmapDirectory);
+                string bitmapPath = Path.Combine(bitmapDirectory, Guid.NewGuid().ToString("N") + ".png");
+                try
+                {
+                    System.Windows.Media.Imaging.PngBitmapEncoder encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                    await using FileStream bitmapOutput = new FileStream(bitmapPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                    encoder.Save(bitmapOutput);
+                }
+                catch
+                {
+                    try { File.Delete(bitmapPath); } catch { }
+                    throw;
+                }
+                return (bitmapPath, true);
+            }
+
+            string? imageUrl = ExtractDroppedImageUrl(data);
+            if (string.IsNullOrWhiteSpace(imageUrl))
+                return (null, false);
+
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, imageUrl);
+            request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            request.Headers.Accept.ParseAdd("image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+            request.Headers.AcceptLanguage.ParseAdd("zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7");
+
+            // Some image hosts (including GameFAQs/GameSpot) reject direct requests without a browser-like Referer.
+            // Use the image host's origin as a fallback Referer; this is preferable to sending no Referer.
+            if (Uri.TryCreate(imageUrl, UriKind.Absolute, out Uri? imageUri))
+            {
+                string referer = imageUri.GetLeftPart(UriPartial.Authority) + "/";
+                request.Headers.Referrer = new Uri(referer);
+            }
+
+            using HttpResponseMessage response = await DragDropImageHttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                throw new InvalidOperationException("網站拒絕直接下載圖片（HTTP 403）。GPC 已使用瀏覽器常見的 User-Agent、Accept 與 Referer；此網站可能還要求瀏覽器 Cookie 或原始頁面網址。請嘗試先在瀏覽器開啟圖片，再拖曳圖片本身，或使用另存圖片後拖入 GPC。");
+            response.EnsureSuccessStatusCode();
+
+            string? contentType = response.Content.Headers.ContentType?.MediaType;
+            if (string.IsNullOrWhiteSpace(contentType) ||
+                !new[] { "image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/gif", "image/webp" }
+                    .Contains(contentType, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException("網站提供的圖片格式目前不支援，請使用 JPG、PNG、GIF 或 WebP。");
+
+            long? contentLength = response.Content.Headers.ContentLength;
+            if (contentLength.HasValue && contentLength.Value > 50L * 1024 * 1024)
+                throw new InvalidDataException("圖片檔案超過 50 MB，無法直接匯入。");
+
+            string extension = GetImageExtensionFromContentType(contentType, imageUrl);
+            string tempDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+            Directory.CreateDirectory(tempDirectory);
+            string tempPath = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N") + extension);
+
+            try
+            {
+                await using Stream input = await response.Content.ReadAsStreamAsync();
+                await using FileStream output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                byte[] buffer = new byte[81920];
+                long totalBytes = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                {
+                    totalBytes += read;
+                    if (totalBytes > 50L * 1024 * 1024)
+                        throw new InvalidDataException("圖片檔案超過 50 MB，無法直接匯入。");
+                    await output.WriteAsync(buffer, 0, read);
+                }
+            }
+            catch
+            {
+                try { File.Delete(tempPath); } catch { }
+                throw;
+            }
+
+            if (!IsSupportedLibraryImageFile(tempPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+                throw new InvalidDataException("網站提供的圖片格式目前不支援。");
+            }
+            return (tempPath, true);
+        }
+
         private void GameImageDrop_PreviewDragOver(object sender, DragEventArgs e)
         {
-            // 這是 TabControl 的 PreviewDragOver（隧道事件）。若在父層將事件標記為
-            // Handled，Manual 內容區自己的 DragOver/Drop 可能收不到事件。
-            // PDF 由 Manual 頁籤自身或 TabControl 的 Drop 流程依實際目標分頁處理。
             string[]? droppedFiles = e.Data.GetDataPresent(DataFormats.FileDrop)
                 ? e.Data.GetData(DataFormats.FileDrop) as string[]
                 : null;
 
             bool hasPdf = droppedFiles is { Length: > 0 } && droppedFiles.Any(file =>
                 string.Equals(Path.GetExtension(file), ".pdf", StringComparison.OrdinalIgnoreCase));
-
             if (hasPdf)
             {
-                // 只宣告 PDF 可複製，並讓事件繼續路由至 Manual 內容區。
                 e.Effects = DragDropEffects.Copy;
                 e.Handled = false;
                 return;
             }
 
-            // 非 PDF 維持圖片拖曳規則；Manual 子控制項會拒絕圖片。
-            bool hasImage = droppedFiles is { Length: > 0 } && IsSupportedLibraryImageFile(droppedFiles[0]);
-            e.Effects = hasImage ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effects = CanAcceptDroppedImage(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = false;
         }
 
         private async void GameImageTabControl_Drop(object sender, DragEventArgs e)
         {
-            if (_isModernCardView ||
-                !e.Data.GetDataPresent(DataFormats.FileDrop) ||
-                e.Data.GetData(DataFormats.FileDrop) is not string[] files ||
-                files.Length == 0)
-            {
+            if (_isModernCardView)
                 return;
-            }
+
+            string[] files = e.Data.GetDataPresent(DataFormats.FileDrop)
+                ? e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>()
+                : Array.Empty<string>();
 
             // 依實際 Drop 目標判斷目前分頁；PDF 無論拖到哪個圖片種類，
             // 都統一匯入該遊戲的 Manual，完成後由共用流程切換到 Manual 分頁。
@@ -48002,33 +48368,56 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
-            if (!IsSupportedLibraryImageFile(files[0]))
+            string? droppedImagePath = files.FirstOrDefault(file => File.Exists(file) && IsSupportedLibraryImageFile(file));
+            bool isTemporaryImage = false;
+            if (string.IsNullOrWhiteSpace(droppedImagePath))
+            {
+                try
+                {
+                    (droppedImagePath, isTemporaryImage) = await ResolveDroppedImageSourceAsync(e.Data);
+                }
+                catch (Exception ex)
+                {
+                    TopmostMessageBox.Show("無法取得拖曳的網頁圖片：" + ex.Message,
+                        LocalizationManager.GetString("DialogTitleImportFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    e.Handled = true;
+                    return;
+                }
+            }
+            if (string.IsNullOrWhiteSpace(droppedImagePath))
             {
                 e.Handled = true;
                 return;
             }
 
-            GameRom? game = GetCurrentSelectedGame();
-            string imageType = targetHeader;
-            if (game != null && !IsImageTypeApplicable(game, imageType))
+            try
             {
-                MessageBox.Show(string.Format(LocalizationManager.GetString("ImageTypeNotApplicableBody"), imageType), LocalizationManager.GetString("ImageTypeNotApplicableTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                e.Handled = true;
-                return;
+                GameRom? game = GetCurrentSelectedGame();
+                string imageType = targetHeader;
+                if (game != null && !IsImageTypeApplicable(game, imageType))
+                {
+                    MessageBox.Show(string.Format(LocalizationManager.GetString("ImageTypeNotApplicableBody"), imageType), LocalizationManager.GetString("ImageTypeNotApplicableTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    e.Handled = true;
+                    return;
+                }
+                await ImportDroppedGameImageAsync(game, imageType, droppedImagePath);
             }
-            await ImportDroppedGameImageAsync(game, imageType, files[0]);
+            finally
+            {
+                if (isTemporaryImage)
+                    try { File.Delete(droppedImagePath); } catch { }
+            }
             e.Handled = true;
         }
 
         private async void CardImage_Drop(object sender, DragEventArgs e)
         {
-            if (!_isModernCardView ||
-                !e.Data.GetDataPresent(DataFormats.FileDrop) ||
-                e.Data.GetData(DataFormats.FileDrop) is not string[] files ||
-                files.Length == 0)
-            {
+            if (!_isModernCardView)
                 return;
-            }
+
+            string[] files = e.Data.GetDataPresent(DataFormats.FileDrop)
+                ? e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>()
+                : Array.Empty<string>();
 
             // 以實際被拖放的卡片為準，避免誤用先前選取的遊戲。
             DependencyObject? dropTarget = sender as DependencyObject;
@@ -48040,8 +48429,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (game == null)
                 game = FindVisualParent<ListBoxItem>(e.OriginalSource as DependencyObject)?.Content as GameRom;
 
-            string droppedPath = files.FirstOrDefault(f => File.Exists(f)) ?? files[0];
-            if (string.Equals(Path.GetExtension(droppedPath), ".pdf", StringComparison.OrdinalIgnoreCase))
+            string? droppedPdfPath = files.FirstOrDefault(f => File.Exists(f) &&
+                string.Equals(Path.GetExtension(f), ".pdf", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(droppedPdfPath))
             {
                 if (game != null && !IsManualApplicable(game))
                 {
@@ -48049,31 +48439,61 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     e.Handled = true;
                     return;
                 }
-                await ImportDroppedManualPdfAsync(game, droppedPath, isCardMode: true);
+                await ImportDroppedManualPdfAsync(game, droppedPdfPath, isCardMode: true);
                 e.Handled = true;
                 return;
             }
 
-            // 防止圖片類型在執行期為 null，避免傳入非 nullable 參數時產生 CS8604。
-            string imageType = GetCurrentCardImageTypeNameInternal() ?? string.Empty;
-            if (game != null && !IsImageTypeApplicable(game, imageType))
+            string? droppedPath = files.FirstOrDefault(f => File.Exists(f) && IsSupportedLibraryImageFile(f));
+            bool isTemporaryImage = false;
+            if (string.IsNullOrWhiteSpace(droppedPath))
             {
-                MessageBox.Show(string.Format(LocalizationManager.GetString("ImageTypeNotApplicableBody"), imageType), LocalizationManager.GetString("ImageTypeNotApplicableTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                e.Handled = true;
-                return;
+                try
+                {
+                    (droppedPath, isTemporaryImage) = await ResolveDroppedImageSourceAsync(e.Data);
+                }
+                catch (Exception ex)
+                {
+                    TopmostMessageBox.Show("無法取得拖曳的網頁圖片：" + ex.Message,
+                        LocalizationManager.GetString("DialogTitleImportFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    e.Handled = true;
+                    return;
+                }
             }
-
-            // 卡片目前顯示 Manual 時，圖片應寫入說明書資料夾，
-            // 並使用該遊戲的 Manual 檔名，而不是一般圖片類別的設定。
-            if (string.Equals(imageType?.Trim(), "Manual", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(droppedPath))
             {
-                await ImportDroppedManualImageToCardAsync(game, droppedPath);
                 e.Handled = true;
                 return;
             }
 
-            await ImportDroppedGameImageAsync(game, imageType ?? string.Empty, droppedPath);
-            e.Handled = true;
+            try
+            {
+                // 防止圖片類型在執行期為 null，避免傳入非 nullable 參數時產生 CS8604。
+                string imageType = GetCurrentCardImageTypeNameInternal() ?? string.Empty;
+                if (game != null && !IsImageTypeApplicable(game, imageType))
+                {
+                    MessageBox.Show(string.Format(LocalizationManager.GetString("ImageTypeNotApplicableBody"), imageType), LocalizationManager.GetString("ImageTypeNotApplicableTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    e.Handled = true;
+                    return;
+                }
+
+                // 卡片目前顯示 Manual 時，圖片應寫入說明書資料夾，
+                // 並使用該遊戲的 Manual 檔名，而不是一般圖片類別的設定。
+                if (string.Equals(imageType?.Trim(), "Manual", StringComparison.OrdinalIgnoreCase))
+                {
+                    await ImportDroppedManualImageToCardAsync(game, droppedPath);
+                    e.Handled = true;
+                    return;
+                }
+
+                await ImportDroppedGameImageAsync(game, imageType ?? string.Empty, droppedPath);
+                e.Handled = true;
+            }
+            finally
+            {
+                if (isTemporaryImage)
+                    try { File.Delete(droppedPath); } catch { }
+            }
         }
 
         /// <summary>
