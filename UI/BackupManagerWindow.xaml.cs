@@ -203,7 +203,11 @@ namespace QuickPlayCSharp.UI
                 try
                 {
                     SetBackupStatus(LocalizationManager.GetString("Bkp_StatusSnapshotCreated"));
-                    CopyDatsForBackup(_datsDir, stagingDir);
+
+                    // 複製 dats 可能涉及大量檔案與磁碟 I/O，移至背景執行緒，
+                    // 避免阻塞 WPF UI Thread，導致備份視窗無法重繪或看似消失。
+                    await Task.Run(() =>
+                        CopyDatsForBackup(_datsDir, stagingDir));
                 }
                 catch
                 {
