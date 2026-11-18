@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -28717,13 +28717,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             void AcceptSuggestion()
             {
+                // 只有使用者明確選取建議項目（滑鼠或方向鍵）才套用。
+                // Enter 時若沒有選取項目，保留 TextBox 原始輸入，不自動採用第一筆建議。
                 string? candidate = listBox.SelectedItem as string;
-
-                if (string.IsNullOrWhiteSpace(candidate) && listBox.Items.Count > 0)
-                    candidate = listBox.Items[0] as string;
 
                 if (string.IsNullOrWhiteSpace(candidate))
                 {
+                    CloseSuggestions();
                     return;
                 }
 
@@ -28773,7 +28773,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .ToList();
 
                 listBox.ItemsSource = matches;
-                listBox.SelectedIndex = matches.Count > 0 ? 0 : -1;
+                // 不預選第一筆：避免使用者直接按 Enter 時，輸入內容被建議值覆蓋。
+                // 使用者按 Down/Up 或滑鼠點選後才會明確選取建議項目。
+                listBox.SelectedIndex = -1;
                 popup.Width = Math.Max(textBox.ActualWidth, 180);
                 popup.IsOpen = matches.Count > 0;
 
