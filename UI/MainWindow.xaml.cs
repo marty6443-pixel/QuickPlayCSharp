@@ -339,7 +339,16 @@ namespace QuickPlayCSharp.UI
 
         private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
         private System.Windows.Threading.DispatcherTimer? _previewDebounceTimer;
+        private long _keyboardDiagnosticSelectionChangeCount = 0;
+        private DateTime _keyboardDiagnosticLastSelectionSummaryUtc = DateTime.MinValue;
+        private static readonly object _keyboardDiagnosticLock = new object();
+        private static readonly string _keyboardDiagnosticPath = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "logs", "GameData_Keyboard_debug.log");
         private GameRom? _pendingPreviewRom = null;
+        // 鍵盤連續瀏覽時延後預覽更新，避免每筆中間選取都重建右側圖片分頁。
+        private bool _isKeyboardDataGridNavigation = false;
+        private const int KeyboardPreviewDebounceMilliseconds = 250;
+        private const int MousePreviewDebounceMilliseconds = 150;
         private List<GameRom> _allFilteredGames = new List<GameRom>(); // 儲存目前過濾後的完整清單
         private int _currentPage = 1;
 
@@ -408,6 +417,9 @@ namespace QuickPlayCSharp.UI
         private bool _isRestoringScanLockedPlatformSelection = false;
         private string _scanLockedPlatformTag = string.Empty;
         private bool _isUpdatingRightPanelPreview = false;
+        // PageUp/PageDown 由 Window 層接管後，預覽防抖更新可能重建 TabItem 並使焦點落到 MainWindow；
+        // 此旗標只在該次 DataGrid 翻頁流程中要求恢復焦點。
+        private bool _restoreDataGridFocusAfterPageNavigation = false;
 
         // 傳統模式右側預覽的解碼後圖片快取。
         // 快取鍵包含來源完整路徑、檔案大小與最後修改時間；
@@ -2747,6 +2759,270 @@ namespace QuickPlayCSharp.UI
                 new KeyEventHandler(MainWindow_GroupSelectPreviewKeyDown), true);
         }
 
+        // 全域遊戲導覽：導覽鍵的作用目標由目前選取的遊戲／平台決定，
+        // 不再要求鍵盤焦點事先位於 DataGrid 或卡片清單。
+        private void InstallGlobalGameNavigationKeyboardHandler()
+        {
+            AddHandler(Keyboard.PreviewKeyDownEvent,
+                new KeyEventHandler(MainWindow_GlobalGameNavigationPreviewKeyDown), true);
+        }
+
+        private bool IsKeyboardEventFromEditor(KeyEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            DependencyObject? focused = Keyboard.FocusedElement as DependencyObject;
+            return IsKeyboardEditorElement(source) || IsKeyboardEditorElement(focused);
+        }
+
+        private bool IsKeyboardEditorElement(DependencyObject? element)
+        {
+            if (element == null) return false;
+            if (element is System.Windows.Controls.Primitives.TextBoxBase ||
+                element is ComboBox)
+                return true;
+            return FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(element) != null ||
+                   FindVisualParent<ComboBox>(element) != null;
+        }
+
+        private void FocusSelectedPlatformNode()
+        {
+            if (PlatformTreeView?.SelectedItem is not TreeViewItem node)
+                return;
+
+            // 只在鍵盤焦點尚未位於 TreeView 時轉移一次焦點。
+            // 一旦 TreeView 已取得焦點，方向鍵與 Home/End/PageUp/PageDown
+            // 必須交回 WPF 原生 TreeView，保留展開、收合及節點移動行為。
+            node.Focus();
+            Keyboard.Focus(node);
+        }
+
+        private void FocusSelectedGame(GameRom game)
+        {
+            if (_isModernCardView)
+            {
+                if (RomCardListBox == null || !RomCardListBox.Items.Contains(game)) return;
+                RomCardListBox.SelectedItem = game;
+                RomCardListBox.ScrollIntoView(game);
+                RomCardListBox.Focus();
+                if (RomCardListBox.ItemContainerGenerator.ContainerFromItem(game) is ListBoxItem card)
+                {
+                    card.Focus();
+                    Keyboard.Focus(card);
+                }
+                else
+                {
+                    Keyboard.Focus(RomCardListBox);
+                }
+                _selectedGame = game;
+                return;
+            }
+
+            if (RomDataGrid == null || !RomDataGrid.Items.Contains(game)) return;
+            RomDataGrid.SelectedItem = game;
+            RomDataGrid.SelectedIndex = RomDataGrid.Items.IndexOf(game);
+            _selectedGame = game;
+            RomDataGrid.ScrollIntoView(game);
+            RomDataGrid.Focus();
+            Keyboard.Focus(RomDataGrid);
+        }
+
+        private async void MainWindow_GlobalGameNavigationPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_isEditingMode || Keyboard.Modifiers != ModifierKeys.None || IsKeyboardEventFromEditor(e))
+                return;
+
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            bool isCard = _isModernCardView;
+            bool isGameNavigationKey = key == Key.Up || key == Key.Down ||
+                key == Key.Home || key == Key.End || key == Key.PageUp || key == Key.Next ||
+                (isCard && (key == Key.Left || key == Key.Right));
+            if (!isGameNavigationKey)
+                return;
+
+            if (isCard)
+            {
+                if (RomCardListBox == null || RomCardListBox.Items.Count == 0)
+                {
+                    // 沒有遊戲時，若已在 TreeView 就完全交回原生鍵盤導覽；
+                    // 若焦點在其他區域，第一次按鍵只把焦點帶到目前平台。
+                    if (PlatformTreeView?.IsKeyboardFocusWithin != true)
+                    {
+                        FocusSelectedPlatformNode();
+                        e.Handled = true;
+                    }
+                    return;
+                }
+
+                GameRom? current = RomCardListBox.SelectedItem as GameRom ?? _selectedGame;
+                int currentIndex = current != null ? RomCardListBox.Items.IndexOf(current) : -1;
+                if (currentIndex < 0)
+                {
+                    if (PlatformTreeView?.IsKeyboardFocusWithin != true)
+                    {
+                        FocusSelectedPlatformNode();
+                        e.Handled = true;
+                    }
+                    return;
+                }
+
+                // 卡片模式的方向鍵與跨頁導覽已由完整的非同步導覽器處理，
+                // 這裡不再使用只依賴目前已產生容器的簡化索引計算。
+                // 焦點已在卡片清單時，讓 MainWindow_PreviewKeyDown 的既有
+                // TryHandleCard* 方法處理；否則由此處先把焦點導入清單，
+                // 再直接執行相同的導覽流程。
+                e.Handled = true;
+                _isKeyboardDataGridNavigation = true;
+                if (key == Key.Left || key == Key.Right || key == Key.Up || key == Key.Down)
+                {
+                    FocusSelectedGame(current!);
+                    if (key == Key.Left || key == Key.Right)
+                        await TryHandleCardHorizontalPageNavigationAsync(key);
+                    else
+                        await TryHandleCardVerticalNavigationAsync(key);
+                    return;
+                }
+
+                if (_allFilteredGames == null || _allFilteredGames.Count == 0)
+                {
+                    FocusSelectedGame(current!);
+                    return;
+                }
+
+                int globalIndex = _allFilteredGames.FindIndex(game => ReferenceEquals(game, current));
+                if (globalIndex < 0)
+                    globalIndex = Math.Max(0, (_currentPage - 1) * _pageSize + currentIndex);
+
+                int destinationGlobalIndex = key switch
+                {
+                    Key.Home => 0,
+                    Key.End => _allFilteredGames.Count - 1,
+                    Key.PageUp => Math.Max(0, globalIndex - Math.Max(1, _pageSize)),
+                    Key.Next => Math.Min(_allFilteredGames.Count - 1, globalIndex + Math.Max(1, _pageSize)),
+                    _ => globalIndex
+                };
+
+                int targetPage = (destinationGlobalIndex / Math.Max(1, _pageSize)) + 1;
+                int targetIndexOnPage = destinationGlobalIndex - ((targetPage - 1) * _pageSize);
+                if (targetPage != _currentPage)
+                {
+                    _currentPage = targetPage;
+                    await LoadPagedGamesAsync(_allFilteredGames);
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+                }
+
+                if (targetIndexOnPage >= 0 && targetIndexOnPage < RomCardListBox.Items.Count &&
+                    RomCardListBox.Items[targetIndexOnPage] is GameRom target)
+                    FocusSelectedGame(target);
+                else if (RomCardListBox.Items.Count > 0 && RomCardListBox.Items[0] is GameRom first)
+                    FocusSelectedGame(first);
+                return;
+            }
+
+            if (RomDataGrid == null || RomDataGrid.Items.Count == 0)
+            {
+                if (PlatformTreeView?.IsKeyboardFocusWithin != true)
+                {
+                    FocusSelectedPlatformNode();
+                    e.Handled = true;
+                }
+                return;
+            }
+
+            GameRom? selected = GetCurrentSelectedGame();
+            int index = selected != null ? RomDataGrid.Items.IndexOf(selected) : RomDataGrid.SelectedIndex;
+            if (index < 0)
+            {
+                if (PlatformTreeView?.IsKeyboardFocusWithin != true)
+                {
+                    FocusSelectedPlatformNode();
+                    e.Handled = true;
+                }
+                return;
+            }
+
+            int destination = index;
+            if (key == Key.Home) destination = 0;
+            else if (key == Key.End) destination = RomDataGrid.Items.Count - 1;
+            else if (key == Key.PageUp || key == Key.Next)
+                destination = Math.Clamp(index + (key == Key.PageUp ? -GetDataGridPageStep() : GetDataGridPageStep()), 0, RomDataGrid.Items.Count - 1);
+            else if (key == Key.Up) destination = Math.Max(0, index - 1);
+            else if (key == Key.Down) destination = Math.Min(RomDataGrid.Items.Count - 1, index + 1);
+            else return; // 傳統模式 ← / → 仍由圖片分頁導覽處理。
+
+            e.Handled = true;
+            if (RomDataGrid.Items[destination] is GameRom targetRom)
+            {
+                _isKeyboardDataGridNavigation = true;
+                _restoreDataGridFocusAfterPageNavigation = key == Key.PageUp || key == Key.Next;
+                FocusSelectedGame(targetRom);
+                WriteKeyboardDiagnostic($"GLOBAL_NAV Key={key} From={index} To={destination} Focus={GetKeyboardDiagnosticFocusName()}");
+            }
+        }
+
+        private double GetCardNavigationRowHeight()
+        {
+            if (RomCardListBox == null) return 180;
+            RomCardListBox.UpdateLayout();
+            for (int i = 0; i < RomCardListBox.Items.Count; i++)
+            {
+                if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement item && item.ActualHeight > 0)
+                    return item.ActualHeight;
+            }
+            return 180;
+        }
+
+        private int GetCardNavigationColumnCount()
+        {
+            if (RomCardListBox == null) return 1;
+            RomCardListBox.UpdateLayout();
+            var first = RomCardListBox.ItemContainerGenerator.ContainerFromIndex(0) as FrameworkElement;
+            if (first == null) return 1;
+            double y = first.TranslatePoint(new System.Windows.Point(0, 0), RomCardListBox).Y;
+            int count = 0;
+            for (int i = 0; i < RomCardListBox.Items.Count; i++)
+            {
+                if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement item) break;
+                double itemY = item.TranslatePoint(new System.Windows.Point(0, 0), RomCardListBox).Y;
+                if (Math.Abs(itemY - y) > 2) break;
+                count++;
+            }
+            return Math.Max(1, count);
+        }
+
+        private int FindDirectionalCardIndex(int currentIndex, Key direction)
+        {
+            if (RomCardListBox == null) return currentIndex;
+            RomCardListBox.UpdateLayout();
+            if (RomCardListBox.ItemContainerGenerator.ContainerFromIndex(currentIndex) is not FrameworkElement current)
+                return currentIndex;
+            System.Windows.Point origin = current.TranslatePoint(new System.Windows.Point(current.ActualWidth / 2, current.ActualHeight / 2), RomCardListBox);
+            int bestIndex = currentIndex;
+            double bestScore = double.MaxValue;
+            for (int i = 0; i < RomCardListBox.Items.Count; i++)
+            {
+                if (i == currentIndex || RomCardListBox.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement candidate)
+                    continue;
+                System.Windows.Point point = candidate.TranslatePoint(new System.Windows.Point(candidate.ActualWidth / 2, candidate.ActualHeight / 2), RomCardListBox);
+                double dx = point.X - origin.X;
+                double dy = point.Y - origin.Y;
+                bool inDirection = direction switch
+                {
+                    Key.Left => dx < -2 && Math.Abs(dy) < Math.Max(8, current.ActualHeight * 0.45),
+                    Key.Right => dx > 2 && Math.Abs(dy) < Math.Max(8, current.ActualHeight * 0.45),
+                    Key.Up => dy < -2 && Math.Abs(dx) < Math.Max(8, current.ActualWidth * 0.45),
+                    Key.Down => dy > 2 && Math.Abs(dx) < Math.Max(8, current.ActualWidth * 0.45),
+                    _ => false
+                };
+                if (!inDirection) continue;
+                double primary = direction == Key.Left || direction == Key.Right ? Math.Abs(dx) : Math.Abs(dy);
+                double secondary = direction == Key.Left || direction == Key.Right ? Math.Abs(dy) : Math.Abs(dx);
+                double score = primary + secondary * 3.0;
+                if (score < bestScore) { bestScore = score; bestIndex = i; }
+            }
+            return bestIndex;
+        }
+
         private void MainWindow_GroupSelectPreviewKeyDown(object sender, KeyEventArgs e)
         {
             // 這個 Handler 是透過 Window.AddHandler(..., handledEventsToo: true) 安裝。
@@ -2757,54 +3033,74 @@ namespace QuickPlayCSharp.UI
                 (e.Key == Key.Up || e.Key == Key.Down) &&
                 (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
 
-            if (shiftArrow && RomDataGrid != null &&
-                RomDataGrid.ItemsSource != null && RomDataGrid.Items.Count > 0)
+            // Shift + ↑ / ↓ 僅在傳統資料列表真正持有鍵盤焦點時才接管。
+            // handledEventsToo 會收到其他控制項已標記 Handled 的事件，
+            // 因此必須自行確認事件來源仍屬於 DataGrid，避免搜尋框、編輯器
+            // 或其他控制項的 Shift + 方向鍵被誤攔截。
+            DataGrid? gameGrid = RomDataGrid;
+            DependencyObject? keySource = e.OriginalSource as DependencyObject;
+            DataGridRow? sourceRow = FindVisualParent<DataGridRow>(keySource);
+            DataGridCell? sourceCell = FindVisualParent<DataGridCell>(keySource);
+            bool sourceBelongsToGameGrid =
+                gameGrid != null &&
+                (gameGrid.IsKeyboardFocusWithin ||
+                 (sourceRow != null && ItemsControl.ItemsControlFromItemContainer(sourceRow) == gameGrid) ||
+                 (sourceCell != null &&
+                  FindVisualParent<DataGrid>(sourceCell) == gameGrid));
+
+            // 避免在儲存格編輯中接管方向鍵；不依賴不存在的 _isCellEditing 欄位。
+            bool isCellEditing = sourceCell?.IsEditing == true;
+
+            if (shiftArrow && !_isModernCardView && !isCellEditing &&
+                !e.Handled && sourceBelongsToGameGrid &&
+                gameGrid != null && gameGrid.ItemsSource != null &&
+                gameGrid.Items.Count > 0)
             {
                 if (!_shiftKeyboardSelectionActive ||
                     _shiftKeyboardSelectionAnchorRom == null ||
-                    !RomDataGrid.Items.Contains(_shiftKeyboardSelectionAnchorRom))
+                    !gameGrid.Items.Contains(_shiftKeyboardSelectionAnchorRom))
                 {
                     _shiftKeyboardSelectionAnchorRom =
-                        RomDataGrid.CurrentCell.Item as GameRom ??
-                        RomDataGrid.SelectedItem as GameRom ??
-                        RomDataGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
+                        gameGrid.CurrentCell.Item as GameRom ??
+                        gameGrid.SelectedItem as GameRom ??
+                        gameGrid.SelectedItems.OfType<GameRom>().FirstOrDefault();
                     _shiftKeyboardSelectionActive = true;
                 }
 
                 GameRom? currentRom =
-                    RomDataGrid.CurrentCell.Item as GameRom ??
-                    RomDataGrid.SelectedItem as GameRom;
+                    gameGrid.CurrentCell.Item as GameRom ??
+                    gameGrid.SelectedItem as GameRom;
 
                 int currentIndex = currentRom != null
-                    ? RomDataGrid.Items.IndexOf(currentRom)
+                    ? gameGrid.Items.IndexOf(currentRom)
                     : -1;
                 int anchorIndex = _shiftKeyboardSelectionAnchorRom != null
-                    ? RomDataGrid.Items.IndexOf(_shiftKeyboardSelectionAnchorRom)
+                    ? gameGrid.Items.IndexOf(_shiftKeyboardSelectionAnchorRom)
                     : -1;
 
                 if (currentIndex >= 0 && anchorIndex >= 0)
                 {
                     int targetIndex = currentIndex + (e.Key == Key.Down ? 1 : -1);
-                    targetIndex = Math.Max(0, Math.Min(RomDataGrid.Items.Count - 1, targetIndex));
+                    targetIndex = Math.Max(0, Math.Min(gameGrid.Items.Count - 1, targetIndex));
 
-                    RomDataGrid.SelectedItems.Clear();
+                    gameGrid.SelectedItems.Clear();
 
                     int firstIndex = Math.Min(anchorIndex, targetIndex);
                     int lastIndex = Math.Max(anchorIndex, targetIndex);
                     for (int i = firstIndex; i <= lastIndex; i++)
                     {
-                        if (RomDataGrid.Items[i] is GameRom rangeRom)
-                            RomDataGrid.SelectedItems.Add(rangeRom);
+                        if (gameGrid.Items[i] is GameRom rangeRom)
+                            gameGrid.SelectedItems.Add(rangeRom);
                     }
 
-                    if (RomDataGrid.Items[targetIndex] is GameRom targetRom)
+                    if (gameGrid.Items[targetIndex] is GameRom targetRom)
                     {
-                        DataGridColumn? currentColumn = RomDataGrid.CurrentColumn;
+                        DataGridColumn? currentColumn = gameGrid.CurrentColumn;
                         if (currentColumn != null)
-                            RomDataGrid.CurrentCell = new DataGridCellInfo(targetRom, currentColumn);
+                            gameGrid.CurrentCell = new DataGridCellInfo(targetRom, currentColumn);
 
                         _selectedGame = targetRom;
-                        RomDataGrid.ScrollIntoView(targetRom);
+                        gameGrid.ScrollIntoView(targetRom);
                     }
 
                 }
@@ -2821,6 +3117,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
             MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
             InstallGroupSelectionKeyboardHandler();
+            InstallGlobalGameNavigationKeyboardHandler();
             InitializeDatagridColumnSettings();
             InitializeSearchHistoryComboBox();
 
@@ -2842,6 +3139,8 @@ namespace QuickPlayCSharp.UI
             //    這裡直接監聽 WPF 的 Activated / IsVisibleChanged / StateChanged，
             //    不處理第二個程式實例，也不使用 Mutex。
             this.Activated += MainWindow_Activated;
+            this.Activated += MainWindow_KeyboardDiagnosticActivated;
+            this.Deactivated += MainWindow_KeyboardDiagnosticDeactivated;
             this.IsVisibleChanged += MainWindow_IsVisibleChanged;
             this.StateChanged += MainWindow_StateChanged;
 
@@ -2860,7 +3159,6 @@ namespace QuickPlayCSharp.UI
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
             RomDataGrid.BeginningEdit += RomDataGrid_BeginningEdit;
-            RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.PreviewTextInput += RomDataGrid_PreviewTextInput;
             // ⭐ Window 層再接一次：F5 / 重啟後若鍵盤焦點暫時不在 DataGrid，
@@ -2871,8 +3169,17 @@ namespace QuickPlayCSharp.UI
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
+            RomDataGrid.GotKeyboardFocus += RomDataGrid_GotKeyboardFocus_Diagnostic;
+            RomDataGrid.LostKeyboardFocus += RomDataGrid_LostKeyboardFocus_Diagnostic;
+            this.GotKeyboardFocus += MainWindow_KeyboardDiagnosticGotKeyboardFocus;
+            this.LostKeyboardFocus += MainWindow_KeyboardDiagnosticLostKeyboardFocus;
+            this.PreviewMouseDown += MainWindow_KeyboardDiagnosticPreviewMouseDown;
+            this.PreviewMouseUp += MainWindow_KeyboardDiagnosticPreviewMouseUp;
+            // PageUp / PageDown 在 Window Preview 階段接管，避免 DataGrid 原生導覽介入。
+            this.PreviewKeyDown += MainWindow_DataGridPageNavigation;
+            this.PreviewKeyDown += MainWindow_KeyboardDiagnosticPreviewKeyDown;
+            this.Loaded += MainWindow_KeyboardDiagnosticLoaded;
             // ⭕ 全新監聽：當右邊表格選取的遊戲改變時，立刻紀錄
-            RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             this.PreviewKeyDown += MainWindow_GraphicsTabArrowNavigation;
             // ⭐ 卡片模式：Image 由 DataTemplate 動態產生，使用 Loaded 事件確保
@@ -2964,6 +3271,8 @@ namespace QuickPlayCSharp.UI
             //    這裡直接監聽 WPF 的 Activated / IsVisibleChanged / StateChanged，
             //    不處理第二個程式實例，也不使用 Mutex。
             this.Activated += MainWindow_Activated;
+            this.Activated += MainWindow_KeyboardDiagnosticActivated;
+            this.Deactivated += MainWindow_KeyboardDiagnosticDeactivated;
             this.IsVisibleChanged += MainWindow_IsVisibleChanged;
             this.StateChanged += MainWindow_StateChanged;
             this.DataContext = this;
@@ -2982,7 +3291,6 @@ namespace QuickPlayCSharp.UI
             // 將事件註冊與初始化搬過來，確保重啟時也能正常運作
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
             RomDataGrid.CellEditEnding += RomDataGrid_CellEditEnding;
-            RomDataGrid.PreviewKeyDown += RomDataGrid_PreviewKeyDown;
             RomDataGrid.PreviewKeyDown += RomDataGrid_HorizontalPreviewKeyDown;
             RomDataGrid.PreviewTextInput += RomDataGrid_PreviewTextInput;
             // ⭐ Window 層再接一次：F5 / 重啟後若鍵盤焦點暫時不在 DataGrid，
@@ -2993,7 +3301,16 @@ namespace QuickPlayCSharp.UI
             // 🖱️ 滑鼠中鍵：任何模式都可直接回到目前選擇的遊戲。
             this.PreviewMouseDown += MainWindow_PreviewMouseDown;
             this.Loaded += MainWindow_EditNavigationLoaded;
-            RomDataGrid.SelectionChanged += RomDataGrid_SelectionChanged;
+            RomDataGrid.GotKeyboardFocus += RomDataGrid_GotKeyboardFocus_Diagnostic;
+            RomDataGrid.LostKeyboardFocus += RomDataGrid_LostKeyboardFocus_Diagnostic;
+            this.GotKeyboardFocus += MainWindow_KeyboardDiagnosticGotKeyboardFocus;
+            this.LostKeyboardFocus += MainWindow_KeyboardDiagnosticLostKeyboardFocus;
+            this.PreviewMouseDown += MainWindow_KeyboardDiagnosticPreviewMouseDown;
+            this.PreviewMouseUp += MainWindow_KeyboardDiagnosticPreviewMouseUp;
+            // PageUp / PageDown 在 Window Preview 階段接管，避免 DataGrid 原生導覽介入。
+            this.PreviewKeyDown += MainWindow_DataGridPageNavigation;
+            this.PreviewKeyDown += MainWindow_KeyboardDiagnosticPreviewKeyDown;
+            this.Loaded += MainWindow_KeyboardDiagnosticLoaded;
             GameImageTabControl.SelectionChanged += GameImageTabControl_SelectionChanged;
             // ⭐ 卡片模式：Image 由 DataTemplate 動態產生，使用 Loaded 事件確保
             //    虛擬化後新建立的圖片也套用高品質縮小。
@@ -9250,8 +9567,149 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private void EnsureDataGridCurrentCell()
+        {
+            if (RomDataGrid == null || RomDataGrid.Items.Count == 0 ||
+                RomDataGrid.SelectedItem is not GameRom selectedGame)
+                return;
+
+            if (RomDataGrid.CurrentCell.Item is GameRom currentGame &&
+                ReferenceEquals(currentGame, selectedGame) &&
+                RomDataGrid.CurrentCell.Column != null)
+                return;
+
+            DataGridColumn? column = RomDataGrid.CurrentColumn;
+            if (column == null || !RomDataGrid.Columns.Contains(column))
+                column = RomDataGrid.Columns.FirstOrDefault(c => c.Visibility == Visibility.Visible)
+                         ?? RomDataGrid.Columns.FirstOrDefault();
+
+            if (column != null)
+                RomDataGrid.CurrentCell = new DataGridCellInfo(selectedGame, column);
+        }
+
+        private int GetDataGridPageStep()
+        {
+            // ScrollViewer.ViewportHeight 在 DataGrid 使用標準虛擬化時以列為單位；
+            // fallback 使用目前可視高度與列高估算，至少移動一列。
+            var scrollViewer = FindVisualChild<ScrollViewer>(RomDataGrid);
+            if (scrollViewer != null && scrollViewer.ViewportHeight > 0 &&
+                !double.IsNaN(scrollViewer.ViewportHeight) &&
+                !double.IsInfinity(scrollViewer.ViewportHeight))
+            {
+                return Math.Max(1, (int)Math.Floor(scrollViewer.ViewportHeight));
+            }
+
+            double rowHeight = RomDataGrid.RowHeight;
+            if (double.IsNaN(rowHeight) || rowHeight <= 0)
+                rowHeight = 24.0;
+
+            double availableHeight = Math.Max(rowHeight, RomDataGrid.ActualHeight - 32.0);
+            return Math.Max(1, (int)Math.Floor(availableHeight / rowHeight));
+        }
+
+        private void MainWindow_DataGridPageNavigation(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Handled || _isModernCardView || _isEditingMode ||
+                RomDataGrid == null || RomDataGrid.Items.Count == 0 ||
+                Keyboard.Modifiers != ModifierKeys.None)
+                return;
+
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key != Key.PageUp && key != Key.Next)
+                return;
+
+            // 只在鍵盤焦點位於 DataGrid 時接管，不影響搜尋框、文字編輯器、圖片區等控制項。
+            if (!RomDataGrid.IsKeyboardFocusWithin)
+                return;
+
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            bool sourceIsEditor = source is System.Windows.Controls.Primitives.TextBoxBase ||
+                                  source is ComboBox ||
+                                  FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(source) != null ||
+                                  FindVisualParent<ComboBox>(source) != null;
+            if (sourceIsEditor)
+                return;
+
+            // Key.Next 是 WPF 對實體 PageDown 的 Key 值。
+            e.Handled = true;
+            _isKeyboardDataGridNavigation = true;
+            _restoreDataGridFocusAfterPageNavigation = true;
+            NavigateDataGridPage(key == Key.PageUp ? -1 : 1);
+        }
+
+        private void NavigateDataGridPage(int direction)
+        {
+            if (RomDataGrid == null || RomDataGrid.Items.Count == 0 || direction == 0)
+                return;
+
+            int currentIndex = RomDataGrid.SelectedIndex;
+            if (currentIndex < 0 && RomDataGrid.SelectedItem is GameRom selected)
+                currentIndex = RomDataGrid.Items.IndexOf(selected);
+            if (currentIndex < 0)
+                currentIndex = direction > 0 ? -1 : RomDataGrid.Items.Count;
+
+            int pageStep = GetDataGridPageStep();
+            int targetIndex = Math.Clamp(
+                currentIndex + (direction * pageStep),
+                0,
+                RomDataGrid.Items.Count - 1);
+
+            if (RomDataGrid.Items[targetIndex] is not GameRom target)
+                return;
+
+            RomDataGrid.SelectedItem = target;
+            RomDataGrid.SelectedIndex = targetIndex;
+            _selectedGame = target;
+
+            // CurrentCell 與 SelectedItem 必須指向同一筆資料；若原欄位不存在，
+            // 使用第一個可見欄位建立有效 CurrentCell。
+            DataGridColumn? column = RomDataGrid.CurrentColumn;
+            if (column == null || !RomDataGrid.Columns.Contains(column))
+                column = RomDataGrid.Columns.FirstOrDefault(c => c.Visibility == Visibility.Visible)
+                         ?? RomDataGrid.Columns.FirstOrDefault();
+            if (column != null)
+                RomDataGrid.CurrentCell = new DataGridCellInfo(target, column);
+
+            RomDataGrid.ScrollIntoView(target, column);
+            // 預覽交由 SelectionChanged 的防抖計時器處理；鍵盤連續翻頁時只更新最後一筆。
+
+            // 焦點固定在 DataGrid 本身，不轉交 MainWindow 或 DataGridRow。
+            if (!RomDataGrid.IsKeyboardFocusWithin)
+                RomDataGrid.Focus();
+
+            WriteKeyboardDiagnostic(
+                $"GRID.PageNavigate Direction={direction} From={currentIndex} To={targetIndex} " +
+                $"Step={pageStep} CurrentCell={((RomDataGrid.CurrentCell.Item as GameRom)?.RomName ?? "<null>")}");
+        }
+
         private void RomDataGrid_PreviewKeyDown(object? sender, System.Windows.Input.KeyEventArgs e)
         {
+            // PageUp / PageDown 由 DataGrid 自己統一處理，不再依賴 WPF
+            // CurrentCell 的原生導覽。模式切換或預覽更新後 CurrentCell
+            // 可能暫時為 null，但 SelectedIndex 仍是正確的遊戲位置。
+            if (e.Key == System.Windows.Input.Key.PageUp ||
+                e.Key == System.Windows.Input.Key.Next)
+            {
+                WriteKeyboardDiagnostic($"GRID.PreviewKeyDown Key={e.Key} Handled={e.Handled} Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid.SelectedIndex} SelectedCount={RomDataGrid.SelectedItems.Count} CurrentCell={((RomDataGrid.CurrentCell.Item as GameRom)?.RomName ?? "<null>")}");
+
+                bool isPageUp = e.Key == System.Windows.Input.Key.PageUp;
+                // WPF 將實體 PageDown 回報為 Key.Next（診斷紀錄已確認）。
+                bool isPageDown = e.Key == System.Windows.Input.Key.Next;
+                bool sourceIsEditor = e.OriginalSource is System.Windows.Controls.Primitives.TextBoxBase ||
+                                      e.OriginalSource is System.Windows.Controls.ComboBox ||
+                                      FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(e.OriginalSource as DependencyObject) != null ||
+                                      FindVisualParent<System.Windows.Controls.ComboBox>(e.OriginalSource as DependencyObject) != null;
+
+                if ((isPageUp || isPageDown) &&
+                    Keyboard.Modifiers == ModifierKeys.None &&
+                    !_isEditingMode && !sourceIsEditor &&
+                    RomDataGrid.Items.Count > 0)
+                {
+                    e.Handled = true;
+                    NavigateDataGridPage(isPageUp ? -1 : 1);
+                    return;
+                }
+            }
             // 使用者開始新的鍵盤操作後，任何編輯模式進出所排定的舊選取還原都必須取消。
             Interlocked.Increment(ref _editSelectionRestoreGeneration);
 
@@ -9567,6 +10025,18 @@ namespace QuickPlayCSharp.UI
                 e.Key == System.Windows.Input.Key.Left ||
                 e.Key == System.Windows.Input.Key.Right)
             {
+                // 自訂資料列表導覽只在鍵盤焦點位於 DataGrid 時執行。
+                // Window.PreviewKeyDown 會收到整個視窗的鍵盤事件；若不檢查
+                // 焦點來源，其他控制項的方向鍵也可能被拿來操作遊戲列表。
+                DependencyObject? navigationSource = e.OriginalSource as DependencyObject;
+                bool navigationBelongsToGameGrid =
+                    RomDataGrid.IsKeyboardFocusWithin ||
+                    FindVisualParent<DataGridRow>(navigationSource) != null ||
+                    FindVisualParent<DataGridCell>(navigationSource) != null;
+
+                if (!navigationBelongsToGameGrid)
+                    return;
+
                 // 如果事件其實來自 TextBox / ComboBox，不能把方向鍵拿走。
                 if (e.OriginalSource is System.Windows.Controls.TextBox ||
                     e.OriginalSource is System.Windows.Controls.ComboBox)
@@ -15753,7 +16223,10 @@ namespace QuickPlayCSharp.UI
                      FindVisualParent<ListBox>(source) == RomCardListBox);
 
                 if (clickedGameRow || clickedGameCard)
+                {
+                    _isKeyboardDataGridNavigation = false;
                     MarkUserSelectionIntent();
+                }
             }
 
             if (e.ChangedButton != System.Windows.Input.MouseButton.Middle)
@@ -15995,53 +16468,90 @@ namespace QuickPlayCSharp.UI
             return true;
         }
 
-        private bool TryHandleCardVerticalNavigation(System.Windows.Input.Key key)
+        private async Task<bool> TryHandleCardVerticalNavigationAsync(System.Windows.Input.Key key)
         {
             if (RomCardListBox == null ||
-                RomCardListBox.SelectedItem is not GameRom selectedGame)
+                RomCardListBox.SelectedItem is not GameRom selectedGame ||
+                _allFilteredGames == null || _allFilteredGames.Count == 0)
                 return false;
 
             var positions = GetRealizedCardPositions();
-            var selected = positions.FirstOrDefault(item =>
-                ReferenceEquals(item.Game, selectedGame));
-            if (selected == null || selected.Game == null)
-                return false;
-
             const double rowTolerance = 8.0;
             var rows = positions
                 .OrderBy(item => item.Y)
                 .Aggregate(new List<List<CardVisualPosition>>(), (result, item) =>
                 {
-                    if (result.Count == 0 ||
-                        Math.Abs(result[^1][0].Y - item.Y) > rowTolerance)
+                    if (result.Count == 0 || Math.Abs(result[^1][0].Y - item.Y) > rowTolerance)
                         result.Add(new List<CardVisualPosition>());
                     result[^1].Add(item);
                     return result;
                 });
 
-            int currentRow = rows.FindIndex(row =>
+            int currentRowIndex = rows.FindIndex(row =>
                 row.Any(item => ReferenceEquals(item.Game, selectedGame)));
-            if (currentRow < 0)
+            if (currentRowIndex < 0)
                 return false;
 
-            int targetRowIndex = key == System.Windows.Input.Key.Down
-                ? currentRow + 1
-                : currentRow - 1;
-            if (targetRowIndex < 0 || targetRowIndex >= rows.Count)
+            var currentRow = rows[currentRowIndex].OrderBy(item => item.X).ToList();
+            int currentColumnIndex = currentRow.FindIndex(
+                item => ReferenceEquals(item.Game, selectedGame));
+            if (currentColumnIndex < 0)
+                return false;
+
+            bool moveDown = key == System.Windows.Input.Key.Down;
+            int targetRowIndex = moveDown ? currentRowIndex + 1 : currentRowIndex - 1;
+
+            // 頁面內移動：維持目前欄位；若該列較短則落在該列最後一欄。
+            if (targetRowIndex >= 0 && targetRowIndex < rows.Count)
+            {
+                var targetRow = rows[targetRowIndex].OrderBy(item => item.X).ToList();
+                int column = Math.Min(currentColumnIndex, targetRow.Count - 1);
+                if (column < 0)
+                    return true;
+
+                GameRom targetGame = targetRow[column].Game;
+                RomCardListBox.SelectedItem = targetGame;
+                _selectedGame = targetGame;
+                RomCardListBox.ScrollIntoView(targetGame);
+                RomCardListBox.Focus();
+                return true;
+            }
+
+            // 到達頁面邊界：Down 到下一頁最上列；Up 到上一頁最下列。
+            int targetPage = moveDown ? _currentPage + 1 : _currentPage - 1;
+            if (targetPage < 1 || targetPage > _totalPages)
                 return true;
 
-            // 垂直移動時，優先選擇 X 座標最接近目前卡片的項目，
-            // 讓跨頁後仍維持目前欄位，不會因 ListBox 原生導覽而跳回第一張。
-            var target = rows[targetRowIndex]
-                .OrderBy(item => Math.Abs(item.X - selected.X))
-                .ThenBy(item => item.X)
-                .FirstOrDefault();
-            if (target == null || target.Game == null)
+            _currentPage = targetPage;
+            await LoadPagedGamesAsync(_allFilteredGames);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+
+            var nextPositions = GetRealizedCardPositions();
+            var nextRows = nextPositions
+                .OrderBy(item => item.Y)
+                .Aggregate(new List<List<CardVisualPosition>>(), (result, item) =>
+                {
+                    if (result.Count == 0 || Math.Abs(result[^1][0].Y - item.Y) > rowTolerance)
+                        result.Add(new List<CardVisualPosition>());
+                    result[^1].Add(item);
+                    return result;
+                });
+
+            if (nextRows.Count == 0)
                 return true;
 
-            RomCardListBox.SelectedItem = target.Game;
-            _selectedGame = target.Game;
-            RomCardListBox.ScrollIntoView(target.Game);
+            var destinationRow = (moveDown ? nextRows.First() : nextRows.Last())
+                .OrderBy(item => item.X)
+                .ToList();
+            int destinationColumn = Math.Min(currentColumnIndex, destinationRow.Count - 1);
+            if (destinationColumn < 0)
+                return true;
+
+            GameRom destination = destinationRow[destinationColumn].Game;
+            RomCardListBox.SelectedItem = destination;
+            _selectedGame = destination;
+            RomCardListBox.ScrollIntoView(destination);
             RomCardListBox.Focus();
             return true;
         }
@@ -16127,7 +16637,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    TryHandleCardVerticalNavigation(actualKey);
+                    await TryHandleCardVerticalNavigationAsync(actualKey);
                 }
                 return;
             }
@@ -16333,8 +16843,22 @@ namespace QuickPlayCSharp.UI
                 e.OriginalSource is not System.Windows.Controls.TextBox &&
                 e.OriginalSource is not System.Windows.Controls.ComboBox)
             {
+                var pageKeyTimer = System.Diagnostics.Stopwatch.StartNew();
+                int filteredGameCount = _allFilteredGames?.Count ?? 0;
+                int calculatedTotalPages = Math.Max(
+                    1,
+                    (int)Math.Ceiling(
+                        (double)filteredGameCount / Math.Max(1, _pageSize)));
+                _totalPages = calculatedTotalPages;
+                _currentPage = Math.Max(1, Math.Min(_currentPage, _totalPages));
+
                 int targetPage = _currentPage;
                 bool handledPageKey = false;
+
+                WriteKeyboardDiagnostic(
+                    $"KEY.TIMING.PageDecision Key={actualKey} Games={filteredGameCount} " +
+                    $"PageSize={_pageSize} CurrentPage={_currentPage} TotalPages={_totalPages} " +
+                    $"Focus={GetKeyboardDiagnosticFocusName()}");
 
                 switch (actualKey)
                 {
@@ -16366,7 +16890,18 @@ namespace QuickPlayCSharp.UI
                     if (targetPage != _currentPage)
                     {
                         _currentPage = targetPage;
-                        await LoadPagedGamesAsync(_allFilteredGames);
+                        pageKeyTimer.Restart();
+                        await LoadPagedGamesAsync(_allFilteredGames ?? new List<GameRom>());
+                        WriteKeyboardDiagnostic(
+                            $"KEY.TIMING.PageLoadEnd Key={actualKey} TargetPage={targetPage} " +
+                            $"ElapsedMs={pageKeyTimer.ElapsedMilliseconds} Games={filteredGameCount} " +
+                            $"Focus={GetKeyboardDiagnosticFocusName()}");
+                    }
+                    else
+                    {
+                        WriteKeyboardDiagnostic(
+                            $"KEY.TIMING.PageBoundary Key={actualKey} Page={_currentPage} " +
+                            $"TotalPages={_totalPages} ElapsedMs={pageKeyTimer.ElapsedMilliseconds}");
                     }
 
                     return;
@@ -16994,8 +17529,129 @@ namespace QuickPlayCSharp.UI
                 childCount);
         }
 
+        private string GetKeyboardDiagnosticFocusName()
+        {
+            if (Keyboard.FocusedElement is FrameworkElement element)
+                return $"{element.Name}:{element.GetType().Name}";
+            return Keyboard.FocusedElement?.GetType().Name ?? "<null>";
+        }
+
+        private string GetKeyboardDiagnosticState()
+        {
+            return $"WindowActive={IsActive} WindowVisible={IsVisible} WindowState={WindowState} " +
+                   $"Focus={GetKeyboardDiagnosticFocusName()} GridFocus={RomDataGrid?.IsKeyboardFocused == true} " +
+                   $"GridFocusWithin={RomDataGrid?.IsKeyboardFocusWithin == true} " +
+                   $"GridItems={RomDataGrid?.Items.Count ?? -1} SelectedIndex={RomDataGrid?.SelectedIndex ?? -1}";
+        }
+
+        private void WriteKeyboardDiagnostic(string message)
+        {
+            try
+            {
+                string? folder = Path.GetDirectoryName(_keyboardDiagnosticPath);
+                if (!string.IsNullOrWhiteSpace(folder))
+                    Directory.CreateDirectory(folder);
+                string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}";
+                lock (_keyboardDiagnosticLock)
+                    File.AppendAllText(_keyboardDiagnosticPath, line, Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[KeyboardDiagnostic] {ex.Message}");
+            }
+        }
+
+        private void MainWindow_KeyboardDiagnosticLoaded(object sender, RoutedEventArgs e)
+        {
+            WriteKeyboardDiagnostic($"=== KEYBOARD DIAGNOSTIC START === LogPath={_keyboardDiagnosticPath} {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticActivated(object? sender, EventArgs e)
+        {
+            WriteKeyboardDiagnostic($"WINDOW.Activated {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticDeactivated(object? sender, EventArgs e)
+        {
+            WriteKeyboardDiagnostic($"WINDOW.Deactivated {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            WriteKeyboardDiagnostic($"WINDOW.GotKeyboardFocus Old={e.OldFocus?.GetType().Name ?? "<null>"} New={e.NewFocus?.GetType().Name ?? "<null>"} {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            WriteKeyboardDiagnostic($"WINDOW.LostKeyboardFocus Old={e.OldFocus?.GetType().Name ?? "<null>"} New={e.NewFocus?.GetType().Name ?? "<null>"} {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticPreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!RomDataGrid.IsMouseOver && !RomDataGrid.IsKeyboardFocusWithin)
+                return;
+            string source = e.OriginalSource is FrameworkElement fe ? $"{fe.Name}:{fe.GetType().Name}" : e.OriginalSource?.GetType().Name ?? "<null>";
+            WriteKeyboardDiagnostic($"MOUSE.PreviewDown Button={e.ChangedButton} Source={source} {GetKeyboardDiagnosticState()}");
+        }
+
+        private void MainWindow_KeyboardDiagnosticPreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!RomDataGrid.IsMouseOver && !RomDataGrid.IsKeyboardFocusWithin)
+                return;
+            string source = e.OriginalSource is FrameworkElement fe ? $"{fe.Name}:{fe.GetType().Name}" : e.OriginalSource?.GetType().Name ?? "<null>";
+            WriteKeyboardDiagnostic($"MOUSE.PreviewUp Button={e.ChangedButton} Source={source} {GetKeyboardDiagnosticState()}");
+            Dispatcher.BeginInvoke(new Action(() =>
+                WriteKeyboardDiagnostic($"MOUSE.AfterInput {GetKeyboardDiagnosticState()}")), DispatcherPriority.Input);
+        }
+
+        private void MainWindow_KeyboardDiagnosticPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key is System.Windows.Input.Key.PageUp or System.Windows.Input.Key.PageDown)
+            {
+                string sourceName = e.OriginalSource is FrameworkElement sourceElement
+                    ? $"{sourceElement.Name}:{sourceElement.GetType().Name}"
+                    : e.OriginalSource?.GetType().Name ?? "<null>";
+                WriteKeyboardDiagnostic($"WINDOW.PreviewKeyDown Key={e.Key} Handled={e.Handled} Source={sourceName} {GetKeyboardDiagnosticState()} SelectedCount={RomDataGrid.SelectedItems.Count}");
+                Dispatcher.BeginInvoke(new Action(() =>
+                    WriteKeyboardDiagnostic($"KEY.AfterInput Key={e.Key} {GetKeyboardDiagnosticState()} SelectedCount={RomDataGrid.SelectedItems.Count}")), DispatcherPriority.Input);
+            }
+        }
+
+        private void RomDataGrid_GotKeyboardFocus_Diagnostic(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            // DataGrid 重新取得焦點時，若目前選取列沒有 CurrentCell，
+            // 立即補齊，避免焦點在 Grid 卻沒有有效目前儲存格。
+            EnsureDataGridCurrentCell();
+            WriteKeyboardDiagnostic($"GRID.GotKeyboardFocus Old={e.OldFocus?.GetType().Name ?? "<null>"} New={e.NewFocus?.GetType().Name ?? "<null>"} {GetKeyboardDiagnosticState()}");
+        }
+
+        private void RomDataGrid_LostKeyboardFocus_Diagnostic(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            WriteKeyboardDiagnostic($"GRID.LostKeyboardFocus Old={e.OldFocus?.GetType().Name ?? "<null>"} New={e.NewFocus?.GetType().Name ?? "<null>"} {GetKeyboardDiagnosticState()}");
+        }
+
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // SelectionChanged 是 RoutedEvent：DataGrid 內 ComboBox 等子控制項的事件也會冒泡至此。
+            // 只有 RomDataGrid 自己發出的事件才代表遊戲清單選取變更。
+            if (!ReferenceEquals(e.OriginalSource, RomDataGrid))
+                return;
+
+            // 選取事件可能在 DataGrid 虛擬化/多選時短時間大量觸發。
+            // 不再每次建立 StackTrace 或同步寫檔，改為每 500ms 彙總一次，避免診斷本身造成 Lag。
+            Interlocked.Increment(ref _keyboardDiagnosticSelectionChangeCount);
+            DateTime nowUtc = DateTime.UtcNow;
+            if ((nowUtc - _keyboardDiagnosticLastSelectionSummaryUtc).TotalMilliseconds >= 500)
+            {
+                long count = Interlocked.Exchange(ref _keyboardDiagnosticSelectionChangeCount, 0);
+                _keyboardDiagnosticLastSelectionSummaryUtc = nowUtc;
+                WriteKeyboardDiagnostic(
+                    $"GRID.SelectionChanged.Summary WindowActive={IsActive} GridFocus={RomDataGrid.IsKeyboardFocused} " +
+                    $"GridFocusWithin={RomDataGrid.IsKeyboardFocusWithin} EventsInInterval={count} " +
+                    $"SelectedIndex={RomDataGrid.SelectedIndex} SelectedCount={RomDataGrid.SelectedItems.Count} " +
+                    $"CurrentCellItem={((RomDataGrid.CurrentCell.Item as GameRom)?.RomName ?? "<null>")}");
+            }
+
             UpdateMultiSelectionStatus();
             UpdateCurrentCellHighlight();
             if (_isRestoringState) return; // 🛡️ 還原中，禁止覆寫記錄
@@ -17076,16 +17732,40 @@ namespace QuickPlayCSharp.UI
             {
                 _previewDebounceTimer = new System.Windows.Threading.DispatcherTimer
                 {
-                    Interval = TimeSpan.FromMilliseconds(150) // 150ms 內如果持續切換就不執行，直到停下
+                    Interval = TimeSpan.FromMilliseconds(MousePreviewDebounceMilliseconds)
                 };
                 _previewDebounceTimer.Tick += (s, args) =>
                 {
                     _previewDebounceTimer.Stop();
-                    // 真正執行原本繁重的右側面板更新
+                    _isKeyboardDataGridNavigation = false;
+                    WriteKeyboardDiagnostic($"PREVIEW_TIMER.Before Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid.SelectedIndex} SelectedCount={RomDataGrid.SelectedItems.Count} Pending={_pendingPreviewRom?.RomName ?? "<null>"}");
+                    // 真正執行原本繁重的右側面板更新。TabItem 重建可能令 WPF 將焦點
+                    // 從 DataGrid 移到 MainWindow；若這次更新源自 PageUp/PageDown，於更新後恢復。
                     UpdateRightPanelPreview();
+                    if (_restoreDataGridFocusAfterPageNavigation)
+                    {
+                        _restoreDataGridFocusAfterPageNavigation = false;
+                        Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            // 僅在焦點仍落在 MainWindow（或已無焦點）時恢復，避免搶走使用者
+                            // 在更新期間主動移到其他控制項的焦點。
+                            IInputElement? focusedElement = Keyboard.FocusedElement;
+                            if (IsActive && (focusedElement == null || ReferenceEquals(focusedElement, this)))
+                            {
+                                RomDataGrid.Focus();
+                                Keyboard.Focus(RomDataGrid);
+                                WriteKeyboardDiagnostic($"GRID.PageNavigate.RestoreFocus Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid.SelectedIndex}");
+                            }
+                        }), System.Windows.Threading.DispatcherPriority.Input);
+                    }
+                    WriteKeyboardDiagnostic($"PREVIEW_TIMER.After Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid.SelectedIndex} SelectedCount={RomDataGrid.SelectedItems.Count}");
                 };
             }
 
+            _previewDebounceTimer.Interval = TimeSpan.FromMilliseconds(
+                _isKeyboardDataGridNavigation
+                    ? KeyboardPreviewDebounceMilliseconds
+                    : MousePreviewDebounceMilliseconds);
             _previewDebounceTimer.Stop();
             _previewDebounceTimer.Start();
         }
@@ -32303,6 +32983,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 previewPhaseTimer.Restart();
             }
 
+            // 右側預覽重建可能替換 TabItem / Content 視覺樹，導致 WPF 將鍵盤焦點
+            // 從 DataGridCell 移到 MainWindow。先記錄更新前是否由遊戲清單持有焦點，
+            // 只在更新後焦點確實掉回主視窗時恢復，避免搶走使用者在其他控制項的焦點。
+
             _isUpdatingRightPanelPreview = true;
 
             try
@@ -32326,7 +33010,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 CustomSeriesConfig? activeSeriesConfig = null;
 
                 // 1. 如果右側有選中遊戲，優先用遊戲的平台
-                if (RomDataGrid.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
+                if (RomDataGrid?.SelectedItem is GameRom selectedRom && !string.IsNullOrEmpty(selectedRom.Platform))
                 {
                     currentPlatformName = selectedRom.Platform;
                 }
@@ -32413,7 +33097,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     "ResolvePlatformAndImageConfig",
                     $"platform={currentPlatformName}, realPlatform={isRealPlatform}, imageTypes={platImageCfg?.ImageTypes?.Count ?? 0}");
 
-                GameRom? selectedGame = RomDataGrid.SelectedItem as GameRom;
+                GameRom? selectedGame = RomDataGrid?.SelectedItem as GameRom;
                 bool hasSelectedGame = selectedGame != null && !string.IsNullOrEmpty(selectedGame.RomPath);
 
                 bool isClassicSeriesRoot =
@@ -32844,7 +33528,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     await Dispatcher.InvokeAsync(() =>
                                     {
                                         // 背景產圖期間使用者可能已切換遊戲；只刷新仍然選取的同一款遊戲。
-                                        GameRom? currentGame = RomDataGrid.SelectedItem as GameRom;
+                                        GameRom? currentGame = RomDataGrid?.SelectedItem as GameRom;
                                         bool sameGame = currentGame != null &&
                                             (ReferenceEquals(currentGame, gameForPreview) ||
                                              (string.Equals(currentGame.Platform, gameForPreview.Platform, StringComparison.OrdinalIgnoreCase) &&
@@ -35016,6 +35700,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     $"platform={((RomDataGrid?.SelectedItem as GameRom)?.Platform ?? string.Empty)}, " +
                     $"rom={((RomDataGrid?.SelectedItem as GameRom)?.RomFileName ?? string.Empty)}");
                 _isUpdatingRightPanelPreview = false;
+
+                // 不在右側預覽更新完成後自動搶回 DataGrid 焦點。
+                // 預覽區與資料清單是獨立操作區；若使用者焦點因 WPF 重建
+                // 落到 MainWindow，應修正造成焦點流失的來源，而非建立
+                // DataGrid -> MainWindow -> DataGrid 的延遲焦點往返。
+
+
                 // 資料模式實際載入右側圖片後，只核對目前遊戲的 ImageExists，
                 // 有差異才直接持久化；不做全平台掃描。
                 if (!_isModernCardView && !_isInitializing &&
@@ -37751,8 +38442,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         if (target is System.Windows.UIElement element && element.IsVisible && element.IsEnabled)
                             element.Focus();
-                        else
-                            System.Windows.Input.Keyboard.Focus(this);
                     }),
                     System.Windows.Threading.DispatcherPriority.Input);
             }
@@ -38407,8 +39096,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                         if (target is System.Windows.UIElement element && element.IsVisible && element.IsEnabled)
                             element.Focus();
-                        else
-                            System.Windows.Input.Keyboard.Focus(this);
                     }),
                     System.Windows.Threading.DispatcherPriority.Input);
             }
@@ -39817,6 +40504,37 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _isSwitchingViewMode =
                     false;
             }
+
+            // Modern → Traditional：資料刷新完成後，將鍵盤焦點交回遊戲資料清單。
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (_isModernCardView ||
+                    RomDataGrid == null ||
+                    RomDataGrid.Visibility != Visibility.Visible ||
+                    RomDataGrid.Items.Count == 0)
+                    return;
+
+                // 若切換前沒有有效選取，提供第一筆作為鍵盤導覽起點。
+                if (RomDataGrid.SelectedItem is not GameRom &&
+                    RomDataGrid.Items[0] is GameRom firstGame)
+                {
+                    RomDataGrid.SelectedItem = firstGame;
+                    RomDataGrid.SelectedIndex = 0;
+                    _selectedGame = firstGame;
+                    RomDataGrid.ScrollIntoView(firstGame);
+                }
+
+                // 切回資料模式時，同步 SelectedItem / SelectedIndex / CurrentCell。
+                // 只將鍵盤焦點交給 DataGrid，不再設定 Window/MainWindow 的焦點。
+                EnsureDataGridCurrentCell();
+                RomDataGrid.Focus();
+                if (!RomDataGrid.IsKeyboardFocusWithin)
+                    Keyboard.Focus(RomDataGrid);
+
+                WriteKeyboardDiagnostic(
+                    $"DATA_MODE.FocusReady Selected={((RomDataGrid.SelectedItem as GameRom)?.RomName ?? "(none)")} " +
+                    $"Items={RomDataGrid.Items.Count} Focus={GetKeyboardDiagnosticFocusName()}");
+            }, DispatcherPriority.ContextIdle);
         }        /// <summary>
                  /// 🌟 獨立的切換至現代卡片模式核心函式，供按鈕點擊與開機狀態還原共用
                  /// </summary>
@@ -40041,6 +40759,34 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 await LoadPagedGamesAsync(
                     _allFilteredGames);
             }
+
+            // 切換至卡片模式後，將鍵盤焦點交給卡片清單。
+            // 若目前頁面尚無選取項目，選取第一張卡片，讓方向鍵導覽有明確起點。
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!_isModernCardView ||
+                    RomCardListBox == null ||
+                    RomCardListBox.Visibility != Visibility.Visible)
+                    return;
+
+                if (RomCardListBox.SelectedItem is not GameRom &&
+                    RomCardListBox.Items.Count > 0)
+                {
+                    RomCardListBox.SelectedIndex = 0;
+                    if (RomCardListBox.SelectedItem is GameRom firstGame)
+                        _selectedGame = firstGame;
+                }
+
+                RomCardListBox.Focus();
+                Keyboard.Focus(RomCardListBox);
+
+                if (RomCardListBox.SelectedItem is GameRom selectedCard)
+                    RomCardListBox.ScrollIntoView(selectedCard);
+
+                WriteKeyboardDiagnostic(
+                    $"CARD_MODE.FocusReady Selected={((RomCardListBox.SelectedItem as GameRom)?.RomName ?? "(none)")} " +
+                    $"Focus={GetKeyboardDiagnosticFocusName()}");
+            }, DispatcherPriority.Input);
         }
         private void RomCardListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
@@ -49562,6 +50308,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         : Math.Max(0, currentIndex - 1);
 
                 GameRom nextGame = visibleGames[nextIndex];
+                _isKeyboardDataGridNavigation = true;
                 RomDataGrid.SelectedItem = nextGame;
                 RomDataGrid.SelectedIndex = nextIndex;
                 _selectedGame = nextGame;
@@ -49570,8 +50317,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     RomDataGrid.CurrentCell = new DataGridCellInfo(nextGame, RomDataGrid.CurrentColumn);
 
                 RomDataGrid.ScrollIntoView(nextGame);
-                RomDataGrid.UpdateLayout();
-                UpdateRightPanelPreview();
+                // 不在每次方向鍵移動時同步重建預覽；由 SelectionChanged 防抖更新最後選取項目。
 
                 // 不將焦點放到 DataGridRow（避免列焦點與 DataGrid 鍵盤狀態脫節），
                 // 統一交回 DataGrid 本身，下一次方向鍵仍由本視窗接手。
@@ -49594,34 +50340,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 : Math.Max(0, current - 1);
 
             // 邊界也攔截，避免 WPF 原生導覽把焦點移出目前操作區。
+            // 左右鍵只切換圖片種類，不改變 Keyboard Focus。
+            // 若原本焦點在 DataGrid，切換後仍留在 DataGrid，讓 PageUp / PageDown
+            // 及上下鍵可以繼續操作遊戲清單；若原本在圖片區，也保留原焦點。
             e.Handled = true;
             if (next != current)
                 GameImageTabControl.SelectedIndex = next;
-
-            Dispatcher.BeginInvoke(
-                new Action(FocusSelectedGraphicsTab),
-                System.Windows.Threading.DispatcherPriority.Input);
-        }
-
-        private void FocusSelectedGraphicsTab()
-        {
-            if (GameImageTabControl == null || GameImageTabControl.SelectedIndex < 0) return;
-            GameImageTabControl.UpdateLayout();
-            // 優先聚焦目前 TabItem，讓後續方向鍵仍由圖像頁籤處理，而不是回到 RomDataGrid。
-            if (GameImageTabControl.ItemContainerGenerator.ContainerFromIndex(GameImageTabControl.SelectedIndex) is TabItem selectedTab)
-            {
-                selectedTab.Focusable = true;
-                Keyboard.Focus(selectedTab);
-            }
-            else
-            {
-                GameImageTabControl.Focusable = true;
-                Keyboard.Focus(GameImageTabControl);
-            }
         }
 
         private void GameImageTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // 只有焦點原本就在圖片 Tab 控制項內，才代表使用者正在操作圖片 Tab。
+            // 程式更新預覽而觸發的 SelectionChanged 不得排入焦點恢復，
+            // 否則會在 DataGrid 與 TabItem 之間反覆搶奪鍵盤焦點。
+            bool shouldRestoreDataGridFocus =
+                GameImageTabControl?.IsKeyboardFocusWithin == true;
+
+            WriteKeyboardDiagnostic($"IMAGE_TAB.SelectionChanged Enter Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid.SelectedIndex} GridFocusWithin={RomDataGrid.IsKeyboardFocusWithin} UpdatingPreview={_isUpdatingRightPanelPreview} RestoreFocus={shouldRestoreDataGridFocus}");
             // Modern 模式的圖片種類由 ComboBox 管理
             if (_isModernCardView)
                 return;
@@ -49702,6 +50437,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (_suppressDataGridAutoScrollAfterBatch)
                 return;
 
+            // 若事件發生時焦點原本就在 DataGrid（或其他區域），這是程式
+            // 更新 Tab 所造成的事件，不是使用者切換 Tab；不可搶回 DataGrid 焦點。
+            if (!shouldRestoreDataGridFocus)
+            {
+                WriteKeyboardDiagnostic(
+                    $"IMAGE_TAB.RestoreFocus.Skip Focus={GetKeyboardDiagnosticFocusName()} " +
+                    $"GridFocusWithin={RomDataGrid?.IsKeyboardFocusWithin == true}");
+                return;
+            }
+
             long tabScrollGeneration = _dataGridAutoRestoreGeneration;
 
             // ⭐ 點 Tab 後把鍵盤焦點還給遊戲列表
@@ -49719,16 +50464,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             _suppressDataGridAutoScrollAfterBatch)
                             return;
 
+                        WriteKeyboardDiagnostic($"IMAGE_TAB.RestoreFocus.Before Focus={GetKeyboardDiagnosticFocusName()} SelectedIndex={RomDataGrid?.SelectedIndex ?? -1} GridFocusWithin={RomDataGrid?.IsKeyboardFocusWithin == true} Generation={tabScrollGeneration}");
                         if (RomDataGrid != null &&
                             RomDataGrid.Items.Count > 0 &&
                             RomDataGrid.SelectedItem != null)
                         {
-                            Keyboard.Focus(RomDataGrid);
+                            bool focusResult = Keyboard.Focus(RomDataGrid) != null;
 
                             if (RomDataGrid.SelectedItem is GameRom selectedRom)
                             {
                                 RomDataGrid.ScrollIntoView(selectedRom);
                             }
+                            WriteKeyboardDiagnostic($"IMAGE_TAB.RestoreFocus.After FocusResult={focusResult} Focus={GetKeyboardDiagnosticFocusName()} GridFocusWithin={RomDataGrid?.IsKeyboardFocusWithin == true} SelectedIndex={RomDataGrid?.SelectedIndex ?? -1}");
                         }
                     }
                     catch (Exception ex)
