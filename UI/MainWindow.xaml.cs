@@ -12369,23 +12369,14 @@ namespace QuickPlayCSharp.UI
                     }
 
                     GpcDebug.WriteLine($"[GPC-PERF][ScanMergeSummary] kind={(isArcade ? "MAME" : "GeneralOrSoftlist")}, platform={currentPlatform}, platformBefore={scanDiagPlatformBefore}, platformAfter={scanDiagPlatformAfter}, totalBefore={scanDiagTotalBefore}, totalAfter={scanDiagTotalAfter}, newCount={newCount}, skipped={skipCount}");
-                    if (newCount > 0)
-                    {
-                        // 掃描結果已完成合併、群組整理及排序，現在才解除 Delta 保護。
-                        // 先前在 _isRomScanningForDeltaProtection=true 時呼叫 Save，
-                        // 會被 SaveRomCacheToDiskAsync 當成掃描中途寫入而直接略過，
-                        // 導致新增遊戲只留在記憶體，直到編輯模式鎖定才被其他流程提交。
-                        _isRomScanningForDeltaProtection = false;
-
-                        // 以 SQLite Delta 寫入新增遊戲，不需要為一般平台掃描強制 Full Sync。
-                        bool scanSaveSucceeded = await SaveRomCacheToDiskAsync();
-                        if (!scanSaveSucceeded)
-                            throw new InvalidOperationException("ROM 掃描完成，但新增遊戲未能成功寫入 SQLite。");
-                    }
-                    else
-                    {
-                        GpcDebug.WriteLine($"[rom_cache] General scan skipped SQLite save: no new ROMs. Platform={currentPlatform}, Skipped={skipCount}");
-                    }
+                    // 一般平台 Scan 會重新建立本平台的 GameRom 物件；若沿用以物件參考
+                    // 判斷新增／刪除的全庫 Delta，舊物件會被誤判為刪除、新物件誤判為新增。
+                    // 因此與 MAME / Softlist 一致，僅原子替換本次掃描的平台，並同步更新
+                    // 該平台的 RowId 追蹤；其他平台資料列與 RowId 完全不受影響。
+                    _isRomScanningForDeltaProtection = false;
+                    if (!await ReplaceScannedPlatformInSqliteAsync(currentPlatform ?? string.Empty))
+                        throw new IOException($"一般平台 {currentPlatform} 的 SQLite 替換失敗，請檢查記錄。");
+                    GpcDebug.WriteLine($"[rom_cache] General platform scan committed by platform replacement. Platform={currentPlatform}, New={newCount}, Skipped={skipCount}, PlatformRows={scanDiagPlatformAfter}");
                     ApplyDefaultSort();
 
                     string scanTypeStr =
@@ -14629,8 +14620,9 @@ namespace QuickPlayCSharp.UI
                         _romCacheRequiresFullSync = true;
                         _isDataDirty = true;
                     }
-                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSqliteIncremental"), inserts.Count, updates.Count, deleteRowIds.Count);
-                    GpcDebug.WriteLine($"[RomCacheDiag] SQLITE DELTA APPLY END caller={caller}, trackingReady={_romTrackingReady}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
+                    // SQLite 是背景持久化工作，不在此覆寫主畫面狀態列。
+                    // 狀態列由 Scan、使用者操作等前景工作負責，避免完成訊息被延遲寫入蓋掉。
+                    GpcDebug.WriteLine($"[RomCacheDiag] SQLITE DELTA APPLY END caller={caller}, inserts={inserts.Count}, updates={updates.Count}, deletes={deleteRowIds.Count}, trackingReady={_romTrackingReady}, isDataDirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}");
                     return _romTrackingReady;
                 }
                 finally
