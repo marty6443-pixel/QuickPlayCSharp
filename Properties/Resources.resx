@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ 快速功能鍵說明</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>讀我</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>開啟不顯示此頁</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ 關於 GPC</value>
@@ -2849,7 +2855,7 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>請選擇原本 QuickPlay 匯出的 INI 檔案</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>快速功能鍵說明</value>
+    <value>GamePowerCenter說明</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API 錯誤</value>
@@ -2867,7 +2873,7 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>Game Power Center - 復古遊戲管理前端</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>快速功能鍵說明</value>
+    <value>開啟「讀我」分頁</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>變更搜尋模式（直接循環切換，不開啟下拉選單）</value>

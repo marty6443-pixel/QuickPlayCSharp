@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ Keyboard Shortcuts</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>Read Me</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>Don't show this page at startup</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ About GPC</value>
@@ -2849,7 +2855,7 @@ This only clears their series assignment. Game data, ROM files, and other settin
     <value>Select the INI file exported by the original QuickPlay</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>Keyboard Shortcuts</value>
+    <value>GamePowerCenter Help</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API Error</value>
@@ -2867,7 +2873,7 @@ This only clears their series assignment. Game data, ROM files, and other settin
     <value>Game Power Center - Retro Game Library Manager</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>Keyboard shortcuts help</value>
+    <value>Open the Read Me tab</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>Change search mode (cycle directly without opening the drop-down)</value>

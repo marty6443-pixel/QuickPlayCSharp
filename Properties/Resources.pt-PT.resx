@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ Atalhos de teclado</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>Leia-me</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>Não mostrar esta página ao iniciar</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ Acerca do GPC</value>
@@ -2856,7 +2862,7 @@ Esta ação apenas remove a associação dos jogos à série; não elimina os da
     <value>Selecione o ficheiro INI originalmente exportado pelo QuickPlay</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>Ajuda dos atalhos de teclado</value>
+    <value>Ajuda do GamePowerCenter</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>Erro da API</value>
@@ -2874,7 +2880,7 @@ Esta ação apenas remove a associação dos jogos à série; não elimina os da
     <value>Game Power Center - Interface de gestão de jogos retro</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>Ajuda dos atalhos de teclado</value>
+    <value>Abrir o separador Leia-me</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>Alterar o modo de pesquisa (ciclo direto, sem abrir a lista pendente)</value>

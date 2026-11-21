@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ Raccourcis clavier</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>À lire</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>Ne pas afficher cette page au démarrage</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ À propos de GPC</value>
@@ -2856,7 +2862,7 @@ Cette opération efface uniquement leur appartenance à la série. Elle ne suppr
     <value>Veuillez sélectionner le fichier INI exporté à l’origine par QuickPlay</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>Aide sur les raccourcis clavier</value>
+    <value>Aide GamePowerCenter</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>Erreur API</value>
@@ -2874,7 +2880,7 @@ Cette opération efface uniquement leur appartenance à la série. Elle ne suppr
     <value>Game Power Center - Interface de gestion des jeux rétro</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>Aide sur les raccourcis clavier</value>
+    <value>Ouvrir l’onglet À lire</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>Changer le mode de recherche (cycle direct, sans ouvrir la liste déroulante)</value>

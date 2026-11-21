@@ -187,6 +187,14 @@
                 <!-- 說明選單 -->
                 <Menu Background="Transparent" VerticalAlignment="Center">
                     <MenuItem Header="{core:Loc Help}" Padding="8,4" FontWeight="Bold">
+                        <MenuItem x:Name="MenuReadMe" Click="MenuReadMe_Click">
+                            <MenuItem.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="📖 " VerticalAlignment="Center"/>
+                                    <TextBlock Text="{core:Loc ReadMe}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </MenuItem.Header>
+                        </MenuItem>
                         <MenuItem x:Name="MenuShortcutHelp" Header="{core:Loc ShortcutHelp}" Click="MenuShortcutHelp_Click"/>
                         <Separator/>
                         <MenuItem x:Name="MenuAbout" Header="{core:Loc AboutGpc}" Click="MenuAbout_Click"/>

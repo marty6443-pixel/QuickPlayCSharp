@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ ショートカットキー</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>はじめに</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>起動時にこのページを表示しない</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ GPC について</value>
@@ -2849,7 +2855,7 @@ AI 画像は次の場所に残っています。
     <value>元の QuickPlay からエクスポートした INI ファイルを選択してください</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>キーボードショートカット</value>
+    <value>GamePowerCenter の説明</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API エラー</value>
@@ -2867,7 +2873,7 @@ AI 画像は次の場所に残っています。
     <value>Game Power Center - レトロゲーム管理フロントエンド</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>ショートカットキーの説明</value>
+    <value>「はじめに」タブを開く</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>検索モードを変更（ドロップダウンを開かずに順番に切り替え）</value>

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ Tastenkürzel</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>Liesmich</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>Diese Seite beim Start nicht anzeigen</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ Über GPC</value>
@@ -2856,7 +2862,7 @@ Dadurch wird nur die Serienzugehörigkeit der Spiele aufgehoben. Spieldaten, ROM
     <value>Bitte wählen Sie die ursprünglich von QuickPlay exportierte INI-Datei aus</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>Hilfe zu Tastenkürzeln</value>
+    <value>GamePowerCenter-Hilfe</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API-Fehler</value>
@@ -2874,7 +2880,7 @@ Dadurch wird nur die Serienzugehörigkeit der Spiele aufgehoben. Spieldaten, ROM
     <value>Game Power Center – Verwaltungsoberfläche für Retrospiele</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>Hilfe zu Tastenkürzeln</value>
+    <value>Registerkarte Liesmich öffnen</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>Suchmodus ändern (direkt zyklisch wechseln, ohne das Dropdown-Menü zu öffnen)</value>

@@ -5730,6 +5730,12 @@ namespace QuickPlayCSharp.UI
             phaseTimer.Restart();
             await RunLightweightGameDataDiagnosticAsync();
             GpcDebug.WriteLine($"[GPC-PERF][StartupPhase] phase=LightweightDiagnostic elapsedMs={phaseTimer.ElapsedMilliseconds}");
+
+            // 首次啟動或使用者未勾選「開啟不顯示此頁」時，載入視窗關閉後顯示讀我頁。
+            if (!_windowClosingOrClosed && !LoadSuppressReadMeOnStartup())
+            {
+                await Dispatcher.InvokeAsync(() => ShowHelpWindow(showReadMe: true), DispatcherPriority.ApplicationIdle);
+            }
             }
             finally
             {
@@ -12429,6 +12435,13 @@ namespace QuickPlayCSharp.UI
                 BtnScan.IsEnabled = true;
                 ScanProgressBar.Visibility = Visibility.Collapsed;
 
+                // 掃描完成、失敗或例外後，讓掃描/刷新期間排隊的舊自動定位失效。
+                // 使用者接著點選遊戲時，必須由最新的滑鼠操作決定視野，不能被
+                // Scan 前或 Scan 中建立的 Dispatcher 回呼拉回舊遊戲位置。
+                Interlocked.Increment(ref _dataGridAutoRestoreGeneration);
+                _suppressDataGridAutoScrollAfterBatch = false;
+                _dataGridScrollBarUserInteracted = false;
+
                 // 掃描完成、失敗或例外後解除平台切換鎖。
                 _isScanningRoms = false;
                 _isRomScanningForDeltaProtection = false;
@@ -17226,8 +17239,8 @@ namespace QuickPlayCSharp.UI
             switch (key)
             {
                 case System.Windows.Input.Key.F1:
-                    // F1：快速功能鍵說明
-                    MenuShortcutHelp_Click(this, new RoutedEventArgs());
+                    // F1：開啟「讀我」分頁
+                    MenuReadMe_Click(this, new RoutedEventArgs());
                     break;
 
                 case System.Windows.Input.Key.F2:
@@ -37836,51 +37849,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             aboutWin.ShowDialog();
         }
 
+        private void MenuReadMe_Click(object sender, RoutedEventArgs e)
+        {
+            ShowHelpWindow(showReadMe: true);
+        }
+
         private void MenuShortcutHelp_Click(object sender, RoutedEventArgs e)
+        {
+            ShowHelpWindow(showReadMe: false);
+        }
+
+        private void ShowHelpWindow(bool showReadMe)
         {
             var helpWindow = new Window
             {
                 Title = LocalizationManager.GetString("MainShortcutHelpTitle"),
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Width = 620,
-                Height = 650,
-                MinWidth = 520,
-                MinHeight = 520,
+                Width = 680,
+                Height = 700,
+                MinWidth = 540,
+                MinHeight = 500,
                 ResizeMode = ResizeMode.CanResize,
                 ShowInTaskbar = false
             };
 
-            var root = new Grid
+            var root = new Grid { Margin = new Thickness(20) };
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var tabs = new TabControl();
+            var readMeTab = new TabItem { Header = LocalizationManager.GetString("ReadMe") };
+            // 讀我內容先保留空白，ScrollViewer 已預留垂直捲動能力。
+            readMeTab.Content = new ScrollViewer
             {
-                Margin = new Thickness(24)
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = new Grid()
             };
 
-            root.RowDefinitions.Add(new RowDefinition
-            {
-                Height = GridLength.Auto
-            });
-            root.RowDefinitions.Add(new RowDefinition
-            {
-                Height = new GridLength(1, GridUnitType.Star)
-            });
-            root.RowDefinitions.Add(new RowDefinition
-            {
-                Height = GridLength.Auto
-            });
-
-            var title = new TextBlock
-            {
-                Text = LocalizationManager.GetString("MainShortcutHelpTitle"),
-                FontSize = 22,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 16)
-            };
-            Grid.SetRow(title, 0);
-            root.Children.Add(title);
-
-            var shortcutPanel = new StackPanel();
-
+            var shortcutTab = new TabItem { Header = LocalizationManager.GetString("ShortcutHelp") };
+            var shortcutPanel = new StackPanel { Margin = new Thickness(8) };
             var shortcuts = new (string Key, string Description)[]
             {
                 ("F1", LocalizationManager.GetString("MainShortcutF1")),
@@ -37899,19 +37908,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             foreach (var item in shortcuts)
             {
-                var row = new Grid
-                {
-                    Margin = new Thickness(0, 0, 0, 8)
-                };
-
-                row.ColumnDefinitions.Add(new ColumnDefinition
-                {
-                    Width = new GridLength(70)
-                });
-                row.ColumnDefinitions.Add(new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star)
-                });
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 var keyBlock = new Border
                 {
@@ -37922,18 +37921,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(235, 235, 235)),
                     BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(190, 190, 190)),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(4)
+                    CornerRadius = new CornerRadius(4),
+                    Child = new TextBlock
+                    {
+                        Text = item.Key,
+                        FontWeight = FontWeights.Bold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        TextAlignment = TextAlignment.Center
+                    }
                 };
-
-                var keyText = new TextBlock
-                {
-                    Text = item.Key,
-                    FontWeight = FontWeights.Bold,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    TextAlignment = TextAlignment.Center
-                };
-
-                keyBlock.Child = keyText;
                 Grid.SetColumn(keyBlock, 0);
                 row.Children.Add(keyBlock);
 
@@ -37946,35 +37942,93 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 };
                 Grid.SetColumn(desc, 1);
                 row.Children.Add(desc);
-
                 shortcutPanel.Children.Add(row);
             }
 
-            var scrollViewer = new ScrollViewer
+            shortcutTab.Content = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Content = shortcutPanel
             };
-            Grid.SetRow(scrollViewer, 1);
-            root.Children.Add(scrollViewer);
+
+            tabs.Items.Add(readMeTab);
+            tabs.Items.Add(shortcutTab);
+            tabs.SelectedIndex = showReadMe ? 0 : 1;
+            Grid.SetRow(tabs, 0);
+            root.Children.Add(tabs);
+
+            var footer = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var suppressCheckBox = new CheckBox
+            {
+                Content = LocalizationManager.GetString("ReadMeDoNotShowAtStartup"),
+                IsChecked = LoadSuppressReadMeOnStartup(),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            suppressCheckBox.Checked += (_, __) => SaveSuppressReadMeOnStartup(true);
+            suppressCheckBox.Unchecked += (_, __) => SaveSuppressReadMeOnStartup(false);
+            Grid.SetColumn(suppressCheckBox, 0);
+            footer.Children.Add(suppressCheckBox);
 
             var closeButton = new Button
             {
                 Content = LocalizationManager.GetString("ButtonClose"),
                 Width = 90,
                 Height = 32,
-                Margin = new Thickness(0, 16, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Right,
                 IsDefault = true
             };
             closeButton.Click += (_, __) => helpWindow.Close();
+            Grid.SetColumn(closeButton, 1);
+            footer.Children.Add(closeButton);
 
-            Grid.SetRow(closeButton, 2);
-            root.Children.Add(closeButton);
-
+            Grid.SetRow(footer, 1);
+            root.Children.Add(footer);
             helpWindow.Content = root;
             helpWindow.ShowDialog();
+        }
+
+        private bool LoadSuppressReadMeOnStartup()
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                if (!File.Exists(path)) return false;
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                return doc.RootElement.TryGetProperty("SuppressReadMeOnStartup", out var value)
+                    && value.ValueKind == JsonValueKind.True;
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine("讀取讀我啟動顯示設定失敗：" + ex.Message);
+                return false;
+            }
+        }
+
+        private void SaveSuppressReadMeOnStartup(bool suppress)
+        {
+            try
+            {
+                string path = GetUserSettingsFilePath();
+                Dictionary<string, object?> settings = new Dictionary<string, object?>();
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        settings = JsonSerializer.Deserialize<Dictionary<string, object?>>(File.ReadAllText(path))
+                            ?? new Dictionary<string, object?>();
+                    }
+                    catch { }
+                }
+                settings["SuppressReadMeOnStartup"] = suppress;
+                File.WriteAllText(path, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine("儲存讀我啟動顯示設定失敗：" + ex.Message);
+            }
         }
 
         private void MenuGitHub_Click(object sender, RoutedEventArgs e)
@@ -51726,8 +51780,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
-            // 快速點選時，以最新滑鼠操作為準，取消先前尚未完成的選取/捲動還原。
+            // 使用者每次以滑鼠操作 DataGrid，都立即使先前排隊的自動定位失效。
+            // 不只在 ScrollBar 抑制旗標啟用時才增加世代，避免 Scan/Refresh 後
+            // 尚未執行的舊 Dispatcher 回呼覆蓋使用者最新點選的位置。
             Interlocked.Increment(ref _editSelectionRestoreGeneration);
+            Interlocked.Increment(ref _dataGridAutoRestoreGeneration);
+
+            DependencyObject? initialMouseSource = e.OriginalSource as DependencyObject;
+            bool initialClickOnScrollBar =
+                FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(initialMouseSource) != null;
+            if (!initialClickOnScrollBar)
+            {
+                _suppressDataGridAutoScrollAfterBatch = false;
+                _dataGridScrollBarUserInteracted = false;
+            }
 
             {
                 string sourceType = e.OriginalSource?.GetType().FullName ?? "<null>";

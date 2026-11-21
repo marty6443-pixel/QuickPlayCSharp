@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ 键盘快捷键</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>读我</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>启动时不显示此页</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ 关于 GPC</value>
@@ -2856,7 +2862,7 @@ AI 生成的图片仍可在此位置取得：
     <value>请选择原本由 QuickPlay 导出的 INI 文件</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>快捷键说明</value>
+    <value>GamePowerCenter说明</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API 错误</value>
@@ -2874,7 +2880,7 @@ AI 生成的图片仍可在此位置取得：
     <value>Game Power Center - 复古游戏管理前端</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>快捷键说明</value>
+    <value>打开“读我”分页</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>更改搜索模式（直接循环切换，不打开下拉菜单）</value>

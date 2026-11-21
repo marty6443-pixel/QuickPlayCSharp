@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -152,6 +152,12 @@
   </data>
   <data name="ShortcutHelp" xml:space="preserve">
     <value>⌨️ 바로 가기 키</value>
+  </data>
+  <data name="ReadMe" xml:space="preserve">
+    <value>읽어보기</value>
+  </data>
+  <data name="ReadMeDoNotShowAtStartup" xml:space="preserve">
+    <value>시작할 때 이 페이지 표시 안 함</value>
   </data>
   <data name="AboutGpc" xml:space="preserve">
     <value>ℹ️ GPC 정보</value>
@@ -2849,7 +2855,7 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
     <value>기존 QuickPlay에서 내보낸 INI 파일을 선택하세요</value>
   </data>
   <data name="MainShortcutHelpTitle" xml:space="preserve">
-    <value>키보드 단축키</value>
+    <value>GamePowerCenter 도움말</value>
   </data>
   <data name="MainApiErrorTitle" xml:space="preserve">
     <value>API 오류</value>
@@ -2867,7 +2873,7 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
     <value>Game Power Center - 레트로 게임 관리 프런트엔드</value>
   </data>
   <data name="MainShortcutF1" xml:space="preserve">
-    <value>키보드 단축키 도움말</value>
+    <value>읽어보기 탭 열기</value>
   </data>
   <data name="MainShortcutF2" xml:space="preserve">
     <value>검색 모드 변경(드롭다운을 열지 않고 순환 전환)</value>
