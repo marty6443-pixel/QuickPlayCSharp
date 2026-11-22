@@ -2,7 +2,7 @@
 name: "Bug Report"
 description: "Report a problem or unexpected behavior in GamePowerCenter."
 title: "[Bug]: "
-labels: []
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
