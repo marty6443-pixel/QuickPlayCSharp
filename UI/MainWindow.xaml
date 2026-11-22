@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.MainWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:QuickPlayCSharp.UI"
@@ -199,6 +199,11 @@
                         <Separator/>
                         <MenuItem x:Name="MenuAbout" Header="{core:Loc AboutGpc}" Click="MenuAbout_Click"/>
                         <MenuItem x:Name="MenuGitHub" Header="{core:Loc GithubProject}" Click="MenuGitHub_Click"/>
+                        <MenuItem x:Name="MenuFeedbackSupport" Header="{core:Loc FeedbackSupport}">
+                            <MenuItem Header="{core:Loc FeedbackBugReport}" Click="MenuFeedbackBugReport_Click"/>
+                            <MenuItem Header="{core:Loc FeedbackFeatureRequest}" Click="MenuFeedbackFeatureRequest_Click"/>
+                            <MenuItem Header="{core:Loc FeedbackCommunityDiscussions}" Click="MenuFeedbackCommunityDiscussions_Click"/>
+                        </MenuItem>
                         <Separator/>
                         <MenuItem x:Name="MenuGameStatics" Header="{core:Loc GameStatistics}" Click="MenuGameStatics_Click"/>
                     </MenuItem>

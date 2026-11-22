@@ -39384,6 +39384,41 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void OpenFeedbackSupportUrl(string url)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = url,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("MsgOpenWebFailed"), ex.Message),
+                    LocalizationManager.GetString("DialogTitleError"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private void MenuFeedbackBugReport_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFeedbackSupportUrl("https://github.com/marty6443-pixel/QuickPlayCSharp/issues/new?template=bug_report.yml");
+        }
+
+        private void MenuFeedbackFeatureRequest_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFeedbackSupportUrl("https://github.com/marty6443-pixel/QuickPlayCSharp/issues/new?template=feature_request.yml");
+        }
+
+        private void MenuFeedbackCommunityDiscussions_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFeedbackSupportUrl("https://github.com/marty6443-pixel/QuickPlayCSharp/discussions");
+        }
+
         private void MenuGitHub_Click(object sender, RoutedEventArgs e)
         {
             try

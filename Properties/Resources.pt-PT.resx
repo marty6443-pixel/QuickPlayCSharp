@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -164,6 +164,18 @@
   </data>
   <data name="GithubProject" xml:space="preserve">
     <value>🌐 Projeto GitHub</value>
+  </data>
+  <data name="FeedbackSupport" xml:space="preserve">
+    <value>💬 Feedback e suporte</value>
+  </data>
+  <data name="FeedbackBugReport" xml:space="preserve">
+    <value>🐞 Comunicar um erro</value>
+  </data>
+  <data name="FeedbackFeatureRequest" xml:space="preserve">
+    <value>💡 Sugerir uma funcionalidade</value>
+  </data>
+  <data name="FeedbackCommunityDiscussions" xml:space="preserve">
+    <value>💬 Discussões da comunidade</value>
   </data>
   <data name="GameStatistics" xml:space="preserve">
     <value>📊 Estatísticas de jogos do GPC</value>
