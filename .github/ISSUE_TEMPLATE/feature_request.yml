@@ -1,0 +1,55 @@
+
+name: "Feature Request"
+description: "Suggest a new feature or improvement for GamePowerCenter."
+title: "[Feature]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting an improvement to GamePowerCenter!
+
+        Your ideas help shape the future of GPC.
+
+  - type: input
+    id: gpc_version
+    attributes:
+      label: GPC Version
+      description: "Which version are you currently using?"
+      placeholder: "e.g. v1.0.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: "What problem are you trying to solve?"
+      placeholder: "Describe the current limitation or inconvenience."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Feature
+      description: "Describe the feature or improvement you would like."
+      placeholder: "Explain how you would like it to work."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: "Have you considered any alternative solutions?"
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context
+      description: "Add screenshots, examples, or other relevant information."
+    validations:
+      required: false
