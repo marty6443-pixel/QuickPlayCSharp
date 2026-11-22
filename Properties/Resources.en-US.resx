@@ -5481,4 +5481,81 @@ Source: {0}</value>
   <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
     <value>Unable to open the game database page: {0}</value>
   </data>
-</root>
+  <data name="ExportPlatformMenu" xml:space="preserve">
+    <value>📤 Export Platform</value>
+  </data>
+  <data name="ExportPlatformBlockedEditing" xml:space="preserve">
+    <value>The data editor is still active. Please exit edit mode (save or cancel your changes) before exporting the platform.</value>
+  </data>
+  <data name="ExportPlatformBlockedTitle" xml:space="preserve">
+    <value>Cannot Export Platform</value>
+  </data>
+  <data name="ExportPlatformNotFound" xml:space="preserve">
+    <value>Platform configuration not found: {0}</value>
+  </data>
+  <data name="ExportPlatformFailedTitle" xml:space="preserve">
+    <value>Platform Export Failed</value>
+  </data>
+  <data name="ExportPlatformInvalidFileName" xml:space="preserve">
+    <value>The platform name cannot be used as an export file name.</value>
+  </data>
+  <data name="ExportPlatformCompletedMessage" xml:space="preserve">
+    <value>Platform export completed.
+
+Platform: {0}
+Basic game records: {1}
+Groups: {2}
+
+File location:
+{3}</value>
+  </data>
+  <data name="ExportPlatformCompletedTitle" xml:space="preserve">
+    <value>Platform Export Completed</value>
+  </data>
+  <data name="ExportPlatformFailedMessage" xml:space="preserve">
+    <value>Failed to export platform {0}.
+
+{1}</value>
+  </data>
+<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 Import Platform</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>Select Platform Export ZIP</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>Platform export (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>Import Validation Passed</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>Import Validation Failed</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>Target platform configuration was not found: {0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>The ZIP is missing required data or has an incomplete structure.</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>Unsupported export format version: {0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>The manifest, platform configuration, game data, or group data are inconsistent.</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>Unknown source platform type: {0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>Source platform “{0}” is {1}, while target platform “{2}” is {3}. These types are incompatible.</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>Game or group data contains invalid records.</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>The export file passed validation. No data has been written.
+
+Source platform: {0}
+Platform type: {1}
+Game records: {2}
+Groups: {3}
+GPC version: {4}
+Exported: {5}
+
+Actual import will be implemented in the next stage.</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>The selected file is not a valid or complete ZIP archive.</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>JSON data in the ZIP could not be read: {0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>An error occurred while validating the import file: {0}</value></data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>Confirm Platform Import</value></data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>Platform Import Report</value></data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>Import platform “{0}”?
+Complete game data: {1}
+Platform basic records: {2}
+Groups: {3}
+
+Existing data for this platform will be overwritten. Each ROM is checked before import. Missing ROMs are excluded from GameData but retained in the platform basic database.</value></data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>Platform: {0}</value></data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>Game records in ZIP: {0}</value></data>
+  <data name="ImportPlatformReportImported" xml:space="preserve"><value>Added to GameData: {0}</value></data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>ROM files not found: {0}</value></data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>Platform basic data: {0}</value></data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>Group data: {0}</value></data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite partial write: {0}</value></data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>Game list refresh: {0}</value></data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>ROM not found: {0} (original path: {1})</value></data>
+  <data name="ImportPlatformError" xml:space="preserve"><value>Import error: {0}</value></data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>Game list refresh failed: {0}</value></data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>SQLite partial platform write failed. Check the diagnostic log.</value></data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 Create Arcade Platform from Arcade Export</value></data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 Create Platform from Export File</value></data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 Create Platform from Softlist Export</value></data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>Select Platform Export ZIP</value></data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>The Arcade platform already exists.</value></data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>The selected ZIP platform type does not match this creation option.</value></data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>A platform named “{0}” already exists. Clear and overwrite it?</value></data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>Enter Platform Name</value></data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>Enter the new platform name:</value></data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>OK</value></data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>Cancel</value></data>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>Diagnosing...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>Repairing...</value></data></root>

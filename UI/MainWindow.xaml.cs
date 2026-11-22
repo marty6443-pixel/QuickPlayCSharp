@@ -1780,6 +1780,7 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         private sealed class PlatformBasicGameDatabase
         {
+            public PlatformBasicGameDatabase() { }
             public int Version { get; set; } = 1;
             public string PlatformName { get; set; } = string.Empty;
             public List<PlatformBasicGameRecord> Games { get; set; } = new List<PlatformBasicGameRecord>();
@@ -1816,6 +1817,7 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         private sealed class PlatformGroupRecoveryDatabase
         {
+            public PlatformGroupRecoveryDatabase() { }
             public int Version { get; set; } = 1;
             public string PlatformName { get; set; } = string.Empty;
             public List<PlatformGroupRecoveryRecord> Groups { get; set; } = new List<PlatformGroupRecoveryRecord>();
@@ -1823,12 +1825,42 @@ namespace QuickPlayCSharp.UI
 
         private sealed class PlatformGroupRecoveryRecord
         {
+            public PlatformGroupRecoveryRecord() { }
             public string GroupId { get; set; } = string.Empty;
             public string AnchorRomFileName { get; set; } = string.Empty;
             public string ParentRomName { get; set; } = string.Empty;
             public string ParentAlternativeName { get; set; } = string.Empty;
             public bool ParentIsGroupExpanded { get; set; }
             public List<string> MemberRomFileNames { get; set; } = new List<string>();
+        }
+
+        private sealed class PlatformExportManifest
+        {
+            public PlatformExportManifest() { }
+            public int ExportFormatVersion { get; set; } = 1;
+            public string GpcVersion { get; set; } = string.Empty;
+            public DateTime ExportedAt { get; set; } = DateTime.Now;
+            public string PlatformName { get; set; } = string.Empty;
+            public string PlatformCategory { get; set; } = string.Empty;
+            public string PlatformType { get; set; } = "General";
+            public int GameRecordCount { get; set; }
+            public bool IncludesImages { get; set; } = false;
+            public bool IncludesRoms { get; set; } = false;
+            public bool IncludesEmulatorExecutables { get; set; } = false;
+            public bool IncludesRomCacheDatabase { get; set; } = false;
+        }
+
+        private sealed class PlatformImportValidationResult
+        {
+            public PlatformImportValidationResult() { }
+            public bool IsValid { get; set; }
+            public string Message { get; set; } = string.Empty;
+            public PlatformExportManifest? Manifest { get; set; }
+            public PlatformBasicGameDatabase? BasicDatabase { get; set; }
+            public PlatformGroupRecoveryDatabase? GroupDatabase { get; set; }
+            public CustomPlatformConfig? PlatformConfig { get; set; }
+            public PlatformImageConfig? ImageConfig { get; set; }
+            public List<GameRom>? GameData { get; set; }
         }
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
         private string _savedTargetTag = string.Empty;
@@ -3422,6 +3454,7 @@ namespace QuickPlayCSharp.UI
         {
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
+            EnsureExportDirectories();
             MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
             InstallGroupSelectionKeyboardHandler();
             InstallGlobalGameNavigationKeyboardHandler();
@@ -5470,6 +5503,7 @@ namespace QuickPlayCSharp.UI
             var fullDiagnosticStopwatch = Stopwatch.StartNew();
             //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}; MemoryRows={_allScannedRoms?.Count ?? 0}");
             _isRunningFullGameDataDiagnostic = true;
+            ShowGameDataDiagnosticProgress("GameDataDiagnosticProgress");
             IsEnabled = false;
             if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = false;
             try
@@ -5510,6 +5544,7 @@ namespace QuickPlayCSharp.UI
                 // 只有 IsNameExchanged=true 的紀錄需要交換回來；接著一律設為 false，
                 // 並立即完整寫入 SQLite。此階段成功前，不繼續後續診斷，避免把未正規化資料當成基準。
                 var repairHistory = new List<string>();
+                await UpdateGameDataDiagnosticProgressAsync("GameDataRepairProgress");
                 _allScannedRoms ??= new List<GameRom>();
                 var nameExchangeSnapshots = _allScannedRoms
                     .Where(rom => rom != null && rom.IsNameExchanged)
@@ -5584,6 +5619,7 @@ namespace QuickPlayCSharp.UI
                 // Phase 1 成功後才產生初始報告，依固定順序處理兩種可修復問題：
                 // 2. DisplayMargin 格式異常；3. 重複 Child PathName；最後掃描圖檔與說明書。
                 // 不論使用者選擇修正或略過，最後都重新診斷一次並輸出同一份最終報告。
+                await UpdateGameDataDiagnosticProgressAsync("GameDataDiagnosticProgress");
                 string report = await BuildAndWriteReportAsync();
 
                 // Phase 2：檢查並依使用者選擇修正 DisplayMargin。
@@ -5596,6 +5632,7 @@ namespace QuickPlayCSharp.UI
 
                     if (answer == MessageBoxResult.Yes)
                     {
+                        await UpdateGameDataDiagnosticProgressAsync("GameDataRepairProgress");
                         _allScannedRoms ??= new List<GameRom>();
                         var marginOriginalValues = _allScannedRoms
                             .Where(r => r != null)
@@ -5653,6 +5690,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // Phase 3：第二種問題一定在 DisplayMargin 問答與處理結束後才檢查、詢問。
+                await UpdateGameDataDiagnosticProgressAsync("GameDataDiagnosticProgress");
                 List<GameRom> duplicateChildren = FindDuplicateChildRoms();
                 int duplicateGroups = (_allScannedRoms ?? new List<GameRom>())
                     .Where(r => r != null && r.IsGroupChild &&
@@ -5669,6 +5707,7 @@ namespace QuickPlayCSharp.UI
                     //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][DuplicateChildRepairPrompt] DuplicateGroups={duplicateGroups}; DuplicateRows={duplicateChildren.Count}; UserChoice={(repair ? "Repair" : "Cancel/No")}");
                     if (repair)
                     {
+                        await UpdateGameDataDiagnosticProgressAsync("GameDataRepairProgress");
                         string repairStart = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}] 開始修復重複 Child PathName；群組={duplicateGroups}; 預計移除={duplicateChildren.Count}";
                         _allScannedRoms ??= new List<GameRom>();
                         List<GameRom> originalRomList = _allScannedRoms.ToList();
@@ -5714,6 +5753,7 @@ namespace QuickPlayCSharp.UI
 
                 // Phase 4：完整掃描所有平台的遊戲圖檔與說明書。
                 // 平常啟動、F5、切換平台不再觸發完整圖檔掃描；由使用者主動執行完整診斷時才核對 ImageExists。
+                await UpdateGameDataDiagnosticProgressAsync("GameDataDiagnosticProgress");
                 var imageScanStopwatch = Stopwatch.StartNew();
                 await _imageScanGate.WaitAsync();
                 try
@@ -5739,6 +5779,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 所有階段都處理完（或使用者選擇略過/掃描失敗）後，統一重新診斷並寫入最終報告。
+                await UpdateGameDataDiagnosticProgressAsync("GameDataDiagnosticProgress");
                 report = await BuildAndWriteReportAsync();
                 var finalReportDetails = new StringBuilder();
                 finalReportDetails.AppendLine();
@@ -5769,6 +5810,7 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                CloseGameDataDiagnosticProgress();
                 //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][End] ElapsedMs={fullDiagnosticStopwatch.ElapsedMilliseconds}; Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}");
                 _isRunningFullGameDataDiagnostic = false;
                 if (MenuGameDataFullDiagnostic != null) MenuGameDataFullDiagnostic.IsEnabled = true;
@@ -5866,6 +5908,85 @@ namespace QuickPlayCSharp.UI
         }
 
         private bool _isRunningFullGameDataDiagnostic = false;
+        private Window? _gameDataDiagnosticProgressWindow;
+        private TextBlock? _gameDataDiagnosticProgressText;
+
+        private void ShowGameDataDiagnosticProgress(string resourceKey)
+        {
+            string message = LocalizationManager.GetString(resourceKey);
+            if (_gameDataDiagnosticProgressWindow == null)
+            {
+                var text = new TextBlock
+                {
+                    Text = message,
+                    FontSize = 16,
+                    FontWeight = FontWeights.SemiBold,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 16)
+                };
+                var bar = new ProgressBar
+                {
+                    IsIndeterminate = true,
+                    Height = 8,
+                    MinWidth = 280
+                };
+                var panel = new StackPanel
+                {
+                    Margin = new Thickness(28, 24, 28, 24),
+                    HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                panel.Children.Add(text);
+                panel.Children.Add(bar);
+
+                _gameDataDiagnosticProgressWindow = new Window
+                {
+                    Title = LocalizationManager.GetString("DialogTitleFullDiagnostic"),
+                    Content = panel,
+                    Width = 360,
+                    SizeToContent = SizeToContent.Height,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    Owner = this,
+                    ResizeMode = ResizeMode.NoResize,
+                    ShowInTaskbar = false,
+                    ShowActivated = true,
+                    Topmost = true
+                };
+                _gameDataDiagnosticProgressText = text;
+                _gameDataDiagnosticProgressWindow.Show();
+            }
+            else if (_gameDataDiagnosticProgressText != null)
+            {
+                _gameDataDiagnosticProgressText.Text = message;
+            }
+
+            _gameDataDiagnosticProgressWindow?.Activate();
+        }
+
+        private async Task UpdateGameDataDiagnosticProgressAsync(string resourceKey)
+        {
+            await Dispatcher.InvokeAsync(() => ShowGameDataDiagnosticProgress(resourceKey), DispatcherPriority.Normal);
+            // 確保進度視窗先完成繪製，再開始耗時工作。
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+        }
+
+        private void CloseGameDataDiagnosticProgress()
+        {
+            try
+            {
+                if (_gameDataDiagnosticProgressWindow != null)
+                {
+                    _gameDataDiagnosticProgressWindow.Close();
+                    _gameDataDiagnosticProgressWindow = null;
+                    _gameDataDiagnosticProgressText = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[GameDataDiagnosticProgress] Close failed: {ex.Message}");
+            }
+        }
+
 
         private static string BuildFullGameDataDiagnosticReport(List<GameDataDiagnosticRow> memoryRows, string baseDirectory, string appVersion)
         {
@@ -7827,6 +7948,978 @@ namespace QuickPlayCSharp.UI
             return string.IsNullOrEmpty(key) ? category : LocalizationManager.GetString(key);
         }
 
+        private static string GetExportsRootPath() => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "exports");
+
+        private static void EnsureExportDirectories()
+        {
+            string root = GetExportsRootPath();
+            Directory.CreateDirectory(root);
+
+            // 舊版本將平台 ZIP 放在 exports/platforms。
+            // 啟動時安全搬移至 exports 根目錄，不覆蓋同名檔案。
+            string legacyPlatformsDirectory = Path.Combine(root, "platforms");
+            if (Directory.Exists(legacyPlatformsDirectory))
+            {
+                foreach (string legacyZip in Directory.GetFiles(
+                    legacyPlatformsDirectory, "*.zip", SearchOption.TopDirectoryOnly))
+                {
+                    string destination = Path.Combine(root, Path.GetFileName(legacyZip));
+                    if (!File.Exists(destination))
+                        File.Move(legacyZip, destination);
+                }
+
+                // 只有資料已搬移完且資料夾為空時才移除舊資料夾。
+                if (!Directory.EnumerateFileSystemEntries(legacyPlatformsDirectory).Any())
+                    Directory.Delete(legacyPlatformsDirectory);
+            }
+
+            // Classic Series 名稱可由使用者自行修改，不再提供 Series 匯入／匯出。
+            // 舊 series 資料夾只在空的情況下移除，避免刪除使用者既有檔案。
+            string legacySeriesDirectory = Path.Combine(root, "series");
+            if (Directory.Exists(legacySeriesDirectory) &&
+                !Directory.EnumerateFileSystemEntries(legacySeriesDirectory).Any())
+            {
+                Directory.Delete(legacySeriesDirectory);
+            }
+        }
+
+        private static string SanitizeExportFileName(string name)
+        {
+            string safe = name ?? string.Empty;
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                safe = safe.Replace(invalid, '_');
+            return safe.Trim();
+        }
+
+        private static void AddJsonToZip(ZipArchive archive, string entryName, object value)
+        {
+            ZipArchiveEntry entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            using Stream stream = entry.Open();
+            JsonSerializer.Serialize(stream, value, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        private static void AddBytesToZip(ZipArchive archive, string entryName, byte[] content)
+        {
+            ZipArchiveEntry entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+            using Stream stream = entry.Open();
+            stream.Write(content, 0, content.Length);
+        }
+
+        private void ExportPlatform_Click(string platformName)
+        {
+            // 必須在任何資料整理與檔案建立前檢查，避免匯出編輯中的不完整資料。
+            if (_isEditingMode || _isPreparingEditBackup)
+            {
+                MessageBox.Show(
+                    LocalizationManager.GetString("ExportPlatformBlockedEditing"),
+                    LocalizationManager.GetString("ExportPlatformBlockedTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(platformName))
+                return;
+
+            CustomPlatformConfig? platformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            if (platformConfig == null)
+            {
+                MessageBox.Show(
+                    string.Format(LocalizationManager.GetString("ExportPlatformNotFound"), platformName),
+                    LocalizationManager.GetString("ExportPlatformFailedTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                EnsureExportDirectories();
+
+                // 以目前記憶體中的掃描結果建立匯出快照，不讀取舊的基本資料 JSON，
+                // 也不修改原始 GameRom，避免影響畫面及名稱交換狀態。
+                List<GameRom> platformRoms = (_allScannedRoms ?? new List<GameRom>())
+                    .Where(r => r != null && string.Equals(r.Platform, platformName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                // 完整 GameData：保存該平台目前 _allScannedRoms 的完整 GameRom 結構，
+                // 但不輸出 Platform 欄位；匯入時再套用目標平台名稱。
+                // 使用獨立快照，絕不修改畫面中的原始 GameRom。
+                byte[] gameDataJson = SerializePlatformGameDataWithoutPlatform(platformRoms);
+
+                List<PlatformBasicGameRecord> gameRecords = platformRoms
+                    .Where(r => !r.IsGroupParent)
+                    .Select(ToPlatformBasicGameRecord)
+                    .Where(r => r != null && !string.IsNullOrWhiteSpace(r.RomFileName))
+                    .GroupBy(r => NormalizePlatformGameFileName(r.RomFileName), StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.First())
+                    .OrderBy(r => r.RomFileName, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var basicDatabase = new PlatformBasicGameDatabase
+                {
+                    Version = 1,
+                    PlatformName = platformName,
+                    Games = gameRecords
+                };
+
+                // 群組定義同樣從目前記憶體中的平台資料即時擷取。
+                var capturedGroups = CaptureGeneralPlatformGroups(platformRoms);
+                var groupDatabase = new PlatformGroupRecoveryDatabase
+                {
+                    Version = 1,
+                    PlatformName = platformName,
+                    Groups = capturedGroups.Select(g => new PlatformGroupRecoveryRecord
+                    {
+                        GroupId = g.GroupId,
+                        AnchorRomFileName = g.AnchorRomFileName,
+                        ParentRomName = g.ParentRomName,
+                        ParentAlternativeName = g.ParentAlternativeName,
+                        ParentIsGroupExpanded = g.ParentIsGroupExpanded,
+                        MemberRomFileNames = g.MemberRomFileNames ?? new List<string>()
+                    }).ToList()
+                };
+
+                string platformType = !string.IsNullOrWhiteSpace(platformConfig.DeviceXmlPath)
+                    ? "Softlist"
+                    : (string.Equals(platformConfig.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) ? "MAME" : "General");
+
+                var manifest = new PlatformExportManifest
+                {
+                    GpcVersion = AboutWindow.AppVersion,
+                    PlatformName = platformName,
+                    PlatformCategory = platformConfig.Category ?? string.Empty,
+                    PlatformType = platformType,
+                    GameRecordCount = gameRecords.Count
+                };
+
+                string safeName = SanitizeExportFileName(platformName);
+                if (string.IsNullOrWhiteSpace(safeName))
+                    throw new InvalidOperationException(LocalizationManager.GetString("ExportPlatformInvalidFileName"));
+
+                string zipPath = Path.Combine(GetExportsRootPath(), safeName + ".zip");
+                string tempZipPath = zipPath + ".tmp";
+                if (File.Exists(tempZipPath)) File.Delete(tempZipPath);
+
+                try
+                {
+                    using (FileStream fileStream = new FileStream(tempZipPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+                    using (ZipArchive archive = new ZipArchive(fileStream, ZipArchiveMode.Create, leaveOpen: false))
+                    {
+                        AddJsonToZip(archive, "manifest.json", manifest);
+                        AddJsonToZip(archive, "platform/platform_config.json", platformConfig);
+                        AddJsonToZip(archive, "platform/basic_games.json", basicDatabase);
+                        AddBytesToZip(archive, "platform/game_data.json", gameDataJson);
+                        AddJsonToZip(archive, "platform/groups.json", groupDatabase);
+
+                        // 匯出該平台完整圖檔／Manual 設定（只保存設定，不打包媒體檔案）。
+                        // 即使目前沒有設定也寫入空設定，匯入時才能確實清除目標平台舊設定。
+                        PlatformImageConfig imageConfig = LoadSinglePlatformConfig(platformName)
+                            ?? new PlatformImageConfig { PlatformName = platformName };
+                        imageConfig.PlatformName = platformName;
+                        AddJsonToZip(archive, "platform/image_manual_config.json", imageConfig);
+                    }
+
+                    if (File.Exists(zipPath)) File.Delete(zipPath);
+                    File.Move(tempZipPath, zipPath);
+                }
+                finally
+                {
+                    if (File.Exists(tempZipPath)) File.Delete(tempZipPath);
+                }
+
+                MessageBox.Show(
+                    string.Format(
+                        LocalizationManager.GetString("ExportPlatformCompletedMessage"),
+                        platformName,
+                        gameRecords.Count,
+                        groupDatabase.Groups.Count,
+                        zipPath),
+                    LocalizationManager.GetString("ExportPlatformCompletedTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[PlatformExport] Platform={platformName}; Error={ex}");
+                MessageBox.Show(
+                    string.Format(LocalizationManager.GetString("ExportPlatformFailedMessage"), platformName, ex.Message),
+                    LocalizationManager.GetString("ExportPlatformFailedTitle"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private static string GetPlatformImportType(CustomPlatformConfig config)
+        {
+            if (!string.IsNullOrWhiteSpace(config.DeviceXmlPath))
+                return "Softlist";
+            return string.Equals(config.Category, "大型電玩", StringComparison.OrdinalIgnoreCase)
+                ? "MAME"
+                : "General";
+        }
+
+        private PlatformImportValidationResult ValidatePlatformImportArchive(string zipPath, string targetPlatformName)
+        {
+            var result = new PlatformImportValidationResult();
+            try
+            {
+                CustomPlatformConfig? targetConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                    .FirstOrDefault(p => string.Equals(p.PlatformName, targetPlatformName, StringComparison.OrdinalIgnoreCase));
+                if (targetConfig == null)
+                {
+                    result.Message = string.Format(LocalizationManager.GetString("ImportPlatformTargetNotFound"), targetPlatformName);
+                    return result;
+                }
+
+                using var fileStream = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read, leaveOpen: false);
+
+                ZipArchiveEntry? manifestEntry = archive.GetEntry("manifest.json");
+                ZipArchiveEntry? configEntry = archive.GetEntry("platform/platform_config.json");
+                ZipArchiveEntry? gamesEntry = archive.GetEntry("platform/basic_games.json");
+                ZipArchiveEntry? gameDataEntry = archive.GetEntry("platform/game_data.json");
+                ZipArchiveEntry? groupsEntry = archive.GetEntry("platform/groups.json");
+                ZipArchiveEntry? imageConfigEntry = archive.GetEntry("platform/image_manual_config.json");
+                if (manifestEntry == null || configEntry == null || gamesEntry == null || gameDataEntry == null || groupsEntry == null)
+                {
+                    result.Message = LocalizationManager.GetString("ImportPlatformInvalidStructure");
+                    return result;
+                }
+
+                var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                using (Stream stream = manifestEntry.Open())
+                    result.Manifest = JsonSerializer.Deserialize<PlatformExportManifest>(stream, jsonOptions);
+                using (Stream stream = configEntry.Open())
+                    result.PlatformConfig = JsonSerializer.Deserialize<CustomPlatformConfig>(stream, jsonOptions);
+                using (Stream stream = gamesEntry.Open())
+                    result.BasicDatabase = JsonSerializer.Deserialize<PlatformBasicGameDatabase>(stream, jsonOptions);
+                using (Stream stream = groupsEntry.Open())
+                    result.GroupDatabase = JsonSerializer.Deserialize<PlatformGroupRecoveryDatabase>(stream, jsonOptions);
+                using (Stream stream = gameDataEntry.Open())
+                    result.GameData = JsonSerializer.Deserialize<List<GameRom>>(stream, jsonOptions);
+                if (imageConfigEntry != null)
+                {
+                    using (Stream stream = imageConfigEntry.Open())
+                        result.ImageConfig = JsonSerializer.Deserialize<PlatformImageConfig>(stream, jsonOptions);
+                }
+                else
+                {
+                    // 舊版 ZIP 沒有圖檔設定時，匯入空設定以清除目標平台舊值。
+                    result.ImageConfig = new PlatformImageConfig();
+                }
+
+                PlatformExportManifest? manifest = result.Manifest;
+                if (manifest == null || result.PlatformConfig == null || result.BasicDatabase == null || result.GroupDatabase == null || result.GameData == null || result.ImageConfig == null)
+                {
+                    result.Message = LocalizationManager.GetString("ImportPlatformInvalidStructure");
+                    return result;
+                }
+
+                if (manifest.ExportFormatVersion != 1)
+                {
+                    result.Message = string.Format(
+                        LocalizationManager.GetString("ImportPlatformUnsupportedFormat"),
+                        manifest.ExportFormatVersion);
+                    return result;
+                }
+
+                if (string.IsNullOrWhiteSpace(manifest.PlatformName) ||
+                    !string.Equals(manifest.PlatformName, result.BasicDatabase.PlatformName, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(manifest.PlatformName, result.GroupDatabase.PlatformName, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(manifest.PlatformName, result.PlatformConfig.PlatformName, StringComparison.OrdinalIgnoreCase) ||
+                    (result.BasicDatabase.Games?.Count ?? 0) != manifest.GameRecordCount)
+                {
+                    result.Message = LocalizationManager.GetString("ImportPlatformInconsistentData");
+                    return result;
+                }
+
+                string sourceType = manifest.PlatformType ?? string.Empty;
+                if (!sourceType.Equals("General", StringComparison.OrdinalIgnoreCase) &&
+                    !sourceType.Equals("MAME", StringComparison.OrdinalIgnoreCase) &&
+                    !sourceType.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Message = string.Format(LocalizationManager.GetString("ImportPlatformUnknownType"), sourceType);
+                    return result;
+                }
+
+                // 不只信任 Manifest；也比對 ZIP 內的平台設定，防止平台類型標記與實際設定不一致。
+                string payloadType = GetPlatformImportType(result.PlatformConfig);
+                if (!string.Equals(sourceType, payloadType, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(manifest.PlatformCategory, result.PlatformConfig.Category, StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Message = LocalizationManager.GetString("ImportPlatformInconsistentData");
+                    return result;
+                }
+
+                string targetType = GetPlatformImportType(targetConfig);
+                bool compatible = string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase);
+                if (!compatible)
+                {
+                    result.Message = string.Format(
+                        LocalizationManager.GetString("ImportPlatformIncompatible"),
+                        manifest.PlatformName,
+                        sourceType,
+                        targetPlatformName,
+                        targetType);
+                    return result;
+                }
+
+                // 檢查資料內容基本完整性，避免只看 ZIP 檔名或 Manifest 就誤判可匯入。
+                if (result.BasicDatabase.Games == null || result.GroupDatabase.Groups == null || result.GameData == null ||
+                    result.BasicDatabase.Games.Any(g => g == null || string.IsNullOrWhiteSpace(g.RomFileName)) ||
+                    result.GroupDatabase.Groups.Any(g => g == null || string.IsNullOrWhiteSpace(g.GroupId)) ||
+                    result.GameData.Any(g => g == null || string.IsNullOrWhiteSpace(g.RomFileName)))
+                {
+                    result.Message = LocalizationManager.GetString("ImportPlatformInvalidRecords");
+                    return result;
+                }
+
+                result.IsValid = true;
+                result.Message = string.Format(
+                    LocalizationManager.GetString("ImportPlatformValidationSucceeded"),
+                    manifest.PlatformName,
+                    sourceType,
+                    result.BasicDatabase.Games.Count,
+                    result.GroupDatabase.Groups.Count,
+                    manifest.GpcVersion,
+                    manifest.ExportedAt.ToString("yyyy-MM-dd HH:mm:ss"));
+                return result;
+            }
+            catch (InvalidDataException)
+            {
+                result.Message = LocalizationManager.GetString("ImportPlatformInvalidZip");
+                return result;
+            }
+            catch (JsonException ex)
+            {
+                result.Message = string.Format(LocalizationManager.GetString("ImportPlatformInvalidJson"), ex.Message);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                result.Message = string.Format(LocalizationManager.GetString("ImportPlatformValidationFailed"), ex.Message);
+                return result;
+            }
+        }
+
+        private async void ImportPlatform_Click(string targetPlatformName)
+        {
+            if (string.IsNullOrWhiteSpace(targetPlatformName)) return;
+
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = LocalizationManager.GetString("ImportPlatformSelectFileTitle"),
+                Filter = LocalizationManager.GetString("ImportPlatformFileFilter"),
+                InitialDirectory = GetExportsRootPath(),
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(this) != true) return;
+
+            await ImportPlatformArchiveAsync(targetPlatformName, dialog.FileName);
+        }
+
+        private async Task ImportPlatformArchiveAsync(string targetPlatformName, string zipPath, string? overrideCategory = null)
+        {
+            if (string.IsNullOrWhiteSpace(targetPlatformName) || string.IsNullOrWhiteSpace(zipPath)) return;
+
+            PlatformImportValidationResult validation = ValidatePlatformImportArchive(zipPath, targetPlatformName);
+            if (!validation.IsValid || validation.BasicDatabase == null ||
+                validation.GroupDatabase == null || validation.GameData == null)
+            {
+                MessageBox.Show(validation.Message,
+                    LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            List<CustomPlatformConfig> customPlatforms = _customPlatforms ??= new List<CustomPlatformConfig>();
+            List<GameRom> scannedRoms = _allScannedRoms ??= new List<GameRom>();
+            int targetConfigIndex = customPlatforms
+                .FindIndex(p => string.Equals(p.PlatformName, targetPlatformName, StringComparison.OrdinalIgnoreCase));
+            if (targetConfigIndex < 0) return;
+
+            // 匯入設定採整份覆蓋：ROM/CHD/XML 路徑、模擬器、預設模擬器、平台圖示、
+            // LaunchBox 線上圖片搜尋平台名及其他平台設定，全部以 ZIP 內容取代目標平台舊值。
+            CustomPlatformConfig importedPlatformConfig = validation.PlatformConfig!;
+            importedPlatformConfig.PlatformName = targetPlatformName;
+            if (!string.IsNullOrWhiteSpace(overrideCategory))
+                importedPlatformConfig.Category = overrideCategory;
+            importedPlatformConfig.Emulators ??= new List<Emulator>();
+            foreach (Emulator emulator in importedPlatformConfig.Emulators)
+                emulator.Platform = targetPlatformName;
+
+            PlatformImageConfig importedImageConfig = validation.ImageConfig ?? new PlatformImageConfig();
+            importedImageConfig.PlatformName = targetPlatformName;
+
+            int sourceCount = validation.GameData.Count;
+            if (MessageBox.Show(
+                string.Format(LocalizationManager.GetString("ImportPlatformConfirmMessage"),
+                    targetPlatformName, sourceCount, validation.BasicDatabase.Games.Count, validation.GroupDatabase.Groups.Count),
+                LocalizationManager.GetString("ImportPlatformConfirmTitle"),
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+
+            var report = new List<string>();
+            int importedCount = 0;
+            int missingCount = 0;
+            bool sqliteSucceeded = false;
+            bool basicSaved = false;
+            bool groupsSaved = false;
+            bool refreshSucceeded = false;
+            List<GameRom> importedRoms = new List<GameRom>();
+            // 保留原物件參考供失敗時還原，避免 CloneRomForDiskSnapshot 漏掉新增欄位。
+            List<GameRom> previousPlatformRoms = scannedRoms
+                .Where(r => string.Equals(r.Platform, targetPlatformName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            bool memoryReplaced = false;
+
+            try
+            {
+                // 完整 GameRom 還原。先檢查原始路徑，再依目標平台掃描目錄尋找同名 ROM。
+                foreach (GameRom source in validation.GameData)
+                {
+                    string resolvedPath = ResolveImportedRomPath(importedPlatformConfig, source);
+                    if (string.IsNullOrWhiteSpace(resolvedPath))
+                    {
+                        missingCount++;
+                        report.Add(string.Format(LocalizationManager.GetString("ImportPlatformMissingRom"), source.RomFileName, source.RomPath));
+                        continue;
+                    }
+
+                    // source 本身就是 game_data.json 還原出的完整 GameRom；直接沿用，
+                    // 避免 CloneRomForDiskSnapshot 遺漏未列入快照複製清單的新欄位。
+                    GameRom rom = source;
+                    rom.Platform = targetPlatformName;
+                    rom.RomPath = resolvedPath;
+                    rom.RomFileName = string.IsNullOrWhiteSpace(rom.RomFileName)
+                        ? Path.GetFileNameWithoutExtension(resolvedPath)
+                        : rom.RomFileName;
+                    rom.Extension = Path.GetExtension(resolvedPath);
+                    rom.IsFileMissing = false;
+                    rom.IsNameExchanged = false;
+                    rom.SortWeight = BuildSortWeight(
+                        rom.RomName,
+                        rom.Platform,
+                        rom.IsGroupChild ? (rom.ParentGroupName ?? string.Empty) : null);
+                    importedRoms.Add(rom);
+                }
+
+                // 基本資料 JSON 不依賴 ROM 是否存在，完整覆蓋保存。
+                validation.BasicDatabase.PlatformName = targetPlatformName;
+                SavePlatformBasicGameDatabaseAtomic(targetPlatformName, validation.BasicDatabase);
+                basicSaved = true;
+
+                // 群組恢復資料同樣直接覆蓋；只用目前找到的 ROM 重建可呈現的群組。
+                validation.GroupDatabase.PlatformName = targetPlatformName;
+                SavePlatformGroupRecoveryDatabase(validation.GroupDatabase);
+                groupsSaved = true;
+
+                // game_data.json 已保存完整 GameRom（包含 Parent / Child / GroupId 狀態）。
+                // 若某個群組 Parent 的 ROM 不存在，不能留下無父節點的隱藏 Child，改為一般遊戲。
+                var importedParentGroupIds = new HashSet<string>(
+                    importedRoms.Where(r => r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId))
+                        .Select(r => r.GroupId!), StringComparer.OrdinalIgnoreCase);
+                foreach (GameRom child in importedRoms.Where(r => r.IsGroupChild).ToList())
+                {
+                    if (!string.IsNullOrWhiteSpace(child.GroupId) && importedParentGroupIds.Contains(child.GroupId))
+                        continue;
+                    child.IsGroupChild = false;
+                    child.GroupId = string.Empty;
+                    child.ParentGroupName = string.Empty;
+                    child.IsVisibleOnList = true;
+                    child.DisplayMargin = "0,0,0,0";
+                    child.SortWeight = BuildSortWeight(child.RomName, child.Platform);
+                }
+
+                // 替換 _allScannedRoms 中目標平台資料，其他平台不動。
+                scannedRoms.RemoveAll(r => string.Equals(r.Platform, targetPlatformName, StringComparison.OrdinalIgnoreCase));
+                scannedRoms.AddRange(importedRoms);
+                memoryReplaced = true;
+
+                // 透過現有局部替換交易寫入 SQLite；不執行 Scan、不重建整庫。
+                sqliteSucceeded = await ReplaceScannedPlatformInSqliteAsync(targetPlatformName);
+                if (!sqliteSucceeded)
+                    throw new IOException(LocalizationManager.GetString("ImportPlatformSqliteFailed"));
+
+                // SQLite 成功後才正式覆蓋平台設定，避免預檢或 ROM 還原失敗時先破壞原設定。
+                customPlatforms[targetConfigIndex] = importedPlatformConfig;
+                SaveCustomPlatformConfigsAtomic();
+                SavePlatformImageConfigAtomic(importedImageConfig);
+                _mediaApplicabilityConfigCache.Remove(targetPlatformName);
+                _globalConfigCache.Remove(targetPlatformName);
+
+                // 匯入已完成平台設定、GameData 與 SQLite 更新。
+                // 重新建立左側平台樹狀圖，讓平台設定及遊戲數量立即反映匯入結果。
+                // UpdatePlatformTreeView() 會自行保存並還原目前選取的節點 Tag。
+                try
+                {
+                    UpdatePlatformTreeView();
+                }
+                catch (Exception treeRefreshEx)
+                {
+                    report.Add(string.Format(
+                        LocalizationManager.GetString("ImportPlatformRefreshError"),
+                        treeRefreshEx.Message));
+                    GpcDebug.WriteLine(
+                        $"[PlatformImport] TreeView refresh failed; Platform={targetPlatformName}; Error={treeRefreshEx}");
+                }
+
+                importedCount = importedRoms.Count;
+                ApplyGeneralPlatformNameExchangePolicy(importedRoms);
+
+                try
+                {
+                    RefreshCurrentListCore(true);
+                    refreshSucceeded = true;
+                }
+                catch (Exception refreshEx)
+                {
+                    report.Add(string.Format(LocalizationManager.GetString("ImportPlatformRefreshError"), refreshEx.Message));
+                }
+            }
+            catch (Exception ex)
+            {
+                if (memoryReplaced && !sqliteSucceeded)
+                {
+                    scannedRoms.RemoveAll(r => string.Equals(r.Platform, targetPlatformName, StringComparison.OrdinalIgnoreCase));
+                    scannedRoms.AddRange(previousPlatformRoms);
+                }
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformError"), ex.Message));
+                GpcDebug.WriteLine($"[PlatformImport] Platform={targetPlatformName}; Error={ex}");
+            }
+            finally
+            {
+                report.Insert(0, string.Format(LocalizationManager.GetString("ImportPlatformReportPlatform"), targetPlatformName));
+                report.Insert(1, string.Format(LocalizationManager.GetString("ImportPlatformReportZipGames"), sourceCount));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportImported"), importedCount));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportMissing"), missingCount));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportBasic"), basicSaved ? "OK" : "Failed"));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportGroups"), groupsSaved ? "OK" : "Failed"));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportSqlite"), sqliteSucceeded ? "OK" : "Failed"));
+                report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportRefresh"), refreshSucceeded ? "OK" : "Failed"));
+
+                MessageBox.Show(string.Join(Environment.NewLine, report),
+                    LocalizationManager.GetString("ImportPlatformReportTitle"),
+                    MessageBoxButton.OK,
+                    sqliteSucceeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+        }
+
+        private async Task CreatePlatformFromExportAsync(
+            string creationMode,
+            string category,
+            string? softlistParentPlatformName = null)
+        {
+            List<CustomPlatformConfig> customPlatforms = _customPlatforms ??= new List<CustomPlatformConfig>();
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = LocalizationManager.GetString("CreatePlatformFromExportSelectFileTitle"),
+                Filter = LocalizationManager.GetString("ImportPlatformFileFilter"),
+                InitialDirectory = GetExportsRootPath(),
+                CheckFileExists = true,
+                Multiselect = false,
+                FileName = creationMode == "Arcade" ? "Arcade.zip" : string.Empty
+            };
+            if (dialog.ShowDialog(this) != true) return;
+
+            PlatformExportManifest? manifest;
+            CustomPlatformConfig? sourceConfig;
+            try
+            {
+                using var fs = File.OpenRead(dialog.FileName);
+                using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
+                var manifestEntry = zip.GetEntry("manifest.json");
+                var configEntry = zip.GetEntry("platform/platform_config.json");
+                if (manifestEntry == null || configEntry == null)
+                    throw new InvalidDataException(LocalizationManager.GetString("ImportPlatformInvalidStructure"));
+                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                using (var stream = manifestEntry.Open())
+                    manifest = JsonSerializer.Deserialize<PlatformExportManifest>(stream, options);
+                using (var stream = configEntry.Open())
+                    sourceConfig = JsonSerializer.Deserialize<CustomPlatformConfig>(stream, options);
+                if (manifest == null || sourceConfig == null)
+                    throw new InvalidDataException(LocalizationManager.GetString("ImportPlatformInvalidStructure"));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string targetName;
+            string targetCategory = category;
+            if (creationMode == "Arcade")
+            {
+                targetName = "Arcade";
+                if (customPlatforms.Any(p =>
+                    string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    MessageBox.Show(LocalizationManager.GetString("CreateArcadeAlreadyExists"),
+                        LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                if (!string.Equals(manifest.PlatformType, "MAME", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+            else if (creationMode == "Softlist")
+            {
+                if (!string.Equals(manifest.PlatformType, "Softlist", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // Softlist 第三層是父 Software List；第四層平台名稱必須由
+                //「父節點 + ZIP 內 DeviceXmlPath 的 XML 檔名」決定，
+                // 不可使用 manifest.PlatformName（那是來源環境的平台名稱）。
+                string parentBaseName = (softlistParentPlatformName ?? string.Empty)
+                    .Trim()
+                    .Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+
+                if (string.IsNullOrWhiteSpace(parentBaseName))
+                {
+                    MessageBox.Show(
+                        LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                string xmlFileName = Path.GetFileNameWithoutExtension(
+                    sourceConfig.DeviceXmlPath ?? string.Empty);
+
+                if (string.IsNullOrWhiteSpace(xmlFileName))
+                {
+                    MessageBox.Show(
+                        LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                targetName = $"{parentBaseName} - {xmlFileName}-SL";
+
+                var parentConfig = customPlatforms
+                    .FirstOrDefault(p =>
+                        string.Equals(
+                            p.PlatformName,
+                            softlistParentPlatformName,
+                            StringComparison.OrdinalIgnoreCase));
+
+                if (parentConfig == null)
+                {
+                    MessageBox.Show(
+                        LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // 新第四層平台必須沿用第三層所屬分類。
+                targetCategory = parentConfig.Category ?? string.Empty;
+            }
+            else
+            {
+                if (!string.Equals(manifest.PlatformType, "General", StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                targetName = PromptForNewPlatformName();
+                if (string.IsNullOrWhiteSpace(targetName)) return;
+            }
+
+            bool exists = customPlatforms.Any(p =>
+                string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
+            if (exists)
+            {
+                if (creationMode == "Arcade") return;
+                if (MessageBox.Show(string.Format(LocalizationManager.GetString("CreatePlatformOverwriteConfirm"), targetName),
+                    LocalizationManager.GetString("ImportPlatformConfirmTitle"), MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    return;
+            }
+
+            // 先建立/替換目標平台設定，讓共用匯入驗證與匯入流程可以沿用。
+            var newConfig = JsonSerializer.Deserialize<CustomPlatformConfig>(
+                JsonSerializer.Serialize(sourceConfig),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new CustomPlatformConfig();
+            newConfig.PlatformName = targetName;
+            if (!string.IsNullOrWhiteSpace(targetCategory))
+                newConfig.Category = targetCategory;
+            targetCategory = newConfig.Category ?? string.Empty;
+            newConfig.Emulators ??= new List<Emulator>();
+            foreach (var emulator in newConfig.Emulators) emulator.Platform = targetName;
+
+            int existingIndex = customPlatforms.FindIndex(p =>
+                string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
+            CustomPlatformConfig? previousConfig = existingIndex >= 0 ? customPlatforms[existingIndex] : null;
+            if (existingIndex >= 0)
+                customPlatforms[existingIndex] = newConfig;
+            else
+                customPlatforms.Add(newConfig);
+
+            try
+            {
+                // 建立目標設定後先執行完整 ZIP 預檢；失敗時回復原設定，不留下空殼平台。
+                PlatformImportValidationResult preflight = ValidatePlatformImportArchive(dialog.FileName, targetName);
+                if (!preflight.IsValid)
+                    throw new InvalidDataException(preflight.Message);
+
+                SaveCustomPlatformConfigsAtomic();
+                await ImportPlatformArchiveAsync(targetName, dialog.FileName, targetCategory);
+            }
+            catch (Exception ex)
+            {
+                if (existingIndex >= 0 && previousConfig != null)
+                    customPlatforms[existingIndex] = previousConfig;
+                else
+                    customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
+                SaveCustomPlatformConfigsAtomic();
+                MessageBox.Show(ex.Message, LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                UpdatePlatformTreeView();
+            }
+        }
+
+        private string PromptForNewPlatformName()
+        {
+            var window = new Window
+            {
+                Title = LocalizationManager.GetString("CreatePlatformNameTitle"),
+                Width = 480,
+                MinWidth = 420,
+                Height = 205,
+                MinHeight = 190,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.CanResize,
+                ShowInTaskbar = false
+            };
+
+            // 使用垂直排列，避免長語系提示文字與輸入框擠在同一列。
+            // TextBox 以 Grid 欄寬自動伸展，確保右側內容不會被裁切。
+            var panel = new Grid
+            {
+                Margin = new Thickness(16)
+            };
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var prompt = new TextBlock
+            {
+                Text = LocalizationManager.GetString("CreatePlatformNamePrompt"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(prompt, 0);
+            panel.Children.Add(prompt);
+
+            var input = new TextBox
+            {
+                Margin = new Thickness(0, 0, 0, 12),
+                Height = 30,
+                MinWidth = 0,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(input, 1);
+            panel.Children.Add(input);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            var ok = new Button
+            {
+                Content = LocalizationManager.GetString("CreatePlatformDialogOK"),
+                Width = 82,
+                Margin = new Thickness(4)
+            };
+            var cancel = new Button
+            {
+                Content = LocalizationManager.GetString("CreatePlatformDialogCancel"),
+                Width = 82,
+                Margin = new Thickness(4)
+            };
+
+            string value = string.Empty;
+            ok.Click += (_, _) =>
+            {
+                value = input.Text.Trim();
+                if (!string.IsNullOrWhiteSpace(value))
+                    window.DialogResult = true;
+            };
+            cancel.Click += (_, _) => window.DialogResult = false;
+
+            buttons.Children.Add(ok);
+            buttons.Children.Add(cancel);
+            Grid.SetRow(buttons, 3);
+            panel.Children.Add(buttons);
+
+            window.Content = panel;
+            window.Loaded += (_, _) =>
+            {
+                input.Focus();
+                input.SelectAll();
+            };
+
+            return window.ShowDialog() == true ? value : string.Empty;
+        }
+
+        private static byte[] SerializePlatformGameDataWithoutPlatform(IEnumerable<GameRom> platformRoms)
+        {
+            // 逐筆序列化完整 GameRom，再從 JSON 物件移除 Platform 欄位。
+            // 這比手工維護欄位清單安全，新增 GameRom 屬性時匯出也會自動包含。
+            using var output = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Indented = true }))
+            {
+                writer.WriteStartArray();
+                foreach (GameRom rom in platformRoms ?? Enumerable.Empty<GameRom>())
+                {
+                    using JsonDocument document = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(rom));
+                    writer.WriteStartObject();
+                    foreach (JsonProperty property in document.RootElement.EnumerateObject())
+                    {
+                        if (string.Equals(property.Name, "Platform", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        property.WriteTo(writer);
+                    }
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
+            return output.ToArray();
+        }
+
+        private void SaveCustomPlatformConfigsAtomic()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
+            string tempPath = path + ".import.tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string json = JsonSerializer.Serialize(_customPlatforms ?? new List<CustomPlatformConfig>(),
+                new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(tempPath, json);
+            if (File.Exists(path)) File.Replace(tempPath, path, null);
+            else File.Move(tempPath, path);
+        }
+
+        private static void SavePlatformImageConfigAtomic(PlatformImageConfig importedConfig)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            string tempPath = path + ".import.tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+            List<PlatformImageConfig> configs = new List<PlatformImageConfig>();
+            if (File.Exists(path))
+            {
+                try
+                {
+                    configs = JsonSerializer.Deserialize<List<PlatformImageConfig>>(File.ReadAllText(path),
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new List<PlatformImageConfig>();
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidDataException("無法讀取既有平台圖檔設定，為避免覆蓋其他平台設定，已取消匯入。", ex);
+                }
+            }
+
+            configs.RemoveAll(c => string.Equals(c.PlatformName, importedConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
+            configs.Add(importedConfig);
+
+            string json = JsonSerializer.Serialize(configs, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(tempPath, json);
+            if (File.Exists(path)) File.Replace(tempPath, path, null);
+            else File.Move(tempPath, path);
+        }
+
+        private static void SavePlatformBasicGameDatabaseAtomic(string platformName, PlatformBasicGameDatabase database)
+        {
+            string path = GetPlatformBasicDatabasePath(platformName);
+            string tempPath = path + ".import.tmp";
+            database.PlatformName = platformName;
+            string json = JsonSerializer.Serialize(database, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(tempPath, json);
+            if (File.Exists(path)) File.Replace(tempPath, path, null);
+            else File.Move(tempPath, path);
+        }
+
+        private static string ResolveImportedRomPath(CustomPlatformConfig config, GameRom source)
+        {
+            if (source == null) return string.Empty;
+            if (!string.IsNullOrWhiteSpace(source.RomPath) && File.Exists(source.RomPath))
+                return Path.GetFullPath(source.RomPath);
+
+            string fileName = !string.IsNullOrWhiteSpace(source.RomPath)
+                ? Path.GetFileName(source.RomPath)
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(fileName) && !string.IsNullOrWhiteSpace(source.RomFileName))
+                fileName = source.RomFileName + (source.Extension ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(fileName)) return string.Empty;
+
+            var roots = new List<string>();
+            roots.AddRange(config.ScanDirectories ?? new List<string>());
+            roots.AddRange(config.ChdDirectories ?? new List<string>());
+            foreach (string root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string direct = Path.Combine(root, fileName);
+                if (File.Exists(direct)) return Path.GetFullPath(direct);
+
+                // 掃描目錄可能有子目錄；先以完整檔名比對，不以 RomName 推測檔名。
+                try
+                {
+                    string found = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                        .FirstOrDefault(path => string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(found)) return Path.GetFullPath(found);
+                }
+                catch (UnauthorizedAccessException) { }
+                catch (IOException) { }
+            }
+
+            // 若匯出路徑不存在，使用 RomFileName + 允許副檔名作第二次比對。
+            string baseName = string.IsNullOrWhiteSpace(source.RomFileName)
+                ? Path.GetFileNameWithoutExtension(fileName)
+                : source.RomFileName;
+            var extensions = (config.AllowedExtensions ?? new List<string>())
+                .Concat(config.ChdExtensions ?? new List<string>())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.StartsWith(".", StringComparison.Ordinal) ? x : "." + x)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (string root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (string extension in extensions)
+                {
+                    string candidateName = baseName + extension;
+                    string direct = Path.Combine(root, candidateName);
+                    if (File.Exists(direct)) return Path.GetFullPath(direct);
+                    try
+                    {
+                        string found = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                            .FirstOrDefault(path => string.Equals(Path.GetFileName(path), candidateName, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(found)) return Path.GetFullPath(found);
+                    }
+                    catch (UnauthorizedAccessException) { }
+                    catch (IOException) { }
+                }
+            }
+            return string.Empty;
+        }
+
         private TreeViewItem CreateIconicTreeViewItem(string headerText, string tagValue, string iconRelativePath)
         {
             var item = new TreeViewItem { Tag = tagValue };
@@ -7899,6 +8992,32 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuAdd);
                     hasMenu = true;
+
+                    if (catName == "大型電玩")
+                    {
+                        bool arcadeExists = (_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
+                            string.Equals(p.PlatformName, "Arcade", StringComparison.OrdinalIgnoreCase));
+                        if (!arcadeExists)
+                        {
+                            var createArcade = new MenuItem { Header = LocalizationManager.GetString("CreateArcadeFromExportMenu") };
+                            createArcade.Click += async (_, _) =>
+                            {
+                                item.IsSelected = true;
+                                await CreatePlatformFromExportAsync("Arcade", "大型電玩");
+                            };
+                            menu.Items.Add(createArcade);
+                        }
+                    }
+                    else
+                    {
+                        var createFromExport = new MenuItem { Header = LocalizationManager.GetString("CreatePlatformFromExportMenu") };
+                        createFromExport.Click += async (_, _) =>
+                        {
+                            item.IsSelected = true;
+                            await CreatePlatformFromExportAsync("General", catName);
+                        };
+                        menu.Items.Add(createFromExport);
+                    }
                 }
             }
             // 2. Softlist 第二層容器 ("PLAT_Softlist") 與 第三層 (-SL 平台)
@@ -7921,6 +9040,27 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEdit);
 
+                if (tagValue.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
+                    !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) &&
+                    tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
+                    !tagValue.Contains(" - ", StringComparison.Ordinal))
+                {
+                    var createSoftlist = new MenuItem { Header = LocalizationManager.GetString("CreateSoftlistPlatformFromExportMenu") };
+                    createSoftlist.Click += async (_, _) =>
+                    {
+                        item.IsSelected = true;
+                        string softlistParentPlatformName = tagValue.Substring("PLAT_".Length);
+                        await CreatePlatformFromExportAsync(
+                            "Softlist",
+                            string.Empty,
+                            softlistParentPlatformName);
+                    };
+                    menu.Items.Add(createSoftlist);
+                }
+
+                // Softlist 第二層容器與第三層 Software List 節點不是可匯入／匯出的平台。
+                // 只有第四層實際 Software 節點（tag 含 " - "）才沿用下一分支的匯入／匯出選項。
+
                 hasMenu = true;
             }
             // 3. 一般具體平台與第四層裝置平台（排除 Softlist 第二/三層）
@@ -7933,6 +9073,27 @@ namespace QuickPlayCSharp.UI
                     BtnEditPlatform_Click(s, e);
                 };
                 menu.Items.Add(mnuEdit);
+
+                string contextPlatformName = tagValue.Substring("PLAT_".Length);
+                if ((_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
+                    string.Equals(p.PlatformName, contextPlatformName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var mnuImport = new MenuItem { Header = LocalizationManager.GetString("ImportPlatformMenu") };
+                    mnuImport.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        ImportPlatform_Click(contextPlatformName);
+                    };
+                    menu.Items.Add(mnuImport);
+
+                    var mnuExport = new MenuItem { Header = LocalizationManager.GetString("ExportPlatformMenu") };
+                    mnuExport.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        ExportPlatform_Click(contextPlatformName);
+                    };
+                    menu.Items.Add(mnuExport);
+                }
 
                 var mnuEmu = new MenuItem { Header = LocalizationManager.GetString("SetEmulatorMenu") };
                 mnuEmu.Click += (s, e) =>

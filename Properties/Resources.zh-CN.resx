@@ -5488,4 +5488,81 @@ A：{0}
   <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
     <value>无法打开游戏资料页面：{0}</value>
   </data>
-</root>
+  <data name="ExportPlatformMenu" xml:space="preserve">
+    <value>📤 导出平台</value>
+  </data>
+  <data name="ExportPlatformBlockedEditing" xml:space="preserve">
+    <value>当前仍处于数据编辑模式，请先结束编辑模式（保存或取消编辑），再导出平台。</value>
+  </data>
+  <data name="ExportPlatformBlockedTitle" xml:space="preserve">
+    <value>无法导出平台</value>
+  </data>
+  <data name="ExportPlatformNotFound" xml:space="preserve">
+    <value>找不到平台设置：{0}</value>
+  </data>
+  <data name="ExportPlatformFailedTitle" xml:space="preserve">
+    <value>平台导出失败</value>
+  </data>
+  <data name="ExportPlatformInvalidFileName" xml:space="preserve">
+    <value>平台名称无法用作导出文件名。</value>
+  </data>
+  <data name="ExportPlatformCompletedMessage" xml:space="preserve">
+    <value>平台导出完成。
+
+平台：{0}
+游戏基本资料：{1} 条
+群组：{2} 组
+
+文件位置：
+{3}</value>
+  </data>
+  <data name="ExportPlatformCompletedTitle" xml:space="preserve">
+    <value>平台导出完成</value>
+  </data>
+  <data name="ExportPlatformFailedMessage" xml:space="preserve">
+    <value>平台导出失败：{0}
+
+{1}</value>
+  </data>
+<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 导入平台</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>选择平台导出 ZIP</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>平台导出文件 (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>导入检查通过</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>导入检查失败</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>找不到目标平台设置：{0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>ZIP 缺少必要数据，或数据结构不完整。</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>不支持此导出格式版本：{0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>Manifest、平台设置、游戏数据或分组数据彼此不一致。</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>无法识别来源平台类型：{0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>来源平台“{0}”类型为 {1}，目标平台“{2}”类型为 {3}，两者不兼容。</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>游戏基本资料或分组资料包含无效项目。</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>导入文件检查通过，尚未写入任何数据。
+
+来源平台：{0}
+平台类型：{1}
+游戏资料：{2} 条
+分组：{3} 组
+GPC 版本：{4}
+导出时间：{5}
+
+下一阶段才会执行实际导入。</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>所选文件不是有效或完整的 ZIP。</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>ZIP 内的 JSON 数据无法读取：{0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>检查导入文件时发生错误：{0}</value></data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>确认导入平台</value></data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>平台导入报告</value></data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>确定导入平台“{0}”吗？
+完整游戏数据：{1} 条
+平台基本资料：{2} 条
+分组：{3} 组
+
+同名平台资料将直接覆盖。导入前逐项检查 ROM 是否存在；不存在的项目不会加入 GameData，但会保留在平台基本资料中。</value></data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>平台：{0}</value></data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>ZIP 游戏资料：{0} 条</value></data>
+  <data name="ImportPlatformReportImported" xml:space="preserve"><value>加入 GameData：{0} 条</value></data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>找不到 ROM：{0} 条</value></data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>平台基本资料：{0}</value></data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>分组资料：{0}</value></data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite 局部写入：{0}</value></data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>游戏列表刷新：{0}</value></data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>找不到 ROM：{0}（原路径：{1}）</value></data>
+  <data name="ImportPlatformError" xml:space="preserve"><value>导入错误：{0}</value></data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>游戏列表刷新失败：{0}</value></data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>SQLite 平台局部写入失败，请检查诊断日志。</value></data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 使用 Arcade 导出文件创建 Arcade 平台</value></data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 使用导出文件创建平台</value></data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 使用 Softlist 导出文件创建平台</value></data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>选择平台导出 ZIP</value></data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>Arcade 平台已经存在。</value></data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>所选 ZIP 的平台类型与此创建方式不匹配。</value></data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>同名平台“{0}”已存在。是否清空并覆盖？</value></data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>输入平台名称</value></data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>请输入新平台名称：</value></data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>确定</value></data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>取消</value></data>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>诊断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修复中...</value></data></root>

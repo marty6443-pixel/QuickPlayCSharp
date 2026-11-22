@@ -5488,4 +5488,81 @@ Origem: {0}</value>
   <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
     <value>Não foi possível abrir a página do jogo: {0}</value>
   </data>
-</root>
+  <data name="ExportPlatformMenu" xml:space="preserve">
+    <value>📤 Exportar plataforma</value>
+  </data>
+  <data name="ExportPlatformBlockedEditing" xml:space="preserve">
+    <value>O modo de edição de dados ainda está ativo. Termine o modo de edição (guardar ou cancelar as alterações) antes de exportar a plataforma.</value>
+  </data>
+  <data name="ExportPlatformBlockedTitle" xml:space="preserve">
+    <value>Não é possível exportar a plataforma</value>
+  </data>
+  <data name="ExportPlatformNotFound" xml:space="preserve">
+    <value>Configuração da plataforma não encontrada: {0}</value>
+  </data>
+  <data name="ExportPlatformFailedTitle" xml:space="preserve">
+    <value>Falha ao exportar a plataforma</value>
+  </data>
+  <data name="ExportPlatformInvalidFileName" xml:space="preserve">
+    <value>O nome da plataforma não pode ser utilizado como nome do ficheiro de exportação.</value>
+  </data>
+  <data name="ExportPlatformCompletedMessage" xml:space="preserve">
+    <value>A exportação da plataforma foi concluída.
+
+Plataforma: {0}
+Registos básicos de jogos: {1}
+Grupos: {2}
+
+Localização do ficheiro:
+{3}</value>
+  </data>
+  <data name="ExportPlatformCompletedTitle" xml:space="preserve">
+    <value>Exportação da plataforma concluída</value>
+  </data>
+  <data name="ExportPlatformFailedMessage" xml:space="preserve">
+    <value>Falha ao exportar a plataforma {0}.
+
+{1}</value>
+  </data>
+<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 Importar plataforma</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>Selecionar ZIP exportado da plataforma</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>Exportação de plataforma (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>Validação da importação concluída</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>Falha na validação da importação</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>Não foi encontrada a configuração da plataforma de destino: {0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>O ZIP não contém os dados necessários ou a estrutura está incompleta.</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>Versão do formato de exportação não suportada: {0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>O manifesto, a configuração, os jogos ou os grupos são inconsistentes.</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>Tipo de plataforma de origem desconhecido: {0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>A origem “{0}” é do tipo {1}, enquanto o destino “{2}” é do tipo {3}. Os tipos são incompatíveis.</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>Os dados dos jogos ou dos grupos contêm registos inválidos.</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>O ficheiro de exportação passou a validação. Não foram escritos dados.
+
+Plataforma de origem: {0}
+Tipo: {1}
+Jogos: {2}
+Grupos: {3}
+Versão GPC: {4}
+Exportado em: {5}
+
+A importação efetiva será implementada na fase seguinte.</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>O ficheiro selecionado não é um ZIP válido ou completo.</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>Não foi possível ler os dados JSON no ZIP: {0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>Ocorreu um erro ao validar o ficheiro: {0}</value></data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>Confirmar importação da plataforma</value></data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>Relatório de importação da plataforma</value></data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>Importar a plataforma «{0}»?
+Dados completos dos jogos: {1}
+Registos básicos: {2}
+Grupos: {3}
+
+Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será verificada; as ROM em falta não serão adicionadas ao GameData, mas serão mantidas nos dados básicos.</value></data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>Plataforma: {0}</value></data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>Dados de jogos no ZIP: {0}</value></data>
+  <data name="ImportPlatformReportImported" xml:space="preserve"><value>Adicionados ao GameData: {0}</value></data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>ROM não encontradas: {0}</value></data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>Dados básicos da plataforma: {0}</value></data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>Dados dos grupos: {0}</value></data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>Escrita parcial SQLite: {0}</value></data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>Atualização da lista: {0}</value></data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>ROM não encontrada: {0} (caminho original: {1})</value></data>
+  <data name="ImportPlatformError" xml:space="preserve"><value>Erro de importação: {0}</value></data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>Falha ao atualizar a lista de jogos: {0}</value></data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>Falha na escrita parcial da plataforma no SQLite. Consulte o registo de diagnóstico.</value></data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 Criar Arcade a partir de exportação Arcade</value></data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 Criar plataforma a partir de ficheiro de exportação</value></data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 Criar plataforma a partir de exportação Softlist</value></data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>Selecionar ZIP de exportação da plataforma</value></data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>A plataforma Arcade já existe.</value></data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>O tipo de plataforma do ZIP selecionado não corresponde a esta opção.</value></data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>A plataforma «{0}» já existe. Pretende limpar os dados e substituí-la?</value></data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>Introduzir nome da plataforma</value></data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>Introduza o nome da nova plataforma:</value></data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>OK</value></data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>Cancelar</value></data>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>A diagnosticar...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>A reparar...</value></data></root>

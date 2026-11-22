@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace QuickPlayCSharp
 {
@@ -30,5 +30,8 @@ namespace QuickPlayCSharp
 
         // 平台說明 (支援換行)
         public string PlatformDescription { get; set; } = string.Empty;
+
+        // 平台專屬 Manual PDF 資料夾；舊版 JSON 已使用此欄位，模型明確化以便匯入／匯出完整保留。
+        public string ManualPdfPath { get; set; } = string.Empty;
     }
 }

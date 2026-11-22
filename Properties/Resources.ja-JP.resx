@@ -5481,4 +5481,81 @@ ZIP への直接書き込みには対応していないため、AI 画像検索�
   <data name="OnlineSearchOpenGamePageFailed" xml:space="preserve">
     <value>ゲーム情報ページを開けませんでした：{0}</value>
   </data>
-</root>
+  <data name="ExportPlatformMenu" xml:space="preserve">
+    <value>📤 プラットフォームをエクスポート</value>
+  </data>
+  <data name="ExportPlatformBlockedEditing" xml:space="preserve">
+    <value>データ編集モード中です。プラットフォームをエクスポートする前に、編集モードを終了（保存またはキャンセル）してください。</value>
+  </data>
+  <data name="ExportPlatformBlockedTitle" xml:space="preserve">
+    <value>プラットフォームをエクスポートできません</value>
+  </data>
+  <data name="ExportPlatformNotFound" xml:space="preserve">
+    <value>プラットフォーム設定が見つかりません：{0}</value>
+  </data>
+  <data name="ExportPlatformFailedTitle" xml:space="preserve">
+    <value>プラットフォームのエクスポートに失敗しました</value>
+  </data>
+  <data name="ExportPlatformInvalidFileName" xml:space="preserve">
+    <value>プラットフォーム名をエクスポートファイル名として使用できません。</value>
+  </data>
+  <data name="ExportPlatformCompletedMessage" xml:space="preserve">
+    <value>プラットフォームのエクスポートが完了しました。
+
+プラットフォーム：{0}
+ゲーム基本データ：{1} 件
+グループ：{2} 件
+
+ファイルの場所：
+{3}</value>
+  </data>
+  <data name="ExportPlatformCompletedTitle" xml:space="preserve">
+    <value>プラットフォームのエクスポート完了</value>
+  </data>
+  <data name="ExportPlatformFailedMessage" xml:space="preserve">
+    <value>プラットフォーム {0} のエクスポートに失敗しました。
+
+{1}</value>
+  </data>
+<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 プラットフォームをインポート</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>プラットフォームのエクスポート ZIP を選択</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>プラットフォームエクスポート (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>インポート検証成功</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>インポート検証失敗</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>対象プラットフォーム設定が見つかりません: {0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>ZIP に必要なデータがないか、構造が不完全です。</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>未対応のエクスポート形式バージョン: {0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>Manifest、プラットフォーム設定、ゲームデータ、グループデータが一致しません。</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>不明なソースプラットフォーム種別: {0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>ソース「{0}」は {1}、対象「{2}」は {3} のため互換性がありません。</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>ゲームまたはグループデータに無効な項目があります。</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>エクスポートファイルの検証に成功しました。データはまだ書き込まれていません。
+
+ソースプラットフォーム: {0}
+種別: {1}
+ゲーム: {2}
+グループ: {3}
+GPC バージョン: {4}
+エクスポート日時: {5}
+
+実際のインポートは次の段階で実装します。</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>選択したファイルは有効な ZIP ではありません。</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>ZIP 内の JSON を読み込めません: {0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>インポートファイルの検証中にエラーが発生しました: {0}</value></data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>プラットフォームのインポート確認</value></data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>プラットフォームのインポート結果</value></data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>プラットフォーム「{0}」をインポートしますか？
+ゲームデータ：{1} 件
+基本データ：{2} 件
+グループ：{3}
+
+同名プラットフォームのデータは上書きされます。ROM の存在を 1 件ずつ確認し、見つからない ROM は GameData に追加せず、基本データには保持します。</value></data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>プラットフォーム：{0}</value></data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>ZIP 内のゲームデータ：{0} 件</value></data>
+  <data name="ImportPlatformReportImported" xml:space="preserve"><value>GameData に追加：{0} 件</value></data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>ROM が見つからない：{0} 件</value></data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>プラットフォーム基本データ：{0}</value></data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>グループデータ：{0}</value></data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite 部分更新：{0}</value></data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>ゲーム一覧更新：{0}</value></data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>ROM が見つかりません：{0}（元のパス：{1}）</value></data>
+  <data name="ImportPlatformError" xml:space="preserve"><value>インポートエラー：{0}</value></data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>ゲーム一覧の更新に失敗しました：{0}</value></data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>SQLite のプラットフォーム部分書き込みに失敗しました。診断ログを確認してください。</value></data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 Arcade エクスポートから Arcade プラットフォームを作成</value></data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 エクスポートファイルからプラットフォームを作成</value></data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 Softlist エクスポートからプラットフォームを作成</value></data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>プラットフォームのエクスポート ZIP を選択</value></data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>Arcade プラットフォームは既に存在します。</value></data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>選択した ZIP のプラットフォーム種別がこの作成方法と一致しません。</value></data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>「{0}」というプラットフォームは既に存在します。データを消去して上書きしますか？</value></data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>プラットフォーム名を入力</value></data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>新しいプラットフォーム名を入力してください：</value></data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>確定</value></data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>キャンセル</value></data>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>診断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修復中...</value></data></root>
