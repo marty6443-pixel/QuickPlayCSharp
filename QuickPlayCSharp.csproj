@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -21,6 +21,14 @@
   <!-- 🌟【重磅加入這段防線】：強制沒收 WinForms 的全域全自動 using 污染！ -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Resources\ReadMe\*.md">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      <TargetPath>Resources\ReadMe\%(Filename)%(Extension)</TargetPath>
+    </Content>
   </ItemGroup>
   
   <ItemGroup>

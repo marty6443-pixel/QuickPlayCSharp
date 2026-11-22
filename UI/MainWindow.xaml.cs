@@ -39233,13 +39233,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             var tabs = new TabControl();
             var readMeTab = new TabItem { Header = LocalizationManager.GetString("ReadMe") };
-            // 讀我內容先保留空白，ScrollViewer 已預留垂直捲動能力。
-            readMeTab.Content = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = new Grid()
-            };
+            readMeTab.Content = CreateReadMeViewer();
 
             var shortcutTab = new TabItem { Header = LocalizationManager.GetString("ShortcutHelp") };
             var shortcutPanel = new StackPanel { Margin = new Thickness(8) };
@@ -39341,6 +39335,96 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             root.Children.Add(footer);
             helpWindow.Content = root;
             helpWindow.ShowDialog();
+        }
+
+
+        private FrameworkElement CreateReadMeViewer()
+        {
+            string culture = LocalizationManager.CurrentCultureCode;
+            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "ReadMe");
+            string path = Path.Combine(folder, $"ReadMe.{culture}.md");
+            if (!File.Exists(path)) path = Path.Combine(folder, "ReadMe.zh-TW.md");
+
+            var document = new System.Windows.Documents.FlowDocument
+            {
+                PagePadding = new Thickness(18),
+                FontFamily = new System.Windows.Media.FontFamily("Microsoft JhengHei UI"),
+                FontSize = 14,
+                TextAlignment = TextAlignment.Left
+            };
+            string[] lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8) : new[] { "README file is missing." };
+            System.Windows.Documents.List? currentList = null;
+            foreach (string raw in lines)
+            {
+                string line = raw.TrimEnd();
+                if (string.IsNullOrWhiteSpace(line) || line == "---") { currentList = null; continue; }
+                int heading = line.StartsWith("### ") ? 3 : line.StartsWith("## ") ? 2 : line.StartsWith("# ") ? 1 : 0;
+                if (heading > 0)
+                {
+                    currentList = null;
+                    string headingText = line.Substring(heading + 1).Trim();
+                    var hp = new System.Windows.Documents.Paragraph(new System.Windows.Documents.Run(headingText))
+                    {
+                        FontWeight = FontWeights.Bold,
+                        FontSize = heading == 1 ? 23 : heading == 2 ? 19 : 16,
+                        Margin = new Thickness(0, heading == 1 ? 18 : 13, 0, 7)
+                    };
+                    document.Blocks.Add(hp);
+                    continue;
+                }
+                bool bullet = line.StartsWith("- ") || Regex.IsMatch(line, @"^\d+\. ");
+                if (bullet)
+                {
+                    if (currentList == null)
+                    {
+                        currentList = new System.Windows.Documents.List { MarkerStyle = line.StartsWith("- ") ? System.Windows.TextMarkerStyle.Disc : System.Windows.TextMarkerStyle.Decimal, Margin = new Thickness(18, 2, 0, 7) };
+                        document.Blocks.Add(currentList);
+                    }
+                    string itemText = line.StartsWith("- ") ? line.Substring(2) : Regex.Replace(line, @"^\d+\. ", "");
+                    var item = new System.Windows.Documents.ListItem();
+                    var paragraph = new System.Windows.Documents.Paragraph { Margin = new Thickness(0, 1, 0, 3) };
+                    AddReadMeInlineText(paragraph, itemText);
+                    item.Blocks.Add(paragraph);
+                    currentList.ListItems.Add(item);
+                    continue;
+                }
+                currentList = null;
+                var p = new System.Windows.Documents.Paragraph { Margin = new Thickness(0, 2, 0, 8), LineHeight = 22 };
+                AddReadMeInlineText(p, line);
+                document.Blocks.Add(p);
+            }
+            return new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = new System.Windows.Controls.RichTextBox
+                {
+                    Document = document,
+                    IsReadOnly = true,
+                    IsDocumentEnabled = false,
+                    BorderThickness = new Thickness(0),
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Padding = new Thickness(0)
+                }
+            };
+        }
+
+        private static void AddReadMeInlineText(System.Windows.Documents.Paragraph paragraph, string text)
+        {
+            var matches = Regex.Matches(text, @"\*\*(.+?)\*\*|`([^`]+)`");
+            int position = 0;
+            foreach (Match match in matches)
+            {
+                if (match.Index > position) paragraph.Inlines.Add(new System.Windows.Documents.Run(text.Substring(position, match.Index - position)));
+                if (match.Groups[1].Success)
+                    paragraph.Inlines.Add(new System.Windows.Documents.Bold(new System.Windows.Documents.Run(match.Groups[1].Value)));
+                else
+                    paragraph.Inlines.Add(new System.Windows.Documents.Run(match.Groups[2].Value) { FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = System.Windows.Media.Brushes.LightGray });
+                position = match.Index + match.Length;
+            }
+            if (position < text.Length) paragraph.Inlines.Add(new System.Windows.Documents.Run(text.Substring(position)));
         }
 
         private bool LoadSuppressReadMeOnStartup()

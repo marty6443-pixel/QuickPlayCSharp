@@ -1,0 +1,180 @@
+﻿# Manual de usuario de GamePowerCenter (GPC)
+
+## Introducción
+
+GamePowerCenter (GPC), basado en los conceptos de diseño de QuickPlay, es una plataforma para coleccionar y administrar juegos. Permite organizar juegos de Windows y de distintos emuladores, con información textual e imágenes para cada título. Está diseñado para admitir la mayoría de los juegos de Windows y emulados. GPC no incluye juegos, emuladores ni otro software protegido por derechos de autor; el usuario debe obtener esos archivos por su cuenta.
+
+---
+
+# 1. Interfaz de usuario
+
+La ventana principal contiene la barra de comandos superior, el área central de contenido y la barra de estado inferior.
+
+## 1.1 Barra de comandos superior
+
+- **Ejecutar juego:** seleccione un juego y haga clic con el botón izquierdo para iniciarlo con el emulador predeterminado. Con el botón derecho puede elegir otro emulador disponible.
+- **Buscar ROM:** analiza los archivos del juego después de configurar la plataforma.
+- **Búsqueda por palabras clave:** introduzca términos y elija uno de los cinco ámbitos de búsqueda.
+- **Modo de edición:** actívelo antes de modificar datos. **Bloquear datos** guarda los cambios y **Descartar** cancela la edición.
+- **Vaciar:** elimina todos los datos de la plataforma seleccionada. No se puede deshacer tras confirmar; haga una copia de seguridad.
+- **Configuración y administración del sistema:** acceso a los ajustes y funciones de administración de GPC.
+- **Cambiar modo:** el modo predeterminado es **Modo de datos**; también está disponible **Modo de tarjetas**.
+- **Ayuda:** descripciones de funciones, información de configuración y estadísticas de la colección.
+
+## 1.2 Área central de contenido
+
+A la izquierda está el árbol de plataformas, en el centro la tabla de información del juego y a la derecha las imágenes organizadas en pestañas. **Modo de tarjetas** muestra tarjetas con texto breve y miniaturas, combinando las áreas central y derecha. En Full HD (FHD) se pueden mostrar hasta 18 tarjetas por página en una cuadrícula de 6 × 3.
+
+### Estructura predeterminada del árbol
+
+- **Favoritos:** agregue juegos preferidos o frecuentes para encontrarlos y ejecutarlos rápidamente.
+- **Todos los juegos:** reúne juegos de Arcade, consolas domésticas, portátiles y PC para navegar y buscar entre plataformas.
+- **Arcade:** principalmente para MAME y MAME Softlist. Se recomienda colocar emuladores arcade antiguos como Zinc, FinalBurn y Raine en **Consola doméstica**.
+- **Consola doméstica:** organiza juegos de sistemas como NES y Super Nintendo.
+- **Consola portátil:** organiza juegos como Game Boy.
+- **PC:** organiza juegos DOS emulados y juegos de Windows. Se admiten accesos directos, por lo que también se pueden agregar juegos de Steam y Epic.
+- **Series:** cree series propias, como Final Fantasy, Dragon Quest o Castlevania. Cada juego solo puede pertenecer a una serie.
+
+## 1.3 Barra de estado inferior
+
+Al seleccionar una plataforma se muestran datos básicos, como el número de juegos. Durante las operaciones también aparecen mensajes de estado.
+
+---
+
+# 2. Primeros pasos
+
+## 2.1 Añadir una plataforma
+
+Haga clic derecho en **Arcade**, **Consola doméstica**, **Consola portátil** o **PC**, y seleccione **Añadir plataforma**. Introduzca el nombre, la carpeta de búsqueda predeterminada y la extensión predeterminada (por ejemplo, `.zip`).
+
+Coloque los iconos personalizados en `icons\platforms` dentro de la carpeta de GPC. Pulse **Actualizar** para seleccionarlos en la lista. **Nombre de plataforma para búsqueda de imágenes en línea** se utiliza para buscar imágenes de plataformas mediante LaunchBox. Pulse **Guardar**.
+
+## 2.2 Añadir un emulador
+
+Haga clic derecho en la plataforma, seleccione **Configurar emuladores** y pulse **Añadir emulador**. Introduzca el nombre, la ruta del ejecutable y los parámetros de inicio predeterminados. Puede cambiar el orden de varios emuladores.
+
+## 2.3 Configurar carpetas de imágenes y manuales (recomendado, opcional)
+
+Seleccione **Configurar ubicaciones de imágenes y manuales** en el menú contextual de la plataforma. Defina las carpetas de cada tipo de imagen y la carpeta de manuales. También puede establecer una imagen representativa y una descripción de la plataforma. Se mostrarán a la derecha cuando no haya ningún juego seleccionado.
+
+## 2.4 Buscar ROM
+
+Tras configurar la plataforma y el emulador, pulse **Buscar ROM** y elija el modo automático o manual. Los juegos que no estén en la lista se añadirán al finalizar.
+
+## 2.5 Editar datos del juego
+
+Pulse **Editar datos** para entrar en el modo de edición. Se recomienda añadir primero los elementos necesarios en **Administración de tipos de juego** y **Administración de idiomas de juego**, dentro de **Configuración y administración del sistema**. Al terminar, pulse **Bloquear datos**.
+
+## 2.6 Añadir imágenes
+
+1. **Manualmente:** cambie el nombre de la imagen para que coincida con el archivo del juego y colóquela en la carpeta configurada.
+2. **Arrastrar y soltar:** arrastre la imagen al área derecha.
+3. **Búsqueda en línea:** utilice la búsqueda de imágenes en línea de GPC.
+
+Solo se muestra una imagen por juego y por categoría de imagen.
+
+## 2.7 Añadir manuales
+
+Arrastre el manual PDF del juego al área de imágenes de la derecha. GPC generará automáticamente una imagen de la portada.
+
+---
+
+# 3. Notas importantes
+
+- **MAME y Softlist:** sus métodos de creación y configuración, así como los tipos de imagen predeterminados, difieren de otras plataformas.
+- **Base de datos MAME:** antes de buscar ROM, ejecute **Analizar MAME.xml**. Puede seleccionar un XML generado por el ejecutable MAME o pedir a GPC que cree la base de datos directamente mediante MAME. Las otras dos fuentes pueden dejarse vacías si no están disponibles, pero no se obtendrán los tipos ni los idiomas de los juegos.
+- **Información externa de MAME:** configure `mameinfo.dat`, `history.xml` y `command.dat`. La información correspondiente al juego seleccionado aparecerá a la derecha.
+- **Configuración de Softlist:** el primer nivel solo crea una categoría. Entre en ella y cree una plataforma antes de buscar juegos. Antes de configurarla, coloque el XML correspondiente en la carpeta `hash` de MAME.
+- **Imágenes de disco y herramientas externas:** en la configuración del emulador puede definir la carga de imágenes de disco, su desmontaje al cerrar el juego y el uso de programas para asignar el joystick al teclado.
+- **Edición por lotes:** seleccione varios juegos y haga clic derecho para modificar tipo, idioma, empresa, 18+, emulador, tipo de medio, estado completado y serie clásica.
+- **Importar datos de QuickPlay:** importe los INI exportados por QuickPlay para reutilizar los datos de texto existentes.
+- **Cambiar el nombre de una plataforma:** expórtela a ZIP, haga clic derecho en el árbol predeterminado, seleccione el ZIP e introduzca el nuevo nombre. Compruebe la nueva plataforma antes de eliminar la original.
+- **Administrar campos:** en **Configuración y administración del sistema → Administración de elementos del modo de datos** puede mostrar, ocultar y ordenar campos.
+- **Copia de seguridad y restauración:** haga copias periódicas para proteger la colección frente a errores o incidentes.
+
+---
+
+# 4. Funciones especiales
+
+## 4.1 Varios idiomas
+
+GPC admite chino tradicional y simplificado, inglés, japonés, coreano, francés, alemán, español, portugués e italiano. Cambie el idioma en **Configuración y administración del sistema → Idioma de la interfaz** y reinicie GPC.
+
+## 4.2 Grupos
+
+En el modo de datos, seleccione dos o más juegos para agruparlos. Es útil cuando un juego tiene varios archivos o versiones en distintos idiomas. MAME y Softlist también pueden crear grupos automáticamente después del análisis. De forma predeterminada solo se muestra el contenedor; **Expandir grupo** muestra los juegos.
+
+## 4.3 Copia rápida de texto
+
+Sin entrar en el modo de edición, mantenga pulsada `Alt` y haga clic con el botón derecho en el texto de la lista. Si se trata de una ruta, GPC copia solo el nombre del archivo, no la ruta completa.
+
+## 4.4 Intercambiar título y traducción
+
+Se recomienda usar el inglés como título para facilitar la búsqueda de información e imágenes. Los nombres en otros idiomas pueden introducirse en el campo **Traducción**.
+
+1. **Intercambio automático según el idioma del juego:** intercambia la visualización cuando el idioma del juego difiere del idioma objetivo de **Administración de nombres de juegos y configuración de IA**.
+2. **Intercambio forzado:** intercambia título y traducción independientemente del idioma.
+
+## 4.5 Traducción de títulos mediante IA
+
+GPC puede traducir títulos automáticamente. Si el idioma del juego difiere del idioma objetivo, haga clic derecho y elija **Buscar traducción**. Configure un modelo y una clave API de Gemini, Groq u OpenRouter; basta con un servicio. El idioma de destino depende del idioma del juego indicado en la lista. Las claves API se cifran mediante Windows DPAPI y no se guardan en texto sin formato.
+
+## 4.6 Captura de pantalla del juego
+
+Durante el juego, pulse `Ctrl + Alt + C`. GPC abre la imagen con el visor configurado en **Configuración de programas de imágenes y manuales**. También puede guardarla directamente en la carpeta Title o Screenshot del juego; esta opción no admite archivos ZIP de imágenes.
+
+## 4.7 Traducción de capturas
+
+Pulse `Ctrl + Alt + T` para capturar la pantalla y traducir el texto. El idioma del juego debe ser distinto del idioma objetivo y debe configurarse un modelo Gemini con su clave API. En la parte inferior de la configuración de plataforma se puede definir el tamaño de referencia del texto traducido.
+
+## 4.8 Tiempo de juego
+
+GPC registra automáticamente el tiempo cuando inicia un juego. El tiempo de un grupo es la suma del tiempo de todos los juegos que contiene.
+
+## 4.9 Seguimiento de juegos con varios procesos de inicio
+
+Algunos emuladores y juegos de Windows inician primero un lanzador distinto del proceso o ventana que ejecuta realmente el juego. Esto puede afectar al seguimiento, las capturas y las estadísticas de tiempo. En el Administrador de tareas de Windows, identifique la ventana real y anote una parte distintiva de su nombre.
+
+**Juegos emulados:** en la configuración del emulador active **El ejecutable del emulador es un lanzador** e introduzca el nombre en **Nombre real de la ventana del emulador**.
+
+**Juegos de Windows:** añada `WndName="{nombre de ventana}"` en las notas del juego.
+
+## 4.10 Forzar la visualización de la interfaz
+
+Si la configuración de seguimiento es incorrecta o se produce un fallo, GPC puede no volver a mostrarse al cerrar el juego. Haga clic derecho en el icono de GPC del área de notificación de Windows y seleccione **Forzar visualización de UI**. Si se utiliza mientras el juego sigue ejecutándose, GPC dejará de capturar, traducir capturas y registrar el tiempo de ese juego.
+
+## 4.11 Crear datos básicos de plataforma
+
+MAME y Softlist ya incluyen datos básicos; otras plataformas no. Después de editar los juegos, use **Crear datos básicos de plataforma** para guardar los datos actuales. Si más adelante vacía la plataforma, un nuevo análisis podrá restaurar los datos, incluidos los grupos.
+
+## 4.12 Diagnóstico de integridad de datos
+
+Al añadir, modificar o eliminar datos pueden acumularse errores. Esta función comprueba la integridad e intenta reparar algunos errores identificables.
+
+## 4.13 Buscar juegos similares entre plataformas
+
+Haga clic derecho en un juego y seleccione **Buscar juegos similares entre plataformas**. GPC cambia a **Todos los juegos** y busca con las palabras clave del juego original.
+
+## 4.14 Volver a la plataforma original
+
+En **Todos los juegos**, haga clic derecho en un juego y seleccione **Volver a la plataforma XX** para regresar a su plataforma original.
+
+## 4.15 Estadísticas
+
+Las estadísticas incluyen **Totales**, **Estadísticas de imágenes y manuales** y **Top 10 del tiempo de juego**.
+
+## 4.16 Indicador de imágenes completas
+
+Cuando se hayan recopilado todos los tipos de imagen necesarios, GPC puede mostrar un círculo verde después del nombre del archivo. Active la opción en **Configuración de programas de imágenes y manuales**. También puede excluir del cálculo tipos que no desee recopilar, como imágenes 3D de cajas o imágenes promocionales.
+
+## 4.17 Tipo de medio del juego
+
+El campo **Tipo de medio del juego** ofrece cuatro opciones adicionales además de la predeterminada. Elija la que corresponda a su colección. Afecta a los tipos de imagen mostrados a la derecha en el modo de datos, al indicador de integridad y a las estadísticas relacionadas.
+
+---
+
+# 5. Comentarios y soporte
+
+Si encuentra problemas o desea proponer funciones o mejoras, abra **Ayuda → Comentarios y soporte** y seleccione la opción correspondiente. GPC está mantenido y desarrollado principalmente por una sola persona, por lo que las respuestas y mejoras pueden tardar. Se invita a los usuarios con experiencia a participar en los debates y ayudar a otros miembros de la comunidad.
+
+¡Gracias por apoyar y compartir sus comentarios sobre GamePowerCenter!
