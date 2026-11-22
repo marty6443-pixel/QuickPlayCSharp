@@ -2,7 +2,7 @@
 name: "Feature Request"
 description: "Suggest a new feature or improvement for GamePowerCenter."
 title: "[Feature]: "
-labels: []
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
