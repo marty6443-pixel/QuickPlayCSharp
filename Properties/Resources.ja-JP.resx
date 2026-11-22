@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4289,16 +4289,16 @@ GPC はスキャン、編集、バックグラウンド書き込みの終了を�
     <value>現在のゲーム名の言語:</value>
   </data>
   <data name="GNS_RenameBehaviorSection" xml:space="preserve">
-    <value>名前の変更方法（翻訳名の検索時の処理）:</value>
+    <value>ゲーム名と翻訳名の表示方法：</value>
   </data>
   <data name="GNS_KeepCurrentName" xml:space="preserve">
     <value>現在のゲーム名を維持する</value>
   </data>
   <data name="GNS_ChangeToLanguageName" xml:space="preserve">
-    <value>ゲーム名を選択したゲーム言語の名前に変更する</value>
+    <value>ゲームの言語が設定言語と異なる場合のみ、ゲーム名と翻訳名を入れ替える</value>
   </data>
-  <data name="GNS_RenameBehaviorHint" xml:space="preserve">
-    <value>（目的: AI 検索時、元のゲーム名と対象言語が異なる部分のみを補完・翻訳します）</value>
+  <data name="GNS_ForceExchangeNames" xml:space="preserve">
+    <value>翻訳名が空でなければ、ゲーム名と翻訳名を常に入れ替える</value>
   </data>
   <data name="GNS_AiSettingsSection" xml:space="preserve">
     <value>AI サービスと API キーの設定（Windows DPAPI による安全な暗号化に対応）: ゲームタイトルの翻訳にはいずれか1つを選択してください</value>

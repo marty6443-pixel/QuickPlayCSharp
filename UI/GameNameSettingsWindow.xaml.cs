@@ -183,7 +183,8 @@ namespace QuickPlayCSharp.UI
                             CbTranslationLanguage.SelectedIndex = 0;
                         }
 
-                        if (settings.RenameAction == "ChangeToLangName") RbChangeToLangName.IsChecked = true;
+                        if (settings.RenameAction == "ForceExchangeNames") RbForceExchangeNames.IsChecked = true;
+                        else if (settings.RenameAction == "ChangeToLangName") RbChangeToLangName.IsChecked = true;
                         else RbKeepName.IsChecked = true;
 
                         if (settings.SelectedService == "Groq") RbGroq.IsChecked = true;
@@ -223,7 +224,11 @@ namespace QuickPlayCSharp.UI
 
             CurrentSettings.TargetLanguage = CbLanguage.SelectedItem?.ToString() ?? "English";
             CurrentSettings.TranslationLanguage = CbTranslationLanguage.SelectedItem?.ToString() ?? "English";
-            CurrentSettings.RenameAction = RbChangeToLangName.IsChecked == true ? "ChangeToLangName" : "KeepName";
+            CurrentSettings.RenameAction = RbForceExchangeNames.IsChecked == true
+                ? "ForceExchangeNames"
+                : RbChangeToLangName.IsChecked == true
+                    ? "ChangeToLangName"
+                    : "KeepName";
             CurrentSettings.SelectedService = RbGroq.IsChecked == true ? "Groq" : RbOpenRouter.IsChecked == true ? "OpenRouter" : "Gemini";
             CurrentSettings.GeminiKey = EncryptString(TxtGeminiKey.Password);
             CurrentSettings.GroqKey = EncryptString(TxtGroqKey.Password);

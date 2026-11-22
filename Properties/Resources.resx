@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4289,16 +4289,16 @@ GPC 會先等待掃描、編輯及背景寫入結束，並嘗試同步尚未保�
     <value>目前遊戲名稱語言：</value>
   </data>
   <data name="GNS_RenameBehaviorSection" xml:space="preserve">
-    <value>重新命名行為（搜尋譯名時的處理）：</value>
+    <value>遊戲名稱與譯名的顯示方式：</value>
   </data>
   <data name="GNS_KeepCurrentName" xml:space="preserve">
     <value>維持目前遊戲名稱</value>
   </data>
   <data name="GNS_ChangeToLanguageName" xml:space="preserve">
-    <value>將遊戲名稱改成遊戲語言名稱</value>
+    <value>僅當遊戲語言與設定語言不同時互換遊戲名稱與譯名</value>
   </data>
-  <data name="GNS_RenameBehaviorHint" xml:space="preserve">
-    <value>（目的：AI 搜尋時，只針對原始遊戲名稱與目標遊戲語言不同的部分進行補全與翻譯）</value>
+  <data name="GNS_ForceExchangeNames" xml:space="preserve">
+    <value>只要譯名不為空白就互換遊戲名稱與譯名</value>
   </data>
   <data name="GNS_AiSettingsSection" xml:space="preserve">
     <value>AI 服務與 API 金鑰設定（支援 Windows DPAPI 安全加密）：遊戲標題翻譯三選一即可</value>

@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4289,16 +4289,16 @@ Reason: {0}</value>
     <value>Current Game Name Language:</value>
   </data>
   <data name="GNS_RenameBehaviorSection" xml:space="preserve">
-    <value>Rename Behavior (when searching for translated names):</value>
+    <value>Game name and translated-name display:</value>
   </data>
   <data name="GNS_KeepCurrentName" xml:space="preserve">
     <value>Keep current game name</value>
   </data>
   <data name="GNS_ChangeToLanguageName" xml:space="preserve">
-    <value>Change the game name to the selected game-language name</value>
+    <value>Exchange the game name and translated name only when the game language differs from the configured language</value>
   </data>
-  <data name="GNS_RenameBehaviorHint" xml:space="preserve">
-    <value>(Purpose: During AI searches, only fill in and translate parts where the original game name differs from the target game language.)</value>
+  <data name="GNS_ForceExchangeNames" xml:space="preserve">
+    <value>Always exchange the game name and translated name whenever a translated name is available</value>
   </data>
   <data name="GNS_AiSettingsSection" xml:space="preserve">
     <value>AI Services and API Key Settings (securely encrypted with Windows DPAPI): Choose one service for game-title translation</value>

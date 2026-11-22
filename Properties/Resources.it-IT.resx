@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4296,16 +4296,16 @@ Motivo: {0}</value>
     <value>Lingua attuale dei nomi dei giochi:</value>
   </data>
   <data name="GNS_RenameBehaviorSection" xml:space="preserve">
-    <value>Comportamento di rinomina (gestione durante la ricerca dei titoli tradotti):</value>
+    <value>Visualizzazione del nome del gioco e del nome tradotto:</value>
   </data>
   <data name="GNS_KeepCurrentName" xml:space="preserve">
     <value>Mantieni il nome attuale del gioco</value>
   </data>
   <data name="GNS_ChangeToLanguageName" xml:space="preserve">
-    <value>Modifica il nome del gioco con quello nella lingua del gioco</value>
+    <value>Scambiare i due nomi solo se la lingua del gioco è diversa da quella configurata</value>
   </data>
-  <data name="GNS_RenameBehaviorHint" xml:space="preserve">
-    <value>(Obiettivo: durante la ricerca IA, completare e tradurre solo le parti in cui il nome originale del gioco differisce dalla lingua di destinazione.)</value>
+  <data name="GNS_ForceExchangeNames" xml:space="preserve">
+    <value>Scambiare sempre i due nomi se è disponibile un nome tradotto</value>
   </data>
   <data name="GNS_AiSettingsSection" xml:space="preserve">
     <value>Impostazioni del servizio IA e della chiave API (supporta la crittografia sicura Windows DPAPI): per tradurre i titoli dei giochi è sufficiente scegliere una delle tre opzioni</value>
