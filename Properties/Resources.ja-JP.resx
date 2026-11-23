@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5570,4 +5570,5 @@ GPC バージョン: {4}
   <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>新しいプラットフォーム名を入力してください：</value></data>
   <data name="CreatePlatformDialogOK" xml:space="preserve"><value>確定</value></data>
   <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>キャンセル</value></data>
-<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>診断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修復中...</value></data></root>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>診断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修復中...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>編集モード以外で Alt キーを押しながらデータモードのゲーム一覧の文字を左クリックすると、その項目の内容をコピーします。ファイルパス欄は拡張子を除いたファイル名のみコピーします。</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>ゲーム起動後、Ctrl + Alt + C を押すと現在のゲーム画面をキャプチャします。</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>ゲーム起動後、Ctrl + Alt + T を押すとゲーム画面をキャプチャし、AI 翻訳を行います。</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + 左クリック</value></data>
+</root>

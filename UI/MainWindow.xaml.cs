@@ -3455,6 +3455,7 @@ namespace QuickPlayCSharp.UI
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
             EnsureExportDirectories();
+            Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations"));
             MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
             InstallGroupSelectionKeyboardHandler();
             InstallGlobalGameNavigationKeyboardHandler();
@@ -22159,12 +22160,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Path.GetDirectoryName(sourceImagePath)
                 ?? AppDomain.CurrentDomain.BaseDirectory;
 
-            string mainDirectory =
-                Directory.GetParent(screenShotsDirectory)?.FullName
-                ?? AppDomain.CurrentDomain.BaseDirectory;
-
+            // 翻譯結果統一存放於程式目錄下的小寫 translations 資料夾，
+            // 與啟動時自動建立及「開啟翻譯資料夾」使用相同位置。
             string translationDirectory =
-                Path.Combine(mainDirectory, "Translations");
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations");
 
             Directory.CreateDirectory(translationDirectory);
 
@@ -39219,9 +39218,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Title = LocalizationManager.GetString("MainShortcutHelpTitle"),
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Width = 680,
+                Width = 900,
                 Height = 700,
-                MinWidth = 540,
+                MinWidth = 760,
                 MinHeight = 500,
                 ResizeMode = ResizeMode.CanResize,
                 ShowInTaskbar = false
@@ -39250,19 +39249,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ("F9", LocalizationManager.GetString("MainShortcutF9")),
                 ("F10", LocalizationManager.GetString("MainShortcutF10")),
                 ("F11", LocalizationManager.GetString("MainShortcutF11")),
-                ("F12", LocalizationManager.GetString("MainShortcutF12"))
+                ("F12", LocalizationManager.GetString("MainShortcutF12")),
+                (LocalizationManager.GetString("MainShortcutAltLeftClickKey"), LocalizationManager.GetString("MainShortcutAltLeftClick")),
+                ("Ctrl + Alt + C", LocalizationManager.GetString("MainShortcutCtrlAltC")),
+                ("Ctrl + Alt + T", LocalizationManager.GetString("MainShortcutCtrlAltT"))
             };
 
             foreach (var item in shortcuts)
             {
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(175) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 var keyBlock = new Border
                 {
-                    Width = 58,
+                    Width = 160,
                     Padding = new Thickness(6, 4, 6, 4),
+                    VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 12, 0),
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(235, 235, 235)),
@@ -39274,6 +39277,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         Text = item.Key,
                         FontWeight = FontWeights.Bold,
                         HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
                         TextAlignment = TextAlignment.Center
                     }
                 };
@@ -45575,7 +45579,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 string translationDirectory = Path.Combine(
                     AppDomain.CurrentDomain.BaseDirectory,
-                    "Translations");
+                    "translations");
 
                 Directory.CreateDirectory(translationDirectory);
 
@@ -53630,8 +53634,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // ⭐ 使用者「單點一個遊戲」才正式解除多選保護。
             // Ctrl / Shift 仍屬於多選操作，不得清除快照。
             // ------------------------------------------------------------
-            // 1. 只有 Alt + 左鍵才處理
+            // 1. 僅限非編輯模式，且只有 Alt + 左鍵才處理
             // ------------------------------------------------------------
+            if (_isEditingMode)
+                return;
+
             if ((Keyboard.Modifiers & ModifierKeys.Alt) != ModifierKeys.Alt)
                 return;
 

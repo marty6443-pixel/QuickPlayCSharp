@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5577,4 +5577,5 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>Introduza o nome da nova plataforma:</value></data>
   <data name="CreatePlatformDialogOK" xml:space="preserve"><value>OK</value></data>
   <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>Cancelar</value></data>
-<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>A diagnosticar...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>A reparar...</value></data></root>
+<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>A diagnosticar...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>A reparar...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>Fora do modo de edição, mantenha Alt premida e clique com o botão esquerdo num texto da lista de jogos do modo Dados para copiar esse campo. Nos caminhos de ficheiros, é copiado apenas o nome sem extensão.</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>Depois de iniciar um jogo, prima Ctrl + Alt + C para capturar o ecrã atual do jogo.</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>Depois de iniciar um jogo, prima Ctrl + Alt + T para capturar o ecrã do jogo e traduzi-lo com IA.</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + clique esquerdo</value></data>
+</root>
