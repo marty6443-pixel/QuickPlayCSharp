@@ -24,14 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Resources\ReadMe\*.md">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
-      <TargetPath>Resources\ReadMe\%(Filename)%(Extension)</TargetPath>
-    </Content>
-  </ItemGroup>
-  
-  <ItemGroup>
     <Compile Remove="icons\**" />
     <EmbeddedResource Remove="icons\**" />
     <None Remove="icons\**" />

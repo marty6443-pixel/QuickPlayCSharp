@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -39341,9 +39341,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private FrameworkElement CreateReadMeViewer()
         {
             string culture = LocalizationManager.CurrentCultureCode;
-            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "ReadMe");
-            string path = Path.Combine(folder, $"ReadMe.{culture}.md");
-            if (!File.Exists(path)) path = Path.Combine(folder, "ReadMe.zh-TW.md");
+            string readMeText = ReadMeContent.Get(culture);
 
             var document = new System.Windows.Documents.FlowDocument
             {
@@ -39352,7 +39350,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 FontSize = 14,
                 TextAlignment = TextAlignment.Left
             };
-            string[] lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8) : new[] { "README file is missing." };
+            string[] lines = readMeText.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             System.Windows.Documents.List? currentList = null;
             foreach (string raw in lines)
             {
