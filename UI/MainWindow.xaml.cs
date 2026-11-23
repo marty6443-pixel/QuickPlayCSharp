@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -358,6 +358,9 @@ namespace QuickPlayCSharp.UI
         private double _dataGridMouseDownVerticalOffset;
         private double _dataGridMouseDownHorizontalOffset;
         private bool _restoringDataGridMouseSelectionOffset;
+        // 每次滑鼠點列只允許修正一次意外的垂直位移，避免 ScrollToVerticalOffset
+        // 自己產生的 ScrollChanged 再次觸發還原，形成 27 <-> 56 的往返。
+        private bool _dataGridMouseSelectionOffsetRestored;
         private DateTime _lastLayoutDiagnosticUtc = DateTime.MinValue;
         private double _lastLayoutDiagnosticOffset = double.NaN;
 
@@ -594,20 +597,23 @@ namespace QuickPlayCSharp.UI
             // 此處永遠不執行，正是舊版完全沒有 RESTORE_MOUSE_SELECTION_OFFSET 紀錄的原因。
             if (_dataGridMouseSelectionPending &&
                 _dataGridMouseDownTargetRom != null &&
+                !_dataGridMouseSelectionOffsetRestored &&
                 !_restoringDataGridMouseSelectionOffset &&
                 !_dataGridScrollBarUserInteracted &&
-                (Math.Abs(e.VerticalChange) > 0.01 || Math.Abs(e.HorizontalChange) > 0.01) &&
+                Math.Abs(e.VerticalChange) > 0.01 &&
                 _dataGridDiagnosticScrollViewer != null)
             {
+                // 先標記已修正，再呼叫 ScrollTo...；該呼叫會再產生一次
+                // ScrollChanged（而且可能延後到 finally 之後），不可讓它重複進入。
+                _dataGridMouseSelectionOffsetRestored = true;
                 _restoringDataGridMouseSelectionOffset = true;
                 try
                 {
                     _dataGridDiagnosticScrollViewer.ScrollToVerticalOffset(_dataGridMouseDownVerticalOffset);
-                    _dataGridDiagnosticScrollViewer.ScrollToHorizontalOffset(_dataGridMouseDownHorizontalOffset);
                     WriteMouseScrollDiagnostic(
                         $"RESTORE_MOUSE_SELECTION_OFFSET clicked={DescribeRom(_dataGridMouseDownTargetRom)} " +
                         $"fromVertical={e.VerticalOffset:0.##} toVertical={_dataGridMouseDownVerticalOffset:0.##} " +
-                        $"change={e.VerticalChange:0.##}");
+                        $"change={e.VerticalChange:0.##} oneShot=True");
                 }
                 finally
                 {
@@ -19527,8 +19533,8 @@ namespace QuickPlayCSharp.UI
         //
         // WPF DataGrid 在虛擬化 / Grouping 情況下，第一次
         // ScrollIntoView 時 Row 可能尚未建立，因此除了 ScrollIntoView
-        // 外，再對實際 DataGridRow 呼叫 BringIntoView，並在多個
-        // Dispatcher 階段補做一次。
+        // 外，再對實際 DataGridRow 呼叫 BringIntoView，並只在 Loaded
+        // 階段補做一次；避免 Render / Background 的重複定位搶走使用者操作。
         // ============================================================
         private void ForceRevealPrefixSearchTarget(
             GameRom targetRom,
@@ -19549,41 +19555,45 @@ namespace QuickPlayCSharp.UI
                         return;
 
                     if (RomDataGrid.Items.Count == 0 ||
-                        !RomDataGrid.Items.Contains(targetRom))
+                        !RomDataGrid.Items.Contains(targetRom) ||
+                        !ReferenceEquals(RomDataGrid.SelectedItem, targetRom))
                         return;
 
                     // 字母搜尋屬於使用者主動要求的定位；暫時解除一般
                     // 批次操作的自動捲動鎖，避免 ScrollIntoView 被跳過。
                     bool oldSuppress = _suppressDataGridAutoScrollAfterBatch;
                     _suppressDataGridAutoScrollAfterBatch = false;
-
-                    RomDataGrid.SelectedItem = targetRom;
-                    RomDataGrid.SelectedIndex =
-                        RomDataGrid.Items.IndexOf(targetRom);
-                    _selectedGame = targetRom;
-
-                    RomDataGrid.UpdateLayout();
-                    DebugDataGridScrollIntoView(targetRom);
-
-                    if (RomDataGrid.ItemContainerGenerator
-                            .ContainerFromItem(targetRom)
-                        is System.Windows.Controls.DataGridRow row)
+                    try
                     {
-                        row.BringIntoView();
-                        row.Focus();
-                    }
+                        RomDataGrid.SelectedItem = targetRom;
+                        RomDataGrid.SelectedIndex =
+                            RomDataGrid.Items.IndexOf(targetRom);
+                        _selectedGame = targetRom;
 
-                    if (RomDataGrid.CurrentColumn != null)
+                        RomDataGrid.UpdateLayout();
+                        DebugDataGridScrollIntoView(targetRom);
+
+                        if (RomDataGrid.ItemContainerGenerator
+                                .ContainerFromItem(targetRom)
+                            is System.Windows.Controls.DataGridRow row)
+                        {
+                            row.BringIntoView();
+                            row.Focus();
+                        }
+
+                        if (RomDataGrid.CurrentColumn != null)
+                        {
+                            RomDataGrid.CurrentCell =
+                                new System.Windows.Controls.DataGridCellInfo(
+                                    targetRom,
+                                    RomDataGrid.CurrentColumn);
+                        }
+                    }
+                    finally
                     {
-                        RomDataGrid.CurrentCell =
-                            new System.Windows.Controls.DataGridCellInfo(
-                                targetRom,
-                                RomDataGrid.CurrentColumn);
+                        // 無論定位是否成功，都必須恢復原本的批次保護狀態。
+                        _suppressDataGridAutoScrollAfterBatch = oldSuppress;
                     }
-
-                    // 還原原本的批次保護狀態，避免這個搜尋修正破壞
-                    // 其他既有的 ScrollBar 防護機制。
-                    _suppressDataGridAutoScrollAfterBatch = oldSuppress;
                 }
                 catch (Exception ex)
                 {
@@ -19595,18 +19605,11 @@ namespace QuickPlayCSharp.UI
             // 立即嘗試一次。
             Reveal();
 
-            // Row 尚未建立 / Layout 尚未完成時，後續階段再補一次。
+            // 只在 Loaded 階段補一次。Render / Background 再次呼叫會在
+            // 使用者已開始操作後仍反覆 ScrollIntoView，沒有必要重複定位。
             Dispatcher.BeginInvoke(
                 new Action(Reveal),
                 DispatcherPriority.Loaded);
-
-            Dispatcher.BeginInvoke(
-                new Action(Reveal),
-                DispatcherPriority.Render);
-
-            Dispatcher.BeginInvoke(
-                new Action(Reveal),
-                DispatcherPriority.Background);
         }
 
         private async Task FocusAndScrollToRom(string targetRomPath)
@@ -36040,20 +36043,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageEditorLaunchFailed"), ex.Message), LocalizationManager.GetString("ImageEditAction"), MessageBoxButton.OK, MessageBoxImage.Error);
                                 }
                             };
-                            var manualImageFolderItem = new MenuItem { Header = LocalizationManager.GetString("OpenImageFolderAction") };
+                            var manualImageFolderItem = new MenuItem { Header = LocalizationManager.GetString("ManualOpenImageAndManualFolderAction") };
                             manualImageFolderItem.Click += (sender, args) =>
                             {
-                                string path = GetManualPreviewImagePathForRom(selectedGame!);
-                                string folder = Path.GetDirectoryName(path) ?? string.Empty;
-                                if (!Directory.Exists(folder))
-                                {
-                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageFolderNotFound"), folder), LocalizationManager.GetString("OpenImageFolderAction"), MessageBoxButton.OK, MessageBoxImage.Information);
-                                    return;
-                                }
-                                if (!LaunchConfiguredImageFolder(path, folder, out string errorMessage, forceSelectFile: File.Exists(path)))
-                                    TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ManualImageFolderOpenFailed"), errorMessage), LocalizationManager.GetString("OpenImageFolderAction"), MessageBoxButton.OK, MessageBoxImage.Error);
+                                OpenManualImageAndManualFolder(selectedGame!);
                             };
-                            var manualPreviewPdfItem = new MenuItem { Header = LocalizationManager.GetString("ManualPreviewButton") };
+                            var manualPreviewPdfItem = new MenuItem { Header = LocalizationManager.GetString("PreviewManual") };
                             manualPreviewPdfItem.Click += (sender, args) =>
                             {
                                 string reader = _imageEditorConfig?.ManualPreviewPath?.Trim() ?? string.Empty;
@@ -41109,6 +41104,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
+            // 跨平台搜尋會切換至「全部遊戲」，先保存使用者目前正在瀏覽的圖片種類。
+            // 卡片模式以圖片種類下拉選單為準；資料模式以 _lastSelectedImageType 為準。
+            string sourceImageType = _isModernCardView
+                ? GetCurrentCardImageTypeNameInternal()
+                : (_lastSelectedImageType ?? "Title");
+            if (string.IsNullOrWhiteSpace(sourceImageType))
+                sourceImageType = "Title";
+
             // =========================================================
             // ⭐ 跨平台搜尋現在允許「群組已展開」及「目前選取 Child」。
             //
@@ -41303,6 +41306,37 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         await Dispatcher.BeginInvoke(restoreChildSelection, DispatcherPriority.ApplicationIdle);
                     }
                 }
+            }
+
+            // 跨平台搜尋完成後，恢復來源平台原本選取的圖片種類，
+            // 避免切換「全部遊戲」重建圖片種類清單時退回預設 Title。
+            _lastSelectedImageType = sourceImageType;
+
+            if (_isModernCardView && CmbCardImageType != null)
+            {
+                ComboBoxItem? sourceImageTypeItem = CmbCardImageType.Items
+                    .OfType<ComboBoxItem>()
+                    .FirstOrDefault(item => string.Equals(
+                        item.Content?.ToString()?.Trim(),
+                        sourceImageType,
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (sourceImageTypeItem != null &&
+                    !ReferenceEquals(CmbCardImageType.SelectedItem, sourceImageTypeItem))
+                {
+                    // 讓既有 SelectionChanged 流程更新卡片圖片種類與圖片內容。
+                    CmbCardImageType.SelectedItem = sourceImageTypeItem;
+                    await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                }
+                else
+                {
+                    await LoadPagedGamesAsync(_allFilteredGames, sourceImageType);
+                }
+            }
+            else if (!_isModernCardView)
+            {
+                // 資料模式的右側圖檔區依 _lastSelectedImageType 更新。
+                UpdateRightPanelPreview();
             }
 
             // 等待目前 UI layout，讓卡片 / DataGrid 的最終選取有機會完成。
@@ -44646,6 +44680,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 .FirstOrDefault(i => i.Name == "CardMenuImageEdit");
             var openImageFolderMenuItem = menu.Items.OfType<MenuItem>()
                 .FirstOrDefault(i => i.Name == "CardMenuOpenImageFolder");
+
+            if (openImageFolderMenuItem != null)
+                openImageFolderMenuItem.Header = isManualCardImage
+                    ? LocalizationManager.GetString("ManualOpenImageAndManualFolderAction")
+                    : LocalizationManager.GetString("OpenImageFolder");
 
             if (imagePreviewMenuItem != null)
                 imagePreviewMenuItem.Visibility = selectedImageTypeApplicable ? Visibility.Visible : Visibility.Collapsed;
@@ -49988,6 +50027,39 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             });
         }
+        // Manual 封面圖片與 PDF 說明書共用平台設定的 ManualPdfPath 資料夾。
+        // 以封面圖片作為選取目標開啟該資料夾，便能同時找到封面圖與 PDF。
+        private void OpenManualImageAndManualFolder(GameRom rom)
+        {
+            if (rom == null)
+                return;
+
+            string folder = LoadManualPdfPath(rom.Platform ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+            {
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("MainManualFolderNotConfigured"),
+                    LocalizationManager.GetString("ManualOpenImageAndManualFolderAction"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            string coverImagePath = GetManualPreviewImagePathForRom(rom);
+            if (!LaunchConfiguredImageFolder(
+                    coverImagePath,
+                    folder,
+                    out string errorMessage,
+                    forceSelectFile: File.Exists(coverImagePath)))
+            {
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("ManualFolderOpenFailed"), errorMessage),
+                    LocalizationManager.GetString("ManualOpenImageAndManualFolderAction"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void CardMenuOpenImageFolder_Click(object sender, RoutedEventArgs e)
         {
             if (RomCardListBox?.SelectedItem is not GameRom selectedRom)
@@ -49995,31 +50067,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (string.Equals(GetCurrentCardImageTypeNameInternal(), "Manual", StringComparison.OrdinalIgnoreCase))
             {
-                string manualFolder = LoadManualPdfPath(selectedRom.Platform ?? string.Empty);
-                if (!string.IsNullOrWhiteSpace(manualFolder) && Directory.Exists(manualFolder))
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = "explorer.exe",
-                            Arguments = "\"" + Path.GetFullPath(manualFolder) + "\"",
-                            UseShellExecute = true
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        TopmostMessageBox.Show(
-                            string.Format(LocalizationManager.GetString("ManualFolderOpenFailed"), ex.Message),
-                            LocalizationManager.GetString("ImageFolderOpenFailedTitle"),
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Error);
-                    }
-                }
-                else
-                {
-                    TopmostMessageBox.Show(LocalizationManager.GetString("MainManualFolderNotConfigured"), LocalizationManager.GetString("DialogTitle046"), MessageBoxButton.OK, MessageBoxImage.Information);
-                }
+                OpenManualImageAndManualFolder(selectedRom);
                 return;
             }
 
@@ -53295,6 +53343,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             DataGridRow? bringIntoViewClickedRow = FindVisualParent<DataGridRow>(bringIntoViewMouseSource);
             _dataGridMouseDownTargetRom = bringIntoViewClickedRow?.Item as GameRom;
             _dataGridMouseSelectionPending = _dataGridMouseDownTargetRom != null;
+            _dataGridMouseSelectionOffsetRestored = false;
             if (_dataGridMouseSelectionPending && _dataGridDiagnosticScrollViewer != null)
             {
                 _dataGridMouseDownVerticalOffset = _dataGridDiagnosticScrollViewer.VerticalOffset;

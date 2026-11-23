@@ -5571,4 +5571,5 @@ GPC 版本：{4}
   <data name="CreatePlatformDialogOK" xml:space="preserve"><value>確定</value></data>
   <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>取消</value></data>
 <data name="GameDataDiagnosticProgress" xml:space="preserve"><value>診斷中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修復中...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>非編輯模式下，按住 Alt 並以滑鼠左鍵點擊資料模式遊戲列表文字，即可複製該欄位內容。檔案路徑欄位只複製不含副檔名的檔案名稱。</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>開啟遊戲後，按 Ctrl + Alt + C 擷取目前遊戲畫面。</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>開啟遊戲後，按 Ctrl + Alt + T 擷取遊戲畫面並使用 AI 翻譯。</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + 滑鼠左鍵</value></data>
+  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve"><value>📁 開啟圖片和說明書資料夾</value></data>
 </root>
