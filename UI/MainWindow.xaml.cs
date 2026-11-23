@@ -3921,6 +3921,22 @@ namespace QuickPlayCSharp.UI
             return Path.Combine(folder, $"{safeName}.json");
         }
 
+        // 刪除平台時一併清除該平台的基本資料與群組恢復資料。
+        // 這些檔案只保存 GPC 的平台遊戲資料，不會刪除實際 ROM、圖片或說明書。
+        private static void DeletePlatformBasicDataFiles(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName))
+                return;
+
+            string basicDatabasePath = GetPlatformBasicDatabasePath(platformName);
+            if (File.Exists(basicDatabasePath))
+                File.Delete(basicDatabasePath);
+
+            string groupRecoveryPath = GetPlatformGroupRecoveryPath(platformName);
+            if (File.Exists(groupRecoveryPath))
+                File.Delete(groupRecoveryPath);
+        }
+
         private static string GetPlatformGroupRecoveryPath(string platformName)
         {
             string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platforms");
@@ -12606,6 +12622,7 @@ namespace QuickPlayCSharp.UI
                     {
                         using var writeUiLock = LockMainWindowForWrite();
                         await _writeLock.WaitAsync();
+                        bool platformConfigSaved = false;
                         try
                         {
                             _isSavingToDisk = true;
@@ -12619,14 +12636,21 @@ namespace QuickPlayCSharp.UI
                                         (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
 
                                     _customPlatforms.Remove(targetConfig);
+                                    DeletePlatformBasicDataFiles(originalPlatformName);
                                     foreach (var slPlat in allSlPlatforms)
                                     {
                                         _customPlatforms.Remove(slPlat);
 
-                                        string cacheFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName}.json");
+                                        // PlatformName 在資料模型中允許為 null；先正規化一次，
+                                        // 後續檔名組合與 Replace 都使用非 null 字串。
+                                        string slPlatformName = slPlat.PlatformName ?? string.Empty;
+                                        DeletePlatformBasicDataFiles(slPlatformName);
+
+                                        string cacheFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlatformName}.json");
                                         if (File.Exists(cacheFile)) File.Delete(cacheFile);
 
-                                        string cacheFileRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlat.PlatformName.Replace("-SL", "")}.json");
+                                        string rawPlatformName = slPlatformName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
+                                        string cacheFileRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{rawPlatformName}.json");
                                         if (File.Exists(cacheFileRaw)) File.Delete(cacheFileRaw);
                                     }
 
@@ -12638,6 +12662,7 @@ namespace QuickPlayCSharp.UI
                                 else
                                 {
                                     _customPlatforms.Remove(targetConfig);
+                                    DeletePlatformBasicDataFiles(originalPlatformName);
 
                                     bool isSoftlist = targetConfig.PlatformName!.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
                                     _allScannedRoms.RemoveAll(r =>
@@ -12765,6 +12790,7 @@ namespace QuickPlayCSharp.UI
                             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
                             string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
                             await File.WriteAllTextAsync(configPath, json);
+                            platformConfigSaved = true;
                         }
                         catch (Exception ex)
                         {
@@ -12774,6 +12800,27 @@ namespace QuickPlayCSharp.UI
                         {
                             _isSavingToDisk = false;
                             _writeLock.Release();
+                        }
+
+                        // 平台刪除會改變 _allScannedRoms 的資料列數量，必須在釋放 _writeLock 後
+                        // 執行 SQLite 完整同步；不能只刪除舊式 cache_<platform>.json。
+                        if (editWin.IsDeleted && platformConfigSaved)
+                        {
+                            bool romCacheSaved = await SaveRomCacheToDiskAsync(
+                                fullSave: true,
+                                callerMemberName: "BtnEditPlatform_Click_DeletePlatform");
+
+                            if (!romCacheSaved)
+                            {
+                                _isDataDirty = true;
+                                _romCacheRequiresFullSync = true;
+                                GpcDebug.WriteLine($"[PlatformDelete] ROM cache full sync failed after deleting platform '{originalPlatformName}'.");
+                                TopmostMessageBox.Show(
+                                    string.Format(LocalizationManager.GetString("MsgSaveSettingsFailed"), "ROM cache synchronization failed."),
+                                    LocalizationManager.GetString("DialogTitleError"),
+                                    MessageBoxButton.OK,
+                                    MessageBoxImage.Error);
+                            }
                         }
 
                         // ============================================================
