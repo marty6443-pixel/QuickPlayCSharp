@@ -37,7 +37,7 @@
     <value>오류</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 인터페이스 언어 설정...</value>
+    <value>🌐 인터페이스 언어 설정</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - 레트로 게임 관리 프런트엔드</value>
@@ -91,7 +91,7 @@
     <value>🎮 에뮬레이터 설정</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 UI 언어 설정...</value>
+    <value>🌐 UI 언어 설정</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ 이미지 및 매뉴얼 위치 설정</value>

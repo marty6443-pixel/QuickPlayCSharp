@@ -37,7 +37,7 @@
     <value>Erreur</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 Langue de l’interface...</value>
+    <value>🌐 Langue de l’interface</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - Gestionnaire de jeux rétro</value>
@@ -91,7 +91,7 @@
     <value>🎮 Paramètres de l’émulateur</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 Langue de l’interface...</value>
+    <value>🌐 Langue de l’interface</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ Emplacements des images et manuels</value>

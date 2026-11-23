@@ -37,7 +37,7 @@
     <value>エラー</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 表示言語の設定...</value>
+    <value>🌐 表示言語の設定</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - レトロゲーム管理フロントエンド</value>
@@ -91,7 +91,7 @@
     <value>🎮 エミュレーター設定</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 インターフェース言語...</value>
+    <value>🌐 インターフェース言語</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ 画像・マニュアルの保存先</value>

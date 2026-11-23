@@ -37,7 +37,7 @@
     <value>Fehler</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 Oberflächensprache...</value>
+    <value>🌐 Oberflächensprache</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - Retro-Spielverwaltung</value>
@@ -91,7 +91,7 @@
     <value>🎮 Emulatoreinstellungen</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 Oberflächensprache...</value>
+    <value>🌐 Oberflächensprache</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ Speicherorte für Bilder und Handbücher</value>

@@ -37,7 +37,7 @@
     <value>錯誤</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 介面語言設定...</value>
+    <value>🌐 介面語言設定</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - 復古遊戲管理前端</value>
@@ -91,7 +91,7 @@
     <value>🎮 設定模擬器</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 介面語言設定...</value>
+    <value>🌐 介面語言設定</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ 設定圖檔與說明書位置</value>

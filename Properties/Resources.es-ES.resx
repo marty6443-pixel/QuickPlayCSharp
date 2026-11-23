@@ -37,7 +37,7 @@
     <value>Error</value>
   </data>
   <data name="MenuUiLanguage" xml:space="preserve">
-    <value>🌐 Idioma de la interfaz...</value>
+    <value>🌐 Idioma de la interfaz</value>
   </data>
   <data name="WindowTitle" xml:space="preserve">
     <value>GamePowerCenter - Gestor de juegos retro</value>
@@ -91,7 +91,7 @@
     <value>🎮 Configuración del emulador</value>
   </data>
   <data name="UiLanguageSettings" xml:space="preserve">
-    <value>🌐 Idioma de la interfaz...</value>
+    <value>🌐 Idioma de la interfaz</value>
   </data>
   <data name="ImageManualLocation" xml:space="preserve">
     <value>⚙️ Ubicaciones de imágenes y manuales</value>
