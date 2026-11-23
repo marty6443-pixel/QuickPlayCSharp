@@ -358,9 +358,6 @@ namespace QuickPlayCSharp.UI
         private double _dataGridMouseDownVerticalOffset;
         private double _dataGridMouseDownHorizontalOffset;
         private bool _restoringDataGridMouseSelectionOffset;
-        // 每次滑鼠點列只允許修正一次意外的垂直位移，避免 ScrollToVerticalOffset
-        // 自己產生的 ScrollChanged 再次觸發還原，形成 27 <-> 56 的往返。
-        private bool _dataGridMouseSelectionOffsetRestored;
         private DateTime _lastLayoutDiagnosticUtc = DateTime.MinValue;
         private double _lastLayoutDiagnosticOffset = double.NaN;
 
@@ -478,6 +475,40 @@ namespace QuickPlayCSharp.UI
             }), DispatcherPriority.Loaded);
         }
 
+        // 判斷指定元素是否位於 RomDataGrid 的視覺樹內。
+        // DataGrid 樣板及欄位內容可能建立多個巢狀 ScrollViewer，不能只比對
+        // FindVisualChild 找到的第一個 ScrollViewer，否則延遲定位請求會漏攔。
+        private static bool IsVisualDescendantOf(DependencyObject? element, DependencyObject ancestor)
+        {
+            if (element == null || ancestor == null) return false;
+
+            DependencyObject? current = element;
+            while (current != null)
+            {
+                if (ReferenceEquals(current, ancestor)) return true;
+
+                DependencyObject? parent = null;
+                try
+                {
+                    parent = VisualTreeHelper.GetParent(current);
+                }
+                catch
+                {
+                    // 某些非 Visual 節點改由 LogicalTreeHelper 往上追蹤。
+                }
+
+                if (parent == null)
+                {
+                    try { parent = LogicalTreeHelper.GetParent(current); }
+                    catch { parent = null; }
+                }
+
+                current = parent;
+            }
+
+            return false;
+        }
+
         private void DataGridRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
         {
             object? target = e.TargetObject ?? e.OriginalSource;
@@ -497,25 +528,29 @@ namespace QuickPlayCSharp.UI
 
             // WPF 會把 Row / Cell 的 BringIntoView 轉成 ScrollViewer 層級請求。
             // 在 PreviewMouseDown 到 MouseUp 之間，滑鼠點擊的列已經位於可點擊的可視區域，
-            // 因此這段期間若內層 DataGrid ScrollViewer 又收到 BringIntoView，通常是
-            // WPF 對舊選取列或舊版面位置的延遲定位。放行會在 SelectionChanged 前改變
-            // VerticalOffset，造成畫面先跳回舊列、再跳到新列。
+            // 因此從 MouseDown 到 MouseUp，只要內層 DataGrid ScrollViewer 收到
+            // BringIntoView，就可能是 WPF 對舊選取列或舊版面位置的延遲定位。
+            // 即使 SelectionChanged 已切換到新列，WPF 仍可能在 MouseUp 前送出
+            // 延遲的 ScrollViewer 請求；因此不能在 SelectedItem 更新後就放行。
             // 不再依賴 TargetRect 與舊 Row bounds 完全相等（虛擬化/Layout 期間座標會變），
-            // 只針對 DataGrid 自己的 ScrollViewer，且只在真正點擊列的選取交易期間攔截。
+            // 改以視覺樹確認所有屬於 DataGrid 的 ScrollViewer。
             if (_dataGridMouseSelectionPending &&
                 _dataGridMouseDownTargetRom != null &&
-                !ReferenceEquals(_dataGridMouseDownTargetRom, RomDataGrid.SelectedItem) &&
                 target is ScrollViewer requestedScrollViewer &&
-                (_dataGridDiagnosticScrollViewer == null ||
-                 ReferenceEquals(requestedScrollViewer, _dataGridDiagnosticScrollViewer)))
+                IsVisualDescendantOf(requestedScrollViewer, RomDataGrid))
             {
+                // 不限於第一個 ScrollViewer：DataGrid 的樣板、欄位或編輯內容
+                // 可能透過不同層級的 ScrollViewer 發出延遲定位。整個滑鼠選取交易
+                // (包含 SelectionChanged 之後、MouseUp 之前) 都不允許它們改變列位置。
                 e.Handled = true;
                 WriteMouseScrollDiagnostic(
                     $"SUPPRESS_STALE_SCROLLVIEWER_BRING_INTO_VIEW clicked={DescribeRom(_dataGridMouseDownTargetRom)} " +
                     $"staleSelected={DescribeRom(RomDataGrid.SelectedItem as GameRom)} selectedIndex={RomDataGrid.SelectedIndex} " +
+                    $"scrollViewer={requestedScrollViewer.GetType().FullName} " +
+                    $"isPrimary={ReferenceEquals(requestedScrollViewer, _dataGridDiagnosticScrollViewer)} " +
                     $"targetRect={e.TargetRect} targetRectEmpty={e.TargetRect.IsEmpty} " +
                     $"verticalOffset={_dataGridDiagnosticScrollViewer?.VerticalOffset ?? -1:0.##} " +
-                    $"reason=MouseSelectionPending");
+                    $"reason=AnyDataGridDescendantScrollViewerUntilMouseUp");
                 return;
             }
 
@@ -597,23 +632,23 @@ namespace QuickPlayCSharp.UI
             // 此處永遠不執行，正是舊版完全沒有 RESTORE_MOUSE_SELECTION_OFFSET 紀錄的原因。
             if (_dataGridMouseSelectionPending &&
                 _dataGridMouseDownTargetRom != null &&
-                !_dataGridMouseSelectionOffsetRestored &&
                 !_restoringDataGridMouseSelectionOffset &&
                 !_dataGridScrollBarUserInteracted &&
                 Math.Abs(e.VerticalChange) > 0.01 &&
                 _dataGridDiagnosticScrollViewer != null)
             {
-                // 先標記已修正，再呼叫 ScrollTo...；該呼叫會再產生一次
-                // ScrollChanged（而且可能延後到 finally 之後），不可讓它重複進入。
-                _dataGridMouseSelectionOffsetRestored = true;
+                // WPF 即使在 SelectionChanged 已切換到新列後，仍可能透過巢狀
+                // ScrollViewer 發出延遲定位。因此整個 MouseDown 到 MouseUp 期間，
+                // 每次非使用者操作造成的垂直位移都還原到按下滑鼠時的位置。
                 _restoringDataGridMouseSelectionOffset = true;
                 try
                 {
                     _dataGridDiagnosticScrollViewer.ScrollToVerticalOffset(_dataGridMouseDownVerticalOffset);
                     WriteMouseScrollDiagnostic(
                         $"RESTORE_MOUSE_SELECTION_OFFSET clicked={DescribeRom(_dataGridMouseDownTargetRom)} " +
+                        $"staleSelected={DescribeRom(RomDataGrid.SelectedItem as GameRom)} " +
                         $"fromVertical={e.VerticalOffset:0.##} toVertical={_dataGridMouseDownVerticalOffset:0.##} " +
-                        $"change={e.VerticalChange:0.##} oneShot=True");
+                        $"change={e.VerticalChange:0.##} untilMouseUp=True");
                 }
                 finally
                 {
@@ -53343,7 +53378,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             DataGridRow? bringIntoViewClickedRow = FindVisualParent<DataGridRow>(bringIntoViewMouseSource);
             _dataGridMouseDownTargetRom = bringIntoViewClickedRow?.Item as GameRom;
             _dataGridMouseSelectionPending = _dataGridMouseDownTargetRom != null;
-            _dataGridMouseSelectionOffsetRestored = false;
             if (_dataGridMouseSelectionPending && _dataGridDiagnosticScrollViewer != null)
             {
                 _dataGridMouseDownVerticalOffset = _dataGridDiagnosticScrollViewer.VerticalOffset;
