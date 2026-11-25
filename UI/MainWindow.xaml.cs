@@ -48692,27 +48692,51 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             try
             {
+                // 優先使用搜尋完成當下使用者所在的平台；只有該平台清單找不到目標遊戲時，
+                // 才退回搜尋開始時的平台與遊戲。
                 string currentPlatformTag =
                     (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? string.Empty;
 
-                if (!string.Equals(currentPlatformTag, originalPlatformTag, StringComparison.OrdinalIgnoreCase))
+                bool IsSameGame(GameRom candidate, GameRom source)
                 {
-                    TreeView? platformTreeView = PlatformTreeView;
-                    if (platformTreeView != null)
-                    {
-                        SelectTreeViewItemByTag(platformTreeView.Items, originalPlatformTag);
-                        // PlatformTreeView_SelectedItemChanged 是 async void；讓平台清單先完成重建。
-                        await Task.Delay(250);
-                    }
+                    if (ReferenceEquals(candidate, source))
+                        return true;
+
+                    return string.Equals(candidate.Platform, source.Platform, StringComparison.OrdinalIgnoreCase) &&
+                           string.Equals(candidate.RomPath, source.RomPath, StringComparison.OrdinalIgnoreCase) &&
+                           string.Equals(candidate.RomName, source.RomName, StringComparison.OrdinalIgnoreCase) &&
+                           string.Equals(candidate.MameName, source.MameName, StringComparison.OrdinalIgnoreCase);
                 }
 
-                GameRom targetRom = _allScannedRoms.FirstOrDefault(r => ReferenceEquals(r, originalRom))
-                    ?? _allScannedRoms.FirstOrDefault(r =>
-                        string.Equals(r.Platform, originalRom.Platform, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.RomPath, originalRom.RomPath, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.RomName, originalRom.RomName, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(r.MameName, originalRom.MameName, StringComparison.OrdinalIgnoreCase))
-                    ?? originalRom;
+                GameRom? targetRom = _allFilteredGames?.FirstOrDefault(candidate =>
+                    candidate != null && IsSameGame(candidate, originalRom));
+
+                string targetPlatformTag;
+                if (targetRom != null && !string.IsNullOrWhiteSpace(currentPlatformTag))
+                {
+                    // 目前平台已包含本次搜尋的遊戲：留在目前平台，並定位到該遊戲。
+                    targetPlatformTag = currentPlatformTag;
+                }
+                else
+                {
+                    // 目前平台找不到該遊戲：退回搜尋開始時的平台。
+                    targetPlatformTag = originalPlatformTag;
+                    if (!string.Equals(currentPlatformTag, targetPlatformTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        TreeView? platformTreeView = PlatformTreeView;
+                        if (platformTreeView != null)
+                        {
+                            SelectTreeViewItemByTag(platformTreeView.Items, targetPlatformTag);
+                            // PlatformTreeView_SelectedItemChanged 是 async void；讓平台清單先完成重建。
+                            await Task.Delay(250);
+                        }
+                    }
+
+                    targetRom = _allFilteredGames?.FirstOrDefault(candidate =>
+                        candidate != null && IsSameGame(candidate, originalRom))
+                        ?? _allScannedRoms.FirstOrDefault(r => IsSameGame(r, originalRom))
+                        ?? originalRom;
+                }
 
                 await Dispatcher.InvokeAsync(() =>
                 {
@@ -48754,7 +48778,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (_isModernCardView)
                 {
-                    await LoadPagedGamesAsync(_allFilteredGames, imageType);
+                    // _allFilteredGames 在平台切換／清單重建期間可能暫時為 null，
+                    // 傳入空清單可避免 nullable 警告，也符合 LoadPagedGamesAsync 的空資料處理方式。
+                    List<GameRom> gamesToLoad = _allFilteredGames ?? new List<GameRom>();
+                    await LoadPagedGamesAsync(gamesToLoad, imageType);
                 }
                 else
                 {
@@ -48808,7 +48835,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             _onlineImageSearchError = string.Empty;
             _onlineImageSearchWasCancelled = false;
             GameRom originalRom = rom;
-            string originalPlatformTag = "PLAT_" + (rom.Platform ?? string.Empty);
+            // 記錄搜尋開始時的平台，作為搜尋完成後目前平台找不到目標遊戲時的備援位置。
+            string originalPlatformTag =
+                (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString()
+                ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(originalPlatformTag))
+                originalPlatformTag = "PLAT_" + (rom.Platform ?? string.Empty);
             string retryKeyword = string.Empty;
 
             try
@@ -48837,8 +48869,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         .Take(6)
                         .ToList();
 
-                    // 每一輪搜尋完成（包含無結果及錯誤）都返回原始遊戲與圖種，
-                    // 但 Restore 方法依目前 _isModernCardView 決定保留使用者當下模式。
+                    // 每輪搜尋完成後，先嘗試在使用者目前的平台定位本次搜尋遊戲；
+                    // 只有目前平台找不到時，才退回搜尋開始時的平台、遊戲與圖種。
                     await RestoreOnlineImageSearchTargetAsync(
                         originalRom,
                         originalPlatformTag,
