@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5572,4 +5572,4 @@ GPC 버전: {4}
   <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>취소</value></data>
 <data name="GameDataDiagnosticProgress" xml:space="preserve"><value>진단 중...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>복구 중...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>편집 모드가 아닐 때 Alt 키를 누른 상태로 데이터 모드 게임 목록의 텍스트를 마우스 왼쪽 버튼으로 클릭하면 해당 항목을 복사합니다. 파일 경로 항목은 확장자를 제외한 파일 이름만 복사합니다.</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>게임을 실행한 후 Ctrl + Alt + C를 누르면 현재 게임 화면을 캡처합니다.</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>게임을 실행한 후 Ctrl + Alt + T를 누르면 게임 화면을 캡처하고 AI 번역을 수행합니다.</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + 마우스 왼쪽 클릭</value></data>
   <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve"><value>📁 이미지 및 매뉴얼 폴더 열기</value></data>
-</root>
+<data name="CheckGameFilesExistMenu" xml:space="preserve"><value>🔍 게임 파일 존재 여부 확인</value></data><data name="CheckGameFilesWindowTitle" xml:space="preserve"><value>게임 파일 존재 여부 확인</value></data><data name="CheckGameFilesChecking" xml:space="preserve"><value>게임 파일 확인 중…</value></data><data name="CheckGameFilesCancel" xml:space="preserve"><value>검사 중단</value></data><data name="CheckGameFilesNoGames" xml:space="preserve"><value>이 범위에 확인할 게임이 없습니다.</value></data><data name="CheckGameFilesCompleted" xml:space="preserve"><value>{0} / {1}개 게임 확인 완료. 누락: {2}; 복구: {3}. {4}</value></data><data name="CheckGameFilesInterrupted" xml:space="preserve"><value>(검사가 중단되었습니다)</value></data><data name="CheckGameFilesProgressFormat" xml:space="preserve"><value>확인 {0} / {1}    누락: {2}    복구: {3}</value></data></root>

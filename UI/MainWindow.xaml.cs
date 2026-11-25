@@ -321,6 +321,8 @@ namespace QuickPlayCSharp.UI
                                          // 狀態標記：系統自動監控遊戲運行狀態
                                          // 🌟【新增】用來常駐記錄 AI 與遊戲名稱設定的全域變數
         private bool _isDataDirty = false; // 標記記憶體資料是否被修改過但尚未寫入硬碟
+        private readonly HashSet<string> _fileExistenceChecksInProgress = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private CancellationTokenSource? _manualFileCheckCts;
 
         // 🔹 Delta Change：保存「基準快照」的可追蹤欄位，用來找出真正改變的欄位。
 
@@ -9257,6 +9259,26 @@ namespace QuickPlayCSharp.UI
                 hasMenu = true;
             }
 
+            // 所有可代表遊戲範圍的平台節點，統一在右鍵選單最下方提供手動檢查。
+            if (tagValue.Equals("ALL_GAMES", StringComparison.OrdinalIgnoreCase) ||
+                tagValue.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase) ||
+                tagValue.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) ||
+                tagValue.Equals("MAIN_SOFTLIST", StringComparison.OrdinalIgnoreCase))
+            {
+                if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+                var checkFilesItem = new MenuItem
+                {
+                    Header = LocalizationManager.GetString("CheckGameFilesExistMenu")
+                };
+                checkFilesItem.Click += async (_, _) =>
+                {
+                    item.IsSelected = true;
+                    await CheckGameFilesForTreeNodeAsync(tagValue);
+                };
+                menu.Items.Add(checkFilesItem);
+                hasMenu = true;
+            }
+
             if (hasMenu)
             {
                 item.ContextMenu = menu;
@@ -9545,20 +9567,8 @@ namespace QuickPlayCSharp.UI
             }
 
 
-            // =========================================================
-            // ⭐ V86：只有進入「需要檢查」的子平台時，才重新檢查該平台 ROM
-            //
-            // 一般平台子平台：進入時檢查該平台。
-            // Arcade：不檢查。
-            // Softlist：只有第四層「裝置平台」檢查。
-            //
-            // 另外保留「我的最愛 / 經典系列」的 File.Exists 檢查，
-            // 因為這兩種檢視需要即時反映收藏遊戲的實體檔案是否存在。
-            // =========================================================
-            RefreshRomFileExistenceForSelectedPlatform(tagStr);
-            RefreshRomFileExistenceForFavoriteOrSeries(tagStr);
-            // 圖檔存在性不再於切換平台時額外掃描；完整核對由「遊戲資料完整診斷」第三階段
-            // 或設定視窗中的「遊戲圖檔與說明書掃描」手動執行。
+            // 遊戲檔案存在性不在平台切換時自動檢查。
+            // 改由使用者選取單一遊戲時檢查，或透過平台右鍵選單手動全面檢查。
 
             // 平台切換時，僅對目前平台套用名稱顯示政策；SQLite 不保存交換後順序。
             if (_cachedGameAISettings?.RenameAction != "KeepName" &&
@@ -9699,56 +9709,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        private void RefreshRomFileExistenceForFavoriteOrSeries(string tagStr)
-        {
-            bool isFavorite =
-                tagStr.Equals(
-                    "FAVORITE_GAMES",
-                    StringComparison.OrdinalIgnoreCase);
-
-            bool isSeries =
-                tagStr.StartsWith(
-                    "SERIES_",
-                    StringComparison.OrdinalIgnoreCase);
-
-            if (!isFavorite && !isSeries)
-                return;
-
-            List<GameRom> scope;
-
-            if (isFavorite)
-            {
-                scope = _allScannedRoms.FindAll(r =>
-                    r != null && r.IsFavorite);
-            }
-            else
-            {
-                string pureSeriesName =
-                    tagStr.Substring("SERIES_".Length);
-
-                scope = _allScannedRoms.FindAll(r =>
-                    r != null &&
-                    !string.IsNullOrEmpty(r.Series) &&
-                    r.Series.Equals(
-                        pureSeriesName,
-                        StringComparison.OrdinalIgnoreCase));
-            }
-
-            int checkedCount = 0;
-
-            foreach (var rom in scope)
-            {
-                rom.IsFileMissing =
-                    string.IsNullOrWhiteSpace(rom.RomPath) ||
-                    !System.IO.File.Exists(rom.RomPath);
-
-                checkedCount++;
-            }
-
-            // DEBUG MARKED: GpcDebug.WriteLine(
-                // DEBUG MARKED: $"[V86][FileExists] 進入{(isFavorite ? "我的最愛" : "經典系列")}，檢查 {checkedCount} 筆 ROM。");
-        }
-
         // 平台切換時，將 Child 的 Parent 群組作為唯一展開群組。若找不到 Parent，回傳 false。
         private bool PreparePlatformForChildSelection(GameRom childRom)
         {
@@ -19060,6 +19020,124 @@ namespace QuickPlayCSharp.UI
             EnsureDataGridCurrentCell();
         }
 
+        // 選取遊戲時才做單筆檔案存在性檢查；檔案系統 I/O 放到背景執行緒。
+        private async void CheckSelectedGameFileStatus(GameRom? game)
+        {
+            if (game == null || game.IsGroupParent) return;
+            string identity = (game.Platform ?? string.Empty) + "\u001f" + game.RomPath;
+            lock (_fileExistenceChecksInProgress)
+            {
+                if (!_fileExistenceChecksInProgress.Add(identity)) return;
+            }
+            try
+            {
+                bool exists = await Task.Run(() => !string.IsNullOrWhiteSpace(game.RomPath) && (File.Exists(game.RomPath) || Directory.Exists(game.RomPath)));
+                bool isMissing = !exists;
+                if (game.IsFileMissing != isMissing)
+                {
+                    game.IsFileMissing = isMissing;
+                    _isDataDirty = true;
+                    await SaveRomCacheToDiskAsync();
+                    if (RomDataGrid?.SelectedItem == game || RomCardListBox?.SelectedItem == game)
+                        UpdateRightPanelPreview();
+                    RefreshCurrentListCore(true);
+                }
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[FileExistence][SelectedGame] {game.RomPath}: {ex.Message}");
+            }
+            finally
+            {
+                lock (_fileExistenceChecksInProgress) _fileExistenceChecksInProgress.Remove(identity);
+            }
+        }
+
+        private List<GameRom> GetGamesForFileExistenceCheck(string tag)
+        {
+            IEnumerable<GameRom> query = _allScannedRoms.Where(r => r != null && !r.IsGroupParent);
+            if (tag.Equals("ALL_GAMES", StringComparison.OrdinalIgnoreCase)) return query.ToList();
+            if (tag.Equals("MAIN_SOFTLIST", StringComparison.OrdinalIgnoreCase) || tag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase))
+                return query.Where(r => (r.Platform ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase) || (r.Platform ?? string.Empty).Contains(" - ")).ToList();
+            if (tag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                string category = tag.Substring(4);
+                var names = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                    .Where(p => string.Equals(p.Category, category, StringComparison.OrdinalIgnoreCase))
+                    .Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase))
+                    foreach (var p in (_customPlatforms ?? new List<CustomPlatformConfig>()).Where(p => (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))) names.Add(p.PlatformName);
+                return query.Where(r => names.Contains(r.Platform)).ToList();
+            }
+            if (tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+            {
+                string platform = tag.Substring(5);
+                return query.Where(r => string.Equals(r.Platform, platform, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            return new List<GameRom>();
+        }
+
+        private async Task CheckGameFilesForTreeNodeAsync(string tag)
+        {
+            if (_manualFileCheckCts != null) return;
+            List<GameRom> games = GetGamesForFileExistenceCheck(tag);
+            if (games.Count == 0)
+            {
+                TopmostMessageBox.Show(LocalizationManager.GetString("CheckGameFilesNoGames"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var cts = new CancellationTokenSource();
+            _manualFileCheckCts = cts;
+            var progressWindow = new QuickPlayCSharp.UI.FileExistenceCheckWindow(
+                LocalizationManager.GetString("CheckGameFilesWindowTitle"),
+                LocalizationManager.GetString("CheckGameFilesChecking"),
+                LocalizationManager.GetString("CheckGameFilesCancel"));
+            progressWindow.CancelRequested += (_, _) => cts.Cancel();
+            progressWindow.Owner = this;
+            progressWindow.Show();
+            int missing = 0, restored = 0, checkedCount = 0;
+            bool changed = false;
+            try
+            {
+                for (int i = 0; i < games.Count; i++)
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    GameRom game = games[i];
+                    bool exists = await Task.Run(() => !string.IsNullOrWhiteSpace(game.RomPath) && (File.Exists(game.RomPath) || Directory.Exists(game.RomPath)), cts.Token);
+                    bool newMissing = !exists;
+                    if (game.IsFileMissing != newMissing)
+                    {
+                        if (newMissing) missing++; else restored++;
+                        game.IsFileMissing = newMissing;
+                        changed = true;
+                    }
+                    checkedCount++;
+                    if (i % 10 == 0 || i == games.Count - 1)
+                    {
+                        progressWindow.UpdateProgress(checkedCount, games.Count, missing, restored, LocalizationManager.GetString("CheckGameFilesProgressFormat"));
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (changed)
+                {
+                    _isDataDirty = true;
+                    await SaveRomCacheToDiskAsync();
+                    UpdatePlatformTreeView();
+                    RefreshCurrentListCore(true);
+                }
+                progressWindow.Close();
+                cts.Dispose();
+                _manualFileCheckCts = null;
+                string result = string.Format(LocalizationManager.GetString("CheckGameFilesCompleted"), checkedCount, games.Count, missing, restored, checkedCount < games.Count ? LocalizationManager.GetString("CheckGameFilesInterrupted") : string.Empty);
+                TopmostMessageBox.Show(result, LocalizationManager.GetString("CheckGameFilesWindowTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void RomDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // SelectionChanged 是 RoutedEvent：DataGrid 內 ComboBox 等子控制項的事件也會冒泡至此。
@@ -19117,6 +19195,7 @@ namespace QuickPlayCSharp.UI
             // 🎯 記錄目前選中的遊戲，供切換模式時雙向對應使用
             if (RomDataGrid.SelectedItem is GameRom selectedRom)
             {
+                CheckSelectedGameFileStatus(selectedRom);
                 _selectedGame = selectedRom;
                 // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
                 // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
@@ -33828,118 +33907,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private void RefreshAllRomFileExistence()
-        {
-            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
-                return;
-
-            int checkedCount = 0;
-
-            foreach (var rom in _allScannedRoms)
-            {
-                if (rom == null)
-                    continue;
-
-                rom.IsFileMissing =
-                    string.IsNullOrWhiteSpace(rom.RomPath) ||
-                    !System.IO.File.Exists(rom.RomPath);
-
-                checkedCount++;
-            }
-
-            // DEBUG MARKED: GpcDebug.WriteLine(
-                // DEBUG MARKED: $"[V86][FileExists] 啟動/F5 全面檢查完成，共 {checkedCount} 筆 ROM。" );
-        }
-
-        private void RefreshRomFileExistenceForSelectedPlatform(string tagStr)
-        {
-            if (string.IsNullOrWhiteSpace(tagStr) ||
-                !tagStr.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            string currentPlatform =
-                tagStr.Substring("PLAT_".Length);
-
-            if (string.IsNullOrWhiteSpace(currentPlatform))
-                return;
-
-            // --------------------------------------------------------------------
-            // 1. Softlist 總節點：不檢查
-            // --------------------------------------------------------------------
-            if (currentPlatform.Equals(
-                    "Softlist",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            // --------------------------------------------------------------------
-            // 2. Arcade：不檢查
-            // --------------------------------------------------------------------
-            if (currentPlatform.Equals(
-                    "Arcade",
-                    StringComparison.OrdinalIgnoreCase) ||
-                currentPlatform.Contains(
-                    "Arcade",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            // --------------------------------------------------------------------
-            // 3. Softlist：只有第四層「平台 - 裝置」才檢查
-            //
-            // 第三層：Nintendo Entertainment System-SL
-            // 第四層：Nintendo Entertainment System - nes-SL
-            // --------------------------------------------------------------------
-            bool isSoftlist =
-                currentPlatform.EndsWith(
-                    "-SL",
-                    StringComparison.OrdinalIgnoreCase);
-
-            if (isSoftlist)
-            {
-                bool isFourthLayer =
-                    currentPlatform.Contains(" - ", StringComparison.Ordinal);
-
-                if (!isFourthLayer)
-                {
-                    // Softlist 第三層父平台，不檢查。
-                    return;
-                }
-            }
-
-            // --------------------------------------------------------------------
-            // 4. 一般具體子平台 / Softlist 第四層：
-            //    只檢查目前 Platform 的 ROM。
-            // --------------------------------------------------------------------
-            var scope = _allScannedRoms.FindAll(rom =>
-                rom != null &&
-                string.Equals(
-                    rom.Platform,
-                    currentPlatform,
-                    StringComparison.OrdinalIgnoreCase));
-
-            if (scope.Count == 0)
-                return;
-
-            int checkedCount = 0;
-
-            foreach (var rom in scope)
-            {
-                rom.IsFileMissing =
-                    string.IsNullOrWhiteSpace(rom.RomPath) ||
-                    !System.IO.File.Exists(rom.RomPath);
-
-                checkedCount++;
-            }
-
-            // DEBUG MARKED: GpcDebug.WriteLine(
-                // DEBUG MARKED: $"[V86][FileExists] 進入平台 {currentPlatform}，檢查 {checkedCount} 筆 ROM。" );
-        }
-
         private int GetFileCountForScope(List<GameRom> scopeRoms)
         {
             // 總數量 - 群組老大數量 = 實際遊戲個體數
@@ -42539,6 +42506,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 🎯 必須從 RomCardListBox 取得當前被點擊的卡片遊戲物件
             if (sender is ListBox listBox && listBox.SelectedItem is GameRom selectedRom)
             {
+                CheckSelectedGameFileStatus(selectedRom);
                 if (_isSearching)
                 {
                     _searchLiveSelection = new SelectionState
