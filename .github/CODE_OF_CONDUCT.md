@@ -1,4 +1,3 @@
-
 # GamePowerCenter Community Code of Conduct
 
 Welcome to the GamePowerCenter community!
@@ -26,8 +25,10 @@ Our goal is to build a friendly, helpful, and constructive community for everyon
 ## 4. Respect Copyright and Intellectual Property
 
 - Do not share copyrighted game ROMs, BIOS files, or other unauthorized downloads.
+- Do not request, recommend, or seek help obtaining pirated software, unauthorized software copies, cracks, license keys, or unauthorized download links.
 - Respect the intellectual property rights of developers, publishers, and content creators.
 - Share legitimate resources and references only.
+- Discussions about legally obtained software, software preservation, compatibility, and technical support are welcome.
 
 ## 5. Protect Privacy and Security
 
