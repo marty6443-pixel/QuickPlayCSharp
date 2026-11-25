@@ -6,6 +6,15 @@ GamePowerCenter (GPC) is a game collection and management platform inspired by t
 
 Whether you collect classic arcade games, console games, handheld games, or PC games, GPC provides the tools to build and manage your own game library.
 
+🖥️ Screenshots
+Data Mode
+Manage your game collection with detailed information, platform navigation, and integrated artwork browsing.
+<img src="Resources/ReadMe/Images/Data Mode.jpg" width="900">
+
+Card Mode
+Browse your collection through a visual card-based interface with game artwork and essential information.
+<img src="Resources/ReadMe/Images/Card Mode.jpg" width="900">
+
 ## ✨ Key Features
 
 ### 🎮 Game Collection Management
