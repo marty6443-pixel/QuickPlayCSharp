@@ -5055,27 +5055,13 @@ Möchten Sie sie erstellen?</value>
     <value>Bild kann nicht importiert werden</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>Die ursprüngliche zugehörige Spieldatei A wurde nicht gefunden, aber {0} zugehörige Bilddateien B wurden gefunden:
-
-{1}
-
-Sollen alle diese Bilddateien in den neuen Dateinamen 【{2}】 umbenannt werden?</value>
+    <value>Die ursprüngliche Spieldatei A wurde nicht gefunden, aber {0} zugehörige Mediendateien (Spielbilder, Handbuch-PDFs und/oder Vorschaubilder) wurden gefunden: {1} Sollen alle Dateien in „{2}“ umbenannt werden?</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>Sowohl die ursprüngliche Spieldatei A als auch die zugehörigen Bilddateien B sind vorhanden.
-
-A: {0}
-B (insgesamt {1}):
-{2}
-
-Sollen sowohl der Spieldateiname als auch alle zugehörigen Bilddateinamen geändert werden?</value>
+    <value>Sowohl die ursprüngliche Spieldatei A als auch die zugehörigen Mediendateien B (Spielbilder, Handbuch-PDFs und Handbuch-Vorschaubilder) sind vorhanden. A: {0} B (insgesamt {1} Dateien): {2} Sollen die Spieldatei und alle zugehörigen Mediendateien gemeinsam umbenannt werden?</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>Die ursprüngliche Spieldatei A ist vorhanden, aber es wurde keine zugehörige Bilddatei B gefunden.
-
-A: {0}
-
-Soll auch der Spieldateiname geändert werden?</value>
+    <value>Die ursprüngliche Spieldatei A ist vorhanden, aber es wurden keine zugehörigen Mediendateien (Spielbild, Handbuch-PDF oder Vorschaubild) gefunden. A: {0} Soll die Spieldatei trotzdem umbenannt werden?</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>Für das Spiel „{0}“ ist bereits ein Manual-Vorschaubild vorhanden:
@@ -5258,16 +5244,10 @@ Um das Überschreiben einer vorhandenen Datei zu vermeiden, wurde die Umbenennun
     <value>Aus dem neuen Spieldateinamen konnte kein gültiger Dateinamensstamm ermittelt werden.</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>Der Bildordner kann nicht abgerufen werden:
-
-{0}</value>
+    <value>Der Ordner der zugehörigen Mediendatei kann nicht ermittelt werden: {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>Der neue Bilddateiname ist bereits vorhanden:
-
-{0}
-
-Um das Überschreiben eines vorhandenen Bildes zu vermeiden, wurde die Umbenennung abgebrochen.</value>
+    <value>Der neue Name der zugehörigen Mediendatei ist bereits vorhanden: {0} Die Umbenennung wurde abgebrochen, um eine vorhandene Datei nicht zu überschreiben.</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>Das Transaktionsprotokoll für diese Umbenennung konnte nicht erstellt werden. Um Dateninkonsistenzen zu vermeiden, wurde die Änderung abgebrochen.

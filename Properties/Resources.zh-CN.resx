@@ -5055,27 +5055,13 @@ Group Parent 不是独立游戏；建立数据库时会使用其 clone A 的资�
     <value>无法导入图片</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>找不到原本对应的游戏文件 A，但已找到 {0} 个对应图片文件 B：
-
-{1}
-
-是否将这些图片文件全部改为新文件名【{2}】？</value>
+    <value>找不到原本对应的游戏文件 A，但已找到 {0} 个相关媒体文件（一般图片、说明书 PDF／预览图）： {1} 是否将这些文件全部改为新文件名【{2}】？</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>原本的游戏文件 A 与对应图片文件 B 都存在。
-
-A：{0}
-B（共 {1} 个）：
-{2}
-
-是否同时更改游戏文件名与所有对应图片文件名？</value>
+    <value>原本的游戏文件 A 与对应媒体文件 B（一般图片、说明书 PDF、说明书预览图）都存在。 A：{0} B（共 {1} 个）： {2} 是否同时更改游戏文件名与所有对应媒体文件名？</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>原本的游戏文件 A 存在，但找不到对应的图片文件 B。
-
-A：{0}
-
-是否同时更改游戏文件名？</value>
+    <value>原本的游戏文件 A 存在，但找不到对应的媒体文件（一般图片、说明书 PDF 或预览图）。 A：{0} 是否仍要更改游戏文件名？</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>游戏“{0}”已经有 Manual 预览图片：
@@ -5258,16 +5244,10 @@ A：{0}
     <value>无法从新的游戏文件名取得有效的文件名主体。</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>无法取得图片文件夹：
-
-{0}</value>
+    <value>无法取得相关媒体文件夹： {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>新的图片文件名已经存在：
-
-{0}
-
-为避免覆盖现有图片，本次重命名已取消。</value>
+    <value>新的相关媒体文件名已经存在： {0} 为避免覆盖现有文件，本次重命名已取消。</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>无法创建本次文件名修改的事务记录。为避免数据不一致，本次修改已取消。

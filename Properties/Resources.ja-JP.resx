@@ -5048,27 +5048,13 @@ Group Parent は独立したゲームではありません。データベース�
     <value>画像をインポートできません</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>元のゲームファイル A は見つかりませんでしたが、一致する画像ファイル B が {0} 件見つかりました：
-
-{1}
-
-これらの画像をすべて新しいファイル名「{2}」に変更しますか？</value>
+    <value>元のゲームファイル A は見つかりませんでしたが、対応するメディアファイル（ゲーム画像、マニュアル PDF／プレビュー画像）が {0} 件見つかりました：{1} これらすべてを新しいファイル名「{2}」に変更しますか？</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>元のゲームファイル A と対応する画像ファイル B の両方が存在します。
-
-A：{0}
-B（{1} 件）：
-{2}
-
-ゲームファイル名と対応するすべての画像ファイル名を一緒に変更しますか？</value>
+    <value>元のゲームファイル A と対応するメディアファイル B（ゲーム画像、マニュアル PDF、マニュアルプレビュー画像）が存在します。 A：{0} B（{1} 件）：{2} ゲームファイル名とすべての対応メディアファイル名を一緒に変更しますか？</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>元のゲームファイル A は存在しますが、対応する画像ファイル B が見つかりません。
-
-A：{0}
-
-ゲームファイル名も変更しますか？</value>
+    <value>元のゲームファイル A は存在しますが、対応するメディアファイル（ゲーム画像、マニュアル PDF、プレビュー画像）が見つかりません。 A：{0} ゲームファイル名を変更しますか？</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>ゲーム「{0}」には既に Manual プレビュー画像があります：
@@ -5251,16 +5237,10 @@ A：{0}
     <value>新しいゲームファイル名から有効なファイル名部分を取得できませんでした。</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>画像フォルダーを取得できませんでした：
-
-{0}</value>
+    <value>関連メディアフォルダーを取得できませんでした：{0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>新しい画像ファイル名は既に存在します：
-
-{0}
-
-既存画像の上書きを防ぐため、名前変更をキャンセルしました。</value>
+    <value>新しい関連メディアファイル名は既に存在します：{0} 既存ファイルの上書きを防ぐため、名前変更をキャンセルしました。</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>この名前変更のトランザクション記録を作成できませんでした。データの不整合を防ぐため、操作をキャンセルしました。

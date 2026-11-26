@@ -5048,27 +5048,13 @@ Group Parent 不是獨立遊戲；建立資料庫時會使用其 clone A 的資�
     <value>無法匯入圖片</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>找不到原本對應的遊戲檔案 A，但已找到 {0} 個對應圖檔 B：
-
-{1}
-
-是否將這些圖檔全部改成新檔名【{2}】？</value>
+    <value>找不到原本對應的遊戲檔案 A，但已找到 {0} 個相關媒體檔案（一般圖檔、說明書 PDF／預覽圖）： {1} 是否將這些檔案全部改成新檔名【{2}】？</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>原本的遊戲檔案 A 與對應圖檔 B 都存在。
-
-A：{0}
-B（共 {1} 個）：
-{2}
-
-是否一併變動遊戲檔名與所有對應的圖檔檔名？</value>
+    <value>原本的遊戲檔案 A 與對應媒體檔案 B（一般圖檔、說明書 PDF、說明書預覽圖）都存在。 A：{0} B（共 {1} 個）： {2} 是否一併變更遊戲檔名與所有對應媒體檔名？</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>原本的遊戲檔案 A 存在，但找不到對應的圖檔 B。
-
-A：{0}
-
-是否連遊戲檔名一起變動？</value>
+    <value>原本的遊戲檔案 A 存在，但找不到對應的媒體檔案（一般圖檔、說明書 PDF 或預覽圖）。 A：{0} 是否仍要變更遊戲檔名？</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>遊戲「{0}」已經有 Manual 預覽圖片：
@@ -5251,16 +5237,10 @@ A：{0}
     <value>無法從新的遊戲檔名取得有效的檔名主體。</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>無法取得圖片資料夾：
-
-{0}</value>
+    <value>無法取得相關媒體檔案的資料夾： {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>新的圖片檔案名稱已經存在：
-
-{0}
-
-為避免覆蓋既有圖片，這次改名已取消。</value>
+    <value>新的相關媒體檔案名稱已經存在： {0} 為避免覆蓋既有檔案，這次改名已取消。</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>無法建立這次檔名修改的交易記錄。為避免資料不一致，這次修改已取消。

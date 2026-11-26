@@ -5055,27 +5055,13 @@ Atención: la base de datos de información básica de la plataforma solo se cre
     <value>No se puede importar la imagen</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>No se encuentra el archivo de juego A original correspondiente, pero se han encontrado {0} archivos de imagen B asociados:
-
-{1}
-
-¿Quieres cambiar el nombre de todos estos archivos de imagen al nuevo nombre 【{2}】?</value>
+    <value>No se encuentra el archivo de juego A original, pero se encontraron {0} archivos multimedia asociados (imágenes, PDF del manual y/o vistas previas): {1} ¿Quieres cambiar el nombre de todos estos archivos a «{2}»?</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>Existen tanto el archivo de juego A original como los archivos de imagen B correspondientes.
-
-A: {0}
-B ({1} en total):
-{2}
-
-¿Quieres cambiar tanto el nombre del archivo del juego como el de todos los archivos de imagen asociados?</value>
+    <value>Existen el archivo de juego A original y sus archivos multimedia asociados B (imágenes del juego, PDF del manual e imágenes de vista previa del manual). A: {0} B ({1} archivos): {2} ¿Quieres cambiar juntos el nombre del juego y el de todos los archivos multimedia asociados?</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>El archivo de juego A original existe, pero no se encuentra ningún archivo de imagen B correspondiente.
-
-A: {0}
-
-¿Quieres cambiar también el nombre del archivo del juego?</value>
+    <value>El archivo de juego A original existe, pero no se encontraron archivos multimedia asociados (imagen del juego, PDF del manual o vista previa). A: {0} ¿Quieres cambiar igualmente el nombre del archivo del juego?</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>El juego «{0}» ya tiene una imagen de vista previa Manual:
@@ -5258,16 +5244,10 @@ Para evitar sobrescribir un archivo existente, se ha cancelado el cambio de nomb
     <value>No se puede obtener un nombre base de archivo válido a partir del nuevo nombre del juego.</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>No se puede acceder a la carpeta de imágenes:
-
-{0}</value>
+    <value>No se puede determinar la carpeta del archivo multimedia asociado: {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>El nuevo nombre del archivo de imagen ya existe:
-
-{0}
-
-Para evitar sobrescribir una imagen existente, se ha cancelado el cambio de nombre.</value>
+    <value>El nuevo nombre del archivo multimedia asociado ya existe: {0} Se canceló el cambio para evitar sobrescribir un archivo existente.</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>No se puede crear el registro de transacción para este cambio de nombre. Para evitar incoherencias en los datos, se ha cancelado la modificación.

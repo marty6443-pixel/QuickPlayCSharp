@@ -5048,27 +5048,13 @@ Do you want to build the database?</value>
     <value>Unable to Import Image</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>The original game file A was not found, but {0} matching image file(s) B were found:
-
-{1}
-
-Rename all these images to the new filename "{2}"?</value>
+    <value>The original game file A was not found, but {0} matching media file(s) (game images, manual PDFs, and/or manual preview images) were found: {1} Rename all these files to the new filename "{2}"?</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>Both the original game file A and its matching image files B exist.
-
-A: {0}
-B ({1} files):
-{2}
-
-Rename the game file and all matching image files together?</value>
+    <value>Both the original game file A and its matching media files B (game images, manual PDFs, and manual preview images) exist. A: {0} B ({1} files): {2} Rename the game file and all matching media files together?</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>The original game file A exists, but no matching image file B was found.
-
-A: {0}
-
-Do you also want to rename the game file?</value>
+    <value>The original game file A exists, but no matching media files (game images, manual PDF, or manual preview image) were found. A: {0} Do you still want to rename the game file?</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>Game "{0}" already has a Manual preview image:
@@ -5251,16 +5237,10 @@ The rename was canceled to avoid overwriting the existing file.</value>
     <value>Could not obtain a valid base filename from the new game filename.</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>Could not determine the image folder:
-
-{0}</value>
+    <value>Could not determine the related media folder: {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>The new image filename already exists:
-
-{0}
-
-The rename was canceled to avoid overwriting the existing image.</value>
+    <value>The new related media filename already exists: {0} The rename was canceled to avoid overwriting an existing file.</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>Could not create the transaction record for this rename. The operation was canceled to prevent data inconsistency.

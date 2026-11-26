@@ -14672,47 +14672,66 @@ namespace QuickPlayCSharp.UI
                     platformName.Substring(0, platformName.Length - 3));
             }
 
-            if (imageConfig?.TypeDetails == null)
-                return result;
-
-            // 先保留既有 marquee 行為，再掃描平台設定中的全部圖片種類。
-            var imageTypes = new List<string> { "marquee" };
-
-            foreach (var pair in imageConfig.TypeDetails)
+            // 一般遊戲圖片依照平台設定的圖片種類逐一取得。
+            // 即使平台沒有圖片設定，也仍要繼續檢查說明書 PDF 與預覽圖。
+            if (imageConfig?.TypeDetails != null)
             {
-                string typeName = pair.Value?.GetType()
-                    .GetProperty("TypeName")?.GetValue(pair.Value)?.ToString() ?? pair.Key;
+                // 先保留既有 marquee 行為，再掃描平台設定中的全部圖片種類。
+                var imageTypes = new List<string> { "marquee" };
 
-                if (!string.IsNullOrWhiteSpace(typeName) &&
-                    !imageTypes.Contains(typeName, StringComparer.OrdinalIgnoreCase))
+                foreach (var pair in imageConfig.TypeDetails)
                 {
-                    imageTypes.Add(typeName);
+                    string typeName = pair.Value?.GetType()
+                        .GetProperty("TypeName")?.GetValue(pair.Value)?.ToString() ?? pair.Key;
+
+                    if (!string.IsNullOrWhiteSpace(typeName) &&
+                        !imageTypes.Contains(typeName, StringComparer.OrdinalIgnoreCase))
+                    {
+                        imageTypes.Add(typeName);
+                    }
+                }
+
+                foreach (string imageType in imageTypes)
+                {
+                    try
+                    {
+                        if (TryGetTraditionalImagePath(
+                                selectedRom,
+                                imageType,
+                                out string imagePath,
+                                out _)
+                            && !string.IsNullOrWhiteSpace(imagePath)
+                            // 只處理檔案系統中的獨立圖檔。
+                            // ZIP / 壓縮檔內部的圖片不屬於本功能處理範圍。
+                            && !IsArchiveFilePath(imagePath)
+                            && File.Exists(imagePath)
+                            && !result.Any(existing =>
+                                string.Equals(existing, imagePath, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            result.Add(imagePath);
+                        }
+                    }
+                    catch
+                    {
+                        // 單一圖片種類設定異常，不影響其他圖片種類繼續搜尋。
+                    }
                 }
             }
 
-            foreach (string imageType in imageTypes)
+            // 說明書 PDF 與預覽圖使用獨立的資料夾／命名規則，
+            // 必須透過既有 resolver 取得實際路徑，不可假設它們位於一般圖片資料夾。
+            foreach (string manualPath in new[]
             {
-                try
+                GetManualPdfPathForRom(selectedRom),
+                GetManualPreviewImagePathForRom(selectedRom)
+            })
+            {
+                if (!string.IsNullOrWhiteSpace(manualPath) &&
+                    File.Exists(manualPath) &&
+                    !result.Any(existing =>
+                        string.Equals(existing, manualPath, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (TryGetTraditionalImagePath(
-                            selectedRom,
-                            imageType,
-                            out string imagePath,
-                            out _)
-                        && !string.IsNullOrWhiteSpace(imagePath)
-                        // 只處理檔案系統中的獨立圖檔。
-                        // ZIP / 壓縮檔內部的圖片不屬於本功能處理範圍。
-                        && !IsArchiveFilePath(imagePath)
-                        && File.Exists(imagePath)
-                        && !result.Any(existing =>
-                            string.Equals(existing, imagePath, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        result.Add(imagePath);
-                    }
-                }
-                catch
-                {
-                    // 單一圖片種類設定異常，不影響其他圖片種類繼續搜尋。
+                    result.Add(manualPath);
                 }
             }
 
@@ -14812,11 +14831,13 @@ namespace QuickPlayCSharp.UI
                         continue;
 
                     string newExt = Path.GetExtension(move.NewPath);
-                    bool isImageExtension = new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp" }
-                        .Contains(newExt, StringComparer.OrdinalIgnoreCase);
+                    bool isRelatedMediaExtension = new[]
+                    {
+                        ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".pdf"
+                    }.Contains(newExt, StringComparer.OrdinalIgnoreCase);
 
-                    // 圖片只需要同名即可；副檔名沿用原圖副檔名。
-                    if (isImageExtension &&
+                    // 相關媒體檔只需要同名即可；副檔名沿用原檔副檔名。
+                    if (isRelatedMediaExtension &&
                         string.Equals(newBaseName, currentBaseName, StringComparison.OrdinalIgnoreCase))
                     {
                         if (!result.Any(x =>
@@ -14863,7 +14884,7 @@ namespace QuickPlayCSharp.UI
             // 再去磁碟找不存在的「新邏輯檔名」。
             bool hasPendingGameRename = _editPhysicalFileRenames.Any(x =>
                 string.Equals(x.NewPath, oldFullPath, StringComparison.OrdinalIgnoreCase) &&
-                !new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp" }
+                !new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".pdf" }
                     .Contains(Path.GetExtension(x.NewPath), StringComparer.OrdinalIgnoreCase));
 
             var pendingImagePathsForCurrentName =

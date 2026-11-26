@@ -5055,27 +5055,13 @@ Vuoi crearlo?</value>
     <value>Impossibile importare l’immagine</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>Il file di gioco A originale corrispondente non è stato trovato, ma sono stati trovati {0} file immagine B corrispondenti:
-
-{1}
-
-Vuoi rinominare tutti questi file immagine con il nuovo nome 【{2}】?</value>
+    <value>Il file di gioco A originale non è stato trovato, ma sono stati trovati {0} file multimediali corrispondenti (immagini, PDF del manuale e/o anteprime): {1} Vuoi rinominare tutti questi file con il nuovo nome "{2}"?</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>Sia il file di gioco A originale sia i file immagine B corrispondenti sono presenti.
-
-A: {0}
-B (in totale {1}):
-{2}
-
-Vuoi modificare sia il nome del file di gioco sia i nomi di tutti i file immagine corrispondenti?</value>
+    <value>Sono presenti sia il file di gioco A originale sia i file multimediali B corrispondenti (immagini del gioco, PDF del manuale e anteprime del manuale). A: {0} B (totale {1} file): {2} Vuoi rinominare insieme il file di gioco e tutti i file multimediali corrispondenti?</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>Il file di gioco A originale esiste, ma non è stato trovato alcun file immagine B corrispondente.
-
-A: {0}
-
-Vuoi modificare anche il nome del file di gioco?</value>
+    <value>Il file di gioco A originale esiste, ma non sono stati trovati file multimediali corrispondenti (immagine del gioco, PDF del manuale o anteprima). A: {0} Vuoi comunque rinominare il file di gioco?</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>Il gioco «{0}» ha già un’immagine di anteprima Manual:
@@ -5258,16 +5244,10 @@ Per evitare di sovrascrivere un file esistente, la rinomina è stata annullata.<
     <value>Impossibile ricavare un nome base file valido dal nuovo nome del gioco.</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>Impossibile ottenere la cartella delle immagini:
-
-{0}</value>
+    <value>Impossibile determinare la cartella del file multimediale corrispondente: {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>Il nuovo nome del file immagine esiste già:
-
-{0}
-
-Per evitare di sovrascrivere un’immagine esistente, la rinomina è stata annullata.</value>
+    <value>Il nuovo nome del file multimediale corrispondente esiste già: {0} La rinomina è stata annullata per evitare di sovrascrivere un file esistente.</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>Impossibile creare il registro di transazione per questa modifica del nome. Per evitare incoerenze nei dati, la modifica è stata annullata.

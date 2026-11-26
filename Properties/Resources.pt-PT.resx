@@ -5055,27 +5055,13 @@ Pretende criá-la?</value>
     <value>Não foi possível importar a imagem</value>
   </data>
   <data name="MsgImageRenameMissingOriginal" xml:space="preserve">
-    <value>O ficheiro de jogo A original correspondente não foi encontrado, mas foram encontrados {0} ficheiros de imagem B correspondentes:
-
-{1}
-
-Pretende alterar o nome de todos estes ficheiros de imagem para o novo nome 【{2}】?</value>
+    <value>O ficheiro de jogo A original não foi encontrado, mas foram encontrados {0} ficheiros multimédia correspondentes (imagens, PDF do manual e/ou pré-visualizações): {1} Pretende alterar o nome de todos estes ficheiros para «{2}»?</value>
   </data>
   <data name="MsgImageRenameBothExist" xml:space="preserve">
-    <value>O ficheiro de jogo A original e os ficheiros de imagem B correspondentes existem.
-
-A: {0}
-B (total de {1}):
-{2}
-
-Pretende alterar tanto o nome do ficheiro do jogo como os nomes de todos os ficheiros de imagem correspondentes?</value>
+    <value>O ficheiro de jogo A original e os ficheiros multimédia B correspondentes (imagens do jogo, PDF do manual e imagens de pré-visualização do manual) existem. A: {0} B ({1} ficheiros): {2} Pretende alterar em conjunto o nome do jogo e de todos os ficheiros multimédia correspondentes?</value>
   </data>
   <data name="MsgImageRenameGameOnly" xml:space="preserve">
-    <value>O ficheiro de jogo A original existe, mas não foi encontrado nenhum ficheiro de imagem B correspondente.
-
-A: {0}
-
-Pretende também alterar o nome do ficheiro do jogo?</value>
+    <value>O ficheiro de jogo A original existe, mas não foram encontrados ficheiros multimédia correspondentes (imagem do jogo, PDF do manual ou pré-visualização). A: {0} Ainda pretende alterar o nome do ficheiro do jogo?</value>
   </data>
   <data name="MsgManualImageReplaceConfirm" xml:space="preserve">
     <value>O jogo «{0}» já tem uma imagem de pré-visualização Manual:
@@ -5258,16 +5244,10 @@ Para evitar substituir um ficheiro existente, a alteração do nome foi cancelad
     <value>Não foi possível obter um nome base de ficheiro válido a partir do novo nome do jogo.</value>
   </data>
   <data name="MainRenameImageDirectoryMissing" xml:space="preserve">
-    <value>Não foi possível aceder à pasta de imagens:
-
-{0}</value>
+    <value>Não foi possível determinar a pasta do ficheiro multimédia correspondente: {0}</value>
   </data>
   <data name="MainRenameImageTargetExists" xml:space="preserve">
-    <value>O novo nome do ficheiro de imagem já existe:
-
-{0}
-
-Para evitar substituir uma imagem existente, a alteração do nome foi cancelada.</value>
+    <value>O novo nome do ficheiro multimédia correspondente já existe: {0} A alteração foi cancelada para evitar substituir um ficheiro existente.</value>
   </data>
   <data name="MainRenameTransactionCreateFailed" xml:space="preserve">
     <value>Não foi possível criar o registo de transação para esta alteração de nome. Para evitar inconsistências nos dados, a alteração foi cancelada.
