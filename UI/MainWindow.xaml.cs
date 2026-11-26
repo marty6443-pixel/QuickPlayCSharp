@@ -405,16 +405,11 @@ namespace QuickPlayCSharp.UI
                 RomDataGrid?.ScrollIntoView(item);
         }
 
+        // 已完成滑鼠捲動問題診斷，正式版本不再輸出 MouseScrollDiagnostic 訊息。
+        // 保留呼叫點與診斷流程結構，避免影響既有的 DataGrid 捲動修正邏輯。
         private void WriteMouseScrollDiagnostic(string message)
         {
-            try
-            {
-                string? folder = Path.GetDirectoryName(_mouseScrollDiagnosticPath);
-                if (!string.IsNullOrWhiteSpace(folder)) Directory.CreateDirectory(folder);
-                string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}{Environment.NewLine}";
-                lock (_mouseScrollDiagnosticLock) File.AppendAllText(_mouseScrollDiagnosticPath, line, Encoding.UTF8);
-            }
-            catch (Exception ex) { Debug.WriteLine($"[MouseScrollDiagnostic] {ex.Message}"); }
+            // Intentionally disabled.
         }
 
         private static string DescribeRom(GameRom? rom)
@@ -21039,6 +21034,18 @@ namespace QuickPlayCSharp.UI
                 _captureGameWndName = wndName;
                 _captureGameMergeWindows = emu.MergeMultipleWindowsForScreenshot;
 
+                // 特殊追蹤只適用於捷徑目標明確為 Locale Emulator 的 LEProc.exe。
+                // 一般 .lnk 即使設定 WndName，也維持原本的 5 秒前導程序追蹤。
+                bool isLocaleEmulatorShortcut =
+                    emu.UseShortcutLaunch &&
+                    IsLocaleEmulatorShortcut(fullRomPath);
+
+                if (isLocaleEmulatorShortcut)
+                {
+                    GpcDebug.WriteLine(
+                        $"[GAME TRACKER] Locale Emulator shortcut detected: {fullRomPath}");
+                }
+
                 UpdateTrayGameTranslateMenusState();
                 TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusEmulatorStarting"), rom.RomName);
                 // ⭐ 模擬器執行期間，GPC 主視窗完全隱藏，連工作列上的 GPC 按鈕也移除。
@@ -21111,7 +21118,8 @@ namespace QuickPlayCSharp.UI
                         fullRomPath ?? string.Empty,
                         gameTrackingCts.Token,
                         wndName,
-                        shortcutBeforeProcessIds);
+                        shortcutBeforeProcessIds,
+                        isLocaleEmulatorShortcut);
                 }
 
                 if (ReferenceEquals(_gameTrackingCts, gameTrackingCts))
@@ -25190,6 +25198,96 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return processIds;
         }
 
+        // 只針對捷徑實際指向 Locale Emulator 的 LEProc.exe 啟用
+        // 延長 WndName 搜尋機制。一般 .lnk 維持原本的追蹤流程。
+        private static bool IsLocaleEmulatorShortcut(string? shortcutPath)
+        {
+            if (string.IsNullOrWhiteSpace(shortcutPath) ||
+                !string.Equals(
+                    Path.GetExtension(shortcutPath),
+                    ".lnk",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            object? shell = null;
+            object? shortcut = null;
+
+            try
+            {
+                Type? shellType =
+                    Type.GetTypeFromProgID("WScript.Shell");
+
+                if (shellType == null)
+                    return false;
+
+                shell = Activator.CreateInstance(shellType);
+                if (shell == null)
+                    return false;
+
+                shortcut = shellType.InvokeMember(
+                    "CreateShortcut",
+                    System.Reflection.BindingFlags.InvokeMethod,
+                    null,
+                    shell,
+                    new object[] { shortcutPath });
+
+                if (shortcut == null)
+                    return false;
+
+                object? targetValue = shortcut.GetType().InvokeMember(
+                    "TargetPath",
+                    System.Reflection.BindingFlags.GetProperty,
+                    null,
+                    shortcut,
+                    null);
+
+                string targetPath =
+                    Environment.ExpandEnvironmentVariables(
+                        Convert.ToString(targetValue) ?? string.Empty)
+                    .Trim()
+                    .Trim('"');
+
+                return string.Equals(
+                    Path.GetFileName(targetPath),
+                    "LEProc.exe",
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine(
+                    $"[GAME TRACKER] Could not resolve shortcut target for Locale Emulator detection: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                if (shortcut != null &&
+                    System.Runtime.InteropServices.Marshal.IsComObject(shortcut))
+                {
+                    try
+                    {
+                        System.Runtime.InteropServices.Marshal.ReleaseComObject(shortcut);
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                if (shell != null &&
+                    System.Runtime.InteropServices.Marshal.IsComObject(shell))
+                {
+                    try
+                    {
+                        System.Runtime.InteropServices.Marshal.ReleaseComObject(shell);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
+
         [System.Runtime.InteropServices.DllImport(
             "user32.dll",
             CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -25403,21 +25501,18 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             string romPath,
             System.Threading.CancellationToken cancellationToken,
             string? wndName = null,
-            HashSet<int>? shortcutBeforeProcessIds = null)
+            HashSet<int>? shortcutBeforeProcessIds = null,
+            bool isLocaleEmulatorShortcut = false)
         {
             // =========================================================
             // GameWindowName 不為空：
             //
             // 「模擬器執行檔為前導介面」模式。
             //
-            // 不論是原生模擬器或捷徑模式，都採同一套核心流程：
-            //   1. 前導 Process 視為第一層遊戲 Process。
-            //   2. 前導 Process 存活期間，每 500ms 搜尋實際遊戲視窗。
-            //   3. 找到視窗後，把 _captureGameProcess 轉交給該視窗所屬 Process。
-            //   4. 前導 Process 結束後，再給實際遊戲視窗最後 1 秒機會。
-            //
-            // 捷徑模式的前導 Process 必須先從「啟動後新增的 Process」
-            // 找出；原生模式則 Process.Start() 回傳值本身就是前導 Process。
+            // 原生模擬器以 Process.Start() 回傳的 Process 作為前導程序。
+            // 只有 Locale Emulator 捷徑不依賴中介程序存活狀態，而是在啟動寬限時間內
+            // 持續依 WndName 尋找真正遊戲視窗，再追蹤該視窗所屬 Process。
+            // 一般捷徑仍走原本的 5 秒前導程序追蹤流程。
             // =========================================================
             if (!string.IsNullOrWhiteSpace(wndName))
             {
@@ -25436,6 +25531,189 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 System.Diagnostics.Process? firstProcess = null;
                 HashSet<int>? shortcutExistingProcessIds = null;
+
+                // ---------------------------------------------------------
+                // B. 僅 Locale Emulator (.lnk TargetPath = LEProc.exe) + WndName：
+                //    不可把第一個新 Process 當成遊戲前導程序。
+                //    .lnk 可能先啟動 LEProc.exe 等中介程序，該程序結束
+                //    不代表遊戲結束；真正遊戲視窗可能稍後才建立。
+                //    因此在啟動寬限時間內，只以 WndName 尋找新視窗，
+                //    找到後直接追蹤視窗所屬的真正遊戲 Process。
+                // ---------------------------------------------------------
+                if (emu.UseShortcutLaunch && isLocaleEmulatorShortcut)
+                {
+                    var beforeProcessIds =
+                        shortcutBeforeProcessIds ?? CaptureCurrentProcessIds();
+                    shortcutExistingProcessIds = beforeProcessIds;
+
+                    // 前 5 秒沿用一般捷徑的啟動偵測節奏：
+                    // 每 500ms 先找 WndName，再檢查是否出現新的前導 Process。
+                    // LEProc 可能是這個前導 Process，因此即使找到它也不將它當成
+                    // 最終遊戲程序；若尚未找到遊戲視窗，5 秒後再進入專用搜尋。
+                    const int shortcutOriginalGraceMs = 5000;
+                    const int shortcutWindowStartupGraceMs = 30000;
+                    const int originalPollIntervalMs = 500;
+                    const int specialPollIntervalMs = 250;
+
+                    DateTime shortcutSearchStart = DateTime.UtcNow;
+                    DateTime originalPhaseDeadline =
+                        shortcutSearchStart.AddMilliseconds(shortcutOriginalGraceMs);
+                    DateTime windowStartupDeadline =
+                        shortcutSearchStart.AddMilliseconds(shortcutWindowStartupGraceMs);
+
+                    bool loggedLeadingProcess = false;
+
+                    while (!cancellationToken.IsCancellationRequested &&
+                           DateTime.UtcNow < windowStartupDeadline)
+                    {
+                        // 第一階段（0～5 秒）與原本捷徑流程一樣，優先尋找 WndName。
+                        if (TryFindWindowByTitle(
+                                wndName,
+                                out IntPtr shortcutWndHandle,
+                                out int shortcutWndPid,
+                                beforeProcessIds))
+                        {
+                            System.Diagnostics.Process? shortcutGameProcess = null;
+
+                            try
+                            {
+                                shortcutGameProcess =
+                                    System.Diagnostics.Process.GetProcessById(shortcutWndPid);
+
+                                if (!shortcutGameProcess.HasExited &&
+                                    IsWindow(shortcutWndHandle))
+                                {
+                                    _captureGameProcess = shortcutGameProcess;
+                                    UpdateTrayGameTranslateMenusState();
+
+                                    string actualGameName;
+                                    try
+                                    {
+                                        actualGameName = shortcutGameProcess.ProcessName;
+                                    }
+                                    catch
+                                    {
+                                        actualGameName = "未知遊戲";
+                                    }
+
+                                    TxtStatus.Text =
+                                        string.Format(
+                                            LocalizationManager.GetString("MainGameWindowFound"),
+                                            wndName,
+                                            actualGameName,
+                                            shortcutWndPid);
+
+                                    GpcDebug.WriteLine(
+                                        $"[GAME TRACKER] SHORTCUT WNDNAME FOUND: " +
+                                        $"TitlePrefix=\"{wndName}\", PID={shortcutWndPid}, " +
+                                        $"Process={actualGameName}, LocaleEmulator=True");
+
+                                    try
+                                    {
+                                        await WaitForGameWindowOrProcessExitAsync(
+                                            shortcutWndHandle,
+                                            shortcutWndPid,
+                                            shortcutGameProcess,
+                                            cancellationToken);
+                                    }
+                                    catch (OperationCanceledException)
+                                    {
+                                        return;
+                                    }
+                                    catch
+                                    {
+                                    }
+
+                                    return;
+                                }
+                            }
+                            catch (ArgumentException)
+                            {
+                                // 視窗建立與程序查詢之間，程序可能已經結束；繼續搜尋。
+                            }
+                            catch (InvalidOperationException)
+                            {
+                                // 程序可能在視窗查詢期間結束；繼續搜尋。
+                            }
+                            catch
+                            {
+                            }
+
+                            if (shortcutGameProcess != null &&
+                                !ReferenceEquals(shortcutGameProcess, _captureGameProcess))
+                            {
+                                try { shortcutGameProcess.Dispose(); } catch { }
+                            }
+                        }
+
+                        DateTime now = DateTime.UtcNow;
+
+                        // 前 5 秒保留原本的「第一個新 Process」偵測，
+                        // 但 LEProc.exe 只是中介程序，不能直接交給遊戲追蹤器。
+                        if (now < originalPhaseDeadline && !loggedLeadingProcess)
+                        {
+                            try
+                            {
+                                foreach (var process in System.Diagnostics.Process.GetProcesses())
+                                {
+                                    try
+                                    {
+                                        if (beforeProcessIds.Contains(process.Id))
+                                            continue;
+
+                                        string processName = process.ProcessName;
+                                        if (launcherExclusions.Contains(processName))
+                                            continue;
+
+                                        loggedLeadingProcess = true;
+                                        GpcDebug.WriteLine(
+                                            $"[GAME TRACKER] Locale Emulator startup process detected " +
+                                            $"during original 5-second phase: {processName} (PID={process.Id}). " +
+                                            "Continue waiting for the actual WndName window.");
+                                        break;
+                                    }
+                                    catch
+                                    {
+                                        // 程序可能在列舉期間結束。
+                                    }
+                                    finally
+                                    {
+                                        try { process.Dispose(); } catch { }
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                            }
+                        }
+
+                        int pollInterval =
+                            DateTime.UtcNow < originalPhaseDeadline
+                                ? originalPollIntervalMs
+                                : specialPollIntervalMs;
+
+                        try
+                        {
+                            await Task.Delay(pollInterval, cancellationToken);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return;
+                        }
+                    }
+
+                    if (!cancellationToken.IsCancellationRequested)
+                    {
+                        GpcDebug.WriteLine(
+                            $"[GAME TRACKER] SHORTCUT WNDNAME TIMEOUT: " +
+                            $"No new visible window matched title prefix \"{wndName}\" " +
+                            $"within {shortcutWindowStartupGraceMs} ms " +
+                            "(original shortcut detection for first 5000 ms, " +
+                            "Locale Emulator window search thereafter).");
+                    }
+
+                    return;
+                }
 
                 // ---------------------------------------------------------
                 // A. 原生模擬器：

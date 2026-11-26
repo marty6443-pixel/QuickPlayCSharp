@@ -610,7 +610,7 @@
     <value>🔍 批量搜索平台游戏译名</value>
   </data>
   <data name="ManualTab" xml:space="preserve">
-    <value>说明书</value>
+    <value>Manual</value>
   </data>
   <data name="PlatformDescriptionHeader" xml:space="preserve">
     <value>平台说明</value>

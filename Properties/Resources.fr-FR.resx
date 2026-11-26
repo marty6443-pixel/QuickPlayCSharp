@@ -610,7 +610,7 @@
     <value>🔍 Rechercher les traductions des jeux de la plateforme en lot</value>
   </data>
   <data name="ManualTab" xml:space="preserve">
-    <value>Manuel</value>
+    <value>Manual</value>
   </data>
   <data name="PlatformDescriptionHeader" xml:space="preserve">
     <value>Description de la plateforme</value>
