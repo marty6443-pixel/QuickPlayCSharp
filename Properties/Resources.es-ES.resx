@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,7 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>Se ha guardado la preferencia de idioma. Reinicia GPC para aplicar el cambio.</value>
   </data>
-  <data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>La configuración de idioma se ha guardado. ¿Reiniciar GPC ahora para aplicar el nuevo idioma?</value></data><data name="UiLanguageSaveError" xml:space="preserve">
     <value>No se pudo guardar la preferencia de idioma: {0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -3713,6 +3713,9 @@ Para restaurar primero los tipos estándar, pulse «No» para cancelar este guar
   </data>
   <data name="APW_OnlineImageSearchTip" xml:space="preserve">
     <value>Si se deja en blanco, se utilizará el nombre de la plataforma</value>
+  </data>
+  <data name="APW_AutoCollapseSoftlist" xml:space="preserve">
+    <value>Contraer Softlist automáticamente</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>

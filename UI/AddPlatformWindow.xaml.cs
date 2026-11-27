@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,6 +30,9 @@ namespace QuickPlayCSharp.UI
         // 截圖翻譯偏好字型大小：每個平台獨立保存。
         // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
         public int GameTranslationFontSize { get; private set; } = 36;
+
+        // Softlist 主節點切換到其他平台時是否自動收合；舊設定預設啟用。
+        public bool AutoCollapseSoftlist { get; private set; } = true;
 
         private const double TranslationFontSizeMin = 12;
         private const double TranslationFontSizeMax = 72;
@@ -109,6 +112,12 @@ namespace QuickPlayCSharp.UI
             LoadIconList();
 
             // 🌟 2. 模式判定（修改 or 新增）
+            if (existingConfig == null ||
+                !string.Equals(existingConfig.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
+            {
+                ChkAutoCollapseSoftlist.Visibility = Visibility.Collapsed;
+            }
+
             if (existingConfig != null)
             {
                 // 舊版平台設定沒有此欄位時，GameTranslationFontSize 會保留 36 px。
@@ -130,6 +139,13 @@ namespace QuickPlayCSharp.UI
                 bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
                 bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
                                         platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+
+                // 「自動收合 Softlist」只屬於第二層 Softlist 主容器；
+                // 第三層平台（*-SL）及第四層 Device 不顯示此選項。
+                ChkAutoCollapseSoftlist.Visibility =
+                    platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
 
                 if (isDeviceTarget)
                 {
@@ -195,6 +211,7 @@ namespace QuickPlayCSharp.UI
                         SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
                     TxtOnlineImageSearchPlatformName_Softlist.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
+                    ChkAutoCollapseSoftlist.IsChecked = existingConfig.AutoCollapseSoftlist;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -541,6 +558,9 @@ namespace QuickPlayCSharp.UI
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
+            // 儲存 Softlist 自動收合偏好；未設定過的舊設定預設為啟用。
+            AutoCollapseSoftlist = ChkAutoCollapseSoftlist.IsChecked == true;
+
             // 儲存平台專屬的截圖翻譯字型大小。
             GameTranslationFontSize =
                 Math.Clamp(
@@ -604,8 +624,15 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                // 🎯 絕對強制加上 "-SL" 尾綴，防止未帶尾綴的幽靈平台產生
-                PlatformName = rawName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ? rawName : rawName + "-SL";
+                // Softlist 主容器必須保留固定名稱 "Softlist"；
+                // 只有第三層 Softlist 平台才加上 "-SL" 尾綴。
+                // 編輯主容器時若也加上 -SL，MainWindow 就無法辨識主容器，
+                // 會連帶讓整個 Softlist 樹狀節點消失。
+                PlatformName = rawName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                    ? "Softlist"
+                    : (rawName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
+                        ? rawName
+                        : rawName + "-SL");
                 SelectedCategory = "大型電玩";
                 SelectedPlatformIcon = CboPlatformIcon_Softlist.SelectedItem?.ToString() ?? "series.ico";
 

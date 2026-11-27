@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,7 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>语言偏好设置已保存。请重新启动 GPC 以应用更改。</value>
   </data>
-  <data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>语言设置已保存。是否立即重新启动 GPC，以应用新语言？</value></data><data name="UiLanguageSaveError" xml:space="preserve">
     <value>无法保存语言偏好设置：{0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -3713,6 +3713,9 @@ AI 生成的图片仍可在此位置取得：
   </data>
   <data name="APW_OnlineImageSearchTip" xml:space="preserve">
     <value>留空时沿用平台名称</value>
+  </data>
+  <data name="APW_AutoCollapseSoftlist" xml:space="preserve">
+    <value>自动折叠 Softlist</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>大型电玩</value>

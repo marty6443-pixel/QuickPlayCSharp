@@ -5,6 +5,8 @@ namespace QuickPlayCSharp.UI
 {
     public partial class UiLanguageSettingsWindow : Window
     {
+        public bool RestartRequested { get; private set; }
+
         public UiLanguageSettingsWindow()
         {
             InitializeComponent();
@@ -27,12 +29,29 @@ namespace QuickPlayCSharp.UI
 
             try
             {
+                bool languageChanged = !string.Equals(
+                    cultureCode,
+                    LocalizationManager.CurrentCultureCode,
+                    System.StringComparison.OrdinalIgnoreCase);
+
                 LocalizationManager.SaveLanguage(cultureCode);
-                MessageBox.Show(
-                    LocalizationManager.GetString("UiLanguageSavedMessage"),
-                    LocalizationManager.GetString("UiLanguageTitle"),
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+
+                if (languageChanged)
+                {
+                    RestartRequested = MessageBox.Show(
+                        LocalizationManager.GetString("UiLanguageRestartPrompt"),
+                        LocalizationManager.GetString("UiLanguageTitle"),
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question) == MessageBoxResult.Yes;
+                }
+                else
+                {
+                    MessageBox.Show(
+                        LocalizationManager.GetString("UiLanguageSavedMessage"),
+                        LocalizationManager.GetString("UiLanguageTitle"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
                 DialogResult = true;
                 Close();
             }

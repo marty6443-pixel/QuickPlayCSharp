@@ -374,13 +374,34 @@ $cacheFileName = {PsQuote(stagedSqliteFileName)}
 $oldMoved = $false
 if (!(Test-Path -LiteralPath $logsDir)) {{ New-Item -ItemType Directory -Path $logsDir -Force | Out-Null }}
 function Log([string]$message) {{ Add-Content -LiteralPath $logPath -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $message) -Encoding UTF8 }}
+function Move-DirectoryWithRetry([string]$source, [string]$destination, [string]$step) {{
+  $lastError = $null
+  for ($attempt = 1; $attempt -le 40; $attempt++) {{
+    try {{
+      Move-Item -LiteralPath $source -Destination $destination -ErrorAction Stop
+      Log ($step + ' 成功：' + $source + ' -> ' + $destination)
+      return
+    }} catch {{
+      $lastError = $_.Exception.Message
+      Log ($step + ' 失敗，等待重試 (' + $attempt + '/40)：source=' + $source + '; destination=' + $destination + '; error=' + $lastError)
+      if ($attempt -lt 40) {{ Start-Sleep -Milliseconds 500 }}
+    }}
+  }}
+  throw ($step + ' 重試 40 次仍失敗。source=' + $source + '; destination=' + $destination + '; error=' + $lastError)
+}}
 try {{
   Log '安全還原程序啟動，等待主程式結束。'
   try {{ Wait-Process -Id $pidToWait -Timeout 180 -ErrorAction Stop }} catch {{ if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{ throw '等待主程式結束逾時。' }} }}
+  Log '已確認主程式結束，開始檢查並替換 dats。'
   if (!(Test-Path -LiteralPath (Join-Path $stagingDir $cacheFileName))) {{ throw ('暫存資料缺少 ' + $cacheFileName + '。') }}
-  if (Test-Path -LiteralPath (Join-Path $baseDir 'dats')) {{ Move-Item -LiteralPath (Join-Path $baseDir 'dats') -Destination $rollbackDir; $oldMoved = $true }}
-  try {{ Move-Item -LiteralPath $stagingDir -Destination (Join-Path $baseDir 'dats') }} catch {{
-    if ($oldMoved -and !(Test-Path -LiteralPath (Join-Path $baseDir 'dats')) -and (Test-Path -LiteralPath $rollbackDir)) {{ Move-Item -LiteralPath $rollbackDir -Destination (Join-Path $baseDir 'dats') }}
+  if (Test-Path -LiteralPath (Join-Path $baseDir 'dats')) {{
+    Move-DirectoryWithRetry (Join-Path $baseDir 'dats') $rollbackDir '移動原 dats 至 rollback'
+    $oldMoved = $true
+  }}
+  try {{ Move-DirectoryWithRetry $stagingDir (Join-Path $baseDir 'dats') '安裝還原 dats' }} catch {{
+    if ($oldMoved -and !(Test-Path -LiteralPath (Join-Path $baseDir 'dats')) -and (Test-Path -LiteralPath $rollbackDir)) {{
+      Move-DirectoryWithRetry $rollbackDir (Join-Path $baseDir 'dats') '還原失敗後復原原 dats'
+    }}
     throw
   }}
   $installedCache = Join-Path (Join-Path $baseDir 'dats') $cacheFileName
@@ -396,7 +417,7 @@ try {{
     $currentDats = Join-Path $baseDir 'dats'
     if ($oldMoved -and (Test-Path -LiteralPath $rollbackDir)) {{
       if (Test-Path -LiteralPath $currentDats) {{ Rename-Item -LiteralPath $currentDats -NewName ('dats_failed_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }}
-      Move-Item -LiteralPath $rollbackDir -Destination $currentDats
+      Move-DirectoryWithRetry $rollbackDir $currentDats '例外處理時復原原 dats'
       Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
     }}
   }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}

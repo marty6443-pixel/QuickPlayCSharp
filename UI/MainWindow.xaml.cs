@@ -1797,6 +1797,9 @@ namespace QuickPlayCSharp.UI
             // 截圖翻譯用字型大小：平台專屬設定。
             // 舊版 platform_configs.json 沒有此欄位時，預設沿用目前的 36 px。
             public int GameTranslationFontSize { get; set; } = 36;
+
+            // Softlist 主節點自動收合偏好；舊版 JSON 缺少此欄位時預設啟用。
+            public bool AutoCollapseSoftlist { get; set; } = true;
         }
         public class CustomSeriesConfig
         {
@@ -7523,6 +7526,23 @@ namespace QuickPlayCSharp.UI
                 string? savedSelectedTag =
                     (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
 
+                // 關閉自動收合時，Softlist 在每次建立 TreeView（包含程式重啟）
+                // 都必須直接完整展開，不能沿用舊的 IsExpanded 狀態。
+
+                // 若設定檔中存在重複的 Softlist 容器項目，採取較保守的設定：
+                // 只要有任一 Softlist 主容器設定為「不自動收合」，就不自動收合。
+                // 避免 FirstOrDefault 讀到舊的 true 值，覆蓋使用者剛儲存的 false。
+                var softlistCollapseSettings = safePlatforms
+                    .Where(p => string.Equals(
+                        p.PlatformName,
+                        "Softlist",
+                        StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                bool autoCollapseSoftlist =
+                    softlistCollapseSettings.Count == 0 ||
+                    softlistCollapseSettings.All(p => p.AutoCollapseSoftlist);
+
                 // ====================================================================
                 // 重要：
                 // 這裡會觸發 TreeView 的 SelectedItemChanged，
@@ -7710,7 +7730,9 @@ namespace QuickPlayCSharp.UI
                                     "PLAT_Softlist",
                                     slIconUri);
 
-                            softlistMainNode.IsExpanded = false;
+                            // 關閉自動收合時，建立節點當下就展開，避免稍後才由 Dispatcher
+                            // 展開造成閃爍；此設定也會在重啟 GPC 後直接生效。
+                            softlistMainNode.IsExpanded = !autoCollapseSoftlist;
 
                             var thirdLayerSoftlists =
                                 softlistPlatforms
@@ -7763,6 +7785,10 @@ namespace QuickPlayCSharp.UI
                                         $"{baseNameWithoutSl} ({subPlatGameCount})",
                                         $"PLAT_{softPlat.PlatformName}",
                                         subIconPath);
+
+                                // 未啟用自動收合時，第三層含有 Device 的節點也同步展開，
+                                // 確保第四層在第一次顯示時就可見。
+                                platNode.IsExpanded = !autoCollapseSoftlist && hasChildren;
 
                                 foreach (var devicePlat in
                                     childDevicePlatforms.OrderBy(
@@ -9533,8 +9559,24 @@ namespace QuickPlayCSharp.UI
 
             if (!isSoftlistPlatform)
             {
-                CollapseSoftlistTreeNodes(
-                    PlatformTreeView.Items);
+                var softlistCollapseSettings =
+                    (_customPlatforms ?? new List<CustomPlatformConfig>())
+                        .Where(p => string.Equals(
+                            p.PlatformName,
+                            "Softlist",
+                            StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                // 有重複設定時，只要任一項目明確關閉自動收合，就尊重使用者選擇。
+                bool autoCollapseSoftlist =
+                    softlistCollapseSettings.Count == 0 ||
+                    softlistCollapseSettings.All(p => p.AutoCollapseSoftlist);
+
+                if (autoCollapseSoftlist)
+                {
+                    CollapseSoftlistTreeNodes(
+                        PlatformTreeView.Items);
+                }
             }
 
 
@@ -12526,7 +12568,8 @@ namespace QuickPlayCSharp.UI
                     AllowedExtensions = addWin.ParsedExtensions,
                     PlatformIcon = $"icons/platforms/{addWin.SelectedPlatformIcon}",
                     OnlineImageSearchPlatformName = addWin.OnlineImageSearchPlatformNameResult,
-                    GameTranslationFontSize = addWin.GameTranslationFontSize
+                    GameTranslationFontSize = addWin.GameTranslationFontSize,
+                    AutoCollapseSoftlist = addWin.AutoCollapseSoftlist
                 };
 
                 // 🎯 判斷如果是大型電玩、第三層 Softlist 或第四層裝置平台，統一對應其專屬路徑結構
@@ -12681,6 +12724,11 @@ namespace QuickPlayCSharp.UI
                                 targetConfig.PlatformIcon = $"icons/platforms/{editWin.SelectedPlatformIcon}";
                                 targetConfig.OnlineImageSearchPlatformName = editWin.OnlineImageSearchPlatformNameResult;
                                 targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
+                                // 只有第二層 Softlist 主容器可以修改此偏好；編輯第三層時保留原值。
+                                if (string.Equals(originalPlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    targetConfig.AutoCollapseSoftlist = editWin.AutoCollapseSoftlist;
+                                }
 
                                 // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
                                 // 這樣不需要 Reboot / 重新載入 rom_cache，就能立即使用新平台名稱。
@@ -12840,8 +12888,8 @@ namespace QuickPlayCSharp.UI
                             SelectTreeViewItemByTag(PlatformTreeView.Items, newPlatformTag);
                         }
 
-                        // 使用既有 Refresh 管線更新目前遊戲列表。
-                        RefreshListKeepSearchMode();
+                        // Softlist 展開狀態已由 UpdatePlatformTreeView 在建立節點時一次設定，
+                        // 不再於刷新後延遲切換，避免收合／展開閃爍。
 
                         TxtStatus.Text = editWin.IsDeleted
                             ? LocalizationManager.GetString("MainCustomPlatformDeleted")
@@ -54392,7 +54440,33 @@ RoutedEventArgs e)
             {
                 Owner = this
             };
-            window.ShowDialog();
+            if (window.ShowDialog() == true && window.RestartRequested)
+            {
+                try
+                {
+                    string? executablePath = Environment.ProcessPath;
+                    if (string.IsNullOrWhiteSpace(executablePath))
+                        throw new InvalidOperationException("無法取得目前 GPC 執行檔路徑。");
+
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = executablePath,
+                        WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                        UseShellExecute = true
+                    });
+
+                    // 新程序已啟動，正常關閉目前 GPC，讓新程序依新語言重新載入。
+                    Application.Current.Shutdown();
+                }
+                catch (Exception ex)
+                {
+                    TopmostMessageBox.Show(
+                        string.Format(LocalizationManager.GetString("UiLanguageSaveError"), ex.Message),
+                        LocalizationManager.GetString("Error"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            }
         }
     }
 

@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,7 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>言語設定を保存しました。反映するには GPC を再起動してください。</value>
   </data>
-  <data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>言語設定を保存しました。新しい言語を適用するため、今すぐ GPC を再起動しますか？</value></data><data name="UiLanguageSaveError" xml:space="preserve">
     <value>言語設定を保存できません：{0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -3706,6 +3706,9 @@ AI 画像は次の場所に残っています。
   </data>
   <data name="APW_OnlineImageSearchTip" xml:space="preserve">
     <value>空欄の場合はプラットフォーム名を使用</value>
+  </data>
+  <data name="APW_AutoCollapseSoftlist" xml:space="preserve">
+    <value>Softlist を自動的に折りたたむ</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>アーケード</value>

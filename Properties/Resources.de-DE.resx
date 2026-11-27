@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,7 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>Die Spracheinstellung wurde gespeichert. Starten Sie GPC neu, um die Änderung zu übernehmen.</value>
   </data>
-  <data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>Die Spracheinstellungen wurden gespeichert. GPC jetzt neu starten, um die neue Sprache anzuwenden?</value></data><data name="UiLanguageSaveError" xml:space="preserve">
     <value>Die Spracheinstellung konnte nicht gespeichert werden: {0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -3713,6 +3713,9 @@ Möchten Sie trotzdem fortfahren?</value>
   </data>
   <data name="APW_OnlineImageSearchTip" xml:space="preserve">
     <value>Bei leerem Feld wird der Plattformname verwendet</value>
+  </data>
+  <data name="APW_AutoCollapseSoftlist" xml:space="preserve">
+    <value>Softlist automatisch einklappen</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
