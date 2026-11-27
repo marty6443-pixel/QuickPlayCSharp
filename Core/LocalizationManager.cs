@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Resources;
@@ -75,8 +75,79 @@ namespace QuickPlayCSharp.Core
 
         public static string GetString(string key)
         {
-            return ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? $"!{key}!";
+            string value = ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? $"!{key}!";
+
+#if GPC_WINDOWS7
+            // Windows 7 build: remove leading icon glyphs unavailable in older system fonts.
+            return RemoveLeadingIcons(value);
+#else
+            return value;
+#endif
         }
+
+#if GPC_WINDOWS7
+        private static string RemoveLeadingIcons(string value)
+        {
+            int index = 0;
+
+            while (index < value.Length)
+            {
+                int codePoint;
+                int charCount;
+                char current = value[index];
+
+                if (char.IsHighSurrogate(current) && index + 1 < value.Length &&
+                    char.IsLowSurrogate(value[index + 1]))
+                {
+                    codePoint = char.ConvertToUtf32(current, value[index + 1]);
+                    charCount = 2;
+                }
+                else
+                {
+                    codePoint = current;
+                    charCount = 1;
+                }
+
+                if (char.IsWhiteSpace(value, index))
+                {
+                    index += charCount;
+                    continue;
+                }
+
+                UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(value, index);
+                bool isSymbol = category == UnicodeCategory.MathSymbol ||
+                                category == UnicodeCategory.CurrencySymbol ||
+                                category == UnicodeCategory.ModifierSymbol ||
+                                category == UnicodeCategory.OtherSymbol;
+
+                // Some emoji-capable characters are classified as letters rather than
+                // symbols by Unicode (for example U+2139 INFORMATION SOURCE used by
+                // the "ℹ️ About GPC" resource). When such a character is followed by
+                // VS16, treat the pair as a leading icon and remove both code points.
+                bool hasEmojiVariationSelector = index + charCount < value.Length &&
+                                                 value[index + charCount] == '\uFE0F';
+
+                // Emoji sequences may contain variation selectors, zero-width joiners,
+                // and tag characters after the first symbol. Remove those as part of
+                // the leading icon sequence, but stop as soon as normal text begins.
+                bool isIconSequencePart = isSymbol ||
+                                          hasEmojiVariationSelector ||
+                                          category == UnicodeCategory.Format ||
+                                          (codePoint >= 0xFE00 && codePoint <= 0xFE0F) ||
+                                          (codePoint >= 0xE0100 && codePoint <= 0xE01EF) ||
+                                          (codePoint >= 0xE0020 && codePoint <= 0xE007F);
+
+                if (!isIconSequencePart)
+                    break;
+
+                index += charCount;
+                if (hasEmojiVariationSelector)
+                    index++; // Also consume VS16 so it cannot remain as a stray mark.
+            }
+
+            return value.Substring(index).TrimStart();
+        }
+#endif
 
         private static void ApplyCulture(string cultureCode)
         {

@@ -1,12 +1,12 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.MainWindow"
+<Window x:Class="QuickPlayCSharp.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:QuickPlayCSharp.UI"
         xmlns:core="clr-namespace:QuickPlayCSharp.Core"
         x:Name="UIWindow"
         Title="{core:Loc WindowTitle}"
-        Width="1920" Height="1080" WindowStartupLocation="CenterScreen"
-        MinWidth="1200" MinHeight="770"
+        Width="1200" Height="660" WindowStartupLocation="CenterScreen"
+        MinWidth="900" MinHeight="550"
         Loaded="Window_Loaded"
         Icon="pack://application:,,,/UI/icons/QuickPlayCSharp.ico">
     <Window.Resources>
@@ -190,7 +190,7 @@
                         <MenuItem x:Name="MenuReadMe" Click="MenuReadMe_Click">
                             <MenuItem.Header>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="📖 " VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="MenuReadMeIcon" Text="📖 " VerticalAlignment="Center"/>
                                     <TextBlock Text="{core:Loc ReadMe}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </MenuItem.Header>

@@ -2,23 +2,39 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
+    <!-- Default to the main Windows 10/11 target. Opt in to the legacy Windows 7 target
+         with -p:GpcTarget=Windows7 or the Windows7 publish profile. This prevents a
+         normal .NET 8 restore/build from evaluating .NET 6 dependencies and warnings. -->
+    <TargetFramework Condition="'$(GpcTarget)' != 'Windows7'">net8.0-windows10.0.26100.0</TargetFramework>
+    <TargetFramework Condition="'$(GpcTarget)' == 'Windows7'">net6.0-windows7.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>UI\icons\QuickPlayCSharp.ico</ApplicationIcon>
     <AssemblyName>GamePowerCenter</AssemblyName>
-    
-    <Version>0.9.5</Version>
-    <AssemblyVersion>0.9.5.0</AssemblyVersion>
-    <FileVersion>0.9.5.0</FileVersion>
-    <InformationalVersion>0.9.5</InformationalVersion>
-
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
     <Product>GamePowerCenter</Product>
     <Description>GamePowerCenter - 復古遊戲管理前端</Description>
+    <LangVersion>latest</LangVersion>
   </PropertyGroup>
-  <!-- 🌟【重磅加入這段防線】：強制沒收 WinForms 的全域全自動 using 污染！ -->
+
+  <!-- .NET 6 is selected only for an explicit Windows 7 compatibility build. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net6.0-windows7.0'">
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <InformationalVersion>1.0.0-windows7</InformationalVersion>
+    <DefineConstants>$(DefineConstants);GPC_WINDOWS7</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Main supported build for Windows 10/11. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.26100.0'">
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <InformationalVersion>1.0.0</InformationalVersion>
+  </PropertyGroup>
+
+  <!-- Prevent WinForms global using pollution in the WPF project. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
   </ItemGroup>
@@ -29,7 +45,7 @@
     <None Remove="icons\**" />
     <Page Remove="icons\**" />
   </ItemGroup>
-  
+
   <ItemGroup>
     <Compile Remove="UI\TestWindow.xaml.cs" />
   </ItemGroup>
@@ -52,63 +68,27 @@
     <None Remove="UI\images\No_Photo_Available.png" />
     <None Remove="UI\images\Question.png" />
     <Page Remove="UI\TestWindow.xaml" />
-    <Resource Include="UI\icons\44.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\500.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\502.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\507.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\510.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\613.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\All.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\arcade.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\console.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\handheld.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-    <Resource Include="UI\icons\PC.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-
-    <Resource Include="UI\icons\QuickPlayCSharp.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-
-    <Resource Include="UI\icons\series.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-
-    <Resource Include="UI\images\No_Manual_Available.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-
-    <Resource Include="UI\images\No_Photo_Available.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
-
-    <Resource Include="UI\images\Question.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Resource>
+    <Resource Include="UI\icons\44.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\500.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\502.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\507.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\510.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\613.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\All.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\arcade.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\console.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\handheld.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\PC.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\QuickPlayCSharp.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\icons\series.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\images\No_Manual_Available.png"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\images\No_Photo_Available.png"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
+    <Resource Include="UI\images\Question.png"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Resource>
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="PdfiumRaster" Version="2.0.6" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
-      </ItemGroup>
+  </ItemGroup>
+
 </Project>

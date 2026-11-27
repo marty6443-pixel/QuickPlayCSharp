@@ -35,6 +35,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml;
 using System.Xml.Linq;
+#if !GPC_WINDOWS7
 using Windows.Foundation;
 using Windows.Graphics;
 using Windows.Graphics.Capture;
@@ -42,6 +43,7 @@ using Windows.Graphics.DirectX;
 using Windows.Graphics.DirectX.Direct3D11;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
+#endif
 
 namespace QuickPlayCSharp.UI
 {
@@ -3493,10 +3495,22 @@ namespace QuickPlayCSharp.UI
 
         }
 
+        private void ApplyPlatformUiCompatibility()
+        {
+#if GPC_WINDOWS7
+            // The Windows 7 system fonts do not contain every emoji glyph used by the UI.
+            // Hide the one icon embedded directly in XAML; localized menu icons are
+            // removed by LocalizationManager in this target only.
+            if (MenuReadMeIcon != null)
+                MenuReadMeIcon.Visibility = Visibility.Collapsed;
+#endif
+        }
+
         public MainWindow()
         {
             var constructorTimer = Stopwatch.StartNew();
             InitializeComponent();
+            ApplyPlatformUiCompatibility();
             EnsureExportDirectories();
             Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations"));
             MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
@@ -3536,6 +3550,7 @@ namespace QuickPlayCSharp.UI
 
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
+            ApplySafeStartupWindowBounds();
 
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
@@ -3628,6 +3643,7 @@ namespace QuickPlayCSharp.UI
         public MainWindow(string savedTag, double? left = null, double? top = null, double? width = null, double? height = null, WindowState? state = null, bool restoreSortFromLastFile = false)
         {
             InitializeComponent();
+            ApplyPlatformUiCompatibility();
             InstallGroupSelectionKeyboardHandler();
             InitializeSearchHistoryComboBox();
 
@@ -24812,6 +24828,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
+#if !GPC_WINDOWS7
             // =========================================================
             // 第四優先：Windows Graphics Capture。
             // 前三種 GDI 路徑都可能無法讀取 DirectX / 硬體加速視窗；
@@ -24868,9 +24885,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
+#else
+            // Windows 7 專用版不載入 WinRT / Windows Graphics Capture；
+            // 保留前三種 GDI 擷取方式，若都失敗則回報擷取失敗。
+            if (!screenCaptureSucceeded)
+                LogGameCaptureDiagnostic("GPC Windows 7 edition: Windows Graphics Capture is disabled; GDI capture methods failed.");
+#endif
+
             if (!screenCaptureSucceeded)
             {
+#if GPC_WINDOWS7
+                LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, and GetDC+BitBlt did not return a usable capture.");
+#else
                 LogGameCaptureDiagnostic("Capture failed: CopyFromScreen, PrintWindow, GetDC+BitBlt, and Windows Graphics Capture did not return a usable capture.");
+#endif
                 throw new InvalidOperationException(LocalizationManager.GetString("MainCaptureFailedDetails"));
             }
 
@@ -24882,6 +24910,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return new System.Drawing.Bitmap(bitmap);
         }
 
+#if !GPC_WINDOWS7
         private static async Task<System.Drawing.Bitmap?> CaptureWindowWithWindowsGraphicsCaptureAsync(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero)
@@ -25108,6 +25137,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 ref Guid iid,
                 out IntPtr result);
         }
+
+#endif
 
         private static string SanitizeScreenshotFileName(string fileName)
         {
@@ -29895,6 +29926,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
 
         private WindowSettings _currentWindowSettings = new WindowSettings();
+        private bool _hasSavedWindowSettings;
 
         private string GetWindowSettingsPath()
         {
@@ -29915,6 +29947,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (settings != null)
                     {
+                        _hasSavedWindowSettings = true;
                         _currentWindowSettings = settings;
 
                         // 🎯 多螢幕智慧對齊防線
@@ -29959,6 +29992,75 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             catch { /* 安全放行 */ }
         }
+        /// <summary>
+        /// Keep the initial/restored window fully inside the active monitor work area.
+        /// This prevents a fresh 1920x1080 default or stale saved coordinates from
+        /// placing the title bar and top toolbar outside the visible desktop.
+        /// </summary>
+        private void ApplySafeStartupWindowBounds()
+        {
+            try
+            {
+                var screens = System.Windows.Forms.Screen.AllScreens;
+                if (screens == null || screens.Length == 0)
+                    return;
+
+                System.Windows.Forms.Screen screen = screens[0];
+                if (_hasSavedWindowSettings && !string.IsNullOrWhiteSpace(_currentWindowSettings.TargetScreenDeviceName))
+                {
+                    screen = screens.FirstOrDefault(s => s.DeviceName.Equals(
+                        _currentWindowSettings.TargetScreenDeviceName,
+                        StringComparison.OrdinalIgnoreCase)) ?? screen;
+                }
+
+                var work = screen.WorkingArea;
+                const double edgeMargin = 12.0;
+                double availableWidth = Math.Max(640.0, work.Width - edgeMargin * 2);
+                double availableHeight = Math.Max(480.0, work.Height - edgeMargin * 2);
+                double maxWidth = Math.Max(640.0, availableWidth * 0.96);
+                double maxHeight = Math.Max(480.0, availableHeight * 0.96);
+
+                WindowState previousState = this.WindowState;
+                if (previousState != WindowState.Normal)
+                    this.WindowState = WindowState.Normal;
+
+                // Lower the WPF minimums when the available desktop is smaller than
+                // the normal design minimum; otherwise WPF could still force the
+                // window beyond the monitor even after Width/Height are clamped.
+                this.MinWidth = Math.Min(this.MinWidth, maxWidth);
+                this.MinHeight = Math.Min(this.MinHeight, maxHeight);
+                double minWidth = this.MinWidth;
+                double minHeight = this.MinHeight;
+                this.Width = Math.Max(minWidth, Math.Min(this.Width, maxWidth));
+                this.Height = Math.Max(minHeight, Math.Min(this.Height, maxHeight));
+
+                if (!_hasSavedWindowSettings)
+                {
+                    // First launch: center the smaller default window in the work area.
+                    this.Left = work.Left + (work.Width - this.Width) / 2.0;
+                    this.Top = work.Top + (work.Height - this.Height) / 2.0;
+                }
+                else
+                {
+                    // Existing settings: preserve the user's placement where possible,
+                    // but clamp it so the title bar and all window edges remain visible.
+                    double minLeft = work.Left + edgeMargin;
+                    double minTop = work.Top + edgeMargin;
+                    double maxLeft = Math.Max(minLeft, work.Right - this.Width - edgeMargin);
+                    double maxTop = Math.Max(minTop, work.Bottom - this.Height - edgeMargin);
+                    this.Left = Math.Max(minLeft, Math.Min(this.Left, maxLeft));
+                    this.Top = Math.Max(minTop, Math.Min(this.Top, maxTop));
+                }
+
+                this.WindowStartupLocation = WindowStartupLocation.Manual;
+                this.WindowState = previousState;
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[WindowStartupBounds] Unable to normalize startup bounds: {ex.Message}");
+            }
+        }
+
         private void SaveWindowSettings()
         {
             try
@@ -39628,15 +39730,30 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void ShowHelpWindow(bool showReadMe)
         {
+            // Help 視窗以較適合 HD 螢幕的 800x600 DIP 為預設尺寸。
+            // Owner 已在 MainWindow 啟動時依螢幕 WorkingArea 限制尺寸與位置，
+            // 因此再以 Owner 的可用客戶區域作為 Help 視窗上限，確保對話框
+            // 不會超出主視窗所在螢幕，也不會被工作列遮住。
+            const double desiredWidth = 800.0;
+            const double desiredHeight = 600.0;
+            const double desiredMinWidth = 650.0;
+            const double desiredMinHeight = 450.0;
+            const double ownerMargin = 40.0;
+
+            double ownerAvailableWidth = Math.Max(1.0, this.ActualWidth - ownerMargin);
+            double ownerAvailableHeight = Math.Max(1.0, this.ActualHeight - ownerMargin);
+            double helpWidth = Math.Min(desiredWidth, ownerAvailableWidth);
+            double helpHeight = Math.Min(desiredHeight, ownerAvailableHeight);
+
             var helpWindow = new Window
             {
                 Title = LocalizationManager.GetString("MainShortcutHelpTitle"),
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Width = 900,
-                Height = 700,
-                MinWidth = 760,
-                MinHeight = 500,
+                Width = helpWidth,
+                Height = helpHeight,
+                MinWidth = Math.Min(desiredMinWidth, helpWidth),
+                MinHeight = Math.Min(desiredMinHeight, helpHeight),
                 ResizeMode = ResizeMode.CanResize,
                 ShowInTaskbar = false
             };

@@ -20,6 +20,27 @@ internal static class RomCacheSqliteStore
 {
     private const int SchemaVersion = 2;
 
+    // GC.GetTotalPauseDuration() 是 .NET 8 才提供的 API。
+    // Windows 7 專用版以 .NET 6 建置時，保留其他 GC 診斷資料，
+    // 但明確標示暫停時間指標不可用，不以估算值冒充實際 GC pause。
+    private static long GetTotalGcPauseDurationMs()
+    {
+#if NET8_0_OR_GREATER
+        return (long)GC.GetTotalPauseDuration().TotalMilliseconds;
+#else
+        return 0;
+#endif
+    }
+
+    private static bool IsGcPauseDurationMetricAvailable()
+    {
+#if NET8_0_OR_GREATER
+        return true;
+#else
+        return false;
+#endif
+    }
+
     private static string ConnectionString(string path, bool readOnly = false)
     {
         var builder = new SqliteConnectionStringBuilder
@@ -1496,7 +1517,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         int gc1Before = GC.CollectionCount(1);
         int gc2Before = GC.CollectionCount(2);
         long gcPauseBeforeMs = 0;
-        try { gcPauseBeforeMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds; } catch { }
+        gcPauseBeforeMs = GetTotalGcPauseDurationMs();
         phaseTimer.Restart();
         while (true)
         {
@@ -1641,8 +1662,8 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
 
         QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumnCount}; selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; createRomMs={createRomMs}; mapFieldsMs={mapFieldsMs}; readFieldValueMs={readFieldValueMs}; isDbNullMs={isDbNullMs}; getValueMs={getValueMs}; convertToStringMs={convertToStringMs}; convertColumnValueMs={convertColumnValueMs}; setPropertyValueMs={setPropertyValueMs}; identityKeyMs={identityKeyMs}; addResultMs={addResultMs}; rowLoopMs={rowLoopMs}; rowCount={rowCount}; mappedColumnsPerRow={mappedColumnCount}; rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
         long gcPauseAfterMs = gcPauseBeforeMs;
-        try { gcPauseAfterMs = (long)GC.GetTotalPauseDuration().TotalMilliseconds; } catch { }
-        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}");
+        gcPauseAfterMs = GetTotalGcPauseDurationMs();
+        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}; gcPauseMetricAvailable={IsGcPauseDurationMetricAvailable()}");
 
         // 只輸出最耗時的前 12 個欄位，避免日誌過大；時間單位為 ms。
         foreach (var entry in perColumnStats

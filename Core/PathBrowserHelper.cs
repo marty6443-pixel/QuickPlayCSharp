@@ -69,23 +69,18 @@ namespace QuickPlayCSharp.Core
             string? currentPath,
             string? title = null)
         {
+#if NET8_0_OR_GREATER
             var dialog = new OpenFolderDialog();
 
             if (!string.IsNullOrWhiteSpace(title))
                 dialog.Title = title;
 
-            // -------------------------------------------------
-            // 已經有設定的資料夾路徑
-            // → 直接讓 OpenFolderDialog 進入該資料夾
-            // -------------------------------------------------
             if (!string.IsNullOrWhiteSpace(currentPath))
             {
                 try
                 {
                     if (Directory.Exists(currentPath))
-                    {
                         dialog.InitialDirectory = currentPath;
-                    }
                 }
                 catch
                 {
@@ -96,6 +91,33 @@ namespace QuickPlayCSharp.Core
             return dialog.ShowDialog() == true
                 ? dialog.FolderName
                 : null;
+#else
+            // .NET 6 / Windows 7 相容路徑：使用 WinForms 資料夾選擇器。
+            using var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                ShowNewFolderButton = true
+            };
+
+            if (!string.IsNullOrWhiteSpace(title))
+                dialog.Description = title;
+
+            if (!string.IsNullOrWhiteSpace(currentPath))
+            {
+                try
+                {
+                    if (Directory.Exists(currentPath))
+                        dialog.SelectedPath = currentPath;
+                }
+                catch
+                {
+                    // 路徑格式異常時，使用 Dialog 預設位置
+                }
+            }
+
+            return dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK
+                ? dialog.SelectedPath
+                : null;
+#endif
         }
     }
 }
