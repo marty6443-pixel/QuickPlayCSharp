@@ -33,6 +33,7 @@ namespace QuickPlayCSharp.UI
 
         // Softlist 主節點切換到其他平台時是否自動收合；舊設定預設啟用。
         public bool AutoCollapseSoftlist { get; private set; } = true;
+        public bool SoftlistCollapseOneLevel { get; private set; } = false;
 
         private const double TranslationFontSizeMin = 12;
         private const double TranslationFontSizeMax = 72;
@@ -116,6 +117,7 @@ namespace QuickPlayCSharp.UI
                 !string.Equals(existingConfig.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
             {
                 ChkAutoCollapseSoftlist.Visibility = Visibility.Collapsed;
+                PnlSoftlistCollapseMode.Visibility = Visibility.Collapsed;
             }
 
             if (existingConfig != null)
@@ -146,6 +148,7 @@ namespace QuickPlayCSharp.UI
                     platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
                         ? Visibility.Visible
                         : Visibility.Collapsed;
+                PnlSoftlistCollapseMode.Visibility = ChkAutoCollapseSoftlist.Visibility;
 
                 if (isDeviceTarget)
                 {
@@ -212,6 +215,9 @@ namespace QuickPlayCSharp.UI
                     CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
                     TxtOnlineImageSearchPlatformName_Softlist.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
                     ChkAutoCollapseSoftlist.IsChecked = existingConfig.AutoCollapseSoftlist;
+                    RdoSoftlistCollapseOneLevel.IsChecked = existingConfig.SoftlistCollapseOneLevel;
+                    RdoSoftlistCollapseAll.IsChecked = !existingConfig.SoftlistCollapseOneLevel;
+                    UpdateSoftlistCollapseModeVisibility();
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -556,10 +562,26 @@ namespace QuickPlayCSharp.UI
             };
         }
 
+        private void ChkAutoCollapseSoftlist_Changed(object sender, RoutedEventArgs e)
+        {
+            UpdateSoftlistCollapseModeVisibility();
+        }
+
+        private void UpdateSoftlistCollapseModeVisibility()
+        {
+            if (PnlSoftlistCollapseMode != null)
+            {
+                PnlSoftlistCollapseMode.Visibility = ChkAutoCollapseSoftlist.IsChecked == true
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+        }
+
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             // 儲存 Softlist 自動收合偏好；未設定過的舊設定預設為啟用。
             AutoCollapseSoftlist = ChkAutoCollapseSoftlist.IsChecked == true;
+            SoftlistCollapseOneLevel = AutoCollapseSoftlist && RdoSoftlistCollapseOneLevel.IsChecked == true;
 
             // 儲存平台專屬的截圖翻譯字型大小。
             GameTranslationFontSize =

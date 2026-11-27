@@ -197,7 +197,11 @@
                         <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtOnlineImageSearchPlatformName_Softlist" Grid.Column="1" Height="25" VerticalContentAlignment="Center" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                     </Grid>
-                    <CheckBox x:Name="ChkAutoCollapseSoftlist" Content="{loc:Loc APW_AutoCollapseSoftlist}" IsChecked="True" Margin="0,8,0,0" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="ChkAutoCollapseSoftlist" Content="{loc:Loc APW_AutoCollapseSoftlist}" IsChecked="True" Margin="0,8,0,0" VerticalAlignment="Center" Checked="ChkAutoCollapseSoftlist_Changed" Unchecked="ChkAutoCollapseSoftlist_Changed"/>
+                    <StackPanel x:Name="PnlSoftlistCollapseMode" Margin="24,4,0,0" Visibility="Collapsed">
+                        <RadioButton x:Name="RdoSoftlistCollapseAll" Content="{loc:Loc APW_SoftlistCollapseAll}" GroupName="SoftlistCollapseMode" IsChecked="True" Margin="0,2,0,2"/>
+                        <RadioButton x:Name="RdoSoftlistCollapseOneLevel" Content="{loc:Loc APW_SoftlistCollapseOneLevel}" GroupName="SoftlistCollapseMode" Margin="0,2,0,2"/>
+                    </StackPanel>
                 </StackPanel>
             </TabItem>
 

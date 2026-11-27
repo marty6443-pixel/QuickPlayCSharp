@@ -299,7 +299,7 @@ namespace QuickPlayCSharp.UI
                 return;
 
             var result = TopmostMessageBox.Show(
-                string.Format(LocalizationManager.GetString("Bkp_RestoreConfirm"), Path.GetFileName(selectedItem.FilePath)),
+                string.Format(LocalizationManager.GetString("Bkp_RestoreConfirm"), Path.GetFileName(selectedItem.FilePath)) + "\n\n" + LocalizationManager.GetString("Bkp_RestoreExternalAppsWarning"),
                 LocalizationManager.GetString("Bkp_RestoreConfirmTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -369,6 +369,8 @@ $tempDir = {PsQuote(tempDir)}
 $exePath = {PsQuote(exePath)}
 $logPath = {PsQuote(logPath)}
 $logsDir = {PsQuote(logsDir)}
+$restoreFailureTitle = {PsQuote(LocalizationManager.GetString("Bkp_RestoreFailedAfterRestartTitle"))}
+$restoreFailureMessage = {PsQuote(LocalizationManager.GetString("Bkp_RestoreFailedAfterRestart"))}
 $pidToWait = {currentPid}
 $cacheFileName = {PsQuote(stagedSqliteFileName)}
 $oldMoved = $false
@@ -412,7 +414,8 @@ try {{
   if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
   Start-Process -FilePath $exePath -WorkingDirectory $baseDir
 }} catch {{
-  Log ('還原失敗：' + $_.Exception.Message)
+  $restoreErrorMessage = $_.Exception.Message
+  Log ('還原失敗：' + $restoreErrorMessage)
   try {{
     $currentDats = Join-Path $baseDir 'dats'
     if ($oldMoved -and (Test-Path -LiteralPath $rollbackDir)) {{
@@ -421,7 +424,7 @@ try {{
       Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
     }}
   }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}
-  try {{ Start-Process -FilePath $exePath -WorkingDirectory $baseDir }} catch {{ Log ('重新啟動失敗：' + $_.Exception.Message) }}
+  try {{ Start-Process -FilePath $exePath -WorkingDirectory $baseDir | Out-Null; Start-Sleep -Seconds 2; $ws = New-Object -ComObject WScript.Shell; [void]$ws.Popup(($restoreFailureMessage + ""`r`n`r`n"" + $restoreErrorMessage), 0, $restoreFailureTitle, 0x10) }} catch {{ Log ('重新啟動或顯示失敗通知失敗：' + $_.Exception.Message) }}
 }} finally {{
   try {{ if (Test-Path -LiteralPath $stagingDir) {{ Remove-Item -LiteralPath $stagingDir -Recurse -Force; Log '已清理還原暫存資料夾。' }} }} catch {{ Log ('清理暫存資料夾失敗：' + $_.Exception.Message) }}
 }}

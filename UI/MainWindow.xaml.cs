@@ -1800,6 +1800,8 @@ namespace QuickPlayCSharp.UI
 
             // Softlist 主節點自動收合偏好；舊版 JSON 缺少此欄位時預設啟用。
             public bool AutoCollapseSoftlist { get; set; } = true;
+            // false=第二層展開、第三層與第四層收合；true=第二層與第三層展開、第四層收合。
+            public bool SoftlistCollapseOneLevel { get; set; } = false;
         }
         public class CustomSeriesConfig
         {
@@ -7542,6 +7544,8 @@ namespace QuickPlayCSharp.UI
                 bool autoCollapseSoftlist =
                     softlistCollapseSettings.Count == 0 ||
                     softlistCollapseSettings.All(p => p.AutoCollapseSoftlist);
+                bool softlistCollapseOneLevel =
+                    autoCollapseSoftlist && softlistCollapseSettings.Any(p => p.SoftlistCollapseOneLevel);
 
                 // ====================================================================
                 // 重要：
@@ -7730,9 +7734,12 @@ namespace QuickPlayCSharp.UI
                                     "PLAT_Softlist",
                                     slIconUri);
 
-                            // 關閉自動收合時，建立節點當下就展開，避免稍後才由 Dispatcher
-                            // 展開造成閃爍；此設定也會在重啟 GPC 後直接生效。
-                            softlistMainNode.IsExpanded = !autoCollapseSoftlist;
+                            // 自動收合模式：
+                            // 「全部收合」時第二層 Softlist 主節點收合；
+                            // 「只收合一層」時第二層展開。
+                            // 關閉自動收合時則維持展開。
+                            softlistMainNode.IsExpanded =
+                                !autoCollapseSoftlist || softlistCollapseOneLevel;
 
                             var thirdLayerSoftlists =
                                 softlistPlatforms
@@ -7786,8 +7793,8 @@ namespace QuickPlayCSharp.UI
                                         $"PLAT_{softPlat.PlatformName}",
                                         subIconPath);
 
-                                // 未啟用自動收合時，第三層含有 Device 的節點也同步展開，
-                                // 確保第四層在第一次顯示時就可見。
+                                // 第三層平台在兩種自動收合模式下都收合。
+                                // 關閉自動收合時，則展開有第四層子項目的平台。
                                 platNode.IsExpanded = !autoCollapseSoftlist && hasChildren;
 
                                 foreach (var devicePlat in
@@ -7828,6 +7835,11 @@ namespace QuickPlayCSharp.UI
                                             $"{devDisplayName} ({deviceGameCount})",
                                             $"PLAT_{devicePlat.PlatformName}",
                                             devIconPath);
+
+                                    // 第四層 Device 在兩種自動收合模式下都必須顯示；
+                                    // 是否出現在畫面上由第三層平台展開後的 TreeView 階層控制。
+                                    devNode.Visibility = Visibility.Visible;
+                                    devNode.IsExpanded = false;
 
                                     platNode.Items.Add(devNode);
                                 }
@@ -9571,11 +9583,14 @@ namespace QuickPlayCSharp.UI
                 bool autoCollapseSoftlist =
                     softlistCollapseSettings.Count == 0 ||
                     softlistCollapseSettings.All(p => p.AutoCollapseSoftlist);
+                bool softlistCollapseOneLevel =
+                    autoCollapseSoftlist && softlistCollapseSettings.Any(p => p.SoftlistCollapseOneLevel);
 
                 if (autoCollapseSoftlist)
                 {
                     CollapseSoftlistTreeNodes(
-                        PlatformTreeView.Items);
+                        PlatformTreeView.Items,
+                        softlistCollapseOneLevel);
                 }
             }
 
@@ -9713,36 +9728,43 @@ namespace QuickPlayCSharp.UI
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(RestoreFocus));
         }
 
-        private void CollapseSoftlistTreeNodes(ItemCollection items)
+        private void CollapseSoftlistTreeNodes(
+            ItemCollection items,
+            bool expandSecondLayer)
         {
             foreach (TreeViewItem item in items)
             {
-                string tag =
-                    item.Tag?.ToString() ?? string.Empty;
+                string tag = item.Tag?.ToString() ?? string.Empty;
 
-                bool isSoftlist =
-                    tag.Equals(
-                        "MAIN_SOFTLIST",
-                        StringComparison.OrdinalIgnoreCase)
-                    ||
-                    tag.Equals(
-                        "PLAT_Softlist",
-                        StringComparison.OrdinalIgnoreCase)
-                    ||
-                    tag.Equals(
-                        "Softlist",
-                        StringComparison.OrdinalIgnoreCase);
+                // Softlist 主節點為第二層：
+                // 全部收合 = 收合；只收合一層 = 展開。
+                bool isSoftlistMain =
+                    tag.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
+                    tag.Equals("MAIN_SOFTLIST", StringComparison.OrdinalIgnoreCase);
 
-                if (isSoftlist)
+                if (isSoftlistMain)
                 {
-                    item.IsExpanded = false;
+                    item.IsExpanded = expandSecondLayer;
+
+                    // 第三層平台一律收合；第四層 Device 保持顯示但預設收合。
+                    foreach (TreeViewItem thirdLayerItem in item.Items)
+                    {
+                        thirdLayerItem.IsExpanded = false;
+
+                        foreach (TreeViewItem fourthLayerItem in thirdLayerItem.Items)
+                        {
+                            // 第四層 Device 保持顯示，只設定為收合狀態；
+                            // 當使用者展開第三層平台時，仍可看到第四層項目。
+                            fourthLayerItem.IsExpanded = false;
+                        }
+                    }
+
                     continue;
                 }
 
                 if (item.Items.Count > 0)
                 {
-                    CollapseSoftlistTreeNodes(
-                        item.Items);
+                    CollapseSoftlistTreeNodes(item.Items, expandSecondLayer);
                 }
             }
         }
@@ -12569,7 +12591,8 @@ namespace QuickPlayCSharp.UI
                     PlatformIcon = $"icons/platforms/{addWin.SelectedPlatformIcon}",
                     OnlineImageSearchPlatformName = addWin.OnlineImageSearchPlatformNameResult,
                     GameTranslationFontSize = addWin.GameTranslationFontSize,
-                    AutoCollapseSoftlist = addWin.AutoCollapseSoftlist
+                    AutoCollapseSoftlist = addWin.AutoCollapseSoftlist,
+                    SoftlistCollapseOneLevel = addWin.SoftlistCollapseOneLevel
                 };
 
                 // 🎯 判斷如果是大型電玩、第三層 Softlist 或第四層裝置平台，統一對應其專屬路徑結構
@@ -12728,6 +12751,7 @@ namespace QuickPlayCSharp.UI
                                 if (string.Equals(originalPlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
                                 {
                                     targetConfig.AutoCollapseSoftlist = editWin.AutoCollapseSoftlist;
+                                    targetConfig.SoftlistCollapseOneLevel = editWin.SoftlistCollapseOneLevel;
                                 }
 
                                 // ⭐ 如果平台改名，同步目前記憶體中的 ROM Platform。
