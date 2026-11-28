@@ -3509,7 +3509,9 @@ namespace QuickPlayCSharp.UI
         public MainWindow()
         {
             var constructorTimer = Stopwatch.StartNew();
+            GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=Begin; framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}; os={Environment.OSVersion}; process64Bit={Environment.Is64BitProcess}");
             InitializeComponent();
+            GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=InitializeComponent elapsedMs={constructorTimer.ElapsedMilliseconds}");
             ApplyPlatformUiCompatibility();
             EnsureExportDirectories();
             Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations"));
@@ -3550,7 +3552,9 @@ namespace QuickPlayCSharp.UI
 
             // 💡【全新加入】：開機立刻還原上一次的視窗大小與位置
             LoadWindowSettings();
+            GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=LoadWindowSettings elapsedMs={constructorTimer.ElapsedMilliseconds}; width={Width:F0}; height={Height:F0}; left={Left:F0}; top={Top:F0}");
             ApplySafeStartupWindowBounds();
+            GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=ApplySafeStartupWindowBounds elapsedMs={constructorTimer.ElapsedMilliseconds}; width={Width:F0}; height={Height:F0}; left={Left:F0}; top={Top:F0}");
 
             // ⬇️ 【新增】綁定左邊 TreeView 的點擊事件
             PlatformTreeView.SelectedItemChanged += PlatformTreeView_SelectedItemChanged;
@@ -3625,6 +3629,7 @@ namespace QuickPlayCSharp.UI
             // 🌟【核心常駐】：初始化右下角通知區域 Icon
             // ==========================================================
             InitNotifyIcon();
+            GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=Complete elapsedMs={constructorTimer.ElapsedMilliseconds}");
 
         }
         // 🌟 記錄開機時要強行指定的螢幕坐標與狀態
@@ -7227,6 +7232,18 @@ namespace QuickPlayCSharp.UI
             // Parent / Child 最後角色鎖由低優先序 Dispatcher 回呼解除；讓它完成再交還 UI。
             while (_isRestoringState)
                 await Task.Delay(20);
+
+            // 啟動還原期間可能因 TreeView、DataGrid SelectionChanged 與 Parent/Child
+            // 最後定位而多次要求更新右側預覽。前面先全部延後，待真正選取狀態穩定後只建立一次。
+            if (_windowClosingOrClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
+            Stopwatch startupPreviewTimer = Stopwatch.StartNew();
+            UpdateRightPanelPreview(_lastSelectedImageType);
+            string selectedGameName = (RomDataGrid?.SelectedItem as GameRom)?.RomName ?? "(none)";
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][StartupRestore] phase=FinalRightPreview elapsedMs={startupPreviewTimer.ElapsedMilliseconds}, " +
+                $"selectedGame={selectedGameName}");
 
             // 🎯 開機 / F5 還原時，前面已從 last_selected_rom.txt 載入
             // _activeSortPropertyName / _activeSortDirection。
@@ -34880,6 +34897,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (_customPlatforms == null) return;
 
+            // 啟動 / F5 還原期間先抑制重複預覽建立；RestoreUiStateAfterDataLoadAsync
+            // 會在選取、分頁與 Parent/Child 角色全部穩定後統一更新一次。
+            if (_isRestoringState)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][RightPreviewDetail] phase=SkipDuringStartupRestore, " +
+                    $"imageType={imageTypeOverride ?? _lastSelectedImageType ?? "(default)"}, " +
+                    $"selected={RomDataGrid?.SelectedItem is GameRom}");
+                return;
+            }
+
             Stopwatch previewTotalTimer = Stopwatch.StartNew();
             Stopwatch previewPhaseTimer = Stopwatch.StartNew();
             int previewImageTypeCount = 0;
@@ -54712,12 +54740,12 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 關閉診斷訊息輸出，保留呼叫點以便日後需要時重新啟用。
+    // 正式 Release 關閉診斷輸出。
     public static readonly bool Enabled = false;
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "GamePowerCenter", "Logs", "GPC_ManualImageDebug.log");
+        AppDomain.CurrentDomain.BaseDirectory,
+        "Logs", "GPC_Debug.log");
 
     public static void WriteLine(string? message)
     {

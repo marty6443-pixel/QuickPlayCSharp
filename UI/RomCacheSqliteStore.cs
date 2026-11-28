@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.Sqlite;
+using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1417,34 +1417,24 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
     {
         var totalTimer = Stopwatch.StartNew();
         long connectionOpenMs = 0;
-        long reflectionMapMs = 0;
         long schemaScanMs = 0;
         long selectBuildMs = 0;
         long executeReaderMs = 0;
-        long readRowMs = 0;
-        long createRomMs = 0;
-        long mapFieldsMs = 0;
-        long identityKeyMs = 0;
-        long addResultMs = 0;
-        long rowLoopMs = 0;
-        long rowCountCheckMs = 0;
-        int mappedColumnCount = 0;
-        int rowCount = 0;
 
         var phaseTimer = Stopwatch.StartNew();
         using var connection = new SqliteConnection(ConnectionString(sqlitePath, readOnly: true));
         connection.Open();
         connectionOpenMs = phaseTimer.ElapsedMilliseconds;
 
+        // 啟動時只建立一次欄位對應與 setter delegate，避免每筆 ROM 都執行 PropertyInfo.SetValue。
+        // 編譯後的 setter 直接呼叫 GameRom 屬性 setter，並保留原本的欄位名稱對應規則。
         phaseTimer.Restart();
         var properties = typeof(GameRom)
-            .GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic && p.GetIndexParameters().Length == 0)
             .ToDictionary(p => p.Name, p => p, StringComparer.OrdinalIgnoreCase);
-        reflectionMapMs = phaseTimer.ElapsedMilliseconds;
 
-        phaseTimer.Restart();
-        var mappedColumns = new List<(string ColumnName, System.Reflection.PropertyInfo Property)>();
+        var mappedColumns = new List<(string ColumnName, Type PropertyType, Action<GameRom, object?>? Setter, Action<GameRom, string?>? StringSetter, Func<string, object?> Converter, bool AssignNull)>();
         using (var schema = connection.CreateCommand())
         {
             schema.CommandText = "PRAGMA table_info(RomCache);";
@@ -1457,25 +1447,73 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
 
                 string propertyName = columnName.Substring(2);
                 if (properties.TryGetValue(propertyName, out var property))
-                    mappedColumns.Add((columnName, property));
+                {
+                    Action<GameRom, object?>? setter = null;
+                    Action<GameRom, string?>? stringSetter = null;
+
+                    try
+                    {
+                        var romParameter = System.Linq.Expressions.Expression.Parameter(typeof(GameRom), "rom");
+
+                        if (property.PropertyType == typeof(string))
+                        {
+                            // 字串欄位佔 ROM Cache 的大多數：使用強型別 setter，
+                            // 避免每筆資料都經過 object boxing / unboxing。
+                            var valueParameter = System.Linq.Expressions.Expression.Parameter(typeof(string), "value");
+                            var call = System.Linq.Expressions.Expression.Call(
+                                romParameter,
+                                property.SetMethod!,
+                                valueParameter);
+                            stringSetter = System.Linq.Expressions.Expression
+                                .Lambda<Action<GameRom, string?>>(call, romParameter, valueParameter)
+                                .Compile();
+                        }
+                        else
+                        {
+                            var valueParameter = System.Linq.Expressions.Expression.Parameter(typeof(object), "value");
+                            var call = System.Linq.Expressions.Expression.Call(
+                                romParameter,
+                                property.SetMethod!,
+                                System.Linq.Expressions.Expression.Convert(valueParameter, property.PropertyType));
+                            setter = System.Linq.Expressions.Expression
+                                .Lambda<Action<GameRom, object?>>(call, romParameter, valueParameter)
+                                .Compile();
+                        }
+                    }
+                    catch
+                    {
+                        // 少數執行環境若無法編譯動態 setter，退回反射，優先確保相容性。
+                        if (property.PropertyType == typeof(string))
+                            stringSetter = (rom, value) => property.SetValue(rom, value);
+                        else
+                            setter = (rom, value) => property.SetValue(rom, value);
+                    }
+
+                    // 欄位型別在 Schema 掃描時已知：預先建立專用 Converter 與 NULL 處理旗標，
+                    // 避免每筆 ROM、每個欄位都重新執行 Nullable / 型別分支判斷。
+                    Func<string, object?> converter = CreateColumnConverter(property.PropertyType);
+                    bool assignNull = !property.PropertyType.IsValueType ||
+                        Nullable.GetUnderlyingType(property.PropertyType) != null;
+                    mappedColumns.Add((columnName, property.PropertyType, setter, stringSetter, converter, assignNull));
+                }
             }
         }
         schemaScanMs = phaseTimer.ElapsedMilliseconds;
-        mappedColumnCount = mappedColumns.Count;
 
-        // 若資料庫有 ROM 資料卻沒有 F_* 欄位，代表資料庫結構不符合正式格式；
-        // 不可靜默產生一批空白 GameRom。
         if (mappedColumns.Count == 0)
         {
             phaseTimer.Restart();
             using var countCommand = connection.CreateCommand();
             countCommand.CommandText = "SELECT COUNT(*) FROM RomCache;";
             long rowCountFromDatabase = Convert.ToInt64(countCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-            rowCountCheckMs = phaseTimer.ElapsedMilliseconds;
+            long rowCountCheckMs = phaseTimer.ElapsedMilliseconds;
             if (rowCountFromDatabase > 0)
                 throw new InvalidDataException("rom_data.sqlite3 缺少必要的 F_* 多欄位結構，已停止載入。");
 
-            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns=0; rowCountCheckMs={rowCountCheckMs}; rowCount=0");
+            QuickPlayCSharp.UI.GpcDebug.WriteLine(
+                $"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; " +
+                $"connectionOpenMs={connectionOpenMs}; schemaScanMs={schemaScanMs}; mappedColumns=0; " +
+                $"rowCountCheckMs={rowCountCheckMs}; rowCount=0");
             return new List<LoadedRomCacheItem>();
         }
 
@@ -1489,36 +1527,16 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         using var reader = command.ExecuteReader();
         executeReaderMs = phaseTimer.ElapsedMilliseconds;
 
-        var result = new List<LoadedRomCacheItem>();
-        // 各子階段以累積 ticks 計時，避免對數百萬個欄位逐欄啟停 Stopwatch。
+        var result = new List<LoadedRomCacheItem>(4096);
+        int rowCount = 0;
         long readRowTicks = 0;
-        long createRomTicks = 0;
         long mapFieldsTicks = 0;
-        long readFieldValueTicks = 0;
-        long isDbNullTicks = 0;
-        long getValueTicks = 0;
-        long convertToStringTicks = 0;
-        long convertColumnValueTicks = 0;
-        long setPropertyValueTicks = 0;
         long identityKeyTicks = 0;
-        long addResultTicks = 0;
-        // 第三層診斷：同時統計輸入長度分布與單次最慢轉換；不輸出 ROM 欄位內容。
-        // perColumnStats: 0=count, 1=null, 2=IsDBNull ticks, 3=GetValue ticks,
-        // 4=ToString ticks, 5=ConvertColumnValue ticks, 6=SetValue ticks,
-        // 7=total input chars, 8=max input chars, 9=max conversion ticks,
-        // 10=input chars at max conversion, 11..14=length buckets (<64, 64-255, 256-1023, >=1024).
-        // perTypeStats: 0=count, 1=conversion ticks, 2=total chars, 3=max conversion ticks,
-        // 4=max input chars, 5..8=length buckets (<64, 64-255, 256-1023, >=1024).
-        var perColumnStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
-        var perTypeStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
-        // JSON 反序列化獨立計時；不記錄欄位內容，僅記型別、長度桶與耗時。
-        var jsonDeserializeStats = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
         int gc0Before = GC.CollectionCount(0);
         int gc1Before = GC.CollectionCount(1);
         int gc2Before = GC.CollectionCount(2);
-        long gcPauseBeforeMs = 0;
-        gcPauseBeforeMs = GetTotalGcPauseDurationMs();
-        phaseTimer.Restart();
+        long gcPauseBeforeMs = GetTotalGcPauseDurationMs();
+
         while (true)
         {
             long rowStart = Stopwatch.GetTimestamp();
@@ -1528,114 +1546,43 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
                 break;
 
             rowCount++;
-            long phaseStart = Stopwatch.GetTimestamp();
             long rowId = reader.GetInt64(0);
             int sortOrder = reader.GetInt32(1);
             var rom = new GameRom();
-            createRomTicks += Stopwatch.GetTimestamp() - phaseStart;
 
-            phaseStart = Stopwatch.GetTimestamp();
+            long mapStart = Stopwatch.GetTimestamp();
             for (int i = 0; i < mappedColumns.Count; i++)
             {
+                var mappedColumn = mappedColumns[i];
                 int ordinal = i + 2;
-                string columnName = mappedColumns[i].ColumnName;
-                var property = mappedColumns[i].Property;
-                if (!perColumnStats.TryGetValue(columnName, out long[]? columnStats))
+                if (reader.IsDBNull(ordinal))
                 {
-                    columnStats = new long[15];
-                    perColumnStats[columnName] = columnStats;
-                }
-                columnStats[0]++;
-
-                long fieldReadStart = Stopwatch.GetTimestamp();
-                long operationStart = Stopwatch.GetTimestamp();
-                bool isDbNull = reader.IsDBNull(ordinal);
-                long isDbNullElapsed = Stopwatch.GetTimestamp() - operationStart;
-                isDbNullTicks += isDbNullElapsed;
-                columnStats[2] += isDbNullElapsed;
-
-                string? value = null;
-                if (!isDbNull)
-                {
-                    operationStart = Stopwatch.GetTimestamp();
-                    object rawValue = reader.GetValue(ordinal);
-                    long getValueElapsed = Stopwatch.GetTimestamp() - operationStart;
-                    getValueTicks += getValueElapsed;
-                    columnStats[3] += getValueElapsed;
-
-                    operationStart = Stopwatch.GetTimestamp();
-                    value = Convert.ToString(rawValue, CultureInfo.InvariantCulture) ?? string.Empty;
-                    long toStringElapsed = Stopwatch.GetTimestamp() - operationStart;
-                    convertToStringTicks += toStringElapsed;
-                    columnStats[4] += toStringElapsed;
-                }
-                else
-                {
-                    columnStats[1]++;
-                }
-                readFieldValueTicks += Stopwatch.GetTimestamp() - fieldReadStart;
-
-                if (isDbNull)
-                {
-                    Type propertyType = property.PropertyType;
-                    if (!propertyType.IsValueType || Nullable.GetUnderlyingType(propertyType) != null)
-                    {
-                        operationStart = Stopwatch.GetTimestamp();
-                        property.SetValue(rom, null);
-                        long setNullElapsed = Stopwatch.GetTimestamp() - operationStart;
-                        setPropertyValueTicks += setNullElapsed;
-                        columnStats[6] += setNullElapsed;
-                    }
+                    if (mappedColumn.StringSetter != null)
+                        mappedColumn.StringSetter(rom, null);
+                    else if (mappedColumn.AssignNull)
+                        mappedColumn.Setter!(rom, null);
                     continue;
                 }
 
-                operationStart = Stopwatch.GetTimestamp();
-                object? converted = ConvertColumnValue(value!, property.PropertyType, jsonDeserializeStats);
-                long convertElapsed = Stopwatch.GetTimestamp() - operationStart;
-                convertColumnValueTicks += convertElapsed;
-                columnStats[5] += convertElapsed;
-                int inputChars = value!.Length;
-                columnStats[7] += inputChars;
-                if (inputChars > columnStats[8]) columnStats[8] = inputChars;
-                if (convertElapsed > columnStats[9])
+                if (mappedColumn.StringSetter != null)
                 {
-                    columnStats[9] = convertElapsed;
-                    columnStats[10] = inputChars;
+                    // F_* 欄位在資料庫結構中宣告為 TEXT；字串欄位直接讀取，
+                    // 不再經過 GetValue、Convert.ToString 與 object 型別 setter。
+                    mappedColumn.StringSetter(rom, reader.GetString(ordinal));
                 }
-                columnStats[inputChars < 64 ? 11 : inputChars < 256 ? 12 : inputChars < 1024 ? 13 : 14]++;
-
-                string typeName = (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).FullName ?? property.PropertyType.Name;
-                if (!perTypeStats.TryGetValue(typeName, out long[]? typeStats))
+                else
                 {
-                    // 0..8 保留原統計；9..12 分別累積四種輸入長度桶的轉換 ticks。
-                    typeStats = new long[13];
-                    perTypeStats[typeName] = typeStats;
+                    string value = Convert.ToString(reader.GetValue(ordinal), CultureInfo.InvariantCulture) ?? string.Empty;
+                    object? converted = mappedColumn.Converter(value);
+                    mappedColumn.Setter!(rom, converted);
                 }
-                typeStats[0]++;
-                typeStats[1] += convertElapsed;
-                typeStats[2] += inputChars;
-                if (convertElapsed > typeStats[3])
-                {
-                    typeStats[3] = convertElapsed;
-                    typeStats[4] = inputChars;
-                }
-                int lengthBucket = inputChars < 64 ? 0 : inputChars < 256 ? 1 : inputChars < 1024 ? 2 : 3;
-                typeStats[5 + lengthBucket]++;
-                typeStats[9 + lengthBucket] += convertElapsed;
-
-                operationStart = Stopwatch.GetTimestamp();
-                property.SetValue(rom, converted);
-                long setValueElapsed = Stopwatch.GetTimestamp() - operationStart;
-                setPropertyValueTicks += setValueElapsed;
-                columnStats[6] += setValueElapsed;
             }
-            mapFieldsTicks += Stopwatch.GetTimestamp() - phaseStart;
+            mapFieldsTicks += Stopwatch.GetTimestamp() - mapStart;
 
-            phaseStart = Stopwatch.GetTimestamp();
+            long identityStart = Stopwatch.GetTimestamp();
             string identityKey = BuildLoadedRomIdentityKey(rom);
-            identityKeyTicks += Stopwatch.GetTimestamp() - phaseStart;
+            identityKeyTicks += Stopwatch.GetTimestamp() - identityStart;
 
-            phaseStart = Stopwatch.GetTimestamp();
             result.Add(new LoadedRomCacheItem
             {
                 Rom = rom,
@@ -1643,49 +1590,26 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
                 SortOrder = sortOrder,
                 IdentityKey = identityKey
             });
-            addResultTicks += Stopwatch.GetTimestamp() - phaseStart;
         }
 
-        rowLoopMs = phaseTimer.ElapsedMilliseconds;
         double ticksToMs = 1000.0 / Stopwatch.Frequency;
-        readRowMs = (long)Math.Round(readRowTicks * ticksToMs);
-        createRomMs = (long)Math.Round(createRomTicks * ticksToMs);
-        mapFieldsMs = (long)Math.Round(mapFieldsTicks * ticksToMs);
-        long readFieldValueMs = (long)Math.Round(readFieldValueTicks * ticksToMs);
-        long isDbNullMs = (long)Math.Round(isDbNullTicks * ticksToMs);
-        long getValueMs = (long)Math.Round(getValueTicks * ticksToMs);
-        long convertToStringMs = (long)Math.Round(convertToStringTicks * ticksToMs);
-        long convertColumnValueMs = (long)Math.Round(convertColumnValueTicks * ticksToMs);
-        long setPropertyValueMs = (long)Math.Round(setPropertyValueTicks * ticksToMs);
-        identityKeyMs = (long)Math.Round(identityKeyTicks * ticksToMs);
-        addResultMs = (long)Math.Round(addResultTicks * ticksToMs);
+        long readRowMs = (long)Math.Round(readRowTicks * ticksToMs);
+        long mapFieldsMs = (long)Math.Round(mapFieldsTicks * ticksToMs);
+        long identityKeyMs = (long)Math.Round(identityKeyTicks * ticksToMs);
+        long gcPauseAfterMs = GetTotalGcPauseDurationMs();
 
-        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; connectionOpenMs={connectionOpenMs}; reflectionMapMs={reflectionMapMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumnCount}; selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; createRomMs={createRomMs}; mapFieldsMs={mapFieldsMs}; readFieldValueMs={readFieldValueMs}; isDbNullMs={isDbNullMs}; getValueMs={getValueMs}; convertToStringMs={convertToStringMs}; convertColumnValueMs={convertColumnValueMs}; setPropertyValueMs={setPropertyValueMs}; identityKeyMs={identityKeyMs}; addResultMs={addResultMs}; rowLoopMs={rowLoopMs}; rowCount={rowCount}; mappedColumnsPerRow={mappedColumnCount}; rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
-        long gcPauseAfterMs = gcPauseBeforeMs;
-        gcPauseAfterMs = GetTotalGcPauseDurationMs();
-        QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}; gcPauseMetricAvailable={IsGcPauseDurationMetricAvailable()}");
-
-        // 只輸出最耗時的前 12 個欄位，避免日誌過大；時間單位為 ms。
-        foreach (var entry in perColumnStats
-            .OrderByDescending(x => x.Value[5])
-            .Take(12))
-        {
-            long[] v = entry.Value;
-            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteColumnDetail] column={entry.Key}; propertyCount={v[0]}; nullCount={v[1]}; isDbNullMs={v[2] * ticksToMs:F2}; getValueMs={v[3] * ticksToMs:F2}; convertToStringMs={v[4] * ticksToMs:F2}; convertColumnValueMs={v[5] * ticksToMs:F2}; setPropertyValueMs={v[6] * ticksToMs:F2}; totalInputChars={v[7]}; maxInputChars={v[8]}; maxSingleConvertUs={v[9] * 1000000.0 / Stopwatch.Frequency:F2}; maxConvertInputChars={v[10]}; inputLt64={v[11]}; input64To255={v[12]}; input256To1023={v[13]}; inputGe1024={v[14]}");
-        }
-
-        // 依目標型別彙總轉換成本，協助判斷 JSON、日期、列舉或基本型別哪一類最耗時。
-        foreach (var entry in perTypeStats.OrderByDescending(x => x.Value[1]))
-        {
-            long[] v = entry.Value;
-            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteConversionTypeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? (v[1] * 1000000.0 / Stopwatch.Frequency / v[0]) : 0):F2}; totalInputChars={v[2]}; maxSingleConvertUs={v[3] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[4]}; inputLt64={v[5]}; input64To255={v[6]}; input256To1023={v[7]}; inputGe1024={v[8]}; lt64Ms={v[9] * ticksToMs:F2}; chars64To255Ms={v[10] * ticksToMs:F2}; chars256To1023Ms={v[11] * ticksToMs:F2}; ge1024Ms={v[12] * ticksToMs:F2}");
-        }
-
-        foreach (var entry in jsonDeserializeStats.OrderByDescending(x => x.Value[1]))
-        {
-            long[] v = entry.Value;
-            QuickPlayCSharp.UI.GpcDebug.WriteLine($"[GPC-PERF][SqliteJsonDeserializeDetail] targetType={entry.Key}; count={v[0]}; totalMs={v[1] * ticksToMs:F2}; averageUs={(v[0] > 0 ? v[1] * 1000000.0 / Stopwatch.Frequency / v[0] : 0):F2}; maxSingleUs={v[2] * 1000000.0 / Stopwatch.Frequency:F2}; maxInputChars={v[3]}; lt64Count={v[4]}; chars64To255Count={v[5]}; chars256To1023Count={v[6]}; ge1024Count={v[7]}");
-        }
+        QuickPlayCSharp.UI.GpcDebug.WriteLine(
+            $"[GPC-PERF][SqliteReadItemsDetail] totalMs={totalTimer.ElapsedMilliseconds}; " +
+            $"connectionOpenMs={connectionOpenMs}; schemaScanMs={schemaScanMs}; mappedColumns={mappedColumns.Count}; " +
+            $"selectBuildMs={selectBuildMs}; executeReaderMs={executeReaderMs}; readRowMs={readRowMs}; " +
+            $"mapFieldsMs={mapFieldsMs}; identityKeyMs={identityKeyMs}; rowCount={rowCount}; " +
+            $"mappedColumnsPerRow={mappedColumns.Count}; setters=compiled; " +
+            $"rowsPerSecond={(totalTimer.Elapsed.TotalSeconds > 0 ? (int)(rowCount / totalTimer.Elapsed.TotalSeconds) : 0)}");
+        QuickPlayCSharp.UI.GpcDebug.WriteLine(
+            $"[GPC-PERF][SqliteReadGcDetail] gen0Collections={GC.CollectionCount(0) - gc0Before}; " +
+            $"gen1Collections={GC.CollectionCount(1) - gc1Before}; gen2Collections={GC.CollectionCount(2) - gc2Before}; " +
+            $"gcPauseDeltaMs={Math.Max(0, gcPauseAfterMs - gcPauseBeforeMs)}; " +
+            $"gcPauseMetricAvailable={IsGcPauseDurationMetricAvailable()}");
 
         return result;
     }
@@ -1712,65 +1636,47 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         return string.Concat(baseKey, "\u001FROLE\u001F", role);
     }
 
-    private static object? ConvertColumnValue(string value, Type propertyType, Dictionary<string, long[]> jsonDeserializeStats)
+    private static Func<string, object?> CreateColumnConverter(Type propertyType)
     {
+        // Nullable 的底層型別及轉換分支只在欄位對應階段判斷一次。
         Type targetType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
         if (targetType == typeof(string))
-            return value;
+            return value => value;
         if (targetType == typeof(bool))
-            return bool.Parse(value);
+            return value => bool.Parse(value);
         if (targetType == typeof(char))
-            return value.Length == 0 ? '\0' : value[0];
+            return value => value.Length == 0 ? '\0' : value[0];
         if (targetType == typeof(Guid))
-            return Guid.Parse(value);
+            return value => Guid.Parse(value);
         if (targetType == typeof(DateTime))
-            return DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            return value => DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (targetType == typeof(DateTimeOffset))
-            return DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            return value => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         if (targetType == typeof(TimeSpan))
-            return TimeSpan.Parse(value, CultureInfo.InvariantCulture);
+            return value => TimeSpan.Parse(value, CultureInfo.InvariantCulture);
         if (targetType.IsEnum)
         {
-            if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long enumNumber))
-                return Enum.ToObject(targetType, enumNumber);
-            return Enum.Parse(targetType, value, ignoreCase: true);
+            return value =>
+            {
+                if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long enumNumber))
+                    return Enum.ToObject(targetType, enumNumber);
+                return Enum.Parse(targetType, value, ignoreCase: true);
+            };
         }
         if (targetType == typeof(byte[]))
-            return Convert.FromBase64String(value);
+            return value => Convert.FromBase64String(value);
         if (targetType == typeof(object))
         {
             // object 型別（例如 CoverImagePath）在 SQLite 中以 TEXT 保存；
             // 依原有模型用途將欄位內容保留為字串型 JsonElement。
-            return DeserializeJsonWithDiagnostics(JsonSerializer.Serialize(value), typeof(object), value.Length, jsonDeserializeStats);
+            return value => JsonSerializer.Deserialize(JsonSerializer.Serialize(value), typeof(object));
         }
 
         // 數值欄位在多欄位表內保存為 invariant JSON 數字；
         // Emulator、集合及其他複合型別保存為 JSON 物件/陣列文字。
-        return DeserializeJsonWithDiagnostics(value, targetType, value.Length, jsonDeserializeStats);
-    }
-
-    private static object? DeserializeJsonWithDiagnostics(string json, Type targetType, int inputChars, Dictionary<string, long[]> stats)
-    {
-        long start = Stopwatch.GetTimestamp();
-        object? result = JsonSerializer.Deserialize(json, targetType);
-        long elapsed = Stopwatch.GetTimestamp() - start;
-        string typeName = targetType.FullName ?? targetType.Name;
-        if (!stats.TryGetValue(typeName, out long[]? values))
-        {
-            // count, total ticks, max ticks, max input chars, and four length buckets
-            values = new long[8];
-            stats[typeName] = values;
-        }
-        values[0]++;
-        values[1] += elapsed;
-        if (elapsed > values[2])
-        {
-            values[2] = elapsed;
-            values[3] = inputChars;
-        }
-        values[inputChars < 64 ? 4 : inputChars < 256 ? 5 : inputChars < 1024 ? 6 : 7]++;
-        return result;
+        // targetType 已捕獲於欄位專用 delegate，不再於每筆資料重新判斷型別。
+        return value => JsonSerializer.Deserialize(value, targetType);
     }
 
 }
