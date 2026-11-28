@@ -367,6 +367,8 @@
                                     <Separator x:Name="MenuFavSeries" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuAddToSeries" Header="{core:Loc AddClassicSeries}" Visibility="Visible"></MenuItem>
                                     <MenuItem Name="MenuRemoveFromSeries" Header="{core:Loc RemoveClassicSeries}" Click="MenuRemoveFromSeries_Click" Visibility="Collapsed"/>
+                                    <Separator x:Name="MenuOpenGameFileFolderSeparator" Visibility="Collapsed"/>
+                                    <MenuItem Name="MenuOpenGameFileFolder" Header="{core:Loc OpenGameFileFolderAction}" Click="OpenGameFileFolder_Click" Visibility="Collapsed"/>
                                     <!-- ⭐ 批次修改 -->
                                     <Separator x:Name="MenuPlayTimeSeparator" Visibility="Collapsed"/>
                                     <MenuItem Name="MenuResetPlayTime"
@@ -831,6 +833,13 @@
                             <MenuItem Name="CardMenuRemoveFromSeries"
                       Header="{core:Loc RemoveClassicSeries}"
                                       Click="CardMenuRemoveFromSeries_Click"
+                      Visibility="Collapsed"/>
+
+                            <Separator Name="CardMenuOpenGameFileFolderSeparator" Visibility="Collapsed"/>
+
+                            <MenuItem Name="CardMenuOpenGameFileFolder"
+                      Header="{core:Loc OpenGameFileFolderAction}"
+                      Click="OpenGameFileFolder_Click"
                       Visibility="Collapsed"/>
 
                             <Separator/>

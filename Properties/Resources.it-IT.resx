@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -521,6 +521,9 @@
   </data>
   <data name="OpenImageFolderAction" xml:space="preserve">
     <value>📁 Apri cartella immagini</value>
+  </data>
+  <data name="OpenGameFileFolderAction" xml:space="preserve">
+    <value>📁 Apri percorso del file di gioco</value>
   </data>
   <data name="OnlineImageSearchAction" xml:space="preserve">
     <value>🌐 Cerca immagini online</value>
@@ -2602,6 +2605,9 @@ Percorso previsto:
     <value>Impossibile aprire la cartella immagini:
 
 {0}</value>
+  </data>
+  <data name="MainOpenGameFileFolderFailed" xml:space="preserve">
+    <value>Impossibile selezionare il file di gioco in Esplora file: {0}</value>
   </data>
   <data name="MainOnlineImageUseConfirmation" xml:space="preserve">
     <value>La ricerca online ha trovato un’immagine [{1}] per il gioco [{0}].

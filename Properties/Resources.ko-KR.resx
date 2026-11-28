@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -521,6 +521,9 @@
   </data>
   <data name="OpenImageFolderAction" xml:space="preserve">
     <value>📁 이미지 폴더 열기</value>
+  </data>
+  <data name="OpenGameFileFolderAction" xml:space="preserve">
+    <value>📁 게임 파일 위치 열기</value>
   </data>
   <data name="OnlineImageSearchAction" xml:space="preserve">
     <value>🌐 온라인 이미지 검색</value>
@@ -2595,6 +2598,9 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
     <value>이미지 폴더를 열 수 없습니다:
 
 {0}</value>
+  </data>
+  <data name="MainOpenGameFileFolderFailed" xml:space="preserve">
+    <value>파일 탐색기에서 게임 파일을 선택할 수 없습니다: {0}</value>
   </data>
   <data name="MainOnlineImageUseConfirmation" xml:space="preserve">
     <value>온라인 검색에서 게임 [{0}]의 [{1}] 이미지를 찾았습니다.

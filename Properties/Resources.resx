@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -521,6 +521,9 @@
   </data>
   <data name="OpenImageFolderAction" xml:space="preserve">
     <value>📁 開啟圖片資料夾</value>
+  </data>
+  <data name="OpenGameFileFolderAction" xml:space="preserve">
+    <value>📁 開啟遊戲檔資料夾</value>
   </data>
   <data name="OnlineImageSearchAction" xml:space="preserve">
     <value>🌐 線上搜尋圖片</value>
@@ -2595,6 +2598,9 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>無法開啟圖片資料夾：
 
 {0}</value>
+  </data>
+  <data name="MainOpenGameFileFolderFailed" xml:space="preserve">
+    <value>無法在檔案總管中選取遊戲檔案：{0}</value>
   </data>
   <data name="MainOnlineImageUseConfirmation" xml:space="preserve">
     <value>線上搜尋已找到遊戲【{0}】的【{1}】圖片。

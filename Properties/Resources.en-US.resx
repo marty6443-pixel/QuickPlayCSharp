@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -521,6 +521,9 @@
   </data>
   <data name="OpenImageFolderAction" xml:space="preserve">
     <value>📁 Open Image Folder</value>
+  </data>
+  <data name="OpenGameFileFolderAction" xml:space="preserve">
+    <value>📁 Open Game File Location</value>
   </data>
   <data name="OnlineImageSearchAction" xml:space="preserve">
     <value>🌐 Search Images Online</value>
@@ -2595,6 +2598,9 @@ Expected location:
     <value>Could not open the image folder:
 
 {0}</value>
+  </data>
+  <data name="MainOpenGameFileFolderFailed" xml:space="preserve">
+    <value>Could not select the game file in File Explorer: {0}</value>
   </data>
   <data name="MainOnlineImageUseConfirmation" xml:space="preserve">
     <value>An online search found an image for game [{0}] ({1}).

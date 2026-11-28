@@ -27811,6 +27811,32 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         hasSeriesMenu ? Visibility.Visible : Visibility.Collapsed;
                 }
 
+                // 開啟遊戲檔案所在資料夾：只在單選、非編輯模式且實體 ROM 檔案存在時顯示。
+                var openGameFileFolderItem = menu.Items.OfType<MenuItem>()
+                    .FirstOrDefault(i => i.Name == "MenuOpenGameFileFolder");
+                var openGameFileFolderSeparator = menu.Items.OfType<Separator>()
+                    .FirstOrDefault(i => i.Name == "MenuOpenGameFileFolderSeparator");
+                bool canOpenSelectedGameFile =
+                    !hideEditRestrictedMenus &&
+                    selectedItems.Count == 1 &&
+                    !selectedRom.IsFileMissing &&
+                    !string.IsNullOrWhiteSpace(selectedRom.RomPath) &&
+                    System.IO.File.Exists(selectedRom.RomPath);
+
+                if (openGameFileFolderItem != null)
+                {
+                    openGameFileFolderItem.Header = LocalizationManager.GetString("OpenGameFileFolderAction");
+                    openGameFileFolderItem.Tag = canOpenSelectedGameFile ? selectedRom : null;
+                    openGameFileFolderItem.Visibility = canOpenSelectedGameFile
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+                }
+
+                if (openGameFileFolderSeparator != null)
+                    openGameFileFolderSeparator.Visibility = canOpenSelectedGameFile
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+
                 // ⭐ 群組分隔線：只有群組功能實際存在時才顯示。
                 if (MenuSeparatorGroup != null)
                 {
@@ -38204,6 +38230,44 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void OpenGameFileFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not MenuItem menuItem || menuItem.Tag is not GameRom selectedRom)
+                return;
+
+            string gameFilePath = selectedRom.RomPath?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(gameFilePath) || !System.IO.File.Exists(gameFilePath))
+            {
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("MainOpenGameFileFolderFailed"), gameFilePath),
+                    LocalizationManager.GetString("OpenGameFileFolderAction"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                string fullPath = System.IO.Path.GetFullPath(gameFilePath);
+                // 使用 Windows 檔案總管開啟所在資料夾，並選取指定遊戲檔案。
+                // /select 可同時相容 Windows 7、Windows 10 與 Windows 11。
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{fullPath}\"",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("MainOpenGameFileFolderFailed"), ex.Message),
+                    LocalizationManager.GetString("OpenGameFileFolderAction"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
         private void TraditionalImageMenuOpenFolder_Click(object sender, RoutedEventArgs e)
         {
             if (_selectedGame == null)
@@ -44833,6 +44897,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     element.Visibility = Visibility.Visible;
             }
 
+            // 先隱藏遊戲檔案位置選項，避免沒有選取遊戲時沿用上次狀態。
+            var initialOpenGameFileFolderItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuOpenGameFileFolder");
+            var initialOpenGameFileFolderSeparator = menu.Items.OfType<Separator>()
+                .FirstOrDefault(i => i.Name == "CardMenuOpenGameFileFolderSeparator");
+            if (initialOpenGameFileFolderItem != null)
+                initialOpenGameFileFolderItem.Visibility = Visibility.Collapsed;
+            if (initialOpenGameFileFolderSeparator != null)
+                initialOpenGameFileFolderSeparator.Visibility = Visibility.Collapsed;
+
             // 卡片模式的 ContextMenu 是獨立 Popup；這裡直接對
             // 選單及所有動態子 MenuItem 安裝右鍵無動作防線。
             BlockContextMenuRightClickOnMenu(menu);
@@ -45147,6 +45221,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 itemRemoveFromSeries.Visibility =
                     hasSeries ? Visibility.Visible : Visibility.Collapsed;
             }
+
+            // 開啟遊戲檔案所在資料夾：卡片模式目前一次選取一款遊戲。
+            bool canOpenCardGameFile =
+                !selectedRom.IsFileMissing &&
+                !string.IsNullOrWhiteSpace(selectedRom.RomPath) &&
+                System.IO.File.Exists(selectedRom.RomPath);
+            var openCardGameFileFolderItem = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(i => i.Name == "CardMenuOpenGameFileFolder");
+            var openCardGameFileFolderSeparator = menu.Items.OfType<Separator>()
+                .FirstOrDefault(i => i.Name == "CardMenuOpenGameFileFolderSeparator");
+            if (openCardGameFileFolderItem != null)
+            {
+                openCardGameFileFolderItem.Header = LocalizationManager.GetString("OpenGameFileFolderAction");
+                openCardGameFileFolderItem.Tag = canOpenCardGameFile ? selectedRom : null;
+                openCardGameFileFolderItem.Visibility = canOpenCardGameFile
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            if (openCardGameFileFolderSeparator != null)
+                openCardGameFileFolderSeparator.Visibility = canOpenCardGameFile
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
 
             // =========================================================
             // 🌐 線上圖片搜尋
