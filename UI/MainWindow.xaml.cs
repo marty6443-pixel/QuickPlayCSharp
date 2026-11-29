@@ -1,4 +1,4 @@
-﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
+// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -87,8 +87,7 @@ namespace QuickPlayCSharp.UI
         // 沒有正常鎖定 / 放棄，因此本次初始化一律刪除。
         private static string EditPhysicalRenameJournalPath =>
             Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "dats",
+                AppDataPathManager.DataDirectory,
                 "edit_physical_rename_pending.json");
 
         // 編輯模式中「刪除遊戲 / 圖檔」同樣採延後提交。
@@ -98,8 +97,7 @@ namespace QuickPlayCSharp.UI
 
         private static string EditPhysicalDeleteJournalPath =>
             Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "dats",
+                AppDataPathManager.DataDirectory,
                 "edit_physical_delete_pending.json");
 
         private sealed class PendingPhysicalFileRename
@@ -212,10 +210,10 @@ namespace QuickPlayCSharp.UI
 
         // 新版正式資料庫。舊版 rom_cache.sqlite3 僅在升級期間作為來源，成功切換後清理。
         private static string GetRomCacheSqlitePath() =>
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_data.sqlite3");
+            Path.Combine(AppDataPathManager.DataDirectory, "rom_data.sqlite3");
 
         private static string GetLegacyRomCacheSqlitePath() =>
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "rom_cache.sqlite3");
+            Path.Combine(AppDataPathManager.DataDirectory, "rom_cache.sqlite3");
 
         private static bool IsValidJsonArrayFile(string path)
         {
@@ -265,7 +263,7 @@ namespace QuickPlayCSharp.UI
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
-        private readonly string _lastSelectedRomPathFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "last_selected_rom.txt");
+        private readonly string _lastSelectedRomPathFile = Path.Combine(AppDataPathManager.DataDirectory, "last_selected_rom.txt");
         // ⭕ 連續按鍵搜尋緩衝區
         private string _searchPrefixBuffer = string.Empty;
         // 字首搜尋世代：每次新按鍵都淘汰前一次尚未完成的非同步載入與延遲定位。
@@ -274,7 +272,7 @@ namespace QuickPlayCSharp.UI
         private System.Windows.Threading.DispatcherTimer? _searchResetTimer;
         // 為了方便 JSON 記憶儲存，我們定義一個簡單的結構（可以放在 MainWindow.xaml.cs 最下面或獨立檔案）
         private List<CustomSeriesConfig> _customSeries = new List<CustomSeriesConfig>();
-        private readonly string _seriesConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "series_configs.json");
+        private readonly string _seriesConfigPath = Path.Combine(AppDataPathManager.DataDirectory, "series_configs.json");
         // 🌟【全域變數宣告】：加上完整前綴，劃清界線
         private System.Windows.Forms.NotifyIcon? _notifyIcon;
         // 🎯 記住當前是否處於搜尋模式，以及當時的搜尋條件
@@ -300,7 +298,7 @@ namespace QuickPlayCSharp.UI
         private readonly List<string> _searchHistory = new List<string>();
         // ⭐ 搜尋歷史持久化檔案：F5 / 關閉程式後重新建立 MainWindow 仍可保留最近 5 筆。
         private readonly string _searchHistoryPath = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "dats", "search_history.json");
+            AppDataPathManager.DataDirectory, "search_history.json");
         private bool _searchHistoryUpdating = false;
         private bool _searchHistoryKeyboardMode = false;
         private bool _searchHistoryMousePending = false;
@@ -341,10 +339,10 @@ namespace QuickPlayCSharp.UI
         // DataGrid 選取/捲動覆蓋成較早的遊戲。
         private long _aiTrackingGeneration = 0;
 
-        private readonly string _aiConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
+        private readonly string _aiConfigPath = Path.Combine(AppDataPathManager.DataDirectory, "ai_config.json");
         private System.Windows.Threading.DispatcherTimer? _previewDebounceTimer;
         private static readonly object _mouseScrollDiagnosticLock = new object();
-        private static readonly string _mouseScrollDiagnosticPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "GameData_MouseScroll_debug.log");
+        private static readonly string _mouseScrollDiagnosticPath = Path.Combine(AppDataPathManager.DataRootDirectory, "logs", "GameData_MouseScroll_debug.log");
         private bool _mouseScrollDiagnosticActive;
         private DateTime _lastMouseScrollDiagnosticUtc = DateTime.MinValue;
         private DateTime _mouseScrollDiagnosticUntilUtc = DateTime.MinValue;
@@ -1976,14 +1974,13 @@ namespace QuickPlayCSharp.UI
 
         private readonly string _imageEditorConfigPath =
             Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "dats",
+                AppDataPathManager.DataDirectory,
                 "image_editor_config.json");
 
         private ImageEditorConfig _imageEditorConfig =
             new ImageEditorConfig();
 
-        private readonly string _mameTextConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_text_config.json");
+        private readonly string _mameTextConfigPath = Path.Combine(AppDataPathManager.DataDirectory, "mame_text_config.json");
         // ================================================================
         // 類型 / 語言 ComboBox 滑鼠選項處理
         // 不改 XAML、不改既有資料邏輯。
@@ -2920,7 +2917,7 @@ namespace QuickPlayCSharp.UI
         }
 
         private readonly string _datagridSettingsPath = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "dats", "datagrid_settings.json");
+            AppDataPathManager.DataDirectory, "datagrid_settings.json");
 
         private List<DatagridColumnSettingRecord> _datagridColumnSettings = new List<DatagridColumnSettingRecord>();
 
@@ -3514,7 +3511,7 @@ namespace QuickPlayCSharp.UI
             GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=InitializeComponent elapsedMs={constructorTimer.ElapsedMilliseconds}");
             ApplyPlatformUiCompatibility();
             EnsureExportDirectories();
-            Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations"));
+            Directory.CreateDirectory(AppDataPathManager.TranslationsDirectory);
             MenuUiLanguage.Header = LocalizationManager.GetString("MenuUiLanguage");
             InstallGroupSelectionKeyboardHandler();
             InstallGlobalGameNavigationKeyboardHandler();
@@ -3975,7 +3972,7 @@ namespace QuickPlayCSharp.UI
 
         private static string GetPlatformBasicDatabasePath(string platformName)
         {
-            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platforms");
+            string folder = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
             Directory.CreateDirectory(folder);
 
             string safeName = platformName ?? string.Empty;
@@ -4003,7 +4000,7 @@ namespace QuickPlayCSharp.UI
 
         private static string GetPlatformGroupRecoveryPath(string platformName)
         {
-            string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platforms");
+            string folder = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
             Directory.CreateDirectory(folder);
 
             string safeName = platformName ?? string.Empty;
@@ -5134,7 +5131,7 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platforms");
+                string folder = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
                 Directory.CreateDirectory(folder);
 
                 int platformCount = 0;
@@ -5590,7 +5587,7 @@ namespace QuickPlayCSharp.UI
             try
             {
                 string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-                string reportPath = Path.Combine(baseDirectory, "logs", "GameData_Health_log.txt");
+                string reportPath = Path.Combine(AppDataPathManager.LogsDirectory, "GameData_Health_log.txt");
                 string appVersion = QuickPlayCSharp.UI.AboutWindow.AppVersion;
 
                 List<GameRom> FindDuplicateChildRoms()
@@ -6076,7 +6073,7 @@ namespace QuickPlayCSharp.UI
             issues.AddRange(CheckGameDataRows(memoryRows, LocalizationManager.GetString("DiagReportSourceMemory")));
             int memoryMarginMismatchCount = memoryRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
             //GpcDebug.WriteLine($"[GameDataDiagnostic][Report][MemoryCheck] Rows={memoryRows.Count}; DisplayMarginMismatch={memoryMarginM ismatchCount}; Issues={issues.Count}");
-            var sqlitePath = Path.Combine(baseDirectory, "dats", "rom_data.sqlite3");
+            var sqlitePath = Path.Combine(AppDataPathManager.DataDirectory, "rom_data.sqlite3");
             bool diagnosticUsesSqlite = RomCacheSqliteStore.IsValidDatabase(sqlitePath);
             List<GameDataDiagnosticRow>? diskRows = null;
             try
@@ -6112,7 +6109,7 @@ namespace QuickPlayCSharp.UI
             }
 
             // Recovery 檔案只讀取、不呼叫會建立資料夾的 GetPlatformGroupRecoveryPath。
-            string recoveryFolder = Path.Combine(baseDirectory, "dats", "platforms");
+            string recoveryFolder = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
             var platforms = memoryRows.Select(r => r.Platform).Concat(diskRows?.Select(r => r.Platform) ?? Enumerable.Empty<string>())
                 .Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             int recoveryFiles = 0;
@@ -6272,7 +6269,7 @@ namespace QuickPlayCSharp.UI
             GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=CreateAndShowLoadingWindow elapsedMs={phaseTimer.ElapsedMilliseconds}");
             phaseTimer.Restart();
 
-            string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+            string datsFolder = System.IO.Path.Combine(AppDataPathManager.DataDirectory);
             if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
             // 🖼️ 載入圖檔編輯程式設定
@@ -7269,7 +7266,7 @@ namespace QuickPlayCSharp.UI
 
             InstallCurrentCellHighlightStyle();
             UpdateCurrentCellHighlight();
-            if (_isEditingMode || !RomDataGrid.IsReadOnly)
+            if (RomDataGrid != null && (_isEditingMode || !RomDataGrid.IsReadOnly))
             {
                 _ = Dispatcher.BeginInvoke(
                     new Action(FocusCurrentCellForEditNavigation),
@@ -7408,9 +7405,13 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
+            candidates.Add(Path.Combine(AppDataPathManager.IconsDirectory, folderName, fileName));
+            candidates.Add(Path.Combine(AppDataPathManager.IconsDirectory, fileName));
             candidates.Add(Path.Combine(baseDir, "icons", folderName, fileName));
             candidates.Add(Path.Combine(baseDir, "icons", fileName));
             candidates.Add(Path.Combine(baseDir, "UI", "icons", fileName));
+            candidates.Add(Path.Combine(AppDataPathManager.IconsDirectory, folderName, defaultIcon));
+            candidates.Add(Path.Combine(AppDataPathManager.IconsDirectory, defaultIcon));
             candidates.Add(Path.Combine(baseDir, "icons", folderName, defaultIcon));
             candidates.Add(Path.Combine(baseDir, "icons", defaultIcon));
             candidates.Add(Path.Combine(baseDir, "UI", "icons", defaultIcon));
@@ -8074,7 +8075,7 @@ namespace QuickPlayCSharp.UI
             return string.IsNullOrEmpty(key) ? category : LocalizationManager.GetString(key);
         }
 
-        private static string GetExportsRootPath() => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "exports");
+        private static string GetExportsRootPath() => AppDataPathManager.ExportsDirectory;
 
         private static void EnsureExportDirectories()
         {
@@ -8935,7 +8936,7 @@ namespace QuickPlayCSharp.UI
 
         private void SaveCustomPlatformConfigsAtomic()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
+            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_configs.json");
             string tempPath = path + ".import.tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             string json = JsonSerializer.Serialize(_customPlatforms ?? new List<CustomPlatformConfig>(),
@@ -8947,7 +8948,7 @@ namespace QuickPlayCSharp.UI
 
         private static void SavePlatformImageConfigAtomic(PlatformImageConfig importedConfig)
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             string tempPath = path + ".import.tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
@@ -11003,7 +11004,7 @@ namespace QuickPlayCSharp.UI
             // 排序改變後立即寫入，確保 F5 一定能讀到最新排序。
             try
             {
-                string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                string cacheDir = Path.Combine(AppDataPathManager.DataDirectory);
                 Directory.CreateDirectory(cacheDir);
                 File.WriteAllText(Path.Combine(cacheDir, "last_selected_rom.txt"), _pendingLastSelectedContent);
             }
@@ -12473,7 +12474,7 @@ namespace QuickPlayCSharp.UI
                 try
                 {
                     _isSavingToDisk = true;
-                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    string datsFolder = System.IO.Path.Combine(AppDataPathManager.DataDirectory);
                     if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
                     string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
@@ -12650,7 +12651,7 @@ namespace QuickPlayCSharp.UI
                 try
                 {
                     _isSavingToDisk = true;
-                    string datsFolder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    string datsFolder = System.IO.Path.Combine(AppDataPathManager.DataDirectory);
                     if (!System.IO.Directory.Exists(datsFolder)) System.IO.Directory.CreateDirectory(datsFolder);
 
                     string configPath = System.IO.Path.Combine(datsFolder, "platform_configs.json");
@@ -12741,11 +12742,11 @@ namespace QuickPlayCSharp.UI
                                         string slPlatformName = slPlat.PlatformName ?? string.Empty;
                                         DeletePlatformBasicDataFiles(slPlatformName);
 
-                                        string cacheFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{slPlatformName}.json");
+                                        string cacheFile = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{slPlatformName}.json");
                                         if (File.Exists(cacheFile)) File.Delete(cacheFile);
 
                                         string rawPlatformName = slPlatformName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
-                                        string cacheFileRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{rawPlatformName}.json");
+                                        string cacheFileRaw = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{rawPlatformName}.json");
                                         if (File.Exists(cacheFileRaw)) File.Delete(cacheFileRaw);
                                     }
 
@@ -12765,10 +12766,10 @@ namespace QuickPlayCSharp.UI
                                          r.Platform.Equals(targetConfig.PlatformName.Replace("-SL", ""), StringComparison.OrdinalIgnoreCase)) &&
                                         (isSoftlist ? r.IsSoftlist == true : (!r.IsSoftlist || r.IsSoftlist == false)));
 
-                                    string cacheFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName}.json");
+                                    string cacheFilePath = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{targetConfig.PlatformName}.json");
                                     if (File.Exists(cacheFilePath)) File.Delete(cacheFilePath);
 
-                                    string cacheFilePathRaw = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{targetConfig.PlatformName.Replace("-SL", "")}.json");
+                                    string cacheFilePathRaw = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{targetConfig.PlatformName.Replace("-SL", "")}.json");
                                     if (File.Exists(cacheFilePathRaw)) File.Delete(cacheFilePathRaw);
                                 }
                             }
@@ -12888,7 +12889,7 @@ namespace QuickPlayCSharp.UI
                                     ?? new List<string>();
                             }
 
-                            string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_configs.json");
+                            string configPath = Path.Combine(AppDataPathManager.DataDirectory, "platform_configs.json");
                             string json = System.Text.Json.JsonSerializer.Serialize(_customPlatforms, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
                             await File.WriteAllTextAsync(configPath, json);
                             platformConfigSaved = true;
@@ -13122,7 +13123,7 @@ namespace QuickPlayCSharp.UI
                     int totalDbCount = softwareList.Count;
 
                     string platformLogFolder = Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory, "logs", "platforms");
+                        AppDataPathManager.DataRootDirectory, "logs", "platforms");
                     Directory.CreateDirectory(platformLogFolder);
                     string lostFilePath = Path.Combine(
                         platformLogFolder, $"{fileNameWithoutExt}_lost.log");
@@ -13250,7 +13251,7 @@ namespace QuickPlayCSharp.UI
                     // 5. 輸出遺漏清單
                     try
                     {
-                        string softlistDatsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "Softlist");
+                        string softlistDatsDir = Path.Combine(AppDataPathManager.DataDirectory, "Softlist");
                         if (!Directory.Exists(softlistDatsDir))
                         {
                             Directory.CreateDirectory(softlistDatsDir);
@@ -13415,7 +13416,7 @@ namespace QuickPlayCSharp.UI
                 }
                 else if (isArcade)
                 {
-                    string dbPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
+                    string dbPath = Path.Combine(AppDataPathManager.DataDirectory, "mame_db.json");
 
                     var dbRoot = await Task.Run(() => System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath)));
                     var mameGames = dbRoot?.Games ?? new List<MameGameInfo>();
@@ -13427,7 +13428,7 @@ namespace QuickPlayCSharp.UI
                     int totalDbCount = mameGames.Count(g => !g.IsBios && !g.IsDevice && g.IsRunnable);
 
                     string platformLogFolder = Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory, "logs", "platforms");
+                        AppDataPathManager.DataRootDirectory, "logs", "platforms");
                     Directory.CreateDirectory(platformLogFolder);
                     string lostFilePath = Path.Combine(platformLogFolder, "mame_lost.log");
                     List<string> lostlist = new List<string>();
@@ -22461,7 +22462,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 翻譯結果統一存放於程式目錄下的小寫 translations 資料夾，
             // 與啟動時自動建立及「開啟翻譯資料夾」使用相同位置。
             string translationDirectory =
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "translations");
+                AppDataPathManager.TranslationsDirectory;
 
             Directory.CreateDirectory(translationDirectory);
 
@@ -24036,7 +24037,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         "找不到 GamePowerCenter (GPC) 程式目錄，無法建立 Temp 備份資料夾。");
 
                 string tempDirectory =
-                    Path.Combine(gpcDirectory, "temp");
+                    AppDataPathManager.TempDirectory;
 
                 Directory.CreateDirectory(tempDirectory);
 
@@ -24492,9 +24493,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 try
                 {
                     string screenshotDirectory =
-                        Path.Combine(
-                            AppDomain.CurrentDomain.BaseDirectory,
-                            "screenshots");
+                        AppDataPathManager.ScreenshotsDirectory;
 
                     Directory.CreateDirectory(
                         screenshotDirectory);
@@ -29973,7 +29972,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private string GetWindowSettingsPath()
         {
-            string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+            string datsFolder = Path.Combine(AppDataPathManager.DataDirectory);
             if (!Directory.Exists(datsFolder)) Directory.CreateDirectory(datsFolder);
             return Path.Combine(datsFolder, "window_settings.json");
         }
@@ -30194,7 +30193,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 try
                 {
-                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    string cacheDir = Path.Combine(AppDataPathManager.DataDirectory);
                     if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
                     string lastRomFile = Path.Combine(cacheDir, "last_selected_rom.txt");
@@ -31050,7 +31049,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 catch
                 {
-                    string localIconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "All.ico");
+                    string localIconPath = Path.Combine(AppDataPathManager.IconsDirectory, "All.ico");
                     if (File.Exists(localIconPath))
                     {
                         _notifyIcon.Icon = new System.Drawing.Icon(localIconPath);
@@ -34444,7 +34443,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private async Task LoadAllCachesIntoMemoryAsync()
         {
             _memoryCache.Clear();
-            string datsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+            string datsFolder = Path.Combine(AppDataPathManager.DataDirectory);
 
             // 收集所有需要預載的平台名稱
             var targetNames = new List<string> { "Softlist" };
@@ -34462,7 +34461,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             foreach (var name in targetNames.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                string cachePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"cache_{name}.json");
+                string cachePath = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{name}.json");
                 if (File.Exists(cachePath))
                 {
                     try
@@ -36700,8 +36699,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     string datsDir =
                         Path.Combine(
-                            AppDomain.CurrentDomain.BaseDirectory,
-                            "dats");
+                            AppDataPathManager.DataDirectory);
 
                     string mameInfoPath =
                         (!string.IsNullOrEmpty(mameConfig.MameInfoPath) &&
@@ -38634,7 +38632,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private static string GetUserSettingsFilePath()
         {
             string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string datsDirectory = Path.Combine(baseDirectory, "dats");
+            string datsDirectory = AppDataPathManager.DataDirectory;
             Directory.CreateDirectory(datsDirectory);
 
             string newPath = Path.Combine(datsDirectory, "UserSettings.json");
@@ -38958,7 +38956,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private string LoadManualPdfPath(string platformName)
         {
             if (string.IsNullOrWhiteSpace(platformName)) return string.Empty;
-            string configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            string configFilePath = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             try
             {
                 if (!File.Exists(configFilePath)) return string.Empty;
@@ -39056,7 +39054,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private PlatformImageConfig? GetMediaApplicabilityConfig(string platformName)
         {
             if (string.IsNullOrWhiteSpace(platformName)) return null;
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             DateTime lastWrite = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
             lock (_mediaApplicabilityConfigCache)
             {
@@ -39111,7 +39109,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
             if (string.IsNullOrEmpty(platformName)) return null;
-            string configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "platform_image_configs.json");
+            string configFilePath = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             try
             {
                 if (File.Exists(configFilePath))
@@ -39156,7 +39154,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
         // 🎯 2. 檔案路徑與讀寫邏輯
-        private static string ColumnConfigFilePath => System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "column_widths.json");
+        private static string ColumnConfigFilePath => System.IO.Path.Combine(AppDataPathManager.DataDirectory, "column_widths.json");
 
         private void SaveColumnWidthToConfig(string columnName, double width)
         {
@@ -39230,8 +39228,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     return;
 
                 string cacheDir = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "dats");
+                    AppDataPathManager.DataDirectory);
 
                 Directory.CreateDirectory(cacheDir);
 
@@ -39791,7 +39788,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 try
                 {
-                    string cacheDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
+                    string cacheDir = Path.Combine(AppDataPathManager.DataDirectory);
                     if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
                     string lastRomFile = Path.Combine(cacheDir, "last_selected_rom.txt");
@@ -40289,8 +40286,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             try
             {
                 string typeJsonPath = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "dats",
+                    AppDataPathManager.DataDirectory,
                     "type.json");
 
                 if (!File.Exists(typeJsonPath))
@@ -40347,8 +40343,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             try
             {
                 string languageJsonPath = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "dats",
+                    AppDataPathManager.DataDirectory,
                     "language.json");
 
                 if (!File.Exists(languageJsonPath))
@@ -43408,7 +43403,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                             if (entry != null)
                                             {
-                                                string tempDir = Path.Combine(Path.GetTempPath(), "QuickPlay_CardCache");
+                                                string tempDir = Path.Combine(AppDataPathManager.TempDirectory, "QuickPlay_CardCache");
                                                 Directory.CreateDirectory(tempDir);
                                                 string tempFile = Path.Combine(tempDir, romFileNameWithoutExt + ext);
 
@@ -43668,7 +43663,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                                             if (entry != null)
                                             {
-                                                string tempDir = Path.Combine(Path.GetTempPath(), "QuickPlay_CardCache");
+                                                string tempDir = Path.Combine(AppDataPathManager.TempDirectory, "QuickPlay_CardCache");
                                                 Directory.CreateDirectory(tempDir);
                                                 string tempFile = Path.Combine(tempDir, romFileNameWithoutExt + ext);
 
@@ -46244,9 +46239,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             try
             {
-                string screenshotDirectory = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "screenshots");
+                string screenshotDirectory = AppDataPathManager.ScreenshotsDirectory;
 
                 Directory.CreateDirectory(screenshotDirectory);
 
@@ -46278,9 +46271,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             try
             {
-                string translationDirectory = Path.Combine(
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    "translations");
+                string translationDirectory = AppDataPathManager.TranslationsDirectory;
 
                 Directory.CreateDirectory(translationDirectory);
 
@@ -46904,7 +46895,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(gpcDirectory))
                 throw new DirectoryNotFoundException(LocalizationManager.GetString("MainImageTempDirectoryMissing"));
 
-            string dir = Path.Combine(gpcDirectory, "temp");
+            string dir = AppDataPathManager.TempDirectory;
             Directory.CreateDirectory(dir);
 
 
@@ -51106,7 +51097,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrEmpty(extension) || bytes.Length > 50L * 1024 * 1024)
                 return null;
 
-            string tempDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+            string tempDirectory = Path.Combine(AppDataPathManager.TempDirectory, "DragDropImages");
             Directory.CreateDirectory(tempDirectory);
             string tempPath = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N") + extension);
             File.WriteAllBytes(tempPath, bytes);
@@ -51212,7 +51203,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (data.GetDataPresent(DataFormats.Bitmap) &&
                 data.GetData(DataFormats.Bitmap) is System.Windows.Media.Imaging.BitmapSource bitmap)
             {
-                string bitmapDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+                string bitmapDirectory = Path.Combine(AppDataPathManager.TempDirectory, "DragDropImages");
                 Directory.CreateDirectory(bitmapDirectory);
                 string bitmapPath = Path.Combine(bitmapDirectory, Guid.NewGuid().ToString("N") + ".png");
                 try
@@ -51263,7 +51254,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 throw new InvalidDataException("圖片檔案超過 50 MB，無法直接匯入。");
 
             string extension = GetImageExtensionFromContentType(contentType, imageUrl);
-            string tempDirectory = Path.Combine(Path.GetTempPath(), "GamePowerCenter", "DragDropImages");
+            string tempDirectory = Path.Combine(AppDataPathManager.TempDirectory, "DragDropImages");
             Directory.CreateDirectory(tempDirectory);
             string tempPath = Path.Combine(tempDirectory, Guid.NewGuid().ToString("N") + extension);
 
@@ -51584,7 +51575,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         return;
                 }
 
-                string backupDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
+                string backupDirectory = AppDataPathManager.TempDirectory;
                 Directory.CreateDirectory(backupDirectory);
                 var backups = new List<(string Original, string Backup)>();
                 string safeStamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
@@ -51742,7 +51733,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 資料模式在覆蓋前先釋放目前 PDF 預覽器；卡片模式不需要此動作。
                     beforeOverwriteAction?.Invoke();
 
-                    string tempFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
+                    string tempFolder = AppDataPathManager.TempDirectory;
                     Directory.CreateDirectory(tempFolder);
                     string backupPath = Path.Combine(tempFolder,
                         Path.GetFileNameWithoutExtension(destinationPdf) + "_Manual_Backup_" +
@@ -52377,7 +52368,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (string.IsNullOrWhiteSpace(gpcDirectory))
                     throw new DirectoryNotFoundException(LocalizationManager.GetString("ImageImportGpcDirectoryMissing"));
 
-                string backupDirectory = Path.Combine(gpcDirectory, "temp");
+                string backupDirectory = AppDataPathManager.TempDirectory;
                 Directory.CreateDirectory(backupDirectory);
 
                 // 先複製所有既有格式至 Temp；所有備份成功前不動原始圖檔。

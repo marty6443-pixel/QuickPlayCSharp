@@ -504,8 +504,7 @@ namespace QuickPlayCSharp.UI
             {
                 string datsFolder =
                     Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory,
-                        "dats");
+                        AppDataPathManager.DataDirectory);
 
                 string aiConfigPath =
                     Path.Combine(
@@ -569,12 +568,23 @@ namespace QuickPlayCSharp.UI
 
         private void UpdateSoftlistCollapseModeVisibility()
         {
-            if (PnlSoftlistCollapseMode != null)
+            if (PnlSoftlistCollapseMode == null)
+                return;
+
+            // 自動收合選項只屬於第二層 Softlist 主容器。
+            // 第三層（*-SL）修改畫面即使觸發 Checked/Unchecked，
+            // 也不得重新顯示收合選項。
+            if (ChkAutoCollapseSoftlist == null ||
+                ChkAutoCollapseSoftlist.Visibility != Visibility.Visible)
             {
-                PnlSoftlistCollapseMode.Visibility = ChkAutoCollapseSoftlist.IsChecked == true
+                PnlSoftlistCollapseMode.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            PnlSoftlistCollapseMode.Visibility =
+                ChkAutoCollapseSoftlist.IsChecked == true
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-            }
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)
@@ -734,7 +744,10 @@ namespace QuickPlayCSharp.UI
                 string? selectedSoftlist = CboPlatformIcon_Softlist?.SelectedItem?.ToString();
                 string? selectedDevice = CboPlatformIcon_Device?.SelectedItem?.ToString();
 
-                string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "platforms");
+                string iconsDir = Path.Combine(AppDataPathManager.IconsDirectory, "platforms");
+                if (!Directory.Exists(iconsDir)) Directory.CreateDirectory(iconsDir);
+                if (Directory.GetFiles(iconsDir, "*.ico").Length == 0)
+                    iconsDir = Path.Combine(AppDataPathManager.ProgramIconsDirectory, "platforms");
                 var iconFiles = new List<string>();
 
                 if (Directory.Exists(iconsDir))
@@ -797,6 +810,29 @@ namespace QuickPlayCSharp.UI
             LoadIconList();
         }
 
+        private void BtnOpenPlatformIconFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string iconDirectory = Path.Combine(AppDataPathManager.IconsDirectory, "platforms");
+            if (!ConfiguredFolderBrowser.Open(iconDirectory, out string errorMessage))
+            {
+                TopmostMessageBox.Show(
+                    errorMessage,
+                    LocalizationManager.GetString("DialogTitleOpenImageFolder"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnOpenPlatformIconsFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folderPath = Path.Combine(AppDataPathManager.IconsDirectory, "platforms");
+            if (!ConfiguredFolderBrowser.Open(folderPath, out string errorMessage))
+            {
+                MessageBox.Show(errorMessage, LocalizationManager.GetString("APW_PlatformIcon"),
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void CboPlatformIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateIconPreview();
@@ -841,7 +877,7 @@ namespace QuickPlayCSharp.UI
         {
             try
             {
-                string iconsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "platforms");
+                string iconsFolder = Path.Combine(AppDataPathManager.IconsDirectory, "platforms");
 
                 string localPath = string.IsNullOrEmpty(fileName)
                     ? Path.Combine(iconsFolder, defaultIcon)
@@ -897,8 +933,12 @@ namespace QuickPlayCSharp.UI
             if (CboPlatformIcon_Device.SelectedItem is string selectedIcon)
             {
                 SelectedPlatformIcon = selectedIcon;
-                string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "platforms", selectedIcon);
+                string localPath = Path.Combine(AppDataPathManager.IconsDirectory, "platforms", selectedIcon);
+                if (!File.Exists(localPath))
+                    localPath = Path.Combine(AppDataPathManager.ProgramIconsDirectory, "platforms", selectedIcon);
 
+                if (!File.Exists(localPath))
+                    localPath = Path.Combine(AppDataPathManager.ProgramIconsDirectory, "platforms", Path.GetFileName(localPath));
                 if (File.Exists(localPath) && ImgIconPreview_Device != null)
                 {
                     try

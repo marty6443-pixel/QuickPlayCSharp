@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -28,8 +28,8 @@ namespace QuickPlayCSharp.UI
             _originalWindowTitle = Title;
 
             // 主程式根目錄下的 dats 與 backup 資料夾
-            _datsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats");
-            _backupDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "backup");
+            _datsDir = Path.Combine(AppDataPathManager.DataDirectory);
+            _backupDir = AppDataPathManager.BackupDirectory;
 
             // 確保 backup 資料夾存在
             if (!Directory.Exists(_backupDir))
@@ -306,12 +306,13 @@ namespace QuickPlayCSharp.UI
             if (result != MessageBoxResult.Yes)
                 return;
 
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string stagingDir = Path.Combine(baseDir, $"dats_restore_{Guid.NewGuid():N}");
-            string tempDir = Path.Combine(baseDir, "temp");
+            string appDir = AppDomain.CurrentDomain.BaseDirectory;
+            string baseDir = Path.GetDirectoryName(AppDataPathManager.DataRootDirectory)!;
+            string stagingDir = Path.Combine(AppDataPathManager.TempDirectory, $"dats_restore_{Guid.NewGuid():N}");
+            string tempDir = AppDataPathManager.TempDirectory;
             Directory.CreateDirectory(tempDir);
             string rollbackDir = Path.Combine(tempDir, $"dats_rollback_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}");
-            string logsDir = Path.Combine(baseDir, "logs");
+            string logsDir = AppDataPathManager.LogsDirectory;
             Directory.CreateDirectory(logsDir);
             string logPath = Path.Combine(logsDir, "restore_log.txt");
 
@@ -362,7 +363,7 @@ namespace QuickPlayCSharp.UI
 
                 string ps = $@"
 $ErrorActionPreference = 'Stop'
-$baseDir = {PsQuote(baseDir)}
+$baseDir = {PsQuote(baseDir)}\n$appDir = {PsQuote(appDir)}
 $stagingDir = {PsQuote(stagingDir)}
 $rollbackDir = {PsQuote(rollbackDir)}
 $tempDir = {PsQuote(tempDir)}
@@ -412,7 +413,7 @@ try {{
   Log ('還原後 SQLite cache bytes=' + (Get-Item -LiteralPath $installedCache).Length + '; SHA256=' + $installedHash)
   Log ('SQLite ' + $cacheFileName + ' 已安裝完成；主程式已設定還原專用關閉旗標，應不會再把舊記憶體資料寫回。')
   if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
-  Start-Process -FilePath $exePath -WorkingDirectory $baseDir
+  Start-Process -FilePath $exePath -WorkingDirectory $appDir
 }} catch {{
   $restoreErrorMessage = $_.Exception.Message
   Log ('還原失敗：' + $restoreErrorMessage)
@@ -424,7 +425,7 @@ try {{
       Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
     }}
   }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}
-  try {{ Start-Process -FilePath $exePath -WorkingDirectory $baseDir | Out-Null; Start-Sleep -Seconds 2; $ws = New-Object -ComObject WScript.Shell; [void]$ws.Popup(($restoreFailureMessage + ""`r`n`r`n"" + $restoreErrorMessage), 0, $restoreFailureTitle, 0x10) }} catch {{ Log ('重新啟動或顯示失敗通知失敗：' + $_.Exception.Message) }}
+  try {{ Start-Process -FilePath $exePath -WorkingDirectory $appDir | Out-Null; Start-Sleep -Seconds 2; $ws = New-Object -ComObject WScript.Shell; [void]$ws.Popup(($restoreFailureMessage + ""`r`n`r`n"" + $restoreErrorMessage), 0, $restoreFailureTitle, 0x10) }} catch {{ Log ('重新啟動或顯示失敗通知失敗：' + $_.Exception.Message) }}
 }} finally {{
   try {{ if (Test-Path -LiteralPath $stagingDir) {{ Remove-Item -LiteralPath $stagingDir -Recurse -Force; Log '已清理還原暫存資料夾。' }} }} catch {{ Log ('清理暫存資料夾失敗：' + $_.Exception.Message) }}
 }}
@@ -435,7 +436,7 @@ try {{
                 {
                     FileName = "powershell.exe",
                     Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encoded,
-                    WorkingDirectory = baseDir,
+                    WorkingDirectory = appDir,
                     UseShellExecute = false,
                     CreateNoWindow = true
                 };

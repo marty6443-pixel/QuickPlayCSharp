@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using QuickPlayCSharp.Core;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Resources;
@@ -17,8 +18,7 @@ namespace QuickPlayCSharp.Core
         }
 
         private static readonly string ConfigDirectory = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory,
-            "dats");
+            AppDataPathManager.DataDirectory);
         private static readonly string ConfigPath = Path.Combine(ConfigDirectory, "ui-language.json");
         private static readonly ResourceManager ResourceManager = new(
             "QuickPlayCSharp.Properties.Resources", Assembly.GetExecutingAssembly());

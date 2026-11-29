@@ -15,7 +15,7 @@ namespace QuickPlayCSharp.UI
     {
         private CancellationTokenSource _cts = new CancellationTokenSource();
 
-        private string _jsonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "mame_db.json");
+        private string _jsonPath = Path.Combine(AppDataPathManager.DataDirectory, "mame_db.json");
         public MameXmlParserWindow()
         {
             InitializeComponent();
@@ -92,7 +92,7 @@ namespace QuickPlayCSharp.UI
                 if (useMameExe)
                 {
                     // MAME XML 僅供本次解析使用，放在 GPC 的 temp 資料夾，不寫入 dats。
-                    string tempDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
+                    string tempDirectory = Path.Combine(AppDataPathManager.DataRootDirectory, "temp");
                     Directory.CreateDirectory(tempDirectory);
                     xmlPath = Path.Combine(tempDirectory, "mame.xml");
                     generatedXmlPath = xmlPath;

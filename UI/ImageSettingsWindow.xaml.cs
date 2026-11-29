@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
@@ -49,8 +49,7 @@ namespace QuickPlayCSharp
             foreach (var option in GameMediaTypeOptions)
                 CmbDefaultGameMediaType.Items.Add(new ComboBoxItem { Content = option.Display, Tag = option.Value });
 
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string datDir = Path.Combine(baseDir, "dats");
+            string datDir = AppDataPathManager.DataDirectory;
             if (!Directory.Exists(datDir)) Directory.CreateDirectory(datDir);
             _configFilePath = Path.Combine(datDir, "platform_image_configs.json");
 

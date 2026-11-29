@@ -44,6 +44,19 @@ namespace QuickPlayCSharp
                 return;
             }
 
+            // 先決定唯一使用者資料目錄，再載入語系與其他設定。
+            try
+            {
+                AppDataPathManager.Initialize();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "GamePowerCenter - 資料目錄初始化失敗",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown();
+                return;
+            }
+
             // 語系必須先初始化，確保啟動階段的錯誤訊息也使用使用者選定語言。
             LocalizationManager.Initialize();
 
@@ -51,22 +64,13 @@ namespace QuickPlayCSharp
             // 所有目錄統一使用小寫名稱；只建立缺少的目錄，不清除既有內容。
             try
             {
-                string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-                string[] requiredDirectories =
-                {
-                    "backup",
-                    Path.Combine("icons", "platforms"),
-                    Path.Combine("icons", "series"),
-                    "logs",
-                    "screenshots",
-                    "temp"
-                };
-
-                foreach (string relativeDirectory in requiredDirectories)
-                {
-                    Directory.CreateDirectory(
-                        Path.Combine(baseDirectory, relativeDirectory));
-                }
+                Directory.CreateDirectory(AppDataPathManager.IconsDirectory);
+                Directory.CreateDirectory(AppDataPathManager.BackupDirectory);
+                Directory.CreateDirectory(AppDataPathManager.ExportsDirectory);
+                Directory.CreateDirectory(AppDataPathManager.LogsDirectory);
+                Directory.CreateDirectory(AppDataPathManager.ScreenshotsDirectory);
+                Directory.CreateDirectory(AppDataPathManager.TempDirectory);
+                Directory.CreateDirectory(AppDataPathManager.TranslationsDirectory);
             }
             catch (Exception ex)
             {

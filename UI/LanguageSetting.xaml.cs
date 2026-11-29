@@ -15,7 +15,7 @@ namespace QuickPlayCSharp.UI
     public partial class LanguageSetting : Window
     {
         private readonly string _languageJsonPath = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "dats", "language.json");
+            AppDataPathManager.DataDirectory, "language.json");
         private readonly List<string> _languages = new List<string>();
         private bool _hasChanges;
 

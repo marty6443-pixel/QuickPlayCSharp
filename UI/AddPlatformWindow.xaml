@@ -82,10 +82,12 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                             <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
@@ -147,10 +149,12 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
+                            
+                                <ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview_Arcade" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Arcade" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                             <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
@@ -186,10 +190,13 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Image x:Name="ImgIconPreview_Softlist" Width="18" Height="18" Margin="2,0,8,0" VerticalAlignment="Center" Stretch="Uniform"/>
                             <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Softlist" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                             <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+
                         </Grid>
                     </Grid>
                     <Grid Margin="0,0,0,8">
@@ -270,10 +277,12 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Image x:Name="ImgIconPreview_Device" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <ComboBox Grid.Column="1" x:Name="CboPlatformIcon_Device" Padding="4,3" IsEditable="False" SelectionChanged="CboPlatformIcon_Device_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
                     <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="6" TextWrapping="Wrap"/>
                     <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="6" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>

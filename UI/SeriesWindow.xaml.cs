@@ -63,7 +63,10 @@ namespace QuickPlayCSharp.UI
             try
             {
                 string? previousSelection = CboSeriesIcon?.SelectedItem?.ToString();
-                string iconsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "series");
+                string iconsDir = Path.Combine(AppDataPathManager.IconsDirectory, "series");
+                if (!Directory.Exists(iconsDir)) Directory.CreateDirectory(iconsDir);
+                if (Directory.GetFiles(iconsDir, "*.ico").Length == 0)
+                    iconsDir = Path.Combine(AppDataPathManager.ProgramIconsDirectory, "series");
                 var files = new List<string>();
 
                 if (Directory.Exists(iconsDir))
@@ -103,6 +106,16 @@ namespace QuickPlayCSharp.UI
             LoadIconList();
         }
 
+        private void BtnOpenIconFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folderPath = Path.Combine(AppDataPathManager.IconsDirectory, "series");
+            if (!ConfiguredFolderBrowser.Open(folderPath, out string errorMessage))
+            {
+                MessageBox.Show(errorMessage, LocalizationManager.GetString("SW_Icon"),
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void CboSeriesIcon_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateIconPreview();
@@ -114,7 +127,9 @@ namespace QuickPlayCSharp.UI
                 return;
 
             string selectedIcon = CboSeriesIcon.SelectedItem?.ToString() ?? "series.ico";
-            string localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "icons", "series", selectedIcon);
+            string localPath = Path.Combine(AppDataPathManager.IconsDirectory, "series", selectedIcon);
+            if (!File.Exists(localPath))
+                localPath = Path.Combine(AppDataPathManager.ProgramIconsDirectory, "series", selectedIcon);
 
             try
             {

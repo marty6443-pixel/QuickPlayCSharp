@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -34,7 +34,7 @@ namespace QuickPlayCSharp.UI
         }
 
         private readonly string _typeJsonPath =
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "type.json");
+            Path.Combine(AppDataPathManager.DataDirectory, "type.json");
 
         private readonly List<string> _firstLevels = new List<string>();
         private readonly Dictionary<string, List<string>> _secondLevels =

@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -351,7 +351,7 @@ namespace QuickPlayCSharp.UI
         // ============================================================
         private string GetImageTempFolderPath()
         {
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "temp");
+            return Path.Combine(AppDataPathManager.DataRootDirectory, "temp");
         }
 
         private void BtnOpenImageTempFolder_Click(object sender, RoutedEventArgs e)

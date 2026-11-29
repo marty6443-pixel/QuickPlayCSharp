@@ -15,7 +15,7 @@ namespace QuickPlayCSharp.UI
 {
     public partial class GameNameSettingsWindow : Window
     {
-        private readonly string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dats", "ai_config.json");
+        private readonly string configPath = Path.Combine(AppDataPathManager.DataDirectory, "ai_config.json");
         // 🌟 宣告一個用來給 XAML 繫結的全域設定物件
         public GameAISettings CurrentSettings { get; set; } = new GameAISettings();
         public GameNameSettingsWindow()
