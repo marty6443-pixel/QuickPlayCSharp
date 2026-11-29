@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -35592,13 +35592,35 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             Directory.CreateDirectory(manualCacheFolder);
 
                             Stopwatch manualOpenTimer = Stopwatch.StartNew();
+                            FileStream? manualPdfStream = null;
                             try
                             {
-                                manualPdfSession = PdfiumRaster.PdfRenderSession.Open(Path.GetFullPath(manualPdfPath));
+                                // 以允許 ReadWrite / Delete 的分享模式開啟 PDF。
+                                // PDFium Session 會接管 Stream（leaveOpen: false），
+                                // 讓 Windows 不會因 GPC 持有 PDF 而阻止 Explorer 刪除或替換檔案。
+                                manualPdfStream = new FileStream(
+                                    Path.GetFullPath(manualPdfPath),
+                                    FileMode.Open,
+                                    FileAccess.Read,
+                                    FileShare.ReadWrite | FileShare.Delete,
+                                    bufferSize: 64 * 1024,
+                                    options: FileOptions.RandomAccess);
+
+                                manualPdfSession = PdfiumRaster.PdfRenderSession.Open(
+                                    manualPdfStream,
+                                    leaveOpen: false);
+
+                                // Stream 已交由 Session 管理，後續只需 Dispose Session。
+                                manualPdfStream = null;
                                 manualPageCount = Math.Max(1, manualPdfSession.PageCount);
                             }
                             catch (Exception)
                             {
+                                // 開啟失敗時釋放尚未交給 Session 的 Stream，
+                                // 並清理由 PageCount 讀取失敗而可能建立的 Session。
+                                try { manualPdfSession?.Dispose(); } catch { }
+                                manualPdfSession = null;
+                                try { manualPdfStream?.Dispose(); } catch { }
                                 // PDFium 開啟失敗時由既有的預覽錯誤流程處理，不輸出 Debug 訊息。
                             }
                             GpcDebug.WriteLine(
