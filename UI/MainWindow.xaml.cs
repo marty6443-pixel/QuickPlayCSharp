@@ -49,6 +49,9 @@ namespace QuickPlayCSharp.UI
 {
     public partial class MainWindow : Window
     {
+        private const string ClassicSeriesDragDataFormat = "GamePowerCenter.GameRomList";
+        private System.Windows.Point? _gameDragStartPoint;
+        private bool _gameDragStarted;
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
         private List<GameRom> _allScannedRoms = new List<GameRom>();
         // 啟動載入完成後建立的公司名稱索引，忽略大小寫並排除空值 / 重複值。
@@ -27739,54 +27742,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                 {
                                     string targetSeries = clickItem.Tag.ToString()!;
 
-                                    // 🌟【關鍵優化】：收集所有要真正加入該系列的清單（自動濾除或展開 Parent）
-                                    var targetRomsToAssign = new List<GameRom>();
-
-                                    foreach (var item in selectedItems)
-                                    {
-                                        if (item.IsGroupParent)
-                                        {
-                                            // 如果選中含有 Parent，自動將其底下的所有 Child 全部加入系列！
-                                            if (GetGroupChildren(item).Count > 0)
-                                            {
-                                                foreach (var child in GetGroupChildren(item))
-                                                {
-                                                    if (!targetRomsToAssign.Contains(child))
-                                                        targetRomsToAssign.Add(child);
-                                                }
-                                            }
-                                        }
-                                        else
-                                        {
-                                            // 一般單機遊戲或獨立 Child 直接加入
-                                            if (!targetRomsToAssign.Contains(item))
-                                                targetRomsToAssign.Add(item);
-                                        }
-                                    }
-
-                                    if (targetRomsToAssign.Count == 0)
-                                    {
-                                        TxtStatus.Text = LocalizationManager.GetString("StatusNoValidGamesForSeries");
-                                        return;
-                                    }
-
-                                    var seriesAddTimer = Stopwatch.StartNew();
-                                    GpcDebug.WriteLine($"[GPC-PERF][SeriesAddGrid] BEGIN series={targetSeries}, targetCount={targetRomsToAssign.Count}, romCount={_allScannedRoms.Count}");
-                                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSeriesAddProgress"), targetRomsToAssign.Count, targetSeries);
-
-                                    // 批次賦予 Series
-                                    foreach (var rom in targetRomsToAssign)
-                                    {
-                                        rom.Series = targetSeries;
-                                        SyncParentSeriesFromAnchor(rom);
-                                    }
-
-                                    await SaveRomCacheToDiskAsync();
-                                    RefreshListKeepSearchMode();
-                                    GpcDebug.WriteLine($"[GPC-PERF][SeriesAddGrid] elapsedMs={seriesAddTimer.ElapsedMilliseconds}, series={targetSeries}, targetCount={targetRomsToAssign.Count}, romCount={_allScannedRoms.Count}");
-                                    //UpdatePlatformTreeView();
-
-                                    TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSeriesAddDone"), targetRomsToAssign.Count, targetSeries);
+                                    await AddGamesToClassicSeriesAsync(selectedItems, targetSeries, "SeriesAddGrid");
                                 }
                             };
                             itemAddToSeries.Items.Add(subItem);
@@ -42112,6 +42068,175 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 _platformBatchSearchCancellationTokenSource = null;
             }
         }
+        private async Task AddGamesToClassicSeriesAsync(IEnumerable<GameRom> sourceRoms, string targetSeries, string logContext = "SeriesAddDrag")
+        {
+            var targetRomsToAssign = new List<GameRom>();
+            foreach (var item in sourceRoms)
+            {
+                if (item.IsGroupParent)
+                {
+                    foreach (var child in GetGroupChildren(item))
+                    {
+                        if (!targetRomsToAssign.Contains(child))
+                            targetRomsToAssign.Add(child);
+                    }
+                }
+                else if (!targetRomsToAssign.Contains(item))
+                {
+                    targetRomsToAssign.Add(item);
+                }
+            }
+
+            // 已屬於目標系列的遊戲視為 no-op，避免重複寫入及誤報成功筆數。
+            targetRomsToAssign = targetRomsToAssign
+                .Where(rom => !string.Equals(rom.Series, targetSeries, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (targetRomsToAssign.Count == 0)
+            {
+                TxtStatus.Text = LocalizationManager.GetString("StatusNoValidGamesForSeries");
+                return;
+            }
+
+            var timer = Stopwatch.StartNew();
+            GpcDebug.WriteLine($"[GPC-PERF][{logContext}] BEGIN series={targetSeries}, targetCount={targetRomsToAssign.Count}, romCount={_allScannedRoms.Count}");
+            TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSeriesAddProgress"), targetRomsToAssign.Count, targetSeries);
+
+            foreach (var rom in targetRomsToAssign)
+            {
+                rom.Series = targetSeries;
+                SyncParentSeriesFromAnchor(rom);
+            }
+
+            await SaveRomCacheToDiskAsync();
+
+            // 加入系列後直接切換到目標系列，讓使用者立即確認加入結果。
+            // 右鍵選單與拖曳操作共用此流程。
+            string targetSeriesTag = $"SERIES_{targetSeries}";
+            SelectTreeViewItemByTag(PlatformTreeView.Items, targetSeriesTag);
+
+            // TreeView 的 SelectedItemChanged 會依系列重新篩選清單；
+            // 等待 UI dispatcher 完成該次更新後，再選取本次加入的遊戲。
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+
+            var visibleAddedGames = targetRomsToAssign
+                .Where(rom => _isModernCardView
+                    ? RomCardListBox.Items.Contains(rom)
+                    : RomDataGrid.Items.Contains(rom))
+                .ToList();
+
+            if (visibleAddedGames.Count > 0)
+            {
+                if (_isModernCardView)
+                {
+                    // 卡片模式目前是單選模式，選取第一筆加入的遊戲。
+                    FocusSelectedGame(visibleAddedGames[0]);
+                }
+                else
+                {
+                    RomDataGrid.SelectedItems.Clear();
+                    foreach (var game in visibleAddedGames)
+                        RomDataGrid.SelectedItems.Add(game);
+                    _selectedGame = visibleAddedGames[0];
+                    DebugDataGridScrollIntoView(visibleAddedGames[0]);
+                    RomDataGrid.Focus();
+                }
+            }
+
+            GpcDebug.WriteLine($"[GPC-PERF][{logContext}] elapsedMs={timer.ElapsedMilliseconds}, series={targetSeries}, targetCount={targetRomsToAssign.Count}, romCount={_allScannedRoms.Count}");
+            TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSeriesAddDone"), targetRomsToAssign.Count, targetSeries);
+        }
+
+        private void BeginGameDrag(System.Windows.Point position)
+        {
+            _gameDragStartPoint = position;
+            _gameDragStarted = false;
+        }
+
+        private void RomDataGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || !_gameDragStartPoint.HasValue || _gameDragStarted)
+                return;
+
+            System.Windows.Point current = e.GetPosition(RomDataGrid);
+            if (Math.Abs(current.X - _gameDragStartPoint.Value.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(current.Y - _gameDragStartPoint.Value.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            var selected = RomDataGrid.SelectedItems.OfType<GameRom>().Distinct().ToList();
+            if (selected.Count == 0) return;
+            _gameDragStarted = true;
+            var data = new System.Windows.DataObject(ClassicSeriesDragDataFormat, selected);
+            DragDrop.DoDragDrop(RomDataGrid, data, DragDropEffects.Copy);
+            _gameDragStartPoint = null;
+        }
+
+        private void RomCardListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            // 卡片版面通常由 Image 覆蓋大部分可點擊區域，因此不能排除 Image
+            // 視覺元素，否則使用者從卡片圖片區按下時永遠無法開始遊戲拖曳。
+            // 僅確認事件來源位於 ListBoxItem 內；既有圖片的其他滑鼠操作事件仍保留。
+            if (FindVisualParent<ListBoxItem>(source) != null)
+                BeginGameDrag(e.GetPosition(RomCardListBox));
+            else
+                _gameDragStartPoint = null;
+        }
+
+        private void RomCardListBox_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isModernCardView || e.LeftButton != MouseButtonState.Pressed || !_gameDragStartPoint.HasValue || _gameDragStarted)
+                return;
+
+            System.Windows.Point current = e.GetPosition(RomCardListBox);
+            if (Math.Abs(current.X - _gameDragStartPoint.Value.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(current.Y - _gameDragStartPoint.Value.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            if (RomCardListBox.SelectedItem is not GameRom selected) return;
+            _gameDragStarted = true;
+            var data = new System.Windows.DataObject(ClassicSeriesDragDataFormat, new List<GameRom> { selected });
+            DragDrop.DoDragDrop(RomCardListBox, data, DragDropEffects.Copy);
+            _gameDragStartPoint = null;
+        }
+
+        private TreeViewItem? GetClassicSeriesDropTarget(DragEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            TreeViewItem? item = FindVisualParent<TreeViewItem>(source);
+            if (item?.Tag is string tag && tag.StartsWith("SERIES_", StringComparison.Ordinal))
+                return item;
+            return null;
+        }
+
+        private void PlatformTreeView_DragOver(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent(ClassicSeriesDragDataFormat) && GetClassicSeriesDropTarget(e) is TreeViewItem)
+            {
+                e.Effects = DragDropEffects.Copy;
+                e.Handled = true;
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+            }
+        }
+
+        private async void PlatformTreeView_Drop(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(ClassicSeriesDragDataFormat) ||
+                GetClassicSeriesDropTarget(e) is not TreeViewItem target ||
+                target.Tag is not string tag)
+                return;
+
+            var games = e.Data.GetData(ClassicSeriesDragDataFormat) as IEnumerable<GameRom>;
+            if (games == null) return;
+            string targetSeries = tag.Substring("SERIES_".Length);
+            e.Handled = true;
+            await AddGamesToClassicSeriesAsync(games, targetSeries, "SeriesAddDrag");
+        }
+
         private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             // =========================================================
@@ -54001,6 +54126,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 後續若 WPF 對舊選取列要求 BringIntoView，就能辨識並攔截。
             DependencyObject? bringIntoViewMouseSource = e.OriginalSource as DependencyObject;
             DataGridRow? bringIntoViewClickedRow = FindVisualParent<DataGridRow>(bringIntoViewMouseSource);
+            if (bringIntoViewClickedRow != null)
+                BeginGameDrag(e.GetPosition(RomDataGrid));
+            else
+                _gameDragStartPoint = null;
             _dataGridMouseDownTargetRom = bringIntoViewClickedRow?.Item as GameRom;
             _dataGridMouseSelectionPending = _dataGridMouseDownTargetRom != null;
             if (_dataGridMouseSelectionPending && _dataGridDiagnosticScrollViewer != null)
