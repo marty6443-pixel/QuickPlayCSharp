@@ -123,6 +123,11 @@ GamePowerCenter is a game collection and management tool.
 - Users are responsible for ensuring that their use of game files and third-party software complies with applicable laws and licensing terms.
 - Third-party services, including AI providers, may be subject to their own terms and policies.
 
+## 🔒 License
+
+GamePowerCenter is licensed under the GNU General Public License v3.0.
+See the [LICENSE](LICENSE) file for details.
+
 ## 💬 Feedback & Community
 
 Your feedback and suggestions are welcome! They help improve GamePowerCenter and shape its future development.
