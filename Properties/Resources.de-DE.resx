@@ -3648,6 +3648,9 @@ Möchten Sie trotzdem fortfahren?</value>
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>Neuer Emulator</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>Der Emulator [{0}] kann nicht entfernt werden, da {1} Spiel(e) ihn derzeit als Ausführungs-Emulator verwenden. Weisen Sie diesen Spielen zuerst einen anderen Emulator zu.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>Möchten Sie den Emulator 【{0}】 wirklich entfernen?</value>
   </data>

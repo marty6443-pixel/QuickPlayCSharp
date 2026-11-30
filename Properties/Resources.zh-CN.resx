@@ -3648,6 +3648,9 @@ AI 生成的图片仍可在此位置取得：
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>新模拟器</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>无法删除模拟器【{0}】，目前有 {1} 条游戏资料将它指定为执行模拟器。请先为这些游戏改选其他模拟器。</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>确定要移除模拟器【{0}】吗？</value>
   </data>

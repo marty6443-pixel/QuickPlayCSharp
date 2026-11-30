@@ -3648,6 +3648,9 @@ Vuoi continuare comunque a salvare?</value>
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>Nuovo emulatore</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>Impossibile rimuovere l’emulatore [{0}] perché {1} gioco/i lo utilizzano attualmente come emulatore di esecuzione. Assegna prima un altro emulatore a quei giochi.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>Confermi di voler rimuovere l’emulatore 【{0}】?</value>
   </data>

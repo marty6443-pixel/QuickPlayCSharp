@@ -3648,6 +3648,9 @@ Voulez-vous tout de même continuer l’enregistrement ?</value>
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>Nouvel émulateur</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>Impossible de supprimer l’émulateur [{0}] : {1} jeu(x) l’utilisent actuellement comme émulateur d’exécution. Attribuez d’abord un autre émulateur à ces jeux.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>Voulez-vous vraiment supprimer l’émulateur 【{0}】 ?</value>
   </data>

@@ -3641,6 +3641,9 @@ AI 画像は次の場所に残っています。
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>新しいエミュレーター</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>エミュレーター [{0}] は {1} 件のゲームで実行用エミュレーターとして使用されているため削除できません。先に該当ゲームのエミュレーターを変更してください。</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>エミュレーター [{0}] を削除しますか？</value>
   </data>

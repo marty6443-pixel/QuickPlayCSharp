@@ -3641,6 +3641,9 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>새 에뮬레이터</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>에뮬레이터 [{0}]은(는) 현재 {1}개의 게임에서 실행 에뮬레이터로 사용 중이므로 삭제할 수 없습니다. 먼저 해당 게임의 에뮬레이터를 변경하세요.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>에뮬레이터 [{0}]을(를) 제거하시겠습니까?</value>
   </data>

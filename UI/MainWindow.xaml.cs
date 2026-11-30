@@ -12462,7 +12462,7 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            SettingsWindow settingsWin = new SettingsWindow(sortedPlatforms);
+            SettingsWindow settingsWin = new SettingsWindow(sortedPlatforms, _allScannedRoms);
             settingsWin.Owner = this;
 
             // 🎯【密碼灌注】：如果左側此時正停留在某個具體平台，直接將名字藏在子視窗的 Tag 傳遞過去

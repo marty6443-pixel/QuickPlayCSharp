@@ -2,6 +2,7 @@
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using static QuickPlayCSharp.UI.MainWindow;
@@ -15,14 +16,19 @@ namespace QuickPlayCSharp.UI
         private List<CustomPlatformConfig> _allPlatforms;
         private CustomPlatformConfig? _selectedPlatform = null;
         private Emulator? _selectedEmulator = null;
+        private readonly List<GameRom> _allScannedRoms;
 
         // 🌟【新增安全防線】：記錄這個視窗內有沒有發生過任何異動（包含排序、新增、刪除、修改）
         private bool _hasChanges = false;
 
-        public SettingsWindow(List<CustomPlatformConfig> platforms)
+        // 程式因儲存而重新選取同一個模擬器時，避免重複顯示「模擬器使用中」警告。
+        private bool _suppressInUseSelectionWarning = false;
+
+        public SettingsWindow(List<CustomPlatformConfig> platforms, List<GameRom> allScannedRoms)
         {
             InitializeComponent();
             _allPlatforms = platforms;
+            _allScannedRoms = allScannedRoms ?? new List<GameRom>();
             LoadPlatformComboBox();
 
             // ====================================================================
@@ -187,7 +193,23 @@ namespace QuickPlayCSharp.UI
             {
                 _selectedEmulator = emu;
                 GridDetails.IsEnabled = true; // 解鎖右邊表格
-                                              // 填入右邊對照
+
+                // 若有遊戲仍指定此模擬器作為執行模擬器，禁止刪除及修改名稱。
+                int assignedGameCount = GetAssignedGameCount(emu);
+                bool isInUse = assignedGameCount > 0;
+                BtnDeleteEmu.IsEnabled = !isInUse;
+                TxtEmuName.IsEnabled = !isInUse;
+
+                if (isInUse && !_suppressInUseSelectionWarning)
+                {
+                    TopmostMessageBox.Show(
+                        string.Format(LocalizationManager.GetString("SettingsEmulatorInUse"), emu.EmulatorName, assignedGameCount),
+                        LocalizationManager.GetString("SettingsConfirmTitle"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+
+                // 填入右邊對照
                 ChkUseShell.IsChecked = emu.UseShellExecute ?? false; // 🌟 預設勾選防線
 
                 // 將數值填入右邊
@@ -223,6 +245,8 @@ namespace QuickPlayCSharp.UI
             {
                 _selectedEmulator = null;
                 GridDetails.IsEnabled = false;
+                BtnDeleteEmu.IsEnabled = false;
+                TxtEmuName.IsEnabled = false;
                 ClearDetailsFields();
             }
         }
@@ -289,11 +313,38 @@ namespace QuickPlayCSharp.UI
             LstEmulators.SelectedItem = newEmu; // 自動選取它，讓使用者直接去右邊編輯
         }
 
+        // 計算目前仍將指定模擬器作為執行模擬器的遊戲數量。
+        private int GetAssignedGameCount(Emulator emu)
+        {
+            if (emu == null || _allScannedRoms == null)
+                return 0;
+
+            return _allScannedRoms.Count(rom =>
+                rom?.Emulator != null &&
+                (rom.Emulator.Id == emu.Id ||
+                 (string.Equals(rom.Platform, emu.Platform, StringComparison.OrdinalIgnoreCase) &&
+                  string.Equals(rom.Emulator.EmulatorName, emu.EmulatorName, StringComparison.OrdinalIgnoreCase))));
+        }
+
         // 點擊「移除」模擬器
         private void BtnDeleteEmu_Click(object sender, RoutedEventArgs e)
         {
             if (_selectedPlatform != null && LstEmulators.SelectedItem is Emulator emu)
             {
+                // 刪除前先確認是否仍有遊戲將此模擬器指定為執行模擬器。
+                // 優先比對 Emulator.Id；另以平台與名稱比對，兼容舊資料或尚未完成物件重新關聯的情況。
+                int assignedGameCount = GetAssignedGameCount(emu);
+
+                if (assignedGameCount > 0)
+                {
+                    TopmostMessageBox.Show(
+                        string.Format(LocalizationManager.GetString("SettingsEmulatorInUse"), emu.EmulatorName, assignedGameCount),
+                        LocalizationManager.GetString("SettingsConfirmTitle"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
                 var result = TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("SettingsConfirmDelete"), emu.EmulatorName), LocalizationManager.GetString("SettingsConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
@@ -309,14 +360,21 @@ namespace QuickPlayCSharp.UI
         {
             if (_selectedEmulator == null) return;
 
-            if (string.IsNullOrWhiteSpace(TxtEmuName.Text))
+            bool isInUse = GetAssignedGameCount(_selectedEmulator) > 0;
+
+            // 模擬器仍被遊戲指定為執行模擬器時，只鎖定名稱與刪除功能；
+            // 其他設定仍允許修改及儲存。
+            if (!isInUse && string.IsNullOrWhiteSpace(TxtEmuName.Text))
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("SettingsNameRequired"));
                 return;
             }
 
-            // 將右邊輸入框的資料回存到物件裡
-            _selectedEmulator.EmulatorName = TxtEmuName.Text.Trim();
+            // 只有未被使用的模擬器才允許更新名稱。
+            if (!isInUse)
+                _selectedEmulator.EmulatorName = TxtEmuName.Text.Trim();
+
+            // 將其餘設定回存到物件裡
             _selectedEmulator.ExecutablePath = TxtEmuPath.Text.Trim();
             _selectedEmulator.BaseArguments = TmuArgsFix(); // 修正打字誤差
             _selectedEmulator.MountDiscBeforeRun = ChkMount.IsChecked ?? false;
@@ -351,8 +409,16 @@ namespace QuickPlayCSharp.UI
 
             // 刷新左邊清單的顯示名稱
             var temp = _selectedEmulator;
-            RefreshEmulatorList();
-            LstEmulators.SelectedItem = temp;
+            _suppressInUseSelectionWarning = true;
+            try
+            {
+                RefreshEmulatorList();
+                LstEmulators.SelectedItem = temp;
+            }
+            finally
+            {
+                _suppressInUseSelectionWarning = false;
+            }
 
             TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("SettingsSavedMessage"), temp.EmulatorName), LocalizationManager.GetString("SettingsInfoTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
         }

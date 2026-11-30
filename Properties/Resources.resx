@@ -3641,6 +3641,9 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>新模擬器</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>無法刪除模擬器【{0}】，目前有 {1} 筆遊戲資料將它指定為執行模擬器。請先為這些遊戲改選其他模擬器。</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>確定要移除模擬器【{0}】嗎？</value>
   </data>

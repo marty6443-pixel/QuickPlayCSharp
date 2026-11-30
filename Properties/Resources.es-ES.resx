@@ -3648,6 +3648,9 @@ Para restaurar primero los tipos estándar, pulse «No» para cancelar este guar
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>Nuevo emulador</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>No se puede quitar el emulador [{0}] porque {1} juego(s) lo tienen asignado como emulador de ejecución. Asigna primero otro emulador a esos juegos.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>¿Seguro que quieres quitar el emulador 【{0}】?</value>
   </data>

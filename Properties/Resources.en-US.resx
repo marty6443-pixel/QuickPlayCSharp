@@ -3641,6 +3641,9 @@ Do you still want to continue?</value>
   <data name="SettingsNewEmulator" xml:space="preserve">
     <value>New emulator</value>
   </data>
+  <data name="SettingsEmulatorInUse" xml:space="preserve">
+    <value>Cannot remove emulator [{0}] because {1} game(s) currently use it as their execution emulator. Assign another emulator to those games first.</value>
+  </data>
   <data name="SettingsConfirmDelete" xml:space="preserve">
     <value>Are you sure you want to remove emulator [{0}]?</value>
   </data>
