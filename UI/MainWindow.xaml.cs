@@ -54126,7 +54126,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 後續若 WPF 對舊選取列要求 BringIntoView，就能辨識並攔截。
             DependencyObject? bringIntoViewMouseSource = e.OriginalSource as DependencyObject;
             DataGridRow? bringIntoViewClickedRow = FindVisualParent<DataGridRow>(bringIntoViewMouseSource);
-            if (bringIntoViewClickedRow != null)
+            // 編輯模式下，滑鼠拖曳必須保留給 DataGrid 內的編輯器，
+            // 例如 TextBox 的反白選字；不可啟動「拖曳遊戲到經典系列」，
+            // 否則 WPF 會進入 OLE DragDrop，游標變成禁止符號並中斷文字選取。
+            if (bringIntoViewClickedRow != null && !_isEditingMode)
                 BeginGameDrag(e.GetPosition(RomDataGrid));
             else
                 _gameDragStartPoint = null;
@@ -54357,6 +54360,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (!clickedColumnHeader && clickedRow?.Item is GameRom clickedRom)
                 {
+                    // 若點擊位置已在正在編輯的 TextBox / ComboBox 編輯器內，
+                    // 必須讓 WPF 原生處理滑鼠游標定位與拖曳選字。
+                    // 不可再次排入 BeginEdit()，否則編輯器可能重新初始化，
+                    // 導致所有文字欄位都無法用滑鼠拖曳選取文字。
+                    bool clickedExistingEditor =
+                        clickedCell?.IsEditing == true &&
+                        FindVisualParent<System.Windows.Controls.Primitives.TextBoxBase>(clickSource) != null;
+
+                    if (clickedExistingEditor)
+                        return;
+
                     // 直接把這一筆設為目前選取，避免等 WPF 第二次點擊才更新。
                     RomDataGrid.SelectedItem = clickedRom;
                     _selectedGame = clickedRom;
