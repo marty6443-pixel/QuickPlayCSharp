@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4195,7 +4195,7 @@ GPC はスキャン、編集、バックグラウンド書き込みの終了を�
     <value>既存の MAME XML ファイルを選択してください</value>
   </data>
   <data name="Mame_InvalidExe" xml:space="preserve">
-    <value>有効な MAME.exe ファイルを選択してください。</value>
+    <value>正しい MAME.exe のファイルパスを設定してください。</value>
   </data>
   <data name="Mame_InvalidXml" xml:space="preserve">
     <value>有効な XML ファイルを選択してください。</value>

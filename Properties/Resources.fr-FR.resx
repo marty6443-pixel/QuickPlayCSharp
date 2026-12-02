@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4202,7 +4202,7 @@ Motif : {0}</value>
     <value>Veuillez sélectionner un fichier XML MAME existant</value>
   </data>
   <data name="Mame_InvalidExe" xml:space="preserve">
-    <value>Veuillez sélectionner un fichier MAME.exe valide !</value>
+    <value>Veuillez définir un chemin d’accès valide vers MAME.exe.</value>
   </data>
   <data name="Mame_InvalidXml" xml:space="preserve">
     <value>Veuillez sélectionner un fichier XML valide !</value>

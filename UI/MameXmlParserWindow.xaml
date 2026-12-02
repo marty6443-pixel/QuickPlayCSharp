@@ -21,7 +21,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="15">
                         <!-- MAME XML 選取 -->
-                        <TextBlock x:Name="LblXmlPath" Text="{loc:Loc Mame_XmlPathLabel}" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="LblXmlPath" Text="{loc:Loc Mame_ExeFileLabel}" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
                         <Grid Height="30" Margin="0,0,0,15">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -30,10 +30,6 @@
                             <TextBox x:Name="TxtXmlPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseFile_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
-
-                        <!-- 使用 MAME 執行檔產生 XML -->
-                        <CheckBox x:Name="ChkUseMameExe" Content="{loc:Loc Mame_UseMameExe}" Margin="0,0,0,8"
-                                  Checked="ChkUseMameExe_Changed" Unchecked="ChkUseMameExe_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                         <!-- ini 檔案選取 -->
                         <TextBlock Text="{loc:Loc Mame_LanguageIniLabel}" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>

@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4202,7 +4202,7 @@ GPC 会先等待扫描、编辑及后台写入结束，并尝试同步尚未保�
     <value>请选择现有的 MAME XML 文件</value>
   </data>
   <data name="Mame_InvalidExe" xml:space="preserve">
-    <value>请选择有效的 MAME.exe 文件！</value>
+    <value>请设置正确的 MAME.exe 文件路径。</value>
   </data>
   <data name="Mame_InvalidXml" xml:space="preserve">
     <value>请选择有效的 XML 文件！</value>

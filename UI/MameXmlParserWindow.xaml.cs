@@ -19,7 +19,7 @@ namespace QuickPlayCSharp.UI
         public MameXmlParserWindow()
         {
             InitializeComponent();
-            ChkUseMameExe_Changed(this, new RoutedEventArgs());
+            TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");
             LoadExistingDbInfo(); // 初始化時呼叫
         }
         private void LoadExistingDbInfo()
@@ -36,19 +36,6 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
-        private void ChkUseMameExe_Changed(object sender, RoutedEventArgs e)
-        {
-            if (LblXmlPath == null || TxtXmlPath == null) return;
-
-            bool useMameExe = ChkUseMameExe.IsChecked == true;
-            LblXmlPath.Text = useMameExe
-                ? LocalizationManager.GetString("Mame_ExeFileLabel")
-                : LocalizationManager.GetString("Mame_XmlFileLabel");
-            TxtXmlPath.ToolTip = useMameExe
-                ? LocalizationManager.GetString("Mame_ExeToolTip")
-                : LocalizationManager.GetString("Mame_XmlToolTip");
-        }
-
         private void BtnGenerate_Click(object sender, RoutedEventArgs e)
         {
             _ = GenerateDatabaseAsync();
@@ -56,22 +43,16 @@ namespace QuickPlayCSharp.UI
 
         private async Task GenerateDatabaseAsync()
         {
-            bool useMameExe = ChkUseMameExe.IsChecked == true;
+            const bool useMameExe = true;
             string inputPath = TxtXmlPath.Text.Trim();
             string xmlPath = inputPath;
             string? generatedXmlPath = null;
 
-            if (string.IsNullOrWhiteSpace(inputPath) || !File.Exists(inputPath))
+            if (string.IsNullOrWhiteSpace(inputPath) ||
+                !File.Exists(inputPath) ||
+                !string.Equals(Path.GetExtension(inputPath), ".exe", StringComparison.OrdinalIgnoreCase))
             {
-                TopmostMessageBox.Show(useMameExe
-                    ? LocalizationManager.GetString("Mame_InvalidExe")
-                    : LocalizationManager.GetString("Mame_InvalidXml"));
-                return;
-            }
-
-            if (useMameExe && !string.Equals(Path.GetExtension(inputPath), ".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                TopmostMessageBox.Show(LocalizationManager.GetString("Mame_ExeRequired"));
+                TopmostMessageBox.Show(LocalizationManager.GetString("Mame_InvalidExe"));
                 return;
             }
 
@@ -319,15 +300,10 @@ namespace QuickPlayCSharp.UI
 
         private void BtnBrowseFile_Click(object sender, RoutedEventArgs e)
         {
-            bool useMameExe = ChkUseMameExe.IsChecked == true;
             string? selectedPath = PathBrowserHelper.BrowseFile(
                 TxtXmlPath.Text,
-                useMameExe
-                    ? $"{LocalizationManager.GetString("Mame_ExeFilter")}|*.exe|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*"
-                    : $"{LocalizationManager.GetString("Mame_XmlFilter")}|*.xml|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
-                useMameExe
-                    ? LocalizationManager.GetString("Mame_SelectExeDialog")
-                    : LocalizationManager.GetString("Mame_SelectXmlDialog"));
+                $"{LocalizationManager.GetString("Mame_ExeFilter")}|*.exe|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
+                LocalizationManager.GetString("Mame_SelectExeDialog"));
 
             if (selectedPath != null)
                 TxtXmlPath.Text = selectedPath;
