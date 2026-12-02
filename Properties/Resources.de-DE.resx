@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,10 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>Die Spracheinstellung wurde gespeichert. Starten Sie GPC neu, um die Änderung zu übernehmen.</value>
   </data>
-  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>Die Spracheinstellungen wurden gespeichert. GPC jetzt neu starten, um die neue Sprache anzuwenden?</value></data><data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve">
+    <value>Die Spracheinstellungen wurden gespeichert. GPC jetzt neu starten, um die neue Sprache anzuwenden?</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
     <value>Die Spracheinstellung konnte nicht gespeichert werden: {0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -4888,19 +4891,19 @@ Ursache: {0}</value>
     <value>System wird initialisiert...</value>
   </data>
   <data name="PlatformDataBuildConfirm" xml:space="preserve">
-    <value>Diese Funktion erstellt oder erneuert die Datenbank mit grundlegenden Spieldaten anhand der aktuellen Spieldaten jeder „allgemeinen Plattform“.
+    <value>Diese Funktion erstellt oder erneuert die Plattform-Basisdatenbank anhand der aktuellen Spieldaten aller Plattformen.
 
-Als Abgleichskriterium verwendet die Datenbank den „Dateinamen ohne Erweiterung“ der Spieldatei. Gespeichert werden grundlegende Angaben wie Spielname, übersetzter Titel, Genre, Sprache, Unternehmen, Jahr und Spieleranzahl.
+Der Abgleichsschlüssel hängt vom Plattformtyp ab: Allgemeine Plattformen verwenden den Dateinamen des Spiels ohne Erweiterung; MAME und Softlist verwenden die MAME-Spielkennung (MameName).
 
-Bei einer späteren erneuten Suche auf einer allgemeinen Plattform können diese grundlegenden Angaben erneut übernommen werden, sobald derselbe Dateiname gefunden wird.
+Gespeichert werden grundlegende Angaben wie Spielname, Alternativname, Typ, Sprache, Unternehmen, Jahr und Spieleranzahl. Enthält eine Plattform Gruppen, werden auch Wiederherstellungsdaten für Group Parents, Anchor Children und Gruppenmitglieder gespeichert.
 
-MAME und Softlist verwenden diese Datenbank nicht.
+Bei einem späteren Scan können die Basisdaten anhand des jeweiligen Abgleichsschlüssels erneut angewendet werden. Bei MAME／Softlist stellt die Option „Automatische Gruppierung (basierend auf Plattform-Basisdaten)“ außerdem die Parent-Child-Beziehungen anhand der gespeicherten Gruppendaten wieder her.
 
-Group Parent ist kein eigenständiges Spiel. Beim Erstellen der Datenbank werden die Daten seines clone A verwendet. Der RomName des Parent selbst überschreibt den von A nicht.
+Ein Group Parent ist ein Gruppencontainer und kein eigenständiges Spiel. Maßgeblich sind die Daten des Anchor Child. Bei MAME-Clone-Gruppen ist das Anchor Child clone A. Der RomName des Parent überschreibt die Daten des Anchor Child nicht.
 
-Hinweis: Die Datenbank mit den grundlegenden Plattformdaten wird nur erstellt oder geändert, wenn diese Funktion ausgeführt wird. Normale Suchläufe ändern die Datenbank nicht.
+Hinweis: Die Plattform-Basisdatenbank wird nur erstellt oder geändert, wenn diese Funktion ausgeführt wird. Normale Scans lesen die Daten lediglich ein und wenden sie an; die Datenbank wird dabei nicht geändert.
 
-Möchten Sie sie erstellen?</value>
+Möchten Sie die Datenbank erstellen?</value>
   </data>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Abgeschlossen</value>
@@ -5528,7 +5531,44 @@ Dateispeicherort:
 
 {1}</value>
   </data>
-<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 Plattform importieren</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>Plattform-Export-ZIP auswählen</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>Plattformexport (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>Importprüfung erfolgreich</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>Importprüfung fehlgeschlagen</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>Zielplattform-Konfiguration wurde nicht gefunden: {0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>Im ZIP fehlen erforderliche Daten oder die Struktur ist unvollständig.</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>Nicht unterstützte Exportformat-Version: {0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>Manifest, Plattformkonfiguration, Spieldaten oder Gruppendaten sind inkonsistent.</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>Unbekannter Quellplattformtyp: {0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>Die Quellplattform „{0}“ ist vom Typ {1}, die Zielplattform „{2}“ vom Typ {3}. Diese Typen sind nicht kompatibel.</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>Spiel- oder Gruppendaten enthalten ungültige Einträge.</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>Die Exportdatei hat die Prüfung bestanden. Es wurden noch keine Daten geschrieben.
+  <data name="ImportPlatformMenu" xml:space="preserve">
+    <value>📥 Plattform importieren</value>
+  </data>
+  <data name="ImportPlatformSelectFileTitle" xml:space="preserve">
+    <value>Plattform-Export-ZIP auswählen</value>
+  </data>
+  <data name="ImportPlatformFileFilter" xml:space="preserve">
+    <value>Plattformexport (*.zip)|*.zip</value>
+  </data>
+  <data name="ImportPlatformValidationTitle" xml:space="preserve">
+    <value>Importprüfung erfolgreich</value>
+  </data>
+  <data name="ImportPlatformValidationFailedTitle" xml:space="preserve">
+    <value>Importprüfung fehlgeschlagen</value>
+  </data>
+  <data name="ImportPlatformTargetNotFound" xml:space="preserve">
+    <value>Zielplattform-Konfiguration wurde nicht gefunden: {0}</value>
+  </data>
+  <data name="ImportPlatformInvalidStructure" xml:space="preserve">
+    <value>Im ZIP fehlen erforderliche Daten oder die Struktur ist unvollständig.</value>
+  </data>
+  <data name="ImportPlatformUnsupportedFormat" xml:space="preserve">
+    <value>Nicht unterstützte Exportformat-Version: {0}</value>
+  </data>
+  <data name="ImportPlatformInconsistentData" xml:space="preserve">
+    <value>Manifest, Plattformkonfiguration, Spieldaten oder Gruppendaten sind inkonsistent.</value>
+  </data>
+  <data name="ImportPlatformUnknownType" xml:space="preserve">
+    <value>Unbekannter Quellplattformtyp: {0}</value>
+  </data>
+  <data name="ImportPlatformIncompatible" xml:space="preserve">
+    <value>Die Quellplattform „{0}“ ist vom Typ {1}, die Zielplattform „{2}“ vom Typ {3}. Diese Typen sind nicht kompatibel.</value>
+  </data>
+  <data name="ImportPlatformInvalidRecords" xml:space="preserve">
+    <value>Spiel- oder Gruppendaten enthalten ungültige Einträge.</value>
+  </data>
+  <data name="ImportPlatformValidationSucceeded" xml:space="preserve">
+    <value>Die Exportdatei hat die Prüfung bestanden. Es wurden noch keine Daten geschrieben.
 
 Quellplattform: {0}
 Plattformtyp: {1}
@@ -5537,41 +5577,161 @@ Gruppen: {3}
 GPC-Version: {4}
 Exportiert: {5}
 
-Der eigentliche Import wird in der nächsten Phase implementiert.</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>Die ausgewählte Datei ist kein gültiges oder vollständiges ZIP-Archiv.</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>JSON-Daten im ZIP konnten nicht gelesen werden: {0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>Bei der Prüfung der Importdatei ist ein Fehler aufgetreten: {0}</value></data>
-  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>Plattformimport bestätigen</value></data>
-  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>Plattformimportbericht</value></data>
-  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>Plattform „{0}“ importieren?
+Der eigentliche Import wird in der nächsten Phase implementiert.</value>
+  </data>
+  <data name="ImportPlatformInvalidZip" xml:space="preserve">
+    <value>Die ausgewählte Datei ist kein gültiges oder vollständiges ZIP-Archiv.</value>
+  </data>
+  <data name="ImportPlatformInvalidJson" xml:space="preserve">
+    <value>JSON-Daten im ZIP konnten nicht gelesen werden: {0}</value>
+  </data>
+  <data name="ImportPlatformValidationFailed" xml:space="preserve">
+    <value>Bei der Prüfung der Importdatei ist ein Fehler aufgetreten: {0}</value>
+  </data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve">
+    <value>Plattformimport bestätigen</value>
+  </data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve">
+    <value>Plattformimportbericht</value>
+  </data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve">
+    <value>Plattform „{0}“ importieren?
 Vollständige Spieldaten: {1}
 Basisdatensätze: {2}
 Gruppen: {3}
 
-Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüft; fehlende ROMs werden nicht zu GameData hinzugefügt, bleiben aber in den Plattform-Basisdaten erhalten.</value></data>
-  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>Plattform: {0}</value></data>
-  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>Spieldaten in ZIP: {0}</value></data>
-  <data name="ImportPlatformReportImported" xml:space="preserve"><value>Zu GameData hinzugefügt: {0}</value></data>
-  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>ROM-Dateien nicht gefunden: {0}</value></data>
-  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>Plattform-Basisdaten: {0}</value></data>
-  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>Gruppendaten: {0}</value></data>
-  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite-Teilschreibvorgang: {0}</value></data>
-  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>Spieleliste aktualisiert: {0}</value></data>
-  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>ROM nicht gefunden: {0} (ursprünglicher Pfad: {1})</value></data>
-  <data name="ImportPlatformError" xml:space="preserve"><value>Importfehler: {0}</value></data>
-  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>Aktualisierung der Spieleliste fehlgeschlagen: {0}</value></data>
-  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>Partieller SQLite-Schreibvorgang für die Plattform fehlgeschlagen. Diagnoseprotokoll prüfen.</value></data>
-  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 Arcade-Plattform aus Arcade-Export erstellen</value></data>
-  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 Plattform aus Exportdatei erstellen</value></data>
-  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 Plattform aus Softlist-Export erstellen</value></data>
-  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>Plattform-Export-ZIP auswählen</value></data>
-  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>Die Arcade-Plattform ist bereits vorhanden.</value></data>
-  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>Der Plattformtyp der ausgewählten ZIP-Datei passt nicht zu dieser Erstellungsoption.</value></data>
-  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>Die Plattform „{0}“ ist bereits vorhanden. Daten löschen und überschreiben?</value></data>
-  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>Plattformnamen eingeben</value></data>
-  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>Geben Sie den Namen der neuen Plattform ein:</value></data>
-  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>OK</value></data>
-  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>Abbrechen</value></data>
-<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>Diagnose läuft...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>Reparatur läuft...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>Außerhalb des Bearbeitungsmodus können Sie Alt gedrückt halten und mit der linken Maustaste auf einen Text in der Spieleliste des Datenmodus klicken, um den Feldinhalt zu kopieren. Bei Dateipfaden wird nur der Dateiname ohne Erweiterung kopiert.</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>Drücken Sie nach dem Start eines Spiels Ctrl + Alt + C, um den aktuellen Spielbildschirm aufzunehmen.</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>Drücken Sie nach dem Start eines Spiels Ctrl + Alt + T, um den Spielbildschirm aufzunehmen und per KI zu übersetzen.</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + Linksklick</value></data>
-  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve"><value>📁 Bild- und Handbuchordner öffnen</value></data>
-<data name="CheckGameFilesExistMenu" xml:space="preserve"><value>🔍 Spiel-Dateien auf Existenz prüfen</value></data><data name="CheckGameFilesWindowTitle" xml:space="preserve"><value>Spiel-Dateien auf Existenz prüfen</value></data><data name="CheckGameFilesChecking" xml:space="preserve"><value>Spiel-Dateien werden geprüft…</value></data><data name="CheckGameFilesCancel" xml:space="preserve"><value>Prüfung abbrechen</value></data><data name="CheckGameFilesNoGames" xml:space="preserve"><value>In diesem Bereich gibt es keine Spiele zum Prüfen.</value></data><data name="CheckGameFilesCompleted" xml:space="preserve"><value>{0} / {1} Spiele geprüft. Fehlend: {2}; wiederhergestellt: {3}. {4}</value></data><data name="CheckGameFilesInterrupted" xml:space="preserve"><value>(Prüfung unterbrochen)</value></data><data name="CheckGameFilesProgressFormat" xml:space="preserve"><value>Geprüft {0} / {1}    Fehlend: {2}    Wiederhergestellt: {3}</value></data><data name="APW_SoftlistCollapseAll" xml:space="preserve"><value>Alle Ebenen einklappen</value></data><data name="APW_SoftlistCollapseOneLevel" xml:space="preserve"><value>Nur eine Ebene einklappen</value></data><data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve"><value>Schließen Sie vor der Wiederherstellung alle Anwendungen, die Dateien im dats-Ordner lesen oder ändern könnten. Geöffnete Dateien können die Wiederherstellung verhindern.</value></data><data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve"><value>Wiederherstellung fehlgeschlagen</value></data><data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve"><value>Die GPC-Sicherungswiederherstellung ist fehlgeschlagen. Ein Neustart der Anwendung wurde versucht. Die ursprünglichen Daten wurden soweit möglich wiederhergestellt. Details finden Sie in logs\restore_log.txt.</value></data>  <data name="OpenIconFolder" xml:space="preserve">
+Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüft; fehlende ROMs werden nicht zu GameData hinzugefügt, bleiben aber in den Plattform-Basisdaten erhalten.</value>
+  </data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve">
+    <value>Plattform: {0}</value>
+  </data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve">
+    <value>Spieldaten in ZIP: {0}</value>
+  </data>
+  <data name="ImportPlatformReportImported" xml:space="preserve">
+    <value>Zu GameData hinzugefügt: {0}</value>
+  </data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve">
+    <value>ROM-Dateien nicht gefunden: {0}</value>
+  </data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve">
+    <value>Plattform-Basisdaten: {0}</value>
+  </data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve">
+    <value>Gruppendaten: {0}</value>
+  </data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve">
+    <value>SQLite-Teilschreibvorgang: {0}</value>
+  </data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve">
+    <value>Spieleliste aktualisiert: {0}</value>
+  </data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve">
+    <value>ROM nicht gefunden: {0} (ursprünglicher Pfad: {1})</value>
+  </data>
+  <data name="ImportPlatformError" xml:space="preserve">
+    <value>Importfehler: {0}</value>
+  </data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve">
+    <value>Aktualisierung der Spieleliste fehlgeschlagen: {0}</value>
+  </data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve">
+    <value>Partieller SQLite-Schreibvorgang für die Plattform fehlgeschlagen. Diagnoseprotokoll prüfen.</value>
+  </data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve">
+    <value>📥 Arcade-Plattform aus Arcade-Export erstellen</value>
+  </data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve">
+    <value>📥 Plattform aus Exportdatei erstellen</value>
+  </data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve">
+    <value>📥 Plattform aus Softlist-Export erstellen</value>
+  </data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve">
+    <value>Plattform-Export-ZIP auswählen</value>
+  </data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve">
+    <value>Die Arcade-Plattform ist bereits vorhanden.</value>
+  </data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve">
+    <value>Der Plattformtyp der ausgewählten ZIP-Datei passt nicht zu dieser Erstellungsoption.</value>
+  </data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve">
+    <value>Die Plattform „{0}“ ist bereits vorhanden. Daten löschen und überschreiben?</value>
+  </data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve">
+    <value>Plattformnamen eingeben</value>
+  </data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve">
+    <value>Geben Sie den Namen der neuen Plattform ein:</value>
+  </data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="GameDataDiagnosticProgress" xml:space="preserve">
+    <value>Diagnose läuft...</value>
+  </data>
+  <data name="GameDataRepairProgress" xml:space="preserve">
+    <value>Reparatur läuft...</value>
+  </data>
+  <data name="MainShortcutAltLeftClick" xml:space="preserve">
+    <value>Außerhalb des Bearbeitungsmodus können Sie Alt gedrückt halten und mit der linken Maustaste auf einen Text in der Spieleliste des Datenmodus klicken, um den Feldinhalt zu kopieren. Bei Dateipfaden wird nur der Dateiname ohne Erweiterung kopiert.</value>
+  </data>
+  <data name="MainShortcutCtrlAltC" xml:space="preserve">
+    <value>Drücken Sie nach dem Start eines Spiels Ctrl + Alt + C, um den aktuellen Spielbildschirm aufzunehmen.</value>
+  </data>
+  <data name="MainShortcutCtrlAltT" xml:space="preserve">
+    <value>Drücken Sie nach dem Start eines Spiels Ctrl + Alt + T, um den Spielbildschirm aufzunehmen und per KI zu übersetzen.</value>
+  </data>
+  <data name="MainShortcutAltLeftClickKey" xml:space="preserve">
+    <value>Alt + Linksklick</value>
+  </data>
+  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve">
+    <value>📁 Bild- und Handbuchordner öffnen</value>
+  </data>
+  <data name="CheckGameFilesExistMenu" xml:space="preserve">
+    <value>🔍 Spiel-Dateien auf Existenz prüfen</value>
+  </data>
+  <data name="CheckGameFilesWindowTitle" xml:space="preserve">
+    <value>Spiel-Dateien auf Existenz prüfen</value>
+  </data>
+  <data name="CheckGameFilesChecking" xml:space="preserve">
+    <value>Spiel-Dateien werden geprüft…</value>
+  </data>
+  <data name="CheckGameFilesCancel" xml:space="preserve">
+    <value>Prüfung abbrechen</value>
+  </data>
+  <data name="CheckGameFilesNoGames" xml:space="preserve">
+    <value>In diesem Bereich gibt es keine Spiele zum Prüfen.</value>
+  </data>
+  <data name="CheckGameFilesCompleted" xml:space="preserve">
+    <value>{0} / {1} Spiele geprüft. Fehlend: {2}; wiederhergestellt: {3}. {4}</value>
+  </data>
+  <data name="CheckGameFilesInterrupted" xml:space="preserve">
+    <value>(Prüfung unterbrochen)</value>
+  </data>
+  <data name="CheckGameFilesProgressFormat" xml:space="preserve">
+    <value>Geprüft {0} / {1}    Fehlend: {2}    Wiederhergestellt: {3}</value>
+  </data>
+  <data name="APW_SoftlistCollapseAll" xml:space="preserve">
+    <value>Alle Ebenen einklappen</value>
+  </data>
+  <data name="APW_SoftlistCollapseOneLevel" xml:space="preserve">
+    <value>Nur eine Ebene einklappen</value>
+  </data>
+  <data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve">
+    <value>Schließen Sie vor der Wiederherstellung alle Anwendungen, die Dateien im dats-Ordner lesen oder ändern könnten. Geöffnete Dateien können die Wiederherstellung verhindern.</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
+    <value>Wiederherstellung fehlgeschlagen</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
+    <value>Die GPC-Sicherungswiederherstellung ist fehlgeschlagen. Ein Neustart der Anwendung wurde versucht. Die ursprünglichen Daten wurden soweit möglich wiederhergestellt. Details finden Sie in logs\restore_log.txt.</value>
+  </data>
+  <data name="OpenIconFolder" xml:space="preserve">
     <value>Icon-Ordner öffnen</value>
   </data>
   <data name="APW_OpenIconFolder" xml:space="preserve">
@@ -5580,4 +5740,55 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   <data name="APW_PlatformAlreadyExists" xml:space="preserve">
     <value>Diese Plattform ist bereits vorhanden. Um ihre Einstellungen zu ändern, klicken Sie auf „Plattform bearbeiten“.</value>
   </data>
+  <data name="Mame_TranslationLabel" xml:space="preserve">
+    <value>Übersetzungsliste für Spielnamen (.lst):</value>
+  </data>
+  <data name="Mame_TranslationColumnLabel" xml:space="preserve">
+    <value>Zu verwendende Übersetzungsspalte:</value>
+  </data>
+  <data name="Mame_TranslationColumn2" xml:space="preserve">
+    <value>Spalte 2</value>
+  </data>
+  <data name="Mame_TranslationColumn3" xml:space="preserve">
+    <value>Spalte 3</value>
+  </data>
+  <data name="Mame_SelectTranslationList" xml:space="preserve">
+    <value>Übersetzungsliste für Spielnamen auswählen</value>
+  </data>
+  <data name="Mame_LstFilter" xml:space="preserve">
+    <value>LST-Dateien (*.lst)</value>
+  </data>
+  <data name="Mame_InvalidTranslationList" xml:space="preserve">
+    <value>Die angegebene Übersetzungsliste wurde nicht gefunden. Bitte überprüfen Sie den Dateipfad.</value>
+  </data>
+  <data name="Mame_StatusParsingTranslation" xml:space="preserve">
+    <value>Übersetzungsliste für Spielnamen wird analysiert...</value>
+  </data>
+  <data name="Mame_TranslationSingleNameWarning" xml:space="preserve">
+    <value>Die ausgewählte Spielnamen-Übersetzungsliste enthält nur eine Spielnamenspalte. Bitte prüfen Sie, ob dies die richtige Datei ist.</value>
+  </data>
+  <data name="ExportGameNamesMenu" xml:space="preserve">
+    <value>Spielnamen und Übersetzungen exportieren</value>
+  </data>
+  <data name="ExportGameNamesFilter" xml:space="preserve">
+    <value>CSV-Dateien (*.csv)|*.csv</value>
+  </data>
+  <data name="ExportGameNamesNoData" xml:space="preserve">
+    <value>Für diese Plattform sind keine MAME/Softlist-Daten zum Exportieren vorhanden.</value>
+  </data>
+  <data name="ExportGameNamesTitle" xml:space="preserve">
+    <value>Spielnamen und Benutzerdaten exportieren</value>
+  </data>
+  <data name="ExportGameNamesCompleted" xml:space="preserve">
+    <value>{0} Spieldatensätze exportiert.</value>
+  </data>
+  <data name="ExportGameNamesFailed" xml:space="preserve">
+    <value>Benutzerdaten konnten nicht exportiert werden: {0}</value>
+  </data>
+<data name="ASW_ImportPlatformBasicData" xml:space="preserve">
+    <value>Plattform-Stammdaten importieren</value>
+  </data>
+  <data name="ASW_GroupByMameName" xml:space="preserve"><value>Automatisch gruppieren (nach MAME-Namen)</value></data>
+  <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>Automatisch gruppieren (nach Plattform-Stammdaten)</value></data>
+  <data name="ASW_NoAutoGroup" xml:space="preserve"><value>Nicht automatisch gruppieren</value></data>
 </root>

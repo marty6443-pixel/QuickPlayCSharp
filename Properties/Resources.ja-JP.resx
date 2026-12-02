@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,10 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>言語設定を保存しました。反映するには GPC を再起動してください。</value>
   </data>
-  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>言語設定を保存しました。新しい言語を適用するため、今すぐ GPC を再起動しますか？</value></data><data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve">
+    <value>言語設定を保存しました。新しい言語を適用するため、今すぐ GPC を再起動しますか？</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
     <value>言語設定を保存できません：{0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -4881,17 +4884,17 @@ GPC はスキャン、編集、バックグラウンド書き込みの終了を�
     <value>システムを初期化しています...</value>
   </data>
   <data name="PlatformDataBuildConfirm" xml:space="preserve">
-    <value>この機能は、現在の各「一般プラットフォーム」のゲームデータを使用して、プラットフォーム基本ゲームデータベースを作成／再構築します。
+    <value>この機能は、各プラットフォームの現在のゲームデータを使用して、プラットフォーム基本ゲームデータベースを作成／再構築します。
 
-ゲームファイルの拡張子を除いたファイル名を照合キーとして、ゲーム名、別名、タイプ、言語、会社、発売年、プレイヤー数などの基本情報を保存します。
+照合キーはプラットフォームの種類によって異なります。一般プラットフォームでは拡張子を除いたゲームファイル名を使用し、MAME と Softlist では MAME のゲーム識別子（MameName）を使用します。
 
-今後、一般プラットフォームを再スキャンした際に、同じファイル名が見つかると、これらの基本情報を再適用できます。
+ゲーム名、別名、タイプ、言語、会社、発売年、プレイヤー数などの基本情報を保存します。グループがある場合は、Group Parent、Anchor Child、グループメンバーの復元情報も保存します。
 
-MAME と Softlist はこのデータベースを使用しません。
+次回のスキャンでは、上記の照合キーを使用して基本情報を再適用できます。MAME／Softlist で「プラットフォーム基本データに基づく自動グループ化」を選択すると、保存済みのグループ情報を使って Parent-Child 関係も復元します。
 
-Group Parent は独立したゲームではありません。データベース作成時には clone A のデータを使用し、Parent 自身の RomName で A を上書きしません。
+Group Parent は独立したゲームではなく、グループのコンテナです。データベース作成時は Anchor Child のデータを基準とします。MAME の Clone グループでは Anchor Child は clone A です。Parent 自身の RomName で Anchor Child のデータを上書きすることはありません。
 
-注意：データベースが作成／変更されるのは、この機能を実行した場合のみです。通常のスキャンでは変更されません。
+注意：プラットフォーム基本データベースが作成／変更されるのは、この機能を実行した場合のみです。通常のスキャンではデータを読み込んで適用するだけで、データベースは変更されません。
 
 データベースを作成しますか？</value>
   </data>
@@ -5521,7 +5524,44 @@ ZIP への直接書き込みには対応していないため、AI 画像検索�
 
 {1}</value>
   </data>
-<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 プラットフォームをインポート</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>プラットフォームのエクスポート ZIP を選択</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>プラットフォームエクスポート (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>インポート検証成功</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>インポート検証失敗</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>対象プラットフォーム設定が見つかりません: {0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>ZIP に必要なデータがないか、構造が不完全です。</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>未対応のエクスポート形式バージョン: {0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>Manifest、プラットフォーム設定、ゲームデータ、グループデータが一致しません。</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>不明なソースプラットフォーム種別: {0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>ソース「{0}」は {1}、対象「{2}」は {3} のため互換性がありません。</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>ゲームまたはグループデータに無効な項目があります。</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>エクスポートファイルの検証に成功しました。データはまだ書き込まれていません。
+  <data name="ImportPlatformMenu" xml:space="preserve">
+    <value>📥 プラットフォームをインポート</value>
+  </data>
+  <data name="ImportPlatformSelectFileTitle" xml:space="preserve">
+    <value>プラットフォームのエクスポート ZIP を選択</value>
+  </data>
+  <data name="ImportPlatformFileFilter" xml:space="preserve">
+    <value>プラットフォームエクスポート (*.zip)|*.zip</value>
+  </data>
+  <data name="ImportPlatformValidationTitle" xml:space="preserve">
+    <value>インポート検証成功</value>
+  </data>
+  <data name="ImportPlatformValidationFailedTitle" xml:space="preserve">
+    <value>インポート検証失敗</value>
+  </data>
+  <data name="ImportPlatformTargetNotFound" xml:space="preserve">
+    <value>対象プラットフォーム設定が見つかりません: {0}</value>
+  </data>
+  <data name="ImportPlatformInvalidStructure" xml:space="preserve">
+    <value>ZIP に必要なデータがないか、構造が不完全です。</value>
+  </data>
+  <data name="ImportPlatformUnsupportedFormat" xml:space="preserve">
+    <value>未対応のエクスポート形式バージョン: {0}</value>
+  </data>
+  <data name="ImportPlatformInconsistentData" xml:space="preserve">
+    <value>Manifest、プラットフォーム設定、ゲームデータ、グループデータが一致しません。</value>
+  </data>
+  <data name="ImportPlatformUnknownType" xml:space="preserve">
+    <value>不明なソースプラットフォーム種別: {0}</value>
+  </data>
+  <data name="ImportPlatformIncompatible" xml:space="preserve">
+    <value>ソース「{0}」は {1}、対象「{2}」は {3} のため互換性がありません。</value>
+  </data>
+  <data name="ImportPlatformInvalidRecords" xml:space="preserve">
+    <value>ゲームまたはグループデータに無効な項目があります。</value>
+  </data>
+  <data name="ImportPlatformValidationSucceeded" xml:space="preserve">
+    <value>エクスポートファイルの検証に成功しました。データはまだ書き込まれていません。
 
 ソースプラットフォーム: {0}
 種別: {1}
@@ -5530,41 +5570,161 @@ ZIP への直接書き込みには対応していないため、AI 画像検索�
 GPC バージョン: {4}
 エクスポート日時: {5}
 
-実際のインポートは次の段階で実装します。</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>選択したファイルは有効な ZIP ではありません。</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>ZIP 内の JSON を読み込めません: {0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>インポートファイルの検証中にエラーが発生しました: {0}</value></data>
-  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>プラットフォームのインポート確認</value></data>
-  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>プラットフォームのインポート結果</value></data>
-  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>プラットフォーム「{0}」をインポートしますか？
+実際のインポートは次の段階で実装します。</value>
+  </data>
+  <data name="ImportPlatformInvalidZip" xml:space="preserve">
+    <value>選択したファイルは有効な ZIP ではありません。</value>
+  </data>
+  <data name="ImportPlatformInvalidJson" xml:space="preserve">
+    <value>ZIP 内の JSON を読み込めません: {0}</value>
+  </data>
+  <data name="ImportPlatformValidationFailed" xml:space="preserve">
+    <value>インポートファイルの検証中にエラーが発生しました: {0}</value>
+  </data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve">
+    <value>プラットフォームのインポート確認</value>
+  </data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve">
+    <value>プラットフォームのインポート結果</value>
+  </data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve">
+    <value>プラットフォーム「{0}」をインポートしますか？
 ゲームデータ：{1} 件
 基本データ：{2} 件
 グループ：{3}
 
-同名プラットフォームのデータは上書きされます。ROM の存在を 1 件ずつ確認し、見つからない ROM は GameData に追加せず、基本データには保持します。</value></data>
-  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>プラットフォーム：{0}</value></data>
-  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>ZIP 内のゲームデータ：{0} 件</value></data>
-  <data name="ImportPlatformReportImported" xml:space="preserve"><value>GameData に追加：{0} 件</value></data>
-  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>ROM が見つからない：{0} 件</value></data>
-  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>プラットフォーム基本データ：{0}</value></data>
-  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>グループデータ：{0}</value></data>
-  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite 部分更新：{0}</value></data>
-  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>ゲーム一覧更新：{0}</value></data>
-  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>ROM が見つかりません：{0}（元のパス：{1}）</value></data>
-  <data name="ImportPlatformError" xml:space="preserve"><value>インポートエラー：{0}</value></data>
-  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>ゲーム一覧の更新に失敗しました：{0}</value></data>
-  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>SQLite のプラットフォーム部分書き込みに失敗しました。診断ログを確認してください。</value></data>
-  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 Arcade エクスポートから Arcade プラットフォームを作成</value></data>
-  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 エクスポートファイルからプラットフォームを作成</value></data>
-  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 Softlist エクスポートからプラットフォームを作成</value></data>
-  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>プラットフォームのエクスポート ZIP を選択</value></data>
-  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>Arcade プラットフォームは既に存在します。</value></data>
-  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>選択した ZIP のプラットフォーム種別がこの作成方法と一致しません。</value></data>
-  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>「{0}」というプラットフォームは既に存在します。データを消去して上書きしますか？</value></data>
-  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>プラットフォーム名を入力</value></data>
-  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>新しいプラットフォーム名を入力してください：</value></data>
-  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>確定</value></data>
-  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>キャンセル</value></data>
-<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>診断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修復中...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>編集モード以外で Alt キーを押しながらデータモードのゲーム一覧の文字を左クリックすると、その項目の内容をコピーします。ファイルパス欄は拡張子を除いたファイル名のみコピーします。</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>ゲーム起動後、Ctrl + Alt + C を押すと現在のゲーム画面をキャプチャします。</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>ゲーム起動後、Ctrl + Alt + T を押すとゲーム画面をキャプチャし、AI 翻訳を行います。</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + 左クリック</value></data>
-  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve"><value>📁 画像とマニュアルのフォルダーを開く</value></data>
-<data name="CheckGameFilesExistMenu" xml:space="preserve"><value>🔍 ゲームファイルの存在を確認</value></data><data name="CheckGameFilesWindowTitle" xml:space="preserve"><value>ゲームファイルの存在を確認</value></data><data name="CheckGameFilesChecking" xml:space="preserve"><value>ゲームファイルを確認中…</value></data><data name="CheckGameFilesCancel" xml:space="preserve"><value>確認を中断</value></data><data name="CheckGameFilesNoGames" xml:space="preserve"><value>この範囲に確認できるゲームはありません。</value></data><data name="CheckGameFilesCompleted" xml:space="preserve"><value>{0} / {1} 件を確認しました。欠落：{2}、復元：{3}。{4}</value></data><data name="CheckGameFilesInterrupted" xml:space="preserve"><value>（確認は中断されました）</value></data><data name="CheckGameFilesProgressFormat" xml:space="preserve"><value>確認済み {0} / {1}    欠落：{2}    復元：{3}</value></data><data name="APW_SoftlistCollapseAll" xml:space="preserve"><value>すべて折りたたむ</value></data><data name="APW_SoftlistCollapseOneLevel" xml:space="preserve"><value>1 階層のみ折りたたむ</value></data><data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve"><value>復元する前に、dats フォルダー内のファイルを読み取りまたは変更しているすべてのアプリケーションを終了してください。ファイルが使用中の場合、復元に失敗する可能性があります。</value></data><data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve"><value>バックアップの復元に失敗しました</value></data><data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve"><value>GPC のバックアップ復元に失敗しました。アプリケーションの再起動を試みました。元のデータは可能な限り復元されています。詳細は logs\restore_log.txt を確認してください。</value></data>  <data name="OpenIconFolder" xml:space="preserve">
+同名プラットフォームのデータは上書きされます。ROM の存在を 1 件ずつ確認し、見つからない ROM は GameData に追加せず、基本データには保持します。</value>
+  </data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve">
+    <value>プラットフォーム：{0}</value>
+  </data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve">
+    <value>ZIP 内のゲームデータ：{0} 件</value>
+  </data>
+  <data name="ImportPlatformReportImported" xml:space="preserve">
+    <value>GameData に追加：{0} 件</value>
+  </data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve">
+    <value>ROM が見つからない：{0} 件</value>
+  </data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve">
+    <value>プラットフォーム基本データ：{0}</value>
+  </data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve">
+    <value>グループデータ：{0}</value>
+  </data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve">
+    <value>SQLite 部分更新：{0}</value>
+  </data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve">
+    <value>ゲーム一覧更新：{0}</value>
+  </data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve">
+    <value>ROM が見つかりません：{0}（元のパス：{1}）</value>
+  </data>
+  <data name="ImportPlatformError" xml:space="preserve">
+    <value>インポートエラー：{0}</value>
+  </data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve">
+    <value>ゲーム一覧の更新に失敗しました：{0}</value>
+  </data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve">
+    <value>SQLite のプラットフォーム部分書き込みに失敗しました。診断ログを確認してください。</value>
+  </data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve">
+    <value>📥 Arcade エクスポートから Arcade プラットフォームを作成</value>
+  </data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve">
+    <value>📥 エクスポートファイルからプラットフォームを作成</value>
+  </data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve">
+    <value>📥 Softlist エクスポートからプラットフォームを作成</value>
+  </data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve">
+    <value>プラットフォームのエクスポート ZIP を選択</value>
+  </data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve">
+    <value>Arcade プラットフォームは既に存在します。</value>
+  </data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve">
+    <value>選択した ZIP のプラットフォーム種別がこの作成方法と一致しません。</value>
+  </data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve">
+    <value>「{0}」というプラットフォームは既に存在します。データを消去して上書きしますか？</value>
+  </data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve">
+    <value>プラットフォーム名を入力</value>
+  </data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve">
+    <value>新しいプラットフォーム名を入力してください：</value>
+  </data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve">
+    <value>確定</value>
+  </data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="GameDataDiagnosticProgress" xml:space="preserve">
+    <value>診断中...</value>
+  </data>
+  <data name="GameDataRepairProgress" xml:space="preserve">
+    <value>修復中...</value>
+  </data>
+  <data name="MainShortcutAltLeftClick" xml:space="preserve">
+    <value>編集モード以外で Alt キーを押しながらデータモードのゲーム一覧の文字を左クリックすると、その項目の内容をコピーします。ファイルパス欄は拡張子を除いたファイル名のみコピーします。</value>
+  </data>
+  <data name="MainShortcutCtrlAltC" xml:space="preserve">
+    <value>ゲーム起動後、Ctrl + Alt + C を押すと現在のゲーム画面をキャプチャします。</value>
+  </data>
+  <data name="MainShortcutCtrlAltT" xml:space="preserve">
+    <value>ゲーム起動後、Ctrl + Alt + T を押すとゲーム画面をキャプチャし、AI 翻訳を行います。</value>
+  </data>
+  <data name="MainShortcutAltLeftClickKey" xml:space="preserve">
+    <value>Alt + 左クリック</value>
+  </data>
+  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve">
+    <value>📁 画像とマニュアルのフォルダーを開く</value>
+  </data>
+  <data name="CheckGameFilesExistMenu" xml:space="preserve">
+    <value>🔍 ゲームファイルの存在を確認</value>
+  </data>
+  <data name="CheckGameFilesWindowTitle" xml:space="preserve">
+    <value>ゲームファイルの存在を確認</value>
+  </data>
+  <data name="CheckGameFilesChecking" xml:space="preserve">
+    <value>ゲームファイルを確認中…</value>
+  </data>
+  <data name="CheckGameFilesCancel" xml:space="preserve">
+    <value>確認を中断</value>
+  </data>
+  <data name="CheckGameFilesNoGames" xml:space="preserve">
+    <value>この範囲に確認できるゲームはありません。</value>
+  </data>
+  <data name="CheckGameFilesCompleted" xml:space="preserve">
+    <value>{0} / {1} 件を確認しました。欠落：{2}、復元：{3}。{4}</value>
+  </data>
+  <data name="CheckGameFilesInterrupted" xml:space="preserve">
+    <value>（確認は中断されました）</value>
+  </data>
+  <data name="CheckGameFilesProgressFormat" xml:space="preserve">
+    <value>確認済み {0} / {1}    欠落：{2}    復元：{3}</value>
+  </data>
+  <data name="APW_SoftlistCollapseAll" xml:space="preserve">
+    <value>すべて折りたたむ</value>
+  </data>
+  <data name="APW_SoftlistCollapseOneLevel" xml:space="preserve">
+    <value>1 階層のみ折りたたむ</value>
+  </data>
+  <data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve">
+    <value>復元する前に、dats フォルダー内のファイルを読み取りまたは変更しているすべてのアプリケーションを終了してください。ファイルが使用中の場合、復元に失敗する可能性があります。</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
+    <value>バックアップの復元に失敗しました</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
+    <value>GPC のバックアップ復元に失敗しました。アプリケーションの再起動を試みました。元のデータは可能な限り復元されています。詳細は logs\restore_log.txt を確認してください。</value>
+  </data>
+  <data name="OpenIconFolder" xml:space="preserve">
     <value>icon フォルダーを開く</value>
   </data>
   <data name="APW_OpenIconFolder" xml:space="preserve">
@@ -5573,4 +5733,55 @@ GPC バージョン: {4}
   <data name="APW_PlatformAlreadyExists" xml:space="preserve">
     <value>このプラットフォームは既に存在します。設定を変更するには、「プラットフォームを編集」をクリックしてください。</value>
   </data>
+  <data name="Mame_TranslationLabel" xml:space="preserve">
+    <value>ゲーム名翻訳リスト（.lst）：</value>
+  </data>
+  <data name="Mame_TranslationColumnLabel" xml:space="preserve">
+    <value>使用する翻訳列：</value>
+  </data>
+  <data name="Mame_TranslationColumn2" xml:space="preserve">
+    <value>2列目</value>
+  </data>
+  <data name="Mame_TranslationColumn3" xml:space="preserve">
+    <value>3列目</value>
+  </data>
+  <data name="Mame_SelectTranslationList" xml:space="preserve">
+    <value>ゲーム名翻訳リストを選択</value>
+  </data>
+  <data name="Mame_LstFilter" xml:space="preserve">
+    <value>LST ファイル (*.lst)</value>
+  </data>
+  <data name="Mame_InvalidTranslationList" xml:space="preserve">
+    <value>指定されたゲーム名翻訳リストが見つかりません。ファイルパスを確認してください。</value>
+  </data>
+  <data name="Mame_StatusParsingTranslation" xml:space="preserve">
+    <value>ゲーム名翻訳リストを解析中...</value>
+  </data>
+  <data name="Mame_TranslationSingleNameWarning" xml:space="preserve">
+    <value>選択したゲーム名翻訳リストにはゲーム名の列が1つしかありません。このファイルが正しいことを確認してください。</value>
+  </data>
+  <data name="ExportGameNamesMenu" xml:space="preserve">
+    <value>ゲーム名／翻訳をエクスポート</value>
+  </data>
+  <data name="ExportGameNamesFilter" xml:space="preserve">
+    <value>CSV ファイル (*.csv)|*.csv</value>
+  </data>
+  <data name="ExportGameNamesNoData" xml:space="preserve">
+    <value>このプラットフォームにはエクスポート可能なデータがありません。</value>
+  </data>
+  <data name="ExportGameNamesTitle" xml:space="preserve">
+    <value>ゲーム名とユーザーデータをエクスポート</value>
+  </data>
+  <data name="ExportGameNamesCompleted" xml:space="preserve">
+    <value>{0} 件のゲームデータをエクスポートしました。</value>
+  </data>
+  <data name="ExportGameNamesFailed" xml:space="preserve">
+    <value>ユーザーデータのエクスポートに失敗しました：{0}</value>
+  </data>
+<data name="ASW_ImportPlatformBasicData" xml:space="preserve">
+    <value>プラットフォーム基本データをインポート</value>
+  </data>
+  <data name="ASW_GroupByMameName" xml:space="preserve"><value>自動グループ化（MAME 名に基づく）</value></data>
+  <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>自動グループ化（プラットフォーム基本データに基づく）</value></data>
+  <data name="ASW_NoAutoGroup" xml:space="preserve"><value>自動グループ化しない</value></data>
 </root>

@@ -18,6 +18,7 @@ namespace QuickPlayCSharp.Models
         // 🎯 核心識別與顯示資訊
         public string Name { get; set; } = string.Empty;       // MAME 執行名稱
         public string Title { get; set; } = string.Empty;      // 遊戲標題
+        public string AlternativeName { get; set; } = string.Empty; // 遊戲譯名
         public string Year { get; set; } = string.Empty;       // 發行年份
         public string Company { get; set; } = string.Empty;    // 發行公司
 

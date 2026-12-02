@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -30,7 +30,10 @@
   <data name="UiLanguageSavedMessage" xml:space="preserve">
     <value>语言偏好设置已保存。请重新启动 GPC 以应用更改。</value>
   </data>
-  <data name="UiLanguageRestartPrompt" xml:space="preserve"><value>语言设置已保存。是否立即重新启动 GPC，以应用新语言？</value></data><data name="UiLanguageSaveError" xml:space="preserve">
+  <data name="UiLanguageRestartPrompt" xml:space="preserve">
+    <value>语言设置已保存。是否立即重新启动 GPC，以应用新语言？</value>
+  </data>
+  <data name="UiLanguageSaveError" xml:space="preserve">
     <value>无法保存语言偏好设置：{0}</value>
   </data>
   <data name="Error" xml:space="preserve">
@@ -4888,17 +4891,17 @@ GPC 会先等待扫描、编辑及后台写入结束，并尝试同步尚未保�
     <value>正在初始化系统...</value>
   </data>
   <data name="PlatformDataBuildConfirm" xml:space="preserve">
-    <value>此功能会根据目前各个“普通平台”的游戏数据，建立／重建平台基本游戏数据库。
+    <value>此功能会根据目前各个平台的游戏数据，建立／重建平台基本游戏数据库。
 
-数据库会以游戏文件的“无扩展名文件名”作为比对依据，保存游戏名称、译名、类型、语言、公司、年份、玩家人数等基本资料。
+比对方式依平台类型而定：普通平台以游戏文件的“无扩展名文件名”作为识别依据；MAME 与 Softlist 则以 MAME 游戏代号（MameName）作为识别依据。
 
-日后普通平台重新扫描时，只要找到相同文件名，就可以重新套用这些基本资料。
+数据库会保存游戏名称、译名、类型、语言、公司、年份、玩家人数等基本资料；如果平台包含群组，也会保存 Group Parent、Anchor Child 与群组成员的恢复资料。
 
-MAME 与 Softlist 不会使用此数据库。
+日后重新扫描时，可根据上述识别依据重新套用基本资料。MAME／Softlist 选择“自动群组化（依据平台基本资料）”时，也会使用已保存的群组资料还原 Parent-Child 关系。
 
-Group Parent 不是独立游戏；建立数据库时会使用其 clone A 的资料，Parent 自己的 RomName 不会用来覆盖 A。
+Group Parent 是群组容器，并非独立游戏。建立数据库时以 Anchor Child 的资料为准；MAME Clone 群组的 Anchor Child 为 clone A。Parent 自己的 RomName 不会覆盖 Anchor Child 的资料。
 
-注意：只有按下此功能时才会建立或修改平台基本数据库，平时扫描不会修改数据库。
+注意：只有执行此功能时才会建立或修改平台基本数据库。平时扫描只会读取并套用资料，不会修改数据库。
 
 确定要建立吗？</value>
   </data>
@@ -5528,7 +5531,44 @@ Group Parent 不是独立游戏；建立数据库时会使用其 clone A 的资�
 
 {1}</value>
   </data>
-<data name="ImportPlatformMenu" xml:space="preserve"><value>📥 导入平台</value></data><data name="ImportPlatformSelectFileTitle" xml:space="preserve"><value>选择平台导出 ZIP</value></data><data name="ImportPlatformFileFilter" xml:space="preserve"><value>平台导出文件 (*.zip)|*.zip</value></data><data name="ImportPlatformValidationTitle" xml:space="preserve"><value>导入检查通过</value></data><data name="ImportPlatformValidationFailedTitle" xml:space="preserve"><value>导入检查失败</value></data><data name="ImportPlatformTargetNotFound" xml:space="preserve"><value>找不到目标平台设置：{0}</value></data><data name="ImportPlatformInvalidStructure" xml:space="preserve"><value>ZIP 缺少必要数据，或数据结构不完整。</value></data><data name="ImportPlatformUnsupportedFormat" xml:space="preserve"><value>不支持此导出格式版本：{0}</value></data><data name="ImportPlatformInconsistentData" xml:space="preserve"><value>Manifest、平台设置、游戏数据或分组数据彼此不一致。</value></data><data name="ImportPlatformUnknownType" xml:space="preserve"><value>无法识别来源平台类型：{0}</value></data><data name="ImportPlatformIncompatible" xml:space="preserve"><value>来源平台“{0}”类型为 {1}，目标平台“{2}”类型为 {3}，两者不兼容。</value></data><data name="ImportPlatformInvalidRecords" xml:space="preserve"><value>游戏基本资料或分组资料包含无效项目。</value></data><data name="ImportPlatformValidationSucceeded" xml:space="preserve"><value>导入文件检查通过，尚未写入任何数据。
+  <data name="ImportPlatformMenu" xml:space="preserve">
+    <value>📥 导入平台</value>
+  </data>
+  <data name="ImportPlatformSelectFileTitle" xml:space="preserve">
+    <value>选择平台导出 ZIP</value>
+  </data>
+  <data name="ImportPlatformFileFilter" xml:space="preserve">
+    <value>平台导出文件 (*.zip)|*.zip</value>
+  </data>
+  <data name="ImportPlatformValidationTitle" xml:space="preserve">
+    <value>导入检查通过</value>
+  </data>
+  <data name="ImportPlatformValidationFailedTitle" xml:space="preserve">
+    <value>导入检查失败</value>
+  </data>
+  <data name="ImportPlatformTargetNotFound" xml:space="preserve">
+    <value>找不到目标平台设置：{0}</value>
+  </data>
+  <data name="ImportPlatformInvalidStructure" xml:space="preserve">
+    <value>ZIP 缺少必要数据，或数据结构不完整。</value>
+  </data>
+  <data name="ImportPlatformUnsupportedFormat" xml:space="preserve">
+    <value>不支持此导出格式版本：{0}</value>
+  </data>
+  <data name="ImportPlatformInconsistentData" xml:space="preserve">
+    <value>Manifest、平台设置、游戏数据或分组数据彼此不一致。</value>
+  </data>
+  <data name="ImportPlatformUnknownType" xml:space="preserve">
+    <value>无法识别来源平台类型：{0}</value>
+  </data>
+  <data name="ImportPlatformIncompatible" xml:space="preserve">
+    <value>来源平台“{0}”类型为 {1}，目标平台“{2}”类型为 {3}，两者不兼容。</value>
+  </data>
+  <data name="ImportPlatformInvalidRecords" xml:space="preserve">
+    <value>游戏基本资料或分组资料包含无效项目。</value>
+  </data>
+  <data name="ImportPlatformValidationSucceeded" xml:space="preserve">
+    <value>导入文件检查通过，尚未写入任何数据。
 
 来源平台：{0}
 平台类型：{1}
@@ -5537,41 +5577,161 @@ Group Parent 不是独立游戏；建立数据库时会使用其 clone A 的资�
 GPC 版本：{4}
 导出时间：{5}
 
-下一阶段才会执行实际导入。</value></data><data name="ImportPlatformInvalidZip" xml:space="preserve"><value>所选文件不是有效或完整的 ZIP。</value></data><data name="ImportPlatformInvalidJson" xml:space="preserve"><value>ZIP 内的 JSON 数据无法读取：{0}</value></data><data name="ImportPlatformValidationFailed" xml:space="preserve"><value>检查导入文件时发生错误：{0}</value></data>
-  <data name="ImportPlatformConfirmTitle" xml:space="preserve"><value>确认导入平台</value></data>
-  <data name="ImportPlatformReportTitle" xml:space="preserve"><value>平台导入报告</value></data>
-  <data name="ImportPlatformConfirmMessage" xml:space="preserve"><value>确定导入平台“{0}”吗？
+下一阶段才会执行实际导入。</value>
+  </data>
+  <data name="ImportPlatformInvalidZip" xml:space="preserve">
+    <value>所选文件不是有效或完整的 ZIP。</value>
+  </data>
+  <data name="ImportPlatformInvalidJson" xml:space="preserve">
+    <value>ZIP 内的 JSON 数据无法读取：{0}</value>
+  </data>
+  <data name="ImportPlatformValidationFailed" xml:space="preserve">
+    <value>检查导入文件时发生错误：{0}</value>
+  </data>
+  <data name="ImportPlatformConfirmTitle" xml:space="preserve">
+    <value>确认导入平台</value>
+  </data>
+  <data name="ImportPlatformReportTitle" xml:space="preserve">
+    <value>平台导入报告</value>
+  </data>
+  <data name="ImportPlatformConfirmMessage" xml:space="preserve">
+    <value>确定导入平台“{0}”吗？
 完整游戏数据：{1} 条
 平台基本资料：{2} 条
 分组：{3} 组
 
-同名平台资料将直接覆盖。导入前逐项检查 ROM 是否存在；不存在的项目不会加入 GameData，但会保留在平台基本资料中。</value></data>
-  <data name="ImportPlatformReportPlatform" xml:space="preserve"><value>平台：{0}</value></data>
-  <data name="ImportPlatformReportZipGames" xml:space="preserve"><value>ZIP 游戏资料：{0} 条</value></data>
-  <data name="ImportPlatformReportImported" xml:space="preserve"><value>加入 GameData：{0} 条</value></data>
-  <data name="ImportPlatformReportMissing" xml:space="preserve"><value>找不到 ROM：{0} 条</value></data>
-  <data name="ImportPlatformReportBasic" xml:space="preserve"><value>平台基本资料：{0}</value></data>
-  <data name="ImportPlatformReportGroups" xml:space="preserve"><value>分组资料：{0}</value></data>
-  <data name="ImportPlatformReportSqlite" xml:space="preserve"><value>SQLite 局部写入：{0}</value></data>
-  <data name="ImportPlatformReportRefresh" xml:space="preserve"><value>游戏列表刷新：{0}</value></data>
-  <data name="ImportPlatformMissingRom" xml:space="preserve"><value>找不到 ROM：{0}（原路径：{1}）</value></data>
-  <data name="ImportPlatformError" xml:space="preserve"><value>导入错误：{0}</value></data>
-  <data name="ImportPlatformRefreshError" xml:space="preserve"><value>游戏列表刷新失败：{0}</value></data>
-  <data name="ImportPlatformSqliteFailed" xml:space="preserve"><value>SQLite 平台局部写入失败，请检查诊断日志。</value></data>
-  <data name="CreateArcadeFromExportMenu" xml:space="preserve"><value>📥 使用 Arcade 导出文件创建 Arcade 平台</value></data>
-  <data name="CreatePlatformFromExportMenu" xml:space="preserve"><value>📥 使用导出文件创建平台</value></data>
-  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve"><value>📥 使用 Softlist 导出文件创建平台</value></data>
-  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve"><value>选择平台导出 ZIP</value></data>
-  <data name="CreateArcadeAlreadyExists" xml:space="preserve"><value>Arcade 平台已经存在。</value></data>
-  <data name="CreatePlatformWrongArchiveType" xml:space="preserve"><value>所选 ZIP 的平台类型与此创建方式不匹配。</value></data>
-  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve"><value>同名平台“{0}”已存在。是否清空并覆盖？</value></data>
-  <data name="CreatePlatformNameTitle" xml:space="preserve"><value>输入平台名称</value></data>
-  <data name="CreatePlatformNamePrompt" xml:space="preserve"><value>请输入新平台名称：</value></data>
-  <data name="CreatePlatformDialogOK" xml:space="preserve"><value>确定</value></data>
-  <data name="CreatePlatformDialogCancel" xml:space="preserve"><value>取消</value></data>
-<data name="GameDataDiagnosticProgress" xml:space="preserve"><value>诊断中...</value></data><data name="GameDataRepairProgress" xml:space="preserve"><value>修复中...</value></data><data name="MainShortcutAltLeftClick" xml:space="preserve"><value>非编辑模式下，按住 Alt 并用鼠标左键点击资料模式游戏列表文字，即可复制该栏位内容。文件路径栏位只复制不含扩展名的文件名。</value></data><data name="MainShortcutCtrlAltC" xml:space="preserve"><value>启动游戏后，按 Ctrl + Alt + C 截取当前游戏画面。</value></data><data name="MainShortcutCtrlAltT" xml:space="preserve"><value>启动游戏后，按 Ctrl + Alt + T 截取游戏画面并使用 AI 翻译。</value></data>  <data name="MainShortcutAltLeftClickKey" xml:space="preserve"><value>Alt + 鼠标左键</value></data>
-  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve"><value>📁 打开图片和说明书文件夹</value></data>
-<data name="CheckGameFilesExistMenu" xml:space="preserve"><value>🔍 检查游戏文件是否存在</value></data><data name="CheckGameFilesWindowTitle" xml:space="preserve"><value>检查游戏文件是否存在</value></data><data name="CheckGameFilesChecking" xml:space="preserve"><value>正在检查游戏文件…</value></data><data name="CheckGameFilesCancel" xml:space="preserve"><value>中断检查</value></data><data name="CheckGameFilesNoGames" xml:space="preserve"><value>当前范围没有可检查的游戏。</value></data><data name="CheckGameFilesCompleted" xml:space="preserve"><value>已检查 {0} / {1} 款游戏。文件丢失：{2}；文件恢复：{3}。{4}</value></data><data name="CheckGameFilesInterrupted" xml:space="preserve"><value>（检查已中断）</value></data><data name="CheckGameFilesProgressFormat" xml:space="preserve"><value>已检查 {0} / {1}    丢失：{2}    恢复：{3}</value></data><data name="APW_SoftlistCollapseAll" xml:space="preserve"><value>全部收合</value></data><data name="APW_SoftlistCollapseOneLevel" xml:space="preserve"><value>只收合一层</value></data><data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve"><value>提醒：还原前请关闭所有正在读取或修改 dats 文件夹内文件的程序，以免文件被占用而导致还原失败。</value></data><data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve"><value>备份还原失败</value></data><data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve"><value>GPC 备份还原失败，已尝试重新启动程序。原始数据已尽可能恢复，请查看 logs\restore_log.txt。</value></data>  <data name="OpenIconFolder" xml:space="preserve">
+同名平台资料将直接覆盖。导入前逐项检查 ROM 是否存在；不存在的项目不会加入 GameData，但会保留在平台基本资料中。</value>
+  </data>
+  <data name="ImportPlatformReportPlatform" xml:space="preserve">
+    <value>平台：{0}</value>
+  </data>
+  <data name="ImportPlatformReportZipGames" xml:space="preserve">
+    <value>ZIP 游戏资料：{0} 条</value>
+  </data>
+  <data name="ImportPlatformReportImported" xml:space="preserve">
+    <value>加入 GameData：{0} 条</value>
+  </data>
+  <data name="ImportPlatformReportMissing" xml:space="preserve">
+    <value>找不到 ROM：{0} 条</value>
+  </data>
+  <data name="ImportPlatformReportBasic" xml:space="preserve">
+    <value>平台基本资料：{0}</value>
+  </data>
+  <data name="ImportPlatformReportGroups" xml:space="preserve">
+    <value>分组资料：{0}</value>
+  </data>
+  <data name="ImportPlatformReportSqlite" xml:space="preserve">
+    <value>SQLite 局部写入：{0}</value>
+  </data>
+  <data name="ImportPlatformReportRefresh" xml:space="preserve">
+    <value>游戏列表刷新：{0}</value>
+  </data>
+  <data name="ImportPlatformMissingRom" xml:space="preserve">
+    <value>找不到 ROM：{0}（原路径：{1}）</value>
+  </data>
+  <data name="ImportPlatformError" xml:space="preserve">
+    <value>导入错误：{0}</value>
+  </data>
+  <data name="ImportPlatformRefreshError" xml:space="preserve">
+    <value>游戏列表刷新失败：{0}</value>
+  </data>
+  <data name="ImportPlatformSqliteFailed" xml:space="preserve">
+    <value>SQLite 平台局部写入失败，请检查诊断日志。</value>
+  </data>
+  <data name="CreateArcadeFromExportMenu" xml:space="preserve">
+    <value>📥 使用 Arcade 导出文件创建 Arcade 平台</value>
+  </data>
+  <data name="CreatePlatformFromExportMenu" xml:space="preserve">
+    <value>📥 使用导出文件创建平台</value>
+  </data>
+  <data name="CreateSoftlistPlatformFromExportMenu" xml:space="preserve">
+    <value>📥 使用 Softlist 导出文件创建平台</value>
+  </data>
+  <data name="CreatePlatformFromExportSelectFileTitle" xml:space="preserve">
+    <value>选择平台导出 ZIP</value>
+  </data>
+  <data name="CreateArcadeAlreadyExists" xml:space="preserve">
+    <value>Arcade 平台已经存在。</value>
+  </data>
+  <data name="CreatePlatformWrongArchiveType" xml:space="preserve">
+    <value>所选 ZIP 的平台类型与此创建方式不匹配。</value>
+  </data>
+  <data name="CreatePlatformOverwriteConfirm" xml:space="preserve">
+    <value>同名平台“{0}”已存在。是否清空并覆盖？</value>
+  </data>
+  <data name="CreatePlatformNameTitle" xml:space="preserve">
+    <value>输入平台名称</value>
+  </data>
+  <data name="CreatePlatformNamePrompt" xml:space="preserve">
+    <value>请输入新平台名称：</value>
+  </data>
+  <data name="CreatePlatformDialogOK" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="CreatePlatformDialogCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="GameDataDiagnosticProgress" xml:space="preserve">
+    <value>诊断中...</value>
+  </data>
+  <data name="GameDataRepairProgress" xml:space="preserve">
+    <value>修复中...</value>
+  </data>
+  <data name="MainShortcutAltLeftClick" xml:space="preserve">
+    <value>非编辑模式下，按住 Alt 并用鼠标左键点击资料模式游戏列表文字，即可复制该栏位内容。文件路径栏位只复制不含扩展名的文件名。</value>
+  </data>
+  <data name="MainShortcutCtrlAltC" xml:space="preserve">
+    <value>启动游戏后，按 Ctrl + Alt + C 截取当前游戏画面。</value>
+  </data>
+  <data name="MainShortcutCtrlAltT" xml:space="preserve">
+    <value>启动游戏后，按 Ctrl + Alt + T 截取游戏画面并使用 AI 翻译。</value>
+  </data>
+  <data name="MainShortcutAltLeftClickKey" xml:space="preserve">
+    <value>Alt + 鼠标左键</value>
+  </data>
+  <data name="ManualOpenImageAndManualFolderAction" xml:space="preserve">
+    <value>📁 打开图片和说明书文件夹</value>
+  </data>
+  <data name="CheckGameFilesExistMenu" xml:space="preserve">
+    <value>🔍 检查游戏文件是否存在</value>
+  </data>
+  <data name="CheckGameFilesWindowTitle" xml:space="preserve">
+    <value>检查游戏文件是否存在</value>
+  </data>
+  <data name="CheckGameFilesChecking" xml:space="preserve">
+    <value>正在检查游戏文件…</value>
+  </data>
+  <data name="CheckGameFilesCancel" xml:space="preserve">
+    <value>中断检查</value>
+  </data>
+  <data name="CheckGameFilesNoGames" xml:space="preserve">
+    <value>当前范围没有可检查的游戏。</value>
+  </data>
+  <data name="CheckGameFilesCompleted" xml:space="preserve">
+    <value>已检查 {0} / {1} 款游戏。文件丢失：{2}；文件恢复：{3}。{4}</value>
+  </data>
+  <data name="CheckGameFilesInterrupted" xml:space="preserve">
+    <value>（检查已中断）</value>
+  </data>
+  <data name="CheckGameFilesProgressFormat" xml:space="preserve">
+    <value>已检查 {0} / {1}    丢失：{2}    恢复：{3}</value>
+  </data>
+  <data name="APW_SoftlistCollapseAll" xml:space="preserve">
+    <value>全部收合</value>
+  </data>
+  <data name="APW_SoftlistCollapseOneLevel" xml:space="preserve">
+    <value>只收合一层</value>
+  </data>
+  <data name="Bkp_RestoreExternalAppsWarning" xml:space="preserve">
+    <value>提醒：还原前请关闭所有正在读取或修改 dats 文件夹内文件的程序，以免文件被占用而导致还原失败。</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
+    <value>备份还原失败</value>
+  </data>
+  <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
+    <value>GPC 备份还原失败，已尝试重新启动程序。原始数据已尽可能恢复，请查看 logs\restore_log.txt。</value>
+  </data>
+  <data name="OpenIconFolder" xml:space="preserve">
     <value>打开 icon 文件夹</value>
   </data>
   <data name="APW_OpenIconFolder" xml:space="preserve">
@@ -5580,4 +5740,55 @@ GPC 版本：{4}
   <data name="APW_PlatformAlreadyExists" xml:space="preserve">
     <value>该平台已存在，若要修改平台设置，请按下“修改平台”。</value>
   </data>
+  <data name="Mame_TranslationLabel" xml:space="preserve">
+    <value>游戏名称翻译表（.lst）：</value>
+  </data>
+  <data name="Mame_TranslationColumnLabel" xml:space="preserve">
+    <value>选择要应用的译名列：</value>
+  </data>
+  <data name="Mame_TranslationColumn2" xml:space="preserve">
+    <value>第二列</value>
+  </data>
+  <data name="Mame_TranslationColumn3" xml:space="preserve">
+    <value>第三列</value>
+  </data>
+  <data name="Mame_SelectTranslationList" xml:space="preserve">
+    <value>选择游戏名称翻译表</value>
+  </data>
+  <data name="Mame_LstFilter" xml:space="preserve">
+    <value>LST 文件 (*.lst)</value>
+  </data>
+  <data name="Mame_InvalidTranslationList" xml:space="preserve">
+    <value>指定的游戏名称翻译表不存在。请确认文件路径。</value>
+  </data>
+  <data name="Mame_StatusParsingTranslation" xml:space="preserve">
+    <value>正在解析游戏名称翻译表...</value>
+  </data>
+  <data name="Mame_TranslationSingleNameWarning" xml:space="preserve">
+    <value>选用的游戏名称翻译表只有一列游戏名称，请确认是否正确。</value>
+  </data>
+  <data name="ExportGameNamesMenu" xml:space="preserve">
+    <value>导出游戏名称／译名</value>
+  </data>
+  <data name="ExportGameNamesFilter" xml:space="preserve">
+    <value>CSV 文件 (*.csv)|*.csv</value>
+  </data>
+  <data name="ExportGameNamesNoData" xml:space="preserve">
+    <value>当前平台没有可导出的 MAME／Softlist 游戏数据。</value>
+  </data>
+  <data name="ExportGameNamesTitle" xml:space="preserve">
+    <value>导出游戏名称与用户数据</value>
+  </data>
+  <data name="ExportGameNamesCompleted" xml:space="preserve">
+    <value>已导出 {0} 条游戏数据。</value>
+  </data>
+  <data name="ExportGameNamesFailed" xml:space="preserve">
+    <value>导出用户数据失败：{0}</value>
+  </data>
+<data name="ASW_ImportPlatformBasicData" xml:space="preserve">
+    <value>导入平台基本资料</value>
+  </data>
+  <data name="ASW_GroupByMameName" xml:space="preserve"><value>自动分组（依据 MAME 代号）</value></data>
+  <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>自动分组（依据平台基本资料）</value></data>
+  <data name="ASW_NoAutoGroup" xml:space="preserve"><value>不自动分组</value></data>
 </root>

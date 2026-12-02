@@ -1,7 +1,8 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System.Diagnostics;
+using System.Text;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -66,6 +67,15 @@ namespace QuickPlayCSharp.UI
 
             string catPath = TxtCatIniPath.Text.Trim();
             string langPath = TxtLangIniPath.Text.Trim();
+            string translationListPath = TxtTranslationListPath.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(translationListPath) && File.Exists(translationListPath))
+                UpdateTranslationColumnOptions(translationListPath, showWarning: false);
+            int translationColumn = RbTranslationColumn3.IsChecked == true ? 2 : 1;
+            if (!string.IsNullOrWhiteSpace(translationListPath) && !File.Exists(translationListPath))
+            {
+                TopmostMessageBox.Show(LocalizationManager.GetString("Mame_InvalidTranslationList"));
+                return;
+            }
             var token = _cts.Token;
 
             try
@@ -103,7 +113,7 @@ namespace QuickPlayCSharp.UI
                 {
                     var list = ParseMameXml(xmlPath, new Progress<int>(p =>
                     {
-                        int percent = (int)((p / (double)totalGames) * 40);
+                        int percent = (int)((p / (double)totalGames) * 35);
                         progress.Report(percent);
                     }));
 
@@ -112,7 +122,7 @@ namespace QuickPlayCSharp.UI
                         TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingCategory"));
                         ApplyTypeData(list, catPath, new Progress<int>(p =>
                         {
-                            int percent = 40 + (int)((p / (double)totalGames) * 30);
+                            int percent = 35 + (int)((p / (double)totalGames) * 20);
                             progress.Report(percent);
                         }), token);
                     }
@@ -122,7 +132,17 @@ namespace QuickPlayCSharp.UI
                         TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingLanguage"));
                         ApplyLanguageData(list, langPath, new Progress<int>(p =>
                         {
-                            int percent = 70 + (int)((p / (double)totalGames) * 30);
+                            int percent = 55 + (int)((p / (double)totalGames) * 20);
+                            progress.Report(percent);
+                        }), token);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(translationListPath))
+                    {
+                        TxtParserStatus.Dispatcher.Invoke(() => TxtParserStatus.Text = LocalizationManager.GetString("Mame_StatusParsingTranslation"));
+                        ApplyTranslationData(list, translationListPath, translationColumn, new Progress<int>(p =>
+                        {
+                            int percent = 75 + (int)((p / (double)totalGames) * 20);
                             progress.Report(percent);
                         }), token);
                     }
@@ -329,6 +349,57 @@ namespace QuickPlayCSharp.UI
             if (selectedPath != null)
                 TxtCatIniPath.Text = selectedPath;
         }
+
+        private void BtnBrowseTranslationList_Click(object sender, RoutedEventArgs e)
+        {
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtTranslationListPath.Text,
+                $"{LocalizationManager.GetString("Mame_LstFilter")}|*.lst|{LocalizationManager.GetString("Mame_AllFilesFilter")}|*.*",
+                LocalizationManager.GetString("Mame_SelectTranslationList"));
+
+            if (selectedPath != null)
+            {
+                TxtTranslationListPath.Text = selectedPath;
+                UpdateTranslationColumnOptions(selectedPath, showWarning: true);
+            }
+        }
+
+        private void UpdateTranslationColumnOptions(string listPath, bool showWarning)
+        {
+            int columnCount = DetectTranslationListColumnCount(listPath);
+            bool hasThirdColumn = columnCount >= 3;
+
+            RbTranslationColumn3.Visibility = hasThirdColumn ? Visibility.Visible : Visibility.Collapsed;
+            if (!hasThirdColumn)
+            {
+                RbTranslationColumn2.IsChecked = true;
+                if (showWarning)
+                {
+                    TopmostMessageBox.Show(LocalizationManager.GetString("Mame_TranslationSingleNameWarning"));
+                }
+            }
+        }
+
+        private int DetectTranslationListColumnCount(string listPath)
+        {
+            if (string.IsNullOrWhiteSpace(listPath) || !File.Exists(listPath))
+                return 0;
+
+            string[] lines = ReadTranslationListLines(listPath);
+            int detectedColumns = 0;
+
+            foreach (string line in lines)
+            {
+                if (TryParseTranslationListLine(line, out string[] columns))
+                    detectedColumns = Math.Max(detectedColumns, columns.Length);
+
+                if (detectedColumns >= 3)
+                    return 3;
+            }
+
+            return detectedColumns;
+        }
+
         private List<MameGameInfo> ParseMameXml(string xmlPath, IProgress<int>? progress)
         {
             var games = new List<MameGameInfo>();
@@ -493,6 +564,103 @@ namespace QuickPlayCSharp.UI
                 }
             }
         }
+        private void ApplyTranslationData(List<MameGameInfo> games, string listPath, int translationColumn, IProgress<int> progress, CancellationToken token)
+        {
+            // 支援兩種 .lst 格式：
+            // 1. Tab 分隔的 3 欄：MAME Short Name、譯名 1、譯名 2。
+            // 2. MAME -listfull 兩欄格式：Name + Description（以空白欄寬及雙引號分隔）。
+            // 兩欄格式只有一個可用譯名，因此一律使用第二欄。
+            var translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in ReadTranslationListLines(listPath))
+            {
+                if (token.IsCancellationRequested) return;
+                if (!TryParseTranslationListLine(line, out string[] columns)) continue;
+
+                int selectedColumn = Math.Min(translationColumn, columns.Length - 1);
+                if (selectedColumn < 1) continue;
+
+                string mameName = columns[0].Trim().TrimStart('\uFEFF');
+                string translatedName = columns[selectedColumn].Trim();
+                if (string.IsNullOrWhiteSpace(mameName) || string.IsNullOrWhiteSpace(translatedName)) continue;
+
+                // 重複 MAMENAME 時保留第一筆，避免後續資料意外覆蓋。
+                translations.TryAdd(mameName, translatedName);
+            }
+
+            int processedCount = 0;
+            foreach (var game in games)
+            {
+                if (token.IsCancellationRequested) return;
+                if (translations.TryGetValue(game.Name, out string? translatedName))
+                    game.AlternativeName = translatedName;
+
+                processedCount++;
+                if (processedCount % 100 == 0) progress.Report(processedCount);
+            }
+            progress.Report(processedCount);
+        }
+
+        private string[] ReadTranslationListLines(string listPath)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            byte[] bytes = File.ReadAllBytes(listPath);
+            Encoding encoding;
+
+            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            {
+                encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+            }
+            else
+            {
+                try
+                {
+                    _ = new UTF8Encoding(false, true).GetString(bytes);
+                    encoding = new UTF8Encoding(false, true);
+                }
+                catch (DecoderFallbackException)
+                {
+                    encoding = Encoding.GetEncoding(950);
+                }
+            }
+
+            return encoding.GetString(bytes).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+        }
+
+        private bool TryParseTranslationListLine(string line, out string[] columns)
+        {
+            columns = Array.Empty<string>();
+            if (string.IsNullOrWhiteSpace(line)) return false;
+
+            string trimmed = line.Trim().TrimStart('\uFEFF');
+            if (trimmed.StartsWith("Name:", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("MAME Short Name", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (trimmed.Contains('\t'))
+            {
+                string[] tabColumns = trimmed.Split('\t');
+                if (tabColumns.Length < 2) return false;
+                columns = tabColumns;
+                return true;
+            }
+
+            // MAME -listfull 輸出不是 Tab 分隔；第一段是短名稱，後面是雙引號包住的描述。
+            int separatorIndex = trimmed.IndexOfAny(new[] { ' ', '\t' });
+            if (separatorIndex <= 0) return false;
+
+            string shortName = trimmed.Substring(0, separatorIndex).Trim();
+            string description = trimmed.Substring(separatorIndex).Trim();
+            if (string.IsNullOrWhiteSpace(shortName) || description.Length < 2 ||
+                description[0] != '"' || description[description.Length - 1] != '"')
+                return false;
+
+            description = description.Substring(1, description.Length - 2).Trim();
+            if (string.IsNullOrWhiteSpace(description)) return false;
+
+            columns = new[] { shortName, description };
+            return true;
+        }
+
         private string GetMameXmlVersion(string xmlPath)
         {
             // 1. 建立並設定 XmlReaderSettings 以允許 DTD 處理

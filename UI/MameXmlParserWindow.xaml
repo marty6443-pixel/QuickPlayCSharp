@@ -1,8 +1,8 @@
-<Window x:Class="QuickPlayCSharp.UI.MameXmlParserWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.MameXmlParserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
-        Title="{loc:Loc Mame_Title}" Width="550" Height="620" 
+        Title="{loc:Loc Mame_Title}" Width="550" Height="650" 
         WindowStartupLocation="CenterOwner">
 
     <DockPanel Margin="16">
@@ -51,6 +51,22 @@
                             <TextBox x:Name="TxtCatIniPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseCatIni_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </Grid>
+
+                        <!-- 遊戲名稱翻譯表 -->
+                        <TextBlock Text="{loc:Loc Mame_TranslationLabel}" FontWeight="SemiBold" Margin="0,0,0,5" VerticalAlignment="Center"/>
+                        <Grid Height="30" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtTranslationListPath" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="..." Width="40" Margin="8,0,0,0" Click="BtnBrowseTranslationList_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Text="{loc:Loc Mame_TranslationColumnLabel}" Foreground="#666" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <RadioButton x:Name="RbTranslationColumn2" Content="{loc:Loc Mame_TranslationColumn2}" IsChecked="True" Margin="0,0,24,0" VerticalAlignment="Center"/>
+                            <RadioButton x:Name="RbTranslationColumn3" Content="{loc:Loc Mame_TranslationColumn3}" VerticalAlignment="Center"/>
+                        </StackPanel>
 
                         <!-- 版本狀態區 -->
                         <!-- 版本狀態區 -->

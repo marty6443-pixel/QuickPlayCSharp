@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -28,7 +28,8 @@ namespace QuickPlayCSharp.UI
         // 🎯 是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清單
         public bool IsManualMode { get; private set; } = false;
         // 在類別內增加屬性
-        public bool IsAutoGroupEnabled { get; private set; } = false;
+        public int AutoGroupMode { get; private set; } = 0; // 0=MAME代號、1=平台基本資料、2=不群組
+        public bool ImportPlatformBasicData => ChkImportPlatformBasicData?.IsChecked == true;
         public List<string> SelectedManualRomPaths { get; private set; } = new List<string>();
 
         // 供手動清單綁定顯示的資料小結構
@@ -485,7 +486,7 @@ namespace QuickPlayCSharp.UI
 
                 IsMergeType = (RadMerge.IsChecked == true);
                 IsChdMergeType = (RadChdMerge.IsChecked == true);
-                IsAutoGroupEnabled = (ChkAutoGroup.IsChecked == true); // 🎯 傳出勾選狀態
+                AutoGroupMode = RadGroupByPlatformBasicData.IsChecked == true ? 1 : (RadNoAutoGroup.IsChecked == true ? 2 : 0);
 
                 SelectedEmulator = emu_arcade;
             }

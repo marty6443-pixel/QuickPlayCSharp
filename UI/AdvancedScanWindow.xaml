@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -187,6 +187,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 1. 模擬器核心選擇 -->
@@ -237,10 +238,18 @@
                             <RadioButton x:Name="RadChdNonMerge" Content="{loc:Loc ASW_NonMergeType}" GroupName="ChdMode" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
-                    <!-- 在大型電玩分頁 Grid 的 Row="5" (依據之前的結構) -->
+                    <!-- 6. 群組化方式 -->
                     <StackPanel Grid.Row="5" Margin="0,15,0,0">
                         <TextBlock Text="{loc:Loc ASW_RomOrganization}" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
-                        <CheckBox x:Name="ChkAutoGroup" Content="{loc:Loc ASW_AutoGroup}" Margin="5,0,0,0" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <StackPanel Margin="5,0,0,0">
+                            <RadioButton x:Name="RadGroupByMameName" Content="{loc:Loc ASW_GroupByMameName}" GroupName="GroupMode" IsChecked="True" Margin="0,0,0,4"/>
+                            <RadioButton x:Name="RadGroupByPlatformBasicData" Content="{loc:Loc ASW_GroupByPlatformBasicData}" GroupName="GroupMode" Margin="0,0,0,4"/>
+                            <RadioButton x:Name="RadNoAutoGroup" Content="{loc:Loc ASW_NoAutoGroup}" GroupName="GroupMode"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- 7. MAME / Softlist ROM 掃描完成後匯入平台基本資料 -->
+                    <StackPanel Grid.Row="6" Margin="0,12,0,0">
+                        <CheckBox x:Name="ChkImportPlatformBasicData" Content="{loc:Loc ASW_ImportPlatformBasicData}" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </TabItem>

@@ -1835,6 +1835,7 @@ namespace QuickPlayCSharp.UI
         private sealed class PlatformBasicGameRecord
         {
             public string RomFileName { get; set; } = string.Empty;
+            public string MameName { get; set; } = string.Empty;
             public string RomName { get; set; } = string.Empty;
             public string AlternativeName { get; set; } = string.Empty;
             public string GameType { get; set; } = string.Empty;
@@ -3941,6 +3942,18 @@ namespace QuickPlayCSharp.UI
             return GetGeneralPlatformRomFileKeyFromPath(rom.RomPath);
         }
 
+        private static string GetPlatformBasicDatabaseKey(GameRom? rom)
+        {
+            if (rom == null) return string.Empty;
+
+            // MAME / Softlist 必須以 MAME Short Name 作為唯一識別，
+            // 因為自動群組化時 Child 的 RomFileName 可能指向 Parent。
+            if (rom.IsSoftlist || string.Equals(rom.Platform, "Arcade", StringComparison.OrdinalIgnoreCase))
+                return NormalizePlatformGameFileName(rom.MameName);
+
+            return GetGeneralPlatformRomFileKey(rom);
+        }
+
         private static string GetGeneralPlatformRomFileKeyFromPath(string? path)
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -3961,14 +3974,15 @@ namespace QuickPlayCSharp.UI
             if (platform == null)
                 return false;
 
+            // Arcade 與 Softlist 也使用平台基本資料；其餘一般平台維持原有規則。
             if (string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase))
-                return false;
+                return true;
 
             if (!string.IsNullOrWhiteSpace(platform.DeviceXmlPath))
-                return false;
+                return true;
 
             if ((platform.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                return false;
+                return true;
 
             return true;
         }
@@ -4059,6 +4073,86 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // 依平台基本資料建立的 Group Recovery 重建 MAME / Softlist Parent-Child。
+        // MAMEName 是 Arcade / Softlist 的穩定識別鍵；不使用 Child 可能已指向 Parent 的 RomFileName。
+        private static List<GameRom> ApplyPlatformBasicGrouping(List<GameRom> sourceRoms, string platformName)
+        {
+            var recovery = LoadPlatformGroupRecoveryDatabase(platformName);
+            var byName = sourceRoms
+                .Where(r => !string.IsNullOrWhiteSpace(r.MameName))
+                .GroupBy(r => NormalizePlatformGameFileName(r.MameName), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var result = new List<GameRom>();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var group in recovery.Groups ?? new List<PlatformGroupRecoveryRecord>())
+            {
+                var memberKeys = (group.MemberRomFileNames ?? new List<string>())
+                    .Select(NormalizePlatformGameFileName)
+                    .Where(k => !string.IsNullOrWhiteSpace(k))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                string anchorKey = NormalizePlatformGameFileName(group.AnchorRomFileName);
+                if (string.IsNullOrWhiteSpace(anchorKey) || !byName.TryGetValue(anchorKey, out var anchor))
+                    continue;
+
+                var members = memberKeys
+                    .Where(k => byName.ContainsKey(k) && !used.Contains(k))
+                    .Select(k => byName[k])
+                    .ToList();
+                if (members.Count == 0)
+                    continue;
+                if (!members.Any(r => string.Equals(NormalizePlatformGameFileName(r.MameName), anchorKey, StringComparison.OrdinalIgnoreCase)))
+                    members.Insert(0, anchor);
+
+                string groupId = string.IsNullOrWhiteSpace(group.GroupId) ? anchorKey : group.GroupId;
+                var parent = CloneRomForDiskSnapshot(anchor);
+                parent.IsGroupParent = true;
+                parent.IsGroupChild = false;
+                parent.GroupId = groupId;
+                parent.IsVisibleOnList = true;
+                parent.DisplayMargin = "0,0,0,0";
+                parent.RomFileName = anchor.MameName ?? anchorKey;
+                parent.IsGroupExpanded = group.ParentIsGroupExpanded;
+                if (!string.IsNullOrWhiteSpace(group.ParentRomName)) parent.RomName = group.ParentRomName;
+                if (!string.IsNullOrWhiteSpace(group.ParentAlternativeName)) parent.AlternativeName = group.ParentAlternativeName;
+                parent.SortWeight = BuildSortWeight(parent.RomName, parent.Platform);
+                result.Add(parent);
+
+                foreach (var member in members)
+                {
+                    string key = NormalizePlatformGameFileName(member.MameName);
+                    if (!used.Add(key)) continue;
+                    var child = CloneRomForDiskSnapshot(member);
+                    child.IsGroupParent = false;
+                    child.IsGroupChild = true;
+                    child.GroupId = groupId;
+                    child.ParentGroupName = parent.RomName ?? anchor.RomName ?? string.Empty;
+                    child.IsVisibleOnList = false;
+                    child.DisplayMargin = "24,0,0,0";
+                    child.RomFileName = member.MameName ?? key;
+                    child.SortWeight = BuildSortWeight(child.RomName, child.Platform, child.ParentGroupName);
+                    result.Add(child);
+                }
+            }
+
+            foreach (var rom in sourceRoms)
+            {
+                string key = NormalizePlatformGameFileName(rom.MameName);
+                if (string.IsNullOrWhiteSpace(key) || used.Contains(key)) continue;
+                rom.IsGroupParent = false;
+                rom.IsGroupChild = false;
+                rom.GroupId = string.Empty;
+                rom.IsVisibleOnList = true;
+                rom.DisplayMargin = "0,0,0,0";
+                rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
+                result.Add(rom);
+            }
+
+            return result;
+        }
+
         private static void SavePlatformGroupRecoveryDatabase(PlatformGroupRecoveryDatabase database)
         {
             string path = GetPlatformGroupRecoveryPath(database.PlatformName);
@@ -4115,7 +4209,7 @@ namespace QuickPlayCSharp.UI
             //   RomPath     = ...\Chase H.Q. - TAITO (1988).rom
             //   RomFileName = Chase H.Q. - TAITO (1988)
             // 不可用 RomName 取代，也不可重新對 RomFileName 做副檔名切割。
-            string databaseKey = GetGeneralPlatformRomFileKey(rom);
+            string databaseKey = GetPlatformBasicDatabaseKey(rom);
 
             // Platform Basic Database 一律保存標準順序：
             // RomName = 原文名稱；AlternativeName = 譯名。
@@ -4128,6 +4222,7 @@ namespace QuickPlayCSharp.UI
             return new PlatformBasicGameRecord
             {
                 RomFileName = databaseKey,
+                MameName = rom.MameName ?? string.Empty,
                 RomName = semanticRomName,
                 AlternativeName = semanticAlternativeName,
                 GameType = rom.GameType ?? string.Empty,
@@ -4410,15 +4505,26 @@ namespace QuickPlayCSharp.UI
                                 string.Equals(r.GroupId, group.Key, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
+                // MAME / Softlist 的 Clone Child.RomFileName 會指向 Parent，
+                // 因此不能使用一般平台的 RomFileName key，否則所有 Child 都會折疊成 Anchor。
+                // 這兩類平台必須使用每筆遊戲自己的 MameName 作為成員識別鍵。
+                bool isMameOrSoftlist =
+                    parent.IsSoftlist ||
+                    string.Equals(parent.Platform, "Arcade", StringComparison.OrdinalIgnoreCase);
+
                 var memberKeys = children
-                    .Select(GetGeneralPlatformRomFileKey)
+                    .Select(r => isMameOrSoftlist
+                        ? NormalizePlatformGameFileName(r.MameName)
+                        : GetGeneralPlatformRomFileKey(r))
                     .Where(k => !string.IsNullOrWhiteSpace(k))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                // Parent 是 clone A 的容器，Parent.RomPath 與 A 指向同一個實際檔案。
-                // 因此 Anchor key 一律優先從 Parent.RomPath 取得，避免舊 RomFileName 錯誤。
-                string anchorKey = GetGeneralPlatformRomFileKey(parent);
+                // MAME / Softlist 的 Anchor 同樣使用自身 MameName；
+                // 一般平台仍沿用實際檔案 key。
+                string anchorKey = isMameOrSoftlist
+                    ? NormalizePlatformGameFileName(parent.MameName)
+                    : GetGeneralPlatformRomFileKey(parent);
 
                 // 正常 Group Parent 一定是 clone A，因此 Parent.RomFileName == A.RomFileName。
                 // 舊版資料若沒有這個值，退回從 Child 找第一個可用成員，避免舊資料完全失去恢復能力。
@@ -5150,7 +5256,7 @@ namespace QuickPlayCSharp.UI
                     var rawPlatformGames = _allScannedRoms
                         .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
                         .Where(r => !r.IsGroupParent)
-                        .Select(r => new { Rom = r, Key = GetGeneralPlatformRomFileKey(r) })
+                        .Select(r => new { Rom = r, Key = GetPlatformBasicDatabaseKey(r) })
                         .Where(x => !string.IsNullOrWhiteSpace(x.Key))
                         .ToList();
 
@@ -5176,13 +5282,13 @@ namespace QuickPlayCSharp.UI
                         .Select(r => new
                         {
                             Rom = r,
-                            Key = GetGeneralPlatformRomFileKey(r)
+                            Key = GetPlatformBasicDatabaseKey(r)
                         })
                         .Where(x => !string.IsNullOrWhiteSpace(x.Key))
                         // Database 的唯一 key 是「實際檔案的無副檔名檔名」。
                         .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
                         .Select(g => g.First().Rom)
-                        .OrderBy(r => GetGeneralPlatformRomFileKey(r), StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(r => GetPlatformBasicDatabaseKey(r), StringComparer.OrdinalIgnoreCase)
                         .ToList();
 
                     // 基本資料庫是長期保留已知遊戲基本資料的來源，不應只反映目前清單。
@@ -13305,7 +13411,7 @@ namespace QuickPlayCSharp.UI
                     }
 
                     // 5. 第二階段：如果開啟自動分組，在記憶體中建立 Parent/Child 結構與容器
-                    if (advancedScanWin.IsAutoGroupEnabled)
+                    if (advancedScanWin.AutoGroupMode == 0)
                     {
                         List<GameRom> finalProcessedRoms = new List<GameRom>();
                         List<GameRom> newContainers = new List<GameRom>();
@@ -13342,6 +13448,7 @@ namespace QuickPlayCSharp.UI
                                     var parentAsChild = new GameRom
                                     {
                                         RomName = rom.RomName ?? string.Empty,
+                                        AlternativeName = rom.AlternativeName ?? string.Empty,
                                         RomPath = rom.RomPath ?? string.Empty,
                                         MameName = rom.MameName ?? string.Empty,
                                         RomFileName = pInfo.Name ?? string.Empty,
@@ -13395,9 +13502,13 @@ namespace QuickPlayCSharp.UI
 
                         platformRoms = finalProcessedRoms;
                     }
+                    else if (advancedScanWin.AutoGroupMode == 1)
+                    {
+                        platformRoms = ApplyPlatformBasicGrouping(platformRoms, currentPlatform ?? string.Empty);
+                    }
                     else
                     {
-                        // 未開自動分組時的預設權重
+                        // 不自動群組時的預設權重
                         foreach (var rom in platformRoms)
                         {
                             rom.IsVisibleOnList = true;
@@ -13406,7 +13517,38 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 6. 批次加入總大庫並排序
+                    // 7. Softlist 掃描最後匯入平台基本資料；只覆蓋有值的欄位。
+                    if (advancedScanWin.ImportPlatformBasicData)
+                    {
+                        try
+                        {
+                            var basicDatabase = LoadPlatformBasicGameDatabase(currentPlatform ?? string.Empty);
+                            var basicLookup = (basicDatabase.Games ?? new List<PlatformBasicGameRecord>())
+                                .Where(g => !string.IsNullOrWhiteSpace(g.MameName))
+                                .GroupBy(g => g.MameName, StringComparer.OrdinalIgnoreCase)
+                                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                            foreach (var rom in platformRoms)
+                            {
+                                NormalizeGameRomNameSemantics(rom);
+                                if (!basicLookup.TryGetValue(rom.MameName ?? string.Empty, out var basic))
+                                    continue;
+
+                                if (!string.IsNullOrWhiteSpace(basic.GameType)) rom.GameType = basic.GameType;
+                                if (!string.IsNullOrWhiteSpace(basic.Language)) rom.Language = basic.Language;
+                                if (!string.IsNullOrWhiteSpace(basic.AlternativeName)) rom.AlternativeName = basic.AlternativeName;
+                            }
+
+                            if (_cachedGameAISettings?.RenameAction != "KeepName")
+                                ApplyNameExchangePolicy(platformRoms);
+                        }
+                        catch (Exception ex)
+                        {
+                            GpcDebug.WriteLine($"[SoftlistPlatformBasicData] Import failed: {ex.Message}");
+                        }
+                    }
+
+                    // 8. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
                     // SanitizeAndFixGroups 只依完整 ROM 清單建立 Parent 索引並重建排序鍵，
@@ -13513,6 +13655,7 @@ namespace QuickPlayCSharp.UI
                             var newRom = new GameRom
                             {
                                 RomName = game.Title,
+                                AlternativeName = game.AlternativeName,
                                 RomPath = foundPath,
                                 MameName = game.Name,
                                 RomFileName = !string.IsNullOrEmpty(game.ParentName) ? game.ParentName : game.Name,
@@ -13552,7 +13695,7 @@ namespace QuickPlayCSharp.UI
                     }
 
                     // 4. 第二階段：如果開啟自動分組，利用 O(1) 字典在記憶體中瞬間完成血緣建構
-                    if (advancedScanWin.IsAutoGroupEnabled)
+                    if (advancedScanWin.AutoGroupMode == 0)
                     {
                         // 建立本平台 MameName -> Rom 物件的對應字典
 
@@ -13591,6 +13734,7 @@ namespace QuickPlayCSharp.UI
                                     var parentAsChild = new GameRom
                                     {
                                         RomName = rom.RomName ?? string.Empty,
+                                        AlternativeName = rom.AlternativeName ?? string.Empty,
                                         RomPath = rom.RomPath ?? string.Empty,
                                         MameName = rom.MameName ?? string.Empty,
                                         RomFileName = pInfo.Name ?? string.Empty,
@@ -13645,9 +13789,13 @@ namespace QuickPlayCSharp.UI
 
                         platformRoms = finalProcessedRoms;
                     }
+                    else if (advancedScanWin.AutoGroupMode == 1)
+                    {
+                        platformRoms = ApplyPlatformBasicGrouping(platformRoms, currentPlatform ?? string.Empty);
+                    }
                     else
                     {
-                        // 未開自動分組時的預設權重
+                        // 不自動群組時的預設權重
                         foreach (var rom in platformRoms)
                         {
                             rom.IsVisibleOnList = true;
@@ -13656,8 +13804,44 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
-                    // 5. 批次加入總大庫並排序
+                    // 7. MAME ROM 掃描完成群組化後匯入平台基本資料；只覆蓋有值的欄位。
+                    // 與 Softlist 相同，在加入掃描結果前套用，確保 Parent、Anchor Child 與 Clone Child 都能取得資料。
+                    if (advancedScanWin.ImportPlatformBasicData)
+                    {
+                        try
+                        {
+                            var basicDatabase = LoadPlatformBasicGameDatabase(currentPlatform ?? string.Empty);
+                            var basicLookup = (basicDatabase.Games ?? new List<PlatformBasicGameRecord>())
+                                .Where(g => !string.IsNullOrWhiteSpace(g.MameName))
+                                .GroupBy(g => g.MameName, StringComparer.OrdinalIgnoreCase)
+                                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                            foreach (var rom in platformRoms)
+                            {
+                                NormalizeGameRomNameSemantics(rom);
+                                if (!basicLookup.TryGetValue(rom.MameName ?? string.Empty, out var basic))
+                                    continue;
+
+                                if (!string.IsNullOrWhiteSpace(basic.GameType)) rom.GameType = basic.GameType;
+                                if (!string.IsNullOrWhiteSpace(basic.Language)) rom.Language = basic.Language;
+                                if (!string.IsNullOrWhiteSpace(basic.AlternativeName)) rom.AlternativeName = basic.AlternativeName;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            GpcDebug.WriteLine($"[MamePlatformBasicData] Import failed: {ex.Message}");
+                        }
+                    }
+
+                    // MAME：Parent、Anchor Child、一般 Clone Child 全部建立完成後，
+                    // 統一依目前名稱管理設定套用原名／譯名互換。
+                    // 必須在群組複製完成後執行，確保 Parent 與所有 Child 顯示一致，
+                    // 並避免掃描後要重新啟動才套用名稱互換。
+                    ApplyNameExchangePolicy(platformRoms);
+
+                    // 5. 批次加入總大庫；名稱已互換，重新建立排序鍵後再排序。
                     _allScannedRoms.AddRange(platformRoms);
+                    RebuildSortWeightsAfterNameChange();
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
                     // SanitizeAndFixGroups 不依賴 _groupMap，因此略過清洗前多餘的群組索引重建。
 
