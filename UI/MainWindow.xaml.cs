@@ -9290,6 +9290,24 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuImageSettings);
 
+                // Arcade 與 Softlist 第四層 Software 節點提供 MAME / Softlist 說明檔路徑設定，
+                // 並緊接在「設定圖檔與說明書位置」下方。
+                bool isArcadePlatform = tagValue.Equals("PLAT_Arcade", StringComparison.OrdinalIgnoreCase);
+                bool isSoftlistFourthLayer = tagValue.Contains(" - ", StringComparison.Ordinal);
+                if (isArcadePlatform || isSoftlistFourthLayer)
+                {
+                    var mnuMameTextSettings = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("MameSoftlistTextLocation")
+                    };
+                    mnuMameTextSettings.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        BtnMameTextSettings_Click(s, e);
+                    };
+                    menu.Items.Add(mnuMameTextSettings);
+                }
+
                 var mnuClearList = new MenuItem { Header = LocalizationManager.GetString("ClearListMenu") };
                 mnuClearList.Click += (s, e) =>
                 {
