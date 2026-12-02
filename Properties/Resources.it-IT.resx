@@ -5577,4 +5577,7 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Apri cartella delle icone</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>Questa piattaforma esiste già. Per modificarne le impostazioni, fai clic su "Modifica piattaforma".</value>
+  </data>
 </root>

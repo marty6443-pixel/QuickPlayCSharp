@@ -5570,4 +5570,7 @@ GPC 版本：{4}
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>開啟 icon 資料夾</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>該平台已存在，若要修改平台設定，請按下「修改平台」。</value>
+  </data>
 </root>

@@ -5570,4 +5570,7 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Open icon folder</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>This platform already exists. To modify its settings, click "Edit Platform".</value>
+  </data>
 </root>

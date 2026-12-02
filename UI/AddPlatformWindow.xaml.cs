@@ -27,6 +27,10 @@ namespace QuickPlayCSharp.UI
         public string SelectedPlatformIcon { get; private set; } = "series.ico";
         public string OnlineImageSearchPlatformNameResult => GetCurrentOnlineImageSearchPlatformName().Trim();
 
+        // 新增模式時用來檢查平台名稱是否已存在；修改模式不做重複檢查。
+        private readonly List<CustomPlatformConfig> _allPlatforms;
+        private readonly bool _isNewPlatform;
+
         // 截圖翻譯偏好字型大小：每個平台獨立保存。
         // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
         public int GameTranslationFontSize { get; private set; } = 36;
@@ -64,6 +68,9 @@ namespace QuickPlayCSharp.UI
         public AddPlatformWindow(CustomPlatformConfig? existingConfig = null, List<CustomPlatformConfig>? allPlatforms = null, string? contextTag = null)
         {
             InitializeComponent();
+
+            _allPlatforms = allPlatforms ?? new List<CustomPlatformConfig>();
+            _isNewPlatform = existingConfig == null;
 
             // 截圖翻譯字型大小預設值：沿用目前 renderer 使用的 36 px。
             SldTranslationFontSize.Value = 36;
@@ -708,6 +715,24 @@ namespace QuickPlayCSharp.UI
                                                        .Where(d => Directory.Exists(d))
                                                        .ToList();
                 ChdExtensions = new List<string> { ".chd" };
+            }
+
+            // 僅在「新增平台」時檢查名稱重複；修改既有平台時不應將自身視為重複。
+            if (_isNewPlatform &&
+                !string.IsNullOrWhiteSpace(PlatformName) &&
+                _allPlatforms.Any(p =>
+                    p != null &&
+                    string.Equals(
+                        (p.PlatformName ?? string.Empty).Trim(),
+                        PlatformName.Trim(),
+                        StringComparison.OrdinalIgnoreCase)))
+            {
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("APW_PlatformAlreadyExists"),
+                    LocalizationManager.GetString("APW_Notice"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
             }
 
             this.DialogResult = true;

@@ -5570,4 +5570,7 @@ GPC バージョン: {4}
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>アイコンフォルダーを開く</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>このプラットフォームは既に存在します。設定を変更するには、「プラットフォームを編集」をクリックしてください。</value>
+  </data>
 </root>

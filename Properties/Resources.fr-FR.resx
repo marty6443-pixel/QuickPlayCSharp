@@ -5577,4 +5577,7 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Ouvrir le dossier des icônes</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>Cette plateforme existe déjà. Pour modifier ses paramètres, cliquez sur « Modifier la plateforme ».</value>
+  </data>
 </root>

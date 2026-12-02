@@ -5577,4 +5577,7 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Abrir pasta de ícones</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>Esta plataforma já existe. Para alterar as suas definições, clique em «Editar plataforma».</value>
+  </data>
 </root>

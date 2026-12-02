@@ -5577,4 +5577,7 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Abrir carpeta de iconos</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>Esta plataforma ya existe. Para modificar su configuración, haga clic en «Editar plataforma».</value>
+  </data>
 </root>

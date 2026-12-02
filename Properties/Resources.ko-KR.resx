@@ -5570,4 +5570,7 @@ GPC 버전: {4}
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>아이콘 폴더 열기</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>이 플랫폼은 이미 존재합니다. 설정을 변경하려면 "플랫폼 수정"을 클릭하세요.</value>
+  </data>
 </root>

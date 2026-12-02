@@ -5577,4 +5577,7 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   <data name="APW_OpenIconFolder" xml:space="preserve">
     <value>Icon-Ordner öffnen</value>
   </data>
+  <data name="APW_PlatformAlreadyExists" xml:space="preserve">
+    <value>Diese Plattform ist bereits vorhanden. Um ihre Einstellungen zu ändern, klicken Sie auf „Plattform bearbeiten“.</value>
+  </data>
 </root>
