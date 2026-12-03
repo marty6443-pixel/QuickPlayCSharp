@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -38,14 +38,13 @@ namespace QuickPlayCSharp.UI
             {
                 if (this.Tag is string targetPlatformName && !string.IsNullOrEmpty(targetPlatformName))
                 {
-                    // 🌟 核心修正：將傳進來的目標名稱也移除 "-SL"，使其能與下拉選單去除 "-SL"後的項目精準比對
-                    string normalizedTarget = targetPlatformName.Replace("-SL", "", StringComparison.OrdinalIgnoreCase).Trim();
-
-                    // 遍歷現有下拉選單的純字串項目
+                    // 使用實際 PlatformName 比對，不移除 -SL，避免不同 Softlist 根節點
+                    // 或名稱相近的平台被錯誤選取。
                     for (int i = 0; i < CboPlatformSelect.Items.Count; i++)
                     {
-                        var itemStr = CboPlatformSelect.Items[i]?.ToString()?.Trim();
-                        if (string.Equals(itemStr, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+                        var item = CboPlatformSelect.Items[i] as ComboBoxItem;
+                        string itemPlatformName = item?.Tag?.ToString()?.Trim() ?? string.Empty;
+                        if (string.Equals(itemPlatformName, targetPlatformName.Trim(), StringComparison.OrdinalIgnoreCase))
                         {
                             // 🚀 物理指針直接咬死！讓預設值與主視窗左側選取的平台 100% 保持一致
                             CboPlatformSelect.SelectedIndex = i;
@@ -118,7 +117,11 @@ namespace QuickPlayCSharp.UI
                         .Trim();
                 }
 
-                CboPlatformSelect.Items.Add(displayName);
+                CboPlatformSelect.Items.Add(new ComboBoxItem
+                {
+                    Content = displayName,
+                    Tag = platformName
+                });
             }
 
             if (CboPlatformSelect.Items.Count > 0)
@@ -135,9 +138,8 @@ namespace QuickPlayCSharp.UI
                 return;
 
             string selectedPlatformName =
-                CboPlatformSelect.SelectedItem
-                    .ToString()!
-                    .Trim();
+                (CboPlatformSelect.SelectedItem as ComboBoxItem)?.Tag?.ToString()?.Trim()
+                ?? CboPlatformSelect.SelectedItem.ToString()!.Trim();
 
             // ============================================================
             // 🎯 只尋找目前下拉選單真正允許選擇的平台

@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System.Diagnostics;
@@ -24,6 +24,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
             _platformName = string.IsNullOrWhiteSpace(platformName) ? "Arcade" : platformName.Trim();
             _jsonPath = GetMameDatabasePath(_platformName);
+            TxtCurrentPlatform.Text = $"目前平台: {_platformName}";
             Title = $"{LocalizationManager.GetString("Mame_Title")} - {_platformName}";
             TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");
             LoadExistingDbInfo();
@@ -97,8 +98,12 @@ namespace QuickPlayCSharp.UI
             {
                 if (useMameExe)
                 {
-                    // MAME XML 僅供本次解析使用，放在 GPC 根目錄的 temp 資料夾，不寫入 dats。
-                    string tempDirectory = AppDataPathManager.TempDirectory;
+                    // MAME XML 僅供本次解析使用；依完整平台名稱分開暫存，
+                    // 避免不同 MAME 衍生平台共用／覆蓋同一份 mame.xml。
+                    string safePlatformName = Uri.EscapeDataString(_platformName);
+                    string tempDirectory = Path.Combine(
+                        AppDataPathManager.TempDirectory,
+                        safePlatformName);
                     Directory.CreateDirectory(tempDirectory);
                     xmlPath = Path.Combine(tempDirectory, "mame.xml");
                     generatedXmlPath = xmlPath;

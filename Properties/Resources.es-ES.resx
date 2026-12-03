@@ -5803,4 +5803,13 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Los nodos raíz y de categoría de Softlist son contenedores organizativos y no se pueden analizar directamente. Seleccione una plataforma Device de cuarto nivel.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Crear otra plataforma arcade desde una exportación de Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>Crear plataforma Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>Introduzca un sufijo (dejar vacío para Arcade):</value>
+  </data>
 </root>

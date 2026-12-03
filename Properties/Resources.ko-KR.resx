@@ -5796,4 +5796,13 @@ GPC 버전: {4}
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Softlist 루트 및 카테고리 노드는 관리용 컨테이너이므로 직접 스캔할 수 없습니다. 4단계 Device 플랫폼을 선택하세요.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Arcade 내보내기 파일로 다른 아케이드 플랫폼 만들기</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>아케이드 플랫폼 만들기</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>접미사를 입력하세요 (비워 두면 Arcade):</value>
+  </data>
 </root>

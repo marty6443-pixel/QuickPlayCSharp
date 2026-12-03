@@ -5803,4 +5803,13 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>I nodi radice e categoria di Softlist sono contenitori organizzativi e non possono essere analizzati direttamente. Selezionare una piattaforma Device di quarto livello.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Crea un’altra piattaforma arcade da un’esportazione Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>Crea piattaforma Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>Inserisci un suffisso (lascia vuoto per Arcade):</value>
+  </data>
 </root>

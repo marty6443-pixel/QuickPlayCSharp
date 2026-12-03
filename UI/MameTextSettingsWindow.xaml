@@ -12,13 +12,24 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <TextBlock x:Name="TxtCurrentPlatform"
+                   Grid.Row="0"
+                   Text="目前平台: "
+                   FontSize="14"
+                   FontWeight="Bold"
+                   Foreground="#FF005BB7"
+                   Margin="0,0,0,14"
+                   VerticalAlignment="Center"/>
+
         <!-- 1. mameinfo.dat -->
-        <TextBlock Grid.Row="0" Text="{loc:Loc MTS_MameInfoPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <TextBlock Grid.Row="1" Text="{loc:Loc MTS_MameInfoPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
+        <Grid Grid.Row="2" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -28,8 +39,8 @@
         </Grid>
 
         <!-- 2. history.dat -->
-        <TextBlock Grid.Row="2" Text="{loc:Loc MTS_HistoryPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
-        <Grid Grid.Row="3" Margin="0,0,0,12">
+        <TextBlock Grid.Row="3" Text="{loc:Loc MTS_HistoryPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
+        <Grid Grid.Row="4" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -39,14 +50,25 @@
         </Grid>
 
         <!-- 3. command.dat -->
-        <TextBlock Grid.Row="4" Text="{loc:Loc MTS_CommandPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
-        <Grid Grid.Row="5" Margin="0,0,0,12">
+        <TextBlock Grid.Row="5" Text="{loc:Loc MTS_CommandPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
+        <Grid Grid.Row="6" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBox x:Name="TxtCommand" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
             <Button Content="{loc:Loc MTS_Browse}" Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseCommand_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+        </Grid>
+
+        <!-- 4. messinfo.dat -->
+        <TextBlock Grid.Row="7" Text="messinfo.dat" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center" Visibility="Collapsed"/>
+        <Grid Grid.Row="8" Margin="0,0,0,12" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="TxtMessInfo" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Padding="4,0" VerticalAlignment="Center"/>
+            <Button Content="{loc:Loc MTS_Browse}" Grid.Column="1" Margin="6,0,0,0" Click="BtnBrowseMessInfo_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
         </Grid>
 
         <!-- 底部按鈕列 -->

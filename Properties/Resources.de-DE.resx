@@ -5803,4 +5803,13 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Softlist-Stamm- und Kategorienodes sind Organisationscontainer und können nicht direkt gescannt werden. Wählen Sie eine Device-Plattform der vierten Ebene aus.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Weitere Arcade-Plattform aus einem Arcade-Export erstellen</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>Arcade-Plattform erstellen</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>Suffix eingeben (leer lassen für Arcade):</value>
+  </data>
 </root>

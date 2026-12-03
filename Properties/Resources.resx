@@ -5796,4 +5796,13 @@ GPC 版本：{4}
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Softlist 根節點與第三層分類是管理用容器，不能直接掃描。請選擇第四層 Device 平台。</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 以 Arcade 匯出檔案建立其他大型電玩平台</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>建立大型電玩平台</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>請輸入副名稱（留白代表 Arcade）：</value>
+  </data>
 </root>

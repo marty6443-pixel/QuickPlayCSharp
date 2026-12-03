@@ -5803,4 +5803,13 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Les nœuds racine et catégorie Softlist sont des conteneurs d’organisation et ne peuvent pas être analysés directement. Sélectionnez une plateforme Device de quatrième niveau.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Créer une autre plateforme arcade depuis un export Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>Créer une plateforme Arcade</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>Saisissez un suffixe (laisser vide pour Arcade) :</value>
+  </data>
 </root>

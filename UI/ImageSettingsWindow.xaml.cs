@@ -233,24 +233,36 @@ namespace QuickPlayCSharp
                 }
                 else
                 {
-                    // 如果傳入的是第三層 Softlist，
-                    // 找不到時不要錯誤選到另一個同名平台。
-                    string baseName =
-                        normalizedInitialPlatform
-                            .Replace(
-                                "-SL",
-                                "",
-                                StringComparison.OrdinalIgnoreCase)
-                            .Trim();
-
-                    match = platformItems.FirstOrDefault(
-                        p => p.DisplayName.Equals(
-                            baseName,
-                            StringComparison.OrdinalIgnoreCase));
-
-                    if (match != null)
+                    // 第三層 Softlist 不提供獨立媒體設定時，依明確 ParentPlatformName
+                    // 找到所屬 Softlist 根平台；不再透過移除 -SL 猜測另一個平台。
+                    string parentName = normalizedInitialPlatform;
+                    var visitedParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    while (visitedParents.Add(parentName))
                     {
-                        CmbPlatforms.SelectedItem = match;
+                        var parentConfig = _platforms.FirstOrDefault(p =>
+                            string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase));
+                        if (parentConfig == null || string.IsNullOrWhiteSpace(parentConfig.ParentPlatformName))
+                            break;
+
+                        parentName = parentConfig.ParentPlatformName.Trim();
+                        var parentMatch = platformItems.FirstOrDefault(p =>
+                            p.ActualName.Equals(parentName, StringComparison.OrdinalIgnoreCase));
+                        if (parentMatch != null)
+                        {
+                            CmbPlatforms.SelectedItem = parentMatch;
+                            break;
+                        }
+                    }
+
+                    // 舊版唯一 Softlist 根節點可能沒有 PlatformRole / ParentPlatformName。
+                    // 僅在沒有新式根節點 metadata 時，明確回到舊名稱 Softlist。
+                    if (CmbPlatforms.SelectedIndex < 0 &&
+                        !_platforms.Any(p => string.Equals(p.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var legacyRoot = platformItems.FirstOrDefault(p =>
+                            p.ActualName.Equals("Softlist", StringComparison.OrdinalIgnoreCase));
+                        if (legacyRoot != null)
+                            CmbPlatforms.SelectedItem = legacyRoot;
                     }
                 }
             }

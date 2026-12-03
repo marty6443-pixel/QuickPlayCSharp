@@ -5796,4 +5796,13 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Softlist root and category nodes are organizational containers and cannot be scanned directly. Select a fourth-level Device platform.</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Create another arcade platform from an Arcade export</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>Create Arcade Platform</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>Enter a suffix (leave blank for Arcade):</value>
+  </data>
 </root>

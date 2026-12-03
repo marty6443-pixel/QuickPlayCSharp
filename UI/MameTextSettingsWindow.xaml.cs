@@ -12,12 +12,14 @@ namespace QuickPlayCSharp.UI
         public string CommandPath { get; private set; } = string.Empty;
         public string MessInfoPath { get; private set; } = string.Empty;
 
-        public MameTextSettingsWindow(string mameInfo, string history, string command, string messInfo)
+        public MameTextSettingsWindow(string mameInfo, string history, string command, string messInfo, string platformName)
         {
             InitializeComponent();
+            TxtCurrentPlatform.Text = $"目前平台: {platformName}";
             TxtMameInfo.Text = mameInfo;
             TxtHistory.Text = history;
             TxtCommand.Text = command;
+            TxtMessInfo.Text = messInfo;
         }
 
         private void BtnBrowseMameInfo_Click(object sender, RoutedEventArgs e)
@@ -53,11 +55,23 @@ namespace QuickPlayCSharp.UI
                 TxtCommand.Text = selectedPath;
         }
 
+        private void BtnBrowseMessInfo_Click(object sender, RoutedEventArgs e)
+        {
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtMessInfo.Text,
+                $"{LocalizationManager.GetString("MTS_AllFiles")}|messinfo.dat;*.dat|{LocalizationManager.GetString("MTS_AllFiles")}|*.*",
+                "Select messinfo.dat");
+
+            if (selectedPath != null)
+                TxtMessInfo.Text = selectedPath;
+        }
+
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             MameInfoPath = TxtMameInfo.Text.Trim();
             HistoryPath = TxtHistory.Text.Trim();
             CommandPath = TxtCommand.Text.Trim();
+            MessInfoPath = TxtMessInfo.Text.Trim();
             DialogResult = true;
             Close();
         }

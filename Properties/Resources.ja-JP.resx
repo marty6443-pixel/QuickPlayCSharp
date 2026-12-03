@@ -5796,4 +5796,13 @@ GPC バージョン: {4}
   <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
     <value>Softlist のルートおよびカテゴリーノードは管理用コンテナーのため、直接スキャンできません。第4階層の Device プラットフォームを選択してください。</value>
   </data>
+  <data name="CreateArcadeVariantFromExportMenu" xml:space="preserve">
+    <value>📥 Arcade のエクスポートから別のアーケードプラットフォームを作成</value>
+  </data>
+  <data name="CreateArcadeSuffixTitle" xml:space="preserve">
+    <value>アーケードプラットフォームの作成</value>
+  </data>
+  <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
+    <value>サフィックスを入力してください（空欄の場合は Arcade）：</value>
+  </data>
 </root>

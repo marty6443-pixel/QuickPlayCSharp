@@ -1,4 +1,4 @@
-﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
@@ -58,6 +58,7 @@ namespace QuickPlayCSharp.UI
 
             string category = config.Category ?? string.Empty;
             string platName = config.PlatformName ?? string.Empty;
+            TxtCurrentPlatform.Text = $"目前平台: {platName}";
 
             // 🎯【全方位大型電玩與 Softlist 判定】：只要是大類叫大型電玩、或者平台名稱結尾是 -SL、或者是 Softlist 容器、或是具備裝置 XML 路徑的，一律走大型電玩/Softlist 共用介面！
             bool isArcade = category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase) ||
