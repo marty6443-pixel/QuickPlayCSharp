@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -37,7 +37,22 @@ namespace QuickPlayCSharp.Core
             new LanguageOption("it-IT", "Italiano")
         };
 
+        public const string SystemLanguageCode = "system";
+
+        // CurrentCultureCode 是本次啟動實際使用的語言；
+        // SelectedLanguageCode 則是使用者選擇的模式（system 或固定語言）。
         public static string CurrentCultureCode { get; private set; } = "zh-TW";
+        public static string SelectedLanguageCode { get; private set; } = SystemLanguageCode;
+
+        public static IReadOnlyList<LanguageOption> GetLanguageOptions()
+        {
+            var options = new List<LanguageOption>
+            {
+                new LanguageOption(SystemLanguageCode, GetString("UiLanguageSystem"))
+            };
+            options.AddRange(SupportedLanguages);
+            return options;
+        }
 
         public static void Initialize()
         {
@@ -55,27 +70,44 @@ namespace QuickPlayCSharp.Core
                 // 設定檔損毀或無法讀取時，回退到 Windows 語言，不阻斷啟動。
             }
 
-            string cultureCode = IsSupported(savedCulture)
-                ? savedCulture!
-                : ResolveWindowsCulture();
+            // 沒有設定檔、設定值為 system 或舊設定無效時，預設跟隨 Windows 語言。
+            // 舊版設定檔保存的 zh-TW / en-US 等值仍視為使用者指定的固定語言。
+            SelectedLanguageCode =
+                string.Equals(savedCulture, SystemLanguageCode, StringComparison.OrdinalIgnoreCase)
+                    ? SystemLanguageCode
+                    : IsSupported(savedCulture) ? savedCulture! : SystemLanguageCode;
+
+            string cultureCode = SelectedLanguageCode == SystemLanguageCode
+                ? ResolveWindowsCulture()
+                : SelectedLanguageCode;
             ApplyCulture(cultureCode);
         }
 
         public static void SaveLanguage(string cultureCode)
         {
-            if (!IsSupported(cultureCode))
+            if (!string.Equals(cultureCode, SystemLanguageCode, StringComparison.OrdinalIgnoreCase) &&
+                !IsSupported(cultureCode))
                 throw new ArgumentException("Unsupported UI language.", nameof(cultureCode));
 
             Directory.CreateDirectory(ConfigDirectory);
             string json = JsonSerializer.Serialize(
-                new LanguageConfig { CultureCode = cultureCode },
+                new LanguageConfig
+                {
+                    CultureCode = string.Equals(cultureCode, SystemLanguageCode, StringComparison.OrdinalIgnoreCase)
+                        ? SystemLanguageCode
+                        : SupportedLanguages.First(x => x.CultureCode.Equals(cultureCode, StringComparison.OrdinalIgnoreCase)).CultureCode
+                },
                 new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(ConfigPath, json);
         }
 
         public static string GetString(string key)
         {
-            string value = ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? $"!{key}!";
+            // UI 語言只會透過設定視窗儲存並重新啟動後變更。
+            // 明確使用已選定的 CurrentCultureCode，避免背景工作執行緒或第三方程式碼
+            // 改動 CurrentUICulture 時，造成個別視窗突然回退成英文。
+            CultureInfo uiCulture = CultureInfo.GetCultureInfo(CurrentCultureCode);
+            string value = ResourceManager.GetString(key, uiCulture) ?? $"!{key}!";
 
 #if GPC_WINDOWS7
             // Windows 7 build: remove leading icon glyphs unavailable in older system fonts.

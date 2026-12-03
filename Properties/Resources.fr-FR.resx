@@ -19,7 +19,7 @@
     <value>Sélectionnez la langue de l’interface de GPC :</value>
   </data>
   <data name="UiLanguageRestartNote" xml:space="preserve">
-    <value>Le changement de langue prendra effet au prochain redémarrage de GPC. Au premier démarrage, GPC suit automatiquement la langue d’affichage de Windows.</value>
+    <value>Lorsque « Langue du système » est sélectionnée, GPC suit la langue d’affichage de Windows à chaque démarrage et la conserve jusqu’à sa fermeture. Une langue fixe est indépendante des paramètres linguistiques de Windows. Les modifications prennent effet après le redémarrage de GPC.</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Enregistrer</value>
@@ -5791,4 +5791,7 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="ASW_GroupByMameName" xml:space="preserve"><value>Regroupement automatique (par nom MAME)</value></data>
   <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>Regroupement automatique (par données de base de la plateforme)</value></data>
   <data name="ASW_NoAutoGroup" xml:space="preserve"><value>Ne pas regrouper automatiquement</value></data>
+<data name="ASW_MixType" xml:space="preserve"><value>Mode Mixte (Non-Merge puis Merge)</value></data><data name="ASW_QuickMode" xml:space="preserve"><value>Mode rapide (plus rapide, mais des erreurs sont possibles)</value></data><data name="ScanProgress_Title" xml:space="preserve"><value>Progression de l’analyse ROM</value></data><data name="ScanProgress_Preparing" xml:space="preserve"><value>Préparation de l’analyse...</value></data><data name="ScanProgress_Cancel" xml:space="preserve"><value>Annuler l’analyse</value></data><data name="ScanProgress_Cancelling" xml:space="preserve"><value>Annulation...</value></data><data name="ScanProgress_Counts" xml:space="preserve"><value>Traités : {0}    OK : {1}    Échecs : {2}</value></data><data name="ScanProgress_Elapsed" xml:space="preserve"><value>Temps écoulé : {0}</value></data><data name="ScanProgress_Verifying" xml:space="preserve"><value>Vérification des ensembles ROM avec l’émulateur sélectionné...</value></data><data name="ScanProgress_Matching" xml:space="preserve"><value>Correspondance des fichiers ROM...</value></data><data name="ScanProgress_Done" xml:space="preserve"><value>Analyse terminée.</value></data><data name="ScanProgress_Cancelled" xml:space="preserve"><value>Analyse annulée.</value></data><data name="ScanProgress_Grouping" xml:space="preserve"><value>Création des groupes de jeux...</value></data>  <data name="UiLanguageSystem" xml:space="preserve">
+    <value>Langue du système (selon les paramètres de Windows)</value>
+  </data>
 </root>

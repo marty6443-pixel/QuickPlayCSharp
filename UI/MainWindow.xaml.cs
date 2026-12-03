@@ -1853,6 +1853,9 @@ namespace QuickPlayCSharp.UI
             // 否則新路徑無法再靠舊 cache 對回來時，最愛 / 經典系列會遺失。
             public bool IsFavorite { get; set; }
             public string Series { get; set; } = string.Empty;
+
+            // 累計遊玩時間（秒）；舊版 JSON 沒有此欄位時預設為 0。
+            public long TotalPlayTimeSeconds { get; set; }
         }
 
         // ====================================================================
@@ -4144,6 +4147,8 @@ namespace QuickPlayCSharp.UI
                 rom.IsGroupParent = false;
                 rom.IsGroupChild = false;
                 rom.GroupId = string.Empty;
+                if (!string.IsNullOrWhiteSpace(rom.MameName))
+                    rom.RomFileName = rom.MameName;
                 rom.IsVisibleOnList = true;
                 rom.DisplayMargin = "0,0,0,0";
                 rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
@@ -4238,7 +4243,8 @@ namespace QuickPlayCSharp.UI
                 // ★ 一般平台搬家時也要保留使用者狀態。
                 // 「我的最愛」與「經典系列」都是跟著實際遊戲走，不應因 RomPath 改變而遺失。
                 IsFavorite = rom.IsFavorite,
-                Series = rom.Series ?? string.Empty
+                Series = rom.Series ?? string.Empty,
+                TotalPlayTimeSeconds = Math.Max(0L, rom.TotalPlayTimeSeconds)
             };
         }
 
@@ -4373,6 +4379,7 @@ namespace QuickPlayCSharp.UI
             // 這裡仍可直接恢復「我的最愛」與「經典系列」。
             rom.IsFavorite = record.IsFavorite;
             rom.Series = record.Series ?? string.Empty;
+            rom.TotalPlayTimeSeconds = Math.Max(0L, record.TotalPlayTimeSeconds);
         }
 
         // ====================================================================
@@ -5221,7 +5228,7 @@ namespace QuickPlayCSharp.UI
 
         private static bool PlatformBasicRecordsEqual(PlatformBasicGameRecord a, PlatformBasicGameRecord b)
         {
-            // RomFileName 是分組識別鍵，不參與內容比較；其餘 14 欄位任何一項不同即視為衝突。
+            // RomFileName 是分組識別鍵，不參與內容比較；其餘資料欄位任何一項不同即視為衝突。
             return string.Equals(a.RomName ?? string.Empty, b.RomName ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.AlternativeName ?? string.Empty, b.AlternativeName ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.GameType ?? string.Empty, b.GameType ?? string.Empty, StringComparison.Ordinal) &&
@@ -5233,7 +5240,8 @@ namespace QuickPlayCSharp.UI
                    string.Equals(a.Parameters ?? string.Empty, b.Parameters ?? string.Empty, StringComparison.Ordinal) &&
                    string.Equals(a.GameMediaType ?? "Default", b.GameMediaType ?? "Default", StringComparison.Ordinal) &&
                    a.IsFavorite == b.IsFavorite &&
-                   string.Equals(a.Series ?? string.Empty, b.Series ?? string.Empty, StringComparison.Ordinal);
+                   string.Equals(a.Series ?? string.Empty, b.Series ?? string.Empty, StringComparison.Ordinal) &&
+                   Math.Max(0L, a.TotalPlayTimeSeconds) == Math.Max(0L, b.TotalPlayTimeSeconds);
         }
 
         private bool BuildPlatformBasicGameDataCore()
@@ -13117,6 +13125,207 @@ namespace QuickPlayCSharp.UI
             return "English";
         }
 
+        private async Task<HashSet<string>> RunNativeRomVerificationAsync(
+            Emulator emulator,
+            IEnumerable<string> romDirectories,
+            bool isSoftlist,
+            string softlistName,
+            RomScanProgressWindow progressWindow,
+            List<string> verificationErrors,
+            IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? romStatusBySet = null)
+        {
+            if (emulator == null || string.IsNullOrWhiteSpace(emulator.ExecutablePath) || !File.Exists(emulator.ExecutablePath))
+                throw new FileNotFoundException("所選模擬器執行檔不存在，無法執行 ROM 驗證。", emulator?.ExecutablePath);
+
+            var paths = (romDirectories ?? Enumerable.Empty<string>())
+                .Where(p => !string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (paths.Count == 0)
+                throw new DirectoryNotFoundException("沒有可供 MAME 驗證的 ROM／CHD 搜尋目錄。");
+
+            var verified = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var badSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var setsWithIgnoredDumpIssues = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var setsWithActionableIssues = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int processed = 0, good = 0, failed = 0;
+            var parseLock = new object();
+            var startInfo = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = emulator.ExecutablePath,
+                WorkingDirectory = Path.GetDirectoryName(emulator.ExecutablePath) ?? AppDomain.CurrentDomain.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("-rompath");
+            startInfo.ArgumentList.Add(string.Join(";", paths));
+            if (isSoftlist)
+            {
+                startInfo.ArgumentList.Add("-verifysoftlist");
+                startInfo.ArgumentList.Add(softlistName);
+            }
+            else
+            {
+                startInfo.ArgumentList.Add("-verifyroms");
+                startInfo.ArgumentList.Add("*");
+            }
+
+            // MAME 的 BAD_DUMP / NO_DUMP 是資料庫狀態，不是使用者 ROM 收藏錯誤。
+            // 只有資料庫狀態與 MAME 診斷內容相符時，才忽略該筆診斷；其他錯誤仍須保留。
+            bool IsKnownDumpStatus(string setName, string line, out bool ignored)
+            {
+                ignored = false;
+                if (romStatusBySet == null || !romStatusBySet.TryGetValue(setName, out var romStatuses))
+                    return false;
+
+                var detail = System.Text.RegularExpressions.Regex.Match(line,
+                    @"^\s*.+?\s+:\s+(?<rom>.*?)\s*\(\d+\s+bytes\)\s*-\s*(?<reason>.+?)\s*$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (!detail.Success) return false;
+
+                string romName = detail.Groups["rom"].Value.Trim();
+                string reason = detail.Groups["reason"].Value.Trim();
+                if (!romStatuses.TryGetValue(romName, out string? dbStatus)) return false;
+
+                bool noDumpDiagnostic = reason.IndexOf("NO GOOD DUMP KNOWN", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool badDumpDiagnostic = reason.IndexOf("NEEDS REDUMP", StringComparison.OrdinalIgnoreCase) >= 0;
+                ignored = (noDumpDiagnostic && string.Equals(dbStatus, "nodump", StringComparison.OrdinalIgnoreCase)) ||
+                          (badDumpDiagnostic && string.Equals(dbStatus, "baddump", StringComparison.OrdinalIgnoreCase));
+                return noDumpDiagnostic || badDumpDiagnostic;
+            }
+
+            using var process = new System.Diagnostics.Process { StartInfo = startInfo, EnableRaisingEvents = true };
+            var outputDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var errorDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void ParseLine(string? line)
+            {
+                if (string.IsNullOrWhiteSpace(line)) return;
+
+                var match = System.Text.RegularExpressions.Regex.Match(line,
+                    @"(?i)romset\s+([^\s]+).*?\bis\s+(good|best available|bad)");
+                if (match.Success)
+                {
+                    string setName = match.Groups[1].Value.Trim();
+                    string gameName = isSoftlist && setName.Contains(':')
+                        ? setName.Substring(setName.IndexOf(':') + 1)
+                        : setName;
+                    string status = match.Groups[2].Value;
+                    lock (parseLock)
+                    {
+                        processed++;
+                        if (status.Equals("good", StringComparison.OrdinalIgnoreCase) ||
+                            status.Equals("best available", StringComparison.OrdinalIgnoreCase))
+                        {
+                            verified.Add(gameName);
+                            good++;
+                        }
+                        else
+                        {
+                            badSets.Add(gameName);
+                        }
+                    }
+                    progressWindow.SetCurrent(setName);
+                    lock (parseLock) progressWindow.SetCounts(processed, good, failed);
+                    return;
+                }
+
+                // MAME 的逐 ROM 診斷文字本身已明確代表資料庫定義的 NO_DUMP / BAD_DUMP：
+                // "NO GOOD DUMP KNOWN" 對應 NO_DUMP，"NEEDS REDUMP" 對應 BAD_DUMP。
+                // 不再依賴 mame_db.json 的 ROM 名稱／Status 對照，避免共用 ROM、
+                // BIOS/Device ROM 或不同 MAME XML 版本造成名稱對不上而誤寫入 Lost Log。
+                // 這兩種狀態不屬於使用者 ROM 收藏缺失；但同一 Set 其他真正錯誤仍照常記錄。
+                bool isKnownDumpDiagnostic =
+                    line.IndexOf("NO GOOD DUMP KNOWN", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    line.IndexOf("NEEDS REDUMP", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isKnownDumpDiagnostic)
+                {
+                    var knownSetMatch = System.Text.RegularExpressions.Regex.Match(line,
+                        @"^\\s*(?<set>.+?)\\s+:\\s+(?<rest>.+)$");
+                    if (knownSetMatch.Success)
+                    {
+                        string knownSetName = knownSetMatch.Groups["set"].Value.Trim();
+                        string knownGameName = isSoftlist && knownSetName.Contains(':')
+                            ? knownSetName.Substring(knownSetName.IndexOf(':') + 1).Trim()
+                            : knownSetName;
+                        lock (parseLock) setsWithIgnoredDumpIssues.Add(knownGameName);
+                    }
+                    return;
+                }
+
+                // 解析其他逐 ROM 診斷行；真正的 NOT FOUND / WRONG CHECKSUM 等仍須列入 Log。
+                var setMatch = System.Text.RegularExpressions.Regex.Match(line,
+                    @"^\s*(?<set>.+?)\s+:\s+(?<rest>.+)$");
+                if (setMatch.Success)
+                {
+                    string setName = setMatch.Groups["set"].Value.Trim();
+                    string gameName = isSoftlist && setName.Contains(':')
+                        ? setName.Substring(setName.IndexOf(':') + 1).Trim()
+                        : setName;
+                    bool knownDumpLine = IsKnownDumpStatus(gameName, line, out bool ignoredDumpIssue);
+                    if (knownDumpLine && ignoredDumpIssue)
+                    {
+                        lock (parseLock) setsWithIgnoredDumpIssues.Add(gameName);
+                        return;
+                    }
+
+                    if (line.IndexOf("NOT FOUND", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        line.IndexOf("WRONG CHECKSUM", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        line.IndexOf("NEEDS REDUMP", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        line.IndexOf("NO GOOD DUMP KNOWN", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        line.IndexOf("missing", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        lock (parseLock)
+                        {
+                            setsWithActionableIssues.Add(gameName);
+                            verificationErrors.Add(line.Trim());
+                        }
+                        return;
+                    }
+                }
+                else if (line.IndexOf("WRONG CHECKSUM", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         line.IndexOf("missing", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    lock (verificationErrors) verificationErrors.Add(line.Trim());
+                }
+            }
+
+            process.OutputDataReceived += (_, e) => { if (e.Data == null) outputDone.TrySetResult(true); else ParseLine(e.Data); };
+            process.ErrorDataReceived += (_, e) => { if (e.Data == null) errorDone.TrySetResult(true); else ParseLine(e.Data); };
+            progressWindow.CancelRequestedChanged += (_, _) =>
+            {
+                try { if (!process.HasExited) process.Kill(true); } catch { }
+            };
+
+            if (!process.Start()) throw new InvalidOperationException("無法啟動所選模擬器進行 ROM 驗證。");
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            await Task.WhenAll(process.WaitForExitAsync(), outputDone.Task, errorDone.Task);
+            if (progressWindow.CancelRequested) throw new OperationCanceledException("使用者取消 ROM 驗證。");
+
+            // 對於 MAME 回報 is bad 的 Set：若它至少有一筆已由資料庫確認的
+            // NO_DUMP / BAD_DUMP 診斷，且沒有任何其他可歸責使用者的錯誤，視為通過驗證。
+            lock (parseLock)
+            {
+                foreach (string setName in badSets)
+                {
+                    if (setsWithIgnoredDumpIssues.Contains(setName) && !setsWithActionableIssues.Contains(setName))
+                    {
+                        verified.Add(setName);
+                    }
+                    else
+                    {
+                        failed++;
+                    }
+                }
+                good = verified.Count;
+            }
+            progressWindow.SetCounts(processed, good, failed);
+            GpcDebug.WriteLine($"[RomVerify] Emulator={emulator.ExecutablePath}, Softlist={isSoftlist}, SetCount={processed}, Good={good}, Failed={failed}, IgnoredDumpSets={setsWithIgnoredDumpIssues.Count}, ExitCode={process.ExitCode}");
+            return verified;
+        }
+
         private async System.Threading.Tasks.Task ExecuteRomScanAsync(CustomPlatformConfig targetPlatformConfig, string currentPlatform)
         {
             if (_isOnlineImageSearchActive)
@@ -13135,6 +13344,8 @@ namespace QuickPlayCSharp.UI
 
             // 僅一般平台資料移植流程需要在 Scan 前還原、結束後重套名稱交換規則。
             bool restoreGeneralPlatformNameExchange = false;
+            List<GameRom>? scanPlatformBackup = null;
+            bool scanPlatformRemovedForRebuild = false;
 
             // --- 🚨 【排查點/修正點】：清理舊平台殘留的孤兒 ROM ---
             var validPlatforms = _customPlatforms.Select(p => p.PlatformName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -13183,7 +13394,13 @@ namespace QuickPlayCSharp.UI
 
             List<string> customExtensions =
                 advancedScanWin.FilteredExtensions ?? new List<string>();
-            bool isMerge = advancedScanWin.IsMergeType;
+            RomScanProgressWindow? scanProgressWindow = null;
+            if (isArcade || isSoftlistDevice)
+            {
+                scanProgressWindow = new RomScanProgressWindow { Owner = this };
+                scanProgressWindow.Show();
+                scanProgressWindow.SetPhase(LocalizationManager.GetString("ScanProgress_Preparing"));
+            }
 
             BtnScan.IsEnabled = false;
             ScanProgressBar.Visibility = Visibility.Visible;
@@ -13241,6 +13458,22 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text = LocalizationManager.GetString("StatusSoftlistParsing");
                     var softwareList = await Task.Run(() => ParseSoftlistXml(targetPlatformConfig.DeviceXmlPath!));
                     string fileNameWithoutExt = Path.GetFileNameWithoutExtension(targetPlatformConfig.DeviceXmlPath!);
+                    HashSet<string>? verifiedSoftlist = null;
+                    var softlistVerificationErrors = new List<string>();
+                    if (!advancedScanWin.IsQuickMode)
+                    {
+                        scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Verifying"), fileNameWithoutExt);
+                        var softlistRomStatuses = softwareList.ToDictionary(
+                            g => g.Name,
+                            g => (IReadOnlyDictionary<string, string>)g.Roms
+                                .Where(r => !string.IsNullOrWhiteSpace(r.Name))
+                                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                                .ToDictionary(group => group.Key, group => group.First().Status ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+                            StringComparer.OrdinalIgnoreCase);
+                        verifiedSoftlist = await RunNativeRomVerificationAsync(
+                            assignedEmu, advancedScanWin.ArcadeRomDirectories.Concat(advancedScanWin.ArcadeChdDirectories),
+                            true, fileNameWithoutExt, scanProgressWindow!, softlistVerificationErrors, softlistRomStatuses);
+                    }
 
                     // 1. 建立高效率 O(1) 字典快取
                     var softGameDict = softwareList.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
@@ -13250,25 +13483,41 @@ namespace QuickPlayCSharp.UI
                     int totalDbCount = softwareList.Count;
 
                     string platformLogFolder = Path.Combine(
-                        AppDataPathManager.DataRootDirectory, "logs", "platforms");
+                        AppDataPathManager.LogsDirectory, "platforms");
                     Directory.CreateDirectory(platformLogFolder);
                     string lostFilePath = Path.Combine(
                         platformLogFolder, $"{fileNameWithoutExt}_lost.log");
                     List<string> lostList = new List<string>();
+                    lostList.AddRange(softlistVerificationErrors.Select(e => "[MAME Verify] " + e));
 
                     // 2. 移除該平台舊的資料，避免重複累積。
                     // 注意：先保存既有身分集合，再重建平台資料；不以此集合跳過掃描。
+                    scanPlatformBackup = _allScannedRoms
+                        .Where(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                        .Select(CloneRomForDiskSnapshot).ToList();
                     _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    scanPlatformRemovedForRebuild = true;
 
                     List<GameRom> platformRoms = new List<GameRom>();
 
                     // 🎯 取得是否開啟合併模式
-                    bool isSoftlistMerge = advancedScanWin.IsMergeType;
+                    bool isSoftlistMerge = advancedScanWin.RomScanMode != 1;
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Matching"));
 
                     // 3. 第一階段：極速檔案配對迴圈 (使用暫存清單，不直接碰觸大庫)
+                    int softProcessed = 0;
                     foreach (var soft in softwareList)
                     {
+                        if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
+                        softProcessed++;
+                        scanProgressWindow?.SetCurrent(soft.Name);
                         string foundPath = "";
+                        if (verifiedSoftlist != null && !verifiedSoftlist.Contains(soft.Name ?? string.Empty))
+                        {
+                            lostList.Add($"{soft.Name} - MAME 驗證未通過或未回報 OK");
+                            scanProgressWindow?.SetCounts(softProcessed, foundCount, lostList.Count);
+                            continue;
+                        }
 
                         // 核心判斷邏輯
                         if (string.IsNullOrEmpty(soft.DiskName))
@@ -13292,10 +13541,6 @@ namespace QuickPlayCSharp.UI
                                 }
                             }
 
-                            if (string.IsNullOrEmpty(foundPath))
-                            {
-                                foundPath = assignedEmu.ExecutablePath;
-                            }
                         }
                         else
                         {
@@ -13330,10 +13575,6 @@ namespace QuickPlayCSharp.UI
 
                                 foundPath = FindFileInDirectories(targetChdPaths, $"{soft.DiskName}.chd");
 
-                                if (string.IsNullOrEmpty(foundPath))
-                                {
-                                    foundPath = assignedEmu.ExecutablePath;
-                                }
                             }
                         }
 
@@ -13364,10 +13605,12 @@ namespace QuickPlayCSharp.UI
 
                             platformRoms.Add(newRom);
                             foundCount++;
+                            scanProgressWindow?.SetCounts(softProcessed, foundCount, lostList.Count);
                         }
                         else
                         {
                             lostList.Add(soft.Name ?? string.Empty);
+                            scanProgressWindow?.SetCounts(softProcessed, foundCount, lostList.Count);
                         }
                     }
 
@@ -13378,12 +13621,8 @@ namespace QuickPlayCSharp.UI
                     // 5. 輸出遺漏清單
                     try
                     {
-                        string softlistDatsDir = Path.Combine(AppDataPathManager.DataDirectory, "Softlist");
-                        if (!Directory.Exists(softlistDatsDir))
-                        {
-                            Directory.CreateDirectory(softlistDatsDir);
-                        }
-
+                        // 舊版曾建立 dats/Softlist，但目前 Softlist 資料已存於平台基本資料庫、
+                        // ROM 快取及 logs/platforms；不再建立這個沒有實際用途的空資料夾。
                         if (!string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath))
                         {
                             await File.WriteAllLinesAsync(lostFilePath, lostList);
@@ -13410,7 +13649,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
                     // 5. 第二階段：如果開啟自動分組，在記憶體中建立 Parent/Child 結構與容器
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Grouping"));
                     if (advancedScanWin.AutoGroupMode == 0)
                     {
                         List<GameRom> finalProcessedRoms = new List<GameRom>();
@@ -13468,7 +13709,9 @@ namespace QuickPlayCSharp.UI
                                     finalProcessedRoms.Add(parentAsChild);
                                 }
                             }
-                            else if (softGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) && !string.IsNullOrEmpty(childInfo.ParentName))
+                            else if (softGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) &&
+                                     !string.IsNullOrEmpty(childInfo.ParentName) &&
+                                     platformRoms.Any(r => string.Equals(r.MameName, childInfo.ParentName, StringComparison.OrdinalIgnoreCase)))
                             {
                                 // C. 一般的 Clone 子項目
                                 rom.IsGroupChild = true;
@@ -13490,7 +13733,8 @@ namespace QuickPlayCSharp.UI
                             }
                             else
                             {
-                                // D. 獨立遊戲
+                                // D. Parent 不在本次掃描結果時，Clone 必須獨立顯示並使用自己的 MAME 代號。
+                                rom.RomFileName = rom.MameName ?? string.Empty;
                                 rom.IsGroupParent = false;
                                 rom.IsGroupChild = false;
                                 rom.IsVisibleOnList = true;
@@ -13537,6 +13781,7 @@ namespace QuickPlayCSharp.UI
                                 if (!string.IsNullOrWhiteSpace(basic.GameType)) rom.GameType = basic.GameType;
                                 if (!string.IsNullOrWhiteSpace(basic.Language)) rom.Language = basic.Language;
                                 if (!string.IsNullOrWhiteSpace(basic.AlternativeName)) rom.AlternativeName = basic.AlternativeName;
+                                rom.TotalPlayTimeSeconds = Math.Max(0L, basic.TotalPlayTimeSeconds);
                             }
 
                             if (_cachedGameAISettings?.RenameAction != "KeepName")
@@ -13548,6 +13793,8 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Done"));
                     // 8. 批次加入總大庫並排序
                     _allScannedRoms.AddRange(platformRoms);
                     _allScannedRoms.Sort((x, y) => string.Compare(x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty, StringComparison.CurrentCulture));
@@ -13586,29 +13833,64 @@ namespace QuickPlayCSharp.UI
 
                     // 1. 建立高效率 O(1) 字典快取
                     var mameGameDict = mameGames.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
+                    HashSet<string>? verifiedMame = null;
+                    var mameVerificationErrors = new List<string>();
+                    if (!advancedScanWin.IsQuickMode)
+                    {
+                        scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Verifying"), "MAME");
+                        var mameRomStatuses = mameGames.ToDictionary(
+                            g => g.Name,
+                            g => (IReadOnlyDictionary<string, string>)g.Roms
+                                .Where(r => !string.IsNullOrWhiteSpace(r.Name))
+                                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                                .ToDictionary(group => group.Key, group => group.First().Status ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+                            StringComparer.OrdinalIgnoreCase);
+                        verifiedMame = await RunNativeRomVerificationAsync(
+                            assignedEmu, advancedScanWin.ArcadeRomDirectories.Concat(advancedScanWin.ArcadeChdDirectories),
+                            false, string.Empty, scanProgressWindow!, mameVerificationErrors, mameRomStatuses);
+                    }
 
                     int foundCount = 0;
                     int totalDbCount = mameGames.Count(g => !g.IsBios && !g.IsDevice && g.IsRunnable);
 
                     string platformLogFolder = Path.Combine(
-                        AppDataPathManager.DataRootDirectory, "logs", "platforms");
+                        AppDataPathManager.LogsDirectory, "platforms");
                     Directory.CreateDirectory(platformLogFolder);
                     string lostFilePath = Path.Combine(platformLogFolder, "mame_lost.log");
                     List<string> lostlist = new List<string>();
+                    lostlist.AddRange(mameVerificationErrors.Select(e => "[MAME Verify] " + e));
 
                     var existingPaths = new HashSet<string>(_allScannedRoms.Select(r => r.RomPath), StringComparer.OrdinalIgnoreCase);
                     // 2. 移除該平台舊的資料，避免重複累積
+                    scanPlatformBackup = _allScannedRoms
+                        .Where(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                        .Select(CloneRomForDiskSnapshot).ToList();
                     _allScannedRoms.RemoveAll(r => r.Platform.Equals(currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    scanPlatformRemovedForRebuild = true;
 
                     List<GameRom> platformRoms = new List<GameRom>();
 
-                    // 3. 第一階段：極速檔案配對迴圈 (完全避開慢速搜尋)
+                    // 3. 第一階段：依 Merge / Non-Merge / Mix 模式配對
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Matching"));
+                    int mameProcessed = 0;
                     foreach (var game in mameGames)
                     {
+                        if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
                         if (game.IsBios || game.IsDevice || !game.IsRunnable) continue;
+                        mameProcessed++;
+                        scanProgressWindow?.SetCurrent(game.Name);
+
+                        bool specialNoRom = game.NoROMDISK || game.IsAllNoDump;
+                        if (verifiedMame != null && !specialNoRom && !verifiedMame.Contains(game.Name))
+                        {
+                            lostlist.Add($"{game.Name} - MAME 驗證未通過或未回報 OK");
+                            scanProgressWindow?.SetCounts(mameProcessed, foundCount, lostlist.Count);
+                            continue;
+                        }
 
                         string foundPath = "";
-                        string targetName = (isMerge && game.Source != "") ? game.Source : game.Name;
+                        string targetName = advancedScanWin.RomScanMode == 0 && !string.IsNullOrEmpty(game.Source)
+                            ? game.Source : game.Name;
 
                         if (game.NoROMDISK)
                         {
@@ -13617,6 +13899,8 @@ namespace QuickPlayCSharp.UI
                         else if (string.IsNullOrEmpty(game.DiskName))
                         {
                             foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+                            if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
+                                foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
                             if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
                             {
                                 foundPath = assignedEmu.ExecutablePath;
@@ -13625,15 +13909,19 @@ namespace QuickPlayCSharp.UI
                         else
                         {
                             foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+                            if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
+                                foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
 
                             if (string.IsNullOrEmpty(foundPath))
                             {
                                 List<string> targetChdPaths = new List<string>();
                                 foreach (var baseDir in advancedScanWin.ArcadeChdDirectories)
                                 {
-                                    string subFolder = (advancedScanWin.IsChdMergeType && !string.IsNullOrEmpty(game.Source))
-                                                        ? game.Source
-                                                        : game.Name;
+                                    string subFolder = advancedScanWin.RomScanMode == 2
+                                        ? game.Name
+                                        : (advancedScanWin.RomScanMode == 0 && advancedScanWin.IsChdMergeType && !string.IsNullOrEmpty(game.Source)
+                                            ? game.Source
+                                            : game.Name);
 
                                     string fullChdPath = Path.Combine(baseDir, subFolder);
                                     if (Directory.Exists(fullChdPath))
@@ -13643,6 +13931,12 @@ namespace QuickPlayCSharp.UI
                                 }
 
                                 foundPath = FindFileInDirectories(targetChdPaths, $"{game.DiskName}.chd");
+                                if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
+                                {
+                                    var mergeChdPaths = advancedScanWin.ArcadeChdDirectories
+                                        .Select(d => Path.Combine(d, game.Source)).Where(Directory.Exists).ToList();
+                                    foundPath = FindFileInDirectories(mergeChdPaths, $"{game.DiskName}.chd");
+                                }
                                 if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
                                 {
                                     foundPath = assignedEmu.ExecutablePath;
@@ -13671,10 +13965,12 @@ namespace QuickPlayCSharp.UI
 
                             platformRoms.Add(newRom);
                             foundCount++;
+                            scanProgressWindow?.SetCounts(mameProcessed, foundCount, lostlist.Count);
                         }
                         else
                         {
                             lostlist.Add(game.Name);
+                            scanProgressWindow?.SetCounts(mameProcessed, foundCount, lostlist.Count);
                         }
                     }
                     await File.WriteAllLinesAsync(lostFilePath, lostlist);
@@ -13694,7 +13990,9 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
                     // 4. 第二階段：如果開啟自動分組，利用 O(1) 字典在記憶體中瞬間完成血緣建構
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Grouping"));
                     if (advancedScanWin.AutoGroupMode == 0)
                     {
                         // 建立本平台 MameName -> Rom 物件的對應字典
@@ -13754,9 +14052,11 @@ namespace QuickPlayCSharp.UI
                                     finalProcessedRoms.Add(parentAsChild);
                                 }
                             }
-                            else if (mameGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) && !string.IsNullOrEmpty(childInfo.ParentName))
+                            else if (mameGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) &&
+                                     !string.IsNullOrEmpty(childInfo.ParentName) &&
+                                     platformRoms.Any(r => string.Equals(r.MameName, childInfo.ParentName, StringComparison.OrdinalIgnoreCase)))
                             {
-                                // C. 一般的 Clone 子項目
+                                // C. Parent 本次掃描確實存在，才建立 Clone 子項目
                                 rom.IsGroupChild = true;
                                 rom.GroupId = childInfo.ParentName;
                                 rom.IsGroupParent = false;
@@ -13798,6 +14098,10 @@ namespace QuickPlayCSharp.UI
                         // 不自動群組時的預設權重
                         foreach (var rom in platformRoms)
                         {
+                            rom.RomFileName = rom.MameName ?? string.Empty;
+                            rom.IsGroupParent = false;
+                            rom.IsGroupChild = false;
+                            rom.GroupId = string.Empty;
                             rom.IsVisibleOnList = true;
                             rom.DisplayMargin = "0,0,0,0";
                             rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
@@ -13825,6 +14129,7 @@ namespace QuickPlayCSharp.UI
                                 if (!string.IsNullOrWhiteSpace(basic.GameType)) rom.GameType = basic.GameType;
                                 if (!string.IsNullOrWhiteSpace(basic.Language)) rom.Language = basic.Language;
                                 if (!string.IsNullOrWhiteSpace(basic.AlternativeName)) rom.AlternativeName = basic.AlternativeName;
+                                rom.TotalPlayTimeSeconds = Math.Max(0L, basic.TotalPlayTimeSeconds);
                             }
                         }
                         catch (Exception ex)
@@ -13861,6 +14166,7 @@ namespace QuickPlayCSharp.UI
                     UpdatePlatformTreeView();
                     ReSelectPlatformNode(currentPlatform);*/
 
+                    scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Done"));
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusScanSummary"), totalDbCount, foundCount, missingCount);
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
@@ -14212,12 +14518,34 @@ namespace QuickPlayCSharp.UI
                     //RefreshListKeepSearchMode();
                 }
             }
+            catch (OperationCanceledException)
+            {
+                if (scanPlatformRemovedForRebuild && scanPlatformBackup != null)
+                {
+                    _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    _allScannedRoms.AddRange(scanPlatformBackup);
+                    SanitizeAndFixGroups();
+                    BuildGroupIndex();
+                }
+                TxtStatus.Text = LocalizationManager.GetString("ScanProgress_Cancelled");
+            }
             catch (Exception ex)
             {
+                if (scanPlatformRemovedForRebuild && scanPlatformBackup != null)
+                {
+                    _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    _allScannedRoms.AddRange(scanPlatformBackup);
+                    SanitizeAndFixGroups();
+                    BuildGroupIndex();
+                }
                 TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("DialogBodyScanOrAddFailed"), ex.Message), LocalizationManager.GetString("DialogTitleError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
+                if (scanProgressWindow != null)
+                {
+                    try { scanProgressWindow.MarkCompleted(); scanProgressWindow.Close(); } catch { }
+                }
                 // 若 Scan / 資料配置中途發生例外，也要將仍留在主清單中的本平台資料恢復成
                 // 正常顯示狀態；此 helper 先還原再依設定交換，重複呼叫不會造成雙重顛倒。
                 if (restoreGeneralPlatformNameExchange)
@@ -34664,6 +34992,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (altTitleElem != null)
                     {
                         software.AltTitle = altTitleElem.Attribute("value")?.Value ?? string.Empty;
+                    }
+
+                    // 解析 ROM 與 Disk 狀態，供批次驗證時區分資料庫的 NO_DUMP / BAD_DUMP。
+                    foreach (var mediaElement in sw.Descendants().Where(e => e.Name.LocalName == "rom" || e.Name.LocalName == "disk"))
+                    {
+                        software.Roms.Add(new SoftwareRomInfo
+                        {
+                            Name = mediaElement.Attribute("name")?.Value ?? string.Empty,
+                            Status = mediaElement.Attribute("status")?.Value ?? "good"
+                        });
                     }
 
                     // 🎯【新增】：解析 <disk name="xxx"> 標籤，取得 CHD 檔名

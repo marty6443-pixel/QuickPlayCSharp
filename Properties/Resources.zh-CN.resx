@@ -19,7 +19,7 @@
     <value>选择 GPC 界面语言：</value>
   </data>
   <data name="UiLanguageRestartNote" xml:space="preserve">
-    <value>语言更改将在下次重新启动 GPC 时生效。首次启动时，GPC 会自动采用 Windows 显示语言。</value>
+    <value>选择“系统语言”时，GPC 每次启动都会根据 Windows 语言设置选择界面语言，启动后不会随系统或运行环境变化。选择固定语言则完全不受 Windows 语言设置影响。语言更改需要重新启动 GPC。</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>保存</value>
@@ -5791,4 +5791,7 @@ GPC 版本：{4}
   <data name="ASW_GroupByMameName" xml:space="preserve"><value>自动分组（依据 MAME 代号）</value></data>
   <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>自动分组（依据平台基本资料）</value></data>
   <data name="ASW_NoAutoGroup" xml:space="preserve"><value>不自动分组</value></data>
+<data name="ASW_MixType" xml:space="preserve"><value>混合模式（先 Non-Merge，再 Merge）</value></data><data name="ASW_QuickMode" xml:space="preserve"><value>快速模式（扫描速度快，但可能有错误）</value></data><data name="ScanProgress_Title" xml:space="preserve"><value>ROM 扫描进度</value></data><data name="ScanProgress_Preparing" xml:space="preserve"><value>正在准备扫描...</value></data><data name="ScanProgress_Cancel" xml:space="preserve"><value>取消扫描</value></data><data name="ScanProgress_Cancelling" xml:space="preserve"><value>正在取消...</value></data><data name="ScanProgress_Counts" xml:space="preserve"><value>已处理：{0}    成功：{1}    失败：{2}</value></data><data name="ScanProgress_Elapsed" xml:space="preserve"><value>已用时间：{0}</value></data><data name="ScanProgress_Verifying" xml:space="preserve"><value>正在使用所选模拟器验证 ROM...</value></data><data name="ScanProgress_Matching" xml:space="preserve"><value>正在配对 ROM 文件...</value></data><data name="ScanProgress_Done" xml:space="preserve"><value>扫描完成。</value></data><data name="ScanProgress_Cancelled" xml:space="preserve"><value>已取消扫描。</value></data><data name="ScanProgress_Grouping" xml:space="preserve"><value>正在建立游戏群组...</value></data>  <data name="UiLanguageSystem" xml:space="preserve">
+    <value>系统语言（根据 Windows 设置）</value>
+  </data>
 </root>

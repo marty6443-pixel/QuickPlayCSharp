@@ -20,5 +20,12 @@ namespace QuickPlayCSharp.Models
         public string AltTitle { get; set; } = string.Empty;
         public string ParentName { get; set; } = string.Empty; // 🎯 新增：對應 cloneof 屬性
         public string DiskName { get; set; } = string.Empty; // 🌟 儲存從 <disk name="..."> 解析出來的名稱
+        public List<SoftwareRomInfo> Roms { get; set; } = new List<SoftwareRomInfo>();
+    }
+
+    public class SoftwareRomInfo
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Status { get; set; } = "good";
     }
 }

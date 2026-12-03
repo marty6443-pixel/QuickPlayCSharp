@@ -1,0 +1,25 @@
+<Window x:Class="QuickPlayCSharp.UI.RomScanProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
+        Title="{loc:Loc ScanProgress_Title}" Width="520" Height="300"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" Background="#FFF5F5F5">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="TxtPhase" FontSize="16" FontWeight="Bold" Text="{loc:Loc ScanProgress_Preparing}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="TxtCurrent" Grid.Row="1" Margin="0,12,0,8" Foreground="#FF555555" TextWrapping="Wrap"/>
+        <ProgressBar x:Name="BarProgress" Grid.Row="2" Height="14" IsIndeterminate="True"/>
+        <StackPanel Grid.Row="3" Margin="0,14,0,0">
+            <TextBlock x:Name="TxtCounts" FontSize="13" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TxtElapsed" Margin="0,8,0,0" Foreground="#FF666666"/>
+        </StackPanel>
+        <Button x:Name="BtnCancel" Grid.Row="4" Content="{loc:Loc ScanProgress_Cancel}" Width="100" Height="30" HorizontalAlignment="Right" Click="BtnCancel_Click"/>
+    </Grid>
+</Window>

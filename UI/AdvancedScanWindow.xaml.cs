@@ -23,7 +23,9 @@ namespace QuickPlayCSharp.UI
         public List<string> FilteredExtensions { get; private set; } = new List<string>();
         public List<string> ArcadeRomDirectories { get; private set; } = new List<string>();
         public List<string> ArcadeChdDirectories { get; private set; } = new List<string>();
-        public bool IsMergeType { get; private set; } = false; // 記錄 ROM 模式
+        public bool IsMergeType { get; private set; } = false; // 相容舊呼叫：Merge only
+        public int RomScanMode { get; private set; } = 0; // 0=Merge、1=Non-Merge、2=Mix
+        public bool IsQuickMode => ChkQuickMode?.IsChecked == true;
         public bool IsChdMergeType { get; private set; } = false;
         // 🎯 是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清單
         public bool IsManualMode { get; private set; } = false;
@@ -484,7 +486,8 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                IsMergeType = (RadMerge.IsChecked == true);
+                RomScanMode = RadMerge.IsChecked == true ? 0 : (RadNonMerge.IsChecked == true ? 1 : 2);
+                IsMergeType = RomScanMode == 0;
                 IsChdMergeType = (RadChdMerge.IsChecked == true);
                 AutoGroupMode = RadGroupByPlatformBasicData.IsChecked == true ? 1 : (RadNoAutoGroup.IsChecked == true ? 2 : 0);
 

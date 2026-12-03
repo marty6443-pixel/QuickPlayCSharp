@@ -82,8 +82,8 @@ namespace QuickPlayCSharp.UI
             {
                 if (useMameExe)
                 {
-                    // MAME XML 僅供本次解析使用，放在 GPC 的 temp 資料夾，不寫入 dats。
-                    string tempDirectory = Path.Combine(AppDataPathManager.DataRootDirectory, "temp");
+                    // MAME XML 僅供本次解析使用，放在 GPC 根目錄的 temp 資料夾，不寫入 dats。
+                    string tempDirectory = AppDataPathManager.TempDirectory;
                     Directory.CreateDirectory(tempDirectory);
                     xmlPath = Path.Combine(tempDirectory, "mame.xml");
                     generatedXmlPath = xmlPath;

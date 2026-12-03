@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System.Windows;
 
 namespace QuickPlayCSharp.UI
@@ -10,10 +10,10 @@ namespace QuickPlayCSharp.UI
         public UiLanguageSettingsWindow()
         {
             InitializeComponent();
-            CboLanguage.ItemsSource = LocalizationManager.SupportedLanguages;
+            CboLanguage.ItemsSource = LocalizationManager.GetLanguageOptions();
             CboLanguage.DisplayMemberPath = "DisplayName";
             CboLanguage.SelectedValuePath = "CultureCode";
-            CboLanguage.SelectedValue = LocalizationManager.CurrentCultureCode;
+            CboLanguage.SelectedValue = LocalizationManager.SelectedLanguageCode;
 
             Title = LocalizationManager.GetString("UiLanguageTitle");
             TxtDescription.Text = LocalizationManager.GetString("UiLanguageDescription");
@@ -31,7 +31,7 @@ namespace QuickPlayCSharp.UI
             {
                 bool languageChanged = !string.Equals(
                     cultureCode,
-                    LocalizationManager.CurrentCultureCode,
+                    LocalizationManager.SelectedLanguageCode,
                     System.StringComparison.OrdinalIgnoreCase);
 
                 LocalizationManager.SaveLanguage(cultureCode);

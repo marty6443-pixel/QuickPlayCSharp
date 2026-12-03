@@ -19,7 +19,7 @@
     <value>Selecciona el idioma de la interfaz de GPC:</value>
   </data>
   <data name="UiLanguageRestartNote" xml:space="preserve">
-    <value>El cambio de idioma se aplicará la próxima vez que reinicies GPC. En el primer inicio, GPC utiliza automáticamente el idioma de visualización de Windows.</value>
+    <value>Al seleccionar «Idioma del sistema», GPC utiliza el idioma de Windows en cada inicio y lo mantiene sin cambios hasta cerrarse. Un idioma fijo es independiente de la configuración de idioma de Windows. Los cambios se aplican al reiniciar GPC.</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Guardar</value>
@@ -5791,4 +5791,7 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="ASW_GroupByMameName" xml:space="preserve"><value>Agrupar automáticamente (por nombre MAME)</value></data>
   <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>Agrupar automáticamente (por datos básicos de la plataforma)</value></data>
   <data name="ASW_NoAutoGroup" xml:space="preserve"><value>No agrupar automáticamente</value></data>
+<data name="ASW_MixType" xml:space="preserve"><value>Modo mixto (primero Non-Merge y después Merge)</value></data><data name="ASW_QuickMode" xml:space="preserve"><value>Modo rápido (escaneo más rápido, pero puede haber errores)</value></data><data name="ScanProgress_Title" xml:space="preserve"><value>Progreso del escaneo ROM</value></data><data name="ScanProgress_Preparing" xml:space="preserve"><value>Preparando el escaneo...</value></data><data name="ScanProgress_Cancel" xml:space="preserve"><value>Cancelar escaneo</value></data><data name="ScanProgress_Cancelling" xml:space="preserve"><value>Cancelando...</value></data><data name="ScanProgress_Counts" xml:space="preserve"><value>Procesados: {0}    Correctos: {1}    Fallidos: {2}</value></data><data name="ScanProgress_Elapsed" xml:space="preserve"><value>Tiempo transcurrido: {0}</value></data><data name="ScanProgress_Verifying" xml:space="preserve"><value>Verificando conjuntos ROM con el emulador seleccionado...</value></data><data name="ScanProgress_Matching" xml:space="preserve"><value>Buscando archivos ROM...</value></data><data name="ScanProgress_Done" xml:space="preserve"><value>Escaneo completado.</value></data><data name="ScanProgress_Cancelled" xml:space="preserve"><value>Escaneo cancelado.</value></data><data name="ScanProgress_Grouping" xml:space="preserve"><value>Creando grupos de juegos...</value></data>  <data name="UiLanguageSystem" xml:space="preserve">
+    <value>Idioma del sistema (según la configuración de Windows)</value>
+  </data>
 </root>
