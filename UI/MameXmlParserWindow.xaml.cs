@@ -16,12 +16,27 @@ namespace QuickPlayCSharp.UI
     {
         private CancellationTokenSource _cts = new CancellationTokenSource();
 
-        private string _jsonPath = Path.Combine(AppDataPathManager.DataDirectory, "mame_db.json");
-        public MameXmlParserWindow()
+        private readonly string _platformName;
+        private readonly string _jsonPath;
+
+        public MameXmlParserWindow(string platformName = "Arcade")
         {
             InitializeComponent();
+            _platformName = string.IsNullOrWhiteSpace(platformName) ? "Arcade" : platformName.Trim();
+            _jsonPath = GetMameDatabasePath(_platformName);
+            Title = $"{LocalizationManager.GetString("Mame_Title")} - {_platformName}";
             TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");
-            LoadExistingDbInfo(); // 初始化時呼叫
+            LoadExistingDbInfo();
+        }
+
+        private static string GetMameDatabasePath(string platformName)
+        {
+            string dataDirectory = AppDataPathManager.DataDirectory;
+            if (string.Equals(platformName, "Arcade", StringComparison.OrdinalIgnoreCase))
+                return Path.Combine(dataDirectory, "mame_db.json");
+
+            string encodedName = Uri.EscapeDataString(platformName.Trim());
+            return Path.Combine(dataDirectory, $"mame_db_{encodedName}.json");
         }
         private void LoadExistingDbInfo()
         {
@@ -157,6 +172,7 @@ namespace QuickPlayCSharp.UI
 
                 var db = new MameDbRoot
                 {
+                    PlatformName = _platformName,
                     MameVersion = mameVer,
                     LanguageVersion = langVer,
                     CategoryVersion = catVer,
@@ -433,7 +449,7 @@ namespace QuickPlayCSharp.UI
                             Name = name,
                             ParentName = cloneof,
                             Source = romOf,
-                            PlatformName = "Arcade", // MAME 預設為 Arcade
+                            PlatformName = _platformName, // 依目前選取的 Arcade 根平台建立資料庫
                             IsBios = (isBiosAttr == "yes"),
                             IsDevice = (isDeviceAttr == "yes"),
                             IsMechanical = (isMechAttr == "yes"),

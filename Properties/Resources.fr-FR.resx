@@ -5800,4 +5800,7 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>Le suffixe ne peut pas contenir de séparateurs de chemin ni de caractères interdits dans les noms de fichiers.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Les nœuds racine et catégorie Softlist sont des conteneurs d’organisation et ne peuvent pas être analysés directement. Sélectionnez une plateforme Device de quatrième niveau.</value>
+  </data>
 </root>

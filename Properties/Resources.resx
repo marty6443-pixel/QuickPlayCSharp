@@ -5793,4 +5793,7 @@ GPC 版本：{4}
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>副名稱不可包含路徑分隔符號或檔名不允許的字元。</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Softlist 根節點與第三層分類是管理用容器，不能直接掃描。請選擇第四層 Device 平台。</value>
+  </data>
 </root>

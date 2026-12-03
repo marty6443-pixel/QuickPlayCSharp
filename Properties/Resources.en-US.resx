@@ -5793,4 +5793,7 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>The suffix cannot contain path separators or characters that are invalid in file names.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Softlist root and category nodes are organizational containers and cannot be scanned directly. Select a fourth-level Device platform.</value>
+  </data>
 </root>

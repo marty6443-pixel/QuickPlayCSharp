@@ -5800,4 +5800,7 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>El sufijo no puede contener separadores de ruta ni caracteres no permitidos en nombres de archivo.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Los nodos raíz y de categoría de Softlist son contenedores organizativos y no se pueden analizar directamente. Seleccione una plataforma Device de cuarto nivel.</value>
+  </data>
 </root>

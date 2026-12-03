@@ -5800,4 +5800,7 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>Der Zusatzname darf keine Pfadtrennzeichen oder in Dateinamen unzulässigen Zeichen enthalten.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Softlist-Stamm- und Kategorienodes sind Organisationscontainer und können nicht direkt gescannt werden. Wählen Sie eine Device-Plattform der vierten Ebene aus.</value>
+  </data>
 </root>

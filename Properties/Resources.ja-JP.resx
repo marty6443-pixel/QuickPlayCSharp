@@ -5793,4 +5793,7 @@ GPC バージョン: {4}
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>サフィックスにパス区切り文字やファイル名で使用できない文字は含められません。</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Softlist のルートおよびカテゴリーノードは管理用コンテナーのため、直接スキャンできません。第4階層の Device プラットフォームを選択してください。</value>
+  </data>
 </root>

@@ -8,6 +8,8 @@ namespace QuickPlayCSharp.Models
 {
     public class MameDbRoot
     {
+        // 舊版資料庫沒有此欄位；空白代表 legacy Arcade database。
+        public string PlatformName { get; set; } = string.Empty;
         public string MameVersion { get; set; } = "尚未建立";
         public string LanguageVersion { get; set; } = "尚未建立";
         public string CategoryVersion { get; set; } = "尚未建立";

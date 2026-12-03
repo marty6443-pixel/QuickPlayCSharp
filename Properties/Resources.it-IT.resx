@@ -5800,4 +5800,7 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>Il suffisso non può contenere separatori di percorso o caratteri non validi nei nomi dei file.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>I nodi radice e categoria di Softlist sono contenitori organizzativi e non possono essere analizzati direttamente. Selezionare una piattaforma Device di quarto livello.</value>
+  </data>
 </root>

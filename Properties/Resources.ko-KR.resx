@@ -5793,4 +5793,7 @@ GPC 버전: {4}
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>접미 이름에는 경로 구분 문자나 파일 이름에 사용할 수 없는 문자를 포함할 수 없습니다.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Softlist 루트 및 카테고리 노드는 관리용 컨테이너이므로 직접 스캔할 수 없습니다. 4단계 Device 플랫폼을 선택하세요.</value>
+  </data>
 </root>

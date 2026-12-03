@@ -5800,4 +5800,7 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
     <value>O sufixo não pode conter separadores de caminho nem caracteres inválidos em nomes de ficheiros.</value>
   </data>
+  <data name="MainSoftlistContainerCannotScan" xml:space="preserve">
+    <value>Os nós raiz e de categoria do Softlist são contentores de organização e não podem ser analisados diretamente. Selecione uma plataforma Device de quarto nível.</value>
+  </data>
 </root>
