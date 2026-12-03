@@ -104,6 +104,8 @@
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -111,6 +113,9 @@
                             <ComboBoxItem Content="Arcade" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="Softlist" VerticalContentAlignment="Center"/>
                         </ComboBox>
+                        <TextBlock Grid.Column="2" Text="{loc:Loc APW_PlatformSuffix}" VerticalAlignment="Center" Margin="10,0,8,0"/>
+                        <TextBox x:Name="TxtArcadePlatformSuffix" Grid.Column="3" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                 ToolTip="{loc:Loc APW_PlatformSuffix}"/>
                     </Grid>
 
                     <!-- ROM 位置 (加上瀏覽按鈕) -->
@@ -176,6 +181,15 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{loc:Loc APW_CategoryName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtSoftlistCategory" Grid.Column="1" Padding="4,3" ToolTip="{loc:Loc APW_SoftlistCategoryTip}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid x:Name="GridSoftlistRootSuffix" Margin="0,0,0,12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc APW_PlatformSuffix}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtSoftlistRootSuffix" Grid.Column="1" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                 ToolTip="{loc:Loc APW_PlatformSuffix}"/>
                     </Grid>
 
                     <!-- 🎯 Softlist 專屬圖示選擇與預覽區 -->

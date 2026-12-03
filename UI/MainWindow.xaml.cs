@@ -1779,7 +1779,13 @@ namespace QuickPlayCSharp.UI
         public class CustomPlatformConfig
         {
             public string Category { get; set; } = string.Empty;     // 四大大類之一
-            public string PlatformName { get; set; } = string.Empty; // 平台名稱 (例如: NES)
+            public string PlatformName { get; set; } = string.Empty; // 最終唯一平台名稱 (例如: Arcade-HBMAME)
+
+            // 平台識別 metadata。舊版設定檔缺少欄位時維持空值，供相容邏輯判斷。
+            public string PlatformBaseName { get; set; } = string.Empty; // Arcade / Softlist
+            public string PlatformSuffix { get; set; } = string.Empty;  // HBMAME 等副名稱
+            public string PlatformRole { get; set; } = string.Empty;    // ArcadeRoot / SoftlistRoot / SoftlistCategory / SoftlistDevice / General
+            public string ParentPlatformName { get; set; } = string.Empty;
 
             // ⭕ 【升級】支援多個掃描資料夾與多個允許的副檔名
             public List<string> ScanDirectories { get; set; } = new List<string>();
@@ -12755,6 +12761,10 @@ namespace QuickPlayCSharp.UI
                 {
                     Category = addWin.SelectedCategory,
                     PlatformName = addWin.PlatformName,
+                    PlatformBaseName = addWin.PlatformBaseName,
+                    PlatformSuffix = addWin.PlatformSuffix,
+                    PlatformRole = addWin.PlatformRole,
+                    ParentPlatformName = addWin.ParentPlatformName,
                     ScanDirectories = addWin.ParsedDirectories,
                     AllowedExtensions = addWin.ParsedExtensions,
                     PlatformIcon = $"icons/platforms/{addWin.SelectedPlatformIcon}",
@@ -12913,11 +12923,18 @@ namespace QuickPlayCSharp.UI
                                 // 🌟【更新一般與共用欄位】
                                 targetConfig.Category = editWin.SelectedCategory;
                                 targetConfig.PlatformName = editWin.PlatformName;
+                                targetConfig.PlatformBaseName = editWin.PlatformBaseName;
+                                targetConfig.PlatformSuffix = editWin.PlatformSuffix;
+                                targetConfig.PlatformRole = editWin.PlatformRole;
+                                targetConfig.ParentPlatformName = editWin.ParentPlatformName;
                                 targetConfig.PlatformIcon = $"icons/platforms/{editWin.SelectedPlatformIcon}";
                                 targetConfig.OnlineImageSearchPlatformName = editWin.OnlineImageSearchPlatformNameResult;
                                 targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
                                 // 只有第二層 Softlist 主容器可以修改此偏好；編輯第三層時保留原值。
-                                if (string.Equals(originalPlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
+                                if (string.Equals(targetConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                                    originalPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                                    (originalPlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                                     !originalPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)))
                                 {
                                     targetConfig.AutoCollapseSoftlist = editWin.AutoCollapseSoftlist;
                                     targetConfig.SoftlistCollapseOneLevel = editWin.SoftlistCollapseOneLevel;

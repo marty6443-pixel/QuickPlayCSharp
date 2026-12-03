@@ -5787,4 +5787,10 @@ GPC 版本：{4}
 <data name="ASW_MixType" xml:space="preserve"><value>混合模式（先 Non-Merge，再 Merge）</value></data><data name="ASW_QuickMode" xml:space="preserve"><value>快速模式（掃描速度較快，但可能產生錯誤）</value></data><data name="ScanProgress_Title" xml:space="preserve"><value>ROM 掃描進度</value></data><data name="ScanProgress_Preparing" xml:space="preserve"><value>正在準備掃描...</value></data><data name="ScanProgress_Cancel" xml:space="preserve"><value>取消掃描</value></data><data name="ScanProgress_Cancelling" xml:space="preserve"><value>正在取消...</value></data><data name="ScanProgress_Counts" xml:space="preserve"><value>已處理：{0}    成功：{1}    失敗：{2}</value></data><data name="ScanProgress_Elapsed" xml:space="preserve"><value>經過時間：{0}</value></data><data name="ScanProgress_Verifying" xml:space="preserve"><value>正在使用所選擇的模擬器驗證 ROM...</value></data><data name="ScanProgress_Matching" xml:space="preserve"><value>正在比對 ROM 檔案...</value></data><data name="ScanProgress_Done" xml:space="preserve"><value>掃描完成。</value></data><data name="ScanProgress_Cancelled" xml:space="preserve"><value>已取消掃描。</value></data><data name="ScanProgress_Grouping" xml:space="preserve"><value>正在建立遊戲群組...</value></data>  <data name="UiLanguageSystem" xml:space="preserve">
     <value>系統語言（依 Windows 設定）</value>
   </data>
+  <data name="APW_PlatformSuffix" xml:space="preserve">
+    <value>副名稱</value>
+  </data>
+  <data name="APW_InvalidPlatformSuffix" xml:space="preserve">
+    <value>副名稱不可包含路徑分隔符號或檔名不允許的字元。</value>
+  </data>
 </root>

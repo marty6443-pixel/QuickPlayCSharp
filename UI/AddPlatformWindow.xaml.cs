@@ -14,6 +14,10 @@ namespace QuickPlayCSharp.UI
     {
         public string SelectedCategory { get; private set; } = string.Empty;
         public string PlatformName { get; private set; } = string.Empty;
+        public string PlatformBaseName { get; private set; } = string.Empty;
+        public string PlatformSuffix { get; private set; } = string.Empty;
+        public string PlatformRole { get; private set; } = "General";
+        public string ParentPlatformName { get; private set; } = string.Empty;
         public List<string> ParsedDirectories { get; private set; } = new List<string>();
         public List<string> ParsedExtensions { get; private set; } = new List<string>();
         public List<string> RomDirectories { get; set; } = new List<string>();
@@ -30,6 +34,8 @@ namespace QuickPlayCSharp.UI
         // 新增模式時用來檢查平台名稱是否已存在；修改模式不做重複檢查。
         private readonly List<CustomPlatformConfig> _allPlatforms;
         private readonly bool _isNewPlatform;
+        private readonly string _originalPlatformName;
+        private readonly CustomPlatformConfig? _existingConfig;
 
         // 截圖翻譯偏好字型大小：每個平台獨立保存。
         // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
@@ -71,16 +77,27 @@ namespace QuickPlayCSharp.UI
 
             _allPlatforms = allPlatforms ?? new List<CustomPlatformConfig>();
             _isNewPlatform = existingConfig == null;
+            _originalPlatformName = existingConfig?.PlatformName ?? string.Empty;
+            _existingConfig = existingConfig;
 
             // 截圖翻譯字型大小預設值：沿用目前 renderer 使用的 36 px。
             SldTranslationFontSize.Value = 36;
             UpdateTranslationFontPreview();
             LoadTranslationTargetLanguagePreview();
 
-            bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p => p.Category == "大型電玩" && p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase));
+            bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p =>
+                p.Category == "大型電玩" &&
+                (string.Equals(p.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                 p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                 (p.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                  !p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))));
 
-            // 如果已經存在，或是目前編輯的剛好就是 Softlist，就讓第三個分頁顯示（如果是修改模式會統一在下方過濾）
-            if (hasSoftlistPlatform || (existingConfig != null && existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)))
+            // 如果已經存在 Softlist 根平台，或正在編輯 Softlist 根平台，顯示 Softlist 設定分頁。
+            if (hasSoftlistPlatform || (existingConfig != null &&
+                (string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                 existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                 (existingConfig.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                  !existingConfig.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)))))
             {
                 TabSoftlist.Visibility = Visibility.Visible;
             }
@@ -121,7 +138,10 @@ namespace QuickPlayCSharp.UI
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig == null ||
-                !string.Equals(existingConfig.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase))
+                !(string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                  existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                  (existingConfig.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                  !existingConfig.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))))
             {
                 ChkAutoCollapseSoftlist.Visibility = Visibility.Collapsed;
                 PnlSoftlistCollapseMode.Visibility = Visibility.Collapsed;
@@ -146,15 +166,21 @@ namespace QuickPlayCSharp.UI
 
                 string platName = existingConfig.PlatformName ?? string.Empty;
                 bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
-                bool isSoftlistTarget = platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                                        platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
+                bool isSoftlistRoot =
+                    string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                    platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                    (platName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                     !platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+                bool isSoftlistCategory =
+                    !isSoftlistRoot &&
+                    (string.Equals(existingConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
+                     platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+                bool isSoftlistTarget = isSoftlistRoot || isSoftlistCategory;
 
                 // 「自動收合 Softlist」只屬於第二層 Softlist 主容器；
                 // 第三層平台（*-SL）及第四層 Device 不顯示此選項。
                 ChkAutoCollapseSoftlist.Visibility =
-                    platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
-                        ? Visibility.Visible
-                        : Visibility.Collapsed;
+                    isSoftlistRoot ? Visibility.Visible : Visibility.Collapsed;
                 PnlSoftlistCollapseMode.Visibility = ChkAutoCollapseSoftlist.Visibility;
 
                 if (isDeviceTarget)
@@ -200,19 +226,30 @@ namespace QuickPlayCSharp.UI
                 }
                 else if (isSoftlistTarget)
                 {
-                    GeneralPlatform.SelectedIndex = 2; // 切換到第三頁 Softlist 平台分頁
+                    GeneralPlatform.SelectedIndex = 2; // 切換到 Softlist 設定分頁
                     TabSoftlist.Visibility = Visibility.Visible; // 只顯示這一頁
 
-                    if (this.FindName("TxtSoftlistCategory") is TextBox txtSoftlistCat)
+                    if (isSoftlistRoot)
+                    {
+                        string rootSuffix = existingConfig.PlatformSuffix ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(rootSuffix) && platName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase))
+                            rootSuffix = platName.Substring("Softlist-".Length);
+
+                        TxtSoftlistCategory.Text = "Softlist";
+                        TxtSoftlistCategory.IsReadOnly = true;
+                        GridSoftlistRootSuffix.Visibility = Visibility.Visible;
+                        TxtSoftlistRootSuffix.Text = rootSuffix;
+                        TxtSoftlistRootSuffix.IsReadOnly = true;
+                    }
+                    else
                     {
                         string displayPlatformName = existingConfig.PlatformName ?? string.Empty;
-                        if (!displayPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
-                        {
-                            displayPlatformName = displayPlatformName.Replace("-SL", "");
-                        }
+                        if (displayPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                            displayPlatformName = displayPlatformName.Substring(0, displayPlatformName.Length - 3);
 
-                        txtSoftlistCat.Text = displayPlatformName;
-                        txtSoftlistCat.IsReadOnly = true;
+                        TxtSoftlistCategory.Text = displayPlatformName;
+                        TxtSoftlistCategory.IsReadOnly = true;
+                        GridSoftlistRootSuffix.Visibility = Visibility.Collapsed;
                     }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -243,9 +280,34 @@ namespace QuickPlayCSharp.UI
                     TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
 
+                    string arcadeBaseName = existingConfig.PlatformBaseName ?? string.Empty;
+                    string arcadeSuffix = existingConfig.PlatformSuffix ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(arcadeBaseName))
+                    {
+                        if (platName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase))
+                        {
+                            arcadeBaseName = "Softlist";
+                            if (string.IsNullOrWhiteSpace(arcadeSuffix))
+                                arcadeSuffix = platName.Substring("Softlist-".Length);
+                        }
+                        else if (platName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase))
+                        {
+                            arcadeBaseName = "Arcade";
+                            if (string.IsNullOrWhiteSpace(arcadeSuffix))
+                                arcadeSuffix = platName.Substring("Arcade-".Length);
+                        }
+                        else
+                        {
+                            arcadeBaseName = platName;
+                        }
+                    }
+
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
-                                                            .FirstOrDefault(i => i.Content.ToString() == existingConfig.PlatformName);
+                        .FirstOrDefault(i => string.Equals(i.Content?.ToString(), arcadeBaseName, StringComparison.OrdinalIgnoreCase));
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
+                    TxtArcadePlatformSuffix.Text = arcadeSuffix;
+                    // Phase 1 不直接更名既有平台，避免尚未遷移的 cache / basic data 與平台名稱脫節。
+                    TxtArcadePlatformSuffix.IsReadOnly = true;
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
                     SelectedPlatformIcon = string.IsNullOrEmpty(savedIcon) ? "series.ico" : savedIcon;
@@ -343,6 +405,7 @@ namespace QuickPlayCSharp.UI
                 {
                     TabSoftlist.Visibility = Visibility.Visible;
                     GeneralPlatform.SelectedItem = TabSoftlist;
+                    GridSoftlistRootSuffix.Visibility = Visibility.Collapsed;
                 }
                 else if (contextTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
                 {
@@ -618,6 +681,10 @@ namespace QuickPlayCSharp.UI
 
                 SelectedCategory = (CboCategory.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "家用主機";
                 PlatformName = TxtPlatformName.Text.Trim();
+                PlatformBaseName = PlatformName;
+                PlatformSuffix = string.Empty;
+                PlatformRole = "General";
+                ParentPlatformName = string.Empty;
 
                 // 🎯 核心傳出：傳出選中的「純檔名」
                 SelectedPlatformIcon = CboPlatformIcon.SelectedItem?.ToString() ?? "series.ico";
@@ -643,7 +710,15 @@ namespace QuickPlayCSharp.UI
             else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
             {
                 SelectedCategory = "大型電玩";
-                PlatformName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
+                PlatformBaseName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
+                PlatformSuffix = TxtArcadePlatformSuffix.Text.Trim();
+                if (!ValidatePlatformSuffix(PlatformSuffix))
+                    return;
+                PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
+                PlatformRole = PlatformBaseName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                    ? "SoftlistRoot"
+                    : "ArcadeRoot";
+                ParentPlatformName = string.Empty;
                 SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
 
                 // 匯出資料到類別層級的屬性，供外部呼叫者讀取
@@ -663,15 +738,36 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                // Softlist 主容器必須保留固定名稱 "Softlist"；
-                // 只有第三層 Softlist 平台才加上 "-SL" 尾綴。
-                // 編輯主容器時若也加上 -SL，MainWindow 就無法辨識主容器，
-                // 會連帶讓整個 Softlist 樹狀節點消失。
-                PlatformName = rawName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
-                    ? "Softlist"
-                    : (rawName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
-                        ? rawName
-                        : rawName + "-SL");
+                bool editingSoftlistRoot =
+                    !_isNewPlatform &&
+                    (string.Equals(PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                     _originalPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                     (_originalPlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
+                      !_originalPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)));
+
+                if (editingSoftlistRoot)
+                {
+                    PlatformBaseName = "Softlist";
+                    PlatformSuffix = TxtSoftlistRootSuffix.Text.Trim();
+                    if (!ValidatePlatformSuffix(PlatformSuffix))
+                        return;
+                    PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
+                    PlatformRole = "SoftlistRoot";
+                    ParentPlatformName = string.Empty;
+                }
+                else
+                {
+                    // Softlist 第三層平台維持既有 -SL 命名規則；Phase 2 再加入明確父平台選擇。
+                    PlatformBaseName = rawName;
+                    PlatformSuffix = string.Empty;
+                    PlatformName = rawName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                        ? "Softlist"
+                        : (rawName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ? rawName : rawName + "-SL");
+                    PlatformRole = PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                        ? "SoftlistRoot"
+                        : "SoftlistCategory";
+                    ParentPlatformName = PlatformRole == "SoftlistCategory" ? "Softlist" : string.Empty;
+                }
                 SelectedCategory = "大型電玩";
                 SelectedPlatformIcon = CboPlatformIcon_Softlist.SelectedItem?.ToString() ?? "series.ico";
 
@@ -700,6 +796,10 @@ namespace QuickPlayCSharp.UI
 
                 // 🎯 組合第四層的 PlatformName 規則：第三層名稱 + " - " + 第四層名稱 + "-SL"
                 PlatformName = $"{thirdLayerBaseName} - {deviceName}-SL";
+                PlatformBaseName = thirdLayerBaseName;
+                PlatformSuffix = string.Empty;
+                PlatformRole = "SoftlistDevice";
+                ParentPlatformName = thirdLayerBaseName;
                 SelectedCategory = thirdLayerBaseName; // 大類對應至該第三層
                 DeviceXmlPath = xmlPath;
                 SelectedPlatformIcon = CboPlatformIcon_Device.SelectedItem?.ToString() ?? "series.ico";
@@ -717,11 +817,11 @@ namespace QuickPlayCSharp.UI
                 ChdExtensions = new List<string> { ".chd" };
             }
 
-            // 僅在「新增平台」時檢查名稱重複；修改既有平台時不應將自身視為重複。
-            if (_isNewPlatform &&
-                !string.IsNullOrWhiteSpace(PlatformName) &&
+            // 新增與修改都檢查最終名稱重複；修改時排除目前正在編輯的設定物件。
+            if (!string.IsNullOrWhiteSpace(PlatformName) &&
                 _allPlatforms.Any(p =>
                     p != null &&
+                    !ReferenceEquals(p, _existingConfig) &&
                     string.Equals(
                         (p.PlatformName ?? string.Empty).Trim(),
                         PlatformName.Trim(),
@@ -737,6 +837,35 @@ namespace QuickPlayCSharp.UI
 
             this.DialogResult = true;
             this.Close();
+        }
+
+        private static string BuildRootPlatformName(string baseName, string suffix)
+        {
+            string cleanBase = (baseName ?? string.Empty).Trim();
+            string cleanSuffix = (suffix ?? string.Empty).Trim();
+            return string.IsNullOrWhiteSpace(cleanSuffix) ? cleanBase : $"{cleanBase}-{cleanSuffix}";
+        }
+
+        private bool ValidatePlatformSuffix(string suffix)
+        {
+            if (string.IsNullOrWhiteSpace(suffix))
+                return true;
+
+            if (suffix == "." || suffix == ".." ||
+                suffix.Contains('/') || suffix.Contains('\\') ||
+                suffix.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                suffix.Contains(" - ", StringComparison.Ordinal) ||
+                suffix.EndsWith(".", StringComparison.Ordinal))
+            {
+                TopmostMessageBox.Show(
+                    LocalizationManager.GetString("APW_InvalidPlatformSuffix"),
+                    LocalizationManager.GetString("APW_Notice"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
