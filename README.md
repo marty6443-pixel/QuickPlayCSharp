@@ -1,5 +1,7 @@
 # GamePowerCenter (GPC)
 
+[![Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/total?label=downloads&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases) [![Latest Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/latest/total?label=downloads%40latest&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest) [![Latest Release](https://img.shields.io/github/v/release/marty6443-pixel/QuickPlayCSharp?label=release)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest)
+
 **Your Personal Game Collection, Organized Your Way.**
 
 GamePowerCenter (GPC) is a game collection and management platform inspired by the QuickPlay concept. It helps you organize your Windows and emulated games across multiple platforms, bringing game information, artwork, manuals, and personal collection data together in one place.
@@ -16,6 +18,23 @@ Manage your game collection with detailed information, platform navigation, and 
 
 Browse your collection through a visual card-based interface with game artwork and essential information.
 <img src="Resources/ReadMe/Images/Card Mode.jpg" width="900">
+
+## 💻 System Requirements
+
+### Supported Operating Systems
+
+GPC v1.0.0 provides separate packages for the following Windows versions and architectures:
+
+| Operating System | Download Package |
+|---|---|
+| Windows 10/11 (64-bit) | [GamePowerCenter-v1.0.0-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-x64.zip) |
+| Windows 10/11 (32-bit) | [GamePowerCenter-v1.0.0-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-x86.zip) |
+| Windows 7 (64-bit) | [GamePowerCenter-v1.0.0-win7-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-win7-x64.zip) |
+| Windows 7 (32-bit) | [GamePowerCenter-v1.0.0-win7-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-win7-x86.zip) |
+
+**Important:** Please download the package that matches your Windows version and system architecture.
+
+For detailed package information, visit the [Latest Release](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest) page.
 
 ## ✨ Key Features
 
@@ -114,6 +133,21 @@ For detailed instructions, please refer to the user documentation in the `Resour
 | `Ctrl + Alt + C` | Capture a game screenshot |
 | `Ctrl + Alt + T` | Capture and translate a game screenshot |
 
+## 📜 License
+
+GamePowerCenter (GPC) is free and open-source software licensed under the **GNU General Public License v3.0 (GPL-3.0)**.
+
+Under the terms of GPL-3.0, you are free to:
+
+- Use GPC for personal or commercial purposes.
+- Access and modify the source code.
+- Redistribute original or modified versions.
+- Distribute modified versions under the terms of GPL-3.0.
+
+Any redistribution or distribution of modified versions must comply with the applicable GPL-3.0 terms.
+
+For the full license text, please refer to the [LICENSE](LICENSE) file.
+
 ## 🔒 Copyright & Third-Party Software
 
 GamePowerCenter is a game collection and management tool.
@@ -122,6 +156,11 @@ GamePowerCenter is a game collection and management tool.
 - Emulators and other external software must be obtained and configured by users.
 - Users are responsible for ensuring that their use of game files and third-party software complies with applicable laws and licensing terms.
 - Third-party services, including AI providers, may be subject to their own terms and policies.
+
+## 🔒 License
+
+GamePowerCenter is licensed under the GNU General Public License v3.0.
+See the [LICENSE](LICENSE) file for details.
 
 ## 💬 Feedback & Community
 
