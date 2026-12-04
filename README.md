@@ -1,10 +1,6 @@
 # GamePowerCenter (GPC)
 
-[![Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/total?label=downloads&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases)
-
-[![Latest Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/latest/total?label=downloads%40latest&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest)
-
-[![Latest Release](https://img.shields.io/github/v/release/marty6443-pixel/QuickPlayCSharp?label=release)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/total?label=downloads&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases) [![Latest Downloads](https://img.shields.io/github/downloads/marty6443-pixel/QuickPlayCSharp/latest/total?label=downloads%40latest&color=brightgreen)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest) [![Latest Release](https://img.shields.io/github/v/release/marty6443-pixel/QuickPlayCSharp?label=release)](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/latest)
 
 **Your Personal Game Collection, Organized Your Way.**
 
