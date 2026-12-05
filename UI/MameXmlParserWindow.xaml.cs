@@ -17,27 +17,24 @@ namespace QuickPlayCSharp.UI
         private CancellationTokenSource _cts = new CancellationTokenSource();
 
         private readonly string _platformName;
+        private readonly string _scannerType;
         private readonly string _jsonPath;
 
-        public MameXmlParserWindow(string platformName = "Arcade")
+        public MameXmlParserWindow(string platformName = "Arcade", string scannerType = "MAME")
         {
             InitializeComponent();
             _platformName = string.IsNullOrWhiteSpace(platformName) ? "Arcade" : platformName.Trim();
-            _jsonPath = GetMameDatabasePath(_platformName);
+            _scannerType = string.IsNullOrWhiteSpace(scannerType) ? "MAME" : scannerType.Trim();
+            _jsonPath = GetMameDatabasePath(_platformName, _scannerType);
             TxtCurrentPlatform.Text = $"目前平台: {_platformName}";
-            Title = $"{LocalizationManager.GetString("Mame_Title")} - {_platformName}";
+            Title = $"{LocalizationManager.GetString("Mame_Title").Replace("MAME", _scannerType, StringComparison.OrdinalIgnoreCase)} - {_platformName}";
             TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");
             LoadExistingDbInfo();
         }
 
-        private static string GetMameDatabasePath(string platformName)
+        private static string GetMameDatabasePath(string platformName, string scannerType)
         {
-            string dataDirectory = AppDataPathManager.DataDirectory;
-            if (string.Equals(platformName, "Arcade", StringComparison.OrdinalIgnoreCase))
-                return Path.Combine(dataDirectory, "mame_db.json");
-
-            string encodedName = Uri.EscapeDataString(platformName.Trim());
-            return Path.Combine(dataDirectory, $"mame_db_{encodedName}.json");
+            return PlatformDatabaseManager.GetDatabasePath(platformName, scannerType);
         }
         private void LoadExistingDbInfo()
         {

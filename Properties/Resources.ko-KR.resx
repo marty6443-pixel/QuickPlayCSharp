@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -574,7 +574,7 @@
     <value>🎮 에뮬레이터 설정</value>
   </data>
   <data name="AnalyzeMameMenu" xml:space="preserve">
-    <value>🔎 MAME.XML 분석</value>
+    <value>🔎 MAME 기본 데이터 분석</value>
   </data>
   <data name="ScanRomMenu" xml:space="preserve">
     <value>🔎 ROM 스캔</value>
@@ -4147,7 +4147,7 @@ GPC는 검색, 편집 및 백그라운드 쓰기가 끝날 때까지 기다린 �
     <value>삭제 실패: {0}</value>
   </data>
   <data name="Mame_Title" xml:space="preserve">
-    <value>MAME 데이터베이스 생성기</value>
+    <value>MAME 기본 데이터 분석</value>
   </data>
   <data name="Mame_GenerateDatabase" xml:space="preserve">
     <value>데이터베이스 생성</value>
@@ -5664,6 +5664,27 @@ GPC 버전: {4}
   <data name="CreatePlatformDialogCancel" xml:space="preserve">
     <value>취소</value>
   </data>
+  <data name="ExportPlatformTargetTitle" xml:space="preserve">
+    <value>내보내기 대상 설정</value>
+  </data>
+  <data name="ExportPlatformTargetPrompt" xml:space="preserve">
+    <value>{0} 플랫폼 내보내기 파일의 대상 플랫폼 범주를 선택하세요.</value>
+  </data>
+  <data name="ExportPlatformTargetGeneral" xml:space="preserve">
+    <value>일반 플랫폼</value>
+  </data>
+  <data name="ImportGeneralArchiveNotMarkedForArcade" xml:space="preserve">
+    <value>이 일반 플랫폼 내보내기 파일은 아케이드를 가져오기 대상으로 지정하지 않아 아케이드 메뉴에서 가져올 수 없습니다.</value>
+  </data>
+  <data name="ArcadeConversionDialogTitle" xml:space="preserve">
+    <value>아케이드 유형 변환 확인</value>
+  </data>
+  <data name="ArcadeConversionDescription" xml:space="preserve">
+    <value>{0} 플랫폼 버전 {1} 내보내기 파일을 아케이드로 변환:</value>
+  </data>
+  <data name="ArcadeConversionGeneralOption" xml:space="preserve">
+    <value>일반 플랫폼</value>
+  </data>
   <data name="GameDataDiagnosticProgress" xml:space="preserve">
     <value>진단 중...</value>
   </data>
@@ -5811,4 +5832,7 @@ GPC 버전: {4}
   <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
     <value>접미사를 입력하세요 (비워 두면 Arcade):</value>
   </data>
-</root>
+  <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
+    <value>다른 범주에 같은 이름의 플랫폼이 이미 있습니다. 이름을 변경하세요.</value>
+  </data>
+<data name="ImportPlatformMissingScannerDatabase"><value>이 가져오기 파일에는 {0} 분석 데이터베이스가 없습니다. 플랫폼은 가져왔지만 ROM을 검색하기 전에 '{0} 기본 데이터 분석'을 실행하여 데이터베이스를 만들어 주세요.</value></data></root>

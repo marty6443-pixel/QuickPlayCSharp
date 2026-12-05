@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -574,7 +574,7 @@
     <value>🎮 エミュレーターを設定</value>
   </data>
   <data name="AnalyzeMameMenu" xml:space="preserve">
-    <value>🔎 MAME.XML を解析</value>
+    <value>🔎 MAME 基本データを分析</value>
   </data>
   <data name="ScanRomMenu" xml:space="preserve">
     <value>🔎 ROM をスキャン</value>
@@ -4147,7 +4147,7 @@ GPC はスキャン、編集、バックグラウンド書き込みの終了を�
     <value>削除に失敗しました: {0}</value>
   </data>
   <data name="Mame_Title" xml:space="preserve">
-    <value>MAME データベース生成ツール</value>
+    <value>MAME 基本データ分析</value>
   </data>
   <data name="Mame_GenerateDatabase" xml:space="preserve">
     <value>データベースを生成</value>
@@ -5664,6 +5664,27 @@ GPC バージョン: {4}
   <data name="CreatePlatformDialogCancel" xml:space="preserve">
     <value>キャンセル</value>
   </data>
+  <data name="ExportPlatformTargetTitle" xml:space="preserve">
+    <value>エクスポート先の設定</value>
+  </data>
+  <data name="ExportPlatformTargetPrompt" xml:space="preserve">
+    <value>{0}プラットフォームのエクスポートをどのカテゴリで使用しますか？</value>
+  </data>
+  <data name="ExportPlatformTargetGeneral" xml:space="preserve">
+    <value>一般プラットフォーム</value>
+  </data>
+  <data name="ImportGeneralArchiveNotMarkedForArcade" xml:space="preserve">
+    <value>この一般プラットフォームのエクスポートは「大型電玩」をインポート先として指定していないため、大型電玩からインポートできません。</value>
+  </data>
+  <data name="ArcadeConversionDialogTitle" xml:space="preserve">
+    <value>アーケード種別の変換確認</value>
+  </data>
+  <data name="ArcadeConversionDescription" xml:space="preserve">
+    <value>{0} プラットフォーム（バージョン {1}）のエクスポートをアーケードに変換：</value>
+  </data>
+  <data name="ArcadeConversionGeneralOption" xml:space="preserve">
+    <value>一般プラットフォーム</value>
+  </data>
   <data name="GameDataDiagnosticProgress" xml:space="preserve">
     <value>診断中...</value>
   </data>
@@ -5811,4 +5832,7 @@ GPC バージョン: {4}
   <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
     <value>サフィックスを入力してください（空欄の場合は Arcade）：</value>
   </data>
-</root>
+  <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
+    <value>別のカテゴリに同じ名前のプラットフォームが既に存在します。名前を変更してください。</value>
+  </data>
+<data name="ImportPlatformMissingScannerDatabase"><value>このインポートファイルには {0} の分析データベースがありません。プラットフォームはインポートされましたが、ROM をスキャンする前に「{0} 基本データを分析」を実行してデータベースを作成してください。</value></data></root>

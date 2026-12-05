@@ -71,6 +71,8 @@ namespace QuickPlayCSharp
                 Directory.CreateDirectory(AppDataPathManager.ScreenshotsDirectory);
                 Directory.CreateDirectory(AppDataPathManager.TempDirectory);
                 Directory.CreateDirectory(AppDataPathManager.TranslationsDirectory);
+                Directory.CreateDirectory(PlatformDatabaseManager.PlatformsDirectory);
+                PlatformDatabaseManager.MigrateLegacyMameDatabase();
             }
             catch (Exception ex)
             {

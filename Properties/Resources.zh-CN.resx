@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -574,7 +574,7 @@
     <value>🎮 配置模拟器</value>
   </data>
   <data name="AnalyzeMameMenu" xml:space="preserve">
-    <value>🔎 分析 MAME.XML</value>
+    <value>🔎 分析 MAME 基本资料</value>
   </data>
   <data name="ScanRomMenu" xml:space="preserve">
     <value>🔎 扫描 ROM</value>
@@ -4154,7 +4154,7 @@ GPC 会先等待扫描、编辑及后台写入结束，并尝试同步尚未保�
     <value>删除失败：{0}</value>
   </data>
   <data name="Mame_Title" xml:space="preserve">
-    <value>MAME 数据库生成器</value>
+    <value>MAME 基本资料分析</value>
   </data>
   <data name="Mame_GenerateDatabase" xml:space="preserve">
     <value>生成数据库</value>
@@ -5671,6 +5671,27 @@ GPC 版本：{4}
   <data name="CreatePlatformDialogCancel" xml:space="preserve">
     <value>取消</value>
   </data>
+  <data name="ExportPlatformTargetTitle" xml:space="preserve">
+    <value>导出目标设置</value>
+  </data>
+  <data name="ExportPlatformTargetPrompt" xml:space="preserve">
+    <value>{0}平台导出文件预备用于哪一类平台？</value>
+  </data>
+  <data name="ExportPlatformTargetGeneral" xml:space="preserve">
+    <value>一般平台</value>
+  </data>
+  <data name="ImportGeneralArchiveNotMarkedForArcade" xml:space="preserve">
+    <value>此一般平台导出文件未指定“大型电玩”为导入目标，无法通过大型电玩入口导入。</value>
+  </data>
+  <data name="ArcadeConversionDialogTitle" xml:space="preserve">
+    <value>大型电玩类型转换确认</value>
+  </data>
+  <data name="ArcadeConversionDescription" xml:space="preserve">
+    <value>{0}平台 {1} 导出文件转换为大型电玩：</value>
+  </data>
+  <data name="ArcadeConversionGeneralOption" xml:space="preserve">
+    <value>一般平台</value>
+  </data>
   <data name="GameDataDiagnosticProgress" xml:space="preserve">
     <value>诊断中...</value>
   </data>
@@ -5818,4 +5839,7 @@ GPC 版本：{4}
   <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
     <value>请输入副名称（留空代表 Arcade）：</value>
   </data>
-</root>
+  <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
+    <value>其他类别中已经存在同名平台，请更改名称。</value>
+  </data>
+<data name="ImportPlatformMissingScannerDatabase"><value>此导入文件没有 {0} 的分析文件。平台已导入，但在扫描 ROM 前，请先使用“分析 {0} 基本资料”建立数据库。</value></data></root>

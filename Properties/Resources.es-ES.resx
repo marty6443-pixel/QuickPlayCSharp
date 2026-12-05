@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -574,7 +574,7 @@
     <value>🎮 Configurar emulador</value>
   </data>
   <data name="AnalyzeMameMenu" xml:space="preserve">
-    <value>🔎 Analizar MAME.XML</value>
+    <value>🔎 Analizar datos básicos de MAME</value>
   </data>
   <data name="ScanRomMenu" xml:space="preserve">
     <value>🔎 Analizar ROM</value>
@@ -4154,7 +4154,7 @@ Motivo: {0}</value>
     <value>Error al eliminar: {0}</value>
   </data>
   <data name="Mame_Title" xml:space="preserve">
-    <value>Generador de bases de datos de MAME</value>
+    <value>Analizador de datos básicos de MAME</value>
   </data>
   <data name="Mame_GenerateDatabase" xml:space="preserve">
     <value>Generar base de datos</value>
@@ -5671,6 +5671,27 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="CreatePlatformDialogCancel" xml:space="preserve">
     <value>Cancelar</value>
   </data>
+  <data name="ExportPlatformTargetTitle" xml:space="preserve">
+    <value>Configurar destino de exportación</value>
+  </data>
+  <data name="ExportPlatformTargetPrompt" xml:space="preserve">
+    <value>¿Para qué categoría de plataforma está destinada esta exportación de {0}?</value>
+  </data>
+  <data name="ExportPlatformTargetGeneral" xml:space="preserve">
+    <value>Plataforma general</value>
+  </data>
+  <data name="ImportGeneralArchiveNotMarkedForArcade" xml:space="preserve">
+    <value>Esta exportación de plataforma general no está marcada para importarse en Arcade y no se puede importar desde la opción Arcade.</value>
+  </data>
+  <data name="ArcadeConversionDialogTitle" xml:space="preserve">
+    <value>Conversión del tipo arcade</value>
+  </data>
+  <data name="ArcadeConversionDescription" xml:space="preserve">
+    <value>Convertir la exportación de la plataforma {0}, versión {1}, a arcade:</value>
+  </data>
+  <data name="ArcadeConversionGeneralOption" xml:space="preserve">
+    <value>Plataforma general</value>
+  </data>
   <data name="GameDataDiagnosticProgress" xml:space="preserve">
     <value>Diagnosticando...</value>
   </data>
@@ -5818,4 +5839,7 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
     <value>Introduzca un sufijo (dejar vacío para Arcade):</value>
   </data>
-</root>
+  <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
+    <value>Ya existe una plataforma con el mismo nombre en otra categoría. Cambie el nombre.</value>
+  </data>
+<data name="ImportPlatformMissingScannerDatabase"><value>Este archivo no contiene una base de datos de análisis de {0}. La plataforma se importó, pero antes de escanear ROM, use «Analizar datos básicos de {0}» para crear la base de datos.</value></data></root>

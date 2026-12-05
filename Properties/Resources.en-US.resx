@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -574,7 +574,7 @@
     <value>🎮 Configure Emulator</value>
   </data>
   <data name="AnalyzeMameMenu" xml:space="preserve">
-    <value>🔎 Analyze MAME.XML</value>
+    <value>🔎 Analyze MAME Basic Data</value>
   </data>
   <data name="ScanRomMenu" xml:space="preserve">
     <value>🔎 Scan ROMs</value>
@@ -4147,7 +4147,7 @@ Reason: {0}</value>
     <value>Delete failed: {0}</value>
   </data>
   <data name="Mame_Title" xml:space="preserve">
-    <value>MAME Database Generator</value>
+    <value>MAME Basic Data Analyzer</value>
   </data>
   <data name="Mame_GenerateDatabase" xml:space="preserve">
     <value>Generate Database</value>
@@ -5664,6 +5664,27 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="CreatePlatformDialogCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="ExportPlatformTargetTitle" xml:space="preserve">
+    <value>Export Target</value>
+  </data>
+  <data name="ExportPlatformTargetPrompt" xml:space="preserve">
+    <value>Which platform category is this {0} platform export intended for?</value>
+  </data>
+  <data name="ExportPlatformTargetGeneral" xml:space="preserve">
+    <value>General Platform</value>
+  </data>
+  <data name="ImportGeneralArchiveNotMarkedForArcade" xml:space="preserve">
+    <value>This General platform export is not marked for Arcade import and cannot be imported through the Arcade entry.</value>
+  </data>
+  <data name="ArcadeConversionDialogTitle" xml:space="preserve">
+    <value>Arcade Type Conversion</value>
+  </data>
+  <data name="ArcadeConversionDescription" xml:space="preserve">
+    <value>Convert the export from {0} platform, version {1}, to Arcade:</value>
+  </data>
+  <data name="ArcadeConversionGeneralOption" xml:space="preserve">
+    <value>General Platform</value>
+  </data>
   <data name="GameDataDiagnosticProgress" xml:space="preserve">
     <value>Diagnosing...</value>
   </data>
@@ -5811,4 +5832,7 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="CreateArcadeSuffixPrompt" xml:space="preserve">
     <value>Enter a suffix (leave blank for Arcade):</value>
   </data>
-</root>
+  <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
+    <value>A platform with the same name already exists in another category. Please choose a different name.</value>
+  </data>
+<data name="ImportPlatformMissingScannerDatabase"><value>This archive does not contain a {0} analysis database. The platform was imported, but before scanning ROMs, use “Analyze {0} Basic Data” to create the database.</value></data></root>
