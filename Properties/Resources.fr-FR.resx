@@ -3697,7 +3697,7 @@ Voulez-vous tout de même continuer l’enregistrement ?</value>
     <value>Ordinateur personnel</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Nom de la plateforme :</value>
+    <value>Type de plateforme :</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Exemple : NES, MSX</value>
@@ -4193,7 +4193,7 @@ Motif : {0}</value>
     <value>En attente de l’opération…</value>
   </data>
   <data name="Mame_ExeFileLabel" xml:space="preserve">
-    <value>Fichier MAME.exe :</value>
+    <value>Exécutable de l’émulateur :</value>
   </data>
   <data name="Mame_XmlFileLabel" xml:space="preserve">
     <value>Fichier MAME.xml :</value>
@@ -5842,4 +5842,4 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>Une plateforme portant le même nom existe déjà dans une autre catégorie. Veuillez choisir un autre nom.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>Cette archive ne contient pas de base de données d’analyse {0}. La plateforme a été importée, mais avant de scanner les ROM, utilisez « Analyser les données de base {0} » pour créer la base de données.</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>Cette archive ne contient pas de base de données d’analyse {0}. La plateforme a été importée, mais avant de scanner les ROM, utilisez « Analyser les données de base {0} » pour créer la base de données.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Laisser vide pour utiliser le type de plateforme comme nom)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>Vérification des images et des manuels des jeux...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nom de la plateforme :</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Développer automatiquement les groupes lors de leur sélection</value></data></root>

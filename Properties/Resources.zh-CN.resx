@@ -3697,7 +3697,7 @@ AI 生成的图片仍可在此位置取得：
     <value>个人电脑</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>平台名称：</value>
+    <value>平台类型：</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>例如：NES、MSX</value>
@@ -4193,7 +4193,7 @@ GPC 会先等待扫描、编辑及后台写入结束，并尝试同步尚未保�
     <value>等待操作...</value>
   </data>
   <data name="Mame_ExeFileLabel" xml:space="preserve">
-    <value>MAME.exe 文件：</value>
+    <value>模拟器执行文件：</value>
   </data>
   <data name="Mame_XmlFileLabel" xml:space="preserve">
     <value>MAME.xml 文件：</value>
@@ -5842,4 +5842,4 @@ GPC 版本：{4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>其他类别中已经存在同名平台，请更改名称。</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>此导入文件没有 {0} 的分析文件。平台已导入，但在扫描 ROM 前，请先使用“分析 {0} 基本资料”建立数据库。</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>此导入文件没有 {0} 的分析文件。平台已导入，但在扫描 ROM 前，请先使用“分析 {0} 基本资料”建立数据库。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>（平台名称留空则默认使用平台类型作为名称）</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在检查游戏图片与说明书...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名称：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>选中群组时自动展开</value></data></root>

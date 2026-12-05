@@ -168,6 +168,17 @@
                     <!-- 切換顯示模式按鈕 -->
                     <Button x:Name="BtnToggleViewMode" Content="{core:Loc ToggleViewMode}" 
                             Padding="10,5" Margin="0,0,10,0" Click="BtnToggleViewMode_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <CheckBox x:Name="ChkAutoExpandSelectedGroup"
+                              Content="{core:Loc AutoExpandSelectedGroup}"
+                              IsChecked="True"
+                              Margin="0,0,10,0"
+                              VerticalAlignment="Center"
+                              Click="ChkAutoExpandSelectedGroup_Changed"/>
+
+                    <Separator x:Name="ModernModeOptionsSeparator"
+                               Width="1" Margin="2,3,8,3"
+                               Background="#808080"
+                               Visibility="Collapsed"/>
 
                     <!-- 僅在「現代模式」才出現的圖片種類與分頁導航容器 -->
                     <StackPanel x:Name="ModernModeOptionsPanel" Orientation="Horizontal" Visibility="Collapsed">

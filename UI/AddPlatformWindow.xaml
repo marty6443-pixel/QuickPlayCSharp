@@ -102,20 +102,25 @@
             <TabItem x:Name="TabArcade" Header="{loc:Loc APW_TabArcade}">
                 <StackPanel Margin="15">
                     <Grid Margin="0,0,0,12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="1.2*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center">
-                            <ComboBoxItem Content="Arcade" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                        <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,8">
+                            <ComboBoxItem Content="MAME" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="Softlist" VerticalContentAlignment="Center"/>
                         </ComboBox>
-                        <TextBlock Grid.Column="2" Text="{loc:Loc APW_PlatformSuffix}" VerticalAlignment="Center" Margin="10,0,8,0"/>
-                        <TextBox x:Name="TxtArcadePlatformSuffix" Grid.Column="3" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
-                                 ToolTip="{loc:Loc APW_PlatformSuffix}"/>
+                        <TextBlock x:Name="LblArcadePlatformName" Grid.Row="1" Text="{loc:Loc APW_ActualPlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox x:Name="TxtArcadePlatformSuffix" Grid.Row="1" Grid.Column="1" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                 ToolTip="{loc:Loc APW_CustomPlatformName}"/>
+                        <TextBlock x:Name="TxtArcadePlatformNameHint" Grid.Row="2" Grid.Column="1" Text="{loc:Loc APW_CustomPlatformName}" Foreground="#777777"
+                                   FontSize="11" Margin="0,3,0,0" VerticalAlignment="Top"/>
                     </Grid>
 
                     <!-- ROM 位置 (加上瀏覽按鈕) -->

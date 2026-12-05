@@ -3690,7 +3690,7 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>個人電腦</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>平台名稱:</value>
+    <value>平台種類：</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>例如: NES、MSX</value>
@@ -4186,7 +4186,7 @@ GPC 會先等待掃描、編輯及背景寫入結束，並嘗試同步尚未保�
     <value>等待作業...</value>
   </data>
   <data name="Mame_ExeFileLabel" xml:space="preserve">
-    <value>MAME.exe 檔案：</value>
+    <value>模擬器執行檔：</value>
   </data>
   <data name="Mame_XmlFileLabel" xml:space="preserve">
     <value>MAME.xml 檔案：</value>
@@ -5835,4 +5835,4 @@ GPC 版本：{4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>在別的類別已經有相同名稱的平台，請改名</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(平台名稱留空白則預設平台種類當名稱)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在檢查遊戲圖片與說明書...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名稱：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>選取群組時自動展開</value></data></root>

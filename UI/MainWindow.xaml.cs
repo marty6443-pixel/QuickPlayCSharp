@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -6904,6 +6904,8 @@ namespace QuickPlayCSharp.UI
                             _manualViewPreferredTab = lines[9].Trim();
                         }
 
+
+
                         // ⭐ 只要 last_selected_rom.txt 有排序紀錄，就還原上一次排序。
                         //    F5 / Reboot 與一般重新開啟程式使用完全相同的規則。
                         //    若沒有第 7 行，才使用預設的「遊戲名稱 ↑」。
@@ -6936,6 +6938,36 @@ namespace QuickPlayCSharp.UI
                 GpcDebug.WriteLine($"[GPC-PERF][StartupRestore] phase=ReadSavedUiState elapsedMs={restoreStepTimer.ElapsedMilliseconds}, targetTag={targetTag}, hasSavedSelection={hasSavedSelectionState}, selectionType={savedSelectionType}, hasSavedPath={!string.IsNullOrEmpty(savedPath)}");
                 restoreStepTimer.Restart();
 
+                // 載入獨立的「選取 Parent 時自動展開」設定；舊版沒有設定檔時預設開啟。
+                try
+                {
+                    string autoExpandSettingPath = GetAutoExpandSelectedGroupSettingPath();
+                    if (File.Exists(autoExpandSettingPath))
+                    {
+                        string savedValue = File.ReadAllText(autoExpandSettingPath).Trim();
+                        _autoExpandSelectedGroupEnabled =
+                            !savedValue.Equals("false", StringComparison.OrdinalIgnoreCase);
+                    }
+
+                    GpcDebug.WriteLine(
+                        $"[GroupAutoExpand] SettingLoaded enabled={_autoExpandSelectedGroupEnabled}; path={autoExpandSettingPath}; exists={File.Exists(autoExpandSettingPath)}");
+                }
+                catch (Exception ex)
+                {
+                    GpcDebug.WriteLine($"[GroupAutoExpand] LoadSettingFailed: {ex.Message}");
+                }
+
+                _isApplyingAutoExpandSetting = true;
+                try
+                {
+                    if (ChkAutoExpandSelectedGroup != null)
+                        ChkAutoExpandSelectedGroup.IsChecked = _autoExpandSelectedGroupEnabled;
+                }
+                finally
+                {
+                    _isApplyingAutoExpandSetting = false;
+                }
+
                 // 1. 先把模式與圖片種類定好
                 if (!string.IsNullOrEmpty(savedMode))
                 {
@@ -6955,6 +6987,8 @@ namespace QuickPlayCSharp.UI
                         if (MenuDatagridSettingSeparator != null)
                             MenuDatagridSettingSeparator.Visibility = Visibility.Visible;
                         ModernModeOptionsPanel.Visibility = Visibility.Collapsed;
+                        if (ModernModeOptionsSeparator != null)
+                            ModernModeOptionsSeparator.Visibility = Visibility.Collapsed;
                         ModernPaginationBar.Visibility = Visibility.Collapsed;
                         RomCardListBox.Visibility = Visibility.Collapsed;
                         TraditionalModePanel.Visibility = Visibility.Visible;
@@ -14776,6 +14810,8 @@ namespace QuickPlayCSharp.UI
                     // Arcade：在自動建立群組前，先檢查本次成功配對的 ROM 圖檔狀態。
                     if (platformRoms.Count > 0)
                     {
+                        scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_CheckingImages"));
+                        var imageScanTimer = Stopwatch.StartNew();
                         await _imageScanGate.WaitAsync();
                         try
                         {
@@ -14786,10 +14822,11 @@ namespace QuickPlayCSharp.UI
                         {
                             _imageScanGate.Release();
                         }
+                        GpcDebug.WriteLine($"[GPC-PERF][MameRomScan] phase=ScanImageExistence elapsedMs={imageScanTimer.ElapsedMilliseconds}; romCount={platformRoms.Count}");
                     }
 
                     if (scanProgressWindow?.CancelRequested == true) throw new OperationCanceledException();
-                    // 4. 第二階段：如果開啟自動分組，利用 O(1) 字典在記憶體中瞬間完成血緣建構
+                    // 4. 第二階段：建立群組。使用 HashSet 避免逐筆對整份清單線性搜尋。
                     scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Grouping"));
                     if (advancedScanWin.AutoGroupMode == 0)
                     {
@@ -14806,9 +14843,21 @@ namespace QuickPlayCSharp.UI
                         }
 
                         List<GameRom> finalProcessedRoms = new List<GameRom>();
+                        var availableMameNames = new HashSet<string>(
+                            platformRoms
+                                .Select(r => r.MameName ?? string.Empty)
+                                .Where(name => !string.IsNullOrWhiteSpace(name)),
+                            StringComparer.OrdinalIgnoreCase);
 
+                        int groupingProcessed = 0;
                         foreach (var rom in platformRoms)
                         {
+                            groupingProcessed++;
+                            if ((groupingProcessed % 250) == 0)
+                            {
+                                scanProgressWindow?.SetCurrent(rom.MameName ?? rom.RomName ?? string.Empty);
+                            }
+
                             // 檢查這款遊戲是否為某個群組的 Parent (老大)
                             bool isParentGroup = activeParents.Contains(rom.MameName ?? string.Empty);
 
@@ -14852,7 +14901,7 @@ namespace QuickPlayCSharp.UI
                             }
                             else if (mameGameDict.TryGetValue(rom.MameName ?? string.Empty, out var childInfo) &&
                                      !string.IsNullOrEmpty(childInfo.ParentName) &&
-                                     platformRoms.Any(r => string.Equals(r.MameName, childInfo.ParentName, StringComparison.OrdinalIgnoreCase)))
+                                     availableMameNames.Contains(childInfo.ParentName))
                             {
                                 // C. Parent 本次掃描確實存在，才建立 Clone 子項目
                                 rom.IsGroupChild = true;
@@ -20694,6 +20743,7 @@ namespace QuickPlayCSharp.UI
             {
                 CheckSelectedGameFileStatus(selectedRom);
                 _selectedGame = selectedRom;
+
                 // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
                 // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
                 // 避免之後切回原平台時仍錯誤恢復先前的 Child。
@@ -20722,6 +20772,46 @@ namespace QuickPlayCSharp.UI
                     catch { }
                 }
             }
+            // 資料模式：滑鼠選取尚未展開的 Parent 時，自動展開其群組。
+            // 已展開的 Parent 不做任何動作；卡片模式及程式還原選取不受影響。
+            if (!_isModernCardView &&
+                _autoExpandSelectedGroupEnabled &&
+                RomDataGrid.SelectedItem is GameRom selectedParent &&
+                selectedParent.IsGroupParent &&
+                !selectedParent.IsGroupExpanded &&
+                !_isAutoExpandingSelectedParent)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_isModernCardView ||
+                        !ReferenceEquals(RomDataGrid.SelectedItem, selectedParent) ||
+                        !selectedParent.IsGroupParent || selectedParent.IsGroupExpanded)
+                        return;
+
+                    _isAutoExpandingSelectedParent = true;
+                    try
+                    {
+                        selectedParent.IsGroupExpanded = true;
+                        string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
+                        if (_groupMap.TryGetValue(mapKey, out var children))
+                        {
+                            foreach (var child in children)
+                            {
+                                child.IsVisibleOnList = true;
+                                if (child.IsGroupChild)
+                                    child.DisplayMargin = "24,0,0,0";
+                            }
+                        }
+
+                        _ = ExecuteActualRefresh();
+                    }
+                    finally
+                    {
+                        _isAutoExpandingSelectedParent = false;
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            }
+
             // 🎯【效能優化】：改用防抖動計時器，避免快速點擊時頻繁觸發重度讀檔與畫面渲染
             _pendingPreviewRom = RomDataGrid.SelectedItem as GameRom;
 
@@ -28828,11 +28918,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     : Visibility.Visible;
                         if (itemToggleGroup != null)
                         {
-                            itemToggleGroup.Visibility = Visibility.Visible;
-                            itemToggleGroup.Header =
-                                selectedRom.IsGroupExpanded
-                                    ? LocalizationManager.GetString("CollapseGroupMenu")
-                                    : LocalizationManager.GetString("ExpandGroupMenu");
+                            // 自動展開啟用時，資料模式選取 Parent 後只提供收合。
+                            // 若使用者關閉自動展開，則恢復手動展開 / 收合選單。
+                            bool showGroupToggle =
+                                !_autoExpandSelectedGroupEnabled ||
+                                selectedRom.IsGroupExpanded;
+                            itemToggleGroup.Visibility =
+                                showGroupToggle ? Visibility.Visible : Visibility.Collapsed;
+                            if (showGroupToggle)
+                            {
+                                itemToggleGroup.Header =
+                                    selectedRom.IsGroupExpanded
+                                        ? LocalizationManager.GetString("CollapseGroupMenu")
+                                        : LocalizationManager.GetString("ExpandGroupMenu");
+                            }
                         }
 
                         if (itemChangeGroupDefault != null && !hideEditRestrictedMenus)
@@ -30612,6 +30711,92 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             TxtStatus.Text = expand
                 ? string.Format(LocalizationManager.GetString("MainBatchGroupsExpanded"), selectedParents.Count)
                 : string.Format(LocalizationManager.GetString("MainBatchGroupsCollapsed"), selectedParents.Count);
+        }
+
+        private static string GetAutoExpandSelectedGroupSettingPath()
+        {
+            // 自動展開設定與 GPC 其他使用者資料放在同一個 dats 目錄。
+            string datsDirectory = AppDataPathManager.DataDirectory;
+            Directory.CreateDirectory(datsDirectory);
+            return Path.Combine(datsDirectory, "auto_expand_selected_group.txt");
+        }
+
+        private void ChkAutoExpandSelectedGroup_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isApplyingAutoExpandSetting || ChkAutoExpandSelectedGroup == null)
+                return;
+
+            _autoExpandSelectedGroupEnabled =
+                ChkAutoExpandSelectedGroup.IsChecked == true;
+
+            // 獨立保存設定，不干擾 last_selected_rom.txt 的既有欄位格式。
+            try
+            {
+                string settingPath = GetAutoExpandSelectedGroupSettingPath();
+                string settingValue = _autoExpandSelectedGroupEnabled.ToString().ToLowerInvariant();
+                File.WriteAllText(settingPath, settingValue);
+                string verifyValue = File.ReadAllText(settingPath).Trim();
+                if (!string.Equals(verifyValue, settingValue, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("自動展開設定寫入後驗證不一致。");
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand] SettingSaved enabled={_autoExpandSelectedGroupEnabled}; path={settingPath}; verified={verifyValue}");
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"[GroupAutoExpand] SaveSettingFailed: {ex.Message}");
+            }
+
+            // 使用者剛啟用自動展開時，如果目前選取的是尚未展開的 Parent，
+            // 立即展開目前這個群組，不必等到使用者重新選取一次。
+            if (_autoExpandSelectedGroupEnabled)
+            {
+                GameRom? selectedParent = _isModernCardView
+                    ? (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame)
+                    : (RomDataGrid?.SelectedItem as GameRom ?? _selectedGame);
+
+                if (selectedParent?.IsGroupParent == true &&
+                    !selectedParent.IsGroupExpanded)
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!_autoExpandSelectedGroupEnabled ||
+                            !ReferenceEquals(
+                                _isModernCardView
+                                    ? (RomCardListBox?.SelectedItem as GameRom ?? _selectedGame)
+                                    : (RomDataGrid?.SelectedItem as GameRom ?? _selectedGame),
+                                selectedParent) ||
+                            !selectedParent.IsGroupParent ||
+                            selectedParent.IsGroupExpanded)
+                        {
+                            return;
+                        }
+
+                        _isAutoExpandingSelectedParent = true;
+                        try
+                        {
+                            selectedParent.IsGroupExpanded = true;
+                            string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
+                            if (_groupMap.TryGetValue(mapKey, out var children))
+                            {
+                                foreach (var child in children)
+                                {
+                                    child.IsVisibleOnList = true;
+                                    if (child.IsGroupChild)
+                                        child.DisplayMargin = "24,0,0,0";
+                                }
+                            }
+
+                            _ = ExecuteActualRefresh();
+                            GpcDebug.WriteLine(
+                                $"[GroupAutoExpand] ExpandedCurrentSelection platform={selectedParent.Platform}; groupId={selectedParent.GroupId}");
+                        }
+                        finally
+                        {
+                            _isAutoExpandingSelectedParent = false;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                }
+            }
         }
 
         private void MenuToggleGroup_Click(object sender, RoutedEventArgs e)
@@ -41120,7 +41305,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 $"{savedSelectionType}\n" +
                 $"{NormalizeSortPropertyName(_activeSortPropertyName)}|{(_activeSortDirection == System.ComponentModel.ListSortDirection.Descending ? "Desc" : "Asc")}\n" +
                 $"{savedGroupId}\n" +
-                $"{savedPlatform}\n" +
+                $"{savedPlatform}\\n" +
                 $"{(string.Equals(_manualViewPreferredTab, "Cover", StringComparison.OrdinalIgnoreCase) ? "Cover" : "PDF")}";
         }
         private async void BtnBackupManager_Click(object sender, RoutedEventArgs e)
@@ -43834,6 +44019,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RebuildAllSortWeights();
         }
         private bool _isModernCardView = false; // 預設為傳統模式
+        private bool _isAutoExpandingSelectedParent = false;
+        // 預設沿用原本自動展開行為；使用者可透過工具列核取方塊關閉。
+        private bool _autoExpandSelectedGroupEnabled = true;
+        private bool _isApplyingAutoExpandSetting = false;
 
         private bool _isSwitchingViewMode = false; // 🎯 Modern ↔ Traditional 模式切換期間，禁止 DataGrid SelectionChanged 改寫 _selectedGame
 
@@ -44017,6 +44206,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             ModernModeOptionsPanel.Visibility =
                 Visibility.Collapsed;
+            if (ModernModeOptionsSeparator != null)
+                ModernModeOptionsSeparator.Visibility = Visibility.Collapsed;
             if (MenuDatagridSetting != null)
                 MenuDatagridSetting.Visibility = Visibility.Visible;
             if (MenuDatagridSettingSeparator != null)
@@ -44344,6 +44535,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (MenuDatagridSettingSeparator != null)
                 MenuDatagridSettingSeparator.Visibility = Visibility.Collapsed;
             ModernModeOptionsPanel.Visibility = Visibility.Visible;
+            if (ModernModeOptionsSeparator != null)
+                ModernModeOptionsSeparator.Visibility = Visibility.Visible;
 
             ModernPaginationBar.Visibility =
                 Visibility.Visible;
@@ -44703,6 +44896,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     };
                 }
                 _selectedGame = selectedRom;
+
+                // 卡片模式：選取尚未展開的 Parent 時自動展開群組。
+                if (_autoExpandSelectedGroupEnabled &&
+                    selectedRom.IsGroupParent &&
+                    !selectedRom.IsGroupExpanded &&
+                    !_isAutoExpandingSelectedParent)
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!_isModernCardView ||
+                            !ReferenceEquals(RomCardListBox.SelectedItem, selectedRom) ||
+                            !selectedRom.IsGroupParent ||
+                            selectedRom.IsGroupExpanded)
+                            return;
+
+                        _isAutoExpandingSelectedParent = true;
+                        try
+                        {
+                            selectedRom.IsGroupExpanded = true;
+                            string mapKey = $"{selectedRom.Platform}_{selectedRom.GroupId}";
+                            if (_groupMap.TryGetValue(mapKey, out var children))
+                            {
+                                foreach (var child in children)
+                                {
+                                    child.IsVisibleOnList = true;
+                                    if (child.IsGroupChild)
+                                        child.DisplayMargin = "24,0,0,0";
+                                }
+                            }
+
+                            _ = ExecuteActualRefresh();
+                            GpcDebug.WriteLine(
+                                $"[GroupAutoExpand] CardModeExpanded platform={selectedRom.Platform}; groupId={selectedRom.GroupId}");
+                        }
+                        finally
+                        {
+                            _isAutoExpandingSelectedParent = false;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                }
+
                 // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
                 // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
                 // 避免之後切回原平台時仍錯誤恢復先前的 Child。

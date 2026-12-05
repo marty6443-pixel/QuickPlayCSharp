@@ -88,6 +88,9 @@ namespace QuickPlayCSharp.UI
             _existingConfig = existingConfig;
             _contextParentPlatformName = ResolveContextParentPlatformName(contextTag, _allPlatforms);
 
+            // 只有建立平台時才顯示平台名稱的預設規則提示；修改平台時隱藏。
+            TxtArcadePlatformNameHint.Visibility = _isNewPlatform ? Visibility.Visible : Visibility.Collapsed;
+
             // 截圖翻譯字型大小預設值：沿用目前 renderer 使用的 36 px。
             SldTranslationFontSize.Value = 36;
             UpdateTranslationFontPreview();
@@ -345,11 +348,14 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    string visibleArcadeType = arcadeBaseName.Equals("Arcade", StringComparison.OrdinalIgnoreCase)
+                        ? "MAME" : arcadeBaseName;
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
-                        .FirstOrDefault(i => string.Equals(i.Content?.ToString(), arcadeBaseName, StringComparison.OrdinalIgnoreCase));
+                        .FirstOrDefault(i => string.Equals(i.Content?.ToString(), visibleArcadeType, StringComparison.OrdinalIgnoreCase));
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
-                    TxtArcadePlatformSuffix.Text = arcadeSuffix;
-                    // Phase 1 不直接更名既有平台，避免尚未遷移的 cache / basic data 與平台名稱脫節。
+                    TxtArcadePlatformSuffix.Text = arcadeBaseName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                        ? arcadeSuffix : platName;
+                    // 修改模式禁止變更平台種類與實際平台名稱。
                     TxtArcadePlatformSuffix.IsReadOnly = true;
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -762,14 +768,29 @@ namespace QuickPlayCSharp.UI
             else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
             {
                 SelectedCategory = "大型電玩";
-                PlatformBaseName = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Arcade";
-                PlatformSuffix = TxtArcadePlatformSuffix.Text.Trim();
-                if (!ValidatePlatformSuffix(PlatformSuffix))
-                    return;
-                PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
-                PlatformRole = PlatformBaseName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
-                    ? "SoftlistRoot"
-                    : "ArcadeRoot";
+                string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "MAME";
+                bool isSoftlistKind = selectedPlatformKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+                PlatformBaseName = isSoftlistKind ? "Softlist" : "Arcade";
+                if (isSoftlistKind)
+                {
+                    // Softlist 暫時維持既有「副名稱」與命名流程，不在本階段改動。
+                    PlatformSuffix = TxtArcadePlatformSuffix.Text.Trim();
+                    if (!ValidatePlatformSuffix(PlatformSuffix))
+                        return;
+                    PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
+                    LblArcadePlatformName.Text = LocalizationManager.GetString("APW_PlatformSuffix");
+                }
+                else
+                {
+                    // MAME 類型使用自由平台名稱；留空時預設為 MAME。
+                    PlatformName = _isNewPlatform
+                        ? (string.IsNullOrWhiteSpace(TxtArcadePlatformSuffix.Text) ? "MAME" : TxtArcadePlatformSuffix.Text.Trim())
+                        : (_existingConfig?.PlatformName ?? TxtArcadePlatformSuffix.Text.Trim());
+                    if (_isNewPlatform && !ValidatePlatformSuffix(PlatformName))
+                        return;
+                    PlatformSuffix = _isNewPlatform ? string.Empty : (_existingConfig?.PlatformSuffix ?? string.Empty);
+                }
+                PlatformRole = isSoftlistKind ? "SoftlistRoot" : "ArcadeRoot";
                 ParentPlatformName = string.Empty;
                 SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
 
@@ -1116,7 +1137,7 @@ namespace QuickPlayCSharp.UI
                 if (ImgIconPreview_Arcade == null || CboPlatformIcon_Arcade == null) return;
 
                 string selectedIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
-                string defaultIcon = (CboArcadeType.Text == "Arcade") ? "Mame.ico" : "mess.ico";
+                string defaultIcon = (CboArcadeType.Text == "MAME") ? "Mame.ico" : "mess.ico";
 
                 UpdateImageSource(ImgIconPreview_Arcade, selectedIcon, defaultIcon);
             }
@@ -1165,6 +1186,16 @@ namespace QuickPlayCSharp.UI
         private void CboArcadeType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CboPlatformIcon_Arcade == null) return;
+
+            bool isSoftlistKind = string.Equals(CboArcadeType.SelectedItem is ComboBoxItem item ? item.Content?.ToString() : null,
+                "Softlist", StringComparison.OrdinalIgnoreCase);
+            if (LblArcadePlatformName != null)
+            {
+                LblArcadePlatformName.Text = LocalizationManager.GetString(
+                    isSoftlistKind ? "APW_PlatformSuffix" : "APW_CustomPlatformName");
+                TxtArcadePlatformSuffix.ToolTip = LocalizationManager.GetString(
+                    isSoftlistKind ? "APW_PlatformSuffix" : "APW_CustomPlatformName");
+            }
 
             string targetIcon = "series.ico";
 

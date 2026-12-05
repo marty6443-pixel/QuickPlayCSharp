@@ -3697,7 +3697,7 @@ Pretende continuar a guardar?</value>
     <value>Computador pessoal</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Nome da plataforma:</value>
+    <value>Tipo de plataforma:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Por exemplo: NES, MSX</value>
@@ -4193,7 +4193,7 @@ Motivo: {0}</value>
     <value>A aguardar operação...</value>
   </data>
   <data name="Mame_ExeFileLabel" xml:space="preserve">
-    <value>Ficheiro MAME.exe:</value>
+    <value>Executável do emulador:</value>
   </data>
   <data name="Mame_XmlFileLabel" xml:space="preserve">
     <value>Ficheiro MAME.xml:</value>
@@ -5842,4 +5842,4 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>Já existe uma plataforma com o mesmo nome noutra categoria. Escolha outro nome.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Deixe em branco para usar o tipo de plataforma como nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>A verificar imagens e manuais dos jogos...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome da plataforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Expandir grupos automaticamente ao selecioná-los</value></data></root>
