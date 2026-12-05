@@ -5721,6 +5721,12 @@ Existing data for this platform will be overwritten. Each ROM is checked before 
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Backup restore failed</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Backup restored, but GPC could not restart automatically</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>The backup data was restored, but GPC failed to restart. Please start GPC manually. The original dats backup has been retained in the temp folder. See logs\restore_log.txt for details.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>GPC backup restoration failed. The application has been restarted. The original data has been restored where possible. See logs\restore_log.txt for details.</value>
   </data>

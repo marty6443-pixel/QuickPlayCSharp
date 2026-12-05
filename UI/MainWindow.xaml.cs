@@ -1,4 +1,4 @@
-// GamePowerCenter v76 - Deferred physical rename transaction journal
+﻿// GamePowerCenter v76 - Deferred physical rename transaction journal
 using Microsoft.VisualBasic;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Data; // 確保有引用 Data 命名空間來使用 ConfigRepository
@@ -1785,6 +1785,9 @@ namespace QuickPlayCSharp.UI
             public string PlatformBaseName { get; set; } = string.Empty; // Arcade / Softlist
             public string PlatformSuffix { get; set; } = string.Empty;  // HBMAME 等副名稱
             public string PlatformRole { get; set; } = string.Empty;    // ArcadeRoot / SoftlistRoot / SoftlistCategory / SoftlistDevice / General
+            // 明確的掃描模組識別。舊版 platform_configs.json 沒有此欄位時，啟動時依舊欄位安全推導。
+            // General / MAME / HBMAME / Softlist / FBNeo / Raine ...
+            public string ScannerType { get; set; } = string.Empty;
             public string ParentPlatformName { get; set; } = string.Empty;
 
             // ⭕ 【升級】支援多個掃描資料夾與多個允許的副檔名
@@ -1893,12 +1896,17 @@ namespace QuickPlayCSharp.UI
         private sealed class PlatformExportManifest
         {
             public PlatformExportManifest() { }
+            // 欄位不存在或值為 0 的舊匯出檔，一律視為 V1；新版匯出從 V2 開始。
             public int ExportFormatVersion { get; set; } = 1;
             public string GpcVersion { get; set; } = string.Empty;
             public DateTime ExportedAt { get; set; } = DateTime.Now;
             public string PlatformName { get; set; } = string.Empty;
             public string PlatformCategory { get; set; } = string.Empty;
+            // PlatformType 保留作為舊版 V1 相容欄位：General / MAME / Softlist。
             public string PlatformType { get; set; } = "General";
+            // V2 明確記錄掃描模組及匯入相容家族，避免以平台名稱或 Category 推斷。
+            public string SourceScannerType { get; set; } = string.Empty;
+            public string ImportFamily { get; set; } = string.Empty;
             public int GameRecordCount { get; set; }
             public bool IncludesImages { get; set; } = false;
             public bool IncludesRoms { get; set; } = false;
@@ -2593,11 +2601,24 @@ namespace QuickPlayCSharp.UI
 
         private void BuildGroupIndex()
         {
-            // 🎯【平台隔離防線】：結合 Platform 與 GroupId，避免 Softlist 與 Arcade 的同名群組互相干擾崩潰
-            _groupMap = _allScannedRoms
-                .Where(r => r.IsGroupChild && !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(r => $"{r.Platform}_{r.GroupId}", StringComparer.OrdinalIgnoreCase)
+            // 🎯【平台隔離防線】：結合 Platform 與 GroupId，避免 Softlist 與 Arcade 的同名群組互相干擾。
+            // 除了建立有 Child 的索引，也為每個 Parent 建立空集合索引。
+            // 否則沒有 Child 的 Parent 每次查找都會落入 GetGroupChildren 的全資料 fallback，
+            // 在大量平台資料下造成重複掃描。
+            var groupMap = _allScannedRoms
+                .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.GroupId))
+                .GroupBy(r => $"{(r.Platform ?? string.Empty).Trim()}_{r.GroupId!.Trim()}", StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key!, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var parent in _allScannedRoms.Where(r =>
+                         r.IsGroupParent && !string.IsNullOrWhiteSpace(r.GroupId)))
+            {
+                string key = $"{(parent.Platform ?? string.Empty).Trim()}_{parent.GroupId!.Trim()}";
+                if (!groupMap.ContainsKey(key))
+                    groupMap[key] = new List<GameRom>();
+            }
+
+            _groupMap = groupMap;
         }
 
         // 取得 Group Parent 對應的所有 Child。
@@ -2620,13 +2641,22 @@ namespace QuickPlayCSharp.UI
             if (_groupMap.TryGetValue(groupId, out children) && children != null)
                 return children;
 
-            // 最後直接從目前完整資料建立，確保即使 _groupMap 尚未重建，
-            // Parent 仍然可以操作其 Child。
-            return _allScannedRoms
+            // 最後才從目前完整資料建立一次 fallback，並寫回索引。
+            // 避免索引尚未同步的特殊舊流程，在每次 RefreshCurrentListCore 都重掃全資料。
+            var fallbackTimer = Stopwatch.StartNew();
+            var fallbackChildren = _allScannedRoms
                 .Where(r => r.IsGroupChild &&
-                            string.Equals(r.GroupId, groupId, StringComparison.OrdinalIgnoreCase) &&
-                            string.Equals(r.Platform ?? string.Empty, platform, StringComparison.OrdinalIgnoreCase))
+                            string.Equals((r.GroupId ?? string.Empty).Trim(), groupId, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals((r.Platform ?? string.Empty).Trim(), platform, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+            _groupMap[platformKey] = fallbackChildren;
+
+            if (fallbackTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][GroupIndexFallback] platform={platform}; groupId={groupId}; elapsedMs={fallbackTimer.ElapsedMilliseconds}; matchedChildren={fallbackChildren.Count}; totalRomCount={_allScannedRoms.Count}");
+            }
+
+            return fallbackChildren;
         }
 
         // 判斷指定 Child 是否為 Parent 目前指向的 Anchor Child。
@@ -3838,23 +3868,38 @@ namespace QuickPlayCSharp.UI
         // ⭐ Window_Loaded / 掃描後 / 名稱或欄位修改後，統一重建全部排序鍵。
         private void RebuildAllSortWeights()
         {
-            if (_allScannedRoms == null || _allScannedRoms.Count == 0)
+            RebuildSortWeightsForScope(_allScannedRoms);
+        }
+
+        // 只更新即將顯示／排序的資料範圍，避免每次切換小平台都重算全部平台的排序欄位。
+        // Parent 查找仍以完整資料建立索引，因此即使目前 scope 只有 Child，也能取得正確 Parent 排序來源。
+        private void RebuildSortWeightsForScope(IReadOnlyCollection<GameRom> scope)
+        {
+            if (scope == null || scope.Count == 0 || _allScannedRoms == null || _allScannedRoms.Count == 0)
                 return;
 
-            // Parent 查找同時使用 Platform + GroupId，避免混合平台中
-            // 相同 GroupId 的群組互相污染。
-            var parentLookup = _allScannedRoms
-                .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
-                .GroupBy(
-                    r => (Platform: r.Platform ?? string.Empty, GroupId: r.GroupId!),
-                    EqualityComparer<(string Platform, string GroupId)>.Default)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.First(),
-                    EqualityComparer<(string Platform, string GroupId)>.Default);
+            Dictionary<(string Platform, string GroupId), GameRom> parentLookup =
+                new Dictionary<(string Platform, string GroupId), GameRom>();
 
-            foreach (var rom in _allScannedRoms)
+            if (scope.Any(r => r.IsGroupChild && !string.IsNullOrEmpty(r.GroupId)))
             {
+                // Parent 查找同時使用 Platform + GroupId，避免混合平台中相同 GroupId 的群組互相污染。
+                parentLookup = _allScannedRoms
+                    .Where(r => r.IsGroupParent && !string.IsNullOrEmpty(r.GroupId))
+                    .GroupBy(
+                        r => (Platform: r.Platform ?? string.Empty, GroupId: r.GroupId!),
+                        EqualityComparer<(string Platform, string GroupId)>.Default)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.First(),
+                        EqualityComparer<(string Platform, string GroupId)>.Default);
+            }
+
+            foreach (var rom in scope)
+            {
+                if (rom == null)
+                    continue;
+
                 GameRom sortSource = rom;
                 string parentName = string.Empty;
 
@@ -3878,25 +3923,18 @@ namespace QuickPlayCSharp.UI
                 // 以 ParentName + Platform + ChildName 形成穩定群組順序。
                 if (rom.IsGroupChild)
                 {
-                    rom.SortWeight = BuildSortWeight(
-                        rom.RomName,
-                        rom.Platform,
-                        parentName);
+                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform, parentName);
                     rom.DisplayMargin = "24,0,0,0";
                 }
                 else
                 {
-                    rom.SortWeight = BuildSortWeight(
-                        rom.RomName,
-                        rom.Platform);
-
+                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
                     if (rom.IsGroupParent)
                         rom.DisplayMargin = "0,0,0,0";
                 }
 
                 // 除遊戲名稱之外，所有排序欄位都使用同一個「排序來源」。
-                // Child 的排序來源就是 Parent，因此任何第一順位排序都能
-                // 讓 Child 與 Parent 保持在同一組。
+                // Child 的排序來源就是 Parent，因此任何第一順位排序都能讓 Child 與 Parent 保持在同一組。
                 rom.SortGameType = sortSource.GameType ?? string.Empty;
                 rom.SortGameMediaType = string.IsNullOrWhiteSpace(sortSource.GameMediaType)
                     ? "Default" : sortSource.GameMediaType.Trim();
@@ -3950,13 +3988,18 @@ namespace QuickPlayCSharp.UI
             return GetGeneralPlatformRomFileKeyFromPath(rom.RomPath);
         }
 
-        private static string GetPlatformBasicDatabaseKey(GameRom? rom)
+        private string GetPlatformBasicDatabaseKey(GameRom? rom)
         {
             if (rom == null) return string.Empty;
 
+            CustomPlatformConfig? platformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, rom.Platform, StringComparison.OrdinalIgnoreCase));
+            bool isMameScanner = platformConfig != null &&
+                targetFamilyIsMame(GetPlatformScannerType(platformConfig));
+
             // MAME / Softlist 必須以 MAME Short Name 作為唯一識別，
             // 因為自動群組化時 Child 的 RomFileName 可能指向 Parent。
-            if (rom.IsSoftlist || string.Equals(rom.Platform, "Arcade", StringComparison.OrdinalIgnoreCase))
+            if (rom.IsSoftlist || isMameScanner)
                 return NormalizePlatformGameFileName(rom.MameName);
 
             return GetGeneralPlatformRomFileKey(rom);
@@ -6599,6 +6642,11 @@ namespace QuickPlayCSharp.UI
                 else
                     _customPlatforms = new List<CustomPlatformConfig>();
 
+                // 舊設定檔沒有 ScannerType 時只補上新欄位，不改平台名稱、路徑、模擬器或既有資料庫。
+                // 僅在記憶體補齊舊欄位；不在啟動階段改寫原始 JSON，降低舊資料遷移風險。
+                // 後續任何正常存檔會自然保存 ScannerType。
+                MigrateLegacyPlatformScannerTypes();
+
                 progress.Report(20);
                 await Dispatcher.Yield(DispatcherPriority.Background);
 
@@ -8404,22 +8452,18 @@ namespace QuickPlayCSharp.UI
                     }).ToList()
                 };
 
-                bool isMamePlatform =
-                    string.Equals(platformConfig.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(platformConfig.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(platformName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    platformName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
-
-                string platformType = !string.IsNullOrWhiteSpace(platformConfig.DeviceXmlPath)
-                    ? "Softlist"
-                    : (isMamePlatform ? "MAME" : "General");
+                string scannerType = GetPlatformScannerType(platformConfig);
+                string importFamily = GetPlatformImportType(platformConfig);
 
                 var manifest = new PlatformExportManifest
                 {
+                    ExportFormatVersion = 2,
                     GpcVersion = AboutWindow.AppVersion,
                     PlatformName = platformName,
                     PlatformCategory = platformConfig.Category ?? string.Empty,
-                    PlatformType = platformType,
+                    PlatformType = GetLegacyManifestPlatformType(scannerType),
+                    SourceScannerType = scannerType,
+                    ImportFamily = importFamily,
                     GameRecordCount = gameRecords.Count
                 };
 
@@ -8480,13 +8524,100 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private static string ResolveLegacyScannerType(CustomPlatformConfig config)
+        {
+            if (config == null)
+                return "General";
+
+            // Softlist 必須優先辨識，避免其大型電玩分類或舊平台名稱被誤判成 MAME。
+            if (!string.IsNullOrWhiteSpace(config.DeviceXmlPath) ||
+                string.Equals(config.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformBaseName, "Softlist", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase) ||
+                (config.PlatformName ?? string.Empty).StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) ||
+                (config.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                return "Softlist";
+
+            // 舊版 Arcade-HBMAME 以 PlatformSuffix 保存模組差異；其餘舊 Arcade 平台視為 MAME。
+            bool legacyArcade = string.Equals(config.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(config.PlatformName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
+                (config.PlatformName ?? string.Empty).StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
+
+            if (legacyArcade)
+            {
+                if (string.Equals(config.PlatformSuffix, "HBMAME", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(config.PlatformName, "Arcade-HBMAME", StringComparison.OrdinalIgnoreCase))
+                    return "HBMAME";
+                return "MAME";
+            }
+
+            return "General";
+        }
+
+        private static string GetPlatformScannerType(CustomPlatformConfig config)
+        {
+            string scannerType = (config?.ScannerType ?? string.Empty).Trim();
+            return string.IsNullOrWhiteSpace(scannerType)
+                ? ResolveLegacyScannerType(config)
+                : scannerType;
+        }
+
+        private static bool targetFamilyIsMame(string scannerType)
+        {
+            return scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
+                   scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string GetLegacyV1PlatformImportType(CustomPlatformConfig config)
+        {
+            // 完整保留 Phase 6/V1 的分類規則，避免舊 Softlist/一般平台匯出檔改變原本匯入結果。
+            if (!string.IsNullOrWhiteSpace(config.DeviceXmlPath))
+                return "SoftlistFamily";
+            return string.Equals(config.Category, "大型電玩", StringComparison.OrdinalIgnoreCase)
+                ? "MAMEFamily"
+                : "GeneralFamily";
+        }
+
         private static string GetPlatformImportType(CustomPlatformConfig config)
         {
-            if (!string.IsNullOrWhiteSpace(config.DeviceXmlPath))
+            string scannerType = GetPlatformScannerType(config);
+            if (scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
+                scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase))
+                return "MAMEFamily";
+            if (scannerType.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
+                return "SoftlistFamily";
+            return scannerType.Equals("General", StringComparison.OrdinalIgnoreCase)
+                ? "GeneralFamily"
+                : scannerType + "Family";
+        }
+
+        private static string GetLegacyManifestPlatformType(string scannerType)
+        {
+            if (scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
+                scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase))
+                return "MAME";
+            if (scannerType.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
                 return "Softlist";
-            return string.Equals(config.Category, "大型電玩", StringComparison.OrdinalIgnoreCase)
-                ? "MAME"
-                : "General";
+            return "General";
+        }
+
+        private bool MigrateLegacyPlatformScannerTypes()
+        {
+            bool changed = false;
+            foreach (CustomPlatformConfig config in _customPlatforms ?? new List<CustomPlatformConfig>())
+            {
+                if (config == null)
+                    continue;
+                if (string.IsNullOrWhiteSpace(config.ScannerType))
+                {
+                    config.ScannerType = ResolveLegacyScannerType(config);
+                    changed = true;
+                }
+            }
+            return changed;
         }
 
         private PlatformImportValidationResult ValidatePlatformImportArchive(string zipPath, string targetPlatformName)
@@ -8546,11 +8677,14 @@ namespace QuickPlayCSharp.UI
                     return result;
                 }
 
-                if (manifest.ExportFormatVersion != 1)
+                // 欄位不存在的舊 manifest 會由屬性預設值視為 V1；0 也採相同相容規則。
+                int exportFormatVersion = manifest.ExportFormatVersion <= 0 ? 1 : manifest.ExportFormatVersion;
+                manifest.ExportFormatVersion = exportFormatVersion;
+                if (exportFormatVersion != 1 && exportFormatVersion != 2)
                 {
                     result.Message = string.Format(
                         LocalizationManager.GetString("ImportPlatformUnsupportedFormat"),
-                        manifest.ExportFormatVersion);
+                        exportFormatVersion);
                     return result;
                 }
 
@@ -8564,34 +8698,71 @@ namespace QuickPlayCSharp.UI
                     return result;
                 }
 
-                string sourceType = manifest.PlatformType ?? string.Empty;
-                if (!sourceType.Equals("General", StringComparison.OrdinalIgnoreCase) &&
-                    !sourceType.Equals("MAME", StringComparison.OrdinalIgnoreCase) &&
-                    !sourceType.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
+                string legacySourceType = manifest.PlatformType ?? string.Empty;
+                if (!legacySourceType.Equals("General", StringComparison.OrdinalIgnoreCase) &&
+                    !legacySourceType.Equals("MAME", StringComparison.OrdinalIgnoreCase) &&
+                    !legacySourceType.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
                 {
-                    result.Message = string.Format(LocalizationManager.GetString("ImportPlatformUnknownType"), sourceType);
+                    result.Message = string.Format(LocalizationManager.GetString("ImportPlatformUnknownType"), legacySourceType);
                     return result;
                 }
 
-                // 不只信任 Manifest；也比對 ZIP 內的平台設定，防止平台類型標記與實際設定不一致。
-                string payloadType = GetPlatformImportType(result.PlatformConfig);
-                if (!string.Equals(sourceType, payloadType, StringComparison.OrdinalIgnoreCase) ||
-                    !string.Equals(manifest.PlatformCategory, result.PlatformConfig.Category, StringComparison.OrdinalIgnoreCase))
+                // V1 沒有 ScannerType，依 ZIP 內既有設定安全推導；V2 則必須同時驗證 manifest 與設定檔。
+                string payloadScannerType = GetPlatformScannerType(result.PlatformConfig);
+                string sourceScannerType;
+                string sourceFamily;
+                if (exportFormatVersion == 1)
+                {
+                    // V1 沒有明確 ScannerType；保留 Phase 6 的原始相容規則，避免舊資料重新分類。
+                    sourceScannerType = payloadScannerType;
+                    sourceFamily = legacySourceType.Equals("MAME", StringComparison.OrdinalIgnoreCase)
+                        ? "MAMEFamily"
+                        : legacySourceType.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
+                            ? "SoftlistFamily"
+                            : "GeneralFamily";
+
+                    if (!string.Equals(sourceFamily, GetLegacyV1PlatformImportType(result.PlatformConfig), StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.Message = LocalizationManager.GetString("ImportPlatformInconsistentData");
+                        return result;
+                    }
+                }
+                else
+                {
+                    sourceScannerType = (manifest.SourceScannerType ?? string.Empty).Trim();
+                    sourceFamily = (manifest.ImportFamily ?? string.Empty).Trim();
+                    string payloadFamily = GetPlatformImportType(result.PlatformConfig);
+
+                    if (string.IsNullOrWhiteSpace(sourceScannerType) ||
+                        string.IsNullOrWhiteSpace(sourceFamily) ||
+                        !string.Equals(sourceScannerType, payloadScannerType, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(sourceFamily, payloadFamily, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(legacySourceType, GetLegacyManifestPlatformType(payloadScannerType), StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.Message = LocalizationManager.GetString("ImportPlatformInconsistentData");
+                        return result;
+                    }
+                }
+
+                if (!string.Equals(manifest.PlatformCategory, result.PlatformConfig.Category, StringComparison.OrdinalIgnoreCase))
                 {
                     result.Message = LocalizationManager.GetString("ImportPlatformInconsistentData");
                     return result;
                 }
 
-                string targetType = GetPlatformImportType(targetConfig);
-                bool compatible = string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase);
+                // V1 正常匯入仍遵循舊分類；V2 依明確 ScannerType/ImportFamily 驗證。
+                string targetFamily = exportFormatVersion == 1
+                    ? GetLegacyV1PlatformImportType(targetConfig)
+                    : GetPlatformImportType(targetConfig);
+                bool compatible = string.Equals(sourceFamily, targetFamily, StringComparison.OrdinalIgnoreCase);
                 if (!compatible)
                 {
                     result.Message = string.Format(
                         LocalizationManager.GetString("ImportPlatformIncompatible"),
                         manifest.PlatformName,
-                        sourceType,
+                        sourceFamily,
                         targetPlatformName,
-                        targetType);
+                        targetFamily);
                     return result;
                 }
 
@@ -8609,7 +8780,7 @@ namespace QuickPlayCSharp.UI
                 result.Message = string.Format(
                     LocalizationManager.GetString("ImportPlatformValidationSucceeded"),
                     manifest.PlatformName,
-                    sourceType,
+                    sourceScannerType,
                     result.BasicDatabase.Games.Count,
                     result.GroupDatabase.Groups.Count,
                     manifest.GpcVersion,
@@ -8673,17 +8844,26 @@ namespace QuickPlayCSharp.UI
             // 匯入設定採整份覆蓋：ROM/CHD/XML 路徑、模擬器、預設模擬器、平台圖示、
             // LaunchBox 線上圖片搜尋平台名及其他平台設定，全部以 ZIP 內容取代目標平台舊值。
             CustomPlatformConfig importedPlatformConfig = validation.PlatformConfig!;
+            CustomPlatformConfig targetPlatformConfig = customPlatforms[targetConfigIndex];
+            string targetScannerType = GetPlatformScannerType(targetPlatformConfig);
             importedPlatformConfig.PlatformName = targetPlatformName;
-            if (targetPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                targetPlatformName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase))
+            // MAME / HBMAME 可互轉，但匯入後平台必須保留目標模組的 ScannerType。
+            importedPlatformConfig.ScannerType = targetScannerType;
+            if (targetFamilyIsMame(targetScannerType))
             {
-                // 目標平台的 Arcade 副名稱以目標名稱為準，不能沿用來源 ZIP 的 suffix。
-                importedPlatformConfig.PlatformBaseName = "Arcade";
-                importedPlatformConfig.PlatformSuffix = targetPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase)
-                    ? string.Empty
-                    : targetPlatformName.Substring("Arcade-".Length);
+                // 保留 MAME 專屬平台角色；不再依 PlatformName 前綴決定掃描器。
                 importedPlatformConfig.PlatformRole = "ArcadeRoot";
                 importedPlatformConfig.ParentPlatformName = string.Empty;
+                if (string.Equals(targetScannerType, "HBMAME", StringComparison.OrdinalIgnoreCase))
+                {
+                    importedPlatformConfig.PlatformBaseName = "Arcade";
+                    importedPlatformConfig.PlatformSuffix = "HBMAME";
+                }
+                else
+                {
+                    importedPlatformConfig.PlatformBaseName = "Arcade";
+                    importedPlatformConfig.PlatformSuffix = string.Empty;
+                }
             }
             if (!string.IsNullOrWhiteSpace(overrideCategory))
                 importedPlatformConfig.Category = overrideCategory;
@@ -8716,6 +8896,15 @@ namespace QuickPlayCSharp.UI
                 .ToList();
             bool memoryReplaced = false;
 
+            var importTimer = Stopwatch.StartNew();
+            long importStageStart = 0;
+            void LogImportStage(string stage)
+            {
+                long now = importTimer.ElapsedMilliseconds;
+                GpcDebug.WriteLine($"[PlatformImport][Timing] Platform={targetPlatformName}; Stage={stage}; StageMs={now - importStageStart}; TotalMs={now}; GameData={validation.GameData.Count}");
+                importStageStart = now;
+            }
+
             try
             {
                 // 完整 GameRom 還原。先檢查原始路徑，再依目標平台掃描目錄尋找同名 ROM。
@@ -8732,6 +8921,11 @@ namespace QuickPlayCSharp.UI
                     // source 本身就是 game_data.json 還原出的完整 GameRom；直接沿用，
                     // 避免 CloneRomForDiskSnapshot 遺漏未列入快照複製清單的新欄位。
                     GameRom rom = source;
+                    // 匯出 game_data.json 時保留 UI 顯示狀態；若 IsNameExchanged=true，
+                    // RomName / AlternativeName 仍是畫面交換後的順序。匯入前必須先還原
+                    // 成標準語意順序（原文名稱 / 譯名），不能只清除旗標，否則三種匯入家族
+                    // 都會把遊戲名稱與譯名顛倒。後續再由目前的名稱顯示政策決定是否交換。
+                    NormalizeGameRomNameSemantics(rom);
                     rom.Platform = targetPlatformName;
                     rom.RomPath = resolvedPath;
                     rom.RomFileName = string.IsNullOrWhiteSpace(rom.RomFileName)
@@ -8746,16 +8940,19 @@ namespace QuickPlayCSharp.UI
                         rom.IsGroupChild ? (rom.ParentGroupName ?? string.Empty) : null);
                     importedRoms.Add(rom);
                 }
+                LogImportStage("ResolveRomPathsAndNormalizeNames");
 
                 // 基本資料 JSON 不依賴 ROM 是否存在，完整覆蓋保存。
                 validation.BasicDatabase.PlatformName = targetPlatformName;
                 SavePlatformBasicGameDatabaseAtomic(targetPlatformName, validation.BasicDatabase);
                 basicSaved = true;
+                LogImportStage("SaveBasicDatabase");
 
                 // 群組恢復資料同樣直接覆蓋；只用目前找到的 ROM 重建可呈現的群組。
                 validation.GroupDatabase.PlatformName = targetPlatformName;
                 SavePlatformGroupRecoveryDatabase(validation.GroupDatabase);
                 groupsSaved = true;
+                LogImportStage("SaveGroupDatabase");
 
                 // game_data.json 已保存完整 GameRom（包含 Parent / Child / GroupId 狀態）。
                 // 若某個群組 Parent 的 ROM 不存在，不能留下無父節點的隱藏 Child，改為一般遊戲。
@@ -8778,9 +8975,19 @@ namespace QuickPlayCSharp.UI
                 scannedRoms.RemoveAll(r => string.Equals(r.Platform, targetPlatformName, StringComparison.OrdinalIgnoreCase));
                 scannedRoms.AddRange(importedRoms);
                 memoryReplaced = true;
+                LogImportStage("ReplaceInMemoryGameData");
+
+                // 記憶體資料已替換，必須同步重建群組索引。
+                // 否則新匯入平台的 Parent 查找會落入 GetGroupChildren 的全資料 fallback，
+                // RefreshCurrentListCore 每次刷新都可能反覆掃描整份 ROM 清單。
+                var groupIndexTimer = Stopwatch.StartNew();
+                BuildGroupIndex();
+                GpcDebug.WriteLine($"[GPC-PERF][PlatformImport] phase=RebuildGroupIndex; elapsedMs={groupIndexTimer.ElapsedMilliseconds}; romCount={scannedRoms.Count}; parentCount={importedRoms.Count(r => r.IsGroupParent)}; childCount={importedRoms.Count(r => r.IsGroupChild)}");
+                LogImportStage("RebuildGroupIndex");
 
                 // 透過現有局部替換交易寫入 SQLite；不執行 Scan、不重建整庫。
                 sqliteSucceeded = await ReplaceScannedPlatformInSqliteAsync(targetPlatformName);
+                LogImportStage("ReplacePlatformInSQLite");
                 if (!sqliteSucceeded)
                     throw new IOException(LocalizationManager.GetString("ImportPlatformSqliteFailed"));
 
@@ -8797,6 +9004,7 @@ namespace QuickPlayCSharp.UI
                 try
                 {
                     UpdatePlatformTreeView();
+                    LogImportStage("UpdatePlatformTreeView");
                 }
                 catch (Exception treeRefreshEx)
                 {
@@ -8809,11 +9017,13 @@ namespace QuickPlayCSharp.UI
 
                 importedCount = importedRoms.Count;
                 ApplyGeneralPlatformNameExchangePolicy(importedRoms);
+                LogImportStage("ApplyNameExchangePolicy");
 
                 try
                 {
                     RefreshCurrentListCore(true);
                     refreshSucceeded = true;
+                    LogImportStage("RefreshCurrentList");
                 }
                 catch (Exception refreshEx)
                 {
@@ -8826,12 +9036,16 @@ namespace QuickPlayCSharp.UI
                 {
                     scannedRoms.RemoveAll(r => string.Equals(r.Platform, targetPlatformName, StringComparison.OrdinalIgnoreCase));
                     scannedRoms.AddRange(previousPlatformRoms);
+                    BuildGroupIndex();
+                    GpcDebug.WriteLine($"[GPC-PERF][PlatformImport] phase=RollbackGroupIndex; romCount={scannedRoms.Count}; restoredPlatformGames={previousPlatformRoms.Count}");
                 }
                 report.Add(string.Format(LocalizationManager.GetString("ImportPlatformError"), ex.Message));
                 GpcDebug.WriteLine($"[PlatformImport] Platform={targetPlatformName}; Error={ex}");
             }
             finally
             {
+                importTimer.Stop();
+                GpcDebug.WriteLine($"[PlatformImport][Timing] Platform={targetPlatformName}; Stage=Complete; TotalMs={importTimer.ElapsedMilliseconds}; Imported={importedCount}; Missing={missingCount}; SQLite={sqliteSucceeded}; Refresh={refreshSucceeded}");
                 report.Insert(0, string.Format(LocalizationManager.GetString("ImportPlatformReportPlatform"), targetPlatformName));
                 report.Insert(1, string.Format(LocalizationManager.GetString("ImportPlatformReportZipGames"), sourceCount));
                 report.Add(string.Format(LocalizationManager.GetString("ImportPlatformReportImported"), importedCount));
@@ -8854,16 +9068,14 @@ namespace QuickPlayCSharp.UI
             PlatformExportManifest manifest,
             CustomPlatformConfig sourceConfig)
         {
-            string sourceName = (manifest.PlatformName ?? string.Empty).Trim();
-            bool arcadeName = sourceName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                sourceName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
-            bool arcadeConfig =
-                string.Equals(sourceConfig.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(sourceConfig.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                sourceName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                sourceName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
+            string scannerType = GetPlatformScannerType(sourceConfig);
+            if ((manifest.ExportFormatVersion >= 2) &&
+                !string.IsNullOrWhiteSpace(manifest.SourceScannerType))
+                scannerType = manifest.SourceScannerType.Trim();
 
-            return arcadeName && arcadeConfig &&
+            return targetFamilyIsMame(scannerType) &&
+                (manifest.ExportFormatVersion < 2 ||
+                 string.Equals(manifest.ImportFamily, "MAMEFamily", StringComparison.OrdinalIgnoreCase)) &&
                 string.Equals(manifest.PlatformType, "MAME", StringComparison.OrdinalIgnoreCase) &&
                 string.IsNullOrWhiteSpace(sourceConfig.DeviceXmlPath) &&
                 string.Equals(manifest.PlatformCategory, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
@@ -8957,7 +9169,11 @@ namespace QuickPlayCSharp.UI
             }
             else if (creationMode == "Softlist")
             {
-                if (!string.Equals(manifest.PlatformType, "Softlist", StringComparison.OrdinalIgnoreCase))
+                bool isSoftlistArchive = string.Equals(manifest.PlatformType, "Softlist", StringComparison.OrdinalIgnoreCase) &&
+                    (manifest.ExportFormatVersion < 2 ||
+                     (string.Equals(manifest.SourceScannerType, "Softlist", StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(manifest.ImportFamily, "SoftlistFamily", StringComparison.OrdinalIgnoreCase)));
+                if (!isSoftlistArchive)
                 {
                     MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
                         LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -9015,7 +9231,11 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
-                if (!string.Equals(manifest.PlatformType, "General", StringComparison.OrdinalIgnoreCase))
+                bool isGeneralArchive = string.Equals(manifest.PlatformType, "General", StringComparison.OrdinalIgnoreCase) &&
+                    (manifest.ExportFormatVersion < 2 ||
+                     (string.Equals(manifest.SourceScannerType, "General", StringComparison.OrdinalIgnoreCase) &&
+                      string.Equals(manifest.ImportFamily, "GeneralFamily", StringComparison.OrdinalIgnoreCase)));
+                if (!isGeneralArchive)
                 {
                     MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
                         LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -9053,11 +9273,17 @@ namespace QuickPlayCSharp.UI
                     : targetName.Substring("Arcade-".Length);
                 newConfig.PlatformRole = "ArcadeRoot";
                 newConfig.ParentPlatformName = string.Empty;
+                newConfig.ScannerType = GetPlatformScannerType(sourceConfig);
             }
             else if (creationMode == "Softlist")
             {
                 newConfig.PlatformRole = "SoftlistDevice";
                 newConfig.ParentPlatformName = softlistParentPlatformName ?? string.Empty;
+                newConfig.ScannerType = "Softlist";
+            }
+            else
+            {
+                newConfig.ScannerType = "General";
             }
 
             targetCategory = newConfig.Category ?? string.Empty;
@@ -9539,13 +9765,10 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEmu);
 
-                // Arcade 根平台（包含 Arcade-HBMAME 等獨立資料庫平台）提供「分析 MAME.XML」。
+                // MAME / HBMAME 掃描模組提供「分析 MAME.XML」，不依平台顯示名稱判斷。
                 // 不依賴 TreeViewItem.Header.ToString()，因為 Header 實際上是 StackPanel。
-                bool isArcadeRootContext =
-                    string.Equals(contextPlatformConfig?.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(contextPlatformConfig?.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    contextPlatformNameForRole.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    contextPlatformNameForRole.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
+                bool isArcadeRootContext = contextPlatformConfig != null &&
+                    targetFamilyIsMame(GetPlatformScannerType(contextPlatformConfig));
 
                 if (isArcadeRootContext)
                 {
@@ -9606,11 +9829,8 @@ namespace QuickPlayCSharp.UI
                 // 並緊接在「設定圖檔與說明書位置」下方。
                 // 重用方法前段已依 TreeViewItem.Tag 建立的平台識別，
                 // 避免在同一個方法範圍重複宣告區域變數。
-                bool isArcadePlatform =
-                    string.Equals(contextPlatformConfig?.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(contextPlatformConfig?.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    contextPlatformNameForRole.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                    contextPlatformNameForRole.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
+                bool isArcadePlatform = contextPlatformConfig != null &&
+                    targetFamilyIsMame(GetPlatformScannerType(contextPlatformConfig));
 
                 bool isSoftlistFourthLayer = tagValue.Contains(" - ", StringComparison.Ordinal);
                 if (isArcadePlatform || isSoftlistFourthLayer)
@@ -10156,6 +10376,7 @@ namespace QuickPlayCSharp.UI
             }
 
             string tagStr = selectedNode.Tag.ToString()!;
+            var refreshTotalTimer = Stopwatch.StartNew();
 
             List<GameRom>? filteredScope = null;
             string statusText = "";
@@ -10179,6 +10400,7 @@ namespace QuickPlayCSharp.UI
             // 每次切換檢視都重新套用群組 Child 的可見性與縮排，避免從經典系列返回平台時，
             // DataGrid 沿用系列檢視中的 DisplayMargin / IsVisibleOnList，直到手動展開才更新。
             // 不改變 Parent 的展開／收合狀態，只依目前群組狀態重建 Child 顯示狀態。
+            var groupVisibilityTimer = Stopwatch.StartNew();
             if (!isFlatView)
             {
                 foreach (var parent in _allScannedRoms.Where(r => r.IsGroupParent))
@@ -10206,10 +10428,15 @@ namespace QuickPlayCSharp.UI
                     }
                 }
             }
+            if (groupVisibilityTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=GroupVisibility; elapsedMs={groupVisibilityTimer.ElapsedMilliseconds}; tag={tagStr}; parentCount={_allScannedRoms.Count(r => r.IsGroupParent)}; totalRomCount={_allScannedRoms.Count}");
+            }
 
             // ====================================================================
             // 1. 經典系列根目錄
             // ====================================================================
+            var buildScopeTimer = Stopwatch.StartNew();
             if (tagStr == "MAIN_SERIES")
             {
                 filteredScope = new List<GameRom>();
@@ -10519,6 +10746,11 @@ namespace QuickPlayCSharp.UI
             if (filteredScope == null)
                 return;
 
+            if (buildScopeTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=BuildFilteredScope; elapsedMs={buildScopeTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}; totalRomCount={_allScannedRoms.Count}");
+            }
+
             // ====================================================================
             // 8. 使用既有的 ROM 檔案存在性快取 + 顯示縮排
             //
@@ -10533,7 +10765,7 @@ namespace QuickPlayCSharp.UI
             // 因此跨平台搜尋切到 ALL_GAMES 時，只使用既有 IsFileMissing，
             // 不會因為刷新大型集合再次全面讀取磁碟。
             // ====================================================================
-            Stopwatch? groupScopeTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
+            var prepareVisibleScopeTimer = Stopwatch.StartNew();
 
             foreach (var rom in filteredScope)
             {
@@ -10567,13 +10799,17 @@ namespace QuickPlayCSharp.UI
             // 9. 排序：傳統 / 卡片模式共用同一套 WPF CollectionView 排序規則
             //    這樣中文字、英文字、數字的排列順序會完全一致。
             // ====================================================================
-            if (_isProfilingGroupRefresh)
-                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=PrepareVisibleScope, elapsedMs={groupScopeTimer!.ElapsedMilliseconds}, scopeCount={filteredScope.Count}");
+            if (prepareVisibleScopeTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=PrepareVisibleScope; elapsedMs={prepareVisibleScopeTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}");
+            }
 
-            Stopwatch? groupSortTimer = _isProfilingGroupRefresh ? Stopwatch.StartNew() : null;
+            var groupSortTimer = Stopwatch.StartNew();
             filteredScope = ApplyActiveSort(filteredScope);
-            if (_isProfilingGroupRefresh)
-                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=ApplyActiveSort, elapsedMs={groupSortTimer!.ElapsedMilliseconds}, scopeCount={filteredScope.Count}");
+            if (groupSortTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=ApplyActiveSort; elapsedMs={groupSortTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}");
+            }
 
             // ====================================================================
             // 10. 根據目前模式更新清單
@@ -10704,6 +10940,7 @@ namespace QuickPlayCSharp.UI
                 _pendingPreviewRom = null;
             }
 
+            var bindListTimer = Stopwatch.StartNew();
             if (_isModernCardView)
             {
                 // =========================================================
@@ -11109,6 +11346,15 @@ namespace QuickPlayCSharp.UI
                         System.Windows.Threading.DispatcherPriority.Loaded);
                 }
             }
+
+            if (bindListTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=BindAndUpdateUi; elapsedMs={bindListTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}; modernMode={_isModernCardView}");
+            }
+            if (refreshTotalTimer.ElapsedMilliseconds >= 30)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=Total; elapsedMs={refreshTotalTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}; totalRomCount={_allScannedRoms.Count}; modernMode={_isModernCardView}");
+            }
         }
         private string GetActiveSortPath()
         {
@@ -11121,10 +11367,19 @@ namespace QuickPlayCSharp.UI
         /// </summary>
         private List<GameRom> ApplyActiveSort(IEnumerable<GameRom> source)
         {
-            // 卡片模式與資料模式共用排序鍵；先更新群組 Parent/Child 的媒體種類排序值。
-            RebuildAllSortWeights();
-
             var list = (source ?? Enumerable.Empty<GameRom>()).Where(g => g != null).ToList();
+            if (list.Count == 0)
+                return list;
+
+            // 只重建目前排序範圍的排序欄位，不再每次切換平台都重算全部平台資料。
+            // Child 的 Parent 資料仍從完整 ROM 集合查找，維持跨檢視排序一致性。
+            var sortWeightTimer = Stopwatch.StartNew();
+            RebuildSortWeightsForScope(list);
+            if (sortWeightTimer.ElapsedMilliseconds >= 50)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][SortWeights] scopeCount={list.Count}; totalRomCount={_allScannedRoms?.Count ?? 0}; elapsedMs={sortWeightTimer.ElapsedMilliseconds}");
+            }
+
             if (list.Count <= 1) return list;
 
             var view = new System.Windows.Data.ListCollectionView(list);
@@ -12953,6 +13208,7 @@ namespace QuickPlayCSharp.UI
                 {
                     newPlat.DeviceXmlPath = addWin.DeviceXmlPath;
                 }
+                newPlat.ScannerType = ResolveLegacyScannerType(newPlat);
 
                 _customPlatforms.RemoveAll(p => p.PlatformName.Equals(newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
                 _customPlatforms.Add(newPlat);
@@ -13097,6 +13353,8 @@ namespace QuickPlayCSharp.UI
                                 targetConfig.PlatformSuffix = editWin.PlatformSuffix;
                                 targetConfig.PlatformRole = editWin.PlatformRole;
                                 targetConfig.ParentPlatformName = editWin.ParentPlatformName;
+                                if (string.IsNullOrWhiteSpace(targetConfig.ScannerType))
+                                    targetConfig.ScannerType = ResolveLegacyScannerType(targetConfig);
                                 targetConfig.PlatformIcon = $"icons/platforms/{editWin.SelectedPlatformIcon}";
                                 targetConfig.OnlineImageSearchPlatformName = editWin.OnlineImageSearchPlatformNameResult;
                                 targetConfig.GameTranslationFontSize = editWin.GameTranslationFontSize;
@@ -13581,14 +13839,9 @@ namespace QuickPlayCSharp.UI
 
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
-            // 只有明確標示為 ArcadeRoot／Arcade 衍生平台才走 MAME XML 掃描。
-            // 其他大型電玩平台（例如 FBNeo、Raine）保留一般 ROM 掃描流程。
-            bool isArcadeMamePlatform =
-                string.Equals(targetPlatformConfig.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(targetPlatformConfig.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(currentPlatform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                !string.IsNullOrEmpty(currentPlatform) &&
-                currentPlatform.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase);
+            // 只有 ScannerType 為 MAME / HBMAME 才走 MAME XML 掃描。
+            // 其他大型電玩平台（例如未來的 FBNeo、Raine）保留各自的掃描模組。
+            bool isArcadeMamePlatform = targetFamilyIsMame(GetPlatformScannerType(targetPlatformConfig));
 
             var isArcade = isArcadeMamePlatform && !isSoftlistDevice && !isSoftlistRootOrCategory;
             GpcDebug.WriteLine($"[GPC-PERF][ScanBranch] kind={(isArcade ? "MAME" : "GeneralOrSoftlist")}, platform={currentPlatform}, softlist={isSoftlistDevice}, folders={advancedScanWin.TargetScanDirectories?.Count ?? 0}, extensions={advancedScanWin.FilteredExtensions?.Count ?? 0}, romCountBefore={_allScannedRoms.Count}");
@@ -16463,14 +16716,16 @@ namespace QuickPlayCSharp.UI
         }
 
 
-        private static string GetRomCacheIdentityBaseKey(GameRom rom)
+        private string GetRomCacheIdentityBaseKey(GameRom rom)
         {
             string platform = rom.Platform ?? string.Empty;
             string mameName = rom.MameName ?? string.Empty;
-            bool isMamePlatform =
-                string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
+            CustomPlatformConfig? platformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, platform, StringComparison.OrdinalIgnoreCase));
+            bool isMamePlatform = platformConfig != null &&
+                targetFamilyIsMame(GetPlatformScannerType(platformConfig));
             bool isSoftlistPlatform = rom.IsSoftlist ||
+                (platformConfig != null && GetPlatformScannerType(platformConfig).Equals("Softlist", StringComparison.OrdinalIgnoreCase)) ||
                 platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
                 platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
 
@@ -34410,11 +34665,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string selectedName = selectedNode.Tag!.ToString()!.Substring("PLAT_".Length);
                 var config = _customPlatforms.FirstOrDefault(p =>
                     string.Equals(p.PlatformName, selectedName, StringComparison.OrdinalIgnoreCase));
-                if (config != null &&
-                    (string.Equals(config.PlatformRole, "ArcadeRoot", StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(config.PlatformBaseName, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                     selectedName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                     selectedName.StartsWith("Arcade-", StringComparison.OrdinalIgnoreCase)))
+                if (config != null && targetFamilyIsMame(GetPlatformScannerType(config)))
                 {
                     platformName = selectedName;
                 }
@@ -55710,8 +55961,8 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 正式 Release 關閉診斷輸出。
-    public static readonly bool Enabled = false;
+    // Phase 7 疑難排解期間預設開啟診斷輸出；確認效能問題修正後再評估是否關閉。
+    public static readonly bool Enabled = true;
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,

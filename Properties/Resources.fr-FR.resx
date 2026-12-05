@@ -5728,6 +5728,12 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Échec de la restauration</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Sauvegarde restaurée, mais GPC n’a pas pu redémarrer automatiquement</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>Les données de sauvegarde ont été restaurées, mais GPC n’a pas pu redémarrer. Veuillez démarrer GPC manuellement. La sauvegarde dats d’origine est conservée dans le dossier temp. Consultez logs\restore_log.txt pour plus de détails.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>La restauration de la sauvegarde GPC a échoué. Le redémarrage de l’application a été tenté. Les données d’origine ont été restaurées dans la mesure du possible. Consultez logs\restore_log.txt.</value>
   </data>

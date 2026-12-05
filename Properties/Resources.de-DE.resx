@@ -5728,6 +5728,12 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Wiederherstellung fehlgeschlagen</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Sicherung wiederhergestellt, GPC konnte jedoch nicht automatisch neu gestartet werden</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>Die Sicherungsdaten wurden wiederhergestellt, GPC konnte jedoch nicht neu gestartet werden. Starten Sie GPC bitte manuell. Die ursprüngliche dats-Sicherung wurde im temp-Ordner aufbewahrt. Weitere Informationen finden Sie in logs\restore_log.txt.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>Die GPC-Sicherungswiederherstellung ist fehlgeschlagen. Ein Neustart der Anwendung wurde versucht. Die ursprünglichen Daten wurden soweit möglich wiederhergestellt. Details finden Sie in logs\restore_log.txt.</value>
   </data>

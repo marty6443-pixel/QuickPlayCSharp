@@ -5721,6 +5721,12 @@ GPC 版本：{4}
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>備份還原失敗</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>備份資料已成功還原，但 GPC 無法自動重新啟動</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>還原資料已安裝完成，但 GPC 重新啟動失敗。請手動啟動 GPC；原始 dats 備份仍保留在 temp 資料夾。詳細資訊請查看 logs\restore_log.txt。</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>GPC 備份還原失敗，已嘗試重新啟動程式。原始資料已盡可能復原，請查看 logs\restore_log.txt。</value>
   </data>

@@ -5721,6 +5721,12 @@ GPC バージョン: {4}
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>バックアップの復元に失敗しました</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>バックアップは復元されましたが、GPC を自動的に再起動できませんでした</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>バックアップデータは復元されましたが、GPC の再起動に失敗しました。GPC を手動で起動してください。元の dats バックアップは temp フォルダーに保持されています。詳細は logs\restore_log.txt を確認してください。</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>GPC のバックアップ復元に失敗しました。アプリケーションの再起動を試みました。元のデータは可能な限り復元されています。詳細は logs\restore_log.txt を確認してください。</value>
   </data>

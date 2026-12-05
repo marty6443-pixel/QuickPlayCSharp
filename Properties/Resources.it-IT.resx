@@ -5728,6 +5728,12 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Ripristino del backup non riuscito</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Backup ripristinato, ma GPC non è riuscito a riavviarsi automaticamente</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>I dati del backup sono stati ripristinati, ma GPC non è riuscito a riavviarsi. Avvia GPC manualmente. Il backup dats originale è stato conservato nella cartella temp. Consulta logs\restore_log.txt per i dettagli.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>Il ripristino del backup di GPC non è riuscito. È stato tentato il riavvio dell’applicazione. I dati originali sono stati ripristinati per quanto possibile. Consulta logs\restore_log.txt.</value>
   </data>

@@ -5728,6 +5728,12 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Falha ao restaurar a cópia de segurança</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Cópia de segurança restaurada, mas o GPC não conseguiu reiniciar automaticamente</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>Os dados da cópia de segurança foram restaurados, mas o GPC não conseguiu reiniciar. Inicie o GPC manualmente. A cópia original de dats foi mantida na pasta temp. Consulte logs\restore_log.txt para obter detalhes.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>O restauro da cópia de segurança do GPC falhou. Foi tentado reiniciar a aplicação. Os dados originais foram recuperados tanto quanto possível. Consulte logs\restore_log.txt.</value>
   </data>

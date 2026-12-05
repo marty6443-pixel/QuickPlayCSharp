@@ -5728,6 +5728,12 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="Bkp_RestoreFailedAfterRestartTitle" xml:space="preserve">
     <value>Error al restaurar la copia de seguridad</value>
   </data>
+  <data name="Bkp_RestartFailedAfterRestoreTitle" xml:space="preserve">
+    <value>Copia restaurada, pero GPC no pudo reiniciarse automáticamente</value>
+  </data>
+  <data name="Bkp_RestartFailedAfterRestore" xml:space="preserve">
+    <value>Los datos de la copia se han restaurado, pero GPC no se pudo reiniciar. Inicie GPC manualmente. La copia original de dats se conserva en la carpeta temp. Consulte logs\restore_log.txt para obtener más información.</value>
+  </data>
   <data name="Bkp_RestoreFailedAfterRestart" xml:space="preserve">
     <value>La restauración de GPC ha fallado. Se ha intentado reiniciar la aplicación. Los datos originales se han restaurado en la medida de lo posible. Consulte logs\restore_log.txt.</value>
   </data>

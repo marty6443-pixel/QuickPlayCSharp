@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.Diagnostics;
 using System.IO;
@@ -363,7 +363,8 @@ namespace QuickPlayCSharp.UI
 
                 string ps = $@"
 $ErrorActionPreference = 'Stop'
-$baseDir = {PsQuote(baseDir)}\n$appDir = {PsQuote(appDir)}
+$baseDir = {PsQuote(baseDir)}
+$appDir = {PsQuote(appDir)}
 $stagingDir = {PsQuote(stagingDir)}
 $rollbackDir = {PsQuote(rollbackDir)}
 $tempDir = {PsQuote(tempDir)}
@@ -371,12 +372,20 @@ $exePath = {PsQuote(exePath)}
 $logPath = {PsQuote(logPath)}
 $logsDir = {PsQuote(logsDir)}
 $restoreFailureTitle = {PsQuote(LocalizationManager.GetString("Bkp_RestoreFailedAfterRestartTitle"))}
+$restartFailureTitle = {PsQuote(LocalizationManager.GetString("Bkp_RestartFailedAfterRestoreTitle"))}
+$restartFailureMessage = {PsQuote(LocalizationManager.GetString("Bkp_RestartFailedAfterRestore"))}
 $restoreFailureMessage = {PsQuote(LocalizationManager.GetString("Bkp_RestoreFailedAfterRestart"))}
 $pidToWait = {currentPid}
 $cacheFileName = {PsQuote(stagedSqliteFileName)}
 $oldMoved = $false
+$installCompleted = $false
 if (!(Test-Path -LiteralPath $logsDir)) {{ New-Item -ItemType Directory -Path $logsDir -Force | Out-Null }}
-function Log([string]$message) {{ Add-Content -LiteralPath $logPath -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $message) -Encoding UTF8 }}
+function Log([string]$message) {{
+  try {{
+    if (!(Test-Path -LiteralPath $logsDir)) {{ New-Item -ItemType Directory -Path $logsDir -Force | Out-Null }}
+    Add-Content -LiteralPath $logPath -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + '] ' + $message) -Encoding UTF8
+  }} catch {{ }}
+}}
 function Move-DirectoryWithRetry([string]$source, [string]$destination, [string]$step) {{
   $lastError = $null
   for ($attempt = 1; $attempt -le 40; $attempt++) {{
@@ -393,7 +402,9 @@ function Move-DirectoryWithRetry([string]$source, [string]$destination, [string]
   throw ($step + ' 重試 40 次仍失敗。source=' + $source + '; destination=' + $destination + '; error=' + $lastError)
 }}
 try {{
-  Log '安全還原程序啟動，等待主程式結束。'
+  Log '安全還原程序啟動。'
+  Log ('主程式 PID=' + $pidToWait + '; EXE=' + $exePath + '; WorkingDirectory=' + $appDir)
+  if (!(Test-Path -LiteralPath $exePath -PathType Leaf)) {{ throw ('找不到主程式執行檔：' + $exePath) }}
   try {{ Wait-Process -Id $pidToWait -Timeout 180 -ErrorAction Stop }} catch {{ if (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {{ throw '等待主程式結束逾時。' }} }}
   Log '已確認主程式結束，開始檢查並替換 dats。'
   if (!(Test-Path -LiteralPath (Join-Path $stagingDir $cacheFileName))) {{ throw ('暫存資料缺少 ' + $cacheFileName + '。') }}
@@ -411,25 +422,63 @@ try {{
   if (!(Test-Path -LiteralPath $installedCache) -or (Get-Item -LiteralPath $installedCache).Length -lt 100) {{ throw '還原後 SQLite 快取驗證失敗。' }}
   $installedHash = (Get-FileHash -LiteralPath $installedCache -Algorithm SHA256).Hash
   Log ('還原後 SQLite cache bytes=' + (Get-Item -LiteralPath $installedCache).Length + '; SHA256=' + $installedHash)
-  Log ('SQLite ' + $cacheFileName + ' 已安裝完成；主程式已設定還原專用關閉旗標，應不會再把舊記憶體資料寫回。')
-  if (Test-Path -LiteralPath $rollbackDir) {{ try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log '還原成功，已刪除 temp 中的 rollback 資料夾。' }} catch {{ Log ('刪除 rollback 資料夾失敗：' + $_.Exception.Message) }} }}
-  Start-Process -FilePath $exePath -WorkingDirectory $appDir
+  Log ('SQLite ' + $cacheFileName + ' 已安裝完成。')
+  $installCompleted = $true
+
+  # 還原與重新啟動分開處理：若 GPC 無法啟動，不回滾已安裝的備份資料，
+  # 保留 rollback 供人工復原，並在 log 明確記錄啟動結果。
+  try {{
+    $restartProcess = Start-Process -FilePath $exePath -WorkingDirectory $appDir -PassThru -ErrorAction Stop
+    if ($null -eq $restartProcess) {{ throw 'Start-Process 未回傳新 GPC 程序。' }}
+    Log ('已送出 GPC 重新啟動命令；NewPID=' + $restartProcess.Id)
+    Start-Sleep -Seconds 3
+    $runningRestartProcess = Get-Process -Id $restartProcess.Id -ErrorAction SilentlyContinue
+    if ($null -eq $runningRestartProcess) {{ throw ('GPC 新程序未持續執行；NewPID=' + $restartProcess.Id) }}
+    Log ('GPC 重新啟動成功；NewPID=' + $restartProcess.Id + '; ProcessName=' + $runningRestartProcess.ProcessName)
+    if (Test-Path -LiteralPath $rollbackDir) {{
+      try {{ Remove-Item -LiteralPath $rollbackDir -Recurse -Force; Log 'GPC 已成功啟動，已刪除 temp 中的 rollback 資料夾。' }}
+      catch {{ Log ('GPC 已啟動，但刪除 rollback 資料夾失敗：' + $_.Exception.Message) }}
+    }}
+  }} catch {{
+    $restartErrorMessage = $_.Exception.Message
+    Log ('備份資料已還原，但 GPC 重新啟動失敗：' + $restartErrorMessage)
+    if (Test-Path -LiteralPath $rollbackDir) {{ Log ('原始 dats rollback 保留於：' + $rollbackDir) }}
+    try {{
+      $ws = New-Object -ComObject WScript.Shell
+      [void]$ws.Popup(($restartFailureMessage + ""`r`n`r`n"" + $restartErrorMessage), 0, $restartFailureTitle, 0x10)
+    }} catch {{ Log ('顯示重新啟動失敗通知失敗：' + $_.Exception.Message) }}
+  }}
 }} catch {{
   $restoreErrorMessage = $_.Exception.Message
   Log ('還原失敗：' + $restoreErrorMessage)
-  try {{
-    $currentDats = Join-Path $baseDir 'dats'
-    if ($oldMoved -and (Test-Path -LiteralPath $rollbackDir)) {{
-      if (Test-Path -LiteralPath $currentDats) {{ Rename-Item -LiteralPath $currentDats -NewName ('dats_failed_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }}
-      Move-DirectoryWithRetry $rollbackDir $currentDats '例外處理時復原原 dats'
-      Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
-    }}
-  }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}
-  try {{ Start-Process -FilePath $exePath -WorkingDirectory $appDir | Out-Null; Start-Sleep -Seconds 2; $ws = New-Object -ComObject WScript.Shell; [void]$ws.Popup(($restoreFailureMessage + ""`r`n`r`n"" + $restoreErrorMessage), 0, $restoreFailureTitle, 0x10) }} catch {{ Log ('重新啟動或顯示失敗通知失敗：' + $_.Exception.Message) }}
+  if (!$installCompleted) {{
+    try {{
+      $currentDats = Join-Path $baseDir 'dats'
+      if ($oldMoved -and (Test-Path -LiteralPath $rollbackDir)) {{
+        if (Test-Path -LiteralPath $currentDats) {{ Rename-Item -LiteralPath $currentDats -NewName ('dats_failed_' + (Get-Date -Format 'yyyyMMdd_HHmmss')) }}
+        Move-DirectoryWithRetry $rollbackDir $currentDats '例外處理時復原原 dats'
+        Log '已將原 dats 復原；rollback 已移回 dats，temp 不再保留該資料夾。'
+      }}
+    }} catch {{ Log ('回復原資料失敗：' + $_.Exception.Message) }}
+    try {{
+      $restartProcess = Start-Process -FilePath $exePath -WorkingDirectory $appDir -PassThru -ErrorAction Stop
+      Log ('還原失敗後已嘗試重新啟動原 GPC；NewPID=' + $restartProcess.Id)
+      Start-Sleep -Seconds 2
+      $ws = New-Object -ComObject WScript.Shell
+      [void]$ws.Popup(($restoreFailureMessage + ""`r`n`r`n"" + $restoreErrorMessage), 0, $restoreFailureTitle, 0x10)
+    }} catch {{ Log ('還原失敗後重新啟動或顯示通知失敗：' + $_.Exception.Message) }}
+  }}
 }} finally {{
   try {{ if (Test-Path -LiteralPath $stagingDir) {{ Remove-Item -LiteralPath $stagingDir -Recurse -Force; Log '已清理還原暫存資料夾。' }} }} catch {{ Log ('清理暫存資料夾失敗：' + $_.Exception.Message) }}
 }}
 ";
+
+                // 先由主程式寫入啟動紀錄；即使 PowerShell 無法啟動或在建立自身 log 前中止，
+                // 仍能知道使用的執行檔、工作目錄、PID 與備份檔案。
+                File.AppendAllText(
+                    logPath,
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] 主程式已準備啟動安全還原程序；PID={currentPid}; EXE={exePath}; WorkingDirectory={appDir}; Backup={selectedItem.FilePath}{Environment.NewLine}",
+                    new UTF8Encoding(false));
 
                 string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ps));
                 var psi = new ProcessStartInfo
@@ -443,8 +492,14 @@ try {{
                 var restoreProcess = Process.Start(psi);
                 if (restoreProcess == null)
                 {
+                    File.AppendAllText(logPath,
+                        $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] 啟動 PowerShell 還原程序失敗：Process.Start 回傳 null。{Environment.NewLine}",
+                        new UTF8Encoding(false));
                     throw new InvalidOperationException(LocalizationManager.GetString("Bkp_CannotStartRestore"));
                 }
+                File.AppendAllText(logPath,
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] PowerShell 還原程序已建立；PID={restoreProcess.Id}{Environment.NewLine}",
+                    new UTF8Encoding(false));
                 restoreProcess.Dispose();
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("Bkp_RestoreLaunchInfo"),
