@@ -76,6 +76,9 @@ namespace QuickPlayCSharp.UI
         // 放棄修改時直接還原物件，不再 Serialize / Deserialize 整個 ROM 大庫。
         private Dictionary<GameRom, GameRomEditSnapshot> _editBackupRoms =
             new Dictionary<GameRom, GameRomEditSnapshot>();
+        // 保留進入編輯模式時的完整物件順序。
+        // 刪除操作會直接從 _allScannedRoms 移除物件，放棄修改時必須能完整重建原清單。
+        private List<GameRom> _editBackupRomOrder = new List<GameRom>();
 
         // 編輯模式期間若有實際改動磁碟上的遊戲 / 圖檔檔名，
         // 必須一併記錄「舊路徑 -> 新路徑」。
@@ -18039,6 +18042,7 @@ namespace QuickPlayCSharp.UI
                 }
 
                 _editBackupRoms = backup;
+                _editBackupRomOrder = romsToBackup;
                 _isPreparingEditBackup = false;
                 RomDataGrid.IsReadOnly = false;
 
@@ -18077,6 +18081,8 @@ namespace QuickPlayCSharp.UI
                 ToggleEditModeUI(true);
                 PlatformTreeView.IsEnabled = true;
                 _editSelectionSnapshot.Clear();
+                _editBackupRoms.Clear();
+                _editBackupRomOrder.Clear();
 
                 TxtStatus.Text =
                     string.Format(LocalizationManager.GetString("StatusEditStartFailed"), ex.Message);
@@ -18715,35 +18721,62 @@ namespace QuickPlayCSharp.UI
                 const int rollbackBatchSize = 300;
                 int rollbackCount = 0;
 
-                foreach (var rom in _allScannedRoms)
+                // 刪除遊戲時會直接從 _allScannedRoms 移除 GameRom，
+                // 因此只遍歷目前清單無法還原被刪除的物件。
+                // 放棄修改必須以進入編輯模式時的完整清單快照為準，
+                // 先重建原始物件集合與順序，再逐筆還原所有欄位。
+                List<GameRom> originalRomOrder = _editBackupRomOrder.Count > 0
+                    ? _editBackupRomOrder
+                    : _editBackupRoms.Keys.ToList();
+
+                _allScannedRoms.Clear();
+                _allScannedRoms.AddRange(originalRomOrder);
+
+                foreach (var rom in originalRomOrder)
                 {
-                    if (rom == null || string.IsNullOrWhiteSpace(rom.RomPath))
+                    if (rom == null ||
+                        !_editBackupRoms.TryGetValue(rom, out var backup))
                         continue;
 
-                    // ⭐ 直接以同一個 GameRom 物件取回 Snapshot。
-                    // 不再用 RomPath，避免 Parent / Child 共用 RomPath 時
-                    // 發生錯誤對應。
-                    if (_editBackupRoms.TryGetValue(rom, out var backup))
+                    // 使用相同 GameRom 物件還原，保留 DataGrid / Snapshot 的物件身分。
+                    // 不依賴 RomPath，因為 Parent / Child 可能共用 RomPath，
+                    // 且 ROM 路徑可能為空。
+                    RestoreGameRomFromEditBackup(rom, backup);
+                    rollbackCount++;
+
+                    if (rollbackCount % rollbackBatchSize == 0)
                     {
-                        RestoreGameRomFromEditBackup(rom, backup);
-                        rollbackCount++;
+                        TxtStatus.Text =
+                            string.Format(LocalizationManager.GetString("MainEditRollbackProgress"), rollbackCount, _editBackupRoms.Count);
 
-                        if (rollbackCount % rollbackBatchSize == 0)
-                        {
-                            TxtStatus.Text =
-                                string.Format(LocalizationManager.GetString("MainEditRollbackProgress"), rollbackCount, _editBackupRoms.Count);
-
-                            await Dispatcher.Yield(
-                                System.Windows.Threading.DispatcherPriority.Background);
-                        }
+                        await Dispatcher.Yield(
+                            System.Windows.Threading.DispatcherPriority.Background);
                     }
                 }
 
-                // 編輯模式中不應該留下任何待 Commit 的 Delta。
-
-                // Snapshot 本身就是本次編輯開始前的狀態，
-                // 不需要重新建立 Baseline。
+                // 還原後重建群組索引與排序，確保 Parent / Child 關係及清單順序一致。
+                BuildGroupIndex();
                 RebuildAllSortWeights();
+                _allScannedRoms.Sort(
+                    (x, y) => string.Compare(
+                        x.SortWeight,
+                        y.SortWeight,
+                        StringComparison.CurrentCulture));
+
+                // 放棄修改不應留下任何編輯期間產生的 Dirty Delta。
+                // 重新綁定追蹤物件後清除 Dirty / Version，SQLite 仍維持編輯前狀態。
+                RebindTrackedRomSubscriptionsPreservingDirtyState();
+                _dirtyRomObjects.Clear();
+                foreach (GameRom rom in _allScannedRoms)
+                    _romPropertyVersions[rom] = 0;
+
+                _romTrackingReady = _allScannedRoms.All(rom =>
+                    _trackedRomObjects.Contains(rom) &&
+                    _romCacheRowIds.ContainsKey(rom) &&
+                    _romCacheSortOrders.ContainsKey(rom));
+                if (!_romTrackingReady)
+                    _romCacheRequiresFullSync = true;
+                _isDataDirty = !_romTrackingReady || _romCacheRequiresFullSync;
 
                 _isEditingMode = false;
                 SetSearchKeywordEditLock(false);
@@ -18775,6 +18808,7 @@ namespace QuickPlayCSharp.UI
 
                 // 清除本次編輯 Snapshot，避免下一次誤用。
                 _editBackupRoms.Clear();
+                _editBackupRomOrder.Clear();
 
                 await ExecuteActualRefresh();
 

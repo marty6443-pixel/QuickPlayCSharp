@@ -616,6 +616,9 @@ internal static class RomCacheSqliteStore
         using var connection = new SqliteConnection(ConnectionString(sqlitePath));
         connection.Open();
         EnsureCoreTables(connection);
+        // 批次新增／更新共用完整 F_* Schema，避免逐筆寫入時反覆查詢或 ALTER TABLE。
+        EnsureAllRomColumns(connection);
+        List<(string PropertyName, string ColumnName)> fieldColumns = GetRomFieldColumns(connection);
         using var transaction = connection.BeginTransaction();
         int changed = 0;
         var insertedRowIds = new List<long>();
@@ -626,39 +629,19 @@ internal static class RomCacheSqliteStore
             var id = command.Parameters.Add("$rowId", SqliteType.Integer);
             foreach (long rowId in deleteRowIds) { id.Value = rowId; changed += command.ExecuteNonQuery(); }
         }
-        using (var command = connection.CreateCommand())
+        foreach (var item in updates)
         {
-            command.Transaction = transaction;
-            command.CommandText = "UPDATE RomCache SET SortOrder = $order WHERE RowId = $rowId;";
-            var order = command.Parameters.Add("$order", SqliteType.Integer);
-            var id = command.Parameters.Add("$rowId", SqliteType.Integer);
-            foreach (var item in updates)
-            {
-                order.Value = item.SortOrder;
-                id.Value = item.RowId;
-                int affected = command.ExecuteNonQuery();
-                changed += affected;
-                if (affected > 0)
-                    SyncRomColumnsFromFields(connection, transaction, item.RowId, BuildObjectFields(item.Rom));
-            }
+            Dictionary<string, string?> desiredFields = BuildObjectFields(item.Rom);
+            Dictionary<string, string?> existingFields = ReadRomFieldsByRowId(connection, transaction, item.RowId, fieldColumns);
+            Dictionary<string, string?> changedFields = GetChangedRomFields(existingFields, desiredFields, fieldColumns);
+            int affected = UpdateRomRow(connection, transaction, item.RowId, item.SortOrder, changedFields, fieldColumns);
+            changed += affected;
         }
-        using (var command = connection.CreateCommand())
+        foreach (var item in inserts)
         {
-            command.Transaction = transaction;
-            command.CommandText = "INSERT INTO RomCache (SortOrder) VALUES ($order);";
-            var order = command.Parameters.Add("$order", SqliteType.Integer);
-            foreach (var item in inserts)
-            {
-                order.Value = item.SortOrder;
-                command.ExecuteNonQuery();
-                changed++;
-                using var rowIdCommand = connection.CreateCommand();
-                rowIdCommand.Transaction = transaction;
-                rowIdCommand.CommandText = "SELECT last_insert_rowid();";
-                long insertedRowId = Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
-                insertedRowIds.Add(insertedRowId);
-                SyncRomColumnsFromFields(connection, transaction, insertedRowId, BuildObjectFields(item.Rom));
-            }
+            long insertedRowId = InsertRomRow(connection, transaction, item.SortOrder, BuildObjectFields(item.Rom), fieldColumns);
+            insertedRowIds.Add(insertedRowId);
+            changed++;
         }
         if (changed > 0) UpdateMetadataAfterRowMutation(connection, transaction);
         transaction.Commit();
@@ -737,6 +720,103 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
 
     // Schema v2 stores every top-level GameRom property in its own F_* SQLite column.
     // ROM 欄位一律保存於 F_* 多欄位；不再處理舊版單一 JSON 欄位。
+    private static List<(string PropertyName, string ColumnName)> GetRomFieldColumns(SqliteConnection connection)
+    {
+        var columns = new List<(string PropertyName, string ColumnName)>();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA table_info(RomCache);";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            string column = reader.GetString(1);
+            if (column.StartsWith("F_", StringComparison.OrdinalIgnoreCase))
+                columns.Add((column.Substring(2), column));
+        }
+        return columns;
+    }
+
+    private static Dictionary<string, string?> ReadRomFieldsByRowId(SqliteConnection connection, SqliteTransaction transaction,
+        long rowId, IReadOnlyList<(string PropertyName, string ColumnName)> fieldColumns)
+    {
+        var fields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        if (fieldColumns.Count == 0) return fields;
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        string selected = string.Join(", ", fieldColumns.Select(x => QuoteIdentifier(x.ColumnName)));
+        command.CommandText = $"SELECT {selected} FROM RomCache WHERE RowId = $rowId LIMIT 1;";
+        command.Parameters.AddWithValue("$rowId", rowId);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return fields;
+        for (int i = 0; i < fieldColumns.Count; i++)
+            fields[fieldColumns[i].PropertyName] = reader.IsDBNull(i)
+                ? null
+                : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture);
+        return fields;
+    }
+
+    private static Dictionary<string, string?> GetChangedRomFields(
+        IReadOnlyDictionary<string, string?> existingFields,
+        IReadOnlyDictionary<string, string?> desiredFields,
+        IReadOnlyList<(string PropertyName, string ColumnName)> fieldColumns)
+    {
+        var changed = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var column in fieldColumns)
+        {
+            existingFields.TryGetValue(column.PropertyName, out string? oldValue);
+            desiredFields.TryGetValue(column.PropertyName, out string? newValue);
+            if (!string.Equals(oldValue, newValue, StringComparison.Ordinal))
+                changed[column.PropertyName] = newValue;
+        }
+        return changed;
+    }
+
+    private static long InsertRomRow(SqliteConnection connection, SqliteTransaction transaction, int sortOrder,
+        IReadOnlyDictionary<string, string?> fields,
+        IReadOnlyList<(string PropertyName, string ColumnName)> fieldColumns)
+    {
+        var columns = new List<string> { "SortOrder" };
+        columns.AddRange(fieldColumns.Select(x => QuoteIdentifier(x.ColumnName)));
+        var parameterNames = new List<string> { "$order" };
+        for (int i = 0; i < fieldColumns.Count; i++) parameterNames.Add("$f" + i.ToString(CultureInfo.InvariantCulture));
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"INSERT INTO RomCache ({string.Join(", ", columns)}) VALUES ({string.Join(", ", parameterNames)});";
+        command.Parameters.AddWithValue("$order", sortOrder);
+        for (int i = 0; i < fieldColumns.Count; i++)
+        {
+            fields.TryGetValue(fieldColumns[i].PropertyName, out string? value);
+            command.Parameters.AddWithValue(parameterNames[i + 1], (object?)value ?? DBNull.Value);
+        }
+        command.ExecuteNonQuery();
+        using var rowIdCommand = connection.CreateCommand();
+        rowIdCommand.Transaction = transaction;
+        rowIdCommand.CommandText = "SELECT last_insert_rowid();";
+        return Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private static int UpdateRomRow(SqliteConnection connection, SqliteTransaction transaction, long rowId, int sortOrder,
+        IReadOnlyDictionary<string, string?> changedFields,
+        IReadOnlyList<(string PropertyName, string ColumnName)> fieldColumns)
+    {
+        var assignments = new List<string> { "SortOrder = $order" };
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("$order", sortOrder);
+        int parameterIndex = 0;
+        foreach (var column in fieldColumns)
+        {
+            if (!changedFields.TryGetValue(column.PropertyName, out string? value)) continue;
+            string parameterName = "$f" + parameterIndex.ToString(CultureInfo.InvariantCulture);
+            parameterIndex++;
+            assignments.Add($"{QuoteIdentifier(column.ColumnName)} = {parameterName}");
+            command.Parameters.AddWithValue(parameterName, (object?)value ?? DBNull.Value);
+        }
+        command.Parameters.AddWithValue("$rowId", rowId);
+        command.CommandText = "UPDATE RomCache SET " + string.Join(", ", assignments) + " WHERE RowId = $rowId;";
+        return command.ExecuteNonQuery();
+    }
+
     /// <summary>
     /// 原生多欄位寫入：直接從已轉換的屬性字典更新 F_* 欄位。
     /// </summary>
@@ -1113,7 +1193,7 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
         int insertCandidates = desired.Count(item => !existingByKey.ContainsKey(item.Key));
         int updateCandidates = desired.Count(item =>
             existingByKey.TryGetValue(item.Key, out var old) &&
-            !AreFieldsEqual(old.Fields, item.Fields));
+            (old.SortOrder != item.SortOrder || !AreFieldsEqual(old.Fields, item.Fields)));
         int unchangedCandidates = desired.Count - insertCandidates - updateCandidates;
 
         bool hasRowChanges = deleteCandidates > 0 || insertCandidates > 0 || updateCandidates > 0;
@@ -1145,23 +1225,19 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
             }
         }
 
-        using (var update = connection.CreateCommand())
         {
-            update.Transaction = transaction;
-            update.CommandText = "UPDATE RomCache SET SortOrder = $order WHERE RowId = $rowId;";
-            var orderParam = update.Parameters.Add("$order", SqliteType.Integer);
-            var rowParam = update.Parameters.Add("$rowId", SqliteType.Integer);
             foreach (var item in desired)
             {
                 if (!existingByKey.TryGetValue(item.Key, out var old)) continue;
-                // 不因清單位置的小幅變動而重寫未變更的 ROM；欄位差異以 F_* 為準。
-                if (AreFieldsEqual(old.Fields, item.Fields)) continue;
+                // 只更新實際變更的 F_* 欄位；SortOrder 獨立比對，確保資料庫順序與完整快照一致。
+                Dictionary<string, string?> changedFields = GetChangedRomFields(old.Fields, item.Fields, existingFieldColumns);
+                if (old.SortOrder == item.SortOrder && changedFields.Count == 0) continue;
 
-                if (updateDiffSamples < 120)
+                if (updateDiffSamples < 120 && changedFields.Count > 0)
                 {
                     updateDiffSamples++;
 
-                    var changedFields = new List<string>();
+                    var changedFieldDescriptions = new List<string>();
 
                     foreach (var field in item.Fields)
                     {
@@ -1172,7 +1248,7 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                                 field.Value ?? string.Empty,
                                 StringComparison.Ordinal))
                         {
-                            changedFields.Add(
+                            changedFieldDescriptions.Add(
                                 $"{field.Key}: [{oldValue ?? "<null>"}] -> [{field.Value ?? "<null>"}]");
                         }
                     }
@@ -1184,7 +1260,7 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
 
                         if (!string.IsNullOrEmpty(field.Value))
                         {
-                            changedFields.Add(
+                            changedFieldDescriptions.Add(
                                 $"{field.Key}: [{field.Value}] -> <missing>");
                         }
                     }
@@ -1192,35 +1268,21 @@ CREATE INDEX IF NOT EXISTS IX_RomCache_SortOrder ON RomCache(SortOrder);";
                     QuickPlayCSharp.UI.GpcDebug.WriteLine(
                         $"[GPC-SQLITE-DIFF] key={item.Key}; " +
                         $"oldSortOrder={old.SortOrder}; newSortOrder={item.SortOrder}; " +
-                        $"fields={string.Join(" || ", changedFields)}");
+                        $"fields={string.Join(" || ", changedFieldDescriptions)}");
                 }
 
-                orderParam.Value = item.SortOrder;
-                rowParam.Value = old.RowId;
-                update.ExecuteNonQuery();
-                SyncRomColumnsFromFields(connection, transaction, old.RowId, item.Fields);
+                UpdateRomRow(connection, transaction, old.RowId, item.SortOrder, changedFields, existingFieldColumns);
                 changedCount++;
                 updateCount++;
             }
         }
 
-        using (var insert = connection.CreateCommand())
+        foreach (var item in desired)
         {
-            insert.Transaction = transaction;
-            insert.CommandText = "INSERT INTO RomCache (SortOrder) VALUES ($order);";
-            var orderParam = insert.Parameters.Add("$order", SqliteType.Integer);
-            foreach (var item in desired)
-            {
-                if (existingByKey.ContainsKey(item.Key)) continue;
-                orderParam.Value = item.SortOrder;
-                insert.ExecuteNonQuery();
-                using var rowIdCommand = connection.CreateCommand();
-                rowIdCommand.Transaction = transaction;
-                rowIdCommand.CommandText = "SELECT last_insert_rowid();";
-                SyncRomColumnsFromFields(connection, transaction, Convert.ToInt64(rowIdCommand.ExecuteScalar(), CultureInfo.InvariantCulture), item.Fields);
-                changedCount++;
-                insertCount++;
-            }
+            if (existingByKey.ContainsKey(item.Key)) continue;
+            InsertRomRow(connection, transaction, item.SortOrder, item.Fields, existingFieldColumns);
+            changedCount++;
+            insertCount++;
         }
 
         EnsureCommonRomIndexes(connection, transaction);
