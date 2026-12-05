@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -26,14 +26,14 @@
   <!-- .NET 6 is selected only for an explicit Windows 7 compatibility build. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net6.0-windows7.0'">
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
-    <InformationalVersion>1.0.0-windows7</InformationalVersion>
+    <InformationalVersion>1.0.1-windows7</InformationalVersion>
     <DefineConstants>$(DefineConstants);GPC_WINDOWS7</DefineConstants>
   </PropertyGroup>
 
   <!-- Main supported build for Windows 10/11. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.26100.0'">
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <InformationalVersion>1.0.1</InformationalVersion>
   </PropertyGroup>
 
   <!-- Prevent WinForms global using pollution in the WPF project. -->

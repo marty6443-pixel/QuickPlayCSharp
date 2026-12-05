@@ -3820,9 +3820,19 @@ namespace QuickPlayCSharp.UI
             return $"{name}{plat}";
         }
 
-        private static string GetSortPlatformValue(string? platform)
+        private string GetSortPlatformValue(string? platform)
         {
-            return platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(platform))
+                return string.Empty;
+
+            // 只有舊版 Softlist 才移除命名後綴；新版即使名稱含 -SL 也必須保留原名。
+            var config = FindSoftlistPlatformConfig(platform);
+            var resolution = SoftlistPlatformResolver.Resolve(config, _customPlatforms);
+            if (resolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
+                platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                return platform.Substring(0, platform.Length - 3).TrimEnd();
+
+            return platform;
         }
 
         private static string NormalizeSortPropertyName(string? propertyName)
@@ -4045,64 +4055,37 @@ namespace QuickPlayCSharp.UI
             return true;
         }
 
-        private bool IsSoftlistRootPlatformName(string? platformName)
+        private CustomPlatformConfig? FindSoftlistPlatformConfig(string? platformName)
         {
-            if (string.IsNullOrWhiteSpace(platformName)) return false;
-            var config = (_customPlatforms ?? new List<CustomPlatformConfig>())
+            if (string.IsNullOrWhiteSpace(platformName)) return null;
+            return (_customPlatforms ?? new List<CustomPlatformConfig>())
                 .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
-            return string.Equals(config?.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                   platformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                   (platformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                    !platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
         }
 
-        private bool IsSoftlistCategoryPlatformName(string? platformName)
-        {
-            if (string.IsNullOrWhiteSpace(platformName)) return false;
-            var config = (_customPlatforms ?? new List<CustomPlatformConfig>())
-                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
-            return string.Equals(config?.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                   (platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                    !platformName.Contains(" - ", StringComparison.Ordinal));
-        }
+        private bool IsSoftlistRootPlatformName(string? platformName) =>
+            SoftlistPlatformResolver.IsSoftlistRoot(FindSoftlistPlatformConfig(platformName), _customPlatforms);
 
-        private bool IsSoftlistDevicePlatformName(string? platformName)
-        {
-            if (string.IsNullOrWhiteSpace(platformName)) return false;
-            var config = (_customPlatforms ?? new List<CustomPlatformConfig>())
-                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
-            return string.Equals(config?.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) ||
-                   (platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                    platformName.Contains(" - ", StringComparison.Ordinal));
-        }
+        private bool IsSoftlistCategoryPlatformName(string? platformName) =>
+            SoftlistPlatformResolver.IsSoftlistCategory(FindSoftlistPlatformConfig(platformName), _customPlatforms);
 
-        private string GetSoftlistParentPlatformName(CustomPlatformConfig config)
-        {
-            if (!string.IsNullOrWhiteSpace(config.ParentPlatformName))
-            {
-                string parent = config.ParentPlatformName;
-                if (IsSoftlistDevicePlatformName(config.PlatformName) &&
-                    !(_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
-                        string.Equals(p.PlatformName, parent, StringComparison.OrdinalIgnoreCase)) &&
-                    (_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
-                        string.Equals(p.PlatformName, parent + "-SL", StringComparison.OrdinalIgnoreCase)))
-                    parent += "-SL";
-                return parent;
-            }
+        private bool IsSoftlistDevicePlatformName(string? platformName) =>
+            SoftlistPlatformResolver.IsSoftlistDevice(FindSoftlistPlatformConfig(platformName), _customPlatforms);
 
-            string name = config.PlatformName ?? string.Empty;
-            if (IsSoftlistDevicePlatformName(name))
-            {
-                int separator = name.LastIndexOf(" - ", StringComparison.Ordinal);
-                if (separator > 0)
-                {
-                    string category = name.Substring(0, separator);
-                    return category.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
-                        ? category
-                        : category + "-SL";
-                }
-            }
-            return "Softlist";
+        private string GetSoftlistParentPlatformName(CustomPlatformConfig config) =>
+            SoftlistPlatformResolver.ResolveParentName(config, _customPlatforms);
+
+        private string GetDisplayPlatformName(GameRom? rom)
+        {
+            string platformName = (rom?.Platform ?? string.Empty).Trim();
+            if (platformName.Length == 0) return string.Empty;
+
+            var config = FindSoftlistPlatformConfig(platformName);
+            var resolution = SoftlistPlatformResolver.Resolve(config, _customPlatforms);
+            if (resolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
+                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                return platformName.Substring(0, platformName.Length - 3).TrimEnd();
+
+            return platformName;
         }
 
         private HashSet<string> GetSoftlistDescendantPlatformNames(string rootPlatformName)
@@ -7939,56 +7922,17 @@ namespace QuickPlayCSharp.UI
             { "個人電腦", "UI/icons/pc.ico" }
         };
 
-                bool IsSoftlistRootConfig(CustomPlatformConfig p)
-                {
-                    string name = p.PlatformName ?? string.Empty;
-                    return string.Equals(p.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                           name.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                           (name.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                            !name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
-                }
+                bool IsSoftlistRootConfig(CustomPlatformConfig p) =>
+                    SoftlistPlatformResolver.IsSoftlistRoot(p, safePlatforms);
 
-                bool IsSoftlistCategoryConfig(CustomPlatformConfig p)
-                {
-                    string name = p.PlatformName ?? string.Empty;
-                    return string.Equals(p.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                           (name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                            !name.Contains(" - ", StringComparison.Ordinal));
-                }
+                bool IsSoftlistCategoryConfig(CustomPlatformConfig p) =>
+                    SoftlistPlatformResolver.IsSoftlistCategory(p, safePlatforms);
 
-                bool IsSoftlistDeviceConfig(CustomPlatformConfig p)
-                {
-                    string name = p.PlatformName ?? string.Empty;
-                    return string.Equals(p.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) ||
-                           (name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                            name.Contains(" - ", StringComparison.Ordinal));
-                }
+                bool IsSoftlistDeviceConfig(CustomPlatformConfig p) =>
+                    SoftlistPlatformResolver.IsSoftlistDevice(p, safePlatforms);
 
-                string GetLegacySoftlistParent(CustomPlatformConfig p)
-                {
-                    if (!string.IsNullOrWhiteSpace(p.ParentPlatformName))
-                    {
-                        string configuredParent = p.ParentPlatformName;
-                        // Phase 1 的舊版 Device 曾保存不含 -SL 的第三層顯示名稱。
-                        if (IsSoftlistDeviceConfig(p) &&
-                            !safePlatforms.Any(x => string.Equals(x.PlatformName, configuredParent, StringComparison.OrdinalIgnoreCase)) &&
-                            safePlatforms.Any(x => string.Equals(x.PlatformName, configuredParent + "-SL", StringComparison.OrdinalIgnoreCase)))
-                            configuredParent += "-SL";
-                        return configuredParent;
-                    }
-
-                    string name = p.PlatformName ?? string.Empty;
-                    if (IsSoftlistDeviceConfig(p))
-                    {
-                        int separator = name.LastIndexOf(" - ", StringComparison.Ordinal);
-                        if (separator <= 0) return "Softlist";
-                        string legacyCategory = name.Substring(0, separator);
-                        return legacyCategory.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
-                            ? legacyCategory
-                            : legacyCategory + "-SL";
-                    }
-                    return "Softlist";
-                }
+                string GetLegacySoftlistParent(CustomPlatformConfig p) =>
+                    SoftlistPlatformResolver.ResolveParentName(p, safePlatforms);
 
                 var softlistRootConfigs = safePlatforms
                     .Where(p => string.Equals(p.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
@@ -8115,19 +8059,11 @@ namespace QuickPlayCSharp.UI
                                     ? CountConfiguredPlatforms(childDevices.Select(d => d.PlatformName ?? string.Empty))
                                     : GetPlatformGameCount(categoryPlatformName);
 
-                                string categoryDisplayName = categoryConfig.PlatformBaseName ?? string.Empty;
-                                if (string.IsNullOrWhiteSpace(categoryDisplayName))
-                                {
-                                    categoryDisplayName = categoryPlatformName;
-                                    if (rootName.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
-                                        categoryDisplayName = categoryDisplayName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
-                                            ? categoryDisplayName.Substring(0, categoryDisplayName.Length - 3)
-                                            : categoryDisplayName;
-                                    else if (categoryDisplayName.StartsWith(rootName + "-", StringComparison.OrdinalIgnoreCase))
-                                        categoryDisplayName = categoryDisplayName.Substring(rootName.Length + 1);
-                                    if (categoryDisplayName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                                        categoryDisplayName = categoryDisplayName.Substring(0, categoryDisplayName.Length - 3);
-                                }
+                                // 與其他 UI 共用同一套 Softlist 顯示名稱規則：
+                                // 新版依 ParentPlatformName 取局部名稱，保留使用者自行輸入的 -SL；
+                                // 舊版才沿用歷史命名規則移除舊式 -SL。
+                                string categoryDisplayName =
+                                    SoftlistPlatformResolver.GetDisplayName(categoryConfig, safePlatforms);
 
                                 string categoryIconPath = ResolvePlatformIconPath(categoryConfig.PlatformIcon);
                                 string categoryIconUri = !string.IsNullOrEmpty(categoryIconPath)
@@ -8142,15 +8078,10 @@ namespace QuickPlayCSharp.UI
 
                                 foreach (var deviceConfig in childDevices)
                                 {
-                                    string deviceName = deviceConfig.PlatformBaseName ?? string.Empty;
-                                    if (string.IsNullOrWhiteSpace(deviceName))
-                                    {
-                                        string deviceFullName = deviceConfig.PlatformName ?? string.Empty;
-                                        int separator = deviceFullName.LastIndexOf(" - ", StringComparison.Ordinal);
-                                        deviceName = separator >= 0 ? deviceFullName.Substring(separator + 3) : deviceFullName;
-                                        if (deviceName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                                            deviceName = deviceName.Substring(0, deviceName.Length - 3);
-                                    }
+                                    // 模擬器管理下拉選單及左側平台樹共用此方法，
+                                    // 避免同一 Device 在不同位置顯示不同名稱。
+                                    string deviceName =
+                                        SoftlistPlatformResolver.GetDisplayName(deviceConfig, safePlatforms);
 
                                     int deviceCount = GetPlatformGameCount(deviceConfig.PlatformName);
                                     string deviceIconPath = ResolvePlatformIconPath(deviceConfig.PlatformIcon);
@@ -8597,14 +8528,7 @@ namespace QuickPlayCSharp.UI
                 return "General";
 
             // Softlist 必須優先辨識，避免其大型電玩分類或舊平台名稱被誤判成 MAME。
-            if (!string.IsNullOrWhiteSpace(config.DeviceXmlPath) ||
-                string.Equals(config.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(config.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(config.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(config.PlatformBaseName, "Softlist", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(config.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase) ||
-                (config.PlatformName ?? string.Empty).StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) ||
-                (config.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+            if (SoftlistPlatformResolver.Resolve(config).IsSoftlist)
                 return "Softlist";
 
             // 舊版 Arcade-HBMAME 以 PlatformSuffix 保存模組差異；其餘舊 Arcade 平台視為 MAME。
@@ -9906,15 +9830,15 @@ namespace QuickPlayCSharp.UI
                 : string.Empty;
             var contextPlatformConfig = _customPlatforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, contextPlatformNameForRole, StringComparison.OrdinalIgnoreCase));
+            var contextSoftlistResolution = contextPlatformConfig != null
+                ? SoftlistPlatformResolver.Resolve(contextPlatformConfig, _customPlatforms)
+                : null;
             bool isSoftlistRootOrCategoryContext =
-                contextPlatformConfig != null &&
-                (string.Equals(contextPlatformConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(contextPlatformConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                 contextPlatformNameForRole.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                 (contextPlatformNameForRole.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                  !contextPlatformNameForRole.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)) ||
-                 (contextPlatformNameForRole.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                  !contextPlatformNameForRole.Contains(" - ", StringComparison.Ordinal)));
+                contextSoftlistResolution != null &&
+                (contextSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
+                 contextSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category);
+            bool isSoftlistDeviceContext =
+                contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
 
             // 1. 大類節點：「大型電玩」、「家用主機」、「掌上型主機」、「個人電腦」
             if (tagValue.StartsWith("CAT_"))
@@ -9974,6 +9898,53 @@ namespace QuickPlayCSharp.UI
                     BtnEditPlatform_Click(s, e);
                 };
                 menu.Items.Add(mnuEdit);
+
+                // Softlist Root（第二層）提供共用的 MAME / Softlist 說明檔設定。
+                // 此選單必須放在 Root / Category 共用分支內，因為 Root 不會進入一般平台分支。
+                if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                    contextPlatformConfig != null)
+                {
+                    var mnuMameTextSettings = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("MameSoftlistTextLocation")
+                    };
+                    mnuMameTextSettings.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        OpenMameTextSettingsForPlatform(contextPlatformConfig.PlatformName);
+                    };
+                    menu.Items.Add(mnuMameTextSettings);
+                }
+
+                if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Category &&
+                    contextPlatformConfig != null)
+                {
+                    var mnuPlatformAppearance = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("SoftlistPlatformAppearanceMenu")
+                    };
+                    mnuPlatformAppearance.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        OpenSoftlistPlatformAppearanceSettings(contextPlatformConfig.PlatformName);
+                    };
+                    menu.Items.Add(mnuPlatformAppearance);
+                }
+
+                if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                    contextPlatformConfig != null)
+                {
+                    var mnuImageSettings = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("ImageManualLocationMenu")
+                    };
+                    mnuImageSettings.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        BtnImageSettings_Click(s, e);
+                    };
+                    menu.Items.Add(mnuImageSettings);
+                }
 
                 if (tagValue.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
                     !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) &&
@@ -10064,7 +10035,9 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuScan);
                 }
-                else if (!tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) && !tagValue.Contains(" - "))
+                else if (!isSoftlistDeviceContext &&
+                         !tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
+                         !tagValue.Contains(" - "))
                 {
                     var mnuScan = new MenuItem { Header = LocalizationManager.GetString("ScanRomMenu") };
                     mnuScan.Click += (s, e) =>
@@ -10093,23 +10066,40 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuScan);
                 }
-                var mnuImageSettings = new MenuItem { Header = LocalizationManager.GetString("ImageManualLocationMenu") };
-                mnuImageSettings.Click += (s, e) =>
+                if (isSoftlistDeviceContext && contextPlatformConfig != null)
                 {
-                    item.IsSelected = true;
-                    BtnImageSettings_Click(s, e);
-                };
-                menu.Items.Add(mnuImageSettings);
+                    var mnuPlatformAppearance = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("SoftlistPlatformAppearanceMenu")
+                    };
+                    mnuPlatformAppearance.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        OpenSoftlistPlatformAppearanceSettings(contextPlatformConfig.PlatformName);
+                    };
+                    menu.Items.Add(mnuPlatformAppearance);
+                }
 
-                // Arcade 與 Softlist 第四層 Software 節點提供 MAME / Softlist 說明檔路徑設定，
-                // 並緊接在「設定圖檔與說明書位置」下方。
-                // 重用方法前段已依 TreeViewItem.Tag 建立的平台識別，
-                // 避免在同一個方法範圍重複宣告區域變數。
+                // Softlist Device 的圖檔／說明書路徑由第二層 Root 統一設定；
+                // 一般平台仍保留原本的平台右鍵設定入口。
+                if (!isSoftlistDeviceContext)
+                {
+                    var mnuImageSettings = new MenuItem { Header = LocalizationManager.GetString("ImageManualLocationMenu") };
+                    mnuImageSettings.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        BtnImageSettings_Click(s, e);
+                    };
+                    menu.Items.Add(mnuImageSettings);
+                }
+
+                // Arcade 平台維持原有設定入口；Softlist 則統一放在第二層 Root，
+                // 同一個 Root 底下所有第四層 Device 共用該 Root 的說明檔路徑設定。
+                // 不再於第四層 Device 顯示此選項，避免每個 Device 各自設定。
                 bool isArcadePlatform = contextPlatformConfig != null &&
                     targetFamilyIsMame(GetPlatformScannerType(contextPlatformConfig));
 
-                bool isSoftlistFourthLayer = tagValue.Contains(" - ", StringComparison.Ordinal);
-                if (isArcadePlatform || isSoftlistFourthLayer)
+                if (isArcadePlatform)
                 {
                     var mnuMameTextSettings = new MenuItem
                     {
@@ -10118,7 +10108,7 @@ namespace QuickPlayCSharp.UI
                     mnuMameTextSettings.Click += (s, e) =>
                     {
                         item.IsSelected = true;
-                        BtnMameTextSettings_Click(s, e);
+                        OpenMameTextSettingsForPlatform(contextPlatformConfig!.PlatformName);
                     };
                     menu.Items.Add(mnuMameTextSettings);
                 }
@@ -13274,15 +13264,13 @@ namespace QuickPlayCSharp.UI
             // 🛑【防呆攔截機制】：如果點到的是第二層 Softlist 容器，或是帶有 -SL 且底下有第四層裝置平台的第三層平台，直接擋下！
             if (!string.IsNullOrEmpty(autoSelectedPlatformName))
             {
-                bool isSoftlistContainer = autoSelectedPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+                var selectedConfig = FindSoftlistPlatformConfig(autoSelectedPlatformName);
+                var selectedResolution = SoftlistPlatformResolver.Resolve(selectedConfig, _customPlatforms);
+                bool isSoftlistParentNode =
+                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
+                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
 
-                // 💡 關鍵修復：必須「名稱本身帶有 -SL」才可能是 Softlist 父節點，一般平台絕對不予誤殺！
-                bool isSoftlistParentNode = autoSelectedPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
-
-                bool hasChildDevices = isSoftlistParentNode && _customPlatforms.Any(p =>
-                    p.PlatformName != null && p.PlatformName.StartsWith(autoSelectedPlatformName.Replace("-SL", "") + " - ", StringComparison.OrdinalIgnoreCase));
-
-                if (isSoftlistContainer || hasChildDevices)
+                if (isSoftlistParentNode)
                 {
                     TopmostMessageBox.Show(LocalizationManager.GetString("DialogBodySelectEmulatorSettings"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return; // 🛑 攔截成功，不開啟設定視窗
@@ -13423,18 +13411,12 @@ namespace QuickPlayCSharp.UI
             var selectedPlatformConfig = _customPlatforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, platformTagName, StringComparison.OrdinalIgnoreCase));
 
+            var selectedSoftlistResolution = SoftlistPlatformResolver.Resolve(selectedPlatformConfig, _customPlatforms);
             bool isSoftlistSecondLayer =
-                selectedPlatformConfig != null &&
-                (string.Equals(selectedPlatformConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                 selectedPlatformConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                 (selectedPlatformConfig.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                  !selectedPlatformConfig.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)));
+                selectedSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
 
             bool isSoftlistThirdLayer =
-                selectedPlatformConfig != null &&
-                (string.Equals(selectedPlatformConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                 (platformTagName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                  !platformTagName.Contains(" - ", StringComparison.Ordinal)));
+                selectedSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
 
             if (!(isGeneralCategory || isArcadeCategory || isSoftlistSecondLayer || isSoftlistThirdLayer))
             {
@@ -18807,19 +18789,9 @@ namespace QuickPlayCSharp.UI
         private void ToggleEditModeUI(bool isVisible)
         {
             var visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
-            BtnAddPlatform.Visibility = visibility;
-            BtnEditPlatform.Visibility = visibility;
-            if (BtnAddSeries != null) BtnAddSeries.Visibility = visibility;
-            if (BtnEditSeries != null) BtnEditSeries.Visibility = visibility;
-            BtnSettings.Visibility = visibility;
             BtnClearList.Visibility = visibility;
-            if (BtnImportIni != null) BtnImportIni.Visibility = visibility;
             BtnLaunchGame.Visibility = visibility;
             BtnBackupManager.Visibility = visibility;
-            BtnImageSettings.Visibility = visibility;
-            // 🎯 在這裡加入「分析 MAME 基本資料」按鈕的同步隱藏/顯示控制
-            if (BtnOpenMameParser != null)
-                BtnOpenMameParser.Visibility = visibility;
         }
         // ============================================================
         // 編輯工作階段 Snapshot
@@ -35254,13 +35226,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return false;
             }
 
-            bool isSoftlist =
-                platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
-
-            if (isSoftlist &&
-                !platformName.Contains(" - ", StringComparison.Ordinal))
+            var platformConfig = FindSoftlistPlatformConfig(platformName);
+            var softlistResolution = SoftlistPlatformResolver.Resolve(platformConfig, _customPlatforms);
+            if (softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
+                softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
             {
-                // Softlist 第三層父平台不掃；只有第四層「平台 - 裝置」掃描。
+                // Softlist Root / Category 不掃描媒體；只有 Device 層掃描。
                 return false;
             }
 
@@ -36095,9 +36066,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 menu.Items.Insert(insertIndex, returnItem);
             }
 
-            string runPlatform = string.IsNullOrWhiteSpace(selectedRom.DisplayPlatform)
-                ? (selectedRom.Platform ?? string.Empty)
-                : selectedRom.DisplayPlatform.Trim();
+            string runPlatform = GetDisplayPlatformName(selectedRom);
             returnItem.Header = string.Format(LocalizationManager.GetString("ReturnToPlatformMenu"), runPlatform);
             returnItem.Tag = selectedRom;
 
@@ -36178,7 +36147,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag))
             {
                 _pendingPlatformSwitchSelection = null;
-                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MainRuntimePlatformNotFound"), sourceRom.DisplayPlatform ?? sourceRom.Platform), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("MainRuntimePlatformNotFound"), GetDisplayPlatformName(sourceRom)), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             // SelectedItemChanged 通常同步完成清單刷新；若已完成就立即解除暫存。
@@ -36376,14 +36345,28 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+        private void OpenSoftlistPlatformAppearanceSettings(string platformName)
+        {
+            var window = new ImageSettingsWindow(
+                _customPlatforms ?? new List<CustomPlatformConfig>(),
+                platformName,
+                platformAppearanceOnly: true)
+            {
+                Owner = this
+            };
+
+            if (window.ShowDialog() == true)
+                UpdateRightPanelPreview();
+        }
+
         private async void BtnImageSettings_Click(object sender, RoutedEventArgs e)
         {
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
             {
                 string tagStr = selectedNode.Tag.ToString()!;
 
-                // 1. 攔截大類 (第二層，例如 CAT_大型電玩) 或 總 Softlist 容器
-                if (tagStr.StartsWith("CAT_") || tagStr == "MAIN_SOFTLIST" || tagStr == "PLAT_Softlist")
+                // 大分類與總 Softlist 虛擬容器不可設定；Softlist 第二層 Root 則是共用設定入口。
+                if (tagStr.StartsWith("CAT_") || tagStr == "MAIN_SOFTLIST")
                 {
                     TopmostMessageBox.Show(LocalizationManager.GetString("MsgConfigureImageManualPaths"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
@@ -36391,24 +36374,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (tagStr.StartsWith("PLAT_"))
                 {
-                    string currentPlatform = tagStr.Replace("PLAT_", "");
+                    string currentPlatform = tagStr.Substring("PLAT_".Length);
                     var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+                    var selectedConfig = safePlatforms.FirstOrDefault(p =>
+                        string.Equals(p.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase));
+                    var selectedResolution = SoftlistPlatformResolver.Resolve(selectedConfig, safePlatforms);
 
-                    // 2. 嚴格檢查這是不是「第三層 Softlist 平台」
-                    string baseNameWithoutSl = currentPlatform.Replace("-SL", "");
-                    bool isSoftlistParentNode = currentPlatform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase);
-
-                    var childDevicePlatforms = safePlatforms
-                        .Where(p => (p.PlatformName ?? string.Empty).StartsWith(baseNameWithoutSl + " - ", StringComparison.OrdinalIgnoreCase))
-                        .ToList();
-
-                    if (isSoftlistParentNode && childDevicePlatforms.Count > 0)
+                    // 第三層 Category 仍不提供獨立設定；Root 與第四層 Device 可進入。
+                    if (selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
                     {
                         TopmostMessageBox.Show(LocalizationManager.GetString("MsgConfigureImageManualPaths"), LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
                         return;
                     }
 
-                    // 3. 通過檢驗，開啟設定視窗（💡 確保傳入非 Null 的清單）
+                    // 開啟設定視窗；Root 用於設定共用圖庫根目錄，Device 仍保留一般平台相容入口。
                     var imageSettingsWin = new ImageSettingsWindow(
                         safePlatforms,
                         currentPlatform,
@@ -36536,18 +36515,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         }
                         else
                         {
-                            // 1. 排除大分類、我的最愛、全部遊戲等虛擬標籤
+                            // 排除大分類、我的最愛、全部遊戲等虛擬標籤。
+                            // Softlist 第二層 Root（例如 PLAT_Softlist）與第三層 Category
+                            // 都是真正的平台節點；即使沒有選取遊戲，也要顯示其平台圖示／說明。
                             bool isInvalidTag =
-                                tagStr.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) ||
                                 tagStr.StartsWith("CAT_") ||
                                 tagStr == "ALL_GAMES" ||
                                 tagStr == "FAVORITES" ||
                                 tagStr == "SERIES";
 
-                            // 2. 🎯 核心條件：排除第三層
-                            bool isThirdLayer = (parentChain.Count == 3);
-
-                            if (!isInvalidTag && !isThirdLayer && tagStr.StartsWith("PLAT_"))
+                            if (!isInvalidTag && tagStr.StartsWith("PLAT_"))
                             {
                                 currentPlatformName = tagStr.Replace("PLAT_", "");
                             }
@@ -40496,26 +40473,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private string LoadManualPdfPath(string platformName)
         {
-            if (string.IsNullOrWhiteSpace(platformName)) return string.Empty;
-            string configFilePath = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
+            if (string.IsNullOrWhiteSpace(platformName))
+                return string.Empty;
+
             try
             {
-                if (!File.Exists(configFilePath)) return string.Empty;
-                using var doc = JsonDocument.Parse(File.ReadAllText(configFilePath));
-                if (doc.RootElement.ValueKind != JsonValueKind.Array) return string.Empty;
-                foreach (var item in doc.RootElement.EnumerateArray())
-                {
-                    if (item.TryGetProperty("PlatformName", out var name) &&
-                        string.Equals(name.GetString(), platformName, StringComparison.OrdinalIgnoreCase) &&
-                        item.TryGetProperty("ManualPdfPath", out var path) && path.ValueKind == JsonValueKind.String)
-                        return path.GetString() ?? string.Empty; // 此欄位現在存放資料夾路徑
-                }
+                // Softlist Device 的說明書設定也由 Root 表單統一管理；
+                // LoadSinglePlatformConfig 會優先回傳 Root 共用設定，並保留舊 Device 設定相容性。
+                return LoadSinglePlatformConfig(platformName)?.ManualPdfPath ?? string.Empty;
             }
             catch (Exception ex)
             {
                 GpcDebug.WriteLine("讀取說明書資料夾失敗：" + ex.Message);
+                return string.Empty;
             }
-            return string.Empty;
         }
 
         private UIElement CreateNoManualAvailableView()
@@ -40647,19 +40618,149 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private PlatformImageConfig? LoadSinglePlatformConfig(string platformName)
         {
-            if (string.IsNullOrEmpty(platformName)) return null;
+            if (string.IsNullOrWhiteSpace(platformName)) return null;
+
             string configFilePath = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             try
             {
-                if (File.Exists(configFilePath))
+                if (!File.Exists(configFilePath))
+                    return null;
+
+                string json = File.ReadAllText(configFilePath);
+                var list = System.Text.Json.JsonSerializer.Deserialize<List<PlatformImageConfig>>(json)
+                    ?? new List<PlatformImageConfig>();
+
+                PlatformImageConfig? deviceConfig = list.FirstOrDefault(c =>
+                    string.Equals(c.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+
+                // Softlist 第四層優先使用第二層 Root 的共用圖庫設定：
+                // Root 的每個圖種 FolderPath 是基底，實際 Device 路徑 = 基底\Device局部名稱。
+                var devicePlatform = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                    .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+                var deviceResolution = SoftlistPlatformResolver.Resolve(devicePlatform, _customPlatforms);
+                if (deviceResolution.PlatformLayer != SoftlistPlatformResolver.Layer.Device)
+                    return deviceConfig;
+
+                string rootPlatformName = ResolveSoftlistRootPlatformName(devicePlatform);
+                if (string.IsNullOrWhiteSpace(rootPlatformName))
+                    return deviceConfig;
+
+                PlatformImageConfig? rootConfig = list.FirstOrDefault(c =>
+                    string.Equals(c.PlatformName, rootPlatformName, StringComparison.OrdinalIgnoreCase));
+                if (rootConfig?.TypeDetails == null || rootConfig.TypeDetails.Count == 0)
+                    return deviceConfig;
+
+                string deviceLocalName = SoftlistPlatformResolver.GetDisplayName(devicePlatform, _customPlatforms);
+                if (string.IsNullOrWhiteSpace(deviceLocalName))
+                    return deviceConfig;
+
+                var effectiveConfig = new PlatformImageConfig
                 {
-                    string json = File.ReadAllText(configFilePath);
-                    var list = System.Text.Json.JsonSerializer.Deserialize<List<PlatformImageConfig>>(json);
-                    return list?.FirstOrDefault(c => c.PlatformName.Equals(platformName, StringComparison.OrdinalIgnoreCase));
+                    PlatformName = platformName,
+                    DefaultGameMediaType = rootConfig.DefaultGameMediaType,
+                    ImageTypes = rootConfig.ImageTypes?.ToList() ?? new List<string>(),
+                    TypeDetails = new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase),
+                    PlatformImageRootPath = !string.IsNullOrWhiteSpace(deviceConfig?.PlatformImageRootPath)
+                        ? deviceConfig.PlatformImageRootPath
+                        : rootConfig.PlatformImageRootPath,
+                    PlatformDescription = !string.IsNullOrWhiteSpace(deviceConfig?.PlatformDescription)
+                        ? deviceConfig.PlatformDescription
+                        : rootConfig.PlatformDescription,
+                    // 說明書也與圖檔相同：Root 設定基底資料夾，Device 使用自己的子資料夾。
+                    // 例如 D:\\emu\\MAME\\Manuals + nes → D:\\emu\\MAME\\Manuals\\nes。
+                    ManualPdfPath = !string.IsNullOrWhiteSpace(rootConfig.ManualPdfPath)
+                        ? Path.Combine(rootConfig.ManualPdfPath, deviceLocalName)
+                        : deviceConfig?.ManualPdfPath ?? string.Empty
+                };
+
+                foreach (var pair in rootConfig.TypeDetails)
+                {
+                    var source = pair.Value;
+                    if (source == null)
+                        continue;
+
+                    var detail = new ImageTypeDetail
+                    {
+                        TypeName = source.TypeName,
+                        ReadSourceType = 0,
+                        FolderPath = source.FolderPath ?? string.Empty,
+                        ZipPath = string.Empty
+                    };
+
+                    if (!string.IsNullOrWhiteSpace(detail.FolderPath) &&
+                        !detail.FolderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        detail.FolderPath = Path.Combine(detail.FolderPath, deviceLocalName);
+                    }
+                    else if (deviceConfig?.TypeDetails != null &&
+                             deviceConfig.TypeDetails.TryGetValue(pair.Key, out var legacyDetail))
+                    {
+                        // Root 尚未設定此圖種時，保留既有 Device 專屬設定作為相容退路。
+                        detail = new ImageTypeDetail
+                        {
+                            TypeName = legacyDetail.TypeName,
+                            ReadSourceType = legacyDetail.ReadSourceType,
+                            FolderPath = legacyDetail.FolderPath,
+                            ZipPath = legacyDetail.ZipPath
+                        };
+                    }
+
+                    effectiveConfig.TypeDetails[pair.Key] = detail;
                 }
+
+                // 若 Root 尚未建立某些圖種，補入舊 Device 設定，避免舊資料遺失。
+                if (deviceConfig?.TypeDetails != null)
+                {
+                    foreach (var pair in deviceConfig.TypeDetails)
+                    {
+                        if (!effectiveConfig.TypeDetails.ContainsKey(pair.Key) && pair.Value != null)
+                        {
+                            effectiveConfig.TypeDetails[pair.Key] = new ImageTypeDetail
+                            {
+                                TypeName = pair.Value.TypeName,
+                                ReadSourceType = pair.Value.ReadSourceType,
+                                FolderPath = pair.Value.FolderPath,
+                                ZipPath = pair.Value.ZipPath
+                            };
+                        }
+                    }
+                }
+
+                if (effectiveConfig.ImageTypes.Count == 0 && deviceConfig?.ImageTypes != null)
+                    effectiveConfig.ImageTypes = deviceConfig.ImageTypes.ToList();
+
+                return effectiveConfig;
             }
-            catch { }
-            return null;
+            catch
+            {
+                return null;
+            }
+        }
+
+        private string ResolveSoftlistRootPlatformName(CustomPlatformConfig? devicePlatform)
+        {
+            if (devicePlatform == null)
+                return string.Empty;
+
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var resolution = SoftlistPlatformResolver.Resolve(devicePlatform, _customPlatforms);
+            string parentName = resolution.ParentPlatformName;
+
+            while (!string.IsNullOrWhiteSpace(parentName) && visited.Add(parentName))
+            {
+                var parent = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                    .FirstOrDefault(p => string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase));
+                if (parent == null)
+                    return string.Empty;
+
+                var parentResolution = SoftlistPlatformResolver.Resolve(parent, _customPlatforms);
+                if (parentResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
+                    return parent.PlatformName;
+
+                parentName = parentResolution.ParentPlatformName;
+            }
+
+            return string.Empty;
         }
         // 🎯 1. 當使用者手動調整 DataGrid 欄位寬度時觸發
         // 🎯 1. 在視窗載入 (Window_Loaded) 時呼叫這個方法
@@ -41684,7 +41785,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 點擊選單開啟設定視窗
         private void BtnMameTextSettings_Click(object sender, RoutedEventArgs e)
         {
-            string selectedPlatformName = GetCurrentSelectedPlatformName();
+            OpenMameTextSettingsForPlatform(GetCurrentSelectedPlatformName());
+        }
+
+        private void OpenMameTextSettingsForPlatform(string selectedPlatformName)
+        {
+            selectedPlatformName = string.IsNullOrWhiteSpace(selectedPlatformName)
+                ? "Arcade"
+                : selectedPlatformName.Trim();
+
             string configPlatformName = ResolveMameTextConfigPlatformName(selectedPlatformName);
             var config = LoadMameTextConfig(configPlatformName);
             var win = new MameTextSettingsWindow(
@@ -56247,7 +56356,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // ====================================================================
         // 📋 依照 DataGrid 欄位 Header 取得 GameRom 要複製的資料
         // ====================================================================
-        private static string? GetGameRomCopyValue(
+        private string? GetGameRomCopyValue(
             GameRom rom,
             string header)
         {
@@ -56287,7 +56396,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 運行平台
                 // ------------------------------------------------------------
                 case "運行平台":
-                    return rom.DisplayPlatform ?? string.Empty;
+                    return GetDisplayPlatformName(rom);
 
                 // ------------------------------------------------------------
                 // 玩家

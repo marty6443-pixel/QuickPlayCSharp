@@ -51,6 +51,9 @@ namespace QuickPlayCSharp.UI
                             break;
                         }
                     }
+
+                    // 由左側平台樹呼叫時，平台已由呼叫端指定，不允許在此切換平台。
+                    CboPlatformSelect.IsEnabled = false;
                 }
             };
 
@@ -63,63 +66,40 @@ namespace QuickPlayCSharp.UI
         {
             CboPlatformSelect.Items.Clear();
 
-            // ============================================================
-            // 🎯 只過濾「第三層 Softlist」
-            //
-            // 第三層：
-            //     -SL + 沒有 DeviceXmlPath → 隱藏
-            //
-            // 第四層：
-            //     -SL + 有 DeviceXmlPath → 保留
-            //
-            // 一般平台：
-            //     → 保留
-            // ============================================================
-
-            var platformNames = _allPlatforms
-                .Where(p =>
-                    p != null &&
-                    !string.IsNullOrWhiteSpace(p.PlatformName))
+            // 新版 Softlist 的 Root / Category 是容器，不提供模擬器設定；
+            // 舊版 Root 維持原有行為，Category 則沿用既有隱藏規則。
+            var selectablePlatforms = _allPlatforms
+                .Where(p => p != null && !string.IsNullOrWhiteSpace(p.PlatformName))
                 .Where(p =>
                 {
-                    string platformName =
-                        p.PlatformName.Trim();
+                    var resolution = SoftlistPlatformResolver.Resolve(p, _allPlatforms);
 
-                    bool isThirdLayerSoftlist =
-                        platformName.EndsWith(
-                            "-SL",
-                            StringComparison.OrdinalIgnoreCase)
-                        &&
-                        string.IsNullOrWhiteSpace(
-                            p.DeviceXmlPath);
+                    if (resolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                        (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
+                         resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category))
+                        return false;
 
-                    return !isThirdLayerSoftlist;
+                    // 舊版第三層仍維持原本不出現在模擬器設定清單的規則。
+                    if (resolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
+                        resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
+                        return false;
+
+                    return true;
                 })
-                .Select(p => p.PlatformName.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(
-                    name => name,
-                    StringComparer.OrdinalIgnoreCase)
+                .GroupBy(p => p.PlatformName.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            foreach (var platformName in platformNames)
+            foreach (var platform in selectablePlatforms)
             {
-                string displayName = platformName;
+                string platformName = platform.PlatformName.Trim();
 
-                if (displayName.EndsWith(
-                        "-SL",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    displayName =
-                        displayName.Substring(
-                            0,
-                            displayName.Length - 3)
-                        .Trim();
-                }
-
+                // 右側模擬器管理中心顯示完整 PlatformName，
+                // 方便辨識不同 Softlist Root 底下名稱相同的 Device。
                 CboPlatformSelect.Items.Add(new ComboBoxItem
                 {
-                    Content = displayName,
+                    Content = platformName,
                     Tag = platformName
                 });
             }
@@ -155,16 +135,13 @@ namespace QuickPlayCSharp.UI
                 string platformName =
                     p.PlatformName.Trim();
 
-                bool isThirdLayerSoftlist =
-                    platformName.EndsWith(
-                        "-SL",
-                        StringComparison.OrdinalIgnoreCase)
-                    &&
-                    string.IsNullOrWhiteSpace(
-                        p.DeviceXmlPath);
+                var resolution = SoftlistPlatformResolver.Resolve(p, _allPlatforms);
 
-                // 第三層 Softlist 不參與這個設定
-                if (isThirdLayerSoftlist)
+                if (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
+                    return false;
+
+                if (resolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                    resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
                     return false;
 
                 return platformName.Equals(

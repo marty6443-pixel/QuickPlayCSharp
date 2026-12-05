@@ -585,6 +585,9 @@
   <data name="ImageManualLocationMenu" xml:space="preserve">
     <value>⚙️ Configura percorsi di immagini e manuali</value>
   </data>
+  <data name="SoftlistPlatformAppearanceMenu" xml:space="preserve">
+    <value>⚙️ Imposta icona e descrizione della piattaforma</value>
+  </data>
   <data name="ClearListMenu" xml:space="preserve">
     <value>🗑️ Svuota elenco</value>
   </data>
@@ -5842,4 +5845,4 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>Esiste già una piattaforma con lo stesso nome in un’altra categoria. Scegliere un altro nome.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>Questo archivio non contiene un database di analisi {0}. La piattaforma è stata importata, ma prima di eseguire la scansione delle ROM usa «Analizza dati di base {0}» per creare il database.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Lasciare vuoto per usare il tipo di piattaforma come nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>Controllo delle immagini e dei manuali dei giochi...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome piattaforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Espandi automaticamente i gruppi quando selezionati</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>Questo archivio non contiene un database di analisi {0}. La piattaforma è stata importata, ma prima di eseguire la scansione delle ROM usa «Analizza dati di base {0}» per creare il database.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Lasciare vuoto per usare il tipo di piattaforma come nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>Controllo delle immagini e dei manuali dei giochi...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome piattaforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Espandi automaticamente i gruppi quando selezionati</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>Salva le impostazioni dell’icona e della descrizione di questa piattaforma</value></data></root>

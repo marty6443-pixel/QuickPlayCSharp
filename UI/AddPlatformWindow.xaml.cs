@@ -98,17 +98,11 @@ namespace QuickPlayCSharp.UI
 
             bool hasSoftlistPlatform = allPlatforms != null && allPlatforms.Any(p =>
                 p.Category == "大型電玩" &&
-                (string.Equals(p.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                 p.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                 (p.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                  !p.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))));
+                SoftlistPlatformResolver.IsSoftlistRoot(p, allPlatforms));
 
             // 如果已經存在 Softlist 根平台，或正在編輯 Softlist 根平台，顯示 Softlist 設定分頁。
             if (hasSoftlistPlatform || (existingConfig != null &&
-                (string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                 existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                 (existingConfig.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                  !existingConfig.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)))))
+                SoftlistPlatformResolver.IsSoftlistRoot(existingConfig, allPlatforms)))
             {
                 TabSoftlist.Visibility = Visibility.Visible;
             }
@@ -119,7 +113,7 @@ namespace QuickPlayCSharp.UI
 
             // 🎯【更嚴格的第三層判定】：必須確實存在名稱為 "Softlist" 的容器，或是存在任何結尾為 "-SL" 的平台
             bool hasThirdLayer = allPlatforms != null && allPlatforms.Any(p =>
-                (p.PlatformName ?? string.Empty).EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+                SoftlistPlatformResolver.IsSoftlistCategory(p, allPlatforms));
 
             if (hasThirdLayer)
             {
@@ -168,10 +162,7 @@ namespace QuickPlayCSharp.UI
 
             // 🌟 2. 模式判定（修改 or 新增）
             if (existingConfig == null ||
-                !(string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                  existingConfig.PlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                  (existingConfig.PlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                  !existingConfig.PlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))))
+                !SoftlistPlatformResolver.IsSoftlistRoot(existingConfig, allPlatforms))
             {
                 ChkAutoCollapseSoftlist.Visibility = Visibility.Collapsed;
                 PnlSoftlistCollapseMode.Visibility = Visibility.Collapsed;
@@ -195,16 +186,10 @@ namespace QuickPlayCSharp.UI
                 }
 
                 string platName = existingConfig.PlatformName ?? string.Empty;
-                bool isDeviceTarget = !string.IsNullOrEmpty(existingConfig.DeviceXmlPath);
-                bool isSoftlistRoot =
-                    string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                    platName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                    (platName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                     !platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
-                bool isSoftlistCategory =
-                    !isSoftlistRoot &&
-                    (string.Equals(existingConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) ||
-                     platName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
+                var softlistResolution = SoftlistPlatformResolver.Resolve(existingConfig, _allPlatforms);
+                bool isDeviceTarget = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
+                bool isSoftlistRoot = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+                bool isSoftlistCategory = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
                 bool isSoftlistTarget = isSoftlistRoot || isSoftlistCategory;
 
                 // 「自動收合 Softlist」只屬於第二層 Softlist 主容器；
@@ -942,14 +927,9 @@ namespace QuickPlayCSharp.UI
                     !platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase));
         }
 
-        private static bool IsSoftlistCategory(CustomPlatformConfig platform)
+        private bool IsSoftlistCategory(CustomPlatformConfig platform)
         {
-            if (platform == null) return false;
-            if (string.Equals(platform.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase))
-                return true;
-            string name = platform.PlatformName ?? string.Empty;
-            return name.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                   !name.Contains(" - ", StringComparison.Ordinal);
+            return SoftlistPlatformResolver.IsSoftlistCategory(platform, _allPlatforms);
         }
 
         private static string ResolveContextParentPlatformName(string? contextTag, List<CustomPlatformConfig> platforms)
@@ -961,12 +941,11 @@ namespace QuickPlayCSharp.UI
             var config = platforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, name, StringComparison.OrdinalIgnoreCase));
             if (config == null) return IsSoftlistRootName(name) ? name : string.Empty;
-            if (string.Equals(config.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                IsSoftlistRootName(config.PlatformName))
+            var resolution = SoftlistPlatformResolver.Resolve(config, platforms);
+            if (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
+                resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
                 return config.PlatformName ?? string.Empty;
-            if (IsSoftlistCategory(config))
-                return config.PlatformName ?? string.Empty;
-            return config.ParentPlatformName ?? string.Empty;
+            return resolution.ParentPlatformName;
         }
 
         private static string BuildRootPlatformName(string baseName, string suffix)

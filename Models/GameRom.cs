@@ -262,7 +262,7 @@ namespace QuickPlayCSharp.Models
         }
         // 🌟 唯讀檢視屬性：專門給 UI 顯示用，不參與序列化存檔，資料架構保持 100% 不變
         [System.Text.Json.Serialization.JsonIgnore]
-        public string DisplayPlatform => Platform?.Replace("-SL", "", StringComparison.OrdinalIgnoreCase) ?? "";
+        public string DisplayPlatform => Platform ?? string.Empty;
         [System.Text.Json.Serialization.JsonIgnore]
         public object? CoverImagePath { get; set; }
         private bool _isNameExchanged = false;

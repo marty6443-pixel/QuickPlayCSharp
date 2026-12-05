@@ -81,6 +81,11 @@
 
                     <!-- 選項 A：從資料夾讀取 -->
                     <RadioButton x:Name="RbFolder" Content="{loc:Loc ImgSettingsReadFolder}" GroupName="SourceType" IsChecked="True" Margin="0,0,0,8" Checked="SourceType_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    <TextBlock x:Name="TxtSoftlistFolderHint"
+                               Text="請填Softlist圖檔資料夾放置位置"
+                               Foreground="#FF007ACC"
+                               Margin="20,0,0,8"
+                               Visibility="Collapsed"/>
                     <Grid Margin="20,0,0,15">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -92,7 +97,7 @@
 
                     <!-- 選項 B：從 ZIP 檔案讀取 -->
                     <RadioButton x:Name="RbZip" Content="{loc:Loc ImgSettingsReadZip}" GroupName="SourceType" Margin="0,0,0,8" Checked="SourceType_Changed" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                    <Grid Margin="20,0,0,0">
+                    <Grid x:Name="ZipSourcePanel" Margin="20,0,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>

@@ -585,6 +585,9 @@
   <data name="ImageManualLocationMenu" xml:space="preserve">
     <value>⚙️ 設定圖檔與說明書位置</value>
   </data>
+  <data name="SoftlistPlatformAppearanceMenu" xml:space="preserve">
+    <value>⚙️ 設定平台圖示與說明</value>
+  </data>
   <data name="ClearListMenu" xml:space="preserve">
     <value>🗑️ 清空列表</value>
   </data>
@@ -5835,4 +5838,4 @@ GPC 版本：{4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>在別的類別已經有相同名稱的平台，請改名</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(平台名稱留空白則預設平台種類當名稱)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在檢查遊戲圖片與說明書...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名稱：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>選取群組時自動展開</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(平台名稱留空白則預設平台種類當名稱)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在檢查遊戲圖片與說明書...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名稱：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>選取群組時自動展開</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>儲存此平台圖示與說明設定</value></data></root>

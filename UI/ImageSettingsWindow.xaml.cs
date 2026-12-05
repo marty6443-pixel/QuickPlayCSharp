@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
@@ -23,6 +23,8 @@ namespace QuickPlayCSharp
         private readonly Dictionary<string, string> _manualPdfPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string? _currentSelectedType = null;
         private bool _isInitializing = true;
+        private bool _isSoftlistRootPlatform;
+        private readonly bool _platformAppearanceOnly;
         private readonly Action<string>? _resetPlatformGamesToDefault;
         private readonly Func<string, Task>? _scanMediaAfterSaveAsync;
         private readonly Dictionary<string, bool> _originalStandardTypesComplete = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -39,12 +41,20 @@ namespace QuickPlayCSharp
             ("DigitalNoManual", LocalizationManager.GetString("ImgSettingsDigitalNoManual"))
         };
 
-        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null)
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null, bool platformAppearanceOnly = false)
         {
             InitializeComponent();
             _platforms = platforms ?? new List<CustomPlatformConfig>();
             _resetPlatformGamesToDefault = resetPlatformGamesToDefault;
             _scanMediaAfterSaveAsync = scanMediaAfterSaveAsync;
+            _platformAppearanceOnly = platformAppearanceOnly;
+
+            if (_platformAppearanceOnly)
+            {
+                Title = LocalizationManager.GetString("SoftlistPlatformAppearanceMenu");
+                Height = 400;
+                MinHeight = 360;
+            }
 
             foreach (var option in GameMediaTypeOptions)
                 CmbDefaultGameMediaType.Items.Add(new ComboBoxItem { Content = option.Display, Tag = option.Value });
@@ -55,13 +65,27 @@ namespace QuickPlayCSharp
 
             LoadConfigs();
             InitializePlatforms(initialPlatform);
+
+            if (_platformAppearanceOnly)
+            {
+                // 平台外觀設定仍顯示目前平台下拉選單，但由呼叫端指定平台，不允許切換。
+                MainLayoutGrid.RowDefinitions[0].Height = GridLength.Auto;
+                MainLayoutGrid.RowDefinitions[1].Height = new GridLength(0);
+                MainLayoutGrid.RowDefinitions[2].Height = GridLength.Auto;
+                MainLayoutGrid.RowDefinitions[3].Height = new GridLength(1, GridUnitType.Star);
+                BtnSave.Content = LocalizationManager.GetString("SoftlistPlatformAppearanceSave");
+            }
+
+            // 由左側平台樹呼叫時，使用呼叫端指定的平台，不允許在表單內切換平台。
+            if (!string.IsNullOrWhiteSpace(initialPlatform))
+                CmbPlatforms.IsEnabled = false;
         }
 
 
         private void ImageSettingsWindow_Loaded(object sender, RoutedEventArgs e)
         {
             // 依目前語系的左側群組標題實際寬度調整清單欄與視窗，避免長文字被裁切。
-            if (ImageTypeListGroup?.Header is not string header || string.IsNullOrWhiteSpace(header))
+            if (_platformAppearanceOnly || ImageTypeListGroup?.Header is not string header || string.IsNullOrWhiteSpace(header))
                 return;
 
             var typeface = new System.Windows.Media.Typeface(
@@ -167,14 +191,9 @@ namespace QuickPlayCSharp
                     // -SL + 沒有 DeviceXmlPath
                     // → 隱藏
                     bool isThirdLayerSoftlist =
-                        platformName.EndsWith(
-                            "-SL",
-                            StringComparison.OrdinalIgnoreCase)
-                        &&
-                        string.IsNullOrWhiteSpace(
-                            p.DeviceXmlPath);
+                        SoftlistPlatformResolver.IsSoftlistCategory(p, _platforms);
 
-                    return !isThirdLayerSoftlist;
+                    return _platformAppearanceOnly || !isThirdLayerSoftlist;
                 })
                 .Select(p =>
                 {
@@ -184,15 +203,11 @@ namespace QuickPlayCSharp
                     // 但只移除「顯示文字」最後的 -SL
                     string displayName = actualName;
 
-                    if (displayName.EndsWith(
-                            "-SL",
-                            StringComparison.OrdinalIgnoreCase))
+                    var softlistResolution = SoftlistPlatformResolver.Resolve(p, _platforms);
+                    if (softlistResolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
+                        displayName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
                     {
-                        displayName =
-                            displayName.Substring(
-                                0,
-                                displayName.Length - 3)
-                            .Trim();
+                        displayName = displayName.Substring(0, displayName.Length - 3).Trim();
                     }
 
                     return new
@@ -315,10 +330,9 @@ namespace QuickPlayCSharp
             var platform = _platforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
 
-            return platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-                   (platform != null &&
-                    (string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) ||
-                     !string.IsNullOrWhiteSpace(platform.DeviceXmlPath)));
+            return (platform != null &&
+                    (SoftlistPlatformResolver.Resolve(platform, _platforms).IsSoftlist ||
+                     string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase)));
         }
 
         private bool HasAllStandardImageTypes(PlatformImageConfig config)
@@ -364,11 +378,10 @@ namespace QuickPlayCSharp
 
         private List<string> GetDefaultImageTypesForPlatform(string platformName)
         {
-            bool isSoftlist = platformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-                _platforms.Any(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase) &&
-                                    !string.IsNullOrWhiteSpace(p.DeviceXmlPath));
             var parentPlatform = _platforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            bool isSoftlist = parentPlatform != null &&
+                SoftlistPlatformResolver.Resolve(parentPlatform, _platforms).IsSoftlist;
             bool isArcade = parentPlatform != null &&
                 string.Equals(parentPlatform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
                 string.IsNullOrWhiteSpace(parentPlatform.DeviceXmlPath);
@@ -409,6 +422,19 @@ namespace QuickPlayCSharp
 
         private void SwitchPlatform(string platformName)
         {
+            var platformConfig = _platforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            _isSoftlistRootPlatform =
+                SoftlistPlatformResolver.Resolve(platformConfig, _platforms).PlatformLayer ==
+                SoftlistPlatformResolver.Layer.Root;
+
+            if (RbZip != null)
+            {
+                RbZip.Visibility = _isSoftlistRootPlatform ? Visibility.Collapsed : Visibility.Visible;
+                ZipSourcePanel.Visibility = _isSoftlistRootPlatform ? Visibility.Collapsed : Visibility.Visible;
+                TxtSoftlistFolderHint.Visibility = _isSoftlistRootPlatform ? Visibility.Visible : Visibility.Collapsed;
+            }
+
             if (!_imageConfigs.TryGetValue(platformName, out var config))
             {
                 List<string> defaultTypes = GetDefaultImageTypesForPlatform(platformName);
@@ -482,7 +508,7 @@ namespace QuickPlayCSharp
 
                 if (_currentConfig.TypeDetails.TryGetValue(selectedType, out var detail))
                 {
-                    if (detail.ReadSourceType == 1) RbZip.IsChecked = true;
+                    if (!_isSoftlistRootPlatform && detail.ReadSourceType == 1) RbZip.IsChecked = true;
                     else RbFolder.IsChecked = true;
 
                     TxtFolderPath.Text = detail.FolderPath ?? string.Empty;
@@ -508,7 +534,7 @@ namespace QuickPlayCSharp
                     _currentConfig.TypeDetails[_currentSelectedType] = detail;
                 }
 
-                detail.ReadSourceType = RbZip.IsChecked == true ? 1 : 0;
+                detail.ReadSourceType = !_isSoftlistRootPlatform && RbZip.IsChecked == true ? 1 : 0;
                 detail.FolderPath = TxtFolderPath.Text.Trim();
                 detail.ZipPath = TxtZipPath.Text.Trim();
             }
@@ -516,11 +542,14 @@ namespace QuickPlayCSharp
 
         private void UpdateSourceControlsState()
         {
+            if (_isSoftlistRootPlatform)
+                RbFolder.IsChecked = true;
+
             bool isFolder = RbFolder.IsChecked == true;
             TxtFolderPath.IsEnabled = isFolder;
             BtnBrowseFolder.IsEnabled = isFolder;
 
-            bool isZip = RbZip.IsChecked == true;
+            bool isZip = !_isSoftlistRootPlatform && RbZip.IsChecked == true;
             TxtZipPath.IsEnabled = isZip;
             BtnBrowseZip.IsEnabled = isZip;
         }
@@ -658,11 +687,49 @@ namespace QuickPlayCSharp
                 TxtManualPdfPath.Text = selectedPath;
         }
 
+        private List<string> GetSoftlistDevicePlatformNamesForRoot(string rootPlatformName)
+        {
+            var result = new List<string>();
+
+            foreach (var platform in _platforms)
+            {
+                var resolution = SoftlistPlatformResolver.Resolve(platform, _platforms);
+                if (resolution.PlatformLayer != SoftlistPlatformResolver.Layer.Device)
+                    continue;
+
+                string parentName = resolution.ParentPlatformName;
+                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                while (!string.IsNullOrWhiteSpace(parentName) && visited.Add(parentName))
+                {
+                    var parent = _platforms.FirstOrDefault(p =>
+                        string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase));
+                    if (parent == null)
+                        break;
+
+                    var parentResolution = SoftlistPlatformResolver.Resolve(parent, _platforms);
+                    if (parentResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
+                    {
+                        if (string.Equals(parent.PlatformName, rootPlatformName, StringComparison.OrdinalIgnoreCase))
+                            result.Add(platform.PlatformName);
+                        break;
+                    }
+
+                    parentName = parentResolution.ParentPlatformName;
+                }
+            }
+
+            return result
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         private async void BtnSave_Click(object sender, RoutedEventArgs e)
         {
-            SaveCurrentTypeValues(); // 儲存當前正停留在的型態數值
+            if (!_platformAppearanceOnly)
+                SaveCurrentTypeValues(); // 儲存當前正停留在的型態數值
 
-            if (_currentConfig != null && CmbPlatforms.SelectedItem != null)
+            if (!_platformAppearanceOnly && _currentConfig != null && CmbPlatforms.SelectedItem != null)
             {
                 bool resetGamesToDefault =
                     !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
@@ -693,7 +760,8 @@ namespace QuickPlayCSharp
 
                 _currentConfig.PlatformImageRootPath = TxtPlatformRootPath.Text.Trim();
                 _currentConfig.PlatformDescription = TxtPlatformDescription.Text.Trim();
-                _manualPdfPaths[actualName ?? _currentConfig.PlatformName] = TxtManualPdfPath.Text.Trim();
+                if (!_platformAppearanceOnly)
+                    _manualPdfPaths[actualName ?? _currentConfig.PlatformName] = TxtManualPdfPath.Text.Trim();
             }
 
             try
@@ -710,7 +778,7 @@ namespace QuickPlayCSharp
                 }
                 File.WriteAllText(_configFilePath, jsonArray.ToJsonString(options));
 
-                if (_currentConfig != null &&
+                if (!_platformAppearanceOnly && _currentConfig != null &&
                     !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
                     ShouldResetGamesDueToMissingStandardTypes(_currentConfig))
                 {
@@ -719,7 +787,7 @@ namespace QuickPlayCSharp
 
                 // 設定檔先完成寫入，再同步目前平台的既有媒體狀態。
                 // 掃描核心本身使用 Task.Run，這裡以 await 等待，不阻塞 UI 訊息迴圈。
-                if (_scanMediaAfterSaveAsync != null)
+                if (!_platformAppearanceOnly && _scanMediaAfterSaveAsync != null)
                 {
                     string platformToScan = _currentConfig?.PlatformName ?? string.Empty;
                     Window? progressWindow = null;
@@ -758,7 +826,17 @@ namespace QuickPlayCSharp
                         };
                         progressWindow.Show();
 
-                        await _scanMediaAfterSaveAsync(platformToScan);
+                        if (_isSoftlistRootPlatform)
+                        {
+                            // Root 的共用圖庫路徑變更後，重新檢查其底下所有第四層 Device。
+                            List<string> devicePlatforms = GetSoftlistDevicePlatformNamesForRoot(platformToScan);
+                            foreach (string devicePlatformName in devicePlatforms)
+                                await _scanMediaAfterSaveAsync(devicePlatformName);
+                        }
+                        else
+                        {
+                            await _scanMediaAfterSaveAsync(platformToScan);
+                        }
 
                         progressWindow.Close();
                         progressWindow = null;
