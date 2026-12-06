@@ -33,5 +33,8 @@ namespace QuickPlayCSharp
 
         // 平台專屬 Manual PDF 資料夾；舊版 JSON 已使用此欄位，模型明確化以便匯入／匯出完整保留。
         public string ManualPdfPath { get; set; } = string.Empty;
+
+        // Softlist 第四層是否使用自行設定的圖檔／說明書路徑；false 時繼承第二層 Root。
+        public bool UseCustomMediaPaths { get; set; } = false;
     }
 }

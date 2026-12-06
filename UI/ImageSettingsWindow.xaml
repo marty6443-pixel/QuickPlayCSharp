@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.ImageSettingsWindow"
+﻿<Window x:Class="QuickPlayCSharp.ImageSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -108,14 +108,23 @@
                     </StackPanel>
                 </GroupBox>
                 <GroupBox Grid.Row="1" Header="{loc:Loc ImgSettingsManualSource}" Padding="10" Margin="0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtManualPdfPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="{loc:Loc ImgSettingsManualPdfTip}" VerticalAlignment="Center"/>
-                        <Button x:Name="BtnBrowseManualPdf" Grid.Column="1" Content="{loc:Loc ImgSettingsBrowse}" Click="BtnBrowseManualPdf_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
-                    </Grid>
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtManualPdfPath" Grid.Column="0" Height="26" VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="{loc:Loc ImgSettingsManualPdfTip}" VerticalAlignment="Center"/>
+                            <Button x:Name="BtnBrowseManualPdf" Grid.Column="1" Content="{loc:Loc ImgSettingsBrowse}" Click="BtnBrowseManualPdf_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        </Grid>
+                        <CheckBox x:Name="ChkManualSoftlistDevicePaths"
+                                  Content="{loc:Loc ImgSettingsManualSoftlistDevicePaths}"
+                                  Margin="0,8,0,0"
+                                  Visibility="Collapsed"
+                                  IsChecked="False"
+                                  Checked="ChkManualSoftlistDevicePaths_Changed"
+                                  Unchecked="ChkManualSoftlistDevicePaths_Changed"/>
+                    </StackPanel>
                 </GroupBox>
             </Grid>
         </Grid>

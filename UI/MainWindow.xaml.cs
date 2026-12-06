@@ -8032,7 +8032,7 @@ namespace QuickPlayCSharp.UI
                             }
 
                             int rootGameCount = CountConfiguredPlatforms(rootDescendantNames);
-                            string rootIconPath = ResolvePlatformIconPath(rootConfig.PlatformIcon, "mess.ico");
+                            string rootIconPath = ResolvePlatformIconPath(rootConfig.PlatformIcon);
                             string rootIconUri = !string.IsNullOrEmpty(rootIconPath)
                                 ? new Uri(rootIconPath).AbsoluteUri
                                 : "UI/icons/series.ico";
@@ -9772,10 +9772,7 @@ namespace QuickPlayCSharp.UI
         {
             var item = new TreeViewItem { Tag = tagValue };
             var stack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-
-            try
-            {
-                var img = new System.Windows.Controls.Image
+            var img = new System.Windows.Controls.Image
                 {
                     Width = 24,
                     Height = 24,
@@ -9783,6 +9780,8 @@ namespace QuickPlayCSharp.UI
                     VerticalAlignment = VerticalAlignment.Center
                 };
 
+            try
+            {
                 if (iconRelativePath.StartsWith("file://", StringComparison.OrdinalIgnoreCase) ||
                     iconRelativePath.Contains(":") ||
                     System.IO.Path.IsPathRooted(iconRelativePath))
@@ -9801,7 +9800,27 @@ namespace QuickPlayCSharp.UI
 
                 stack.Children.Add(img);
             }
-            catch { /* 圖片加載失敗時直接略過 */ }
+            catch
+            {
+                // 自訂圖示不存在或無法解碼時，統一回退到 GPC 內嵌的 series.ico。
+                // series.ico 是 WPF 內嵌資源，不需要存在於 icons/platforms 資料夾。
+                try
+                {
+                    var fallbackBitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    fallbackBitmap.BeginInit();
+                    fallbackBitmap.UriSource = new Uri(
+                        "pack://application:,,,/UI/icons/series.ico",
+                        UriKind.Absolute);
+                    fallbackBitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    fallbackBitmap.EndInit();
+                    img.Source = fallbackBitmap;
+                    stack.Children.Add(img);
+                }
+                catch
+                {
+                    // 僅在內嵌資源本身也無法載入時略過圖示，避免影響平台樹建立。
+                }
+            }
 
             var textBlock = new TextBlock
             {
@@ -9899,23 +9918,26 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEdit);
 
-                // Softlist Root（第二層）提供共用的 MAME / Softlist 說明檔設定。
-                // 此選單必須放在 Root / Category 共用分支內，因為 Root 不會進入一般平台分支。
-                if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                // 新版 Softlist 第二層 Root 可設定共用模擬器清單；
+                // 第三層 Category 不提供模擬器設定入口。
+                if (contextSoftlistResolution?.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                    contextSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
                     contextPlatformConfig != null)
                 {
-                    var mnuMameTextSettings = new MenuItem
+                    var mnuEmulatorSettings = new MenuItem
                     {
-                        Header = LocalizationManager.GetString("MameSoftlistTextLocation")
+                        Header = LocalizationManager.GetString("SetEmulatorMenu")
                     };
-                    mnuMameTextSettings.Click += (s, e) =>
+                    mnuEmulatorSettings.Click += (s, e) =>
                     {
                         item.IsSelected = true;
-                        OpenMameTextSettingsForPlatform(contextPlatformConfig.PlatformName);
+                        BtnSettings_Click(s, e);
                     };
-                    menu.Items.Add(mnuMameTextSettings);
+                    menu.Items.Add(mnuEmulatorSettings);
                 }
 
+                // Softlist Root（第二層）提供共用的 MAME / Softlist 說明檔設定。
+                // 此選單必須放在 Root / Category 共用分支內，因為 Root 不會進入一般平台分支。
                 if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Category &&
                     contextPlatformConfig != null)
                 {
@@ -9929,6 +9951,21 @@ namespace QuickPlayCSharp.UI
                         OpenSoftlistPlatformAppearanceSettings(contextPlatformConfig.PlatformName);
                     };
                     menu.Items.Add(mnuPlatformAppearance);
+                }
+
+                if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                    contextPlatformConfig != null)
+                {
+                    var mnuMameTextSettings = new MenuItem
+                    {
+                        Header = LocalizationManager.GetString("MameSoftlistTextLocation")
+                    };
+                    mnuMameTextSettings.Click += (s, e) =>
+                    {
+                        item.IsSelected = true;
+                        OpenMameTextSettingsForPlatform(contextPlatformConfig.PlatformName);
+                    };
+                    menu.Items.Add(mnuMameTextSettings);
                 }
 
                 if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
@@ -10066,32 +10103,18 @@ namespace QuickPlayCSharp.UI
                     };
                     menu.Items.Add(mnuScan);
                 }
-                if (isSoftlistDeviceContext && contextPlatformConfig != null)
+                // Softlist Device 也提供原本的「設定圖檔與說明檔位置」表單；
+                // 路徑預設繼承第二層 Root，只有勾選手動設定才允許修改。
+                var mnuImageSettings = new MenuItem { Header = LocalizationManager.GetString("ImageManualLocationMenu") };
+                mnuImageSettings.Click += (s, e) =>
                 {
-                    var mnuPlatformAppearance = new MenuItem
-                    {
-                        Header = LocalizationManager.GetString("SoftlistPlatformAppearanceMenu")
-                    };
-                    mnuPlatformAppearance.Click += (s, e) =>
-                    {
-                        item.IsSelected = true;
-                        OpenSoftlistPlatformAppearanceSettings(contextPlatformConfig.PlatformName);
-                    };
-                    menu.Items.Add(mnuPlatformAppearance);
-                }
-
-                // Softlist Device 的圖檔／說明書路徑由第二層 Root 統一設定；
-                // 一般平台仍保留原本的平台右鍵設定入口。
-                if (!isSoftlistDeviceContext)
-                {
-                    var mnuImageSettings = new MenuItem { Header = LocalizationManager.GetString("ImageManualLocationMenu") };
-                    mnuImageSettings.Click += (s, e) =>
-                    {
-                        item.IsSelected = true;
+                    item.IsSelected = true;
+                    if (isSoftlistDeviceContext && contextPlatformConfig != null)
+                        OpenSoftlistDeviceImageSettings(contextPlatformConfig.PlatformName);
+                    else
                         BtnImageSettings_Click(s, e);
-                    };
-                    menu.Items.Add(mnuImageSettings);
-                }
+                };
+                menu.Items.Add(mnuImageSettings);
 
                 // Arcade 平台維持原有設定入口；Softlist 則統一放在第二層 Root，
                 // 同一個 Root 底下所有第四層 Device 共用該 Root 的說明檔路徑設定。
@@ -13243,6 +13266,28 @@ namespace QuickPlayCSharp.UI
         // ====================================================================
         // 💾【模組加固點 1】：模擬器配置設定存檔
         // ====================================================================
+        private static Emulator CloneEmulatorForPlatform(Emulator source, string targetPlatformName)
+        {
+            return new Emulator(
+                source.EmulatorName ?? string.Empty,
+                source.ExecutablePath ?? string.Empty,
+                source.BaseArguments ?? string.Empty,
+                targetPlatformName)
+            {
+                // 每個 Device 使用獨立 ID，避免與 Root 模擬器及既有遊戲指定關係混淆。
+                MountDiscBeforeRun = source.MountDiscBeforeRun,
+                UnmountDiscAfterExit = source.UnmountDiscAfterExit,
+                LaunchJoy2Key = source.LaunchJoy2Key,
+                UseShellExecute = source.UseShellExecute,
+                MountCommand = source.MountCommand ?? string.Empty,
+                UnmountCommand = source.UnmountCommand ?? string.Empty,
+                JoyToKeyCommand = source.JoyToKeyCommand ?? string.Empty,
+                UseShortcutLaunch = source.UseShortcutLaunch,
+                GameWindowName = source.GameWindowName ?? string.Empty,
+                MergeMultipleWindowsForScreenshot = source.MergeMultipleWindowsForScreenshot
+            };
+        }
+
         private async void BtnSettings_Click(object sender, RoutedEventArgs e)
         {
             var sortedPlatforms = _customPlatforms
@@ -13266,9 +13311,14 @@ namespace QuickPlayCSharp.UI
             {
                 var selectedConfig = FindSoftlistPlatformConfig(autoSelectedPlatformName);
                 var selectedResolution = SoftlistPlatformResolver.Resolve(selectedConfig, _customPlatforms);
+                bool isModernSoftlistRoot =
+                    selectedResolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+
                 bool isSoftlistParentNode =
-                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
-                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
+                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category ||
+                    (selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                     !isModernSoftlistRoot);
 
                 if (isSoftlistParentNode)
                 {
@@ -13277,7 +13327,65 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
-            SettingsWindow settingsWin = new SettingsWindow(sortedPlatforms, _allScannedRoms);
+            bool copiedRootEmulatorsToDevice = false;
+            if (!string.IsNullOrWhiteSpace(autoSelectedPlatformName))
+            {
+                var selectedConfig = _customPlatforms.FirstOrDefault(p =>
+                    string.Equals(p.PlatformName, autoSelectedPlatformName, StringComparison.OrdinalIgnoreCase));
+
+                var selectedResolution = selectedConfig != null
+                    ? SoftlistPlatformResolver.Resolve(selectedConfig, _customPlatforms)
+                    : null;
+
+                if (selectedResolution?.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                    selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device &&
+                    selectedConfig != null &&
+                    (selectedConfig.Emulators == null || selectedConfig.Emulators.Count == 0))
+                {
+                    var categoryConfig = _customPlatforms.FirstOrDefault(p =>
+                        string.Equals(p.PlatformName, selectedResolution.ParentPlatformName, StringComparison.OrdinalIgnoreCase));
+
+                    var categoryResolution = categoryConfig != null
+                        ? SoftlistPlatformResolver.Resolve(categoryConfig, _customPlatforms)
+                        : null;
+
+                    var rootConfig = categoryResolution?.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                                     categoryResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category
+                        ? _customPlatforms.FirstOrDefault(p =>
+                            string.Equals(p.PlatformName, categoryResolution.ParentPlatformName, StringComparison.OrdinalIgnoreCase))
+                        : null;
+
+                    var rootResolution = rootConfig != null
+                        ? SoftlistPlatformResolver.Resolve(rootConfig, _customPlatforms)
+                        : null;
+
+                    if (rootResolution?.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                        rootResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
+                        rootConfig?.Emulators != null &&
+                        rootConfig.Emulators.Count > 0)
+                    {
+                        selectedConfig.Emulators = rootConfig.Emulators.Select(source => CloneEmulatorForPlatform(
+                            source,
+                            selectedConfig.PlatformName)).ToList();
+
+                        Emulator? rootDefault = rootConfig.Emulators.FirstOrDefault(e =>
+                            string.Equals(e.Id.ToString(), rootConfig.DefaultEmulatorId, StringComparison.OrdinalIgnoreCase));
+
+                        Emulator? copiedDefault = rootDefault == null
+                            ? null
+                            : selectedConfig.Emulators.FirstOrDefault(e =>
+                                string.Equals(e.EmulatorName, rootDefault.EmulatorName, StringComparison.OrdinalIgnoreCase));
+
+                        selectedConfig.DefaultEmulatorId = copiedDefault?.Id.ToString() ?? string.Empty;
+                        copiedRootEmulatorsToDevice = true;
+                    }
+                }
+            }
+
+            SettingsWindow settingsWin = new SettingsWindow(
+                sortedPlatforms,
+                _allScannedRoms,
+                copiedRootEmulatorsToDevice);
             settingsWin.Owner = this;
 
             // 🎯【密碼灌注】：如果左側此時正停留在某個具體平台，直接將名字藏在子視窗的 Tag 傳遞過去
@@ -36359,6 +36467,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 UpdateRightPanelPreview();
         }
 
+        private void OpenSoftlistDeviceImageSettings(string platformName)
+        {
+            var window = new ImageSettingsWindow(
+                _customPlatforms ?? new List<CustomPlatformConfig>(),
+                platformName,
+                ResetPlatformGameMediaTypesToDefault,
+                ScanImageExistenceForPlatformAfterSettingsSaveAsync,
+                softlistDevicePathSettings: true)
+            {
+                Owner = this
+            };
+
+            if (window.ShowDialog() == true)
+                UpdateRightPanelPreview();
+        }
+
         private async void BtnImageSettings_Click(object sender, RoutedEventArgs e)
         {
             if (PlatformTreeView.SelectedItem is TreeViewItem selectedNode && selectedNode.Tag != null)
@@ -40650,9 +40774,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (rootConfig?.TypeDetails == null || rootConfig.TypeDetails.Count == 0)
                     return deviceConfig;
 
-                string deviceLocalName = SoftlistPlatformResolver.GetDisplayName(devicePlatform, _customPlatforms);
+                string deviceLocalName = Path.GetFileNameWithoutExtension(devicePlatform?.DeviceXmlPath ?? string.Empty);
+                if (string.IsNullOrWhiteSpace(deviceLocalName))
+                    deviceLocalName = SoftlistPlatformResolver.GetDisplayName(devicePlatform, _customPlatforms);
                 if (string.IsNullOrWhiteSpace(deviceLocalName))
                     return deviceConfig;
+
+                bool useDeviceCustomPaths = deviceConfig?.UseCustomMediaPaths == true;
 
                 var effectiveConfig = new PlatformImageConfig
                 {
@@ -40668,9 +40796,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         : rootConfig.PlatformDescription,
                     // 說明書也與圖檔相同：Root 設定基底資料夾，Device 使用自己的子資料夾。
                     // 例如 D:\\emu\\MAME\\Manuals + nes → D:\\emu\\MAME\\Manuals\\nes。
-                    ManualPdfPath = !string.IsNullOrWhiteSpace(rootConfig.ManualPdfPath)
-                        ? Path.Combine(rootConfig.ManualPdfPath, deviceLocalName)
-                        : deviceConfig?.ManualPdfPath ?? string.Empty
+                    ManualPdfPath = useDeviceCustomPaths
+                        ? deviceConfig?.ManualPdfPath ?? string.Empty
+                        : !string.IsNullOrWhiteSpace(rootConfig.ManualPdfPath)
+                            ? Path.Combine(rootConfig.ManualPdfPath, deviceLocalName)
+                            : deviceConfig?.ManualPdfPath ?? string.Empty
                 };
 
                 foreach (var pair in rootConfig.TypeDetails)
@@ -40687,7 +40817,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         ZipPath = string.Empty
                     };
 
-                    if (!string.IsNullOrWhiteSpace(detail.FolderPath) &&
+                    if (useDeviceCustomPaths &&
+                        deviceConfig?.TypeDetails != null &&
+                        deviceConfig.TypeDetails.TryGetValue(pair.Key, out var customDeviceDetail))
+                    {
+                        detail = new ImageTypeDetail
+                        {
+                            TypeName = customDeviceDetail.TypeName,
+                            ReadSourceType = customDeviceDetail.ReadSourceType,
+                            FolderPath = customDeviceDetail.FolderPath,
+                            ZipPath = customDeviceDetail.ZipPath
+                        };
+                    }
+                    else if (!string.IsNullOrWhiteSpace(detail.FolderPath) &&
                         !detail.FolderPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     {
                         detail.FolderPath = Path.Combine(detail.FolderPath, deviceLocalName);

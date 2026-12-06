@@ -246,11 +246,13 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 第一欄：所屬分類 -->
                     <TextBlock Text="{loc:Loc APW_HardwareCategory}" VerticalAlignment="Center" Margin="0,0,10,12"/>
-                    <ComboBox x:Name="CboDeviceCategory" Height="25" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,0,12" VerticalContentAlignment="Center"/>
+                    <ComboBox x:Name="CboDeviceCategory" Height="25" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,0,12" VerticalContentAlignment="Center"
+                              SelectionChanged="CboDeviceCategory_SelectionChanged"/>
 
                     <!-- 第二欄：裝置名稱 -->
                     <TextBlock Text="{loc:Loc APW_DeviceName}" VerticalAlignment="Center" Margin="0,0,10,12" Grid.Row="1"/>
@@ -263,7 +265,8 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtDeviceXmlDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TxtDeviceXmlDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"
+                                 TextChanged="TxtDeviceXmlDir_TextChanged"/>
                         <Button x:Name="BtnBrowseDeviceXml" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceXml_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
@@ -275,7 +278,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtDeviceRomDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
-                        <Button Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button x:Name="BtnBrowseDeviceRomDir" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceRomDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
                     <!-- 第五欄：CHD 位置 (加上瀏覽按鈕) -->
@@ -286,12 +289,21 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TxtDeviceChdDir" Height="25" VerticalContentAlignment="Center" Grid.Column="0" VerticalAlignment="Center"/>
-                        <Button Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                        <Button x:Name="BtnBrowseDeviceChdDir" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Grid.Column="1" Click="BtnBrowseDeviceChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
 
+                    <!-- 手動設定裝置名稱與 ROM / CHD 位置 -->
+                    <CheckBox x:Name="ChkDeviceManualSettings"
+                              Grid.Column="1" Grid.Row="5"
+                              Content="{loc:Loc APW_DeviceManualSettings}"
+                              Margin="0,0,0,12"
+                              IsChecked="False"
+                              Checked="ChkDeviceManualSettings_Changed"
+                              Unchecked="ChkDeviceManualSettings_Changed"/>
+
                     <!-- 第六欄：平台專屬圖示 -->
-                    <TextBlock Text="{loc:Loc APW_PlatformIcon}" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="5"/>
-                    <Grid Grid.Column="1" Grid.Row="5">
+                    <TextBlock Text="{loc:Loc APW_PlatformIcon}" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="6"/>
+                    <Grid Grid.Column="1" Grid.Row="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -303,8 +315,8 @@
                         <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="6" TextWrapping="Wrap"/>
-                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="6" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="7" TextWrapping="Wrap"/>
+                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="7" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                 </Grid>
             </TabItem>
         </TabControl>

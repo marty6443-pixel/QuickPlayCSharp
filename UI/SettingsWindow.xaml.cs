@@ -1,10 +1,11 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using static QuickPlayCSharp.UI.MainWindow;
 using QuickPlayCSharp.Core;
 
@@ -24,11 +25,15 @@ namespace QuickPlayCSharp.UI
         // 程式因儲存而重新選取同一個模擬器時，避免重複顯示「模擬器使用中」警告。
         private bool _suppressInUseSelectionWarning = false;
 
-        public SettingsWindow(List<CustomPlatformConfig> platforms, List<GameRom> allScannedRoms)
+        public SettingsWindow(
+            List<CustomPlatformConfig> platforms,
+            List<GameRom> allScannedRoms,
+            bool hasInitialChanges = false)
         {
             InitializeComponent();
             _allPlatforms = platforms;
             _allScannedRoms = allScannedRoms ?? new List<GameRom>();
+            _hasChanges = hasInitialChanges;
             LoadPlatformComboBox();
 
             // ====================================================================
@@ -75,8 +80,7 @@ namespace QuickPlayCSharp.UI
                     var resolution = SoftlistPlatformResolver.Resolve(p, _allPlatforms);
 
                     if (resolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
-                        (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root ||
-                         resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category))
+                        resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
                         return false;
 
                     // 舊版第三層仍維持原本不出現在模擬器設定清單的規則。
@@ -138,10 +142,6 @@ namespace QuickPlayCSharp.UI
                 var resolution = SoftlistPlatformResolver.Resolve(p, _allPlatforms);
 
                 if (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
-                    return false;
-
-                if (resolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
-                    resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
                     return false;
 
                 return platformName.Equals(
@@ -421,6 +421,17 @@ namespace QuickPlayCSharp.UI
         private string TmuArgsFix() => TxtEmuArgs.Text.Trim();
 
         // 預設啟動參數欄位取得焦點時，顯示可用參數參考表。
+        private void ArgumentToken_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is TextBlock textBlock &&
+                textBlock.Tag is string token &&
+                !string.IsNullOrWhiteSpace(token))
+            {
+                Clipboard.SetText(token);
+                e.Handled = true;
+            }
+        }
+
         private void TxtEmuArgs_GotFocus(object sender, RoutedEventArgs e)
         {
             PopupEmuArgsReference.IsOpen = true;

@@ -24,6 +24,8 @@ namespace QuickPlayCSharp
         private string? _currentSelectedType = null;
         private bool _isInitializing = true;
         private bool _isSoftlistRootPlatform;
+        private bool _isSoftlistDevicePathSettings;
+        private bool _isUpdatingDevicePathCheckbox;
         private readonly bool _platformAppearanceOnly;
         private readonly Action<string>? _resetPlatformGamesToDefault;
         private readonly Func<string, Task>? _scanMediaAfterSaveAsync;
@@ -41,13 +43,14 @@ namespace QuickPlayCSharp
             ("DigitalNoManual", LocalizationManager.GetString("ImgSettingsDigitalNoManual"))
         };
 
-        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null, bool platformAppearanceOnly = false)
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null, bool platformAppearanceOnly = false, bool softlistDevicePathSettings = false)
         {
             InitializeComponent();
             _platforms = platforms ?? new List<CustomPlatformConfig>();
             _resetPlatformGamesToDefault = resetPlatformGamesToDefault;
             _scanMediaAfterSaveAsync = scanMediaAfterSaveAsync;
             _platformAppearanceOnly = platformAppearanceOnly;
+            _isSoftlistDevicePathSettings = softlistDevicePathSettings;
 
             if (_platformAppearanceOnly)
             {
@@ -199,16 +202,9 @@ namespace QuickPlayCSharp
                 {
                     string actualName = p.PlatformName.Trim();
 
-                    // 第四層也可能是 -SL，
-                    // 但只移除「顯示文字」最後的 -SL
+                    // 顯示實際平台名稱；新版 Softlist 建立時就不應產生 -SL。
+                    // 舊版 Legacy 名稱維持原樣，不以 UI 隱藏後綴掩蓋資料。
                     string displayName = actualName;
-
-                    var softlistResolution = SoftlistPlatformResolver.Resolve(p, _platforms);
-                    if (softlistResolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
-                        displayName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                    {
-                        displayName = displayName.Substring(0, displayName.Length - 3).Trim();
-                    }
 
                     return new
                     {
@@ -424,9 +420,28 @@ namespace QuickPlayCSharp
         {
             var platformConfig = _platforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            var platformResolution = SoftlistPlatformResolver.Resolve(platformConfig, _platforms);
             _isSoftlistRootPlatform =
-                SoftlistPlatformResolver.Resolve(platformConfig, _platforms).PlatformLayer ==
-                SoftlistPlatformResolver.Layer.Root;
+                platformResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+            bool isSoftlistDevice = _isSoftlistDevicePathSettings &&
+                platformResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
+
+            if (ChkManualSoftlistDevicePaths != null)
+            {
+                ChkManualSoftlistDevicePaths.Visibility = isSoftlistDevice ? Visibility.Visible : Visibility.Collapsed;
+                _isUpdatingDevicePathCheckbox = true;
+                try
+                {
+                    ChkManualSoftlistDevicePaths.IsChecked =
+                        isSoftlistDevice && _imageConfigs.TryGetValue(platformName, out var devicePathConfig)
+                            ? devicePathConfig.UseCustomMediaPaths
+                            : false;
+                }
+                finally
+                {
+                    _isUpdatingDevicePathCheckbox = false;
+                }
+            }
 
             if (RbZip != null)
             {
@@ -473,7 +488,10 @@ namespace QuickPlayCSharp
             TxtPlatformRootPath.Text = _currentConfig.PlatformImageRootPath ?? string.Empty;
             TxtPlatformDescription.Text = _currentConfig.PlatformDescription ?? string.Empty;
             TxtManualPdfPath.Text = _manualPdfPaths.TryGetValue(platformName, out var manualPdf) ? manualPdf : string.Empty;
+            if (isSoftlistDevice && ChkManualSoftlistDevicePaths.IsChecked != true)
+                TxtManualPdfPath.Text = GetSoftlistDeviceInheritedManualPath(platformConfig);
             UpdateGameMediaTypeControls();
+            UpdateSoftlistDevicePathControls();
 
             if (LstImageTypes.Items.Count > 0)
             {
@@ -513,12 +531,16 @@ namespace QuickPlayCSharp
 
                     TxtFolderPath.Text = detail.FolderPath ?? string.Empty;
                     TxtZipPath.Text = detail.ZipPath ?? string.Empty;
+                    if (IsSoftlistDeviceInheritedMode())
+                        TxtFolderPath.Text = GetSoftlistDeviceInheritedImagePath(_currentSelectedType);
                 }
                 else
                 {
                     RbFolder.IsChecked = true;
                     TxtFolderPath.Text = string.Empty;
                     TxtZipPath.Text = string.Empty;
+                    if (IsSoftlistDeviceInheritedMode())
+                        TxtFolderPath.Text = GetSoftlistDeviceInheritedImagePath(_currentSelectedType);
                 }
                 UpdateSourceControlsState();
             }
@@ -528,6 +550,9 @@ namespace QuickPlayCSharp
         {
             if (_currentConfig != null && !string.IsNullOrEmpty(_currentSelectedType))
             {
+                if (IsSoftlistDeviceInheritedMode())
+                    return;
+
                 if (!_currentConfig.TypeDetails.TryGetValue(_currentSelectedType, out var detail))
                 {
                     detail = new ImageTypeDetail { TypeName = _currentSelectedType };
@@ -552,6 +577,8 @@ namespace QuickPlayCSharp
             bool isZip = !_isSoftlistRootPlatform && RbZip.IsChecked == true;
             TxtZipPath.IsEnabled = isZip;
             BtnBrowseZip.IsEnabled = isZip;
+
+            UpdateSoftlistDevicePathControls();
         }
 
         private void SourceType_Changed(object sender, RoutedEventArgs e)
@@ -687,6 +714,116 @@ namespace QuickPlayCSharp
                 TxtManualPdfPath.Text = selectedPath;
         }
 
+        private bool IsSoftlistDeviceInheritedMode()
+        {
+            if (!_isSoftlistDevicePathSettings || _currentConfig == null)
+                return false;
+
+            var platform = _platforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, _currentConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
+            return SoftlistPlatformResolver.Resolve(platform, _platforms).PlatformLayer ==
+                       SoftlistPlatformResolver.Layer.Device &&
+                   ChkManualSoftlistDevicePaths.IsChecked != true;
+        }
+
+        private CustomPlatformConfig? GetSoftlistDeviceRoot(CustomPlatformConfig? devicePlatform)
+        {
+            var resolution = SoftlistPlatformResolver.Resolve(devicePlatform, _platforms);
+            string parentName = resolution.ParentPlatformName;
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            while (!string.IsNullOrWhiteSpace(parentName) && visited.Add(parentName))
+            {
+                var parent = _platforms.FirstOrDefault(p =>
+                    string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase));
+                if (parent == null)
+                    return null;
+
+                var parentResolution = SoftlistPlatformResolver.Resolve(parent, _platforms);
+                if (parentResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
+                    return parent;
+
+                parentName = parentResolution.ParentPlatformName;
+            }
+
+            return null;
+        }
+
+        private string GetSoftlistDeviceXmlFolderName(CustomPlatformConfig? devicePlatform)
+        {
+            string xmlPath = devicePlatform?.DeviceXmlPath ?? string.Empty;
+            return string.IsNullOrWhiteSpace(xmlPath)
+                ? string.Empty
+                : Path.GetFileNameWithoutExtension(xmlPath);
+        }
+
+        private string GetSoftlistDeviceInheritedImagePath(string? imageType)
+        {
+            if (string.IsNullOrWhiteSpace(imageType) || _currentConfig == null)
+                return string.Empty;
+
+            var devicePlatform = _platforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, _currentConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
+            var rootPlatform = GetSoftlistDeviceRoot(devicePlatform);
+            string xmlFolder = GetSoftlistDeviceXmlFolderName(devicePlatform);
+            if (rootPlatform == null || string.IsNullOrWhiteSpace(xmlFolder) ||
+                !_imageConfigs.TryGetValue(rootPlatform.PlatformName, out var rootImageConfig) ||
+                rootImageConfig.TypeDetails == null ||
+                !rootImageConfig.TypeDetails.TryGetValue(imageType, out var rootTypeDetail))
+                return string.Empty;
+
+            string rootPath = rootTypeDetail.FolderPath ?? string.Empty;
+            return string.IsNullOrWhiteSpace(rootPath) ? string.Empty : Path.Combine(rootPath, xmlFolder);
+        }
+
+        private string GetSoftlistDeviceInheritedManualPath(CustomPlatformConfig? devicePlatform)
+        {
+            var rootPlatform = GetSoftlistDeviceRoot(devicePlatform);
+            string xmlFolder = GetSoftlistDeviceXmlFolderName(devicePlatform);
+            if (rootPlatform == null || string.IsNullOrWhiteSpace(xmlFolder) ||
+                !_manualPdfPaths.TryGetValue(rootPlatform.PlatformName, out var rootManualPath) ||
+                string.IsNullOrWhiteSpace(rootManualPath))
+                return string.Empty;
+
+            return Path.Combine(rootManualPath, xmlFolder);
+        }
+
+        private void UpdateSoftlistDevicePathControls()
+        {
+            if (!_isSoftlistDevicePathSettings || ChkManualSoftlistDevicePaths.Visibility != Visibility.Visible)
+                return;
+
+            bool editable = ChkManualSoftlistDevicePaths.IsChecked == true;
+            TxtFolderPath.IsEnabled = editable;
+            BtnBrowseFolder.IsEnabled = editable;
+            TxtManualPdfPath.IsEnabled = editable;
+            BtnBrowseManualPdf.IsEnabled = editable;
+
+            // Softlist Device 的圖檔與說明書來源固定為資料夾，不提供 ZIP 來源。
+            RbZip.Visibility = Visibility.Collapsed;
+            ZipSourcePanel.Visibility = Visibility.Collapsed;
+            RbFolder.IsChecked = true;
+            TxtZipPath.IsEnabled = false;
+            BtnBrowseZip.IsEnabled = false;
+        }
+
+        private void ChkManualSoftlistDevicePaths_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_currentConfig == null || _isInitializing || _isUpdatingDevicePathCheckbox)
+                return;
+
+            if (ChkManualSoftlistDevicePaths.IsChecked != true)
+            {
+                var platform = _platforms.FirstOrDefault(p =>
+                    string.Equals(p.PlatformName, _currentConfig.PlatformName, StringComparison.OrdinalIgnoreCase));
+                TxtManualPdfPath.Text = GetSoftlistDeviceInheritedManualPath(platform);
+                if (!string.IsNullOrWhiteSpace(_currentSelectedType))
+                    TxtFolderPath.Text = GetSoftlistDeviceInheritedImagePath(_currentSelectedType);
+            }
+            // 勾選時保留目前畫面上的繼承路徑作為編輯起點，讓使用者再自行修改。
+            UpdateSoftlistDevicePathControls();
+        }
+
         private List<string> GetSoftlistDevicePlatformNamesForRoot(string rootPlatformName)
         {
             var result = new List<string>();
@@ -760,8 +897,20 @@ namespace QuickPlayCSharp
 
                 _currentConfig.PlatformImageRootPath = TxtPlatformRootPath.Text.Trim();
                 _currentConfig.PlatformDescription = TxtPlatformDescription.Text.Trim();
-                if (!_platformAppearanceOnly)
+                if (_isSoftlistDevicePathSettings &&
+                    SoftlistPlatformResolver.Resolve(_platforms.FirstOrDefault(p =>
+                        string.Equals(p.PlatformName, _currentConfig.PlatformName, StringComparison.OrdinalIgnoreCase)), _platforms).PlatformLayer
+                        == SoftlistPlatformResolver.Layer.Device)
+                {
+                    bool useCustomPaths = ChkManualSoftlistDevicePaths.IsChecked == true;
+                    _currentConfig.UseCustomMediaPaths = useCustomPaths;
+                    if (useCustomPaths)
+                        _manualPdfPaths[actualName ?? _currentConfig.PlatformName] = TxtManualPdfPath.Text.Trim();
+                }
+                else if (!_platformAppearanceOnly)
+                {
                     _manualPdfPaths[actualName ?? _currentConfig.PlatformName] = TxtManualPdfPath.Text.Trim();
+                }
             }
 
             try

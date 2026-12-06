@@ -237,7 +237,7 @@
                             <ColumnDefinition Width="112"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="%ROM%"
+                        <TextBlock Text="%ROM%" Tag="%ROM%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
                                    FontFamily="Consolas"
                                    FontWeight="Bold"
                                    Foreground="#FF087D57"/>
@@ -251,7 +251,7 @@
                             <ColumnDefinition Width="112"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="%ROMNOEXT%"
+                        <TextBlock Text="%ROMNOEXT%" Tag="%ROMNOEXT%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
                                    FontFamily="Consolas"
                                    FontWeight="Bold"
                                    Foreground="#FF087D57"/>
@@ -265,7 +265,7 @@
                             <ColumnDefinition Width="112"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="%ROMNAME%"
+                        <TextBlock Text="%ROMNAME%" Tag="%ROMNAME%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
                                    FontFamily="Consolas"
                                    FontWeight="Bold"
                                    Foreground="#FF087D57"/>
@@ -279,7 +279,7 @@
                             <ColumnDefinition Width="112"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="%ROMMAMENAME%"
+                        <TextBlock Text="%ROMMAMENAME%" Tag="%ROMMAMENAME%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
                                    FontFamily="Consolas"
                                    FontWeight="Bold"
                                    Foreground="#FF087D57"/>

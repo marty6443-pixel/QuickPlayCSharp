@@ -43,6 +43,7 @@ namespace QuickPlayCSharp.UI
         private readonly string _originalPlatformName;
         private readonly CustomPlatformConfig? _existingConfig;
         private readonly string _contextParentPlatformName;
+        private bool _deviceAutoFillUpdating;
 
         // 截圖翻譯偏好字型大小：每個平台獨立保存。
         // UI 可調範圍為 12~72 px；36 px 為目前既有翻譯 renderer 的預設值。
@@ -88,8 +89,8 @@ namespace QuickPlayCSharp.UI
             _existingConfig = existingConfig;
             _contextParentPlatformName = ResolveContextParentPlatformName(contextTag, _allPlatforms);
 
-            // 只有建立平台時才顯示平台名稱的預設規則提示；修改平台時隱藏。
-            TxtArcadePlatformNameHint.Visibility = _isNewPlatform ? Visibility.Visible : Visibility.Collapsed;
+            // MAME / Softlist 平台名稱欄位都顯示提示；一般平台分頁不使用此提示。
+            TxtArcadePlatformNameHint.Visibility = Visibility.Visible;
 
             // 截圖翻譯字型大小預設值：沿用目前 renderer 使用的 36 px。
             SldTranslationFontSize.Value = 36;
@@ -212,11 +213,13 @@ namespace QuickPlayCSharp.UI
                     }
 
                     TxtDeviceName.Text = deviceOnlyName;
-                    TxtDeviceName.IsReadOnly = true;
+                    TxtDeviceName.IsReadOnly = false;
 
                     TxtDeviceXmlDir.Text = existingConfig.DeviceXmlPath;
                     TxtDeviceRomDir.Text = existingConfig.ScanDirectories != null ? string.Join(";", existingConfig.ScanDirectories) : "";
                     TxtDeviceChdDir.Text = existingConfig.ChdDirectories != null ? string.Join(";", existingConfig.ChdDirectories) : "";
+                    ChkDeviceManualSettings.IsChecked = false;
+                    SetDeviceManualFieldsEnabled(false);
 
                     string savedParentPlatform = existingConfig.ParentPlatformName ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(savedParentPlatform))
@@ -461,6 +464,9 @@ namespace QuickPlayCSharp.UI
                     {
                         TabDevice.Visibility = Visibility.Visible;
                         GeneralPlatform.SelectedItem = TabDevice;
+                        CboDeviceCategory.IsEnabled = false;
+                        ChkDeviceManualSettings.IsChecked = false;
+                        SetDeviceManualFieldsEnabled(false);
 
                         foreach (var item in CboDeviceCategory.Items)
                         {
@@ -471,6 +477,7 @@ namespace QuickPlayCSharp.UI
                                 break;
                             }
                         }
+                        UpdateDeviceAutoFieldsFromXml();
                     }
                 }
 
@@ -507,6 +514,11 @@ namespace QuickPlayCSharp.UI
         // 📂 【一般平台】掃描資料夾新增按鈕事件（連接 Windows 檔案總管選取資料夾）
         private void BtnAddFolder_Click(object sender, RoutedEventArgs e)
         {
+            // FolderBrowserDialog API is annotated for Windows 6.1+.
+            // GPC is a Windows desktop application; keep the analyzer and runtime guard aligned.
+            if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
+                return;
+
             var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
                 Description = LocalizationManager.GetString("APW_SelectRomScanFolder")
@@ -758,12 +770,36 @@ namespace QuickPlayCSharp.UI
                 PlatformBaseName = isSoftlistKind ? "Softlist" : "Arcade";
                 if (isSoftlistKind)
                 {
-                    // Softlist 暫時維持既有「副名稱」與命名流程，不在本階段改動。
-                    PlatformSuffix = TxtArcadePlatformSuffix.Text.Trim();
-                    if (!ValidatePlatformSuffix(PlatformSuffix))
-                        return;
-                    PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
-                    LblArcadePlatformName.Text = LocalizationManager.GetString("APW_PlatformSuffix");
+                    if (_isNewPlatform)
+                    {
+                        // SL-3.2：新版 Softlist Root 使用使用者輸入的完整名稱，不再固定加上 Softlist- 前綴。
+                        // PlatformRole 是新版架構的識別依據；PlatformBaseName 保留實際名稱供既有 UI 欄位相容。
+                        string rootPlatformName = TxtArcadePlatformSuffix.Text.Trim();
+                        if (string.IsNullOrWhiteSpace(rootPlatformName))
+                        {
+                            TopmostMessageBox.Show(
+                                LocalizationManager.GetString("APW_EnterPlatformName"),
+                                LocalizationManager.GetString("APW_Notice"),
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+                            return;
+                        }
+
+                        if (!ValidatePlatformSuffix(rootPlatformName))
+                            return;
+
+                        PlatformName = rootPlatformName;
+                        PlatformBaseName = rootPlatformName;
+                        PlatformSuffix = string.Empty;
+                    }
+                    else
+                    {
+                        // 編輯既有 Softlist Root 時維持原名稱與舊版副名稱資料，不在 SL-3.2 進行遷移。
+                        PlatformSuffix = _existingConfig?.PlatformSuffix ?? string.Empty;
+                        PlatformName = _existingConfig?.PlatformName ?? string.Empty;
+                        PlatformBaseName = _existingConfig?.PlatformBaseName ?? "Softlist";
+                    }
+                    LblArcadePlatformName.Text = LocalizationManager.GetString("APW_ActualPlatformName");
                 }
                 else
                 {
@@ -823,10 +859,15 @@ namespace QuickPlayCSharp.UI
                         : (!string.IsNullOrWhiteSpace(_contextParentPlatformName)
                             ? _contextParentPlatformName
                             : "Softlist");
-                    PlatformName = parentRoot.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
-                        ? $"{rawName}-SL"
-                        : $"{parentRoot}-{rawName}-SL";
-                    PlatformRole = "SoftlistCategory";
+                    bool isLegacyCategory = !_isNewPlatform &&
+                        string.IsNullOrWhiteSpace(_existingConfig?.PlatformRole) &&
+                        (_existingConfig?.PlatformName?.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) == true);
+
+                    // 新版第三層名稱採 Root-Category；只有編輯舊版 Legacy 平台時保留原名稱。
+                    PlatformName = isLegacyCategory
+                        ? _existingConfig!.PlatformName
+                        : $"{parentRoot}-{rawName}";
+                    PlatformRole = isLegacyCategory ? (_existingConfig?.PlatformRole ?? string.Empty) : "SoftlistCategory";
                     ParentPlatformName = parentRoot;
                 }
                 SelectedCategory = "大型電玩";
@@ -839,6 +880,9 @@ namespace QuickPlayCSharp.UI
             }
             else if (GeneralPlatform.SelectedIndex == 3) // 🌟 第四頁：裝置平台設定
             {
+                if (ChkDeviceManualSettings.IsChecked != true)
+                    UpdateDeviceAutoFieldsFromXml();
+
                 string deviceName = TxtDeviceName.Text.Trim();
                 string xmlPath = TxtDeviceXmlDir.Text.Trim();
 
@@ -856,18 +900,18 @@ namespace QuickPlayCSharp.UI
                 }
 
                 // 第四層名稱掛在完整第三層 PlatformName 下，避免跨 Softlist 根平台重名。
-                string devicePlatformPrefix = thirdLayerBaseName;
-                if (devicePlatformPrefix.Equals("Softlist", StringComparison.OrdinalIgnoreCase))
-                    devicePlatformPrefix = string.Empty;
-                else if (devicePlatformPrefix.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                    devicePlatformPrefix = devicePlatformPrefix.Substring(0, devicePlatformPrefix.Length - 3);
 
-                PlatformName = string.IsNullOrWhiteSpace(devicePlatformPrefix)
-                    ? $"{deviceName}-SL"
-                    : $"{devicePlatformPrefix} - {deviceName}-SL";
+                bool isLegacyDevice = !_isNewPlatform &&
+                    string.IsNullOrWhiteSpace(_existingConfig?.PlatformRole) &&
+                    (_existingConfig?.PlatformName?.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) == true);
+
+                // 新版第四層完整名稱直接接在第三層 PlatformName 後方，不使用 -SL 或舊版 " - " 格式。
+                PlatformName = isLegacyDevice
+                    ? _existingConfig!.PlatformName
+                    : $"{thirdLayerBaseName}-{deviceName}";
                 PlatformBaseName = deviceName;
                 PlatformSuffix = string.Empty;
-                PlatformRole = "SoftlistDevice";
+                PlatformRole = isLegacyDevice ? (_existingConfig?.PlatformRole ?? string.Empty) : "SoftlistDevice";
                 ParentPlatformName = thirdLayerBaseName;
                 var parentCategoryConfig = _allPlatforms.FirstOrDefault(p =>
                     string.Equals(p.PlatformName, thirdLayerBaseName, StringComparison.OrdinalIgnoreCase));
@@ -875,15 +919,17 @@ namespace QuickPlayCSharp.UI
                 DeviceXmlPath = xmlPath;
                 SelectedPlatformIcon = CboPlatformIcon_Device.SelectedItem?.ToString() ?? "series.ico";
 
+                // Device 的 ROM / CHD 子資料夾可能尚未建立；自動組合出的路徑仍必須保存，
+                // 因此此處不可用 Directory.Exists() 過濾。
                 RomDirectories = TxtDeviceRomDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                                                      .Select(d => d.Trim())
-                                                     .Where(d => Directory.Exists(d))
+                                                     .Where(d => !string.IsNullOrWhiteSpace(d))
                                                      .ToList();
                 RomExtensions = new List<string> { ".zip" };
 
                 ChdDirectories = TxtDeviceChdDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                                                        .Select(d => d.Trim())
-                                                       .Where(d => Directory.Exists(d))
+                                                       .Where(d => !string.IsNullOrWhiteSpace(d))
                                                        .ToList();
                 ChdExtensions = new List<string> { ".chd" };
             }
@@ -1168,12 +1214,20 @@ namespace QuickPlayCSharp.UI
 
             bool isSoftlistKind = string.Equals(CboArcadeType.SelectedItem is ComboBoxItem item ? item.Content?.ToString() : null,
                 "Softlist", StringComparison.OrdinalIgnoreCase);
+            // MAME 與 Softlist 都使用「平台名稱」作為欄位標籤；
+            // 提示文字顯示在欄位下方，不可取代欄位標籤。
             if (LblArcadePlatformName != null)
+                LblArcadePlatformName.Text = LocalizationManager.GetString("APW_ActualPlatformName");
+
+            if (TxtArcadePlatformSuffix != null)
+                TxtArcadePlatformSuffix.ToolTip = LocalizationManager.GetString("APW_ActualPlatformName");
+
+            // MAME 可留空並使用預設名稱；Softlist 必須輸入完整平台名稱。
+            if (TxtArcadePlatformNameHint != null)
             {
-                LblArcadePlatformName.Text = LocalizationManager.GetString(
-                    isSoftlistKind ? "APW_PlatformSuffix" : "APW_CustomPlatformName");
-                TxtArcadePlatformSuffix.ToolTip = LocalizationManager.GetString(
-                    isSoftlistKind ? "APW_PlatformSuffix" : "APW_CustomPlatformName");
+                TxtArcadePlatformNameHint.Text = LocalizationManager.GetString(
+                    isSoftlistKind ? "APW_SoftlistRootNameRequiredHint" : "APW_CustomPlatformName");
+                TxtArcadePlatformNameHint.Visibility = Visibility.Visible;
             }
 
             string targetIcon = "series.ico";
@@ -1228,6 +1282,114 @@ namespace QuickPlayCSharp.UI
                         // 忽略載入錯誤
                     }
                 }
+            }
+        }
+
+        private void SetDeviceManualFieldsEnabled(bool enabled)
+        {
+            TxtDeviceName.IsEnabled = enabled;
+            TxtDeviceRomDir.IsEnabled = enabled;
+            TxtDeviceChdDir.IsEnabled = enabled;
+
+            // XML 位置永遠可選；手動模式只控制裝置名稱與 ROM / CHD 位置。
+            if (this.FindName("BtnBrowseDeviceRomDir") is Button romButton)
+                romButton.IsEnabled = enabled;
+            if (this.FindName("BtnBrowseDeviceChdDir") is Button chdButton)
+                chdButton.IsEnabled = enabled;
+        }
+
+        private void ChkDeviceManualSettings_Changed(object sender, RoutedEventArgs e)
+        {
+            bool manual = ChkDeviceManualSettings.IsChecked == true;
+            SetDeviceManualFieldsEnabled(manual);
+
+            if (!manual)
+                UpdateDeviceAutoFieldsFromXml();
+        }
+
+        private void CboDeviceCategory_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ChkDeviceManualSettings != null && ChkDeviceManualSettings.IsChecked != true)
+                UpdateDeviceAutoFieldsFromXml();
+        }
+
+        private void TxtDeviceXmlDir_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ChkDeviceManualSettings != null && ChkDeviceManualSettings.IsChecked != true)
+                UpdateDeviceAutoFieldsFromXml();
+        }
+
+        private CustomPlatformConfig? GetDeviceParentRootConfig()
+        {
+            string categoryPlatformName =
+                (CboDeviceCategory.SelectedItem as SoftlistCategoryOption)?.PlatformName ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(categoryPlatformName))
+                return null;
+
+            var categoryConfig = _allPlatforms.FirstOrDefault(p =>
+                string.Equals(p.PlatformName, categoryPlatformName, StringComparison.OrdinalIgnoreCase));
+            if (categoryConfig == null)
+                return null;
+
+            string rootName = categoryConfig.ParentPlatformName ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(rootName))
+            {
+                var directRoot = _allPlatforms.FirstOrDefault(p =>
+                    string.Equals(p.PlatformName, rootName, StringComparison.OrdinalIgnoreCase) &&
+                    SoftlistPlatformResolver.IsSoftlistRoot(p, _allPlatforms));
+                if (directRoot != null)
+                    return directRoot;
+            }
+
+            // 舊版 metadata 缺失時，僅在能唯一辨識 Root 的情況下沿用相容路徑。
+            var roots = _allPlatforms.Where(p =>
+                SoftlistPlatformResolver.IsSoftlistRoot(p, _allPlatforms)).ToList();
+            return roots.Count == 1 ? roots[0] : null;
+        }
+
+        private void UpdateDeviceAutoFieldsFromXml()
+        {
+            if (_deviceAutoFillUpdating || ChkDeviceManualSettings?.IsChecked == true)
+                return;
+
+            _deviceAutoFillUpdating = true;
+            try
+            {
+                string xmlPath = TxtDeviceXmlDir.Text.Trim();
+                string deviceName = string.IsNullOrWhiteSpace(xmlPath)
+                    ? string.Empty
+                    : Path.GetFileNameWithoutExtension(xmlPath);
+
+                TxtDeviceName.Text = deviceName;
+
+                var rootConfig = GetDeviceParentRootConfig();
+                var romPaths = new List<string>();
+                var chdPaths = new List<string>();
+                if (!string.IsNullOrWhiteSpace(deviceName) && rootConfig != null)
+                {
+                    if (rootConfig.ScanDirectories != null)
+                    {
+                        romPaths = rootConfig.ScanDirectories
+                            .Where(path => !string.IsNullOrWhiteSpace(path))
+                            .Select(path => Path.Combine(path, deviceName))
+                            .ToList();
+                    }
+
+                    if (rootConfig.ChdDirectories != null)
+                    {
+                        chdPaths = rootConfig.ChdDirectories
+                            .Where(path => !string.IsNullOrWhiteSpace(path))
+                            .Select(path => Path.Combine(path, deviceName))
+                            .ToList();
+                    }
+                }
+
+                TxtDeviceRomDir.Text = string.Join(";", romPaths);
+                TxtDeviceChdDir.Text = string.Join(";", chdPaths);
+            }
+            finally
+            {
+                _deviceAutoFillUpdating = false;
             }
         }
 
