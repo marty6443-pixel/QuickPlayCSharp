@@ -46687,6 +46687,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             ImageCompletenessMarkHelper.ApplicabilityResolver = IsImageTypeApplicable;
             ImageCompletenessMarkHelper.DefaultImageTypesResolver = rom =>
                 GetMediaApplicabilityConfig(rom.Platform ?? string.Empty)?.ImageTypes ?? new List<string>();
+            // 「預設」媒體種類只有在平台確實設定了 Manual 路徑時，才要求 Manual PDF。
+            // 以平台名稱暫存查詢結果，避免 DataGrid 每列刷新時反覆讀取平台設定檔。
+            var manualPathConfiguredCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            ImageCompletenessMarkHelper.DefaultManualPathConfiguredResolver = rom =>
+            {
+                string platformName = rom.Platform ?? string.Empty;
+                if (!manualPathConfiguredCache.TryGetValue(platformName, out bool isConfigured))
+                {
+                    isConfigured = !string.IsNullOrWhiteSpace(LoadManualPdfPath(platformName));
+                    manualPathConfiguredCache[platformName] = isConfigured;
+                }
+                return isConfigured;
+            };
 
             if (RomDataGrid?.ItemsSource != null)
                 RomDataGrid.Items.Refresh();
@@ -56834,6 +56847,7 @@ internal static class GpcDebug
         public static Func<GameRom, GameRom?>? AnchorResolver { get; set; }
         public static Func<GameRom, string, bool>? ApplicabilityResolver { get; set; }
         public static Func<GameRom, IEnumerable<string>>? DefaultImageTypesResolver { get; set; }
+        public static Func<GameRom, bool>? DefaultManualPathConfiguredResolver { get; set; }
 
         public static bool IsComplete(GameRom? rom)
         {
@@ -56866,8 +56880,23 @@ internal static class GpcDebug
                 requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Flyer", "Manual" });
             else if (mediaType.Equals("DigitalNoManual", StringComparison.OrdinalIgnoreCase))
                 requiredTypes.AddRange(new[] { "Title", "ScreenShot", "Front", "Flyer" });
+            else if (mediaType.Equals("Default", StringComparison.OrdinalIgnoreCase))
+            {
+                // 僅「預設」媒體種類採用平台已定義的圖檔種類作為必要項目。
+                // Manual 只有在平台設定了說明書路徑時才列入必要項目；
+                // 路徑空白代表未選用說明書，不要求 ImageExists["Manual"]。
+                IEnumerable<string> configuredTypes = DefaultImageTypesResolver?.Invoke(rom)
+                    ?? values.Keys.Where(k => !k.Equals("Manual", StringComparison.OrdinalIgnoreCase));
+                requiredTypes.AddRange(configuredTypes.Where(k =>
+                    !string.IsNullOrWhiteSpace(k) &&
+                    !k.Equals("Manual", StringComparison.OrdinalIgnoreCase)));
+
+                if (DefaultManualPathConfiguredResolver?.Invoke(rom) == true)
+                    requiredTypes.Add("Manual");
+            }
             else
             {
+                // 未知／舊版媒體種類維持原本的預設回退行為。
                 IEnumerable<string> configuredTypes = DefaultImageTypesResolver?.Invoke(rom)
                     ?? values.Keys.Where(k => !k.Equals("Manual", StringComparison.OrdinalIgnoreCase));
                 requiredTypes.AddRange(configuredTypes.Where(k => !string.IsNullOrWhiteSpace(k)));
