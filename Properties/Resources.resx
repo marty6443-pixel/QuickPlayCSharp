@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3693,7 +3693,7 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>個人電腦</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>平台種類：</value>
+    <value>平台名稱：</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>例如: NES、MSX</value>
@@ -3727,6 +3727,9 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>大型電玩</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>一般平台</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>ROM 位置:</value>
@@ -3886,7 +3889,7 @@ MAME、Arcade 與 Softlist（含 -SL 平台）不會套用此修復規則。
     <value>－ 移除</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>大型電玩掃描</value>
+    <value>MAME掃描</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. 確認掃描目標目錄（如有誤請至修改平台處修改）：</value>

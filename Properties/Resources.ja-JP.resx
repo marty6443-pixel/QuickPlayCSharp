@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3693,7 +3693,7 @@ AI 画像は次の場所に残っています。
     <value>パソコン</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>プラットフォーム種別:</value>
+    <value>プラットフォーム名:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>例: NES、MSX</value>
@@ -3727,6 +3727,9 @@ AI 画像は次の場所に残っています。
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>アーケード</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>一般プラットフォーム</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>ROM の場所:</value>
@@ -3886,7 +3889,7 @@ AI 画像は次の場所に残っています。
     <value>－ 削除</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>アーケードのスキャン</value>
+    <value>MAMEスキャン</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. スキャン対象フォルダーを確認（誤りがある場合はプラットフォーム設定で変更）:</value>

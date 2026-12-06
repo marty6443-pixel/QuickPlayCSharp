@@ -61,8 +61,31 @@ namespace QuickPlayCSharp.UI
             TxtCurrentPlatform.Text = $"目前平台: {platName}";
 
             // 🎯【全方位大型電玩與 Softlist 判定】：只要是大類叫大型電玩、或者平台名稱結尾是 -SL、或者是 Softlist 容器、或是具備裝置 XML 路徑的，一律走大型電玩/Softlist 共用介面！
-            bool isSoftlistPlatform = SoftlistPlatformResolver.Resolve(config).IsSoftlist;
-            bool isArcade = category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase) || isSoftlistPlatform;
+            string scannerType = (config.ScannerType ?? string.Empty).Trim();
+            bool isGeneralPlatform =
+                scannerType.Equals("General", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals((config.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase);
+
+            // General 是明確的平台模組，必須優先於分類、Softlist 舊資料欄位等推斷。
+            // 即使 General 平台位於「大型電玩」分類，或殘留 DeviceXmlPath，
+            // 仍應使用一般平台的 Auto Scan / Manual Scan 介面。
+            bool isSoftlistPlatform = !isGeneralPlatform &&
+                SoftlistPlatformResolver.Resolve(config).IsSoftlist;
+
+            bool isArcadeScanner =
+                scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
+                scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase) ||
+                scannerType.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+
+            // 舊設定檔可能沒有 ScannerType，透過既有 Softlist 辨識結果保留相容性。
+            bool isLegacyArcadeScanner =
+                !isGeneralPlatform &&
+                string.IsNullOrWhiteSpace(scannerType) &&
+                category.Equals("大型電玩", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(config.PlatformRole, "General", StringComparison.OrdinalIgnoreCase);
+
+            bool isArcade = !isGeneralPlatform &&
+                (isArcadeScanner || isSoftlistPlatform || isLegacyArcadeScanner);
 
             if (isArcade)
             {

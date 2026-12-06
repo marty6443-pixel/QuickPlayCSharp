@@ -8527,7 +8527,12 @@ namespace QuickPlayCSharp.UI
             if (config == null)
                 return "General";
 
-            // Softlist 必須優先辨識，避免其大型電玩分類或舊平台名稱被誤判成 MAME。
+            // 明確標記為 General 的平台優先於 Softlist 舊欄位殘留；
+            // General 平台即使殘留 DeviceXmlPath，也不能被重新分類為 Softlist。
+            if (string.Equals((config.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase))
+                return "General";
+
+            // Softlist 必須優先於舊 Arcade 名稱／分類判斷。
             if (SoftlistPlatformResolver.Resolve(config).IsSoftlist)
                 return "Softlist";
 
@@ -8550,6 +8555,11 @@ namespace QuickPlayCSharp.UI
 
         private static string GetPlatformScannerType(CustomPlatformConfig config)
         {
+            // PlatformRole=General 是大型電玩 General 模組的明確識別，
+            // 優先於舊設定可能殘留的 ScannerType=Softlist。
+            if (string.Equals((config?.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase))
+                return "General";
+
             string scannerType = (config?.ScannerType ?? string.Empty).Trim();
             return string.IsNullOrWhiteSpace(scannerType)
                 ? ResolveLegacyScannerType(config)
@@ -8572,8 +8582,14 @@ namespace QuickPlayCSharp.UI
                 : "GeneralFamily";
         }
 
-        private static string GetPlatformImportType(CustomPlatformConfig config)
+        private static string GetPlatformImportType(CustomPlatformConfig? config)
         {
+            if (config == null)
+                return "GeneralFamily";
+
+            if (string.Equals((config.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase))
+                return "GeneralFamily";
+
             string scannerType = GetPlatformScannerType(config);
             if (scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
                 scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase))
@@ -8922,8 +8938,11 @@ namespace QuickPlayCSharp.UI
                     importedPlatformConfig.PlatformSuffix = string.Empty;
                 }
             }
-            if (!string.IsNullOrWhiteSpace(overrideCategory))
-                importedPlatformConfig.Category = overrideCategory;
+            // 匯入位置／目標平台決定分類，不能沿用 ZIP 來源平台的 Category。
+            // 建立平台流程會傳入 overrideCategory；既有平台匯入則保留目標平台原分類。
+            importedPlatformConfig.Category = !string.IsNullOrWhiteSpace(overrideCategory)
+                ? overrideCategory
+                : targetPlatformConfig.Category;
             importedPlatformConfig.Emulators ??= new List<Emulator>();
             foreach (Emulator emulator in importedPlatformConfig.Emulators)
                 emulator.Platform = targetPlatformName;
@@ -9304,7 +9323,11 @@ namespace QuickPlayCSharp.UI
             }
             else if (creationMode == "ArcadeImport")
             {
-                // 大型電玩匯入入口只接受 Arcade 家族或 General；Softlist 與其他類型一律禁止。
+                // General 匯出檔若已明確指定 ImportTargetCategory=大型電玩，
+                // 即使使用者從其他分類的右鍵選單選擇匯入，也必須遵循匯出檔指定的目標分類。
+                // 只有從大型電玩分類啟動時才進入此流程。
+                // ImportTargetCategory 僅用來確認 General 匯出檔是否允許匯入大型電玩，
+                // 不可覆蓋使用者實際選擇的匯入分類；Softlist 一律禁止。
                 if (!isArcadeArchive && !isGeneralArchive)
                 {
                     MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
@@ -15597,7 +15620,9 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
-                bool perfIsMameScan = targetPlatformConfig?.Category == "大型電玩" && string.IsNullOrEmpty(targetPlatformConfig?.DeviceXmlPath);
+                bool perfIsMameScan = targetPlatformConfig != null &&
+                    (string.Equals(GetPlatformScannerType(targetPlatformConfig), "MAME", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(GetPlatformScannerType(targetPlatformConfig), "HBMAME", StringComparison.OrdinalIgnoreCase));
                 GpcDebug.WriteLine($"[GPC-PERF][RomScan] elapsedMs={perfTimer.ElapsedMilliseconds}, kind={(perfIsMameScan ? "MAME" : "GeneralOrSoftlist")}, platform={currentPlatform}, category={targetPlatformConfig?.Category}, romCount={_allScannedRoms?.Count ?? 0}");
                 if (perfIsMameScan)
                     GpcDebug.WriteLine($"[GPC-PERF][MameScan] elapsedMs={perfTimer.ElapsedMilliseconds}, platform={currentPlatform}, romCount={_allScannedRoms?.Count ?? 0}");

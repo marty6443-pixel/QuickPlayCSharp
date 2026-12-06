@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3700,7 +3700,7 @@ Möchten Sie trotzdem fortfahren?</value>
     <value>Personal Computer</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Plattformtyp:</value>
+    <value>Plattformname:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Beispiel: NES, MSX</value>
@@ -3734,6 +3734,9 @@ Möchten Sie trotzdem fortfahren?</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>Allgemeine Plattform</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>ROM-Speicherort:</value>
@@ -3893,7 +3896,7 @@ Dabei wird die Konfiguration entfernt. Dieser Vorgang kann nicht rückgängig ge
     <value>－ Entfernen</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>Arcade-Scan</value>
+    <value>MAME-Scan</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. Scan-Zielverzeichnisse überprüfen (bei Fehlern die Plattform in den Einstellungen bearbeiten):</value>

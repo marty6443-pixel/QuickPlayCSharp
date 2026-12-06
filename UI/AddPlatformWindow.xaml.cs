@@ -338,8 +338,11 @@ namespace QuickPlayCSharp.UI
 
                     string visibleArcadeType = arcadeBaseName.Equals("Arcade", StringComparison.OrdinalIgnoreCase)
                         ? "MAME" : arcadeBaseName;
+                    if (string.Equals(existingConfig.ScannerType, "General", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existingConfig.PlatformRole, "General", StringComparison.OrdinalIgnoreCase))
+                        visibleArcadeType = "General";
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
-                        .FirstOrDefault(i => string.Equals(i.Content?.ToString(), visibleArcadeType, StringComparison.OrdinalIgnoreCase));
+                        .FirstOrDefault(i => string.Equals(i.Tag?.ToString() ?? i.Content?.ToString(), visibleArcadeType, StringComparison.OrdinalIgnoreCase));
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
                     TxtArcadePlatformSuffix.Text = arcadeBaseName.Equals("Softlist", StringComparison.OrdinalIgnoreCase)
                         ? arcadeSuffix : platName;
@@ -352,6 +355,15 @@ namespace QuickPlayCSharp.UI
                         SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Arcade.SelectedItem = SelectedPlatformIcon;
                     TxtOnlineImageSearchPlatformName_Arcade.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
+                    if (string.Equals(existingConfig.ScannerType, "General", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existingConfig.PlatformRole, "General", StringComparison.OrdinalIgnoreCase))
+                    {
+                        LstArcadeGeneralScanFolders.Items.Clear();
+                        foreach (var dir in existingConfig.ScanDirectories ?? new List<string>()) LstArcadeGeneralScanFolders.Items.Add(dir);
+                        LstArcadeGeneralExtensions.Items.Clear();
+                        foreach (var ext in existingConfig.AllowedExtensions ?? new List<string>()) LstArcadeGeneralExtensions.Items.Add(ext);
+                        TxtArcadePlatformSuffix.Text = existingConfig.PlatformName;
+                    }
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
                     {
@@ -607,6 +619,37 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        private void BtnArcadeGeneralAddFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1)) return;
+            using var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = LocalizationManager.GetString("APW_SelectRomScanFolder") };
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
+                !LstArcadeGeneralScanFolders.Items.Cast<string>().Contains(dialog.SelectedPath, StringComparer.OrdinalIgnoreCase))
+                LstArcadeGeneralScanFolders.Items.Add(dialog.SelectedPath);
+        }
+
+        private void BtnArcadeGeneralRemoveFolder_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstArcadeGeneralScanFolders.SelectedItem != null) LstArcadeGeneralScanFolders.Items.Remove(LstArcadeGeneralScanFolders.SelectedItem);
+        }
+
+        private void BtnArcadeGeneralAddExt_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Window { Title = LocalizationManager.GetString("APW_AddExtensionTitle"), Width = 280, Height = 160, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this };
+            var panel = new StackPanel { Margin = new Thickness(15) };
+            panel.Children.Add(new TextBlock { Text = LocalizationManager.GetString("APW_EnterExtensionPrompt"), Margin = new Thickness(0, 0, 0, 5) });
+            var input = new TextBox { Height = 26, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) };
+            panel.Children.Add(input);
+            var ok = new Button { Content = LocalizationManager.GetString("APW_Confirm"), Width = 80, Height = 26, HorizontalAlignment = HorizontalAlignment.Right };
+            ok.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(input.Text)) { string ext = input.Text.Trim().ToLowerInvariant(); if (!ext.StartsWith(".") && !ext.Equals("noext", StringComparison.OrdinalIgnoreCase)) ext = "." + ext; if (!LstArcadeGeneralExtensions.Items.Cast<string>().Contains(ext, StringComparer.OrdinalIgnoreCase)) LstArcadeGeneralExtensions.Items.Add(ext); } dialog.Close(); };
+            panel.Children.Add(ok); dialog.Content = panel; dialog.Loaded += (_, _) => input.Focus(); dialog.ShowDialog();
+        }
+
+        private void BtnArcadeGeneralRemoveExt_Click(object sender, RoutedEventArgs e)
+        {
+            if (LstArcadeGeneralExtensions.SelectedItem != null) LstArcadeGeneralExtensions.Items.Remove(LstArcadeGeneralExtensions.SelectedItem);
+        }
+
         private void SldTranslationFontSize_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             UpdateTranslationFontPreview();
@@ -765,10 +808,41 @@ namespace QuickPlayCSharp.UI
             else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
             {
                 SelectedCategory = "大型電玩";
-                string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "MAME";
+                string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Tag?.ToString()
+                    ?? (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString()
+                    ?? "MAME";
                 bool isSoftlistKind = selectedPlatformKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
-                PlatformBaseName = isSoftlistKind ? "Softlist" : "Arcade";
-                if (isSoftlistKind)
+                bool isGeneralKind = selectedPlatformKind.Equals("General", StringComparison.OrdinalIgnoreCase);
+                PlatformBaseName = isSoftlistKind ? "Softlist" : (isGeneralKind ? string.Empty : "Arcade");
+                if (isGeneralKind)
+                {
+                    string generalName = TxtArcadePlatformSuffix.Text.Trim();
+                    if (string.IsNullOrWhiteSpace(generalName))
+                    {
+                        TopmostMessageBox.Show(LocalizationManager.GetString("APW_EnterPlatformName"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    if (!ValidatePlatformSuffix(generalName)) return;
+                    PlatformName = generalName;
+                    PlatformBaseName = generalName;
+                    PlatformSuffix = string.Empty;
+                    PlatformRole = "General";
+                    ParentPlatformName = string.Empty;
+                    SelectedCategory = "大型電玩";
+                    SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
+                    ParsedDirectories = LstArcadeGeneralScanFolders.Items.Cast<string>().Select(d => d.Trim()).Where(Directory.Exists).ToList();
+                    ParsedExtensions = LstArcadeGeneralExtensions.Items.Cast<string>().Select(ext => ext.Trim().ToLower()).Select(ext => ext.StartsWith(".") || ext.Equals("noext", StringComparison.OrdinalIgnoreCase) ? ext : "." + ext).ToList();
+                    if (ParsedDirectories.Count == 0)
+                    {
+                        TopmostMessageBox.Show(LocalizationManager.GetString("APW_AddExistingScanFolder"), LocalizationManager.GetString("APW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                    RomDirectories = ParsedDirectories;
+                    RomExtensions = ParsedExtensions;
+                    ChdDirectories = new List<string>();
+                    ChdExtensions = new List<string>();
+                }
+                else if (isSoftlistKind)
                 {
                     if (_isNewPlatform)
                     {
@@ -811,17 +885,21 @@ namespace QuickPlayCSharp.UI
                         return;
                     PlatformSuffix = _isNewPlatform ? string.Empty : (_existingConfig?.PlatformSuffix ?? string.Empty);
                 }
-                PlatformRole = isSoftlistKind ? "SoftlistRoot" : "ArcadeRoot";
-                ParentPlatformName = string.Empty;
-                SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
+                if (!isGeneralKind)
+                {
+                    PlatformRole = isSoftlistKind ? "SoftlistRoot" : "ArcadeRoot";
+                    ParentPlatformName = string.Empty;
+                    SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
+                }
 
                 // 匯出資料到類別層級的屬性，供外部呼叫者讀取
-                RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
-                RomExtensions = new List<string> { ".zip" };
-
-                // 🎯 導入 CHD 資料
-                ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
-                ChdExtensions = new List<string> { ".chd" };
+                if (!isGeneralKind)
+                {
+                    RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
+                    RomExtensions = new List<string> { ".zip" };
+                    ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
+                    ChdExtensions = new List<string> { ".chd" };
+                }
             }
             else if (GeneralPlatform.SelectedIndex == 2) // 第三頁：Softlist 平台
             {
@@ -1212,8 +1290,15 @@ namespace QuickPlayCSharp.UI
         {
             if (CboPlatformIcon_Arcade == null) return;
 
-            bool isSoftlistKind = string.Equals(CboArcadeType.SelectedItem is ComboBoxItem item ? item.Content?.ToString() : null,
-                "Softlist", StringComparison.OrdinalIgnoreCase);
+            string selectedKind = CboArcadeType.SelectedItem is ComboBoxItem item
+                ? item.Tag?.ToString() ?? item.Content?.ToString() ?? "MAME"
+                : "MAME";
+            bool isSoftlistKind = selectedKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+            bool isGeneralKind = selectedKind.Equals("General", StringComparison.OrdinalIgnoreCase);
+            if (PnlArcadeGeneralPaths != null)
+                PnlArcadeGeneralPaths.Visibility = isGeneralKind ? Visibility.Visible : Visibility.Collapsed;
+            if (PnlArcadeScannerPaths != null)
+                PnlArcadeScannerPaths.Visibility = isGeneralKind ? Visibility.Collapsed : Visibility.Visible;
             // MAME 與 Softlist 都使用「平台名稱」作為欄位標籤；
             // 提示文字顯示在欄位下方，不可取代欄位標籤。
             if (LblArcadePlatformName != null)
@@ -1227,7 +1312,7 @@ namespace QuickPlayCSharp.UI
             {
                 TxtArcadePlatformNameHint.Text = LocalizationManager.GetString(
                     isSoftlistKind ? "APW_SoftlistRootNameRequiredHint" : "APW_CustomPlatformName");
-                TxtArcadePlatformNameHint.Visibility = Visibility.Visible;
+                TxtArcadePlatformNameHint.Visibility = isGeneralKind ? Visibility.Collapsed : Visibility.Visible;
             }
 
             string targetIcon = "series.ico";

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3693,7 +3693,7 @@ Do you still want to continue?</value>
     <value>Personal Computer</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Platform Type:</value>
+    <value>Platform Name:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Example: NES, MSX</value>
@@ -3727,6 +3727,9 @@ Do you still want to continue?</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>General Platform</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>ROM Location:</value>
@@ -3886,7 +3889,7 @@ This will remove its configuration and cannot be undone!</value>
     <value>－ Remove</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>Arcade Scan</value>
+    <value>MAME Scan</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. Confirm scan target folders (edit the platform if incorrect):</value>

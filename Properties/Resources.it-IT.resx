@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3700,7 +3700,7 @@ Vuoi continuare comunque a salvare?</value>
     <value>Personal computer</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Tipo di piattaforma:</value>
+    <value>Nome piattaforma:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Ad esempio: NES, MSX</value>
@@ -3734,6 +3734,9 @@ Vuoi continuare comunque a salvare?</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>Piattaforma generale</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>Percorso ROM:</value>
@@ -3893,7 +3896,7 @@ Questa operazione rimuoverà la configurazione e non potrà essere annullata!</v
     <value>－ Rimuovi</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>Scansione arcade</value>
+    <value>Scansione MAME</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. Verifica le cartelle di destinazione della scansione (se non sono corrette, modifica la piattaforma nelle impostazioni):</value>

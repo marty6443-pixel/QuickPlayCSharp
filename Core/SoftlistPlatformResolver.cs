@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using static QuickPlayCSharp.UI.MainWindow;
@@ -61,6 +61,13 @@ namespace QuickPlayCSharp.Core
             if (hasRole)
             {
                 Layer metadataLayer = RoleToLayer(role);
+
+                // 只有明確的 SoftlistRoot / SoftlistCategory / SoftlistDevice
+                // 才屬於新版 Softlist。General、ArcadeRoot 等其他平台角色
+                // 不可因為 Role 非空就被誤判成 Softlist。
+                if (metadataLayer == Layer.Unknown)
+                    return new Resolution { Version = Architecture.NotSoftlist };
+
                 string anomaly = string.Empty;
                 if (metadataLayer == Layer.Unknown)
                     anomaly = $"PlatformRole 值不受辨識：{role}";

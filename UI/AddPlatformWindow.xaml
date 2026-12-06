@@ -113,8 +113,9 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,8"/>
                         <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,8">
-                            <ComboBoxItem Content="MAME" VerticalContentAlignment="Center"/>
-                            <ComboBoxItem Content="Softlist" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="MAME" Tag="MAME" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="Softlist" Tag="Softlist" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="{loc:Loc APW_ArcadeGeneralOption}" Tag="General" VerticalContentAlignment="Center"/>
                         </ComboBox>
                         <TextBlock x:Name="LblArcadePlatformName" Grid.Row="1" Text="{loc:Loc APW_ActualPlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtArcadePlatformSuffix" Grid.Row="1" Grid.Column="1" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
@@ -123,7 +124,8 @@
                                    FontSize="11" Margin="0,3,0,0" VerticalAlignment="Top"/>
                     </Grid>
 
-                    <!-- ROM 位置 (加上瀏覽按鈕) -->
+                    <!-- ROM / CHD 路徑僅供 MAME / Softlist 使用 -->
+                    <StackPanel x:Name="PnlArcadeScannerPaths">
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -146,6 +148,30 @@
                         <TextBox x:Name="TxtChdDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                         <Button Content="{loc:Loc APW_Browse}" Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseChdDir_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
+
+                    </StackPanel>
+
+                    <!-- General 使用與一般平台相同的掃描資料夾及副檔名設定，不包含硬體大類。 -->
+                    <StackPanel x:Name="PnlArcadeGeneralPaths" Visibility="Collapsed">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc APW_ScanFolders}" VerticalAlignment="Center" Margin="0,3,8,0"/>
+                            <ListBox x:Name="LstArcadeGeneralScanFolders" Grid.Column="1" Height="65" Margin="0,0,8,0"/>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                                <Button Content="{loc:Loc APW_Add}" Click="BtnArcadeGeneralAddFolder_Click" Height="26" Margin="0,0,0,4"/>
+                                <Button Content="{loc:Loc APW_Remove}" Click="BtnArcadeGeneralRemoveFolder_Click" Height="26" Background="#FFFFD2D2"/>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc APW_AllowedExtensions}" VerticalAlignment="Center" Margin="0,3,8,0"/>
+                            <ListBox x:Name="LstArcadeGeneralExtensions" Grid.Column="1" Height="55" Margin="0,0,8,0"/>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Top">
+                                <Button Content="{loc:Loc APW_Add}" Click="BtnArcadeGeneralAddExt_Click" Height="26" Margin="0,0,0,4"/>
+                                <Button Content="{loc:Loc APW_Remove}" Click="BtnArcadeGeneralRemoveExt_Click" Height="26" Background="#FFFFD2D2"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
 
                     <!-- 大型電玩分頁專屬圖示區 -->
                     <Grid Margin="0,0,0,15">

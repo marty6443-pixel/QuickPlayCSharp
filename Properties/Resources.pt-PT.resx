@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3700,7 +3700,7 @@ Pretende continuar a guardar?</value>
     <value>Computador pessoal</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Tipo de plataforma:</value>
+    <value>Nome da plataforma:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Por exemplo: NES, MSX</value>
@@ -3734,6 +3734,9 @@ Pretende continuar a guardar?</value>
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>Plataforma geral</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>Localização das ROM:</value>
@@ -3893,7 +3896,7 @@ Esta operação irá remover a configuração e não poderá ser anulada!</value
     <value>－ Remover</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>Análise de arcade</value>
+    <value>Análise de MAME</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. Confirme os diretórios de destino da análise (se houver algum erro, altere a plataforma nas respetivas definições):</value>

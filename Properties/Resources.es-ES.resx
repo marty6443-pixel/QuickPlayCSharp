@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3700,7 +3700,7 @@ Para restaurar primero los tipos estándar, pulse «No» para cancelar este guar
     <value>Ordenador personal</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>Tipo de plataforma:</value>
+    <value>Nombre de la plataforma:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>Por ejemplo: NES, MSX</value>
@@ -3734,6 +3734,9 @@ Para restaurar primero los tipos estándar, pulse «No» para cancelar este guar
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>Arcade</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>Plataforma general</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>Ubicación de las ROM:</value>
@@ -3893,7 +3896,7 @@ Esta operación eliminará la configuración y no se podrá deshacer.</value>
     <value>－ Quitar</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>Análisis de arcade</value>
+    <value>Análisis de MAME</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. Comprueba los directorios de destino del análisis (si hay algún error, modifica la plataforma en su configuración):</value>

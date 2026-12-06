@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3693,7 +3693,7 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
     <value>개인용 컴퓨터</value>
   </data>
   <data name="APW_PlatformName" xml:space="preserve">
-    <value>플랫폼 종류:</value>
+    <value>플랫폼 이름:</value>
   </data>
   <data name="APW_PlatformNameTip" xml:space="preserve">
     <value>예: NES, MSX</value>
@@ -3727,6 +3727,9 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
   </data>
   <data name="APW_TabArcade" xml:space="preserve">
     <value>아케이드</value>
+  </data>
+  <data name="APW_ArcadeGeneralOption" xml:space="preserve">
+    <value>일반 플랫폼</value>
   </data>
   <data name="APW_RomLocation" xml:space="preserve">
     <value>ROM 위치:</value>
@@ -3886,7 +3889,7 @@ AI 이미지는 다음 위치에 보존되어 있습니다.
     <value>－ 제거</value>
   </data>
   <data name="ASW_TabArcade" xml:space="preserve">
-    <value>아케이드 검색</value>
+    <value>MAME 스캔</value>
   </data>
   <data name="ASW_ArcadeTargetFoldersLabel" xml:space="preserve">
     <value>2. 검색 대상 폴더 확인(잘못된 경우 플랫폼 설정에서 수정):</value>
