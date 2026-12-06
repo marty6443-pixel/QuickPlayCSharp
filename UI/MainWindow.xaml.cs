@@ -8782,6 +8782,25 @@ namespace QuickPlayCSharp.UI
                 string targetFamily = exportFormatVersion == 1
                     ? GetLegacyV1PlatformImportType(targetConfig)
                     : GetPlatformImportType(targetConfig);
+
+                // 新版 Softlist Device 匯出包含新版階層資訊；舊版 Softlist 平台沒有
+                // Role / ParentPlatformName 結構，不能直接承接新版 Device 資料。
+                bool sourceIsModernSoftlistDevice =
+                    string.Equals(sourceScannerType, "Softlist", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(result.PlatformConfig.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(result.PlatformConfig.ParentPlatformName) &&
+                    !string.IsNullOrWhiteSpace(result.PlatformConfig.PlatformBaseName);
+                bool targetIsLegacySoftlist =
+                    string.Equals(targetFamily, "SoftlistFamily", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(targetConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(targetConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(targetConfig.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase);
+                if (sourceIsModernSoftlistDevice && targetIsLegacySoftlist)
+                {
+                    result.Message = "此Softlist匯出檔與舊版Softlist不相容, 請重新建立Softlist再匯入";
+                    return result;
+                }
+
                 bool compatible = string.Equals(sourceFamily, targetFamily, StringComparison.OrdinalIgnoreCase);
                 if (!compatible)
                 {
@@ -8877,6 +8896,16 @@ namespace QuickPlayCSharp.UI
             importedPlatformConfig.PlatformName = targetPlatformName;
             // MAME / HBMAME 可互轉，但匯入後平台必須保留目標模組的 ScannerType。
             importedPlatformConfig.ScannerType = targetScannerType;
+
+            // Softlist 的階層身分由匯入目標決定，不能被 Legacy ZIP 中空白的
+            // PlatformRole / ParentPlatformName / PlatformBaseName 覆蓋掉。
+            if (string.Equals(targetPlatformConfig.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase))
+            {
+                importedPlatformConfig.PlatformRole = targetPlatformConfig.PlatformRole;
+                importedPlatformConfig.ParentPlatformName = targetPlatformConfig.ParentPlatformName;
+                importedPlatformConfig.PlatformBaseName = targetPlatformConfig.PlatformBaseName;
+                importedPlatformConfig.PlatformSuffix = targetPlatformConfig.PlatformSuffix;
+            }
             if (targetFamilyIsMame(targetScannerType))
             {
                 // 保留 MAME 專屬平台角色；不再依 PlatformName 前綴決定掃描器。
@@ -9224,26 +9253,53 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
-                // Softlist 第四層平台名稱仍由父 Software List 與 ZIP 內 XML 檔名決定。
-                string parentBaseName = (softlistParentPlatformName ?? string.Empty).Trim();
-                if (parentBaseName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                    parentBaseName = parentBaseName.Substring(0, parentBaseName.Length - 3);
-                string xmlFileName = Path.GetFileNameWithoutExtension(sourceConfig.DeviceXmlPath ?? string.Empty);
-                if (string.IsNullOrWhiteSpace(parentBaseName) || string.IsNullOrWhiteSpace(xmlFileName))
-                {
-                    MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
-                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-                targetName = $"{parentBaseName} - {xmlFileName}-SL";
+                // Softlist 第四層平台名稱由父 Software List 與 ZIP 內 XML 檔名決定。
+                // 新版 Category 使用 Root-Category-Device，不再附加 -SL；Legacy 維持舊命名以確保相容。
+                string parentPlatformName = (softlistParentPlatformName ?? string.Empty).Trim();
                 var parentConfig = customPlatforms.FirstOrDefault(p =>
-                    string.Equals(p.PlatformName, softlistParentPlatformName, StringComparison.OrdinalIgnoreCase));
-                if (parentConfig == null)
+                    string.Equals(p.PlatformName, parentPlatformName, StringComparison.OrdinalIgnoreCase));
+                string xmlFileName = Path.GetFileNameWithoutExtension(sourceConfig.DeviceXmlPath ?? string.Empty);
+                if (parentConfig == null || string.IsNullOrWhiteSpace(parentPlatformName) || string.IsNullOrWhiteSpace(xmlFileName))
                 {
                     MessageBox.Show(LocalizationManager.GetString("CreatePlatformWrongArchiveType"),
                         LocalizationManager.GetString("ImportPlatformValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+
+                bool isModernSoftlistCategory =
+                    string.Equals(parentConfig.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(parentConfig.ParentPlatformName);
+
+                bool isModernSoftlistExport =
+                    string.Equals(sourceConfig.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrWhiteSpace(sourceConfig.ParentPlatformName) &&
+                    !string.IsNullOrWhiteSpace(sourceConfig.PlatformBaseName);
+
+                // 新版 Softlist 匯出資料包含 Role / ParentPlatformName 等新版階層資訊，
+                // 舊版平台無法表示這種結構，必須拒絕，避免建立出無法顯示的混合平台。
+                if (!isModernSoftlistCategory && isModernSoftlistExport)
+                {
+                    MessageBox.Show(
+                        "此Softlist匯出檔與舊版Softlist不相容, 請重新建立Softlist再匯入",
+                        LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
+
+                if (isModernSoftlistCategory)
+                {
+                    targetName = $"{parentPlatformName}-{xmlFileName}";
+                }
+                else
+                {
+                    // Legacy 匯入仍使用舊版「Category - Device-SL」命名。
+                    string parentBaseName = parentPlatformName;
+                    if (parentBaseName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
+                        parentBaseName = parentBaseName.Substring(0, parentBaseName.Length - 3);
+                    targetName = $"{parentBaseName} - {xmlFileName}-SL";
+                }
+
                 targetCategory = parentConfig.Category ?? string.Empty;
             }
             else if (creationMode == "ArcadeImport")
@@ -9355,6 +9411,18 @@ namespace QuickPlayCSharp.UI
                 newConfig.PlatformRole = "SoftlistDevice";
                 newConfig.ParentPlatformName = softlistParentPlatformName ?? string.Empty;
                 newConfig.ScannerType = "Softlist";
+                newConfig.PlatformSuffix = string.Empty;
+
+                // 新版 Category 匯入舊版 Softlist 時，將 Legacy ZIP 轉成新版 Device。
+                // Device 名稱以 XML 檔名為準，不沿用舊版 PlatformName 的 -SL 命名。
+                if (string.Equals(
+                        customPlatforms.FirstOrDefault(p =>
+                            string.Equals(p.PlatformName, newConfig.ParentPlatformName, StringComparison.OrdinalIgnoreCase))?.PlatformRole,
+                        "SoftlistCategory",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    newConfig.PlatformBaseName = Path.GetFileNameWithoutExtension(newConfig.DeviceXmlPath ?? string.Empty);
+                }
             }
             else if (isArcadeArchive)
             {
@@ -9983,16 +10051,20 @@ namespace QuickPlayCSharp.UI
                     menu.Items.Add(mnuImageSettings);
                 }
 
-                if (tagValue.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase) &&
-                    !tagValue.Equals("PLAT_Softlist", StringComparison.OrdinalIgnoreCase) &&
-                    tagValue.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) &&
-                    !tagValue.Contains(" - ", StringComparison.Ordinal))
+                // 僅新版 Softlist 第三層 Category 保留「以 Softlist 匯出檔建立平台」；
+                // Legacy Softlist 已淘汰此入口，避免繼續建立舊架構平台。
+                bool isModernSoftlistCategoryForExport =
+                    contextSoftlistResolution?.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                    contextSoftlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category &&
+                    contextPlatformConfig != null;
+
+                if (isModernSoftlistCategoryForExport)
                 {
                     var createSoftlist = new MenuItem { Header = LocalizationManager.GetString("CreateSoftlistPlatformFromExportMenu") };
                     createSoftlist.Click += async (_, _) =>
                     {
                         item.IsSelected = true;
-                        string softlistParentPlatformName = tagValue.Substring("PLAT_".Length);
+                        string softlistParentPlatformName = contextPlatformConfig!.PlatformName;
                         await CreatePlatformFromExportAsync(
                             "Softlist",
                             string.Empty,
@@ -10021,13 +10093,20 @@ namespace QuickPlayCSharp.UI
                 if ((_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
                     string.Equals(p.PlatformName, contextPlatformName, StringComparison.OrdinalIgnoreCase)))
                 {
-                    var mnuImport = new MenuItem { Header = LocalizationManager.GetString("ImportPlatformMenu") };
-                    mnuImport.Click += (s, e) =>
+                    // Legacy Softlist 第四層只保留匯出；舊架構已淘汰，不再提供匯入入口。
+                    // 新版 Softlist Device 與其他一般平台維持原有匯入功能。
+                    bool isLegacySoftlistDevice = isSoftlistDeviceContext &&
+                        contextSoftlistResolution?.Version == SoftlistPlatformResolver.Architecture.Legacy;
+                    if (!isLegacySoftlistDevice)
                     {
-                        item.IsSelected = true;
-                        ImportPlatform_Click(contextPlatformName);
-                    };
-                    menu.Items.Add(mnuImport);
+                        var mnuImport = new MenuItem { Header = LocalizationManager.GetString("ImportPlatformMenu") };
+                        mnuImport.Click += (s, e) =>
+                        {
+                            item.IsSelected = true;
+                            ImportPlatform_Click(contextPlatformName);
+                        };
+                        menu.Items.Add(mnuImport);
+                    }
 
                     var mnuExport = new MenuItem { Header = LocalizationManager.GetString("ExportPlatformMenu") };
                     mnuExport.Click += (s, e) =>
@@ -17159,12 +17238,12 @@ namespace QuickPlayCSharp.UI
         {
             string platform = rom.Platform ?? string.Empty;
             string mameName = rom.MameName ?? string.Empty;
-            CustomPlatformConfig? platformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
-                .FirstOrDefault(p => string.Equals(p.PlatformName, platform, StringComparison.OrdinalIgnoreCase));
-            bool isMamePlatform = platformConfig != null &&
-                targetFamilyIsMame(GetPlatformScannerType(platformConfig));
+            // 必須與 RomCacheSqliteStore.BuildIdentityKey / BuildLoadedRomIdentityKey
+            // 使用相同判斷條件；識別鍵不能依賴 UI 平台設定，否則 IsSoftlist=false
+            // 的 Softlist 記錄會在 MainWindow 與 SQLite Store 之間得到不同結果。
+            bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
+                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
             bool isSoftlistPlatform = rom.IsSoftlist ||
-                (platformConfig != null && GetPlatformScannerType(platformConfig).Equals("Softlist", StringComparison.OrdinalIgnoreCase)) ||
                 platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
                 platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
 
@@ -17221,27 +17300,45 @@ namespace QuickPlayCSharp.UI
                         throw new InvalidDataException($"ROM 讀取筆數與追蹤初始化不一致：loaded={loadedRows.Count}, current={_allScannedRoms.Count}");
 
                     var seenRowIds = new HashSet<long>();
+                    var seenRomObjects = new HashSet<GameRom>();
+                    int identityChangedCount = 0;
+                    long firstIdentityChangedRowId = 0;
                     foreach (var item in loadedRows)
                     {
-                        if (item.Rom == null || item.RowId <= 0 || !seenRowIds.Add(item.RowId))
-                            throw new InvalidDataException("SQLite 載入結果含有空 ROM、無效或重複 RowId；已停用局部寫入追蹤。");
-                        // 啟動期間可能有檔名／群組正規化；若識別欄位已與讀取時不同，
-                        // 不沿用舊 RowId 做局部寫入，改保留原有完整同步保護。
-                        if (!string.Equals(GetRomCacheIdentityBaseKey(item.Rom), item.IdentityKey, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException($"ROM 身分欄位在啟動正規化期間發生變化，停用局部寫入追蹤：RowId={item.RowId}");
+                        if (item.Rom == null || item.RowId <= 0 || !seenRowIds.Add(item.RowId) || !seenRomObjects.Add(item.Rom))
+                            throw new InvalidDataException("SQLite 載入結果含有空 ROM、重複物件、無效或重複 RowId；已停用局部寫入追蹤。");
+
+                        // RowId 是由同一次 SQLite SELECT 與 GameRom 物件直接配對取得，
+                        // 因此啟動正規化改變識別欄位時，仍可安全保留這筆資料的 RowId。
+                        // 將該物件標記為 Dirty，後續以 RowId 執行 Delta Update，
+                        // 不應因為識別鍵改變就清空整份 RowId 對照並觸發 FULL SYNC。
                         _romCacheRowIds[item.Rom] = item.RowId;
                         _romCacheSortOrders[item.Rom] = item.SortOrder;
+                        if (!string.Equals(GetRomCacheIdentityBaseKey(item.Rom), item.IdentityKey, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _dirtyRomObjects.Add(item.Rom);
+                            identityChangedCount++;
+                            if (firstIdentityChangedRowId == 0)
+                                firstIdentityChangedRowId = item.RowId;
+                        }
                     }
 
                     _romTrackingReady = _romCacheRowIds.Count == _allScannedRoms.Count &&
+                        seenRomObjects.Count == _allScannedRoms.Count &&
                         _allScannedRoms.All(rom => _romCacheRowIds.ContainsKey(rom) && _romCacheSortOrders.ContainsKey(rom));
                     _romCacheRequiresFullSync = !_romTrackingReady;
                     if (!_romTrackingReady)
                     {
                         _romCacheRowIds.Clear();
                         _romCacheSortOrders.Clear();
+                        _dirtyRomObjects.Clear();
                     }
-                    GpcDebug.WriteLine($"[GPC-PERF][RomCacheTracking] source=SqliteReadItems, rowCount={loadedRows.Count}, ready={_romTrackingReady}");
+                    else if (identityChangedCount > 0)
+                    {
+                        _isDataDirty = true;
+                        GpcDebug.WriteLine($"[RomCacheDiag] STARTUP IDENTITY NORMALIZATION marked dirty: count={identityChangedCount}, firstRowId={firstIdentityChangedRowId}; RowId mapping retained for SQLite Delta Update.");
+                    }
+                    GpcDebug.WriteLine($"[GPC-PERF][RomCacheTracking] source=SqliteReadItems, rowCount={loadedRows.Count}, ready={_romTrackingReady}, identityChanged={identityChangedCount}");
                     return;
                 }
 
@@ -17469,6 +17566,7 @@ namespace QuickPlayCSharp.UI
                     {
                         _romTrackingReady = false;
                         _romCacheRequiresFullSync = true;
+                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=duplicate-or-invalid-identity; identity={row.IdentityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
                         return;
                     }
 
@@ -17476,6 +17574,7 @@ namespace QuickPlayCSharp.UI
                     {
                         _romTrackingReady = false;
                         _romCacheRequiresFullSync = true;
+                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=duplicate-base-key; identity={row.IdentityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
                         return;
                     }
                 }
@@ -17484,6 +17583,7 @@ namespace QuickPlayCSharp.UI
                 {
                     _romTrackingReady = false;
                     _romCacheRequiresFullSync = true;
+                    GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=row-count-mismatch; sqliteRows={rows.Count}; uniqueKeys={rowByBaseKey.Count}; romCount={_allScannedRoms.Count}");
                     return;
                 }
 
@@ -17496,6 +17596,7 @@ namespace QuickPlayCSharp.UI
                     {
                         _romTrackingReady = false;
                         _romCacheRequiresFullSync = true;
+                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=rom-key-not-found; key={key}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
                         return;
                     }
                     newIds[rom] = row.RowId;
