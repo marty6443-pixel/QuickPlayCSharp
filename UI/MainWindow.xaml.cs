@@ -13011,14 +13011,8 @@ namespace QuickPlayCSharp.UI
             if (list.Count == 0)
                 return list;
 
-            // 只重建目前排序範圍的排序欄位，不再每次切換平台都重算全部平台資料。
-            // Child 的 Parent 資料仍從完整 ROM 集合查找，維持跨檢視排序一致性。
-            var sortWeightTimer = Stopwatch.StartNew();
-            RebuildSortWeightsForScope(list);
-            if (sortWeightTimer.ElapsedMilliseconds >= 50)
-            {
-                GpcDebug.WriteLine($"[GPC-PERF][SortWeights] scopeCount={list.Count}; totalRomCount={_allScannedRoms?.Count ?? 0}; elapsedMs={sortWeightTimer.ElapsedMilliseconds}");
-            }
+            // source 中的 Sort* 欄位由啟動初始化、掃描及資料異動流程維護。
+            // 此處只負責排序，不重新計算目前清單的排序欄位。
 
             if (list.Count <= 1) return list;
 
@@ -13208,10 +13202,8 @@ namespace QuickPlayCSharp.UI
         private void ApplyDefaultSort()
         {
             var totalTimer = Stopwatch.StartNew();
-            // 排序前重建排序鍵，確保遊戲媒體種類剛被修改時立即使用最新值。
-            var rebuildTimer = Stopwatch.StartNew();
-            RebuildAllSortWeights();
-            GpcDebug.WriteLine($"[GPC-PERF][ApplyDefaultSort] phase=RebuildAllSortWeights; elapsedMs={rebuildTimer.ElapsedMilliseconds}; totalRomCount={_allScannedRoms?.Count ?? 0}");
+            // Sort* 欄位已在啟動載入、掃描或資料異動時更新。
+            // 平台切換與畫面刷新只套用既有排序鍵，不在這裡重建全部資料。
 
             // 排序前保存穩定的遊戲物件；CollectionView.Refresh 可能暫時清除控制項選取。
             GameRom? selectionBeforeSort = _isModernCardView
