@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5841,4 +5841,31 @@ GPC 版本：{4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>在別的類別已經有相同名稱的平台，請改名</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(平台名稱留空白則預設平台種類當名稱)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在檢查遊戲圖片與說明書...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名稱：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>選取群組時自動展開</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>儲存此平台圖示與說明設定</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root 必須輸入平台名稱。</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>手動填入裝置名稱, ROM位置, CHD位置</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>手動修改圖檔與說明檔位置</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>此匯入檔沒有 {0} 的分析檔。平台已匯入，但在掃描 ROM 前，請先使用「分析 {0} 基本資料」建立資料庫。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(平台名稱留空白則預設平台種類當名稱)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>正在檢查遊戲圖片與說明書...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>平台名稱：</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>選取群組時自動展開</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>儲存此平台圖示與說明設定</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root 必須輸入平台名稱。</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>手動填入裝置名稱, ROM位置, CHD位置</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>手動修改圖檔與說明檔位置</value></data><data name="APW_SoftlistXmlLocation" xml:space="preserve"><value>Softlist XML 資料夾：</value></data>
+<data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve"><value>🔎 分析與掃描 Softlist</value></data>
+<data name="APW_SelectSoftlistXmlFolder" xml:space="preserve"><value>選擇 Softlist XML 資料夾</value></data>
+<data name="SoftlistAnalyzeTitle" xml:space="preserve"><value>分析與掃描 Softlist</value></data>
+<data name="SoftlistAnalyzeExecutable" xml:space="preserve"><value>模擬器執行檔：</value></data>
+<data name="SoftlistAnalyzeResults" xml:space="preserve"><value>分析結果</value></data>
+<data name="SoftlistAnalyzeVersionPending" xml:space="preserve"><value>Softlist 版本：尚未分析</value></data>
+<data name="SoftlistAnalyzeInitialStatus" xml:space="preserve"><value>請選擇 MAME 執行檔後按分析。</value></data>
+<data name="SoftlistAnalyzeButton" xml:space="preserve"><value>分析</value></data>
+<data name="SoftlistAutoScanButton" xml:space="preserve"><value>自動掃描 ROM</value></data>
+<data name="SoftlistBuildStructureButton" xml:space="preserve"><value>建立平台結構</value></data>
+<data name="SoftlistConfirmAddButton" xml:space="preserve"><value>確定新增</value></data>
+<data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve"><value>分析完成：{0} 個候選平台。</value></data>
+<data name="SoftlistAnalyzeFoundStatus" xml:space="preserve"><value>找到 {0} 個具有 Softlist 關聯的 MAME machine。</value></data>
+<data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>請先選擇有效的 MAME 執行檔。</value></data>
+<data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>請先完成分析。</value></data>
+
+  
+  <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>複製結果</value></data>
+  <data name="SoftlistCopyNoResults" xml:space="preserve"><value>目前沒有可複製的分析結果。</value></data>
+  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>候選平台數</value></data>
+  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve"><value>已過濾 Clone 數</value></data>
+  <data name="SoftlistCopyCompletedStatus" xml:space="preserve"><value>分析結果已複製到剪貼簿。</value></data>
+  <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>比對完成：{0} 個第三層平台、{1} 個第四層 XML；已隱藏不存在的 XML。排除 Clone：{2}</value></data>
+  <data name="SoftlistSelectAllButton" xml:space="preserve"><value>全選</value></data>
+  <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>全不選</value></data>
+<data name="ScanProgress_BatchStopAfterCurrent" xml:space="preserve"><value>停止後續平台</value></data><data name="ScanProgress_BatchStopping" xml:space="preserve"><value>完成目前平台後停止…</value></data><data name="ScanProgress_BatchStopRequested" xml:space="preserve"><value>已收到停止要求，正在完成目前平台…</value></data><data name="ScanProgress_BatchPreparing" xml:space="preserve"><value>正在準備 Softlist 批次掃描…</value></data><data name="ScanProgress_BatchPlatform" xml:space="preserve"><value>平台 {0}/{1}：{2}</value></data><data name="ScanProgress_BatchPaths" xml:space="preserve"><value>ROM 路徑：{0}
+CHD 路徑：{1}</value></data><data name="ScanProgress_BatchCounts" xml:space="preserve"><value>平台：{0}/{1}    成功：{2}    失敗：{3}    未執行：{4}</value></data><data name="ScanProgress_BatchComplete" xml:space="preserve"><value>Softlist 批次掃描完成</value></data><data name="ScanProgress_BatchStopped" xml:space="preserve"><value>已完成目前平台，批次掃描已停止</value></data><data name="ScanProgress_BatchSummaryTotal" xml:space="preserve"><value>平台總數：{0}</value></data><data name="ScanProgress_BatchSummaryProcessed" xml:space="preserve"><value>已處理：{0}</value></data><data name="ScanProgress_BatchSummarySucceeded" xml:space="preserve"><value>成功：{0}</value></data><data name="ScanProgress_BatchSummaryFailed" xml:space="preserve"><value>失敗：{0}</value></data><data name="ScanProgress_BatchSummaryNotStarted" xml:space="preserve"><value>未執行：{0}</value></data><data name="ScanProgress_BatchSummaryRoms" xml:space="preserve"><value>成功平台 ROM 總數：{0}</value></data><data name="ScanProgress_BatchSummaryElapsed" xml:space="preserve"><value>總耗時：{0}</value></data><data name="ScanProgress_BatchSummaryFailedPlatforms" xml:space="preserve"><value>失敗平台：</value></data><data name="ScanProgress_BatchSummaryNotStartedPlatforms" xml:space="preserve"><value>未執行平台：</value></data><data name="ScanProgress_BatchSummaryFailureLine" xml:space="preserve"><value>- {0}：{1}</value></data><data name="ScanProgress_BatchSummaryPlatformLine" xml:space="preserve"><value>- {0}</value></data><data name="ScanProgress_BatchSummaryRomLine" xml:space="preserve"><value>- {0}：{1} ROM</value></data><data name="ScanProgress_BatchNoTargets" xml:space="preserve"><value>目前沒有勾選任何第四層 Softlist，沒有可掃描的 ROM 平台。</value></data><data name="ScanProgress_BatchScanningPlatform" xml:space="preserve"><value>正在掃描平台（{0}/{1}）：{2}</value></data><data name="ScanProgress_BatchSummaryRomCounts" xml:space="preserve"><value>各平台 ROM 數量：</value></data><data name="ScanProgress_BatchStatusStopped" xml:space="preserve"><value>Softlist 批次掃描已停止：成功 {0}，失敗 {1}，未執行 {2}。</value></data><data name="ScanProgress_BatchStatusComplete" xml:space="preserve"><value>Softlist 批次掃描完成：成功 {0}，失敗 {1}。</value></data><data name="ScanProgress_BatchGenericFailure" xml:space="preserve"><value>掃描未完成，請檢查平台路徑、模擬器設定及記錄。</value></data><data name="ScanProgress_BatchStopBeforeStart" xml:space="preserve"><value>使用者要求停止，尚未開始任何平台。</value></data></root>

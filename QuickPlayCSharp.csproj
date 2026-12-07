@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -91,6 +91,15 @@
   <ItemGroup>
     <PackageReference Include="PdfiumRaster" Version="2.0.6" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!-- Mapping 是 GPC 內建資料，不輸出成可由使用者修改的外部檔案。 -->
+    <None Remove="Data\SoftlistMapping.json" />
+    <EmbeddedResource Include="Data\SoftlistMapping.json">
+      <LogicalName>GamePowerCenter.Data.SoftlistMapping.json</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

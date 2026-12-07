@@ -126,6 +126,17 @@
 
                     <!-- ROM / CHD 路徑僅供 MAME / Softlist 使用 -->
                     <StackPanel x:Name="PnlArcadeScannerPaths">
+                    <Grid x:Name="GridSoftlistXmlDirectory" Margin="0,0,0,12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{loc:Loc APW_SoftlistXmlLocation}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TxtSoftlistXmlDirectory" Grid.Column="1" Height="25" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                        <Button Content="{loc:Loc APW_Browse}" Grid.Column="2" Height="25" Margin="5,0,0,0" Click="BtnBrowseSoftlistXmlDirectory_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
+                    </Grid>
+
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -218,10 +229,31 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{loc:Loc APW_PlatformSuffix}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="LblSoftlistRootSuffix" Text="{loc:Loc APW_PlatformSuffix}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtSoftlistRootSuffix" Grid.Column="1" Padding="4,3" VerticalContentAlignment="Center" VerticalAlignment="Center"
                                  ToolTip="{loc:Loc APW_PlatformSuffix}"/>
                     </Grid>
+
+                    <StackPanel x:Name="PnlSoftlistRootPaths" Visibility="Collapsed">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc APW_SoftlistXmlLocation}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtSoftlistXmlRootDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Click="BtnBrowseSoftlistXmlRootDir_Click"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc APW_RomLocation}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtSoftlistRootRomDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Click="BtnBrowseSoftlistRootRomDir_Click"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc APW_ChdLocation}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtSoftlistRootChdDir" Grid.Column="1" Height="25" VerticalContentAlignment="Center"/>
+                            <Button Grid.Column="2" Content="{loc:Loc APW_Browse}" Height="25" Margin="5,0,0,0" Click="BtnBrowseSoftlistRootChdDir_Click"/>
+                        </Grid>
+                    </StackPanel>
 
                     <!-- 🎯 Softlist 專屬圖示選擇與預覽區 -->
                     <Grid Margin="0,0,0,15">
@@ -243,6 +275,11 @@
                             <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
 
                         </Grid>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="建議圖示名:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="TxtSuggestedIconName_Softlist" Grid.Column="1" VerticalAlignment="Center"/>
                     </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -273,6 +310,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 第一欄：所屬分類 -->
@@ -341,8 +379,10 @@
                         <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="7" TextWrapping="Wrap"/>
-                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="7" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
+                    <TextBlock Text="建議圖示名:" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="7"/>
+                    <TextBlock x:Name="TxtSuggestedIconName_Device" Grid.Column="1" Grid.Row="7" VerticalAlignment="Center"/>
+                    <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="8" TextWrapping="Wrap"/>
+                    <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="8" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                 </Grid>
             </TabItem>
         </TabControl>

@@ -5848,4 +5848,30 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>Já existe uma plataforma com o mesmo nome noutra categoria. Escolha outro nome.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Deixe em branco para usar o tipo de plataforma como nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>A verificar imagens e manuais dos jogos...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome da plataforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Expandir grupos automaticamente ao selecioná-los</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>Guardar as definições do ícone e da descrição desta plataforma</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Introduza um nome de plataforma para a raiz Softlist.</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>Introduzir manualmente o nome do dispositivo e as localizações ROM e CHD</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>Editar manualmente as localizações das imagens e dos manuais</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Deixe em branco para usar o tipo de plataforma como nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>A verificar imagens e manuais dos jogos...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome da plataforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Expandir grupos automaticamente ao selecioná-los</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>Guardar as definições do ícone e da descrição desta plataforma</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Introduza um nome de plataforma para a raiz Softlist.</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>Introduzir manualmente o nome do dispositivo e as localizações ROM e CHD</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>Editar manualmente as localizações das imagens e dos manuais</value></data><data name="APW_SoftlistXmlLocation" xml:space="preserve"><value>Pasta XML do Softlist:</value></data>
+<data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve"><value>🔎 Analisar e digitalizar Softlist</value></data>
+<data name="APW_SelectSoftlistXmlFolder" xml:space="preserve"><value>Selecionar pasta XML do Softlist</value></data>
+<data name="SoftlistAnalyzeTitle" xml:space="preserve"><value>Analisar e digitalizar Softlist</value></data>
+<data name="SoftlistAnalyzeExecutable" xml:space="preserve"><value>Executável do emulador:</value></data>
+<data name="SoftlistAnalyzeResults" xml:space="preserve"><value>Resultados da análise</value></data>
+<data name="SoftlistAnalyzeVersionPending" xml:space="preserve"><value>Versão do Softlist: não analisada</value></data>
+<data name="SoftlistAnalyzeInitialStatus" xml:space="preserve"><value>Selecione o executável do MAME e clique em Analisar.</value></data>
+<data name="SoftlistAnalyzeButton" xml:space="preserve"><value>Analisar</value></data>
+<data name="SoftlistAutoScanButton" xml:space="preserve"><value>Digitalizar ROM automaticamente</value></data>
+<data name="SoftlistBuildStructureButton" xml:space="preserve"><value>Criar estrutura da plataforma</value></data>
+<data name="SoftlistConfirmAddButton" xml:space="preserve"><value>Confirmar adição</value></data>
+<data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve"><value>Análise concluída: {0} plataformas candidatas.</value></data>
+<data name="SoftlistAnalyzeFoundStatus" xml:space="preserve"><value>Foram encontradas {0} máquinas MAME associadas ao Softlist.</value></data>
+<data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>Selecione um executável MAME válido.</value></data>
+<data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>Faça a análise primeiro.</value></data>
+
+  <!-- Softlist analysis result actions -->
+  <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>Copiar resultados</value></data>
+  <data name="SoftlistCopyNoResults" xml:space="preserve"><value>Não existem resultados de análise para copiar.</value></data>
+  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>Plataformas candidatas</value></data>
+  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve"><value>Clones excluídos</value></data>
+  <data name="SoftlistCopyCompletedStatus" xml:space="preserve"><value>Resultados copiados para a área de transferência.</value></data>
+  <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos. Clones excluídos: {2}</value></data>
+  <data name="SoftlistSelectAllButton" xml:space="preserve"><value>Selecionar tudo</value></data>
+  <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>Desmarcar tudo</value></data>
+</root>

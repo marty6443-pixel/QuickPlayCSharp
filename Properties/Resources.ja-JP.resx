@@ -5841,4 +5841,30 @@ GPC バージョン: {4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>別のカテゴリに同じ名前のプラットフォームが既に存在します。名前を変更してください。</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>このインポートファイルには {0} の分析データベースがありません。プラットフォームはインポートされましたが、ROM をスキャンする前に「{0} 基本データを分析」を実行してデータベースを作成してください。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>（空欄の場合はプラットフォーム種別を名前として使用）</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>ゲーム画像とマニュアルを確認中...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>プラットフォーム名:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>グループ選択時に自動展開</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>このプラットフォームのアイコンと説明を保存</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root のプラットフォーム名を入力してください。</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>装置名、ROM の場所、CHD の場所を手動で入力する</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>画像とマニュアルファイルの場所を手動で変更する</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>このインポートファイルには {0} の分析データベースがありません。プラットフォームはインポートされましたが、ROM をスキャンする前に「{0} 基本データを分析」を実行してデータベースを作成してください。</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>（空欄の場合はプラットフォーム種別を名前として使用）</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>ゲーム画像とマニュアルを確認中...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>プラットフォーム名:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>グループ選択時に自動展開</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>このプラットフォームのアイコンと説明を保存</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root のプラットフォーム名を入力してください。</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>装置名、ROM の場所、CHD の場所を手動で入力する</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>画像とマニュアルファイルの場所を手動で変更する</value></data><data name="APW_SoftlistXmlLocation" xml:space="preserve"><value>Softlist XML フォルダー：</value></data>
+<data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve"><value>🔎 Softlist の分析とスキャン</value></data>
+<data name="APW_SelectSoftlistXmlFolder" xml:space="preserve"><value>Softlist XML フォルダーを選択</value></data>
+<data name="SoftlistAnalyzeTitle" xml:space="preserve"><value>Softlist の分析とスキャン</value></data>
+<data name="SoftlistAnalyzeExecutable" xml:space="preserve"><value>エミュレーター実行ファイル：</value></data>
+<data name="SoftlistAnalyzeResults" xml:space="preserve"><value>分析結果</value></data>
+<data name="SoftlistAnalyzeVersionPending" xml:space="preserve"><value>Softlist バージョン：未分析</value></data>
+<data name="SoftlistAnalyzeInitialStatus" xml:space="preserve"><value>MAME 実行ファイルを選択して「分析」を押してください。</value></data>
+<data name="SoftlistAnalyzeButton" xml:space="preserve"><value>分析</value></data>
+<data name="SoftlistAutoScanButton" xml:space="preserve"><value>ROM を自動スキャン</value></data>
+<data name="SoftlistBuildStructureButton" xml:space="preserve"><value>プラットフォーム構造を作成</value></data>
+<data name="SoftlistConfirmAddButton" xml:space="preserve"><value>追加を確定</value></data>
+<data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve"><value>分析完了：候補プラットフォーム {0} 件。</value></data>
+<data name="SoftlistAnalyzeFoundStatus" xml:space="preserve"><value>Softlist に関連付けられた MAME machine が {0} 件見つかりました。</value></data>
+<data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>有効な MAME 実行ファイルを選択してください。</value></data>
+<data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>先に分析してください。</value></data>
+
+  <!-- Softlist analysis result actions -->
+  <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>結果をコピー</value></data>
+  <data name="SoftlistCopyNoResults" xml:space="preserve"><value>コピーできる分析結果がありません。</value></data>
+  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>候補プラットフォーム数</value></data>
+  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve"><value>除外したクローン数</value></data>
+  <data name="SoftlistCopyCompletedStatus" xml:space="preserve"><value>分析結果をクリップボードにコピーしました。</value></data>
+  <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>照合完了：第3階層プラットフォーム {0} 件、第4階層 XML {1} 件。不存在する XML は非表示です。除外した Clone：{2}</value></data>
+  <data name="SoftlistSelectAllButton" xml:space="preserve"><value>すべて選択</value></data>
+  <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>すべて解除</value></data>
+</root>

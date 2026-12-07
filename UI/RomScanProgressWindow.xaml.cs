@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
+using System.Threading.Tasks;
 using QuickPlayCSharp.Core;
 
 namespace QuickPlayCSharp.UI
@@ -12,9 +13,78 @@ namespace QuickPlayCSharp.UI
         private readonly Stopwatch _elapsed = Stopwatch.StartNew();
         private readonly DispatcherTimer _timer;
         public bool CancelRequested { get; private set; }
+        public bool StopAfterCurrentRequested { get; private set; }
+        private bool _batchMode;
         private bool _completed;
+        private readonly TaskCompletionSource<bool> _closedCompletion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public event EventHandler? CancelRequestedChanged;
+        public void SetBusy()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                BtnCancel.IsEnabled = false;
+                BtnCancel.Content = "處理中…";
+            });
+        }
+
         public void MarkCompleted() => _completed = true;
+
+        public void MarkCompleted(string phase, string message)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _completed = true;
+                TxtPhase.Text = phase;
+                if (_batchMode)
+                    TxtBatchPaths.Visibility = Visibility.Collapsed;
+                TxtCurrent.Text = message;
+                BarProgress.IsIndeterminate = false;
+                BarProgress.Minimum = 0;
+                BarProgress.Maximum = 100;
+                BarProgress.Value = 100;
+                BtnCancel.IsEnabled = true;
+                BtnCancel.Content = "確定";
+                BtnCancel.IsDefault = true;
+            });
+        }
+
+        public void EnableBatchMode()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _batchMode = true;
+                TxtBatchProgress.Visibility = Visibility.Visible;
+                TxtBatchPaths.Visibility = Visibility.Visible;
+                TxtBatchCounts.Visibility = Visibility.Visible;
+                BtnCancel.Content = LocalizationManager.GetString("ScanProgress_BatchStopAfterCurrent");
+            });
+        }
+
+        public void SetBatchProgress(int current, int total, string platform, string romPath, string chdPath)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                TxtBatchProgress.Text = string.Format(LocalizationManager.GetString("ScanProgress_BatchPlatform"), current, total, platform);
+                TxtBatchPaths.Text = string.Format(LocalizationManager.GetString("ScanProgress_BatchPaths"), romPath, chdPath);
+                TxtCurrent.Text = string.Empty;
+            });
+        }
+
+        public void SetBatchCounts(int processed, int total, int succeeded, int failed, int notStarted)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                TxtBatchCounts.Text = string.Format(LocalizationManager.GetString("ScanProgress_BatchCounts"), processed, total, succeeded, failed, notStarted);
+            });
+        }
+
+        public Task WaitForClosedAsync() => _closedCompletion.Task;
+
+        public void CloseWithoutCancellation()
+        {
+            _completed = true;
+            Dispatcher.Invoke(Close);
+        }
 
         public RomScanProgressWindow()
         {
@@ -65,6 +135,21 @@ namespace QuickPlayCSharp.UI
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
+            if (_completed)
+            {
+                Close();
+                return;
+            }
+
+            if (_batchMode)
+            {
+                StopAfterCurrentRequested = true;
+                BtnCancel.IsEnabled = false;
+                BtnCancel.Content = LocalizationManager.GetString("ScanProgress_BatchStopping");
+                TxtPhase.Text = LocalizationManager.GetString("ScanProgress_BatchStopRequested");
+                return;
+            }
+
             CancelRequested = true;
             CancelRequestedChanged?.Invoke(this, EventArgs.Empty);
             BtnCancel.IsEnabled = false;
@@ -73,6 +158,16 @@ namespace QuickPlayCSharp.UI
 
         protected override void OnClosing(CancelEventArgs e)
         {
+            if (!_completed && _batchMode)
+            {
+                StopAfterCurrentRequested = true;
+                e.Cancel = true;
+                BtnCancel.IsEnabled = false;
+                BtnCancel.Content = LocalizationManager.GetString("ScanProgress_BatchStopping");
+                TxtPhase.Text = LocalizationManager.GetString("ScanProgress_BatchStopRequested");
+                return;
+            }
+
             if (!_completed && !CancelRequested)
             {
                 CancelRequested = true;
@@ -84,6 +179,7 @@ namespace QuickPlayCSharp.UI
         protected override void OnClosed(EventArgs e)
         {
             _timer.Stop();
+            _closedCompletion.TrySetResult(true);
             base.OnClosed(e);
         }
     }

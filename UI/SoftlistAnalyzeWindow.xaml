@@ -1,0 +1,52 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.SoftlistAnalyzeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{loc:Loc SoftlistAnalyzeTitle}" xmlns:loc="clr-namespace:QuickPlayCSharp.Core" Height="650" Width="760" MinHeight="500" MinWidth="600"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Text="{loc:Loc SoftlistAnalyzeExecutable}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox x:Name="TxtMameExecutable" Grid.Column="1" Height="28" VerticalContentAlignment="Center" TextChanged="Executable_TextChanged"/>
+            <Button Grid.Column="2" Content="{loc:Loc APW_Browse}" Width="78" Margin="6,0,0,0" Click="BrowseExecutable_Click"/>
+        </Grid>
+        <GroupBox Grid.Row="1" Header="{loc:Loc SoftlistAnalyzeResults}" Padding="8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0" Margin="2,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TxtVersion" VerticalAlignment="Center" FontWeight="Bold" Text="{loc:Loc SoftlistAnalyzeVersionPending}"/>
+                    <Button x:Name="BtnSelectAll" Grid.Column="1" Content="{loc:Loc SoftlistSelectAllButton}" MinWidth="76" Height="26" Margin="6,0,6,0" Click="SelectAll_Click"/>
+                    <Button x:Name="BtnSelectNone" Grid.Column="2" Content="{loc:Loc SoftlistSelectNoneButton}" MinWidth="76" Height="26" Click="SelectNone_Click"/>
+                </Grid>
+                <TreeView x:Name="TreeSoftlist" Grid.Row="1"/>
+            </Grid>
+        </GroupBox>
+        <Grid Grid.Row="2" Margin="0,10,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TxtStatus" Grid.Row="0" VerticalAlignment="Center" Foreground="Gray" Text="{loc:Loc SoftlistAnalyzeInitialStatus}"/>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                <Button x:Name="BtnAnalyze" Content="{loc:Loc SoftlistAnalyzeButton}" Width="90" Height="30" Margin="6,0,0,0" Click="Analyze_Click"/>
+                <Button x:Name="BtnCopyResults" Content="{loc:Loc SoftlistCopyResultsButton}" Width="100" Height="30" Margin="6,0,0,0" Click="CopyResults_Click"/>
+                <Button x:Name="BtnBuildStructure" Content="{loc:Loc SoftlistBuildStructureButton}" Width="110" Height="30" Margin="6,0,0,0" Click="BuildStructure_Click"/>
+                <Button x:Name="BtnAutoScan" Content="{loc:Loc SoftlistAutoScanButton}" Width="115" Height="30" Margin="6,0,0,0" Click="AutoScan_Click" IsEnabled="False"/>
+                <Button x:Name="BtnClose" Content="{loc:Loc APW_Cancel}" Width="75" Height="30" Margin="6,0,0,0" IsCancel="True"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

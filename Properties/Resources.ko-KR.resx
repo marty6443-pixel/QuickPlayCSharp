@@ -5841,4 +5841,30 @@ GPC 버전: {4}
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>다른 범주에 같은 이름의 플랫폼이 이미 있습니다. 이름을 변경하세요.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>이 가져오기 파일에는 {0} 분석 데이터베이스가 없습니다. 플랫폼은 가져왔지만 ROM을 검색하기 전에 '{0} 기본 데이터 분석'을 실행하여 데이터베이스를 만들어 주세요.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(플랫폼 이름을 비워 두면 플랫폼 종류를 이름으로 사용)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>게임 이미지 및 설명서를 확인하는 중...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>플랫폼 이름:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>그룹 선택 시 자동 확장</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>이 플랫폼의 아이콘 및 설명 설정 저장</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root 플랫폼 이름을 입력해야 합니다.</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>장치 이름, ROM 위치 및 CHD 위치 직접 입력</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>이미지 및 설명서 파일 위치 수동 수정</value></data></root>
+<data name="ImportPlatformMissingScannerDatabase"><value>이 가져오기 파일에는 {0} 분석 데이터베이스가 없습니다. 플랫폼은 가져왔지만 ROM을 검색하기 전에 '{0} 기본 데이터 분석'을 실행하여 데이터베이스를 만들어 주세요.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(플랫폼 이름을 비워 두면 플랫폼 종류를 이름으로 사용)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>게임 이미지 및 설명서를 확인하는 중...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>플랫폼 이름:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>그룹 선택 시 자동 확장</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>이 플랫폼의 아이콘 및 설명 설정 저장</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Softlist Root 플랫폼 이름을 입력해야 합니다.</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>장치 이름, ROM 위치 및 CHD 위치 직접 입력</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>이미지 및 설명서 파일 위치 수동 수정</value></data><data name="APW_SoftlistXmlLocation" xml:space="preserve"><value>Softlist XML 폴더:</value></data>
+<data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve"><value>🔎 Softlist 분석 및 스캔</value></data>
+<data name="APW_SelectSoftlistXmlFolder" xml:space="preserve"><value>Softlist XML 폴더 선택</value></data>
+<data name="SoftlistAnalyzeTitle" xml:space="preserve"><value>Softlist 분석 및 스캔</value></data>
+<data name="SoftlistAnalyzeExecutable" xml:space="preserve"><value>에뮬레이터 실행 파일:</value></data>
+<data name="SoftlistAnalyzeResults" xml:space="preserve"><value>분석 결과</value></data>
+<data name="SoftlistAnalyzeVersionPending" xml:space="preserve"><value>Softlist 버전: 분석되지 않음</value></data>
+<data name="SoftlistAnalyzeInitialStatus" xml:space="preserve"><value>MAME 실행 파일을 선택한 다음 분석을 누르세요.</value></data>
+<data name="SoftlistAnalyzeButton" xml:space="preserve"><value>분석</value></data>
+<data name="SoftlistAutoScanButton" xml:space="preserve"><value>ROM 자동 스캔</value></data>
+<data name="SoftlistBuildStructureButton" xml:space="preserve"><value>플랫폼 구조 만들기</value></data>
+<data name="SoftlistConfirmAddButton" xml:space="preserve"><value>추가 확인</value></data>
+<data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve"><value>분석 완료: 후보 플랫폼 {0}개.</value></data>
+<data name="SoftlistAnalyzeFoundStatus" xml:space="preserve"><value>Softlist 연결이 있는 MAME machine {0}개를 찾았습니다.</value></data>
+<data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>올바른 MAME 실행 파일을 선택하세요.</value></data>
+<data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>먼저 분석을 실행하세요.</value></data>
+
+  <!-- Softlist analysis result actions -->
+  <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>결과 복사</value></data>
+  <data name="SoftlistCopyNoResults" xml:space="preserve"><value>복사할 분석 결과가 없습니다.</value></data>
+  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>후보 플랫폼 수</value></data>
+  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve"><value>제외된 클론 수</value></data>
+  <data name="SoftlistCopyCompletedStatus" xml:space="preserve"><value>분석 결과를 클립보드에 복사했습니다.</value></data>
+  <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>비교 완료: 3단계 플랫폼 {0}개, 4단계 XML {1}개. 존재하지 않는 XML은 숨겼습니다. 제외된 Clone: {2}</value></data>
+  <data name="SoftlistSelectAllButton" xml:space="preserve"><value>모두 선택</value></data>
+  <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>모두 선택 해제</value></data>
+</root>

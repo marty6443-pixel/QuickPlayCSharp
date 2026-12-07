@@ -12,6 +12,17 @@ using static QuickPlayCSharp.UI.MainWindow;
 
 namespace QuickPlayCSharp.UI
 {
+    /// <summary>一次 Softlist 批次掃描共用的使用者選項；各第四層仍使用自己的路徑與模擬器參數。</summary>
+    public sealed class AdvancedScanBatchOptions
+    {
+        public Guid EmulatorId { get; set; }
+        public int RomScanMode { get; set; }
+        public bool IsChdMergeType { get; set; }
+        public bool IsQuickMode { get; set; }
+        public int AutoGroupMode { get; set; }
+        public bool ImportPlatformBasicData { get; set; }
+    }
+
     public partial class AdvancedScanWindow : Window
     {
         // 供主視窗讀取的公用引數成果
@@ -48,13 +59,63 @@ namespace QuickPlayCSharp.UI
         }
 
         private List<ExtItem> _extList = new List<ExtItem>();
+        private readonly bool _disableConfirmAdd;
 
         // 🎯【核心大改裝】：宣告一個動態同步的字串集合，專門與 XAML 的 LstTargetFolders 物理連動
         private ObservableCollection<string> _scanFolderList = new ObservableCollection<string>();
 
-        public AdvancedScanWindow(CustomPlatformConfig config)
+        public AdvancedScanWindow(CustomPlatformConfig config) : this(config, disableConfirmAdd: false)
+        {
+        }
+
+        // Softlist 分析流程目前只借用 ROM 掃描設定視窗；此模式下暫不允許確定新增。
+        public AdvancedScanWindow(CustomPlatformConfig config, AdvancedScanBatchOptions batchOptions)
+            : this(config, disableConfirmAdd: false)
+        {
+            if (batchOptions == null) throw new ArgumentNullException(nameof(batchOptions));
+
+            var selected = (config.Emulators ?? new List<Emulator>())
+                .FirstOrDefault(e => e.Id == batchOptions.EmulatorId);
+            if (selected == null)
+                throw new InvalidOperationException($"平台 {config.PlatformName} 沒有可用的模擬器設定。");
+
+            SelectedEmulator = selected;
+            RomScanMode = batchOptions.RomScanMode;
+            IsMergeType = RomScanMode == 0;
+            IsChdMergeType = batchOptions.IsChdMergeType;
+            AutoGroupMode = batchOptions.AutoGroupMode;
+            ChkQuickMode.IsChecked = batchOptions.IsQuickMode;
+            ChkImportPlatformBasicData.IsChecked = batchOptions.ImportPlatformBasicData;
+            FilteredExtensions = (config.AllowedExtensions ?? new List<string>()).ToList();
+            TargetScanDirectories = (config.ScanDirectories ?? new List<string>()).ToList();
+            TargetScanDirectory = TargetScanDirectories.FirstOrDefault() ?? string.Empty;
+        }
+
+        public AdvancedScanBatchOptions CreateBatchOptions()
+        {
+            if (SelectedEmulator == null)
+                throw new InvalidOperationException("尚未選擇模擬器核心。");
+
+            return new AdvancedScanBatchOptions
+            {
+                EmulatorId = SelectedEmulator.Id,
+                RomScanMode = RomScanMode,
+                IsChdMergeType = IsChdMergeType,
+                IsQuickMode = IsQuickMode,
+                AutoGroupMode = AutoGroupMode,
+                ImportPlatformBasicData = ImportPlatformBasicData
+            };
+        }
+
+        public AdvancedScanWindow(CustomPlatformConfig config, bool disableConfirmAdd)
         {
             InitializeComponent();
+            _disableConfirmAdd = disableConfirmAdd;
+            if (_disableConfirmAdd)
+            {
+                BtnConfirm.IsEnabled = false;
+                BtnConfirm.IsDefault = false;
+            }
 
             string category = config.Category ?? string.Empty;
             string platName = config.PlatformName ?? string.Empty;
@@ -489,6 +550,9 @@ namespace QuickPlayCSharp.UI
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
+            if (_disableConfirmAdd)
+                return;
+
             bool isManual = TabScanMode.SelectedItem == TabManual;
             Emulator emu = isManual ? (CboEmulatorManual.SelectedItem as Emulator)! : (CboEmulator.SelectedItem as Emulator)!;
             Emulator? emu_arcade = CboEmulatorArcade.SelectedItem as Emulator;

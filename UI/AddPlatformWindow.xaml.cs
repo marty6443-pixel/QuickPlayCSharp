@@ -23,11 +23,14 @@ namespace QuickPlayCSharp.UI
         public string PlatformBaseName { get; private set; } = string.Empty;
         public string PlatformSuffix { get; private set; } = string.Empty;
         public string PlatformRole { get; private set; } = "General";
+        // 明確標示目前編輯的是否為 Softlist 第二層 Root，避免 MainWindow 依賴 TabControl.SelectedIndex 判斷。
+        public bool IsSoftlistRootPlatform { get; private set; }
         public string ParentPlatformName { get; private set; } = string.Empty;
         public List<string> ParsedDirectories { get; private set; } = new List<string>();
         public List<string> ParsedExtensions { get; private set; } = new List<string>();
         public List<string> RomDirectories { get; set; } = new List<string>();
         public List<string> ChdDirectories { get; set; } = new List<string>();
+        public string SoftlistXmlDirectory { get; private set; } = string.Empty;
         public List<string> RomExtensions { get; set; } = new List<string>();
         public List<string> ChdExtensions { get; set; } = new List<string>();
         public bool IsDeleted { get; private set; } = false;
@@ -190,6 +193,7 @@ namespace QuickPlayCSharp.UI
                 var softlistResolution = SoftlistPlatformResolver.Resolve(existingConfig, _allPlatforms);
                 bool isDeviceTarget = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
                 bool isSoftlistRoot = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+                IsSoftlistRootPlatform = isSoftlistRoot;
                 bool isSoftlistCategory = softlistResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
                 bool isSoftlistTarget = isSoftlistRoot || isSoftlistCategory;
 
@@ -247,6 +251,7 @@ namespace QuickPlayCSharp.UI
                     if (!CboPlatformIcon_Device.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
                         SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Device.SelectedItem = SelectedPlatformIcon;
+                    TxtSuggestedIconName_Device.Text = FormatSuggestedIconName(existingConfig.SuggestedIconName);
                     TxtOnlineImageSearchPlatformName_Device.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
 
                     if (this.FindName("BtnDelete") is Button btnDelete)
@@ -268,7 +273,14 @@ namespace QuickPlayCSharp.UI
                         TxtSoftlistCategory.Text = "Softlist";
                         TxtSoftlistCategory.IsReadOnly = true;
                         GridSoftlistRootSuffix.Visibility = Visibility.Visible;
-                        TxtSoftlistRootSuffix.Text = rootSuffix;
+                        PnlSoftlistRootPaths.Visibility = Visibility.Visible;
+                        TxtSoftlistXmlRootDir.Text = existingConfig.SoftlistXmlDirectory ?? string.Empty;
+                        TxtSoftlistRootRomDir.Text = string.Join(";", existingConfig.ScanDirectories ?? new List<string>());
+                        TxtSoftlistRootChdDir.Text = string.Join(";", existingConfig.ChdDirectories ?? new List<string>());
+                        // 編輯 Softlist Root 時顯示完整平台名稱，而非內部使用的副名稱。
+                        if (LblSoftlistRootSuffix != null)
+                            LblSoftlistRootSuffix.Text = LocalizationManager.GetString("APW_PlatformName");
+                        TxtSoftlistRootSuffix.Text = platName;
                         TxtSoftlistRootSuffix.IsReadOnly = true;
                     }
                     else
@@ -284,6 +296,7 @@ namespace QuickPlayCSharp.UI
                         TxtSoftlistCategory.Text = displayPlatformName;
                         TxtSoftlistCategory.IsReadOnly = true;
                         GridSoftlistRootSuffix.Visibility = Visibility.Collapsed;
+                        PnlSoftlistRootPaths.Visibility = Visibility.Collapsed;
                     }
 
                     string savedIcon = Path.GetFileName(existingConfig.PlatformIcon);
@@ -291,6 +304,7 @@ namespace QuickPlayCSharp.UI
                     if (!CboPlatformIcon_Softlist.Items.Cast<object>().Any(item => string.Equals(item?.ToString(), SelectedPlatformIcon, StringComparison.OrdinalIgnoreCase)))
                         SelectedPlatformIcon = "series.ico";
                     CboPlatformIcon_Softlist.SelectedItem = SelectedPlatformIcon;
+                    TxtSuggestedIconName_Softlist.Text = FormatSuggestedIconName(existingConfig.SuggestedIconName);
                     TxtOnlineImageSearchPlatformName_Softlist.Text = existingConfig.OnlineImageSearchPlatformName ?? string.Empty;
                     ChkAutoCollapseSoftlist.IsChecked = existingConfig.AutoCollapseSoftlist;
                     RdoSoftlistCollapseOneLevel.IsChecked = existingConfig.SoftlistCollapseOneLevel;
@@ -313,6 +327,11 @@ namespace QuickPlayCSharp.UI
                     CboArcadeType.IsEnabled = false;
                     TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
                     TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
+                    TxtSoftlistXmlDirectory.Text = existingConfig.SoftlistXmlDirectory ?? string.Empty;
+                    GridSoftlistXmlDirectory.Visibility =
+                        string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existingConfig.PlatformBaseName, "Softlist", StringComparison.OrdinalIgnoreCase)
+                            ? Visibility.Visible : Visibility.Collapsed;
 
                     string arcadeBaseName = existingConfig.PlatformBaseName ?? string.Empty;
                     string arcadeSuffix = existingConfig.PlatformSuffix ?? string.Empty;
@@ -717,6 +736,15 @@ namespace QuickPlayCSharp.UI
         }
 
 
+        private static string FormatSuggestedIconName(string? iconName)
+        {
+            if (string.IsNullOrWhiteSpace(iconName))
+                return string.Empty;
+
+            string fileName = Path.GetFileNameWithoutExtension(iconName.Trim());
+            return string.IsNullOrWhiteSpace(fileName) ? string.Empty : fileName + ".ico";
+        }
+
         private string GetCurrentOnlineImageSearchPlatformName()
         {
             return GeneralPlatform.SelectedIndex switch
@@ -808,9 +836,7 @@ namespace QuickPlayCSharp.UI
             else if (GeneralPlatform.SelectedIndex == 1) // 大型電玩
             {
                 SelectedCategory = "大型電玩";
-                string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Tag?.ToString()
-                    ?? (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString()
-                    ?? "MAME";
+                string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "MAME";
                 bool isSoftlistKind = selectedPlatformKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
                 bool isGeneralKind = selectedPlatformKind.Equals("General", StringComparison.OrdinalIgnoreCase);
                 PlatformBaseName = isSoftlistKind ? "Softlist" : (isGeneralKind ? string.Empty : "Arcade");
@@ -895,6 +921,7 @@ namespace QuickPlayCSharp.UI
                 // 匯出資料到類別層級的屬性，供外部呼叫者讀取
                 if (!isGeneralKind)
                 {
+                    SoftlistXmlDirectory = isSoftlistKind ? TxtSoftlistXmlDirectory.Text.Trim() : (_existingConfig?.SoftlistXmlDirectory ?? string.Empty);
                     RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
                     RomExtensions = new List<string> { ".zip" };
                     ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
@@ -910,20 +937,42 @@ namespace QuickPlayCSharp.UI
                     return;
                 }
 
+                // 修改既有平台時，必須以載入時的完整平台 metadata 判斷層級，
+                // 不可只依賴 PlatformRole（此視窗的輸出屬性預設為 General），
+                // 也不可假設新版 Softlist Root 一定以「Softlist」作為名稱前綴。
+                // 否則自訂名稱的第二層 Root 會被誤判成第三層，儲存時被改名並斷開子平台關聯。
                 bool editingSoftlistRoot =
                     !_isNewPlatform &&
-                    (string.Equals(PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
-                     _originalPlatformName.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                     (_originalPlatformName.StartsWith("Softlist-", StringComparison.OrdinalIgnoreCase) &&
-                      !_originalPlatformName.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)));
+                    _existingConfig != null &&
+                    SoftlistPlatformResolver.IsSoftlistRoot(_existingConfig, _allPlatforms);
 
                 if (editingSoftlistRoot)
                 {
-                    PlatformBaseName = "Softlist";
-                    PlatformSuffix = TxtSoftlistRootSuffix.Text.Trim();
-                    if (!ValidatePlatformSuffix(PlatformSuffix))
-                        return;
-                    PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
+                    IsSoftlistRootPlatform = true;
+                    SoftlistXmlDirectory = TxtSoftlistXmlRootDir.Text.Trim();
+                    RomDirectories = TxtSoftlistRootRomDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(d => d.Trim()).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    ChdDirectories = TxtSoftlistRootChdDir.Text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(d => d.Trim()).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    // 第二層 Root 的 ROM / CHD 欄位只保存資料夾路徑，
+                    // 不在這裡設定或改寫檔案副檔名。
+                    if (!_isNewPlatform && _existingConfig != null)
+                    {
+                        // 編輯既有第二層 Root 時，完整保留原平台識別資料。
+                        // UI 顯示完整平台名稱，但不得把 TxtSoftlistCategory 的固定文字「Softlist」
+                        // 當成新平台名稱，也不得覆寫原本 PlatformBaseName。
+                        PlatformBaseName = string.IsNullOrWhiteSpace(_existingConfig.PlatformBaseName)
+                            ? (_existingConfig.PlatformName ?? _originalPlatformName)
+                            : _existingConfig.PlatformBaseName;
+                        PlatformSuffix = _existingConfig.PlatformSuffix ?? string.Empty;
+                        PlatformName = _existingConfig.PlatformName ?? _originalPlatformName;
+                    }
+                    else
+                    {
+                        PlatformBaseName = "Softlist";
+                        PlatformSuffix = TxtSoftlistRootSuffix.Text.Trim();
+                        if (!ValidatePlatformSuffix(PlatformSuffix))
+                            return;
+                        PlatformName = BuildRootPlatformName(PlatformBaseName, PlatformSuffix);
+                    }
                     PlatformRole = "SoftlistRoot";
                     ParentPlatformName = string.Empty;
                 }
@@ -1288,11 +1337,11 @@ namespace QuickPlayCSharp.UI
 
         private void CboArcadeType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (GridSoftlistXmlDirectory != null)
+                GridSoftlistXmlDirectory.Visibility = CboArcadeType.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
             if (CboPlatformIcon_Arcade == null) return;
 
-            string selectedKind = CboArcadeType.SelectedItem is ComboBoxItem item
-                ? item.Tag?.ToString() ?? item.Content?.ToString() ?? "MAME"
-                : "MAME";
+            string selectedKind = CboArcadeType.SelectedItem is ComboBoxItem item ? item.Tag?.ToString() ?? item.Content?.ToString() ?? "MAME" : "MAME";
             bool isSoftlistKind = selectedKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
             bool isGeneralKind = selectedKind.Equals("General", StringComparison.OrdinalIgnoreCase);
             if (PnlArcadeGeneralPaths != null)
@@ -1495,6 +1544,31 @@ namespace QuickPlayCSharp.UI
                 TxtDeviceName.Text = fileNameWithoutExt;
             }
         }
+        private void BtnBrowseSoftlistXmlRootDir_Click(object sender, RoutedEventArgs e)
+        {
+            string? path = PathBrowserHelper.BrowseFolder(TxtSoftlistXmlRootDir.Text, LocalizationManager.GetString("APW_SelectSoftlistXmlFolder"));
+            if (path != null) TxtSoftlistXmlRootDir.Text = path;
+        }
+        private void BtnBrowseSoftlistRootRomDir_Click(object sender, RoutedEventArgs e)
+        {
+            string? path = PathBrowserHelper.BrowseFolder(TxtSoftlistRootRomDir.Text, LocalizationManager.GetString("APW_SelectArcadeRomFolder"));
+            if (path != null) TxtSoftlistRootRomDir.Text = path;
+        }
+        private void BtnBrowseSoftlistRootChdDir_Click(object sender, RoutedEventArgs e)
+        {
+            string? path = PathBrowserHelper.BrowseFolder(TxtSoftlistRootChdDir.Text, LocalizationManager.GetString("APW_SelectArcadeChdFolder"));
+            if (path != null) TxtSoftlistRootChdDir.Text = path;
+        }
+
+        private void BtnBrowseSoftlistXmlDirectory_Click(object sender, RoutedEventArgs e)
+        {
+            string? selectedPath = PathBrowserHelper.BrowseFolder(
+                TxtSoftlistXmlDirectory.Text,
+                LocalizationManager.GetString("APW_SelectSoftlistXmlFolder"));
+            if (selectedPath != null)
+                TxtSoftlistXmlDirectory.Text = selectedPath;
+        }
+
         // 🕹️ 大型電玩 ROM 資料夾瀏覽按鈕事件
         private void BtnBrowseRomDir_Click(object sender, RoutedEventArgs e)
         {

@@ -27,6 +27,7 @@ namespace QuickPlayCSharp.UI
             _scannerType = string.IsNullOrWhiteSpace(scannerType) ? "MAME" : scannerType.Trim();
             _jsonPath = GetMameDatabasePath(_platformName, _scannerType);
             TxtCurrentPlatform.Text = $"目前平台: {_platformName}";
+            LoadToolWindowSettings();
             Title = $"{LocalizationManager.GetString("Mame_Title").Replace("MAME", _scannerType, StringComparison.OrdinalIgnoreCase)} - {_platformName}";
             TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");
             LoadExistingDbInfo();
@@ -36,6 +37,28 @@ namespace QuickPlayCSharp.UI
         {
             return PlatformDatabaseManager.GetDatabasePath(platformName, scannerType);
         }
+        private void LoadToolWindowSettings()
+        {
+            var settings = ToolWindowSettingsStore.Load<MameToolWindowSettings>(_platformName, "mame");
+            if (settings == null) return;
+            TxtXmlPath.Text = settings.ExecutablePath;
+            TxtLangIniPath.Text = settings.LanguageIniPath;
+            TxtCatIniPath.Text = settings.CategoryIniPath;
+            TxtTranslationListPath.Text = settings.TranslationListPath;
+        }
+
+        private void SaveToolWindowSettings()
+        {
+            // 空字串也必須寫入，代表使用者明確清空該欄位。
+            ToolWindowSettingsStore.Save(_platformName, "mame", new MameToolWindowSettings
+            {
+                ExecutablePath = TxtXmlPath.Text.Trim(),
+                LanguageIniPath = TxtLangIniPath.Text.Trim(),
+                CategoryIniPath = TxtCatIniPath.Text.Trim(),
+                TranslationListPath = TxtTranslationListPath.Text.Trim()
+            });
+        }
+
         private void LoadExistingDbInfo()
         {
             if (File.Exists(_jsonPath))
@@ -57,6 +80,8 @@ namespace QuickPlayCSharp.UI
 
         private async Task GenerateDatabaseAsync()
         {
+            // 每次按下「產生資料庫」都先記錄四個欄位；空白值同樣會覆寫舊值。
+            SaveToolWindowSettings();
             const bool useMameExe = true;
             string inputPath = TxtXmlPath.Text.Trim();
             string xmlPath = inputPath;
