@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -109,7 +109,7 @@
     <value>💾 バックアップと復元</value>
   </data>
   <data name="BuildBasicGameData" xml:space="preserve">
-    <value>🗃️ プラットフォーム基本ゲームデータを作成</value>
+    <value>🗃️ すべてのプラットフォーム基本データを作成</value>
   </data>
   <data name="FullGameDataDiagnostic" xml:space="preserve">
     <value>📝 ゲームデータ全体の診断</value>
@@ -5858,7 +5858,7 @@ GPC バージョン: {4}
 <data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>有効な MAME 実行ファイルを選択してください。</value></data>
 <data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>先に分析してください。</value></data>
 
-  <!-- Softlist analysis result actions -->
+  
   <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>結果をコピー</value></data>
   <data name="SoftlistCopyNoResults" xml:space="preserve"><value>コピーできる分析結果がありません。</value></data>
   <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>候補プラットフォーム数</value></data>
@@ -5867,4 +5867,10 @@ GPC バージョン: {4}
   <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>照合完了：第3階層プラットフォーム {0} 件、第4階層 XML {1} 件。不存在する XML は非表示です。除外した Clone：{2}</value></data>
   <data name="SoftlistSelectAllButton" xml:space="preserve"><value>すべて選択</value></data>
   <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>すべて解除</value></data>
+  <data name="PlatformDataBuildSingleMenu" xml:space="preserve">
+    <value>プラットフォーム基本データを作成</value>
+  </data>
+  <data name="PlatformDataBuildSingleConfirm" xml:space="preserve">
+    <value>「{0}」のみの基本データを作成しますか？</value>
+  </data>
 </root>

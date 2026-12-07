@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -109,7 +109,7 @@
     <value>💾 Copia de seguridad y restauración</value>
   </data>
   <data name="BuildBasicGameData" xml:space="preserve">
-    <value>🗃️ Crear datos básicos de juegos de la plataforma</value>
+    <value>🗃️ Crear datos básicos de todas las plataformas</value>
   </data>
   <data name="FullGameDataDiagnostic" xml:space="preserve">
     <value>📝 Diagnóstico completo de datos de juegos</value>
@@ -5865,7 +5865,7 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
 <data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>Seleccione un ejecutable MAME válido.</value></data>
 <data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>Analice primero.</value></data>
 
-  <!-- Softlist analysis result actions -->
+  
   <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>Copiar resultados</value></data>
   <data name="SoftlistCopyNoResults" xml:space="preserve"><value>No hay resultados de análisis para copiar.</value></data>
   <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>Plataformas candidatas</value></data>
@@ -5874,4 +5874,10 @@ Se sobrescribirán los datos de la plataforma con el mismo nombre. Se comprobar�
   <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>Comparación completada: {0} plataformas de nivel 3 y {1} XML de nivel 4. Los XML inexistentes están ocultos. Clones excluidos : {2}</value></data>
   <data name="SoftlistSelectAllButton" xml:space="preserve"><value>Seleccionar todo</value></data>
   <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>Deseleccionar todo</value></data>
+  <data name="PlatformDataBuildSingleMenu" xml:space="preserve">
+    <value>Crear datos básicos de la plataforma</value>
+  </data>
+  <data name="PlatformDataBuildSingleConfirm" xml:space="preserve">
+    <value>¿Crear únicamente los datos básicos de “{0}”?</value>
+  </data>
 </root>

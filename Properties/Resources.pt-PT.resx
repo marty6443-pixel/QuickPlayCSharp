@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -109,7 +109,7 @@
     <value>💾 Cópia de segurança e restauro</value>
   </data>
   <data name="BuildBasicGameData" xml:space="preserve">
-    <value>🗃️ Criar dados base de jogos da plataforma</value>
+    <value>🗃️ Criar dados básicos de todas as plataformas</value>
   </data>
   <data name="FullGameDataDiagnostic" xml:space="preserve">
     <value>📝 Diagnóstico completo dos dados dos jogos</value>
@@ -5865,7 +5865,7 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
 <data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>Selecione um executável MAME válido.</value></data>
 <data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>Faça a análise primeiro.</value></data>
 
-  <!-- Softlist analysis result actions -->
+  
   <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>Copiar resultados</value></data>
   <data name="SoftlistCopyNoResults" xml:space="preserve"><value>Não existem resultados de análise para copiar.</value></data>
   <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>Plataformas candidatas</value></data>
@@ -5874,4 +5874,10 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos. Clones excluídos: {2}</value></data>
   <data name="SoftlistSelectAllButton" xml:space="preserve"><value>Selecionar tudo</value></data>
   <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>Desmarcar tudo</value></data>
+  <data name="PlatformDataBuildSingleMenu" xml:space="preserve">
+    <value>Criar dados básicos da plataforma</value>
+  </data>
+  <data name="PlatformDataBuildSingleConfirm" xml:space="preserve">
+    <value>Criar apenas os dados básicos de “{0}”?</value>
+  </data>
 </root>

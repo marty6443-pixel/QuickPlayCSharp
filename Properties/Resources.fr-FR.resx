@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -109,7 +109,7 @@
     <value>💾 Sauvegarde et restauration</value>
   </data>
   <data name="BuildBasicGameData" xml:space="preserve">
-    <value>🗃️ Créer les données de base des plateformes</value>
+    <value>🗃️ Créer les données de base de toutes les plateformes</value>
   </data>
   <data name="FullGameDataDiagnostic" xml:space="preserve">
     <value>📝 Diagnostic complet des données de jeu</value>
@@ -5865,7 +5865,7 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
 <data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>Sélectionnez un exécutable MAME valide.</value></data>
 <data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>Veuillez d’abord lancer l’analyse.</value></data>
 
-  <!-- Softlist analysis result actions -->
+  
   <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>Copier les résultats</value></data>
   <data name="SoftlistCopyNoResults" xml:space="preserve"><value>Aucun résultat d’analyse à copier.</value></data>
   <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>Plateformes candidates</value></data>
@@ -5874,4 +5874,10 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>Comparaison terminée : {0} plateformes de niveau 3 et {1} XML de niveau 4. Les XML absents sont masqués. Clones exclus : {2}</value></data>
   <data name="SoftlistSelectAllButton" xml:space="preserve"><value>Tout sélectionner</value></data>
   <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>Tout désélectionner</value></data>
+  <data name="PlatformDataBuildSingleMenu" xml:space="preserve">
+    <value>Créer les données de base de la plateforme</value>
+  </data>
+  <data name="PlatformDataBuildSingleConfirm" xml:space="preserve">
+    <value>Créer uniquement les données de base de « {0} » ?</value>
+  </data>
 </root>
