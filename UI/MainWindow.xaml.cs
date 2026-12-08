@@ -5976,26 +5976,60 @@ namespace QuickPlayCSharp.UI
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}");
+                GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}");
+
                 // 僅在 UI 執行緒複製欄位；群組索引與檢查放到背景，避免卡住初始化 / F5。
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
                     .Select(ToGameDataDiagnosticRow).ToList();
-                //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Snapshot] RowCount={rows.Count}");
+
+                int parentCount = rows.Count(r => r.IsGroupParent);
+                int childCount = rows.Count(r => r.IsGroupChild);
+                int bothCount = rows.Count(r => r.IsGroupParent && r.IsGroupChild);
+                int noGroupIdCount = rows.Count(r => (r.IsGroupParent || r.IsGroupChild) && string.IsNullOrWhiteSpace(r.GroupId));
+
+                GpcDebug.WriteLine(
+                    $"[GameDataDiagnostic][Lightweight][Snapshot] RowCount={rows.Count}; ParentCount={parentCount}; ChildCount={childCount}; ParentAndChildCount={bothCount}; MissingGroupIdCount={noGroupIdCount}");
+
+                foreach (var platformGroup in rows
+                    .GroupBy(r => r.Platform ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .OrderByDescending(g => g.Count())
+                    .Take(30))
+                {
+                    GpcDebug.WriteLine(
+                        $"[GameDataDiagnostic][Lightweight][Platform] Platform='{platformGroup.Key}'; RowCount={platformGroup.Count()}; ParentCount={platformGroup.Count(r => r.IsGroupParent)}; ChildCount={platformGroup.Count(r => r.IsGroupChild)}");
+                }
+
                 var issues = await Task.Run(() => CheckGameDataRows(rows, LocalizationManager.GetString("DiagReportSourceMemory")));
-                //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Result] RowCount={rows.Count}; IssueCount={issues.Count}; ElapsedMs={stopwatch.ElapsedMilliseconds}");
-                //foreach (string issue in issues.Take(30)) GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] {issue}");
-                //if (issues.Count > 30) GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue] 其餘 {issues.Count - 30} 項略過，請執行完整診斷查看報告。");
+
+                string errorLabel = LocalizationManager.GetString("DiagSeverityError");
+                string warningLabel = LocalizationManager.GetString("DiagSeverityWarning");
+                string repairableLabel = LocalizationManager.GetString("DiagSeverityRepairable");
+                int errorCount = issues.Count(issue => !string.IsNullOrEmpty(errorLabel) && issue.Contains(errorLabel, StringComparison.OrdinalIgnoreCase));
+                int warningCount = issues.Count(issue => !string.IsNullOrEmpty(warningLabel) && issue.Contains(warningLabel, StringComparison.OrdinalIgnoreCase));
+                int repairableCount = issues.Count(issue => !string.IsNullOrEmpty(repairableLabel) && issue.Contains(repairableLabel, StringComparison.OrdinalIgnoreCase));
+
+                GpcDebug.WriteLine(
+                    $"[GameDataDiagnostic][Lightweight][Result] RowCount={rows.Count}; IssueCount={issues.Count}; ErrorCount={errorCount}; WarningCount={warningCount}; RepairableCount={repairableCount}; ElapsedMs={stopwatch.ElapsedMilliseconds}");
+
+                // 輕量檢查的完整異常明細寫入 Debug Log，方便確認 1,000+ 項究竟由哪些規則觸發。
+                for (int i = 0; i < issues.Count; i++)
+                {
+                    GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Issue {i + 1}/{issues.Count}] {issues[i]}");
+                }
 
                 // 正常時不打擾使用者；只在 Debug Output 留下診斷流程與異常摘要。
                 if (issues.Count > 0 && TxtStatus != null)
                 {
                     TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusDataIssues"), issues.Count);
                 }
+
+                GpcDebug.WriteLine(
+                    $"[GameDataDiagnostic][Lightweight][End] ElapsedMs={stopwatch.ElapsedMilliseconds}; IssueCount={issues.Count}");
             }
-            catch (Exception)// ex)
+            catch (Exception ex)
             {
-                // 輕量診斷失敗時不阻斷啟動 / F5，但留下可追蹤的 Debug 訊息。
-                //GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Exception] ElapsedMs={stopwatch.ElapsedMilliseconds}; {ex}");
+                // 輕量診斷失敗時不阻斷啟動 / F5，但完整記錄例外供追查。
+                GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Exception] ElapsedMs={stopwatch.ElapsedMilliseconds}; {ex}");
             }
         }
 
@@ -11278,6 +11312,9 @@ namespace QuickPlayCSharp.UI
                     var bitmap = new System.Windows.Media.Imaging.BitmapImage();
                     bitmap.BeginInit();
                     bitmap.UriSource = new Uri(iconRelativePath);
+                    // F5 重建平台樹時，忽略 WPF 對相同檔案 URI 的舊圖片快取，
+                    // 讓使用者直接替換 icons 資料夾中的 ICO 後能立即看到新圖示。
+                    bitmap.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
                     bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
                     bitmap.EndInit();
                     img.Source = bitmap;
