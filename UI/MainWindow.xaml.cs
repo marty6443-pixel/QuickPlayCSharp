@@ -185,6 +185,7 @@ namespace QuickPlayCSharp.UI
         private GameRom? _groupAnchorIdentityUpdateTarget = null;
         // 僅在群組操作後刷新時啟用細部計時，避免一般操作產生大量診斷記錄。
         private bool _isProfilingGroupRefresh = false;
+        private string _activeGroupRefreshOperation = "";
         private bool _romTrackingReady = false;
         private bool _romCacheRequiresFullSync = true;
         private long _romCacheFullSyncVersion = 0;
@@ -12855,7 +12856,7 @@ namespace QuickPlayCSharp.UI
                 traditionalSortSetupMs = sortSetupTimer.ElapsedMilliseconds;
 
                 GpcDebug.WriteLine(
-                    $"[GPC-PERF][DataGridSortDetail] tag={tagStr}; scopeCount={filteredScope.Count}; " +
+                    $"[GPC-PERF][DataGridSortDetail] groupOperation={_activeGroupRefreshOperation}; tag={tagStr}; scopeCount={filteredScope.Count}; " +
                     $"sortDescriptionSetupMs={sortDescriptionSetupMs}; collectionViewRefreshMs={collectionViewRefreshMs}; " +
                     $"sortSetupTotalMs={traditionalSortSetupMs}; sortDiagnosticEnumerationMs={sortDiagnosticMs}");
 
@@ -22925,34 +22926,19 @@ namespace QuickPlayCSharp.UI
                 !selectedParent.IsGroupExpanded &&
                 !_isAutoExpandingSelectedParent)
             {
+                Stopwatch autoExpandQueueTimer = Stopwatch.StartNew();
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    GpcDebug.WriteLine(
+                        $"[GroupAutoExpand][DispatcherCallback] trigger=DataGridSelection; " +
+                        $"queueDelayMs={autoExpandQueueTimer.ElapsedMilliseconds}");
                     if (_isModernCardView ||
                         !ReferenceEquals(RomDataGrid.SelectedItem, selectedParent) ||
                         !selectedParent.IsGroupParent || selectedParent.IsGroupExpanded)
                         return;
 
-                    _isAutoExpandingSelectedParent = true;
-                    try
-                    {
-                        selectedParent.IsGroupExpanded = true;
-                        string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
-                        if (_groupMap.TryGetValue(mapKey, out var children))
-                        {
-                            foreach (var child in children)
-                            {
-                                child.IsVisibleOnList = true;
-                                if (child.IsGroupChild)
-                                    child.DisplayMargin = "24,0,0,0";
-                            }
-                        }
-
-                        _ = ExecuteActualRefresh();
-                    }
-                    finally
-                    {
-                        _isAutoExpandingSelectedParent = false;
-                    }
+                    _ = ExecuteAutoExpandSelectedGroupAsync(
+                        selectedParent, "DataGridSelection", "DataGrid");
                 }), System.Windows.Threading.DispatcherPriority.Background);
             }
 
@@ -32863,6 +32849,87 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 : string.Format(LocalizationManager.GetString("MainBatchGroupsCollapsed"), selectedParents.Count);
         }
 
+        // 自動展開統一入口：完整等待刷新結束，避免刷新尚未完成就解除防重入旗標。
+        // 此階段只增加診斷，不改變既有 ExecuteActualRefresh() 的刷新範圍。
+        private async Task ExecuteAutoExpandSelectedGroupAsync(GameRom selectedParent, string trigger, string view)
+        {
+            if (selectedParent == null || _isAutoExpandingSelectedParent)
+            {
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][Skip] trigger={trigger}; view={view}; " +
+                    $"reason={(selectedParent == null ? "NullTarget" : "AlreadyExpanding")}");
+                return;
+            }
+
+            Stopwatch totalTimer = Stopwatch.StartNew();
+            int childCount = 0;
+            string platform = selectedParent.Platform ?? string.Empty;
+            string groupId = selectedParent.GroupId ?? string.Empty;
+
+            _isAutoExpandingSelectedParent = true;
+            GpcDebug.WriteLine(
+                $"[GroupAutoExpand][Start] trigger={trigger}; view={view}; " +
+                $"platform={platform}; groupId={groupId}; " +
+                $"romCount={_allScannedRoms?.Count ?? 0}; filteredCount={_allFilteredGames?.Count ?? 0}");
+
+            try
+            {
+                Stopwatch stateTimer = Stopwatch.StartNew();
+                selectedParent.IsGroupExpanded = true;
+                string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
+                bool mapFound = _groupMap.TryGetValue(mapKey, out var children);
+                if (mapFound && children != null)
+                {
+                    foreach (var child in children)
+                    {
+                        child.IsVisibleOnList = true;
+                        if (child.IsGroupChild)
+                        {
+                            child.DisplayMargin = "24,0,0,0";
+                            childCount++;
+                        }
+                    }
+                }
+
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][StateUpdated] trigger={trigger}; view={view}; " +
+                    $"elapsedMs={stateTimer.ElapsedMilliseconds}; childCount={childCount}; " +
+                    $"mapFound={mapFound}");
+
+                // 自動展開只改變目前群組的可見狀態，不需要重建整棵平台樹，
+                // 也不需要重建右側預覽。沿用手動群組展開使用的局部刷新流程，
+                // 保留排序、選取與捲動定位處理。
+                Stopwatch refreshTimer = Stopwatch.StartNew();
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][RefreshStart] trigger={trigger}; view={view}; " +
+                    $"updatePlatformTree=false; updatePreview=false; scope=GroupTarget");
+
+                await ExecuteActualRefreshForGroupTargetAsync(
+                    selectedParent,
+                    updatePreview: false,
+                    updatePlatformTree: false,
+                    operation: "AutoExpandSelectedGroup");
+
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][RefreshEnd] trigger={trigger}; view={view}; " +
+                    $"elapsedMs={refreshTimer.ElapsedMilliseconds}; totalMs={totalTimer.ElapsedMilliseconds}");
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][Failed] trigger={trigger}; view={view}; " +
+                    $"elapsedMs={totalTimer.ElapsedMilliseconds}; exception={ex}");
+            }
+            finally
+            {
+                _isAutoExpandingSelectedParent = false;
+                GpcDebug.WriteLine(
+                    $"[GroupAutoExpand][Complete] trigger={trigger}; view={view}; " +
+                    $"elapsedMs={totalTimer.ElapsedMilliseconds}; childCount={childCount}; " +
+                    $"expanded={selectedParent.IsGroupExpanded}");
+            }
+        }
+
         private static string GetAutoExpandSelectedGroupSettingPath()
         {
             // 自動展開設定與 GPC 其他使用者資料放在同一個 dats 目錄。
@@ -32907,8 +32974,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (selectedParent?.IsGroupParent == true &&
                     !selectedParent.IsGroupExpanded)
                 {
+                    Stopwatch autoExpandQueueTimer = Stopwatch.StartNew();
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
+                        GpcDebug.WriteLine(
+                            $"[GroupAutoExpand][DispatcherCallback] trigger=SettingEnabled; " +
+                            $"queueDelayMs={autoExpandQueueTimer.ElapsedMilliseconds}");
                         if (!_autoExpandSelectedGroupEnabled ||
                             !ReferenceEquals(
                                 _isModernCardView
@@ -32921,29 +32992,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             return;
                         }
 
-                        _isAutoExpandingSelectedParent = true;
-                        try
-                        {
-                            selectedParent.IsGroupExpanded = true;
-                            string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
-                            if (_groupMap.TryGetValue(mapKey, out var children))
-                            {
-                                foreach (var child in children)
-                                {
-                                    child.IsVisibleOnList = true;
-                                    if (child.IsGroupChild)
-                                        child.DisplayMargin = "24,0,0,0";
-                                }
-                            }
-
-                            _ = ExecuteActualRefresh();
-                            GpcDebug.WriteLine(
-                                $"[GroupAutoExpand] ExpandedCurrentSelection platform={selectedParent.Platform}; groupId={selectedParent.GroupId}");
-                        }
-                        finally
-                        {
-                            _isAutoExpandingSelectedParent = false;
-                        }
+                        _ = ExecuteAutoExpandSelectedGroupAsync(
+                            selectedParent, "SettingEnabled", _isModernCardView ? "Card" : "DataGrid");
                     }), System.Windows.Threading.DispatcherPriority.Background);
                 }
             }
@@ -32975,6 +33025,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             parentRom.IsGroupExpanded = !parentRom.IsGroupExpanded;
+            string groupRefreshOperation = parentRom.IsGroupExpanded ? "Expand" : "Collapse";
 
             string mapKey =
                 $"{parentRom.Platform}_{parentRom.GroupId}";
@@ -32993,9 +33044,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
-            // 局部展開 / 收合：
-            // 永遠直接刷新，不 Reboot。
-            _ = ExecuteActualRefresh();
+            // 局部展開 / 收合只改變目前群組的 Child 顯示狀態：
+            // 使用群組專用刷新，保留原本的選取與捲動保護，
+            // 但略過不相關的右側預覽重建及整棵平台樹重建。
+            _ = ExecuteActualRefreshForGroupTargetAsync(
+                parentRom,
+                updatePreview: false,
+                updatePlatformTree: false,
+                operation: groupRefreshOperation);
 
             if (parentRom.IsGroupExpanded)
             {
@@ -36062,7 +36118,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (_isProfilingGroupRefresh)
             {
-                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=BuildGroupIndex, elapsedMs={phaseTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
+                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={_activeGroupRefreshOperation}; phase=BuildGroupIndex; elapsedMs={phaseTimer!.ElapsedMilliseconds}; romCount={_allScannedRoms?.Count ?? 0}");
                 phaseTimer!.Restart();
             }
 
@@ -36073,7 +36129,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _currentSearchKeyword);
 
                 if (_isProfilingGroupRefresh)
-                    GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=FilterRomList, elapsedMs={phaseTimer!.ElapsedMilliseconds}, totalMs={groupRefreshTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
+                    GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={_activeGroupRefreshOperation}; phase=FilterRomList; elapsedMs={phaseTimer!.ElapsedMilliseconds}; totalMs={groupRefreshTimer!.ElapsedMilliseconds}; romCount={_allScannedRoms?.Count ?? 0}");
 
                 return;
             }
@@ -36089,7 +36145,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             RefreshCurrentListCore(true);
 
             if (_isProfilingGroupRefresh)
-                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RefreshCurrentListCore, elapsedMs={phaseTimer!.ElapsedMilliseconds}, totalMs={groupRefreshTimer!.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
+                GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={_activeGroupRefreshOperation}; phase=RefreshCurrentListCore; elapsedMs={phaseTimer!.ElapsedMilliseconds}; totalMs={groupRefreshTimer!.ElapsedMilliseconds}; romCount={_allScannedRoms?.Count ?? 0}");
 
         }
         private static GameRom? FindRomBySelectionState(
@@ -36428,22 +36484,36 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private async Task ExecuteActualRefreshForGroupTargetAsync(GameRom targetRom)
+        private async Task ExecuteActualRefreshForGroupTargetAsync(
+            GameRom targetRom,
+            bool updatePreview = true,
+            bool updatePlatformTree = true,
+            string operation = "Other")
         {
             if (RomDataGrid == null || targetRom == null)
                 return;
 
+            int gridItemsBefore = RomDataGrid.Items.Count;
+            int visibleChildCount = _groupMap.TryGetValue(
+                $"{targetRom.Platform}_{targetRom.GroupId}", out var diagnosticChildren)
+                ? diagnosticChildren.Count(c => c.IsGroupChild)
+                : 0;
             Stopwatch totalTimer = Stopwatch.StartNew();
             Stopwatch phaseTimer = Stopwatch.StartNew();
 
             void LogPhase(string phase)
             {
                 GpcDebug.WriteLine(
-                    $"[GPC-PERF][GroupRefreshDetail] phase={phase}, " +
-                    $"elapsedMs={phaseTimer.ElapsedMilliseconds}, totalMs={totalTimer.ElapsedMilliseconds}, " +
-                    $"gridItems={RomDataGrid?.Items.Count ?? 0}, filteredCount={_allFilteredGames?.Count ?? 0}");
+                    $"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase={phase}; " +
+                    $"elapsedMs={phaseTimer.ElapsedMilliseconds}; totalMs={totalTimer.ElapsedMilliseconds}; " +
+                    $"gridItems={RomDataGrid?.Items.Count ?? 0}; filteredCount={_allFilteredGames?.Count ?? 0}");
                 phaseTimer.Restart();
             }
+
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase=START; " +
+                $"gridItemsBefore={gridItemsBefore}; childCount={visibleChildCount}; " +
+                $"expanded={targetRom.IsGroupExpanded}; platform={targetRom.Platform}; groupId={targetRom.GroupId}");
 
             // 群組操作自己立即 Refresh，因此取消尚未執行的 debounce。
             _refreshDebounceTimer?.Stop();
@@ -36456,6 +36526,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             ++_dataGridAutoRestoreGeneration;
             LogPhase("PrepareSelectionRestoreGuard");
 
+            _activeGroupRefreshOperation = operation;
             _isProfilingGroupRefresh = true;
             try
             {
@@ -36464,6 +36535,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             finally
             {
                 _isProfilingGroupRefresh = false;
+                _activeGroupRefreshOperation = "";
             }
             LogPhase("RefreshCurrentListTotal");
 
@@ -36547,9 +36619,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 if (refreshedTarget != null)
                 {
-                    phaseTimer.Restart();
-                    RomDataGrid.UpdateLayout();
-                    LogPhase("DataGridUpdateLayout_BeforeSelection");
+                    // ItemsSource 更新後不在此處強制同步完整 Layout。
+                    // 後面的 DispatcherPriority.Render 階段會統一完成 Layout，
+                    // 再執行 ScrollIntoView；避免在選取前先付出一次昂貴的布局成本。
+                    GpcDebug.WriteLine(
+                        "[GPC-PERF][GroupRefreshDetail] phase=DataGridUpdateLayout_BeforeSelection skipped=true; reason=DeferredToRender");
 
                     phaseTimer.Restart();
                     RomDataGrid.SelectedItem = refreshedTarget;
@@ -36558,9 +36632,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     _selectedGame = refreshedTarget;
                     LogPhase("SetDataGridSelection");
 
-                    phaseTimer.Restart();
-                    UpdateRightPanelPreview();
-                    LogPhase("UpdateRightPanelPreview_BeforeScroll");
+                    if (updatePreview)
+                    {
+                        phaseTimer.Restart();
+                        UpdateRightPanelPreview();
+                        LogPhase("UpdateRightPanelPreview_BeforeScroll");
+                    }
+                    else
+                    {
+                        GpcDebug.WriteLine(
+                            "[GPC-PERF][GroupRefreshDetail] phase=UpdateRightPanelPreview skipped=true; reason=GroupVisibilityOnly");
+                    }
 
                     // 此處只更新選取與右側預覽，不立即捲動。
                     // 群組操作會在下方 DispatcherPriority.Render 再做最後定位；
@@ -36574,9 +36656,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             _pendingSearchClearSelection = null;
 
-            phaseTimer.Restart();
-            UpdatePlatformTreeView();
-            LogPhase("UpdatePlatformTreeView");
+            if (updatePlatformTree)
+            {
+                phaseTimer.Restart();
+                UpdatePlatformTreeView();
+                LogPhase("UpdatePlatformTreeView");
+            }
+            else
+            {
+                GpcDebug.WriteLine(
+                    "[GPC-PERF][GroupRefreshDetail] phase=UpdatePlatformTreeView skipped=true; reason=GroupVisibilityOnly");
+            }
 
             // TreeView 重建 / SelectionChanged 可能在本次操作期間產生延遲
             // 定位；再次提升 generation，確保它們不能把目標改回去。
@@ -36620,15 +36710,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         Stopwatch renderPhase = Stopwatch.StartNew();
                         RomDataGrid.SelectedItem = refreshedTarget;
                         _selectedGame = refreshedTarget;
-                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderSetSelection, elapsedMs={renderPhase.ElapsedMilliseconds}");
+                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase=RenderSetSelection; elapsedMs={renderPhase.ElapsedMilliseconds}");
 
                         renderPhase.Restart();
                         RomDataGrid.UpdateLayout();
-                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderUpdateLayout, elapsedMs={renderPhase.ElapsedMilliseconds}");
+                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase=RenderUpdateLayout; elapsedMs={renderPhase.ElapsedMilliseconds}");
 
                         renderPhase.Restart();
                         DebugDataGridScrollIntoView(refreshedTarget);
-                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderScrollIntoView, elapsedMs={renderPhase.ElapsedMilliseconds}");
+                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase=RenderScrollIntoView; elapsedMs={renderPhase.ElapsedMilliseconds}");
 
                         // 右側預覽已在前面的 UpdateRightPanelPreview_BeforeScroll 階段
                         // 依相同的 refreshedTarget 建立完成。Render 階段只負責最後選取、
@@ -36638,7 +36728,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             $"[GPC-PERF][GroupRefreshDetail] phase=RenderUpdateRightPanelPreview, " +
                             $"skipped=true, reason=PreviewAlreadyBuiltBeforeRender");
 
-                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] phase=RenderCallbackTotal, elapsedMs={renderTimer.ElapsedMilliseconds}");
+                        GpcDebug.WriteLine($"[GPC-PERF][GroupRefreshDetail] operation={operation}; phase=RenderCallbackTotal; elapsedMs={renderTimer.ElapsedMilliseconds}");
                     },
                     DispatcherPriority.Render);
                 LogPhase("DispatcherRenderWaitAndCallback");
@@ -36662,7 +36752,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             GpcDebug.WriteLine(
                 $"[GPC-PERF][GroupRefreshDetail] phase=TOTAL, elapsedMs={totalTimer.ElapsedMilliseconds}, " +
                 $"view={(_isModernCardView ? "Card" : "DataGrid")}, targetFound={refreshedTarget != null}, " +
-                $"romCount={_allScannedRoms?.Count ?? 0}, gridItems={RomDataGrid?.Items.Count ?? 0}");
+                $"romCount={_allScannedRoms?.Count ?? 0}, gridItemsBefore={gridItemsBefore}, " +
+                $"gridItemsAfter={RomDataGrid?.Items.Count ?? 0}, " +
+                $"gridItemDelta={(RomDataGrid?.Items.Count ?? 0) - gridItemsBefore}, childCount={visibleChildCount}");
         }
 
         private async Task ExecuteActualRefresh(bool restoreSelection = true, bool updatePlatformTree = true)
@@ -47404,37 +47496,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     !selectedRom.IsGroupExpanded &&
                     !_isAutoExpandingSelectedParent)
                 {
+                    Stopwatch autoExpandQueueTimer = Stopwatch.StartNew();
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
+                        GpcDebug.WriteLine(
+                            $"[GroupAutoExpand][DispatcherCallback] trigger=CardSelection; " +
+                            $"queueDelayMs={autoExpandQueueTimer.ElapsedMilliseconds}");
                         if (!_isModernCardView ||
                             !ReferenceEquals(RomCardListBox.SelectedItem, selectedRom) ||
                             !selectedRom.IsGroupParent ||
                             selectedRom.IsGroupExpanded)
                             return;
 
-                        _isAutoExpandingSelectedParent = true;
-                        try
-                        {
-                            selectedRom.IsGroupExpanded = true;
-                            string mapKey = $"{selectedRom.Platform}_{selectedRom.GroupId}";
-                            if (_groupMap.TryGetValue(mapKey, out var children))
-                            {
-                                foreach (var child in children)
-                                {
-                                    child.IsVisibleOnList = true;
-                                    if (child.IsGroupChild)
-                                        child.DisplayMargin = "24,0,0,0";
-                                }
-                            }
-
-                            _ = ExecuteActualRefresh();
-                            GpcDebug.WriteLine(
-                                $"[GroupAutoExpand] CardModeExpanded platform={selectedRom.Platform}; groupId={selectedRom.GroupId}");
-                        }
-                        finally
-                        {
-                            _isAutoExpandingSelectedParent = false;
-                        }
+                        _ = ExecuteAutoExpandSelectedGroupAsync(
+                            selectedRom, "CardSelection", "Card");
                     }), System.Windows.Threading.DispatcherPriority.Background);
                 }
 
