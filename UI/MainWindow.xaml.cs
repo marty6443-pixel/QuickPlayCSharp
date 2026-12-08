@@ -79,6 +79,9 @@ namespace QuickPlayCSharp.UI
         // 保留進入編輯模式時的完整物件順序。
         // 刪除操作會直接從 _allScannedRoms 移除物件，放棄修改時必須能完整重建原清單。
         private List<GameRom> _editBackupRomOrder = new List<GameRom>();
+        // 僅記錄已備份遊戲在編輯前清單中的原始位置；未備份的遊戲不複製、不重建。
+        private Dictionary<GameRom, int> _editBackupOriginalIndexes =
+            new Dictionary<GameRom, int>();
 
         // 編輯模式期間若有實際改動磁碟上的遊戲 / 圖檔檔名，
         // 必須一併記錄「舊路徑 -> 新路徑」。
@@ -268,6 +271,13 @@ namespace QuickPlayCSharp.UI
                     .OrderBy(s => s, StringComparer.CurrentCultureIgnoreCase));
         // 1. 在 MainWindow 類別內宣告一個用來記錄「目前使用者新增了哪些自訂平台」的清單
         private List<CustomPlatformConfig> _customPlatforms = new List<CustomPlatformConfig>();
+
+        // Softlist 階層索引只在平台結構載入／異動時建立；平台切換時直接查詢快取。
+        private bool _softlistIndexDirty = true;
+        private readonly Dictionary<string, HashSet<string>> _softlistDescendantIndex =
+            new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, HashSet<string>> _softlistChildDeviceIndex =
+            new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
         private readonly string _lastSelectedRomPathFile = Path.Combine(AppDataPathManager.DataDirectory, "last_selected_rom.txt");
         // ⭕ 連續按鍵搜尋緩衝區
@@ -3907,6 +3917,35 @@ namespace QuickPlayCSharp.UI
             };
         }
 
+        // 編輯工作階段只修改名稱時，僅重建受影響 ROM 的 SortWeight。
+        // Child 已保存 ParentGroupName，因此不必為了取得 Parent 而再次掃描全資料庫。
+        private void RebuildEditSessionSortWeights(IEnumerable<GameRom> scope)
+        {
+            if (scope == null)
+                return;
+
+            foreach (GameRom rom in scope)
+            {
+                if (rom == null)
+                    continue;
+
+                if (rom.IsGroupChild)
+                {
+                    rom.SortWeight = BuildSortWeight(
+                        rom.RomName,
+                        rom.Platform,
+                        rom.ParentGroupName);
+                    rom.DisplayMargin = "24,0,0,0";
+                }
+                else
+                {
+                    rom.SortWeight = BuildSortWeight(rom.RomName, rom.Platform);
+                    if (rom.IsGroupParent)
+                        rom.DisplayMargin = "0,0,0,0";
+                }
+            }
+        }
+
         // ⭐ Window_Loaded / 掃描後 / 名稱或欄位修改後，統一重建全部排序鍵。
         private void RebuildAllSortWeights()
         {
@@ -4113,7 +4152,51 @@ namespace QuickPlayCSharp.UI
             return platformName;
         }
 
-        private HashSet<string> GetSoftlistDescendantPlatformNames(string rootPlatformName)
+        private void MarkSoftlistIndexDirty()
+        {
+            _softlistIndexDirty = true;
+        }
+
+        private void EnsureSoftlistIndex()
+        {
+            if (!_softlistIndexDirty)
+                return;
+
+            var timer = Stopwatch.StartNew();
+            _softlistDescendantIndex.Clear();
+            _softlistChildDeviceIndex.Clear();
+
+            var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+
+            // 先建立第三層 -> 第四層索引。
+            foreach (var category in platforms.Where(p => IsSoftlistCategoryPlatformName(p.PlatformName)))
+            {
+                string categoryName = (category.PlatformName ?? string.Empty).Trim();
+                if (categoryName.Length == 0)
+                    continue;
+
+                _softlistChildDeviceIndex[categoryName] =
+                    BuildSoftlistChildDevicePlatformNames(categoryName);
+            }
+
+            // 再建立第二層 -> 第三層及第四層的完整索引。
+            foreach (var root in platforms.Where(p => IsSoftlistRootPlatformName(p.PlatformName)))
+            {
+                string rootName = (root.PlatformName ?? string.Empty).Trim();
+                if (rootName.Length == 0)
+                    continue;
+
+                _softlistDescendantIndex[rootName] =
+                    BuildSoftlistDescendantPlatformNames(rootName);
+            }
+
+            _softlistIndexDirty = false;
+            timer.Stop();
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][SoftlistIndex] phase=Rebuild; elapsedMs={timer.ElapsedMilliseconds}; rootCount={_softlistDescendantIndex.Count}; categoryCount={_softlistChildDeviceIndex.Count}; platformCount={platforms.Count}");
+        }
+
+        private HashSet<string> BuildSoftlistDescendantPlatformNames(string rootPlatformName)
         {
             var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
@@ -4132,7 +4215,7 @@ namespace QuickPlayCSharp.UI
             return result;
         }
 
-        private HashSet<string> GetSoftlistChildDevicePlatformNames(string categoryPlatformName)
+        private HashSet<string> BuildSoftlistChildDevicePlatformNames(string categoryPlatformName)
         {
             var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
             return platforms.Where(p => IsSoftlistDevicePlatformName(p.PlatformName) &&
@@ -4140,6 +4223,22 @@ namespace QuickPlayCSharp.UI
                 .Select(p => p.PlatformName ?? string.Empty)
                 .Where(n => !string.IsNullOrWhiteSpace(n))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private HashSet<string> GetSoftlistDescendantPlatformNames(string rootPlatformName)
+        {
+            EnsureSoftlistIndex();
+            return _softlistDescendantIndex.TryGetValue(rootPlatformName, out var names)
+                ? new HashSet<string>(names, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private HashSet<string> GetSoftlistChildDevicePlatformNames(string categoryPlatformName)
+        {
+            EnsureSoftlistIndex();
+            return _softlistChildDeviceIndex.TryGetValue(categoryPlatformName, out var names)
+                ? new HashSet<string>(names, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
         // MAME / Softlist 掃描會重建 GameRom 物件；即使使用者沒有勾選
@@ -6715,6 +6814,7 @@ namespace QuickPlayCSharp.UI
                 // 僅在記憶體補齊舊欄位；不在啟動階段改寫原始 JSON，降低舊資料遷移風險。
                 // 後續任何正常存檔會自然保存 ScannerType。
                 MigrateLegacyPlatformScannerTypes();
+                EnsureSoftlistIndex();
 
                 progress.Report(20);
                 await Dispatcher.Yield(DispatcherPriority.Background);
@@ -6735,6 +6835,11 @@ namespace QuickPlayCSharp.UI
             await LoadAllCachesIntoMemoryAsync();
             GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=LoadAllCachesIntoMemoryAsync elapsedMs={phaseTimer.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
             phaseTimer.Restart();
+
+            // ROM 與平台設定都已載入後，預先建立所有實際使用平台的圖片設定快取。
+            // 後續切換全部遊戲、大型電玩或 Softlist 子平台時，只需查詢記憶體快取。
+            PreloadPlatformImageConfigCache();
+
             progress.Report(50);
             await Dispatcher.Yield(DispatcherPriority.Background);
             // 建立模擬器快速查找索引 (效能優化)
@@ -7681,6 +7786,10 @@ namespace QuickPlayCSharp.UI
             var perfTimer = Stopwatch.StartNew();
             try
             {
+            // 編輯工作階段禁止掃描 ROM；除了隱藏按鈕，也攔截快捷鍵及程式呼叫。
+            if (_isEditingMode || _isPreparingEditBackup)
+                return;
+
             if (_isOnlineImageSearchActive)
             {
                 TopmostMessageBox.Show(
@@ -9513,7 +9622,7 @@ namespace QuickPlayCSharp.UI
                     ToolWindowSettingsStore.WritePlatformSettings(targetPlatformName, "mame", validation.MameToolSettingsBytes);
                 if (validation.SoftlistToolSettingsBytes != null)
                     ToolWindowSettingsStore.WritePlatformSettings(targetPlatformName, "softlist", validation.SoftlistToolSettingsBytes);
-                _mediaApplicabilityConfigCache.Remove(targetPlatformName);
+                InvalidatePlatformImageConfigCache();
                 _globalConfigCache.Remove(targetPlatformName);
 
                 // 匯入已完成平台設定、GameData 與 SQLite 更新。
@@ -9863,10 +9972,17 @@ namespace QuickPlayCSharp.UI
             int existingIndex = customPlatforms.FindIndex(p =>
                 string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
             CustomPlatformConfig? previousConfig = existingIndex >= 0 ? customPlatforms[existingIndex] : null;
+            bool softlistIndexMayChange =
+                SoftlistPlatformResolver.Resolve(newConfig, customPlatforms).IsSoftlist ||
+                (previousConfig != null &&
+                 SoftlistPlatformResolver.Resolve(previousConfig, customPlatforms).IsSoftlist);
             if (existingIndex >= 0)
                 customPlatforms[existingIndex] = newConfig;
             else
                 customPlatforms.Add(newConfig);
+
+            if (softlistIndexMayChange)
+                MarkSoftlistIndexDirty();
 
             try
             {
@@ -9915,6 +10031,8 @@ namespace QuickPlayCSharp.UI
                         customPlatforms[existingIndex] = previousConfig;
                     else
                         customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
+                    if (softlistIndexMayChange)
+                        MarkSoftlistIndexDirty();
                     SaveCustomPlatformConfigsAtomic();
                     UpdatePlatformTreeView();
                 }
@@ -9925,6 +10043,8 @@ namespace QuickPlayCSharp.UI
                     customPlatforms[existingIndex] = previousConfig;
                 else
                     customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, targetName, StringComparison.OrdinalIgnoreCase));
+                if (softlistIndexMayChange)
+                    MarkSoftlistIndexDirty();
                 SaveCustomPlatformConfigsAtomic();
                 MessageBox.Show(ex.Message, LocalizationManager.GetString("ImportPlatformValidationFailedTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Error);
@@ -10759,6 +10879,10 @@ namespace QuickPlayCSharp.UI
                 }
             }
 
+            // 本次批次建立／移除第三層與第四層後，標記索引過期；
+            // 在下一次使用索引前只重建一次，不在每個平台切換時重算。
+            MarkSoftlistIndexDirty();
+
             progressWindow?.SetPhase("正在儲存平台設定…", "更新平台清單與 ROM 快取");
             await Dispatcher.Yield(DispatcherPriority.Background);
             SaveCustomPlatformConfigsAtomic();
@@ -10939,7 +11063,7 @@ namespace QuickPlayCSharp.UI
             else File.Move(tempPath, path);
         }
 
-        private static void SavePlatformImageConfigAtomic(PlatformImageConfig importedConfig)
+        private void SavePlatformImageConfigAtomic(PlatformImageConfig importedConfig)
         {
             string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             string tempPath = path + ".import.tmp";
@@ -10966,6 +11090,9 @@ namespace QuickPlayCSharp.UI
             File.WriteAllText(tempPath, json);
             if (File.Exists(path)) File.Replace(tempPath, path, null);
             else File.Move(tempPath, path);
+
+            // 設定存檔後立即淘汰整份 JSON 快照及各平台有效設定快取。
+            InvalidatePlatformImageConfigCache();
         }
 
         private static void SavePlatformBasicGameDatabaseAtomic(string platformName, PlatformBasicGameDatabase database)
@@ -12158,6 +12285,7 @@ namespace QuickPlayCSharp.UI
                 string currentCategory =
                     tagStr.Replace("CAT_", "");
 
+                var categoryPlatformTimer = Stopwatch.StartNew();
                 var platsInCat =
                     safePlatforms
                         .FindAll(p =>
@@ -12169,24 +12297,32 @@ namespace QuickPlayCSharp.UI
                             !IsSoftlistDevicePlatformName(p.PlatformName))
                         .Select(p => p.PlatformName)
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                long categoryPlatformBuildMs = categoryPlatformTimer.ElapsedMilliseconds;
+                int categoryPlatformCountBeforeSoftlist = platsInCat.Count;
 
                 bool isArcadeCategory =
                     currentCategory.Equals(
                         "大型電玩",
                         StringComparison.OrdinalIgnoreCase);
 
+                long softlistPlatformExpandMs = 0;
+                int softlistPlatformAdded = 0;
                 if (isArcadeCategory)
                 {
+                    var softlistExpandTimer = Stopwatch.StartNew();
                     var slPlats = safePlatforms
                         .Where(p => IsSoftlistRootPlatformName(p.PlatformName))
                         .SelectMany(p => GetSoftlistDescendantPlatformNames(p.PlatformName ?? string.Empty));
 
                     foreach (var sl in slPlats)
                     {
-                        platsInCat.Add(sl);
+                        if (platsInCat.Add(sl))
+                            softlistPlatformAdded++;
                     }
+                    softlistPlatformExpandMs = softlistExpandTimer.ElapsedMilliseconds;
                 }
 
+                var categoryVisibleScanTimer = Stopwatch.StartNew();
                 filteredScope =
                     _allScannedRoms.FindAll(rom =>
                     {
@@ -12206,6 +12342,8 @@ namespace QuickPlayCSharp.UI
                                rom.IsVisibleOnList;
                     });
 
+                long categoryVisibleScanMs = categoryVisibleScanTimer.ElapsedMilliseconds;
+                var categoryFullScanTimer = Stopwatch.StartNew();
                 var fullScope =
                     _allScannedRoms.FindAll(rom =>
                     {
@@ -12224,7 +12362,12 @@ namespace QuickPlayCSharp.UI
                         return true;
                     });
 
-                statusText = string.Format(LocalizationManager.GetString("StatusCategoryLoaded"), currentCategory, filteredScope.Count, GetFileCountForScope(fullScope), GetMissingFileStatusSuffix(fullScope));
+                long categoryFullScanMs = categoryFullScanTimer.ElapsedMilliseconds;
+                var categoryStatusTimer = Stopwatch.StartNew();
+                int categoryFileCount = GetFileCountForScope(fullScope);
+                string categoryMissingSuffix = GetMissingFileStatusSuffix(fullScope);
+                statusText = string.Format(LocalizationManager.GetString("StatusCategoryLoaded"), currentCategory, filteredScope.Count, categoryFileCount, categoryMissingSuffix);
+                GpcDebug.WriteLine($"[GPC-PERF][ScopeDetail][Category] tag={tagStr}; platformBuildMs={categoryPlatformBuildMs}; platformCount={categoryPlatformCountBeforeSoftlist}; softlistExpandMs={softlistPlatformExpandMs}; softlistAdded={softlistPlatformAdded}; finalPlatformCount={platsInCat.Count}; visibleScanMs={categoryVisibleScanMs}; visibleCount={filteredScope.Count}; fullScanMs={categoryFullScanMs}; fullCount={fullScope.Count}; statusCountMs={categoryStatusTimer.ElapsedMilliseconds}; totalRomCount={_allScannedRoms.Count}");
             }
 
             // ====================================================================
@@ -12240,22 +12383,31 @@ namespace QuickPlayCSharp.UI
                 // ----------------------------------------------------------------
                 if (IsSoftlistRootPlatformName(currentPlatform))
                 {
+                    var softlistNamesTimer = Stopwatch.StartNew();
                     var softlistPlatNames = GetSoftlistDescendantPlatformNames(currentPlatform);
+                    long softlistNamesMs = softlistNamesTimer.ElapsedMilliseconds;
 
+                    var softlistVisibleScanTimer = Stopwatch.StartNew();
                     filteredScope =
                         _allScannedRoms.FindAll(rom =>
                             softlistPlatNames.Contains(rom.Platform) &&
                             (!rom.IsGroupChild ||
                              rom.IsVisibleOnList));
+                    long softlistVisibleScanMs = softlistVisibleScanTimer.ElapsedMilliseconds;
 
                     // 遊戲數只計算目前顯示的項目；檔案數必須包含隱藏的 Clone 子項目，
                     // 再由 GetFileCountForScope 排除虛擬 Group Parent。
+                    var softlistFullScanTimer = Stopwatch.StartNew();
                     var fullScope =
                         _allScannedRoms.FindAll(rom =>
                             softlistPlatNames.Contains(rom.Platform));
+                    long softlistFullScanMs = softlistFullScanTimer.ElapsedMilliseconds;
 
+                    var softlistStatusTimer = Stopwatch.StartNew();
                     string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
-                    statusText = string.Format(LocalizationManager.GetString("StatusSoftlistLoaded"), filteredScope.Count, GetFileCountForScope(fullScope), missingSuffix);
+                    int softlistFileCount = GetFileCountForScope(fullScope);
+                    statusText = string.Format(LocalizationManager.GetString("StatusSoftlistLoaded"), filteredScope.Count, softlistFileCount, missingSuffix);
+                    GpcDebug.WriteLine($"[GPC-PERF][ScopeDetail][SoftlistRoot] tag={tagStr}; namesBuildMs={softlistNamesMs}; platformNameCount={softlistPlatNames.Count}; visibleScanMs={softlistVisibleScanMs}; visibleCount={filteredScope.Count}; fullScanMs={softlistFullScanMs}; fullCount={fullScope.Count}; statusCountMs={softlistStatusTimer.ElapsedMilliseconds}; fileCount={softlistFileCount}; totalRomCount={_allScannedRoms.Count}");
                 }
                 else
                 {
@@ -12263,7 +12415,9 @@ namespace QuickPlayCSharp.UI
                         ? currentPlatform.Substring(0, currentPlatform.Length - 3)
                         : currentPlatform;
 
+                    var childDeviceTimer = Stopwatch.StartNew();
                     var childDevicePlatforms = GetSoftlistChildDevicePlatformNames(currentPlatform);
+                    long childDeviceBuildMs = childDeviceTimer.ElapsedMilliseconds;
                     bool isActuallySoftlistParent = IsSoftlistCategoryPlatformName(currentPlatform);
 
                     // ----------------------------------------------------------------
@@ -12274,17 +12428,22 @@ namespace QuickPlayCSharp.UI
                     {
                         childDevicePlatforms.Add(currentPlatform);
 
+                        var softlistParentVisibleTimer = Stopwatch.StartNew();
                         filteredScope =
                             _allScannedRoms.FindAll(rom =>
                                 childDevicePlatforms.Contains(rom.Platform) &&
                                 (!rom.IsGroupChild ||
                                  rom.IsVisibleOnList));
 
+                        long softlistParentVisibleMs = softlistParentVisibleTimer.ElapsedMilliseconds;
                         // 檔案數使用完整範圍，避免隱藏 Clone 子項目被漏算。
+                        var softlistParentFullTimer = Stopwatch.StartNew();
                         var fullScope =
                             _allScannedRoms.FindAll(rom =>
                                 childDevicePlatforms.Contains(rom.Platform));
+                        long softlistParentFullMs = softlistParentFullTimer.ElapsedMilliseconds;
 
+                        var softlistParentStatusTimer = Stopwatch.StartNew();
                         string missingSuffix = GetMissingFileStatusSuffix(filteredScope);
                         var softlistCategoryConfig = safePlatforms.FirstOrDefault(p =>
                             string.Equals(p.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase));
@@ -12297,9 +12456,11 @@ namespace QuickPlayCSharp.UI
                             filteredScope.Count,
                             GetFileCountForScope(fullScope),
                             missingSuffix);
+                        GpcDebug.WriteLine($"[GPC-PERF][ScopeDetail][SoftlistCategory] tag={tagStr}; childNamesMs={childDeviceBuildMs}; platformNameCount={childDevicePlatforms.Count}; visibleScanMs={softlistParentVisibleMs}; visibleCount={filteredScope.Count}; fullScanMs={softlistParentFullMs}; fullCount={fullScope.Count}; statusCountMs={softlistParentStatusTimer.ElapsedMilliseconds}; totalRomCount={_allScannedRoms.Count}");
                     }
                     else
                     {
+                        var exactPlatformVisibleTimer = Stopwatch.StartNew();
                         filteredScope =
                             _allScannedRoms.FindAll(rom =>
                                 rom.Platform.Equals(
@@ -12308,11 +12469,14 @@ namespace QuickPlayCSharp.UI
                                 (!rom.IsGroupChild ||
                                  rom.IsVisibleOnList));
 
+                        long exactPlatformVisibleMs = exactPlatformVisibleTimer.ElapsedMilliseconds;
+                        var exactPlatformFullTimer = Stopwatch.StartNew();
                         var fullScope =
                             _allScannedRoms.FindAll(r =>
                                 r.Platform.Equals(
                                     currentPlatform,
                                     StringComparison.OrdinalIgnoreCase));
+                        long exactPlatformFullMs = exactPlatformFullTimer.ElapsedMilliseconds;
 
                         var categoryConfig = safePlatforms.FirstOrDefault(p =>
                             string.Equals(p.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase));
@@ -12322,7 +12486,10 @@ namespace QuickPlayCSharp.UI
 
                         int platformGameFileCount = GetFileCountForScope(fullScope);
 
-                        statusText = string.Format(LocalizationManager.GetString("StatusPlatformLoaded"), displayName, filteredScope.Count, platformGameFileCount, GetMissingFileStatusSuffix(fullScope));
+                        var exactPlatformStatusTimer = Stopwatch.StartNew();
+                        string exactPlatformMissingSuffix = GetMissingFileStatusSuffix(fullScope);
+                        statusText = string.Format(LocalizationManager.GetString("StatusPlatformLoaded"), displayName, filteredScope.Count, platformGameFileCount, exactPlatformMissingSuffix);
+                        GpcDebug.WriteLine($"[GPC-PERF][ScopeDetail][ExactPlatform] tag={tagStr}; visibleScanMs={exactPlatformVisibleMs}; visibleCount={filteredScope.Count}; fullScanMs={exactPlatformFullMs}; fullCount={fullScope.Count}; statusCountMs={exactPlatformStatusTimer.ElapsedMilliseconds}; totalRomCount={_allScannedRoms.Count}");
                     }
                 }
             }
@@ -12425,10 +12592,15 @@ namespace QuickPlayCSharp.UI
             }
 
             var groupSortTimer = Stopwatch.StartNew();
-            filteredScope = ApplyActiveSort(filteredScope);
+            // 卡片模式需要排序後的 List 來計算頁碼；傳統模式會直接由
+            // DataGrid 使用的 CollectionView 排序，避免先排序 List 再排序 View。
+            if (_isModernCardView)
+            {
+                filteredScope = ApplyActiveSort(filteredScope);
+            }
             if (groupSortTimer.ElapsedMilliseconds >= 30)
             {
-                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=ApplyActiveSort; elapsedMs={groupSortTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}");
+                GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=ApplyActiveSort; elapsedMs={groupSortTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope.Count}; modernMode={_isModernCardView}");
             }
 
             // ====================================================================
@@ -12531,7 +12703,10 @@ namespace QuickPlayCSharp.UI
                                     filteredScope.Add(groupChild);
                             }
 
-                            filteredScope = ApplyActiveSort(filteredScope);
+                            if (_isModernCardView)
+                            {
+                                filteredScope = ApplyActiveSort(filteredScope);
+                            }
                             platformSwitchTarget = childInDatabase;
                         }
                     }
@@ -12561,6 +12736,9 @@ namespace QuickPlayCSharp.UI
             }
 
             var bindListTimer = Stopwatch.StartNew();
+            long traditionalViewCreateMs = 0;
+            long traditionalSortSetupMs = 0;
+            long traditionalSelectionMs = 0;
             void LogBindPhase(string phase, Stopwatch timer)
             {
                 if (timer.ElapsedMilliseconds >= 5)
@@ -12633,25 +12811,10 @@ namespace QuickPlayCSharp.UI
             }
             else
             {
+                var viewCreateTimer = Stopwatch.StartNew();
                 var view =
                     new System.Windows.Data.ListCollectionView(filteredScope);
-
-                string sortPath = GetActiveSortPath();
-                view.SortDescriptions.Clear();
-                view.SortDescriptions.Add(
-                    new System.ComponentModel.SortDescription(
-                        sortPath,
-                        _activeSortDirection));
-
-                // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」
-                // 作為穩定的次排序，讓傳統 / 卡片模式的順序完全一致。
-                if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
-                {
-                    view.SortDescriptions.Add(
-                        new System.ComponentModel.SortDescription(
-                            "SortWeight",
-                            System.ComponentModel.ListSortDirection.Ascending));
-                }
+                traditionalViewCreateMs = viewCreateTimer.ElapsedMilliseconds;
 
                 // 直接切換到新 CollectionView，不先把 ItemsSource 設為 null。
                 // 先清空再重新綁定會讓 DataGrid 在兩次繪製之間短暫變空白，
@@ -12672,6 +12835,62 @@ namespace QuickPlayCSharp.UI
                     // 再讓正常的使用者 SelectionChanged 恢復。
                 }
                 LogBindPhase("ItemsSourceUpdate", itemsSourceTimer);
+
+                // 先讓 DataGrid 接上新的 CollectionView，再對實際綁定的 View
+                // 套用排序，避免平台切換時排序設定發生在 ItemsSource 綁定之前。
+                var sortSetupTimer = Stopwatch.StartNew();
+                long sortDescriptionSetupMs = 0;
+                long collectionViewRefreshMs = 0;
+                ConfigureActiveSort(view, out sortDescriptionSetupMs, out collectionViewRefreshMs);
+
+                // 排序診斷會完整列舉 CollectionView，可能觸發延遲排序；獨立計時，
+                // 避免把診斷遍歷成本誤認為 DataGrid 畫面更新成本。
+                long sortDiagnosticMs = 0;
+                if (GpcDebug.Enabled)
+                {
+                    var sortDiagnosticTimer = Stopwatch.StartNew();
+                    LogSortWeightDiagnostics(view.Cast<GameRom>(), tagStr);
+                    sortDiagnosticMs = sortDiagnosticTimer.ElapsedMilliseconds;
+                }
+                traditionalSortSetupMs = sortSetupTimer.ElapsedMilliseconds;
+
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][DataGridSortDetail] tag={tagStr}; scopeCount={filteredScope.Count}; " +
+                    $"sortDescriptionSetupMs={sortDescriptionSetupMs}; collectionViewRefreshMs={collectionViewRefreshMs}; " +
+                    $"sortSetupTotalMs={traditionalSortSetupMs}; sortDiagnosticEnumerationMs={sortDiagnosticMs}");
+
+                // ItemsSource 指定及排序設定完成後，追蹤 WPF 後續的 UI 排程與 Layout。
+                // 這些回呼只讀取狀態及寫 Log，不呼叫 UpdateLayout、不改變選取或排序。
+                var dataGridUiTimer = Stopwatch.StartNew();
+                string dataGridUiTag = tagStr;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    GpcDebug.WriteLine(
+                        $"[GPC-PERF][DataGridUiDispatch] phase=Loaded; elapsedMs={dataGridUiTimer.ElapsedMilliseconds}; " +
+                        $"tag={dataGridUiTag}; generatorStatus={RomDataGrid.ItemContainerGenerator.Status}");
+                }), DispatcherPriority.Loaded);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    GpcDebug.WriteLine(
+                        $"[GPC-PERF][DataGridUiDispatch] phase=Render; elapsedMs={dataGridUiTimer.ElapsedMilliseconds}; " +
+                        $"tag={dataGridUiTag}; generatorStatus={RomDataGrid.ItemContainerGenerator.Status}");
+                }), DispatcherPriority.Render);
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    int realizedRows = 0;
+                    int itemCount = RomDataGrid.Items.Count;
+                    for (int i = 0; i < itemCount; i++)
+                    {
+                        if (RomDataGrid.ItemContainerGenerator.ContainerFromIndex(i) is DataGridRow)
+                            realizedRows++;
+                    }
+                    GpcDebug.WriteLine(
+                        $"[GPC-PERF][DataGridUiDispatch] phase=ContextIdle; elapsedMs={dataGridUiTimer.ElapsedMilliseconds}; " +
+                        $"tag={dataGridUiTag}; generatorStatus={RomDataGrid.ItemContainerGenerator.Status}; " +
+                        $"itemCount={itemCount}; realizedRows={realizedRows}");
+                }), DispatcherPriority.ContextIdle);
+
+                var selectionRestoreTimer = Stopwatch.StartNew();
 
                 // =========================================================
                 // ⭐ F5 / 啟動時避免「第一筆 → 上次遊戲」的閃爍
@@ -12751,6 +12970,8 @@ namespace QuickPlayCSharp.UI
                     _pendingPreviewRom = null;
                 }
 
+                traditionalSelectionMs = selectionRestoreTimer.ElapsedMilliseconds;
+
                 // 目標/清除動作完成後才解除平台刷新期間的 SelectionChanged 隔離。
                 _suppressDataGridSelectionChangedDuringPlatformRefresh = false;
 
@@ -12773,6 +12994,10 @@ namespace QuickPlayCSharp.UI
             //    所使用的 Emulator。
             // ====================================================================
             var emulatorSourceTimer = Stopwatch.StartNew();
+            int emulatorPlatformLookupCount = 0;
+            long emulatorPlatformLookupMs = 0;
+            int emulatorScopePlatformCount = 0;
+            int emulatorBeforeDistinctCount = 0;
             if (RomEmulatorComboBoxColumn != null)
             {
                 var emulatorSource = new List<Emulator>();
@@ -12783,12 +13008,15 @@ namespace QuickPlayCSharp.UI
                         tagStr.Replace("PLAT_", "");
 
                     // 先加入目前 TreeView 平台本身的 Emulator。
+                    var targetLookupTimer = Stopwatch.StartNew();
                     var targetPlatConfig =
                         _customPlatforms?.FirstOrDefault(p =>
                             p?.PlatformName != null &&
                             p.PlatformName.Equals(
                                 currentPlatformName,
                                 StringComparison.OrdinalIgnoreCase));
+                    emulatorPlatformLookupMs += targetLookupTimer.ElapsedMilliseconds;
+                    emulatorPlatformLookupCount++;
 
                     if (targetPlatConfig?.Emulators != null)
                     {
@@ -12809,12 +13037,16 @@ namespace QuickPlayCSharp.UI
 
                         foreach (var platformName in scopePlatformNames)
                         {
+                            emulatorScopePlatformCount++;
+                            var scopeLookupTimer = Stopwatch.StartNew();
                             var scopePlatConfig =
                                 (_customPlatforms ?? new List<CustomPlatformConfig>()).FirstOrDefault(p =>
                                     p?.PlatformName != null &&
                                     p.PlatformName.Equals(
                                         platformName,
                                         StringComparison.OrdinalIgnoreCase));
+                            emulatorPlatformLookupMs += scopeLookupTimer.ElapsedMilliseconds;
+                            emulatorPlatformLookupCount++;
 
                             if (scopePlatConfig?.Emulators != null)
                             {
@@ -12836,11 +13068,22 @@ namespace QuickPlayCSharp.UI
 
                 // 保留實際 Emulator 物件參考，避免 ComboBox SelectedItem
                 // 因為重新建立物件而無法對應；同一物件只加入一次。
-                RomEmulatorComboBoxColumn.ItemsSource =
-                    emulatorSource
-                        .Where(e => e != null)
-                        .Distinct()
-                        .ToList();
+                emulatorBeforeDistinctCount = emulatorSource.Count;
+                var emulatorDistinctTimer = Stopwatch.StartNew();
+                var distinctEmulators = emulatorSource
+                    .Where(e => e != null)
+                    .Distinct()
+                    .ToList();
+                long emulatorDistinctMs = emulatorDistinctTimer.ElapsedMilliseconds;
+                var emulatorItemsSourceTimer = Stopwatch.StartNew();
+                RomEmulatorComboBoxColumn.ItemsSource = distinctEmulators;
+                long emulatorItemsSourceMs = emulatorItemsSourceTimer.ElapsedMilliseconds;
+
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][EmulatorSourceDetail] tag={tagStr}; scopePlatformCount={emulatorScopePlatformCount}; " +
+                    $"platformLookupCount={emulatorPlatformLookupCount}; platformLookupTotalMs={emulatorPlatformLookupMs}; " +
+                    $"emulatorBeforeDistinct={emulatorBeforeDistinctCount}; emulatorAfterDistinct={distinctEmulators.Count}; " +
+                    $"distinctMs={emulatorDistinctMs}; itemsSourceMs={emulatorItemsSourceMs}; totalMs={emulatorSourceTimer.ElapsedMilliseconds}");
             }
             LogBindPhase("EmulatorSourceUpdate", emulatorSourceTimer);
 
@@ -12912,7 +13155,9 @@ namespace QuickPlayCSharp.UI
                 LogBindPhase("RightPanelPreview", previewTimer);
 
                 var defaultSortTimer = Stopwatch.StartNew();
-                ApplyDefaultSort();
+                // 本次 RefreshCurrentListCore 已在建立 CollectionView 時完成排序。
+                // 這裡只同步排序 UI 與選取狀態，不再對同一個 View 做第二次 Refresh。
+                ApplyDefaultSort(applyCollectionViewSort: false);
                 LogBindPhase("ApplyDefaultSort_Total", defaultSortTimer);
 
                 // 傳統模式：若原選取遊戲不在新平台的清單中，必須維持無選取。
@@ -12995,10 +13240,125 @@ namespace QuickPlayCSharp.UI
             {
                 GpcDebug.WriteLine($"[GPC-PERF][RefreshCurrentList] phase=Total; elapsedMs={refreshTotalTimer.ElapsedMilliseconds}; tag={tagStr}; scopeCount={filteredScope!.Count}; totalRomCount={_allScannedRoms.Count}; modernMode={_isModernCardView}");
             }
+
+            // 每次平台/檢視切換輸出一筆固定格式摘要，方便跨平台直接比較。
+            // 此處只讀取已存在的 Stopwatch，不額外掃描 ROM 或平台集合。
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][PlatformSwitchSummary] tag={tagStr}; scopeCount={filteredScope!.Count}; totalRomCount={_allScannedRoms.Count}; modernMode={_isModernCardView}; " +
+                $"groupVisibilityMs={groupVisibilityTimer.ElapsedMilliseconds}; buildScopeMs={buildScopeTimer.ElapsedMilliseconds}; prepareVisibleMs={prepareVisibleScopeTimer.ElapsedMilliseconds}; " +
+                $"applyActiveSortMs={groupSortTimer.ElapsedMilliseconds}; bindAndUpdateUiMs={bindListTimer.ElapsedMilliseconds}; totalMs={refreshTotalTimer.ElapsedMilliseconds}; " +
+                $"viewCreateMs={traditionalViewCreateMs}; sortSetupMs={traditionalSortSetupMs}; selectionRestoreMs={traditionalSelectionMs}");
         }
         private string GetActiveSortPath()
         {
             return NormalizeSortPropertyName(_activeSortPropertyName);
+        }
+
+        /// <summary>
+        /// 統一設定目前使用者排序與遊戲名稱次排序。
+        /// 使用 DeferRefresh 將多筆 SortDescriptions 變更合併成一次 CollectionView 更新。
+        /// </summary>
+        private void ConfigureActiveSort(
+            System.ComponentModel.ICollectionView view,
+            out long sortSetupMs,
+            out long viewRefreshMs)
+        {
+            sortSetupMs = 0;
+            viewRefreshMs = 0;
+
+            if (view == null)
+                return;
+
+            var deferRefresh = view.DeferRefresh();
+            try
+            {
+                var sortSetupTimer = Stopwatch.StartNew();
+                view.SortDescriptions.Clear();
+                view.SortDescriptions.Add(
+                    new System.ComponentModel.SortDescription(
+                        GetActiveSortPath(),
+                        _activeSortDirection));
+
+                // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」。
+                if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+                {
+                    view.SortDescriptions.Add(
+                        new System.ComponentModel.SortDescription(
+                            "SortWeight",
+                            System.ComponentModel.ListSortDirection.Ascending));
+                }
+                sortSetupMs = sortSetupTimer.ElapsedMilliseconds;
+            }
+            finally
+            {
+                // SortDescriptions 全部設定完成後才解除延遲，讓 View 只更新一次。
+                var refreshTimer = Stopwatch.StartNew();
+                deferRefresh.Dispose();
+                viewRefreshMs = refreshTimer.ElapsedMilliseconds;
+            }
+        }
+
+        /// <summary>
+        /// 診斷傳統模式套用 CollectionView 排序後的 SortWeight 狀態。
+        /// 僅輸出 Log，不改變排序結果；用來確認排序鍵是否缺漏或未依預期排列。
+        /// </summary>
+        private void LogSortWeightDiagnostics(
+            IEnumerable<GameRom> sortedItems,
+            string context)
+        {
+            if (sortedItems == null)
+                return;
+
+            int count = 0;
+            int emptySortWeightCount = 0;
+            int orderViolationCount = 0;
+            GameRom? previous = null;
+            var firstItems = new List<GameRom>(20);
+            bool sortWeightIsPrimary =
+                string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase);
+            bool descending =
+                _activeSortDirection == System.ComponentModel.ListSortDirection.Descending;
+
+            foreach (var rom in sortedItems)
+            {
+                if (rom == null)
+                    continue;
+
+                count++;
+                if (string.IsNullOrWhiteSpace(rom.SortWeight))
+                    emptySortWeightCount++;
+
+                if (sortWeightIsPrimary && previous != null)
+                {
+                    int compare = string.Compare(
+                        previous.SortWeight ?? string.Empty,
+                        rom.SortWeight ?? string.Empty,
+                        StringComparison.CurrentCulture);
+
+                    if ((!descending && compare > 0) || (descending && compare < 0))
+                        orderViolationCount++;
+                }
+
+                if (firstItems.Count < 20)
+                    firstItems.Add(rom);
+
+                previous = rom;
+            }
+
+            GpcDebug.WriteLine(
+                $"[GPC-SORT-DIAG] context={context}; activeProperty={_activeSortPropertyName}; " +
+                $"direction={_activeSortDirection}; count={count}; emptySortWeightCount={emptySortWeightCount}; " +
+                $"sortWeightIsPrimary={sortWeightIsPrimary}; sortWeightOrderViolationCount=" +
+                $"{(sortWeightIsPrimary ? orderViolationCount : -1)}");
+
+            for (int i = 0; i < firstItems.Count; i++)
+            {
+                var rom = firstItems[i];
+                GpcDebug.WriteLine(
+                    $"[GPC-SORT-DIAG][Item] context={context}; index={i}; " +
+                    $"romName={rom.RomName}; sortWeight={rom.SortWeight}; platform={rom.Platform}; " +
+                    $"isGroupParent={rom.IsGroupParent}; isGroupChild={rom.IsGroupChild}");
+            }
         }
 
         /// <summary>
@@ -13007,35 +13367,38 @@ namespace QuickPlayCSharp.UI
         /// </summary>
         private List<GameRom> ApplyActiveSort(IEnumerable<GameRom> source)
         {
+            var sortTotalTimer = Stopwatch.StartNew();
+            var sourceListTimer = Stopwatch.StartNew();
             var list = (source ?? Enumerable.Empty<GameRom>()).Where(g => g != null).ToList();
+            long sourceToListMs = sourceListTimer.ElapsedMilliseconds;
             if (list.Count == 0)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][ApplyActiveSortDetail] count=0; sourceToListMs={sourceToListMs}; totalMs={sortTotalTimer.ElapsedMilliseconds}");
                 return list;
+            }
 
             // source 中的 Sort* 欄位由啟動初始化、掃描及資料異動流程維護。
             // 此處只負責排序，不重新計算目前清單的排序欄位。
 
-            if (list.Count <= 1) return list;
-
-            var view = new System.Windows.Data.ListCollectionView(list);
-            view.SortDescriptions.Clear();
-            view.SortDescriptions.Add(
-                new System.ComponentModel.SortDescription(
-                    GetActiveSortPath(),
-                    _activeSortDirection));
-
-            // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」。
-            // 遊戲名稱本身排序時不重複加入。
-            if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+            if (list.Count <= 1)
             {
-                view.SortDescriptions.Add(
-                    new System.ComponentModel.SortDescription(
-                        "SortWeight",
-                        System.ComponentModel.ListSortDirection.Ascending));
+                GpcDebug.WriteLine($"[GPC-PERF][ApplyActiveSortDetail] count={list.Count}; sourceToListMs={sourceToListMs}; totalMs={sortTotalTimer.ElapsedMilliseconds}");
+                return list;
             }
 
-            view.Refresh();
+            var viewCreateTimer = Stopwatch.StartNew();
+            var view = new System.Windows.Data.ListCollectionView(list);
+            long viewCreateMs = viewCreateTimer.ElapsedMilliseconds;
+            ConfigureActiveSort(view, out long sortSetupMs, out long viewRefreshMs);
+            var castTimer = Stopwatch.StartNew();
+            var sortedList = view.Cast<GameRom>().ToList();
+            long castToListMs = castTimer.ElapsedMilliseconds;
 
-            return view.Cast<GameRom>().ToList();
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][ApplyActiveSortDetail] count={list.Count}; sourceToListMs={sourceToListMs}; viewCreateMs={viewCreateMs}; " +
+                $"sortSetupMs={sortSetupMs}; viewRefreshMs={viewRefreshMs}; castToListMs={castToListMs}; totalMs={sortTotalTimer.ElapsedMilliseconds}");
+
+            return sortedList;
         }
 
         private void SyncCardSortControls()
@@ -13199,7 +13562,7 @@ namespace QuickPlayCSharp.UI
             catch { }
         }
 
-        private void ApplyDefaultSort()
+        private void ApplyDefaultSort(bool applyCollectionViewSort = true)
         {
             var totalTimer = Stopwatch.StartNew();
             // Sort* 欄位已在啟動載入、掃描或資料異動時更新。
@@ -13217,30 +13580,18 @@ namespace QuickPlayCSharp.UI
             var dataGridForSort = RomDataGrid;
             if (dataGridForSort?.ItemsSource != null)
             {
-                var view =
-                    System.Windows.Data.CollectionViewSource.GetDefaultView(
-                        dataGridForSort.ItemsSource);
-
-                if (view != null)
+                if (applyCollectionViewSort)
                 {
-                    view.SortDescriptions.Clear();
-                    view.SortDescriptions.Add(
-                        new System.ComponentModel.SortDescription(
-                            sortPath,
-                            _activeSortDirection));
+                    var view =
+                        System.Windows.Data.CollectionViewSource.GetDefaultView(
+                            dataGridForSort.ItemsSource);
 
-                    // 非「遊戲名稱」排序時，第二順位固定使用「遊戲名稱」。
-                    if (!string.Equals(_activeSortPropertyName, "SortWeight", StringComparison.OrdinalIgnoreCase))
+                    if (view != null)
                     {
-                        view.SortDescriptions.Add(
-                            new System.ComponentModel.SortDescription(
-                                "SortWeight",
-                                System.ComponentModel.ListSortDirection.Ascending));
+                        ConfigureActiveSort(view, out long sortSetupMs, out long viewRefreshMs);
+                        GpcDebug.WriteLine(
+                            $"[GPC-PERF][ApplyDefaultSort] phase=CollectionViewSort; sortSetupMs={sortSetupMs}; viewRefreshMs={viewRefreshMs}");
                     }
-
-                    var collectionRefreshTimer = Stopwatch.StartNew();
-                    view.Refresh();
-                    GpcDebug.WriteLine($"[GPC-PERF][ApplyDefaultSort] phase=CollectionViewRefresh; elapsedMs={collectionRefreshTimer.ElapsedMilliseconds}");
                 }
 
                 DataGridColumn? targetColumn = null;
@@ -14935,6 +15286,8 @@ namespace QuickPlayCSharp.UI
                 customPlatforms.RemoveAll(p => p != null &&
                     string.Equals(p.PlatformName, newPlat.PlatformName, StringComparison.OrdinalIgnoreCase));
                 customPlatforms.Add(newPlat);
+                if (SoftlistPlatformResolver.Resolve(newPlat, customPlatforms).IsSoftlist)
+                    MarkSoftlistIndexDirty();
 
                 await _writeLock.WaitAsync(); // 🔒 閘門關閉
                 try
@@ -15002,6 +15355,8 @@ namespace QuickPlayCSharp.UI
                     // AddPlatformWindow 關閉後 targetConfig.PlatformName 可能已經被更新，
                     // 因此不能事後才回頭取得舊名稱。
                     string originalPlatformName = targetConfig.PlatformName ?? string.Empty;
+                    bool originalWasSoftlist =
+                        SoftlistPlatformResolver.Resolve(targetConfig, _customPlatforms).IsSoftlist;
 
                     if (editWin.ShowDialog() == true)
                     {
@@ -15249,6 +15604,11 @@ namespace QuickPlayCSharp.UI
                             await File.WriteAllTextAsync(configPath, json);
                             configSaveTimer.Stop();
                             GpcDebug.WriteLine($"[GPC-PERF][PlatformDelete] phase=SavePlatformConfig; elapsedMs={configSaveTimer.ElapsedMilliseconds}; configCount={_customPlatforms.Count}");
+                            if (originalWasSoftlist ||
+                                SoftlistPlatformResolver.Resolve(targetConfig, _customPlatforms).IsSoftlist)
+                            {
+                                MarkSoftlistIndexDirty();
+                            }
                             platformConfigSaved = true;
                         }
                         catch (Exception ex)
@@ -19886,6 +20246,7 @@ namespace QuickPlayCSharp.UI
                         0));
 
             BtnCancelEdit.Visibility = Visibility.Visible;
+            BtnScan.Visibility = Visibility.Collapsed;
 
             ToggleEditModeUI(false);
             PlatformTreeView.IsEnabled = false;
@@ -19895,18 +20256,37 @@ namespace QuickPlayCSharp.UI
 
             try
             {
-                // 在 UI 執行緒取得穩定的清單快照；背景工作只處理固定清單，
-                // 避免掃描/刷新同時改動 _allScannedRoms 時發生列舉競爭。
-                List<GameRom> romsToBackup = _allScannedRoms
-                    .Where(r => r != null)
+                // 只備份進入編輯模式當下已選取的遊戲。
+                // 沒有選取時不掃描 / 複製整份 _allScannedRoms；之後選取遊戲時，
+                // 會在 SelectionChanged 中、任何使用者修改之前補做首次備份。
+                List<GameRom> romsToBackup = RomDataGrid.SelectedItems
+                    .OfType<GameRom>()
                     .Distinct()
                     .ToList();
+                if (RomDataGrid.SelectedItem is GameRom primarySelectedRom &&
+                    !romsToBackup.Contains(primarySelectedRom))
+                    romsToBackup.Insert(0, primarySelectedRom);
+
+                // 進入時的清單索引只針對已選取項目記錄，供刪除後放棄修改時復原位置。
+                Dictionary<GameRom, int> originalIndexes = new Dictionary<GameRom, int>();
+                if (romsToBackup.Count > 0)
+                {
+                    var selectedForIndex = new HashSet<GameRom>(romsToBackup);
+                    for (int i = 0; i < _allScannedRoms.Count; i++)
+                    {
+                        GameRom candidate = _allScannedRoms[i];
+                        if (selectedForIndex.Contains(candidate))
+                            originalIndexes[candidate] = i;
+                    }
+                }
 
                 Dictionary<GameRom, GameRomEditSnapshot> backup =
-                    await Task.Run(() =>
-                        romsToBackup.ToDictionary(
-                            r => r,
-                            r => CreateGameRomEditSnapshot(r)));
+                    romsToBackup.Count == 0
+                        ? new Dictionary<GameRom, GameRomEditSnapshot>()
+                        : await Task.Run(() =>
+                            romsToBackup.ToDictionary(
+                                r => r,
+                                r => CreateGameRomEditSnapshot(r)));
 
                 if (generation != _editEntryGeneration ||
                     !_isEditingMode)
@@ -19916,6 +20296,7 @@ namespace QuickPlayCSharp.UI
 
                 _editBackupRoms = backup;
                 _editBackupRomOrder = romsToBackup;
+                _editBackupOriginalIndexes = originalIndexes;
                 _isPreparingEditBackup = false;
                 RomDataGrid.IsReadOnly = false;
 
@@ -19950,12 +20331,14 @@ namespace QuickPlayCSharp.UI
                             224,
                             224));
                 BtnCancelEdit.Visibility = Visibility.Collapsed;
+                BtnScan.Visibility = Visibility.Visible;
 
                 ToggleEditModeUI(true);
                 PlatformTreeView.IsEnabled = true;
                 _editSelectionSnapshot.Clear();
                 _editBackupRoms.Clear();
                 _editBackupRomOrder.Clear();
+                _editBackupOriginalIndexes.Clear();
 
                 TxtStatus.Text =
                     string.Format(LocalizationManager.GetString("StatusEditStartFailed"), ex.Message);
@@ -19970,6 +20353,7 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnToggleEdit_Click(object sender, RoutedEventArgs e)
         {
+            var editLockTotalTimer = Stopwatch.StartNew();
             if (!_isEditingMode && _isOnlineImageSearchActive)
             {
                 TopmostMessageBox.Show(
@@ -20032,13 +20416,24 @@ namespace QuickPlayCSharp.UI
                     true);
 
                 // =====================================================
-                // ⭐ 資料鎖定時立即套用「譯名 / 遊戲名稱互換」
-                //
-                // 編輯模式中修改 AlternativeName 時，只先留在記憶體。
-                // CommitEdit 完成後才依目前「遊戲名稱管理」設定交換，
-                // 因此不需要等 F5 / 重啟才能看到交換結果。
+                // ⭐ 只針對本次真正異動的遊戲處理名稱／群組衍生資料。
+                // 一般欄位修改不再觸發整份 ROM 清單的名稱互換與群組清洗。
                 // =====================================================
-                ApplyNameExchangeSettingNow();
+                var editSessionChanges = new Dictionary<GameRom, HashSet<string>>();
+                foreach (var editPair in _editBackupRoms)
+                {
+                    var changed = GetEditSessionChangedProperties(editPair.Key, editPair.Value);
+                    if (changed.Count > 0)
+                        editSessionChanges[editPair.Key] = changed;
+                }
+
+                var nameChangedRoms = editSessionChanges
+                    .Where(pair => pair.Value.Contains(nameof(GameRom.RomName)) ||
+                                   pair.Value.Contains(nameof(GameRom.AlternativeName)))
+                    .Select(pair => pair.Key)
+                    .ToList();
+                if (nameChangedRoms.Count > 0)
+                    ApplyNameExchangePolicy(nameChangedRoms);
 
                 // =====================================================
                 // ⭐ 實體檔名交易 Commit
@@ -20106,6 +20501,7 @@ namespace QuickPlayCSharp.UI
                 // =====================================================
 
                 ToggleEditModeUI(true);
+                BtnScan.Visibility = Visibility.Visible;
 
                 PlatformTreeView.IsEnabled = true;
 
@@ -20115,57 +20511,79 @@ namespace QuickPlayCSharp.UI
 
 
                 // =====================================================
-                // 使用索引字典進行 O(N) 的群組關係同步
+                // 僅同步本次異動的 Group Parent 及其 Child。
+                // GameRom 是 WPF Binding 來源，必須在 UI 執行緒更新，
+                // 不可再用 Task.Run() 從背景執行緒觸發 PropertyChanged。
                 // =====================================================
+                var affectedSortRoms = new HashSet<GameRom>(nameChangedRoms);
+                bool groupStructureChanged = editSessionChanges.Values.Any(changed =>
+                    changed.Contains(nameof(GameRom.GroupId)) ||
+                    changed.Contains(nameof(GameRom.Platform)) ||
+                    changed.Contains(nameof(GameRom.IsGroupParent)) ||
+                    changed.Contains(nameof(GameRom.IsGroupChild)));
 
-                await Task.Run(() =>
+                foreach (var pair in editSessionChanges)
                 {
-                    foreach (var rom in _allScannedRoms)
-                    {
-                        if (rom.IsGroupParent &&
-                            _groupMap.TryGetValue(
-                                rom.GroupId ?? "",
-                                out var children))
-                        {
-                            foreach (var child in children)
-                            {
-                                child.ParentGroupName =
-                                    rom.RomName;
+                    GameRom rom = pair.Key;
+                    if (!rom.IsGroupParent || string.IsNullOrWhiteSpace(rom.GroupId))
+                        continue;
 
-                                child.IsVisibleOnList =
-                                    rom.IsGroupExpanded;
-                            }
+                    bool parentNameChanged = pair.Value.Contains(nameof(GameRom.RomName)) ||
+                                             pair.Value.Contains(nameof(GameRom.AlternativeName));
+                    bool expandedChanged = pair.Value.Contains(nameof(GameRom.IsGroupExpanded));
+                    if (!parentNameChanged && !expandedChanged)
+                        continue;
+
+                    foreach (GameRom child in GetGroupChildren(rom))
+                    {
+                        if (parentNameChanged)
+                        {
+                            child.ParentGroupName = rom.RomName;
+                            affectedSortRoms.Add(child);
+                        }
+                        if (expandedChanged)
+                            child.IsVisibleOnList = rom.IsGroupExpanded;
+                    }
+                }
+
+                var editCommitTimer = Stopwatch.StartNew();
+                if (groupStructureChanged)
+                {
+                    // 群組結構本身改變才需要全資料清洗與重建索引。
+                    SanitizeAndFixGroups();
+                    BuildGroupIndex();
+                    foreach (var pair in editSessionChanges)
+                    {
+                        GameRom parent = pair.Key;
+                        if (!parent.IsGroupParent || string.IsNullOrWhiteSpace(parent.GroupId))
+                            continue;
+                        bool parentNameChanged = pair.Value.Contains(nameof(GameRom.RomName)) ||
+                                                 pair.Value.Contains(nameof(GameRom.AlternativeName));
+                        bool expandedChanged = pair.Value.Contains(nameof(GameRom.IsGroupExpanded));
+                        if (!parentNameChanged && !expandedChanged)
+                            continue;
+                        foreach (GameRom child in GetGroupChildren(parent))
+                        {
+                            if (parentNameChanged)
+                                child.ParentGroupName = parent.RomName;
+                            if (expandedChanged)
+                                child.IsVisibleOnList = parent.IsGroupExpanded;
                         }
                     }
-                });
-
-
-                // =====================================================
-                // 群組資料清洗
-                // =====================================================
-
-                SanitizeAndFixGroups();
-
-
-                // =====================================================
-                // ⭐ 重新建立名稱相關衍生資料
-                //
-                // 確保：
-                //   - 一般遊戲
-                //   - Group Parent
-                //   - Group Child
-                //
-                // 的 SortWeight 全部正確。
-                // =====================================================
-
-                RebuildSortWeightsAfterNameChange();
-
-
-                // =====================================================
-                // ⭐ 群組索引重新同步
-                // =====================================================
-
-                BuildGroupIndex();
+                    _allScannedRoms.Sort((x, y) => string.Compare(
+                        x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty,
+                        StringComparison.CurrentCulture));
+                }
+                else if (affectedSortRoms.Count > 0)
+                {
+                    // 名稱變更只重算異動遊戲與受影響的 Group Child；
+                    // 為維持全域排序正確，最後仍需排序完整清單。
+                    RebuildEditSessionSortWeights(affectedSortRoms);
+                    _allScannedRoms.Sort((x, y) => string.Compare(
+                        x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty,
+                        StringComparison.CurrentCulture));
+                }
+                GpcDebug.WriteLine($"[GPC-PERF][EditCommitDetail] phase=GroupAndSort elapsedMs={editCommitTimer.ElapsedMilliseconds}; changedRoms={editSessionChanges.Count}; nameChanged={nameChangedRoms.Count}; affectedSortRoms={affectedSortRoms.Count}; groupStructureChanged={groupStructureChanged}; totalRomCount={_allScannedRoms.Count}");
 
                 // 完成編輯：這裡才是正式 Commit 點。
                 //
@@ -20226,11 +20644,16 @@ namespace QuickPlayCSharp.UI
                 await RestoreEditSelectionAndLocateAsync("資料鎖定");
 
                 // 編輯工作階段已正式鎖定，清除本次多選快照。
+                int committedBackupCount = _editBackupRoms.Count;
                 _editSelectionSnapshot.Clear();
+                _editBackupRoms.Clear();
+                _editBackupRomOrder.Clear();
+                _editBackupOriginalIndexes.Clear();
 
                 // 實體檔名已在 CommitPhysicalFileRenamesForEditSession()
                 // 全部成功後刪除交易記錄。
 
+                GpcDebug.WriteLine($"[GPC-PERF][EditCommitDetail] phase=TOTAL elapsedMs={editLockTotalTimer.ElapsedMilliseconds}; backedRoms={committedBackupCount}; totalRomCount={_allScannedRoms.Count}");
                 TxtStatus.Text =
                     LocalizationManager.GetString("MainEditLockedSaved");
             }
@@ -20428,6 +20851,60 @@ namespace QuickPlayCSharp.UI
             return false;
         }
 
+        // 選取遊戲時立即備份，確保使用者開始編輯或刪除前已經有原始資料。
+        // 批次處理 AddedItems，避免「全選」時對 21 萬筆資料反覆 IndexOf。
+        private void EnsureEditBackupForRoms(IEnumerable<GameRom> roms)
+        {
+            if (!_isEditingMode || _isPreparingEditBackup || roms == null)
+                return;
+
+            List<GameRom> candidates = roms
+                .Where(rom => rom != null && !_editBackupRoms.ContainsKey(rom))
+                .Distinct()
+                .ToList();
+            if (candidates.Count == 0)
+                return;
+
+            var candidateSet = new HashSet<GameRom>(candidates);
+            var currentIndexes = new Dictionary<GameRom, int>();
+            for (int i = 0; i < _allScannedRoms.Count; i++)
+            {
+                GameRom candidate = _allScannedRoms[i];
+                if (candidateSet.Contains(candidate))
+                    currentIndexes[candidate] = i;
+            }
+
+            // 先計算目前清單中已不存在的舊備份項目（即編輯期間已刪除項目）。
+            var currentSet = new HashSet<GameRom>(_allScannedRoms);
+            int[] deletedOriginalIndexes = _editBackupOriginalIndexes
+                .Where(pair => !currentSet.Contains(pair.Key))
+                .Select(pair => pair.Value)
+                .OrderBy(index => index)
+                .ToArray();
+
+            foreach (GameRom rom in candidates)
+            {
+                if (!currentIndexes.TryGetValue(rom, out int currentIndex))
+                    continue;
+
+                // 將刪除項目造成的索引位移加回，換算成編輯前的原始位置。
+                int deletedBefore = 0;
+                while (deletedBefore < deletedOriginalIndexes.Length &&
+                       deletedOriginalIndexes[deletedBefore] <= currentIndex + deletedBefore)
+                    deletedBefore++;
+
+                _editBackupRoms[rom] = CreateGameRomEditSnapshot(rom);
+                _editBackupOriginalIndexes[rom] = currentIndex + deletedBefore;
+                _editBackupRomOrder.Add(rom);
+            }
+        }
+
+        private void EnsureEditBackupForRom(GameRom? rom)
+        {
+            if (rom != null)
+                EnsureEditBackupForRoms(new[] { rom });
+        }
+
         private GameRomEditSnapshot CreateGameRomEditSnapshot(GameRom source)
         {
             var snapshot = new GameRomEditSnapshot();
@@ -20501,6 +20978,42 @@ namespace QuickPlayCSharp.UI
             }
         }
 
+        // 比對編輯前 Snapshot，只追蹤會影響名稱、群組關係或排序的欄位。
+        // 一般欄位（例如 Comment、Company、PublishYear）不應觸發全資料排序／群組重建。
+        private HashSet<string> GetEditSessionChangedProperties(
+            GameRom rom,
+            GameRomEditSnapshot snapshot)
+        {
+            var changed = new HashSet<string>(StringComparer.Ordinal);
+            if (rom == null || snapshot == null)
+                return changed;
+
+            foreach (var pair in snapshot.Values)
+            {
+                string name = pair.Key.Name;
+                if (name != nameof(GameRom.RomName) &&
+                    name != nameof(GameRom.AlternativeName) &&
+                    name != nameof(GameRom.GroupId) &&
+                    name != nameof(GameRom.Platform) &&
+                    name != nameof(GameRom.IsGroupParent) &&
+                    name != nameof(GameRom.IsGroupChild) &&
+                    name != nameof(GameRom.IsGroupExpanded))
+                    continue;
+
+                try
+                {
+                    if (!Equals(pair.Value, pair.Key.GetValue(rom)))
+                        changed.Add(name);
+                }
+                catch
+                {
+                    // 個別欄位無法比較時，不擴大成全資料重建；其他欄位仍可正常判斷。
+                }
+            }
+
+            return changed;
+        }
+
         private void RestoreGameRomFromEditBackup(
             GameRom target,
             GameRomEditSnapshot snapshot)
@@ -20530,6 +21043,7 @@ namespace QuickPlayCSharp.UI
 
         private async void BtnCancelEdit_Click(object sender, RoutedEventArgs e)
         {
+            var editDiscardTotalTimer = Stopwatch.StartNew();
             var boxResult = TopmostMessageBox.Show(LocalizationManager.GetString("MsgConfirmDiscardAllEdits"), LocalizationManager.GetString("DialogTitle020"), MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             if (boxResult != MessageBoxResult.Yes)
@@ -20584,18 +21098,34 @@ namespace QuickPlayCSharp.UI
                 const int rollbackBatchSize = 300;
                 int rollbackCount = 0;
 
-                // 刪除遊戲時會直接從 _allScannedRoms 移除 GameRom，
-                // 因此只遍歷目前清單無法還原被刪除的物件。
-                // 放棄修改必須以進入編輯模式時的完整清單快照為準，
-                // 先重建原始物件集合與順序，再逐筆還原所有欄位。
-                List<GameRom> originalRomOrder = _editBackupRomOrder.Count > 0
-                    ? _editBackupRomOrder
-                    : _editBackupRoms.Keys.ToList();
+                // 局部還原：未備份的遊戲保持原狀，不重建整份 21 萬筆清單。
+                // 先從目前清單移除已備份項目，再依備份時記錄的原始索引插回，
+                // 因此已刪除的選取遊戲也能回復到原本位置。
+                List<GameRom> backedRoms = _editBackupRoms.Keys
+                    .OrderBy(rom => _editBackupOriginalIndexes.TryGetValue(rom, out int index)
+                        ? index : int.MaxValue)
+                    .ToList();
+                var currentRomSet = new HashSet<GameRom>(_allScannedRoms);
+                bool hasDeletedBackups = backedRoms.Any(rom => !currentRomSet.Contains(rom));
+                var rollbackChanges = _editBackupRoms.ToDictionary(
+                    pair => pair.Key,
+                    pair => GetEditSessionChangedProperties(pair.Key, pair.Value));
 
-                _allScannedRoms.Clear();
-                _allScannedRoms.AddRange(originalRomOrder);
+                // 沒有刪除遊戲時，清單中的物件與順序都沒有改變，
+                // 不必對 20 多萬筆資料執行 RemoveAll + Insert。
+                if (hasDeletedBackups)
+                {
+                    _allScannedRoms.RemoveAll(rom => _editBackupRoms.ContainsKey(rom));
+                    foreach (GameRom rom in backedRoms)
+                    {
+                        int originalIndex = _editBackupOriginalIndexes.TryGetValue(rom, out int index)
+                            ? index : _allScannedRoms.Count;
+                        originalIndex = Math.Max(0, Math.Min(originalIndex, _allScannedRoms.Count));
+                        _allScannedRoms.Insert(originalIndex, rom);
+                    }
+                }
 
-                foreach (var rom in originalRomOrder)
+                foreach (var rom in backedRoms)
                 {
                     if (rom == null ||
                         !_editBackupRoms.TryGetValue(rom, out var backup))
@@ -20617,29 +21147,112 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 還原後重建群組索引與排序，確保 Parent / Child 關係及清單順序一致。
-                BuildGroupIndex();
-                RebuildAllSortWeights();
-                _allScannedRoms.Sort(
-                    (x, y) => string.Compare(
-                        x.SortWeight,
-                        y.SortWeight,
+                // 還原後只在必要時重建群組／排序。一般欄位（例如 Comment）
+                // 不影響群組及排序，不應因此重算整份資料庫。
+                bool rollbackGroupStructureChanged = rollbackChanges.Values.Any(changed =>
+                    changed.Contains(nameof(GameRom.GroupId)) ||
+                    changed.Contains(nameof(GameRom.Platform)) ||
+                    changed.Contains(nameof(GameRom.IsGroupParent)) ||
+                    changed.Contains(nameof(GameRom.IsGroupChild)));
+
+                // 左側平台樹只顯示平台／系列／最愛的遊戲數量。
+                // Comment、遊戲名稱、AlternativeName 等欄位還原不會改變這些數量，
+                // 不需要為了放棄單筆編輯而重新掃描近 20 萬筆 ROM、重建整棵 TreeView。
+                bool rollbackPlatformTreeChanged = rollbackChanges.Values.Any(changed =>
+                    changed.Contains(nameof(GameRom.Platform)) ||
+                    changed.Contains(nameof(GameRom.Series)) ||
+                    changed.Contains(nameof(GameRom.IsFavorite)) ||
+                    changed.Contains(nameof(GameRom.IsGroupParent)) ||
+                    changed.Contains(nameof(GameRom.IsGroupChild)) ||
+                    changed.Contains(nameof(GameRom.GroupId)));
+
+                var rollbackSortScope = new HashSet<GameRom>(
+                    rollbackChanges.Where(pair => pair.Value.Contains(nameof(GameRom.RomName)) ||
+                                                   pair.Value.Contains(nameof(GameRom.AlternativeName)))
+                                   .Select(pair => pair.Key));
+                var rollbackAffectedRoms = new HashSet<GameRom>(backedRoms);
+
+                var rollbackSortTimer = Stopwatch.StartNew();
+                if (rollbackGroupStructureChanged)
+                {
+                    // 群組識別欄位還原後先重建索引，再同步 Parent / Child 衍生欄位。
+                    BuildGroupIndex();
+                    SanitizeAndFixGroups();
+                }
+
+                foreach (var pair in rollbackChanges)
+                {
+                    GameRom parent = pair.Key;
+                    if (!parent.IsGroupParent || string.IsNullOrWhiteSpace(parent.GroupId))
+                        continue;
+
+                    bool parentNameChanged = pair.Value.Contains(nameof(GameRom.RomName)) ||
+                                             pair.Value.Contains(nameof(GameRom.AlternativeName));
+                    bool expandedChanged = pair.Value.Contains(nameof(GameRom.IsGroupExpanded));
+                    if (!parentNameChanged && !expandedChanged)
+                        continue;
+
+                    foreach (GameRom child in GetGroupChildren(parent))
+                    {
+                        if (parentNameChanged)
+                        {
+                            child.ParentGroupName = parent.RomName;
+                            rollbackSortScope.Add(child);
+                            rollbackAffectedRoms.Add(child);
+                        }
+                        if (expandedChanged)
+                        {
+                            child.IsVisibleOnList = parent.IsGroupExpanded;
+                            rollbackAffectedRoms.Add(child);
+                        }
+                    }
+                }
+
+                if (rollbackGroupStructureChanged)
+                {
+                    _allScannedRoms.Sort((x, y) => string.Compare(
+                        x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty,
                         StringComparison.CurrentCulture));
+                }
+                else if (rollbackSortScope.Count > 0)
+                {
+                    RebuildEditSessionSortWeights(rollbackSortScope);
+                    _allScannedRoms.Sort((x, y) => string.Compare(
+                        x.SortWeight ?? string.Empty, y.SortWeight ?? string.Empty,
+                        StringComparison.CurrentCulture));
+                }
+                GpcDebug.WriteLine($"[GPC-PERF][EditRollbackDetail] phase=GroupAndSort elapsedMs={rollbackSortTimer.ElapsedMilliseconds}; changedRoms={rollbackChanges.Count(pair => pair.Value.Count > 0)}; sortScope={rollbackSortScope.Count}; groupStructureChanged={rollbackGroupStructureChanged}; deletedBackups={hasDeletedBackups}; totalRomCount={_allScannedRoms.Count}");
 
-                // 放棄修改不應留下任何編輯期間產生的 Dirty Delta。
-                // 重新綁定追蹤物件後清除 Dirty / Version，SQLite 仍維持編輯前狀態。
-                RebindTrackedRomSubscriptionsPreservingDirtyState();
-                _dirtyRomObjects.Clear();
-                foreach (GameRom rom in _allScannedRoms)
+                // 只清除本次編輯曾備份的物件之 Dirty / Version。
+                // 未異動的其他 ROM 不必重新訂閱或逐筆重設版本。
+                bool trackingMissing = false;
+                foreach (GameRom rom in rollbackAffectedRoms)
+                {
+                    if (!_trackedRomObjects.Contains(rom))
+                    {
+                        trackingMissing = true;
+                        continue;
+                    }
+                    _dirtyRomObjects.Remove(rom);
                     _romPropertyVersions[rom] = 0;
+                }
 
-                _romTrackingReady = _allScannedRoms.All(rom =>
-                    _trackedRomObjects.Contains(rom) &&
-                    _romCacheRowIds.ContainsKey(rom) &&
-                    _romCacheSortOrders.ContainsKey(rom));
-                if (!_romTrackingReady)
-                    _romCacheRequiresFullSync = true;
-                _isDataDirty = !_romTrackingReady || _romCacheRequiresFullSync;
+                if (trackingMissing)
+                {
+                    // 僅在追蹤訂閱確實缺漏時才執行全量修復。
+                    RebindTrackedRomSubscriptionsPreservingDirtyState();
+                    foreach (GameRom rom in rollbackAffectedRoms)
+                    {
+                        _dirtyRomObjects.Remove(rom);
+                        _romPropertyVersions[rom] = 0;
+                    }
+                }
+
+                // Rollback 只把原物件放回原清單，並未改變 SQLite RowId 對照；
+                // 不必為了重新確認同一批物件而再次遍歷整份資料庫。若局部追蹤缺漏，
+                // 上面的 trackingMissing 才會啟動完整 Rebind 修復。
+                _isDataDirty = _dirtyRomObjects.Count > 0 ||
+                               !_romTrackingReady || _romCacheRequiresFullSync;
 
                 _isEditingMode = false;
                 SetSearchKeywordEditLock(false);
@@ -20667,13 +21280,18 @@ namespace QuickPlayCSharp.UI
                             224));
 
                 ToggleEditModeUI(true);
+                BtnScan.Visibility = Visibility.Visible;
                 PlatformTreeView.IsEnabled = true;
 
                 // 清除本次編輯 Snapshot，避免下一次誤用。
                 _editBackupRoms.Clear();
                 _editBackupRomOrder.Clear();
+                _editBackupOriginalIndexes.Clear();
 
-                await ExecuteActualRefresh();
+                var rollbackRefreshTimer = Stopwatch.StartNew();
+                await ExecuteActualRefresh(restoreSelection: false, updatePlatformTree: rollbackPlatformTreeChanged);
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][EditRollbackDetail] phase=RefreshWithoutSelectionRestore elapsedMs={rollbackRefreshTimer.ElapsedMilliseconds}");
 
                 // ============================================================
                 // ⭐ 放棄修改後：同樣以「進入編輯模式當時的選取」做定位
@@ -20688,6 +21306,7 @@ namespace QuickPlayCSharp.UI
 
                 _editSelectionSnapshot.Clear();
 
+                GpcDebug.WriteLine($"[GPC-PERF][EditRollbackDetail] phase=TOTAL elapsedMs={editDiscardTotalTimer.ElapsedMilliseconds}; backedRoms={backedRoms.Count}; totalRomCount={_allScannedRoms.Count}");
                 if (string.IsNullOrWhiteSpace(physicalRollbackError))
                 {
                     TxtStatus.Text =
@@ -22207,6 +22826,14 @@ namespace QuickPlayCSharp.UI
             // 只有 RomDataGrid 自己發出的事件才代表遊戲清單選取變更。
             if (!ReferenceEquals(e.OriginalSource, RomDataGrid))
                 return;
+
+            // 使用者在編輯模式中選取新遊戲時，先備份新增選取的項目。
+            // SelectionChanged 發生於使用者開始修改儲存格之前；備份同步完成，
+            // 不會出現修改已寫入但 Snapshot 尚未建立的時間差。
+            if (_isEditingMode && !_isPreparingEditBackup && e.AddedItems != null)
+            {
+                EnsureEditBackupForRoms(e.AddedItems.OfType<GameRom>());
+            }
 
             if (_mouseScrollDiagnosticActive)
             {
@@ -33596,8 +34223,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         private List<GameRom> GetBaseScopeRoms()
         {
             // 如果沒有選中任何節點，預設回傳全部遊戲
+            var scopeDetailTimer = Stopwatch.StartNew();
             if (!(PlatformTreeView.SelectedItem is TreeViewItem selectedNode))
             {
+                GpcDebug.WriteLine($"[GPC-PERF][BaseScopeDetail] tag=ALL_GAMES; branch=NoSelection; elapsedMs={scopeDetailTimer.ElapsedMilliseconds}; inputCount={_allScannedRoms.Count}; outputCount={_allScannedRoms.Count}");
                 return _allScannedRoms;
             }
 
@@ -33605,6 +34234,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             if (currentTag == "ALL_GAMES")
             {
+                GpcDebug.WriteLine($"[GPC-PERF][BaseScopeDetail] tag={currentTag}; branch=AllGames; elapsedMs={scopeDetailTimer.ElapsedMilliseconds}; inputCount={_allScannedRoms.Count}; outputCount={_allScannedRoms.Count}");
                 return _allScannedRoms;
             }
             else if (currentTag == "FAVORITE_GAMES")
@@ -33614,36 +34244,51 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else if (currentTag.StartsWith("CAT_"))
             {
                 string catName = currentTag.Replace("CAT_", "");
-                // 取得該分類下所有的平台名稱
+                var platformTimer = Stopwatch.StartNew();
                 var platNamesInCat = _customPlatforms
                     .Where(p => p.Category == catName)
                     .Select(p => p.PlatformName)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                return _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform)).ToList();
+                long platformBuildMs = platformTimer.ElapsedMilliseconds;
+                var scanTimer = Stopwatch.StartNew();
+                var result = _allScannedRoms.Where(rom => platNamesInCat.Contains(rom.Platform)).ToList();
+                GpcDebug.WriteLine($"[GPC-PERF][BaseScopeDetail] tag={currentTag}; branch=Category; platformBuildMs={platformBuildMs}; platformCount={platNamesInCat.Count}; scanMs={scanTimer.ElapsedMilliseconds}; inputCount={_allScannedRoms.Count}; outputCount={result.Count}; totalMs={scopeDetailTimer.ElapsedMilliseconds}");
+                return result;
             }
             else if (currentTag.StartsWith("PLAT_"))
             {
                 string platName = currentTag.Substring("PLAT_".Length);
-                var platformNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    platName
-                };
+                bool isSoftlistContainer =
+                    IsSoftlistRootPlatformName(platName) ||
+                    IsSoftlistCategoryPlatformName(platName);
 
-                // Softlist 的第二層與第三層是容器節點：搜尋時必須涵蓋其下層平台。
-                // 第四層與一般平台則維持只搜尋自身平台資料的既有行為。
-                if (IsSoftlistRootPlatformName(platName))
+                if (isSoftlistContainer)
                 {
-                    platformNames.UnionWith(GetSoftlistDescendantPlatformNames(platName));
-                }
-                else if (IsSoftlistCategoryPlatformName(platName))
-                {
-                    platformNames.UnionWith(GetSoftlistChildDevicePlatformNames(platName));
+                    // Softlist 的平台命名具有固定階層前綴：
+                    // 第二層：Root-
+                    // 第三層：Category-
+                    // 直接比對平台名稱前綴，避免逐層查詢 _customPlatforms
+                    // 並建立多個 HashSet，降低大型清單的範圍篩選成本。
+                    string descendantPrefix = platName + "-";
+                    var scanTimer = Stopwatch.StartNew();
+                    var result = _allScannedRoms
+                        .Where(rom =>
+                            !string.IsNullOrWhiteSpace(rom.Platform) &&
+                            (string.Equals(rom.Platform, platName, StringComparison.OrdinalIgnoreCase) ||
+                             rom.Platform.StartsWith(descendantPrefix, StringComparison.OrdinalIgnoreCase)))
+                        .ToList();
+                    GpcDebug.WriteLine($"[GPC-PERF][BaseScopeDetail] tag={currentTag}; branch=SoftlistPrefix; prefix={descendantPrefix}; scanMs={scanTimer.ElapsedMilliseconds}; inputCount={_allScannedRoms.Count}; outputCount={result.Count}; totalMs={scopeDetailTimer.ElapsedMilliseconds}");
+                    return result;
                 }
 
-                return _allScannedRoms
-                    .Where(rom => !string.IsNullOrWhiteSpace(rom.Platform) && platformNames.Contains(rom.Platform))
+                // 第四層 Softlist 與一般平台仍只取自身平台資料。
+                var exactScanTimer = Stopwatch.StartNew();
+                var exactResult = _allScannedRoms
+                    .Where(rom =>
+                        string.Equals(rom.Platform, platName, StringComparison.OrdinalIgnoreCase))
                     .ToList();
+                GpcDebug.WriteLine($"[GPC-PERF][BaseScopeDetail] tag={currentTag}; branch=ExactPlatform; scanMs={exactScanTimer.ElapsedMilliseconds}; inputCount={_allScannedRoms.Count}; outputCount={exactResult.Count}; totalMs={scopeDetailTimer.ElapsedMilliseconds}");
+                return exactResult;
             }
 
             return _allScannedRoms;
@@ -34677,6 +35322,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void RomDataGrid_PreparingCellForEdit(object sender, System.Windows.Controls.DataGridPreparingCellForEditEventArgs e)
         {
+            // 最後一道保護：即使選取事件因特殊 UI 流程未觸發，也必須在編輯控制項
+            // 寫回 GameRom 前先建立 Snapshot。
+            if (e.Row.Item is GameRom editingRom)
+                EnsureEditBackupForRom(editingRom);
+
             if (string.Equals(e.Column.Header?.ToString(), "遊戲媒體種類", StringComparison.Ordinal) && e.Row.Item is GameRom mediaRom && e.EditingElement is System.Windows.Controls.ComboBox mediaCombo)
             {
                 bool locked = IsMameOrSoftlistRom(mediaRom);
@@ -36015,7 +36665,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 $"romCount={_allScannedRoms?.Count ?? 0}, gridItems={RomDataGrid?.Items.Count ?? 0}");
         }
 
-        private async Task ExecuteActualRefresh()
+        private async Task ExecuteActualRefresh(bool restoreSelection = true, bool updatePlatformTree = true)
         {
             if (RomDataGrid == null)
                 return;
@@ -36078,7 +36728,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else
             {
                 // 傳統模式必須在 ItemsSource / 最終排序完成後才 ScrollIntoView。
-                if (!userSelectionChangedDuringRefresh)
+                if (!userSelectionChangedDuringRefresh && restoreSelection)
                     RestoreSelection(selection);
             }
 
@@ -36092,12 +36742,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             _crossPlatformKeywordSearchSourceSelection = null;
 
-            UpdatePlatformTreeView();
+            if (updatePlatformTree)
+            {
+                var platformTreeTimer = Stopwatch.StartNew();
+                UpdatePlatformTreeView();
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][RefreshDetail] phase=UpdatePlatformTreeView elapsedMs={platformTreeTimer.ElapsedMilliseconds}; romCount={_allScannedRoms?.Count ?? 0}; platformCount={_customPlatforms?.Count ?? 0}; seriesCount={_customSeries?.Count ?? 0}");
+            }
+            else
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][RefreshDetail] phase=UpdatePlatformTreeView skipped=True; reason=NoTreeCountRelevantRollbackChanges; romCount={_allScannedRoms?.Count ?? 0}");
+            }
 
             // ⭐ 所有傳統編輯模式的 Refresh 到這裡才算真正完成。
             // 沒有碰 ScrollBar → 把目前選取遊戲捲回畫面；
             // 使用者已拉 ScrollBar → 完全尊重使用者的視野。
-            RestoreSelectedGameViewAfterOperation();
+            if (restoreSelection)
+                RestoreSelectedGameViewAfterOperation();
         }
 
         private async Task RestoreCardSelectionAfterRefreshAsync(
@@ -41631,18 +42293,33 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         // 🌟【請依您的現代模式介面實作此函式】：
         private void UpdateModernCardPreview()
         {
+            var previewTotalTimer = Stopwatch.StartNew();
+            long configLoadMs = 0;
+            long imageLookupMs = 0;
+            long itemsRefreshMs = 0;
+
             // 1. 取得現代模式下 ListBox 當前選中的遊戲物件
             var selectedGame = RomCardListBox?.SelectedItem as GameRom;
-            if (selectedGame == null) return;
+            if (selectedGame == null)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][ModernCardPreviewDetail] result=NoSelection; totalMs={previewTotalTimer.ElapsedMilliseconds}");
+                return;
+            }
 
             // 2. 取得目前選中的平台名稱
             string currentPlatformName = selectedGame.Platform ?? string.Empty;
             if (string.IsNullOrEmpty(currentPlatformName)) return;
 
             // 3. 載入該平台的圖片設定組態
+            var configTimer = Stopwatch.StartNew();
             var platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+            configLoadMs = configTimer.ElapsedMilliseconds;
 
-            if (platImageCfg == null || platImageCfg.TypeDetails == null) return;
+            if (platImageCfg == null || platImageCfg.TypeDetails == null)
+            {
+                GpcDebug.WriteLine($"[GPC-PERF][ModernCardPreviewDetail] platform={currentPlatformName}; configLoadMs={configLoadMs}; result=NoImageConfig; totalMs={previewTotalTimer.ElapsedMilliseconds}");
+                return;
+            }
 
             // 4. 取得目前下拉選單（CmbCardImageType）所選取的圖片種類標頭
             string selectedImageType = "title"; // 預設值
@@ -41680,6 +42357,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             // 6. 尋找對應圖片並動態指派給選中遊戲的封面屬性，強迫卡片牆刷新
+            var imageLookupTimer = Stopwatch.StartNew();
             string finalImagePath = "pack://application:,,,/UI/images/No_Photo_Available.png"; // 預設圖
 
             // 比對 TypeDetails (KeyValuePair) 尋找對應的圖片設定細節
@@ -41724,11 +42402,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
+            imageLookupMs = imageLookupTimer.ElapsedMilliseconds;
+
             // 更新遊戲物件的封面路徑屬性
             selectedGame.CoverImagePath = finalImagePath;
 
             // 強制刷新 ListBox 介面
+            var itemsRefreshTimer = Stopwatch.StartNew();
             RomCardListBox?.Items.Refresh();
+            itemsRefreshMs = itemsRefreshTimer.ElapsedMilliseconds;
+
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][ModernCardPreviewDetail] platform={currentPlatformName}; imageType={selectedImageType}; " +
+                $"configLoadMs={configLoadMs}; imageLookupMs={imageLookupMs}; itemsRefreshMs={itemsRefreshMs}; " +
+                $"totalMs={previewTotalTimer.ElapsedMilliseconds}; imagePathFound={!finalImagePath.EndsWith("No_Photo_Available.png", StringComparison.OrdinalIgnoreCase)}");
         }
         // 使用 dats\UserSettings.json 集中保存使用者設定。
         // 若舊版根目錄仍有 UserSettings.json，首次切換時複製到新位置，避免遺失既有設定。
@@ -42145,20 +42832,130 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private static readonly string[] StandardGameImageTypes =
             { "Title", "ScreenShot", "Front", "Back", "Box", "Media", "Flyer" };
-        private readonly Dictionary<string, (DateTime LastWriteUtc, PlatformImageConfig? Config)> _mediaApplicabilityConfigCache =
-            new Dictionary<string, (DateTime, PlatformImageConfig?)>(StringComparer.OrdinalIgnoreCase);
+
+        // platform_image_configs.json 整份檔案只反序列化一次，再以平台名稱查詢。
+        // 這與下方「有效平台設定快取」分層：前者避免每個平台重讀整份 JSON，
+        // 後者則避免 Softlist Device 每次切換時重複計算 Root 繼承結果。
+        private readonly object _platformImageConfigSnapshotLock = new object();
+        private Dictionary<string, PlatformImageConfig> _platformImageConfigSnapshot =
+            new Dictionary<string, PlatformImageConfig>(StringComparer.OrdinalIgnoreCase);
+        private DateTime _platformImageConfigSnapshotLastWriteUtc = DateTime.MinValue;
+        private long _platformImageConfigSnapshotLength = -1;
+        private bool _platformImageConfigSnapshotLoaded;
+
+        private readonly Dictionary<string, (DateTime LastWriteUtc, long FileLength, PlatformImageConfig? Config)> _mediaApplicabilityConfigCache =
+            new Dictionary<string, (DateTime, long, PlatformImageConfig?)>(StringComparer.OrdinalIgnoreCase);
+
+        private Dictionary<string, PlatformImageConfig> GetPlatformImageConfigSnapshot(
+            out DateTime lastWriteUtc, out long fileLength)
+        {
+            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
+            var fileInfo = new FileInfo(path);
+            bool exists = fileInfo.Exists;
+            lastWriteUtc = exists ? fileInfo.LastWriteTimeUtc : DateTime.MinValue;
+            fileLength = exists ? fileInfo.Length : 0L;
+
+            lock (_platformImageConfigSnapshotLock)
+            {
+                if (_platformImageConfigSnapshotLoaded &&
+                    _platformImageConfigSnapshotLastWriteUtc == lastWriteUtc &&
+                    _platformImageConfigSnapshotLength == fileLength)
+                {
+                    return _platformImageConfigSnapshot;
+                }
+
+                var loadTimer = Stopwatch.StartNew();
+                var snapshot = new Dictionary<string, PlatformImageConfig>(StringComparer.OrdinalIgnoreCase);
+                if (exists)
+                {
+                    try
+                    {
+                        string json = File.ReadAllText(path);
+                        var configs = JsonSerializer.Deserialize<List<PlatformImageConfig>>(
+                            json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                            ?? new List<PlatformImageConfig>();
+
+                        // 與原本 FirstOrDefault 行為一致：若 JSON 有重複平台名稱，保留第一筆。
+                        foreach (PlatformImageConfig config in configs)
+                        {
+                            if (config == null || string.IsNullOrWhiteSpace(config.PlatformName))
+                                continue;
+                            if (!snapshot.ContainsKey(config.PlatformName))
+                                snapshot.Add(config.PlatformName, config);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        GpcDebug.WriteLine(
+                            $"[ImageTypeConfigCache] Load platform_image_configs.json failed; Error={ex}");
+                    }
+                }
+
+                // 原子寫入通常會替換檔案；讀取後重新取得簽章，避免把讀取前的檔案資訊
+                // 與讀取後的新內容錯誤配對。
+                fileInfo.Refresh();
+                lastWriteUtc = fileInfo.Exists ? fileInfo.LastWriteTimeUtc : DateTime.MinValue;
+                fileLength = fileInfo.Exists ? fileInfo.Length : 0L;
+
+                _platformImageConfigSnapshot = snapshot;
+                _platformImageConfigSnapshotLastWriteUtc = lastWriteUtc;
+                _platformImageConfigSnapshotLength = fileLength;
+                _platformImageConfigSnapshotLoaded = true;
+
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][ImageTypeConfigCache] phase=LoadSnapshot; elapsedMs={loadTimer.ElapsedMilliseconds}; platformCount={snapshot.Count}; fileBytes={fileLength}");
+                return _platformImageConfigSnapshot;
+            }
+        }
+
+        private void InvalidatePlatformImageConfigCache()
+        {
+            lock (_platformImageConfigSnapshotLock)
+            {
+                _platformImageConfigSnapshotLoaded = false;
+                _platformImageConfigSnapshot.Clear();
+                _platformImageConfigSnapshotLastWriteUtc = DateTime.MinValue;
+                _platformImageConfigSnapshotLength = -1;
+            }
+
+            lock (_mediaApplicabilityConfigCache)
+                _mediaApplicabilityConfigCache.Clear();
+        }
+
+        private void PreloadPlatformImageConfigCache()
+        {
+            var timer = Stopwatch.StartNew();
+            var platformNames = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .Where(platform => platform != null && !string.IsNullOrWhiteSpace(platform.PlatformName))
+                .Select(platform => platform.PlatformName)
+                .Concat((_allScannedRoms ?? new List<GameRom>())
+                    .Where(rom => rom != null && !string.IsNullOrWhiteSpace(rom.Platform))
+                    .Select(rom => rom.Platform!));
+            var platforms = platformNames
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // 先載入整份 JSON，再預先解析每個平台（包含 Softlist Device 的 Root 繼承設定）。
+            GetPlatformImageConfigSnapshot(out DateTime lastWriteUtc, out long fileLength);
+            foreach (string platformName in platforms)
+                GetMediaApplicabilityConfig(platformName);
+
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][ImageTypeConfigCache] phase=Preload; elapsedMs={timer.ElapsedMilliseconds}; platformCount={platforms.Count}; fileBytes={fileLength}; lastWriteUtc={lastWriteUtc:O}");
+        }
 
         private PlatformImageConfig? GetMediaApplicabilityConfig(string platformName)
         {
             if (string.IsNullOrWhiteSpace(platformName)) return null;
-            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
-            DateTime lastWrite = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            GetPlatformImageConfigSnapshot(out DateTime lastWriteUtc, out long fileLength);
             lock (_mediaApplicabilityConfigCache)
             {
-                if (_mediaApplicabilityConfigCache.TryGetValue(platformName, out var cached) && cached.LastWriteUtc == lastWrite)
+                if (_mediaApplicabilityConfigCache.TryGetValue(platformName, out var cached) &&
+                    cached.LastWriteUtc == lastWriteUtc && cached.FileLength == fileLength)
                     return cached.Config;
+
                 PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
-                _mediaApplicabilityConfigCache[platformName] = (lastWrite, config);
+                _mediaApplicabilityConfigCache[platformName] = (lastWriteUtc, fileLength, config);
                 return config;
             }
         }
@@ -42205,18 +43002,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         {
             if (string.IsNullOrWhiteSpace(platformName)) return null;
 
-            string configFilePath = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
             try
             {
-                if (!File.Exists(configFilePath))
-                    return null;
-
-                string json = File.ReadAllText(configFilePath);
-                var list = System.Text.Json.JsonSerializer.Deserialize<List<PlatformImageConfig>>(json)
-                    ?? new List<PlatformImageConfig>();
-
-                PlatformImageConfig? deviceConfig = list.FirstOrDefault(c =>
-                    string.Equals(c.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+                Dictionary<string, PlatformImageConfig> configSnapshot =
+                    GetPlatformImageConfigSnapshot(out _, out _);
+                configSnapshot.TryGetValue(platformName, out PlatformImageConfig? deviceConfig);
 
                 // Softlist 第四層優先使用第二層 Root 的共用圖庫設定：
                 // Root 的每個圖種 FolderPath 是基底，實際 Device 路徑 = 基底\Device局部名稱。
@@ -42224,22 +43014,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
                 var deviceResolution = SoftlistPlatformResolver.Resolve(devicePlatform, _customPlatforms);
                 if (deviceResolution.PlatformLayer != SoftlistPlatformResolver.Layer.Device)
-                    return deviceConfig;
+                    return deviceConfig == null ? null : ClonePlatformImageConfig(deviceConfig);
 
                 string rootPlatformName = ResolveSoftlistRootPlatformName(devicePlatform);
                 if (string.IsNullOrWhiteSpace(rootPlatformName))
-                    return deviceConfig;
+                    return deviceConfig == null ? null : ClonePlatformImageConfig(deviceConfig);
 
-                PlatformImageConfig? rootConfig = list.FirstOrDefault(c =>
-                    string.Equals(c.PlatformName, rootPlatformName, StringComparison.OrdinalIgnoreCase));
+                configSnapshot.TryGetValue(rootPlatformName, out PlatformImageConfig? rootConfig);
                 if (rootConfig?.TypeDetails == null || rootConfig.TypeDetails.Count == 0)
-                    return deviceConfig;
+                    return deviceConfig == null ? null : ClonePlatformImageConfig(deviceConfig);
 
                 string deviceLocalName = Path.GetFileNameWithoutExtension(devicePlatform?.DeviceXmlPath ?? string.Empty);
                 if (string.IsNullOrWhiteSpace(deviceLocalName))
                     deviceLocalName = SoftlistPlatformResolver.GetDisplayName(devicePlatform, _customPlatforms);
                 if (string.IsNullOrWhiteSpace(deviceLocalName))
-                    return deviceConfig;
+                    return deviceConfig == null ? null : ClonePlatformImageConfig(deviceConfig);
 
                 bool useDeviceCustomPaths = deviceConfig?.UseCustomMediaPaths == true;
 
@@ -46721,24 +47510,49 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
             // 平台切換時，遊戲清單可能包含數千筆資料。
             // 圖片種類只取決於「平台設定」及「媒體種類」，不需要逐筆遊戲讀取設定檔。
-            // 先依平台分組，再為每個平台只載入一次設定，避免原本每筆遊戲都呼叫
-            // LoadSinglePlatformConfig() 而反覆讀取整份 platform_image_configs.json。
+            // 先依平台分組，再從啟動載入階段建立的有效設定快取取得設定；
+            // 不在平台切換時逐平台重新讀取／反序列化 platform_image_configs.json。
+            var dropdownTotalTimer = Stopwatch.StartNew();
+            var dropdownGroupTimer = Stopwatch.StartNew();
+            int dropdownGameCount = 0;
+            int dropdownPlatformCount = 0;
+            int dropdownConfigLoadCount = 0;
+            long dropdownConfigLoadMs = 0;
+            int dropdownMediaTypeResolveCount = 0;
+            long dropdownMediaTypeResolveMs = 0;
             var allImageTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             var platformGroups = (currentGames ?? Enumerable.Empty<GameRom>())
                 .Where(game => game != null)
-                .GroupBy(game => game.Platform ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                .GroupBy(game => game.Platform ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            // 不額外重新走訪所有遊戲；只有來源本身支援 Count 時才輸出筆數。
+            dropdownGameCount = currentGames is ICollection<GameRom> gameCollection
+                ? gameCollection.Count
+                : -1;
+            long dropdownGroupByMs = dropdownGroupTimer.ElapsedMilliseconds;
 
             foreach (var platformGroup in platformGroups)
             {
+                dropdownPlatformCount++;
                 string platformName = platformGroup.Key;
+                var configTimer = Stopwatch.StartNew();
                 PlatformImageConfig? config = GetMediaApplicabilityConfig(platformName);
+                dropdownConfigLoadMs += configTimer.ElapsedMilliseconds;
+                dropdownConfigLoadCount++;
 
                 // 同一平台可能有不同遊戲媒體種類；每種只處理一次即可。
+                var mediaResolveTimer = Stopwatch.StartNew();
                 var mediaTypes = platformGroup
-                    .Select(GetEffectiveGameMediaType)
+                    .Select(game =>
+                    {
+                        dropdownMediaTypeResolveCount++;
+                        return GetEffectiveGameMediaType(game);
+                    })
                     .Where(type => !string.IsNullOrWhiteSpace(type))
-                    .Distinct(StringComparer.OrdinalIgnoreCase);
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                dropdownMediaTypeResolveMs += mediaResolveTimer.ElapsedMilliseconds;
 
                 foreach (string mediaType in mediaTypes)
                 {
@@ -46829,6 +47643,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 _isSyncingCardImageType = false;
             }
+
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][ImageTypeDropdownDetail] games={dropdownGameCount}; platforms={dropdownPlatformCount}; groupByMs={dropdownGroupByMs}; " +
+                $"configLookupCount={dropdownConfigLoadCount}; configLookupTotalMs={dropdownConfigLoadMs}; " +
+                $"mediaTypeResolveCount={dropdownMediaTypeResolveCount}; mediaTypeResolveTotalMs={dropdownMediaTypeResolveMs}; " +
+                $"comboItemCount={CmbCardImageType.Items.Count}; totalMs={dropdownTotalTimer.ElapsedMilliseconds}");
         }
         // 2. 非同步載入現代模式卡片封面圖片（完全對齊傳統模式的路徑與 Zip 讀取邏輯）
         private async Task LoadImagesForModernCardsAsync(List<GameRom> games)
@@ -47877,6 +48697,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             // 2. 在背景執行緒中使用您原本的 ZIP 讀取與資料夾搜尋邏輯，取得 byte[]
+            int cardConfigLoadCount = 0;
+            int cardZipOpenCount = 0;
+            int cardZipEntrySearchCount = 0;
+            int cardFileReadCount = 0;
+            long cardConfigLoadMs = 0;
+            long cardZipOpenMs = 0;
+            long cardZipEntrySearchMs = 0;
+            long cardFileReadMs = 0;
+            var cardBackgroundTimer = Stopwatch.StartNew();
             var loadedData = await Task.Run(() =>
             {
                 string[] priorityExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp" };
@@ -47936,7 +48765,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     if (!string.IsNullOrEmpty(currentPlatformName))
                     {
+                        var configTimer = Stopwatch.StartNew();
                         var platImageCfg = LoadSinglePlatformConfig(currentPlatformName);
+                        cardConfigLoadMs += configTimer.ElapsedMilliseconds;
+                        cardConfigLoadCount++;
 
                         if (platImageCfg != null && platImageCfg.TypeDetails != null)
                         {
@@ -47989,14 +48821,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                     {
                                         try
                                         {
+                                            var zipOpenTimer = Stopwatch.StartNew();
                                             using (var archive = System.IO.Compression.ZipFile.OpenRead(zipFilePath))
                                             {
+                                                cardZipOpenCount++;
+                                                cardZipOpenMs += zipOpenTimer.ElapsedMilliseconds;
                                                 foreach (var ext in priorityExtensions)
                                                 {
                                                     string targetEntryName = romFileNameWithoutExt + ext;
+                                                    var entrySearchTimer = Stopwatch.StartNew();
                                                     var entry = archive.Entries.FirstOrDefault(e =>
                                                         e.FullName.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase) ||
                                                         e.Name.Equals(targetEntryName, StringComparison.OrdinalIgnoreCase));
+                                                    cardZipEntrySearchCount++;
+                                                    cardZipEntrySearchMs += entrySearchTimer.ElapsedMilliseconds;
 
                                                     if (entry != null)
                                                     {
@@ -48023,7 +48861,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                             {
                                                 try
                                                 {
+                                                    var fileReadTimer = Stopwatch.StartNew();
                                                     imageBytes = File.ReadAllBytes(candidatePath);
+                                                    cardFileReadCount++;
+                                                    cardFileReadMs += fileReadTimer.ElapsedMilliseconds;
                                                     break;
                                                 }
                                                 catch { }
@@ -48042,12 +48883,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
                 return results;
             });
+            long cardBackgroundLoadMs = cardBackgroundTimer.ElapsedMilliseconds;
 
             // ⭐ 本次載入已經過期，直接丟棄。
             if (loadGeneration != System.Threading.Interlocked.Read(ref _cardLoadGeneration))
                 return;
 
             // 3. 在主執行緒將位元組轉為 WPF 專用的 BitmapImage 賦值給遊戲物件
+            var cardBitmapDecodeTimer = Stopwatch.StartNew();
+            int cardBitmapDecodeSuccessCount = 0;
+            int cardBitmapDecodeFailureCount = 0;
             foreach (var game in pagedList)
             {
                 if (loadedData.TryGetValue(game, out byte[]? bytes) && bytes != null)
@@ -48067,9 +48912,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         bitmap.EndInit();
                         bitmap.Freeze(); // 關鍵：凍結物件以確保跨執行緒高效能渲染
                         game.CoverImagePath = bitmap;
+                        cardBitmapDecodeSuccessCount++;
                     }
                     catch
                     {
+                        cardBitmapDecodeFailureCount++;
                         game.CoverImagePath = defaultNoPhoto;
                     }
                 }
@@ -48079,10 +48926,19 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
+            long cardBitmapDecodeMs = cardBitmapDecodeTimer.ElapsedMilliseconds;
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][CardImageLoadDetail] page={_currentPage}/{_totalPages}; pageSize={pagedList.Count}; imageType={selectedImageType}; " +
+                $"configLoadCount={cardConfigLoadCount}; configLoadTotalMs={cardConfigLoadMs}; zipOpenCount={cardZipOpenCount}; zipOpenTotalMs={cardZipOpenMs}; " +
+                $"zipEntrySearchCount={cardZipEntrySearchCount}; zipEntrySearchTotalMs={cardZipEntrySearchMs}; fileReadCount={cardFileReadCount}; fileReadTotalMs={cardFileReadMs}; " +
+                $"imagesLoaded={loadedData.Count}; backgroundLoadMs={cardBackgroundLoadMs}; bitmapDecodeSuccess={cardBitmapDecodeSuccessCount}; " +
+                $"bitmapDecodeFailure={cardBitmapDecodeFailureCount}; bitmapDecodeTotalMs={cardBitmapDecodeMs}");
+
             // 4. 繫結至 UI 並刷新
             if (loadGeneration != System.Threading.Interlocked.Read(ref _cardLoadGeneration))
                 return;
 
+            var cardUiUpdateTimer = Stopwatch.StartNew();
             if (RomCardListBox != null)
             {
                 RomCardListBox.ItemsSource = pagedList;
@@ -48131,6 +48987,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             ApplyCard18PlusMarkers();
 
             UpdatePaginationUI();
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][CardUiUpdateDetail] page={_currentPage}/{_totalPages}; itemCount={pagedList.Count}; elapsedMs={cardUiUpdateTimer.ElapsedMilliseconds}");
         }
         // =========================================================
         // ⭐ v39：卡片模式 18+ 視覺標記（紅色符號）
@@ -56299,8 +57157,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             // 就代表使用者已有更新的意圖，舊工作不得再改變選取或捲動畫面。
             int restoreGeneration = Interlocked.Increment(ref _editSelectionRestoreGeneration);
 
-            // Refresh / 排序完成後再恢復，避免 WPF 尚未建立新的 RowContainer。
-            await Task.Delay(160);
+            // 等待 Refresh 排入的 Loaded 工作完成，不使用固定 160ms 計時等待。
+            // ScrollIntoView 會自行要求必要的容器產生與版面更新；避免 UpdateLayout()
+            // 在大量資料的 DataGrid 上同步強制完成整個 Layout。
+            await Dispatcher.InvokeAsync(
+                new Action(() => { }),
+                DispatcherPriority.Loaded);
             if (restoreGeneration != Volatile.Read(ref _editSelectionRestoreGeneration))
                 return;
 
@@ -56340,9 +57202,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (RomDataGrid.Columns.Count > 0)
                     RomDataGrid.CurrentCell = new DataGridCellInfo(anchorRom, RomDataGrid.Columns[0]);
 
-                // 確保 DataGrid 已完成 Refresh / 排序後再定位。
-                RomDataGrid.UpdateLayout();
+                // 只發出一次定位要求，讓 WPF 自行完成虛擬化列的產生。
+                var locateTimer = Stopwatch.StartNew();
                 DebugDataGridScrollIntoView(anchorRom);
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][EditSelectionRestore] phase=InitialScrollIntoView elapsedMs={locateTimer.ElapsedMilliseconds}; operation={operationName}; itemCount={RomDataGrid.Items.Count}");
 
                 // 再排一個 Background 回呼，確保虛擬化 Row 已經建立。
                 _ = Dispatcher.BeginInvoke(
@@ -56353,10 +57217,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                             return;
                         try
                         {
-                            RomDataGrid.UpdateLayout();
                             if (RomDataGrid.Columns.Count > 0)
                                 RomDataGrid.CurrentCell = new DataGridCellInfo(anchorRom, RomDataGrid.Columns[0]);
-                            DebugDataGridScrollIntoView(anchorRom);
                             UpdateCurrentCellHighlight();
 
                             var row = RomDataGrid.ItemContainerGenerator
@@ -56387,7 +57249,6 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                                             if (!RomDataGrid.Items.Contains(anchorRom))
                                                 return;
 
-                                            RomDataGrid.UpdateLayout();
                                             DebugDataGridScrollIntoView(anchorRom);
 
                                             if (RomDataGrid.ItemContainerGenerator
