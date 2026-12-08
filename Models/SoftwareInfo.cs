@@ -19,6 +19,8 @@ namespace QuickPlayCSharp.Models
         public string Company { get; set; } = string.Empty;
         public string AltTitle { get; set; } = string.Empty;
         public string ParentName { get; set; } = string.Empty; // 🎯 新增：對應 cloneof 屬性
+        // MAME Softlist XML 的 sharedfeat name="compatibility" value。
+        public string Compatibility { get; set; } = string.Empty;
         public string DiskName { get; set; } = string.Empty; // 🌟 儲存從 <disk name="..."> 解析出來的名稱
         public List<SoftwareRomInfo> Roms { get; set; } = new List<SoftwareRomInfo>();
     }

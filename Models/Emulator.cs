@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel.DataAnnotations;
 
 namespace QuickPlayCSharp.Models
@@ -11,6 +11,9 @@ namespace QuickPlayCSharp.Models
         public string ExecutablePath { get; set; }
         public string BaseArguments { get; set; }
         public string Platform { get; set; }
+        // Softlist 地區變體的識別資料；一般模擬器維持空值。
+        public string SoftlistCompatibility { get; set; } = string.Empty;
+        public string SoftlistMachineName { get; set; } = string.Empty;
         // ⭕ 【全新進階參數】
         public bool MountDiscBeforeRun { get; set; } = false;              // 執行前掛載光碟
         public bool UnmountDiscAfterExit { get; set; } = false;            // 執行後卸載光碟

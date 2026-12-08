@@ -10275,12 +10275,19 @@ namespace QuickPlayCSharp.UI
                 throw new InvalidOperationException("找不到有效的 Softlist 第二層平台設定。");
 
             var targets = new List<CustomPlatformConfig>();
+            var softlistMapping = SoftlistMappingStore.Load();
+            bool isHbmameRoot = (root.PlatformName ?? string.Empty).Contains("HBMAME", StringComparison.OrdinalIgnoreCase);
             foreach (var selection in selections.Where(x => x.IsChecked))
             {
                 string categoryName = $"{root.PlatformName}-{selection.PlatformName}";
                 foreach (var list in (selection.Lists ?? new List<SoftlistAnalyzeListSettings>()).Where(x => x.IsChecked))
                 {
-                    string deviceName = $"{categoryName}-{list.XmlName}";
+                    SoftlistXmlMapping? xmlMap = FindSoftlistXmlMapping(
+                        softlistMapping, isHbmameRoot, selection.PlatformName, list.XmlName);
+                    string deviceSuffix = xmlMap == null
+                        ? list.XmlName
+                        : GetSoftlistDevicePlatformName(xmlMap);
+                    string deviceName = $"{categoryName}-{deviceSuffix}";
                     var device = (_customPlatforms ?? new List<CustomPlatformConfig>()).FirstOrDefault(p =>
                         string.Equals(p.PlatformName, deviceName, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(p.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase));
@@ -10621,7 +10628,14 @@ namespace QuickPlayCSharp.UI
                 string categorySuffix = selection.PlatformName ?? string.Empty;
                 selectedRelativeNames.Add(categorySuffix);
                 foreach (var list in (selection.Lists ?? new List<SoftlistAnalyzeListSettings>()).Where(item => item != null && item.IsChecked))
-                    selectedRelativeNames.Add(categorySuffix + "-" + list.XmlName);
+                {
+                    SoftlistXmlMapping? selectedXmlMap = FindSoftlistXmlMapping(
+                        database, isHbmame, selection.PlatformName ?? string.Empty, list.XmlName);
+                    string deviceSuffix = selectedXmlMap == null
+                        ? list.XmlName
+                        : GetSoftlistDevicePlatformName(selectedXmlMap);
+                    selectedRelativeNames.Add(categorySuffix + "-" + deviceSuffix);
+                }
             }
             var matchedSavedEntries = selectedRelativeNames.Where(savedEntryByRelativeName.ContainsKey)
                 .Select(name => savedEntryByRelativeName[name]).ToList();
@@ -10680,8 +10694,71 @@ namespace QuickPlayCSharp.UI
                     JoyToKeyCommand = source.JoyToKeyCommand,
                     UseShortcutLaunch = source.UseShortcutLaunch,
                     GameWindowName = source.GameWindowName,
-                    MergeMultipleWindowsForScreenshot = source.MergeMultipleWindowsForScreenshot
+                    MergeMultipleWindowsForScreenshot = source.MergeMultipleWindowsForScreenshot,
+                    SoftlistCompatibility = string.Empty,
+                    SoftlistMachineName = machineName
                 };
+            }
+
+            List<Emulator> CreateDeviceEmulators(
+                string targetPlatformName,
+                SoftlistXmlMapping mapping,
+                IEnumerable<Emulator> candidateEmulators,
+                out string defaultEmulatorId)
+            {
+                // 優先使用 Softlist Root 原本的第一組模擬器設定；
+                // 若 Root 沒有設定，才使用匯入後第四層平台現有的第一組設定。
+                var sourceEmulators = (root.Emulators ?? new List<Emulator>())
+                    .Where(e => string.IsNullOrWhiteSpace(e.SoftlistCompatibility))
+                    .ToList();
+                if (sourceEmulators.Count == 0)
+                {
+                    var candidates = (candidateEmulators ?? Enumerable.Empty<Emulator>()).ToList();
+                    sourceEmulators = candidates.Where(e => string.IsNullOrWhiteSpace(e.SoftlistCompatibility)).ToList();
+                    if (sourceEmulators.Count == 0 && candidates.Count > 0)
+                        sourceEmulators.Add(candidates[0]);
+                }
+
+                var result = new List<Emulator>();
+                defaultEmulatorId = root.DefaultEmulatorId ?? string.Empty;
+
+                if (mapping.MachineVariants != null && mapping.MachineVariants.Count > 0 && sourceEmulators.Count > 0)
+                {
+                    // 僅以 Root 的第一組模擬器設定建立三個地區版本；其餘模擬器設定照舊保留。
+                    Emulator source = sourceEmulators[0];
+                    foreach (var variant in mapping.MachineVariants.Where(v =>
+                        !string.IsNullOrWhiteSpace(v.Compatibility) && !string.IsNullOrWhiteSpace(v.MachineName)))
+                    {
+                        Emulator clone = CloneEmulator(source, targetPlatformName, variant.MachineName);
+                        clone.Id = Guid.NewGuid();
+                        string sourceName = source.EmulatorName ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(source.SoftlistMachineName) &&
+                            sourceName.EndsWith($" ({source.SoftlistMachineName})", StringComparison.OrdinalIgnoreCase))
+                        {
+                            sourceName = sourceName.Substring(0, sourceName.Length - source.SoftlistMachineName.Length - 3);
+                        }
+                        clone.EmulatorName = $"{sourceName} ({variant.MachineName})";
+                        clone.SoftlistCompatibility = variant.Compatibility.Trim().ToUpperInvariant();
+                        clone.SoftlistMachineName = variant.MachineName.Trim();
+                        result.Add(clone);
+                    }
+
+                    foreach (Emulator additionalSource in sourceEmulators.Skip(1))
+                        result.Add(CloneEmulator(additionalSource, targetPlatformName, mapping.MachineName));
+
+                    Emulator? defaultVariant = result.FirstOrDefault(e =>
+                        string.Equals(e.SoftlistCompatibility, "NTSC-U", StringComparison.OrdinalIgnoreCase));
+                    if (defaultVariant == null)
+                        defaultVariant = result.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.SoftlistCompatibility));
+                    if (defaultVariant != null)
+                        defaultEmulatorId = defaultVariant.Id.ToString();
+                }
+                else
+                {
+                    result = sourceEmulators.Select(e => CloneEmulator(e, targetPlatformName, mapping.MachineName)).ToList();
+                }
+
+                return result;
             }
 
             var desiredPlatformNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -10776,7 +10853,8 @@ namespace QuickPlayCSharp.UI
                             string.Equals(x.XmlName, listSelection, StringComparison.OrdinalIgnoreCase));
                     if (xmlMap == null) continue;
 
-                    string deviceName = $"{categoryName}-{xmlMap.XmlName}";
+                    string devicePlatformName = GetSoftlistDevicePlatformName(xmlMap);
+                    string deviceName = $"{categoryName}-{devicePlatformName}";
                     desiredDeviceNames.Add(deviceName);
                     string xmlPath = Path.Combine(xmlRoot, xmlMap.XmlName + ".xml");
                     if (!File.Exists(xmlPath)) continue;
@@ -10790,7 +10868,7 @@ namespace QuickPlayCSharp.UI
                     }
                     device.Category = root.Category;
                     device.PlatformName = deviceName;
-                    device.PlatformBaseName = xmlMap.XmlName;
+                    device.PlatformBaseName = devicePlatformName;
                     device.PlatformSuffix = string.Empty;
                     device.PlatformRole = "SoftlistDevice";
                     device.ScannerType = "Softlist";
@@ -10803,7 +10881,8 @@ namespace QuickPlayCSharp.UI
                     device.ChdDirectories = string.IsNullOrWhiteSpace(chdRoot) ? new List<string>() : new List<string> { Path.Combine(chdRoot, xmlMap.XmlName) };
                     device.AllowedExtensions = new List<string> { ".zip" };
                     device.ChdExtensions = new List<string> { ".chd" };
-                    device.Emulators = (root.Emulators ?? new List<Emulator>()).Select(e => CloneEmulator(e, deviceName, xmlMap.MachineName)).ToList();
+                    device.Emulators = (root.Emulators ?? new List<Emulator>())
+                        .Select(e => CloneEmulator(e, deviceName, xmlMap.MachineName)).ToList();
                     device.DefaultEmulatorId = root.DefaultEmulatorId;
 
                     // 圖片與說明書沿用第二層 Root 的媒體設定；Softlist Device 的
@@ -10838,6 +10917,15 @@ namespace QuickPlayCSharp.UI
                         var deviceImage = LoadRawPlatformImageConfig(deviceName);
                         ApplySoftlistImportedSettings(device, deviceImage, savedDeviceEntry, importOptions);
                         SavePlatformImageConfigAtomic(deviceImage);
+                    }
+
+                    // 匯入設定可能覆蓋模擬器清單，因此在匯入完成後再依 Mapping
+                    // 從目前第一組模擬器設定產生地區變體，確保三組設定不會被匯入流程蓋掉。
+                    if (xmlMap.MachineVariants != null && xmlMap.MachineVariants.Count > 0)
+                    {
+                        device.Emulators = CreateDeviceEmulators(
+                            deviceName, xmlMap, device.Emulators, out string generatedDefaultEmulatorId);
+                        device.DefaultEmulatorId = generatedDefaultEmulatorId;
                     }
                 }
             }
@@ -10992,7 +11080,8 @@ namespace QuickPlayCSharp.UI
                         return false;
                     }
 
-                    string deviceName = $"{categoryName}-{xmlMap.XmlName}";
+                    string devicePlatformName = GetSoftlistDevicePlatformName(xmlMap);
+                    string deviceName = $"{categoryName}-{devicePlatformName}";
                     var device = customPlatforms.FirstOrDefault(p =>
                         string.Equals(p.PlatformName, deviceName, StringComparison.OrdinalIgnoreCase));
 
@@ -14988,7 +15077,9 @@ namespace QuickPlayCSharp.UI
                 JoyToKeyCommand = source.JoyToKeyCommand ?? string.Empty,
                 UseShortcutLaunch = source.UseShortcutLaunch,
                 GameWindowName = source.GameWindowName ?? string.Empty,
-                MergeMultipleWindowsForScreenshot = source.MergeMultipleWindowsForScreenshot
+                MergeMultipleWindowsForScreenshot = source.MergeMultipleWindowsForScreenshot,
+                SoftlistCompatibility = source.SoftlistCompatibility ?? string.Empty,
+                SoftlistMachineName = source.SoftlistMachineName ?? string.Empty
             };
         }
 
@@ -15927,6 +16018,41 @@ namespace QuickPlayCSharp.UI
             return verified;
         }
 
+        /// <summary>移除遊戲名稱末尾括號中的常見地區標記，保留 set 等版本資訊。</summary>
+        private static string FilterRegionNameFromGameTitle(string? title)
+        {
+            if (string.IsNullOrWhiteSpace(title)) return title ?? string.Empty;
+
+            var regions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "USA", "US", "Japan", "Korea", "South Korea", "Taiwan", "China",
+                "France", "Germany", "Italy", "Brazil", "Spain", "Netherlands",
+                "Europe", "Sweden", "Russia", "UK", "United Kingdom", "Australia",
+                "Canada", "Mexico", "World", "Asia"
+            };
+
+            string result = title.Trim();
+            // 只處理名稱最末端的括號，避免誤刪遊戲標題中間的文字。
+            var match = Regex.Match(result, @"\s*[\(（]([^\)）]*)[\)）]\s*$");
+            if (!match.Success) return result;
+
+            string contents = match.Groups[1].Value.Trim();
+            string[] parts = contents.Split(',').Select(p => p.Trim()).Where(p => p.Length > 0).ToArray();
+            if (parts.Length == 0) return result;
+
+            var retained = parts
+                .Where(part => !regions.Contains(part))
+                .Select(part => Regex.Replace(part, @"^set\s*(\d+)$", "set $1", RegexOptions.IgnoreCase))
+                .ToList();
+
+            // 只有括號內含有已知地區名稱才進行修改。
+            if (retained.Count == parts.Length) return result;
+
+            string prefix = result.Substring(0, match.Index).TrimEnd();
+            if (retained.Count == 0) return prefix;
+            return $"{prefix} ({string.Join(", ", retained)})".Trim();
+        }
+
         private async System.Threading.Tasks.Task<bool> ExecuteRomScanAsync(
             CustomPlatformConfig targetPlatformConfig,
             string currentPlatform,
@@ -16223,7 +16349,9 @@ namespace QuickPlayCSharp.UI
                         {
                             var newRom = new GameRom
                             {
-                                RomName = string.IsNullOrEmpty(soft.Title) ? soft.Name ?? string.Empty : soft.Title,
+                                RomName = advancedScanWin.FilterRegionNameFromGameTitle
+                                    ? FilterRegionNameFromGameTitle(string.IsNullOrEmpty(soft.Title) ? soft.Name : soft.Title)
+                                    : (string.IsNullOrEmpty(soft.Title) ? soft.Name ?? string.Empty : soft.Title),
                                 RomPath = foundPath,
                                 RomFileName = soft.Name ?? string.Empty,
                                 MameName = soft.Name ?? string.Empty,
@@ -16233,7 +16361,13 @@ namespace QuickPlayCSharp.UI
                                 Language = InferLanguageFromGameName(
                                     !string.IsNullOrWhiteSpace(soft.Title) ? soft.Title : soft.Name),
                                 Platform = currentPlatform ?? string.Empty,
-                                Emulator = assignedEmu,
+                                Emulator = ResolveSoftlistEmulatorForCompatibility(
+                                    targetPlatformConfig,
+                                    fileNameWithoutExt,
+                                    soft.Compatibility,
+                                    soft.Title,
+                                    soft.Name,
+                                    assignedEmu),
                                 IsSoftlist = true,
                                 SoftlistPlatform = fileNameWithoutExt ?? string.Empty,
                             };
@@ -16628,7 +16762,9 @@ namespace QuickPlayCSharp.UI
                         {
                             var newRom = new GameRom
                             {
-                                RomName = game.Title,
+                                RomName = advancedScanWin.FilterRegionNameFromGameTitle
+                                    ? FilterRegionNameFromGameTitle(game.Title)
+                                    : game.Title,
                                 AlternativeName = game.AlternativeName,
                                 RomPath = foundPath,
                                 MameName = game.Name,
@@ -32877,8 +33013,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Stopwatch stateTimer = Stopwatch.StartNew();
                 selectedParent.IsGroupExpanded = true;
                 string mapKey = $"{selectedParent.Platform}_{selectedParent.GroupId}";
-                bool mapFound = _groupMap.TryGetValue(mapKey, out var children);
-                if (mapFound && children != null)
+                if (_groupMap.TryGetValue(mapKey, out var children))
                 {
                     foreach (var child in children)
                     {
@@ -32894,22 +33029,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 GpcDebug.WriteLine(
                     $"[GroupAutoExpand][StateUpdated] trigger={trigger}; view={view}; " +
                     $"elapsedMs={stateTimer.ElapsedMilliseconds}; childCount={childCount}; " +
-                    $"mapFound={mapFound}");
+                    $"mapFound={_groupMap.ContainsKey(mapKey)}");
 
-                // 自動展開只改變目前群組的可見狀態，不需要重建整棵平台樹，
-                // 也不需要重建右側預覽。沿用手動群組展開使用的局部刷新流程，
-                // 保留排序、選取與捲動定位處理。
                 Stopwatch refreshTimer = Stopwatch.StartNew();
                 GpcDebug.WriteLine(
                     $"[GroupAutoExpand][RefreshStart] trigger={trigger}; view={view}; " +
-                    $"updatePlatformTree=false; updatePreview=false; scope=GroupTarget");
-
-                await ExecuteActualRefreshForGroupTargetAsync(
-                    selectedParent,
-                    updatePreview: false,
-                    updatePlatformTree: false,
-                    operation: "AutoExpandSelectedGroup");
-
+                    $"updatePlatformTree=true; fullRefresh=true");
+                await ExecuteActualRefresh();
                 GpcDebug.WriteLine(
                     $"[GroupAutoExpand][RefreshEnd] trigger={trigger}; view={view}; " +
                     $"elapsedMs={refreshTimer.ElapsedMilliseconds}; totalMs={totalTimer.ElapsedMilliseconds}");
@@ -38302,6 +38428,120 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
         }
+        private static string GetSoftlistDevicePlatformName(SoftlistXmlMapping mapping)
+        {
+            return !string.IsNullOrWhiteSpace(mapping.DevicePlatformName)
+                ? mapping.DevicePlatformName.Trim()
+                : (mapping.XmlName ?? string.Empty).Trim();
+        }
+
+        private static SoftlistXmlMapping? FindSoftlistXmlMapping(
+            SoftlistMappingDatabase database,
+            bool isHbmame,
+            string platformName,
+            string xmlName)
+        {
+            if (isHbmame)
+            {
+                HbmameSoftlistMapping? hbmame = database.Hbmame.FirstOrDefault(x =>
+                    string.Equals(x.PlatformName, platformName, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(x.XmlName, xmlName, StringComparison.OrdinalIgnoreCase));
+                if (hbmame == null) return null;
+
+                return new SoftlistXmlMapping
+                {
+                    PlatformName = hbmame.PlatformName,
+                    XmlName = hbmame.XmlName,
+                    MachineName = hbmame.MachineName,
+                    IconName = hbmame.SoftlistIconName,
+                    DevicePlatformName = hbmame.XmlName
+                };
+            }
+
+            return database.Softlists.FirstOrDefault(x =>
+                string.Equals(x.PlatformName, platformName, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(x.XmlName, xmlName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string NormalizeSoftlistCompatibility(string? compatibility)
+        {
+            if (string.IsNullOrWhiteSpace(compatibility))
+                return string.Empty;
+
+            // 只在 XML 明確提供單一可識別區域時選擇變體。
+            // 多區域組合（例如 NTSC-K,NTSC-J）或未知值一律回退預設模擬器。
+            string[] values = compatibility.Split(
+                new[] { ',', ';', '|' },
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            if (values.Length != 1)
+                return string.Empty;
+
+            string value = values[0].Trim().ToUpperInvariant();
+            return value switch
+            {
+                "NTSC-U" => "NTSC-U",
+                "NTSC-J" => "NTSC-J",
+                "NTSC-K" => "NTSC-K",
+                "PAL" => "PAL",
+                "PAL-E" => "PAL",
+                _ => string.Empty
+            };
+        }
+
+        private static bool HasSoftlistRegionSuffix(string? gameName, string region)
+        {
+            if (string.IsNullOrWhiteSpace(gameName))
+                return false;
+
+            // 僅判斷遊戲名稱末尾的 (USA)、[USA]、(Japan)、[Japan]。
+            string pattern = $@"[\(\[]\s*{Regex.Escape(region)}\s*[\)\]]\s*$";
+            return Regex.IsMatch(gameName.Trim(), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        private static Emulator ResolveSoftlistEmulatorForCompatibility(
+            CustomPlatformConfig platform,
+            string? xmlName,
+            string? compatibility,
+            string? gameTitle,
+            string? softwareName,
+            Emulator fallbackEmulator)
+        {
+            var emulators = platform.Emulators ?? new List<Emulator>();
+
+            string normalized;
+            if (string.Equals(xmlName, "3do", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(xmlName, "dc", StringComparison.OrdinalIgnoreCase))
+            {
+                // 3DO / Dreamcast 依遊戲名稱末尾括號判斷區域；其他一律使用 PAL。
+                string regionText = !string.IsNullOrWhiteSpace(gameTitle) ? gameTitle : softwareName ?? string.Empty;
+                if (HasSoftlistRegionSuffix(regionText, "USA") || HasSoftlistRegionSuffix(softwareName, "USA"))
+                    normalized = "NTSC-U";
+                else if (HasSoftlistRegionSuffix(regionText, "Japan") || HasSoftlistRegionSuffix(softwareName, "Japan"))
+                    normalized = "NTSC-J";
+                else
+                    normalized = "PAL";
+            }
+            else
+            {
+                normalized = NormalizeSoftlistCompatibility(compatibility);
+            }
+
+            if (normalized.Length > 0)
+            {
+                Emulator? matched = emulators.FirstOrDefault(e =>
+                    string.Equals(e.SoftlistCompatibility, normalized, StringComparison.OrdinalIgnoreCase));
+                if (matched != null)
+                    return matched;
+            }
+
+            // XML 沒有 compatibility、值未知或為多區域組合時，採用 NTSC-U 作為安全預設；
+            // 若平台沒有建立地區變體，才回退 Advanced Scan 視窗選取的模擬器。
+            return emulators.FirstOrDefault(e =>
+                string.Equals(e.SoftlistCompatibility, "NTSC-U", StringComparison.OrdinalIgnoreCase))
+                ?? fallbackEmulator;
+        }
+
         private List<SoftwareInfo> ParseSoftlistXml(string xmlPath)
         {
             var list = new List<SoftwareInfo>();
@@ -38322,7 +38562,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         ParentName = sw.Attribute("cloneof")?.Value ?? string.Empty,
                         Title = sw.Element("description")?.Value ?? string.Empty,
                         Year = sw.Element("year")?.Value ?? string.Empty,
-                        Company = sw.Element("publisher")?.Value ?? string.Empty
+                        Company = sw.Element("publisher")?.Value ?? string.Empty,
+                        Compatibility = sw.Descendants()
+                            .FirstOrDefault(e =>
+                                e.Name.LocalName.Equals("sharedfeat", StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(e.Attribute("name")?.Value, "compatibility", StringComparison.OrdinalIgnoreCase))
+                            ?.Attribute("value")?.Value ?? string.Empty
                     };
 
                     // 抓取 alt_title

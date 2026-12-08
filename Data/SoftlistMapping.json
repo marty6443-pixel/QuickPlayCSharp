@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.2",
   "platforms": [
     {
       "platformName": "PC/AT 486 with CS4031 chipset",
@@ -3253,13 +3253,6 @@
     },
     {
       "platformName": "Sega - IBM Teradrive",
-      "xmlName": "megadriv",
-      "iconName": "teradrive",
-      "machineName": "teradrive",
-      "isHbmame": false
-    },
-    {
-      "platformName": "Sega - IBM Teradrive",
       "xmlName": "teradrive_flop",
       "iconName": "teradrive",
       "machineName": "teradrive",
@@ -3920,8 +3913,23 @@
       "platformName": "3DO",
       "xmlName": "3do",
       "iconName": "3do",
-      "machineName": "3do",
-      "isHbmame": false
+      "machineName": "3do_fz1",
+      "isHbmame": false,
+      "devicePlatformName": "3do_fz1",
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "3do_fz1"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "3do_fz1j"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "3do_fz1e"
+        }
+      ]
     },
     {
       "platformName": "Acorn Archimedes",
@@ -4214,8 +4222,23 @@
       "platformName": "Sega Dreamcast",
       "xmlName": "dc",
       "iconName": "dcjp",
-      "machineName": "dcjp",
-      "isHbmame": false
+      "machineName": "dc",
+      "isHbmame": false,
+      "devicePlatformName": "dc",
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "dc"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "dcjp"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "dceu"
+        }
+      ]
     },
     {
       "platformName": "Sega Mega Drive / 32X",
@@ -4229,7 +4252,22 @@
       "xmlName": "megacd",
       "iconName": "segacd",
       "machineName": "segacd",
-      "isHbmame": false
+      "isHbmame": false,
+      "devicePlatformName": "megacd",
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "segacd"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "megacdj"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "megacd"
+        }
+      ]
     },
     {
       "platformName": "Sega Mega Drive / 32X",
@@ -4250,7 +4288,26 @@
       "xmlName": "saturn",
       "iconName": "saturn",
       "machineName": "saturn",
-      "isHbmame": false
+      "isHbmame": false,
+      "devicePlatformName": "saturn",
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "saturn"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "saturnjp"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "saturneu"
+        },
+        {
+          "compatibility": "NTSC-K",
+          "machineName": "saturnkr"
+        }
+      ]
     },
     {
       "platformName": "Sinclair QL",
@@ -4277,7 +4334,29 @@
       "platformName": "Sony PlayStation",
       "xmlName": "psx",
       "iconName": "psj",
-      "machineName": "psj",
+      "machineName": "psu",
+      "isHbmame": false,
+      "devicePlatformName": "psx",
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "psu"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "psj"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "pse"
+        }
+      ]
+    },
+    {
+      "platformName": "Sega Mega Drive / 32X",
+      "xmlName": "megadriv",
+      "iconName": "megadriv",
+      "machineName": "megadriv",
       "isHbmame": false
     }
   ],
@@ -8179,25 +8258,25 @@
     {
       "machineName": "gen_nomd",
       "xmlName": "megadriv",
-      "platformName": "Sega - IBM Teradrive",
+      "platformName": "Sega Mega Drive / 32X",
       "isHbmame": false
     },
     {
       "machineName": "genesis",
       "xmlName": "megadriv",
-      "platformName": "Sega - IBM Teradrive",
+      "platformName": "Sega Mega Drive / 32X",
       "isHbmame": false
     },
     {
       "machineName": "magistr16",
       "xmlName": "megadriv",
-      "platformName": "Sega - IBM Teradrive",
+      "platformName": "Sega Mega Drive / 32X",
       "isHbmame": false
     },
     {
       "machineName": "teradrive",
       "xmlName": "megadriv",
-      "platformName": "Sega - IBM Teradrive",
+      "platformName": "Sega Mega Drive / 32X",
       "isHbmame": false
     },
     {
@@ -14786,6 +14865,78 @@
       "machineName": "zx81",
       "xmlName": "zx81_cass",
       "platformName": "Sinclair ZX-81",
+      "isHbmame": false
+    },
+    {
+      "machineName": "3do_fz1j",
+      "xmlName": "3do",
+      "platformName": "3DO",
+      "isHbmame": false
+    },
+    {
+      "machineName": "3do_fz1e",
+      "xmlName": "3do",
+      "platformName": "3DO",
+      "isHbmame": false
+    },
+    {
+      "machineName": "psu",
+      "xmlName": "psx",
+      "platformName": "Sony PlayStation",
+      "isHbmame": false
+    },
+    {
+      "machineName": "pse",
+      "xmlName": "psx",
+      "platformName": "Sony PlayStation",
+      "isHbmame": false
+    },
+    {
+      "machineName": "saturnjp",
+      "xmlName": "saturn",
+      "platformName": "Sega Saturn",
+      "isHbmame": false
+    },
+    {
+      "machineName": "saturneu",
+      "xmlName": "saturn",
+      "platformName": "Sega Saturn",
+      "isHbmame": false
+    },
+    {
+      "machineName": "dc",
+      "xmlName": "dc",
+      "platformName": "Sega Dreamcast",
+      "isHbmame": false
+    },
+    {
+      "machineName": "dceu",
+      "xmlName": "dc",
+      "platformName": "Sega Dreamcast",
+      "isHbmame": false
+    },
+    {
+      "machineName": "megacdj",
+      "xmlName": "megacd",
+      "platformName": "Sega Mega Drive / 32X",
+      "isHbmame": false
+    },
+    {
+      "machineName": "megacd",
+      "xmlName": "megacd",
+      "platformName": "Sega Mega Drive / 32X",
+      "isHbmame": false
+    },
+    {
+      "machineName": "saturnkr",
+      "xmlName": "saturn",
+      "platformName": "Sega Saturn",
+      "isHbmame": false
+    },
+    {
+      "machineName": "megadriv",
+      "xmlName": "megadriv",
+      "platformName": "Sega Mega Drive / 32X",
       "isHbmame": false
     }
   ],

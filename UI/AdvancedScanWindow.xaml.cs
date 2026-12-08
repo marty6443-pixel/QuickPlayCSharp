@@ -21,6 +21,7 @@ namespace QuickPlayCSharp.UI
         public bool IsQuickMode { get; set; }
         public int AutoGroupMode { get; set; }
         public bool ImportPlatformBasicData { get; set; }
+        public bool FilterRegionNameFromGameTitle { get; set; }
     }
 
     public partial class AdvancedScanWindow : Window
@@ -43,6 +44,7 @@ namespace QuickPlayCSharp.UI
         // 在類別內增加屬性
         public int AutoGroupMode { get; private set; } = 0; // 0=MAME代號、1=平台基本資料、2=不群組
         public bool ImportPlatformBasicData => ChkImportPlatformBasicData?.IsChecked == true;
+        public bool FilterRegionNameFromGameTitle => ChkFilterRegionName?.IsChecked == true;
         public List<string> SelectedManualRomPaths { get; private set; } = new List<string>();
 
         // 供手動清單綁定顯示的資料小結構
@@ -74,18 +76,37 @@ namespace QuickPlayCSharp.UI
         {
             if (batchOptions == null) throw new ArgumentNullException(nameof(batchOptions));
 
-            var selected = (config.Emulators ?? new List<Emulator>())
-                .FirstOrDefault(e => e.Id == batchOptions.EmulatorId);
+            // 批次掃描每次處理的是第四層平台；其地區模擬器在建立時會產生新的 GUID，
+            // 因此不能拿 Softlist Root 的 EmulatorId 到第四層平台尋找。
+            // 優先採用第四層平台自己的 DefaultEmulatorId，其次 NTSC-U，最後才取第一個可用設定。
+            var platformEmulators = (config.Emulators ?? new List<Emulator>())
+                .Where(e => e != null)
+                .ToList();
+
+            Emulator? selected = null;
+            if (!string.IsNullOrWhiteSpace(config.DefaultEmulatorId))
+            {
+                selected = platformEmulators.FirstOrDefault(e =>
+                    string.Equals(e.Id.ToString(), config.DefaultEmulatorId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            selected ??= platformEmulators.FirstOrDefault(e =>
+                string.Equals(e.SoftlistCompatibility, "NTSC-U", StringComparison.OrdinalIgnoreCase));
+            selected ??= platformEmulators.FirstOrDefault();
+
             if (selected == null)
                 throw new InvalidOperationException($"平台 {config.PlatformName} 沒有可用的模擬器設定。");
 
             SelectedEmulator = selected;
+            if (CboEmulatorArcade != null)
+                CboEmulatorArcade.SelectedItem = selected;
             RomScanMode = batchOptions.RomScanMode;
             IsMergeType = RomScanMode == 0;
             IsChdMergeType = batchOptions.IsChdMergeType;
             AutoGroupMode = batchOptions.AutoGroupMode;
             ChkQuickMode.IsChecked = batchOptions.IsQuickMode;
             ChkImportPlatformBasicData.IsChecked = batchOptions.ImportPlatformBasicData;
+            ChkFilterRegionName.IsChecked = batchOptions.FilterRegionNameFromGameTitle;
             FilteredExtensions = (config.AllowedExtensions ?? new List<string>()).ToList();
             TargetScanDirectories = (config.ScanDirectories ?? new List<string>()).ToList();
             TargetScanDirectory = TargetScanDirectories.FirstOrDefault() ?? string.Empty;
@@ -103,7 +124,8 @@ namespace QuickPlayCSharp.UI
                 IsChdMergeType = IsChdMergeType,
                 IsQuickMode = IsQuickMode,
                 AutoGroupMode = AutoGroupMode,
-                ImportPlatformBasicData = ImportPlatformBasicData
+                ImportPlatformBasicData = ImportPlatformBasicData,
+                FilterRegionNameFromGameTitle = FilterRegionNameFromGameTitle
             };
         }
 

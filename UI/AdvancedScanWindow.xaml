@@ -1,8 +1,8 @@
-<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
-        Title="{loc:Loc ASW_Title}" Width="760" Height="650" MinWidth="620" MinHeight="560"
+        Title="{loc:Loc ASW_Title}" Width="760" Height="680" MinWidth="620" MinHeight="580"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize" Background="#FFF5F5F5">
     <Grid Margin="12">
         <Grid.RowDefinitions>
@@ -199,6 +199,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 1. 模擬器核心選擇 -->
@@ -265,6 +266,10 @@
                     <!-- 7. MAME / Softlist ROM 掃描完成後匯入平台基本資料 -->
                     <StackPanel Grid.Row="7" Margin="0,12,0,0">
                         <CheckBox x:Name="ChkImportPlatformBasicData" Content="{loc:Loc ASW_ImportPlatformBasicData}" IsChecked="False" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <!-- 8. 掃描遊戲名稱地區過濾 -->
+                    <StackPanel Grid.Row="8" Margin="0,12,0,0">
+                        <CheckBox x:Name="ChkFilterRegionName" Content="遊戲名稱過濾掉地區名" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </TabItem>

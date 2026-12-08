@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -31,6 +31,16 @@ namespace QuickPlayCSharp.Core
         public string IconName { get; set; } = string.Empty;
         public string MachineName { get; set; } = string.Empty;
         public bool IsHbmame { get; set; }
+        // 第四層平台名稱可能與 XML 檔名不同，例如 3DO 的 3do_fz1 使用 3do.xml。
+        public string DevicePlatformName { get; set; } = string.Empty;
+        // 依 XML sharedfeat compatibility 選擇的 MAME Machine。
+        public List<SoftlistMachineVariantMapping> MachineVariants { get; set; } = new();
+    }
+
+    public sealed class SoftlistMachineVariantMapping
+    {
+        public string Compatibility { get; set; } = string.Empty;
+        public string MachineName { get; set; } = string.Empty;
     }
 
     public sealed class SoftlistMachineXmlMapping
