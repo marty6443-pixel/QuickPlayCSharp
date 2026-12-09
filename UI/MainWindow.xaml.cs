@@ -60321,9 +60321,13 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 正式環境測試版預設關閉所有 GpcDebug 訊息。
-    // 如需重新啟用，請在專案定義 GPC_DEBUG 編譯常數。
-    public const bool Enabled = false;
+    // 使用 static readonly，避免 const false 讓編譯器將 if 區塊判定為不可達程式碼。
+    // 正式環境測試版預設關閉；定義 GPC_DEBUG 時才啟用診斷輸出。
+#if GPC_DEBUG
+    public static readonly bool Enabled = true;
+#else
+    public static readonly bool Enabled = false;
+#endif
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,
