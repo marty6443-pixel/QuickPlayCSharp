@@ -1,4 +1,4 @@
-{
+﻿{
   "version": "1.2",
   "platforms": [
     {
@@ -2954,7 +2954,7 @@
       "platformName": "Nintendo Famicom",
       "xmlName": "famicom_flop",
       "iconName": "famitwin",
-      "machineName": "famitwin",
+      "machineName": "fds",
       "isHbmame": false
     },
     {
@@ -2983,35 +2983,105 @@
       "xmlName": "nes",
       "iconName": "nes",
       "machineName": "nes",
-      "isHbmame": false
+      "isHbmame": false,
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "nes"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "famicom"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "nes"
+        }
+      ]
     },
     {
       "platformName": "Nintendo NES",
       "xmlName": "nes_ade",
       "iconName": "nes",
       "machineName": "nes",
-      "isHbmame": false
+      "isHbmame": false,
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "nes"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "famicom"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "nes"
+        }
+      ]
     },
     {
       "platformName": "Nintendo NES",
       "xmlName": "nes_datach",
       "iconName": "nes",
       "machineName": "nes",
-      "isHbmame": false
+      "isHbmame": false,
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "nes"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "famicom"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "nes"
+        }
+      ]
     },
     {
       "platformName": "Nintendo NES",
       "xmlName": "nes_kstudio",
       "iconName": "nes",
       "machineName": "nes",
-      "isHbmame": false
+      "isHbmame": false,
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "nes"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "famicom"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "nes"
+        }
+      ]
     },
     {
       "platformName": "Nintendo NES",
       "xmlName": "nes_ntbrom",
       "iconName": "nes",
       "machineName": "nes",
-      "isHbmame": false
+      "isHbmame": false,
+      "machineVariants": [
+        {
+          "compatibility": "NTSC-U",
+          "machineName": "nes"
+        },
+        {
+          "compatibility": "NTSC-J",
+          "machineName": "famicom"
+        },
+        {
+          "compatibility": "PAL",
+          "machineName": "nes"
+        }
+      ]
     },
     {
       "platformName": "Nintendo Pokemon Mini",

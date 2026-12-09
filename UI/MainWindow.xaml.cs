@@ -38561,6 +38561,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return Regex.IsMatch(gameName.Trim(), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
+        private static bool HasSoftlistRegionToken(string? fileName, string region)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+                return false;
+
+            // 支援 (USA)、[USA]、(Japan, USA)、(USA, Europe) 等常見檔名標記。
+            string pattern = $@"(?<![A-Za-z]){Regex.Escape(region)}(?![A-Za-z])";
+            return Regex.IsMatch(fileName, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
         private static Emulator ResolveSoftlistEmulatorForCompatibility(
             CustomPlatformConfig platform,
             string? xmlName,
@@ -38580,6 +38590,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (HasSoftlistRegionSuffix(regionText, "USA") || HasSoftlistRegionSuffix(softwareName, "USA"))
                     normalized = "NTSC-U";
                 else if (HasSoftlistRegionSuffix(regionText, "Japan") || HasSoftlistRegionSuffix(softwareName, "Japan"))
+                    normalized = "NTSC-J";
+                else
+                    normalized = "PAL";
+            }
+            else if (xmlName != null &&
+                new[] { "nes", "nes_ade", "nes_datach", "nes_kstudio", "nes_ntbrom" }
+                    .Contains(xmlName, StringComparer.OrdinalIgnoreCase))
+            {
+                // Nintendo NES 系列 Softlist XML 沒有 compatibility，改依 software name（ROM 檔名）判斷區域。
+                // USA 優先於 Japan / China / Asia，避免多區域標記時被錯誤分類。
+                string regionText = $"{softwareName ?? string.Empty} {gameTitle ?? string.Empty}";
+                if (HasSoftlistRegionToken(regionText, "USA"))
+                    normalized = "NTSC-U";
+                else if (HasSoftlistRegionToken(regionText, "Japan") ||
+                         HasSoftlistRegionToken(regionText, "China") ||
+                         HasSoftlistRegionToken(regionText, "Asia"))
                     normalized = "NTSC-J";
                 else
                     normalized = "PAL";
