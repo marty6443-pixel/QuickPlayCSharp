@@ -35,7 +35,10 @@ namespace QuickPlayCSharp.Core
                             $"mame_tool_settings_MAME_{encodedPlatform}.json",
                             $"mame_tool_settings_HBMAME_{encodedPlatform}.json"
                           }
-                        : new[] { $"softlist_analyze_settings_{encodedPlatform}.json" };
+                        : (settingsType.Equals("raine", StringComparison.OrdinalIgnoreCase) ||
+                           settingsType.Equals("fbneo", StringComparison.OrdinalIgnoreCase))
+                            ? Array.Empty<string>()
+                            : new[] { $"softlist_analyze_settings_{encodedPlatform}.json" };
                     foreach (string legacyName in legacyNames)
                     {
                         string legacyPath = Path.Combine(AppDataPathManager.DataRootDirectory, legacyName);
@@ -85,7 +88,7 @@ namespace QuickPlayCSharp.Core
 
         public static void DeletePlatformSettings(string platformName)
         {
-            foreach (string type in new[] { "mame", "softlist" })
+            foreach (string type in new[] { "mame", "softlist", "raine", "fbneo" })
             {
                 string path = GetPlatformSettingsPath(platformName, type);
                 if (File.Exists(path)) File.Delete(path);
@@ -103,7 +106,7 @@ namespace QuickPlayCSharp.Core
 
         public static void RenamePlatformSettings(string oldPlatformName, string newPlatformName)
         {
-            foreach (string type in new[] { "mame", "softlist" })
+            foreach (string type in new[] { "mame", "softlist", "raine", "fbneo" })
             {
                 string oldPath = GetPlatformSettingsPath(oldPlatformName, type);
                 if (!File.Exists(oldPath)) continue;
@@ -122,6 +125,16 @@ namespace QuickPlayCSharp.Core
         public string LanguageIniPath { get; set; } = string.Empty;
         public string CategoryIniPath { get; set; } = string.Empty;
         public string TranslationListPath { get; set; } = string.Empty;
+    }
+
+    public sealed class RaineToolWindowSettings
+    {
+        public string ExecutablePath { get; set; } = string.Empty;
+    }
+
+    public sealed class FBNeoToolWindowSettings
+    {
+        public string ExecutablePath { get; set; } = string.Empty;
     }
 
     public sealed class SoftlistAnalyzeWindowSettings
@@ -171,4 +184,6 @@ namespace QuickPlayCSharp.Core
         public List<string> MatchedMachines { get; set; } = new();
     }
 }
+
+
 

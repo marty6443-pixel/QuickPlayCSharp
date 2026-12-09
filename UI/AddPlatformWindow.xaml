@@ -36,7 +36,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="平台種類" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtPlatformName" Grid.Column="1" Padding="4,3" ToolTip="{loc:Loc APW_PlatformNameTip}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
 
@@ -111,10 +111,12 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{loc:Loc APW_PlatformName}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                        <TextBlock Text="平台種類" VerticalAlignment="Center" Margin="0,0,8,8"/>
                         <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,8">
                             <ComboBoxItem Content="MAME" Tag="MAME" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="Softlist" Tag="Softlist" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="Raine" Tag="Raine" VerticalContentAlignment="Center"/>
+                            <ComboBoxItem Content="FBNeo" Tag="FBNeo" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="{loc:Loc APW_ArcadeGeneralOption}" Tag="General" VerticalContentAlignment="Center"/>
                         </ComboBox>
                         <TextBlock x:Name="LblArcadePlatformName" Grid.Row="1" Text="{loc:Loc APW_ActualPlatformName}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -149,7 +151,7 @@
                     </Grid>
 
                     <!-- CHD 位置 (加上瀏覽按鈕) -->
-                    <Grid Margin="0,0,0,12">
+                    <Grid x:Name="GridArcadeChdDirectory" Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>

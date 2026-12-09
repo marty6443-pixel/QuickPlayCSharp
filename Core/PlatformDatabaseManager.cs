@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Diagnostics;
 using System.Text.Json;
@@ -114,6 +114,20 @@ namespace QuickPlayCSharp.Core
             {
                 MameDbRoot? root = JsonSerializer.Deserialize<MameDbRoot>(bytes);
                 if (root == null) throw new InvalidDataException("原 MAME 資料庫無法解析，無法隨平台改名。");
+                root.PlatformName = newPlatformName;
+                bytes = JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true });
+            }
+            else if (GetScanType(scannerType) == "raine")
+            {
+                RaineDbRoot? root = JsonSerializer.Deserialize<RaineDbRoot>(bytes);
+                if (root == null) throw new InvalidDataException("原 Raine 資料庫無法解析，無法隨平台改名。");
+                root.PlatformName = newPlatformName;
+                bytes = JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true });
+            }
+            else if (GetScanType(scannerType) == "fbneo")
+            {
+                FBNeoDbRoot? root = JsonSerializer.Deserialize<FBNeoDbRoot>(bytes);
+                if (root == null) throw new InvalidDataException("原 FBNeo 資料庫無法解析，無法隨平台改名。");
                 root.PlatformName = newPlatformName;
                 bytes = JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true });
             }

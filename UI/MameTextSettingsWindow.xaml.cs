@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using System.IO;
 using System.Windows;
@@ -11,11 +11,23 @@ namespace QuickPlayCSharp.UI
         public string HistoryPath { get; private set; } = string.Empty;
         public string CommandPath { get; private set; } = string.Empty;
         public string MessInfoPath { get; private set; } = string.Empty;
+        private readonly bool _isRaine;
+        private readonly bool _isFBNeo;
 
-        public MameTextSettingsWindow(string mameInfo, string history, string command, string messInfo, string platformName)
+        public MameTextSettingsWindow(string mameInfo, string history, string command, string messInfo, string platformName, bool isRaine = false, bool isFBNeo = false)
         {
             InitializeComponent();
+            _isRaine = isRaine;
+            _isFBNeo = isFBNeo;
             TxtCurrentPlatform.Text = $"目前平台: {platformName}";
+            if (_isRaine || _isFBNeo)
+            {
+                TxtMameInfoLabel.Visibility = Visibility.Collapsed;
+                MameInfoRow.Visibility = Visibility.Collapsed;
+                Title = LocalizationManager.GetString(_isFBNeo ? "MTS_FBNeoTitle" : "MTS_RaineTitle");
+                // FBNeo 與 Raine 一樣提供 history.dat 與 command.dat 設定。
+                Height = 300;
+            }
             TxtMameInfo.Text = mameInfo;
             TxtHistory.Text = history;
             TxtCommand.Text = command;

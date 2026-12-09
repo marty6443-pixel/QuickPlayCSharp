@@ -288,6 +288,34 @@
                                    Foreground="#FF444444"
                                    TextWrapping="Wrap"/>
                     </Grid>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROMRAINENAME%" Tag="%ROMRAINENAME%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{loc:Loc SettingsRaineRomName}"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="112"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="%ROMFBNEONAME%" Tag="%ROMFBNEONAME%" Cursor="Hand" MouseLeftButtonUp="ArgumentToken_Click"
+                                   FontFamily="Consolas"
+                                   FontWeight="Bold"
+                                   Foreground="#FF087D57"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{loc:Loc SettingsFBNeoRomName}"
+                                   Foreground="#FF444444"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
                     <TextBlock Text="{loc:Loc SettingsArgumentsAutoReplace}"
                                FontSize="10"
                                Foreground="#FF777777"

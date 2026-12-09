@@ -200,6 +200,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <!-- 1. 模擬器核心選擇 -->
@@ -215,7 +216,7 @@
                             <TextBlock Text="{loc:Loc ASW_RomPath}" FontWeight="Bold" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtRomPathDisplay" Foreground="Blue" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                        <StackPanel x:Name="PanelChdPath" Orientation="Horizontal" Margin="5,0,0,0">
                             <TextBlock Text="{loc:Loc ASW_ChdPath}" FontWeight="Bold" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtChdPathDisplay" Foreground="Blue" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -228,7 +229,7 @@
                             <TextBlock Text="{loc:Loc ASW_RomExtension}" FontWeight="Bold" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtRomExtDisplay" Text=".zip" Foreground="Blue" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
+                        <StackPanel x:Name="PanelChdExtension" Orientation="Horizontal" Margin="5,0,0,0">
                             <TextBlock Text="{loc:Loc ASW_ChdExtension}" FontWeight="Bold" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtChdExtDisplay" Text=".chd" Foreground="Blue" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -244,7 +245,7 @@
                         </StackPanel>
                     </StackPanel>
                     <!-- 在大型電玩分頁的 Grid 內，第 4 項下方 -->
-                    <StackPanel Grid.Row="4" Margin="0,15,0,0">
+                    <StackPanel x:Name="PanelChdMode" Grid.Row="4" Margin="0,15,0,0">
                         <TextBlock Text="{loc:Loc ASW_ChdMode}" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="5,0,0,0">
                             <RadioButton x:Name="RadChdMerge" Content="{loc:Loc ASW_MergeType}" GroupName="ChdMode" Margin="0,0,15,0" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
@@ -254,9 +255,13 @@
                     <StackPanel Grid.Row="5" Margin="5,8,0,0">
                         <CheckBox x:Name="ChkQuickMode" Content="{loc:Loc ASW_QuickMode}" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <!-- Raine：缺少 ROM 時仍可列入遊戲列表 -->
+                    <StackPanel x:Name="PanelIncludeMissingRoms" Grid.Row="6" Margin="5,8,0,0" Visibility="Collapsed">
+                        <CheckBox x:Name="ChkIncludeMissingRoms" Content="{loc:Loc ASW_IncludeMissingRoms}" IsChecked="False" VerticalAlignment="Center"/>
+                    </StackPanel>
                     <!-- 6. 群組化方式 -->
-                    <StackPanel Grid.Row="6" Margin="0,15,0,0">
-                        <TextBlock Text="{loc:Loc ASW_RomOrganization}" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Row="7" Margin="0,15,0,0">
+                        <TextBlock x:Name="TxtRomOrganizationLabel" Text="{loc:Loc ASW_RomOrganization}" FontWeight="Bold" Margin="0,0,0,5" Foreground="#FF333333" VerticalAlignment="Center"/>
                         <StackPanel Margin="5,0,0,0">
                             <RadioButton x:Name="RadGroupByMameName" Content="{loc:Loc ASW_GroupByMameName}" GroupName="GroupMode" IsChecked="True" Margin="0,0,0,4"/>
                             <RadioButton x:Name="RadGroupByPlatformBasicData" Content="{loc:Loc ASW_GroupByPlatformBasicData}" GroupName="GroupMode" Margin="0,0,0,4"/>
@@ -264,11 +269,11 @@
                         </StackPanel>
                     </StackPanel>
                     <!-- 7. MAME / Softlist ROM 掃描完成後匯入平台基本資料 -->
-                    <StackPanel Grid.Row="7" Margin="0,12,0,0">
+                    <StackPanel Grid.Row="8" Margin="0,12,0,0">
                         <CheckBox x:Name="ChkImportPlatformBasicData" Content="{loc:Loc ASW_ImportPlatformBasicData}" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
                     <!-- 8. 掃描遊戲名稱地區過濾 -->
-                    <StackPanel Grid.Row="8" Margin="0,12,0,0">
+                    <StackPanel Grid.Row="9" Margin="0,12,0,0">
                         <CheckBox x:Name="ChkFilterRegionName" Content="遊戲名稱過濾掉地區名" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>

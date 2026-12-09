@@ -321,14 +321,22 @@ namespace QuickPlayCSharp
             }
         }
 
-        private bool IsMameOrSoftlistPlatform(string platformName)
+        private bool IsFixedDefaultImagePlatform(string platformName)
         {
             var platform = _platforms.FirstOrDefault(p =>
                 string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            if (platform == null) return false;
 
-            return (platform != null &&
-                    (SoftlistPlatformResolver.Resolve(platform, _platforms).IsSoftlist ||
-                     string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase)));
+            string scannerType = (platform.ScannerType ?? string.Empty).Trim();
+            bool fixedScanner = scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
+                                scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase) ||
+                                scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                                scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
+
+            return fixedScanner || SoftlistPlatformResolver.Resolve(platform, _platforms).IsSoftlist ||
+                   // 舊版大型電玩平台可能尚未寫入 ScannerType，保留原有固定預設行為。
+                   (string.IsNullOrWhiteSpace(scannerType) &&
+                    string.Equals(platform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase));
         }
 
         private bool HasAllStandardImageTypes(PlatformImageConfig config)
@@ -348,7 +356,7 @@ namespace QuickPlayCSharp
         {
             if (_currentConfig == null) return;
 
-            bool lockedPlatform = IsMameOrSoftlistPlatform(_currentConfig.PlatformName);
+            bool lockedPlatform = IsFixedDefaultImagePlatform(_currentConfig.PlatformName);
             bool hasStandardTypes = HasAllStandardImageTypes(_currentConfig);
             bool canChooseMediaType = !lockedPlatform && hasStandardTypes;
 
@@ -378,10 +386,21 @@ namespace QuickPlayCSharp
                 string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
             bool isSoftlist = parentPlatform != null &&
                 SoftlistPlatformResolver.Resolve(parentPlatform, _platforms).IsSoftlist;
+            string scannerType = (parentPlatform?.ScannerType ?? string.Empty).Trim();
+            bool isRaine = scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(parentPlatform?.PlatformRole, "RaineRoot", StringComparison.OrdinalIgnoreCase);
+            bool isFBNeo = scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase) ||
+                           string.Equals(parentPlatform?.PlatformRole, "FBNeoRoot", StringComparison.OrdinalIgnoreCase);
             bool isArcade = parentPlatform != null &&
                 string.Equals(parentPlatform.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
                 string.IsNullOrWhiteSpace(parentPlatform.DeviceXmlPath);
 
+            // Raine 的預設圖種精簡為 Title、ScreenShot、Artwork。
+            if (isRaine)
+                return new List<string> { "Title", "ScreenShot", "Artwork" };
+            // FBNeo 比照 MAME 大型電玩預設清單，但不包含 End 與 Artwork。
+            if (isFBNeo)
+                return new List<string> { "Title", "ScreenShot", "How to", "Select", "Versus", "Boss", "Game Over", "Score", "Cabinet", "Control Panel", "Marquee", "PCB", "Flyer" };
             if (isSoftlist)
                 return new List<string> { "Title", "ScreenShot", "Front" };
             if (isArcade || platformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase))
@@ -398,9 +417,18 @@ namespace QuickPlayCSharp
             var restored = new List<string>(defaults);
 
             // 自訂圖種及改名後的標準圖種均保留，並沿用原本 TypeDetails。
+            bool isFBNeoPlatform = _platforms.Any(p =>
+                string.Equals(p.PlatformName, _currentConfig.PlatformName, StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(p.ScannerType, "FBNeo", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(p.PlatformRole, "FBNeoRoot", StringComparison.OrdinalIgnoreCase)));
             foreach (var existing in _currentConfig.ImageTypes ?? new List<string>())
             {
                 if (string.IsNullOrWhiteSpace(existing)) continue;
+                // FBNeo 的舊預設清單曾沿用 Arcade 全清單；恢復預設時移除 End / Artwork，其他自訂圖種仍保留。
+                if (isFBNeoPlatform &&
+                    (existing.Equals("End", StringComparison.OrdinalIgnoreCase) ||
+                     existing.Equals("Artwork", StringComparison.OrdinalIgnoreCase)))
+                    continue;
                 if (!restored.Any(x => x.Equals(existing, StringComparison.OrdinalIgnoreCase)))
                     restored.Add(existing);
             }
@@ -869,7 +897,7 @@ namespace QuickPlayCSharp
             if (!_platformAppearanceOnly && _currentConfig != null && CmbPlatforms.SelectedItem != null)
             {
                 bool resetGamesToDefault =
-                    !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
+                    !IsFixedDefaultImagePlatform(_currentConfig.PlatformName) &&
                     ShouldResetGamesDueToMissingStandardTypes(_currentConfig);
 
                 if (resetGamesToDefault)
@@ -882,7 +910,7 @@ namespace QuickPlayCSharp
 
                 if (CmbDefaultGameMediaType.SelectedItem is ComboBoxItem mediaItem)
                     _currentConfig.DefaultGameMediaType = mediaItem.Tag?.ToString() ?? "Default";
-                if (IsMameOrSoftlistPlatform(_currentConfig.PlatformName) || !HasAllStandardImageTypes(_currentConfig))
+                if (IsFixedDefaultImagePlatform(_currentConfig.PlatformName) || !HasAllStandardImageTypes(_currentConfig))
                     _currentConfig.DefaultGameMediaType = "Default";
             }
 
@@ -928,7 +956,7 @@ namespace QuickPlayCSharp
                 File.WriteAllText(_configFilePath, jsonArray.ToJsonString(options));
 
                 if (!_platformAppearanceOnly && _currentConfig != null &&
-                    !IsMameOrSoftlistPlatform(_currentConfig.PlatformName) &&
+                    !IsFixedDefaultImagePlatform(_currentConfig.PlatformName) &&
                     ShouldResetGamesDueToMissingStandardTypes(_currentConfig))
                 {
                     _resetPlatformGamesToDefault?.Invoke(_currentConfig.PlatformName);

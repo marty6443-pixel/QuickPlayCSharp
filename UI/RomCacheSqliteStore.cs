@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -1319,8 +1319,9 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         bool isSoftlistPlatform = GetFieldBoolean(fields, "IsSoftlist") ||
             platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
             platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
+        bool isRainePlatform = !string.IsNullOrWhiteSpace(GetField(fields, "RaineCheckStatus"));
         string baseKey;
-        if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+        if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
             baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
         else
         {
@@ -1393,7 +1394,7 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             while (schemaReader.Read()) available.Add(schemaReader.GetString(1));
         }
 
-        string[] identityProperties = { "Platform", "MameName", "IsSoftlist", "RomFileName", "RomPath", "RomName", "IsGroupParent", "IsGroupChild" };
+        string[] identityProperties = { "Platform", "MameName", "IsSoftlist", "RaineCheckStatus", "RomFileName", "RomPath", "RomName", "IsGroupParent", "IsGroupChild" };
         var selected = identityProperties
             .Where(name => available.Contains("F_" + name))
             .ToDictionary(name => name, name => "F_" + name, StringComparer.OrdinalIgnoreCase);
@@ -1427,9 +1428,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             bool isSoftlistPlatform = ReadBool("IsSoftlist") ||
                 platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
                 platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
+            bool isRainePlatform = !string.IsNullOrWhiteSpace(ReadText("RaineCheckStatus"));
 
             string baseKey;
-            if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+            if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
                 baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
             else
             {
@@ -1685,9 +1687,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
         bool isSoftlistPlatform = rom.IsSoftlist ||
             platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
             platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
+        bool isRainePlatform = !string.IsNullOrWhiteSpace(rom.RaineCheckStatus);
 
         string baseKey;
-        if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+        if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
             baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
         else if (!string.IsNullOrWhiteSpace(rom.RomFileName))
             baseKey = string.Concat("FILE\u001F", platform, "\u001F", rom.RomFileName, "\u001F", rom.RomPath ?? string.Empty);

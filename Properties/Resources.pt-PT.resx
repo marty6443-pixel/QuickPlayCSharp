@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -3197,7 +3197,7 @@ Localização prevista:
     <value>O valor predefinido da plataforma aplica-se apenas aos jogos adicionados pelo ROM Scan</value>
   </data>
   <data name="ImgSettingsMediaHintLocked" xml:space="preserve">
-    <value>MAME／Softlist utiliza sempre o valor predefinido</value>
+    <value>MAME／Raine／FBNeo／Softlist utiliza sempre o valor predefinido</value>
   </data>
   <data name="ImgSettingsMediaHintIncomplete" xml:space="preserve">
     <value>Se os sete tipos de imagem padrão não estiverem completos, só é possível utilizar o valor predefinido</value>
@@ -3644,6 +3644,12 @@ Pretende continuar a guardar?</value>
   </data>
   <data name="SettingsMameRomName" xml:space="preserve">
     <value>Nome interno da ROM utilizado pelo MAME</value>
+  </data>
+  <data name="SettingsRaineRomName" xml:space="preserve">
+    <value>Nome ROM interno utilizado pelo Raine</value>
+  </data>
+  <data name="SettingsFBNeoRomName" xml:space="preserve">
+    <value>Nome ROM interno utilizado pelo FBNeo</value>
   </data>
   <data name="SettingsArgumentsAutoReplace" xml:space="preserve">
     <value>Introduza os argumentos neste campo para os substituir automaticamente.</value>
@@ -4506,13 +4512,13 @@ Motivo: {0}</value>
     <value>Cancelar</value>
   </data>
   <data name="MTS_MameInfoFilter" xml:space="preserve">
-    <value>Ficheiro mameinfo.dat (mameinfo.dat)</value>
+    <value>Ficheiro mameinfo.dat</value>
   </data>
   <data name="MTS_HistoryFilter" xml:space="preserve">
-    <value>Ficheiro History (history.dat;history.xml)</value>
+    <value>Ficheiro History</value>
   </data>
   <data name="MTS_CommandFilter" xml:space="preserve">
-    <value>Ficheiro command.dat (command.dat)</value>
+    <value>Ficheiro command.dat</value>
   </data>
   <data name="MTS_AllFiles" xml:space="preserve">
     <value>Todos os ficheiros (*.*)</value>
@@ -5818,13 +5824,58 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="ExportGameNamesFailed" xml:space="preserve">
     <value>Falha ao exportar dados do utilizador: {0}</value>
   </data>
-<data name="ASW_ImportPlatformBasicData" xml:space="preserve">
+  <data name="ASW_ImportPlatformBasicData" xml:space="preserve">
     <value>Importar dados básicos da plataforma</value>
   </data>
-  <data name="ASW_GroupByMameName" xml:space="preserve"><value>Agrupar automaticamente (por nome MAME)</value></data>
-  <data name="ASW_GroupByPlatformBasicData" xml:space="preserve"><value>Agrupar automaticamente (por dados básicos da plataforma)</value></data>
-  <data name="ASW_NoAutoGroup" xml:space="preserve"><value>Não agrupar automaticamente</value></data>
-<data name="ASW_MixType" xml:space="preserve"><value>Modo misto (Non-Merge primeiro, depois Merge)</value></data><data name="ASW_QuickMode" xml:space="preserve"><value>Modo rápido (digitalização mais rápida, mas pode conter erros)</value></data><data name="ScanProgress_Title" xml:space="preserve"><value>Progresso da análise ROM</value></data><data name="ScanProgress_Preparing" xml:space="preserve"><value>A preparar a análise...</value></data><data name="ScanProgress_Cancel" xml:space="preserve"><value>Cancelar análise</value></data><data name="ScanProgress_Cancelling" xml:space="preserve"><value>A cancelar...</value></data><data name="ScanProgress_Counts" xml:space="preserve"><value>Processados: {0}    OK: {1}    Falhas: {2}</value></data><data name="ScanProgress_Elapsed" xml:space="preserve"><value>Tempo decorrido: {0}</value></data><data name="ScanProgress_Verifying" xml:space="preserve"><value>A verificar conjuntos ROM com o emulador selecionado...</value></data><data name="ScanProgress_Matching" xml:space="preserve"><value>A procurar ficheiros ROM...</value></data><data name="ScanProgress_Done" xml:space="preserve"><value>Análise concluída.</value></data><data name="ScanProgress_Cancelled" xml:space="preserve"><value>Análise cancelada.</value></data><data name="ScanProgress_Grouping" xml:space="preserve"><value>A criar grupos de jogos...</value></data>  <data name="UiLanguageSystem" xml:space="preserve">
+  <data name="ASW_GroupByMameName" xml:space="preserve">
+    <value>Agrupar automaticamente (por nome MAME)</value>
+  </data>
+  <data name="ASW_GroupByPlatformBasicData" xml:space="preserve">
+    <value>Agrupar automaticamente (por dados básicos da plataforma)</value>
+  </data>
+  <data name="ASW_NoAutoGroup" xml:space="preserve">
+    <value>Não agrupar automaticamente</value>
+  </data>
+  <data name="ASW_MixType" xml:space="preserve">
+    <value>Modo misto (Non-Merge primeiro, depois Merge)</value>
+  </data>
+  <data name="ASW_QuickMode" xml:space="preserve">
+    <value>Modo rápido (digitalização mais rápida, mas pode conter erros)</value>
+  </data>
+  <data name="ScanProgress_Title" xml:space="preserve">
+    <value>Progresso da análise ROM</value>
+  </data>
+  <data name="ScanProgress_Preparing" xml:space="preserve">
+    <value>A preparar a análise...</value>
+  </data>
+  <data name="ScanProgress_Cancel" xml:space="preserve">
+    <value>Cancelar análise</value>
+  </data>
+  <data name="ScanProgress_Cancelling" xml:space="preserve">
+    <value>A cancelar...</value>
+  </data>
+  <data name="ScanProgress_Counts" xml:space="preserve">
+    <value>Processados: {0}    OK: {1}    Falhas: {2}</value>
+  </data>
+  <data name="ScanProgress_Elapsed" xml:space="preserve">
+    <value>Tempo decorrido: {0}</value>
+  </data>
+  <data name="ScanProgress_Verifying" xml:space="preserve">
+    <value>A verificar conjuntos ROM com o emulador selecionado...</value>
+  </data>
+  <data name="ScanProgress_Matching" xml:space="preserve">
+    <value>A procurar ficheiros ROM...</value>
+  </data>
+  <data name="ScanProgress_Done" xml:space="preserve">
+    <value>Análise concluída.</value>
+  </data>
+  <data name="ScanProgress_Cancelled" xml:space="preserve">
+    <value>Análise cancelada.</value>
+  </data>
+  <data name="ScanProgress_Grouping" xml:space="preserve">
+    <value>A criar grupos de jogos...</value>
+  </data>
+  <data name="UiLanguageSystem" xml:space="preserve">
     <value>Idioma do sistema (conforme as definições do Windows)</value>
   </data>
   <data name="APW_PlatformSuffix" xml:space="preserve">
@@ -5848,36 +5899,154 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   <data name="CreatePlatformNameExistsInOtherCategory" xml:space="preserve">
     <value>Já existe uma plataforma com o mesmo nome noutra categoria. Escolha outro nome.</value>
   </data>
-<data name="ImportPlatformMissingScannerDatabase"><value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value></data><data name="APW_CustomPlatformName" xml:space="preserve"><value>(Deixe em branco para usar o tipo de plataforma como nome)</value></data><data name="ScanProgress_CheckingImages" xml:space="preserve"><value>A verificar imagens e manuais dos jogos...</value></data><data name="APW_ActualPlatformName" xml:space="preserve"><value>Nome da plataforma:</value></data><data name="AutoExpandSelectedGroup" xml:space="preserve"><value>Expandir grupos automaticamente ao selecioná-los</value></data><data name="SoftlistPlatformAppearanceSave" xml:space="preserve"><value>Guardar as definições do ícone e da descrição desta plataforma</value></data><data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve"><value>Introduza um nome de plataforma para a raiz Softlist.</value></data><data name="APW_DeviceManualSettings" xml:space="preserve"><value>Introduzir manualmente o nome do dispositivo e as localizações ROM e CHD</value></data><data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve"><value>Editar manualmente as localizações das imagens e dos manuais</value></data><data name="APW_SoftlistXmlLocation" xml:space="preserve"><value>Pasta XML do Softlist:</value></data>
-<data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve"><value>🔎 Analisar e digitalizar Softlist</value></data>
-<data name="APW_SelectSoftlistXmlFolder" xml:space="preserve"><value>Selecionar pasta XML do Softlist</value></data>
-<data name="SoftlistAnalyzeTitle" xml:space="preserve"><value>Analisar e digitalizar Softlist</value></data>
-<data name="SoftlistAnalyzeExecutable" xml:space="preserve"><value>Executável do emulador:</value></data>
-<data name="SoftlistAnalyzeResults" xml:space="preserve"><value>Resultados da análise</value></data>
-<data name="SoftlistAnalyzeVersionPending" xml:space="preserve"><value>Versão do Softlist: não analisada</value></data>
-<data name="SoftlistAnalyzeInitialStatus" xml:space="preserve"><value>Selecione o executável do MAME e clique em Analisar.</value></data>
-<data name="SoftlistAnalyzeButton" xml:space="preserve"><value>Analisar</value></data>
-<data name="SoftlistAutoScanButton" xml:space="preserve"><value>Digitalizar ROM automaticamente</value></data>
-<data name="SoftlistBuildStructureButton" xml:space="preserve"><value>Criar estrutura da plataforma</value></data>
-<data name="SoftlistConfirmAddButton" xml:space="preserve"><value>Confirmar adição</value></data>
-<data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve"><value>Análise concluída: {0} plataformas candidatas.</value></data>
-<data name="SoftlistAnalyzeFoundStatus" xml:space="preserve"><value>Foram encontradas {0} máquinas MAME associadas ao Softlist.</value></data>
-<data name="SoftlistAnalyzeInvalidExe" xml:space="preserve"><value>Selecione um executável MAME válido.</value></data>
-<data name="SoftlistAnalyzeBeforeScan" xml:space="preserve"><value>Faça a análise primeiro.</value></data>
-
-  
-  <data name="SoftlistCopyResultsButton" xml:space="preserve"><value>Copiar resultados</value></data>
-  <data name="SoftlistCopyNoResults" xml:space="preserve"><value>Não existem resultados de análise para copiar.</value></data>
-  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve"><value>Plataformas candidatas</value></data>
-  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve"><value>Clones excluídos</value></data>
-  <data name="SoftlistCopyCompletedStatus" xml:space="preserve"><value>Resultados copiados para a área de transferência.</value></data>
-  <data name="SoftlistMappingCompareStatus" xml:space="preserve"><value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos. Clones excluídos: {2}</value></data>
-  <data name="SoftlistSelectAllButton" xml:space="preserve"><value>Selecionar tudo</value></data>
-  <data name="SoftlistSelectNoneButton" xml:space="preserve"><value>Desmarcar tudo</value></data>
+  <data name="ImportPlatformMissingScannerDatabase">
+    <value>Este arquivo não contém uma base de dados de análise de {0}. A plataforma foi importada, mas antes de procurar ROMs, use “Analisar dados básicos de {0}” para criar a base de dados.</value>
+  </data>
+  <data name="APW_CustomPlatformName" xml:space="preserve">
+    <value>(Deixe em branco para usar o tipo de plataforma como nome)</value>
+  </data>
+  <data name="ScanProgress_CheckingImages" xml:space="preserve">
+    <value>A verificar imagens e manuais dos jogos...</value>
+  </data>
+  <data name="APW_ActualPlatformName" xml:space="preserve">
+    <value>Nome da plataforma:</value>
+  </data>
+  <data name="AutoExpandSelectedGroup" xml:space="preserve">
+    <value>Expandir grupos automaticamente ao selecioná-los</value>
+  </data>
+  <data name="SoftlistPlatformAppearanceSave" xml:space="preserve">
+    <value>Guardar as definições do ícone e da descrição desta plataforma</value>
+  </data>
+  <data name="APW_SoftlistRootNameRequiredHint" xml:space="preserve">
+    <value>Introduza um nome de plataforma para a raiz Softlist.</value>
+  </data>
+  <data name="APW_DeviceManualSettings" xml:space="preserve">
+    <value>Introduzir manualmente o nome do dispositivo e as localizações ROM e CHD</value>
+  </data>
+  <data name="ImgSettingsManualSoftlistDevicePaths" xml:space="preserve">
+    <value>Editar manualmente as localizações das imagens e dos manuais</value>
+  </data>
+  <data name="APW_SoftlistXmlLocation" xml:space="preserve">
+    <value>Pasta XML do Softlist:</value>
+  </data>
+  <data name="AnalyzeAndScanSoftlistMenu" xml:space="preserve">
+    <value>🔎 Analisar e digitalizar Softlist</value>
+  </data>
+  <data name="APW_SelectSoftlistXmlFolder" xml:space="preserve">
+    <value>Selecionar pasta XML do Softlist</value>
+  </data>
+  <data name="SoftlistAnalyzeTitle" xml:space="preserve">
+    <value>Analisar e digitalizar Softlist</value>
+  </data>
+  <data name="SoftlistAnalyzeExecutable" xml:space="preserve">
+    <value>Executável do emulador:</value>
+  </data>
+  <data name="SoftlistAnalyzeResults" xml:space="preserve">
+    <value>Resultados da análise</value>
+  </data>
+  <data name="SoftlistAnalyzeVersionPending" xml:space="preserve">
+    <value>Versão do Softlist: não analisada</value>
+  </data>
+  <data name="SoftlistAnalyzeInitialStatus" xml:space="preserve">
+    <value>Selecione o executável do MAME e clique em Analisar.</value>
+  </data>
+  <data name="SoftlistAnalyzeButton" xml:space="preserve">
+    <value>Analisar</value>
+  </data>
+  <data name="SoftlistAutoScanButton" xml:space="preserve">
+    <value>Digitalizar ROM automaticamente</value>
+  </data>
+  <data name="SoftlistBuildStructureButton" xml:space="preserve">
+    <value>Criar estrutura da plataforma</value>
+  </data>
+  <data name="SoftlistConfirmAddButton" xml:space="preserve">
+    <value>Confirmar adição</value>
+  </data>
+  <data name="SoftlistAnalyzeCompleteStatus" xml:space="preserve">
+    <value>Análise concluída: {0} plataformas candidatas.</value>
+  </data>
+  <data name="SoftlistAnalyzeFoundStatus" xml:space="preserve">
+    <value>Foram encontradas {0} máquinas MAME associadas ao Softlist.</value>
+  </data>
+  <data name="SoftlistAnalyzeInvalidExe" xml:space="preserve">
+    <value>Selecione um executável MAME válido.</value>
+  </data>
+  <data name="SoftlistAnalyzeBeforeScan" xml:space="preserve">
+    <value>Faça a análise primeiro.</value>
+  </data>
+  <data name="SoftlistCopyResultsButton" xml:space="preserve">
+    <value>Copiar resultados</value>
+  </data>
+  <data name="SoftlistCopyNoResults" xml:space="preserve">
+    <value>Não existem resultados de análise para copiar.</value>
+  </data>
+  <data name="SoftlistCopyCandidateCountLabel" xml:space="preserve">
+    <value>Plataformas candidatas</value>
+  </data>
+  <data name="SoftlistCopyExcludedCloneCountLabel" xml:space="preserve">
+    <value>Clones excluídos</value>
+  </data>
+  <data name="SoftlistCopyCompletedStatus" xml:space="preserve">
+    <value>Resultados copiados para a área de transferência.</value>
+  </data>
+  <data name="SoftlistMappingCompareStatus" xml:space="preserve">
+    <value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos. Clones excluídos: {2}</value>
+  </data>
+  <data name="SoftlistSelectAllButton" xml:space="preserve">
+    <value>Selecionar tudo</value>
+  </data>
+  <data name="SoftlistSelectNoneButton" xml:space="preserve">
+    <value>Desmarcar tudo</value>
+  </data>
   <data name="PlatformDataBuildSingleMenu" xml:space="preserve">
     <value>Criar dados básicos da plataforma</value>
   </data>
   <data name="PlatformDataBuildSingleConfirm" xml:space="preserve">
     <value>Criar apenas os dados básicos de “{0}”?</value>
+  </data>
+  <data name="RaineTextLocation" xml:space="preserve">
+    <value>📖 Localizações da documentação Raine</value>
+  </data>
+  <data name="MTS_RaineTitle" xml:space="preserve">
+    <value>Caminhos dos ficheiros de documentação Raine</value>
+  </data>
+  <data name="StatusRainePathSaved" xml:space="preserve">
+    <value>✅ Os caminhos dos ficheiros de documentação Raine foram guardados!</value>
+  </data>
+  <data name="ASW_TabRaineScan" xml:space="preserve">
+    <value>Verificação Raine</value>
+  </data>
+  <data name="ASW_TabFBNeoScan" xml:space="preserve">
+    <value>Digitalização FBNeo</value>
+  </data>
+  <data name="ASW_GroupByRaineName" xml:space="preserve">
+    <value>Agrupar automaticamente pelo nome Raine</value>
+  </data>
+  <data name="ASW_GroupByFBNeoName" xml:space="preserve">
+    <value>Agrupamento automático (por nome do conjunto FBNeo)</value>
+  </data>
+  <data name="ASW_RomOrganizationRaine" xml:space="preserve">
+    <value>5. Organização de ROM:</value>
+  </data>
+  <data name="ScanProgress_RaineChecking" xml:space="preserve">
+    <value>A executar Raine -romcheck...</value>
+  </data>
+  <data name="ScanProgress_FBNeoScanning" xml:space="preserve">
+    <value>A digitalizar e verificar ROMs FBNeo...</value>
+  </data>
+  <data name="FBNeoDbRequiresRebuild" xml:space="preserve">
+    <value>A base de dados FBNeo não contém as informações ROM Status (incluindo nodump). Execute novamente “Analisar dados básicos FBNeo” antes de procurar ROMs.</value>
+  </data>
+  <data name="ASW_IncludeMissingRoms" xml:space="preserve">
+    <value>Listar jogos mesmo com ROM em falta (incluindo ficheiros ZIP inexistentes)</value>
+  </data>
+  <data name="FBNeoTextLocation" xml:space="preserve">
+    <value>📖 Localizações da documentação FBNeo</value>
+  </data>
+  <data name="MTS_FBNeoTitle" xml:space="preserve">
+    <value>Localizações dos ficheiros de documentação FBNeo</value>
+  </data>
+  <data name="StatusFBNeoPathSaved" xml:space="preserve">
+    <value>Localização da documentação FBNeo guardada.</value>
   </data>
 </root>

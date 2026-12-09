@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.MameTextSettingsWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.MameTextSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -28,8 +28,8 @@
                    VerticalAlignment="Center"/>
 
         <!-- 1. mameinfo.dat -->
-        <TextBlock Grid.Row="1" Text="{loc:Loc MTS_MameInfoPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
-        <Grid Grid.Row="2" Margin="0,0,0,12">
+        <TextBlock x:Name="TxtMameInfoLabel" Grid.Row="1" Text="{loc:Loc MTS_MameInfoPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
+        <Grid x:Name="MameInfoRow" Grid.Row="2" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -50,8 +50,8 @@
         </Grid>
 
         <!-- 3. command.dat -->
-        <TextBlock Grid.Row="5" Text="{loc:Loc MTS_CommandPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
-        <Grid Grid.Row="6" Margin="0,0,0,12">
+        <TextBlock x:Name="TxtCommandLabel" Grid.Row="5" Text="{loc:Loc MTS_CommandPath}" FontWeight="Bold" Margin="0,0,0,4" VerticalAlignment="Center"/>
+        <Grid x:Name="CommandRow" Grid.Row="6" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>

@@ -38,6 +38,9 @@ namespace QuickPlayCSharp.UI
         public bool IsMergeType { get; private set; } = false; // 相容舊呼叫：Merge only
         public int RomScanMode { get; private set; } = 0; // 0=Merge、1=Non-Merge、2=Mix
         public bool IsQuickMode => ChkQuickMode?.IsChecked == true;
+        public bool IncludeMissingRoms => IsRaineScan && ChkIncludeMissingRoms?.IsChecked == true;
+        public bool IsRaineScan { get; private set; } = false;
+        public bool IsFBNeoScan { get; private set; } = false;
         public bool IsChdMergeType { get; private set; } = false;
         // 🎯 是否為手動模式，以及手動選取到的複選檔案完整絕對路徑清單
         public bool IsManualMode { get; private set; } = false;
@@ -145,6 +148,16 @@ namespace QuickPlayCSharp.UI
 
             // 🎯【全方位大型電玩與 Softlist 判定】：只要是大類叫大型電玩、或者平台名稱結尾是 -SL、或者是 Softlist 容器、或是具備裝置 XML 路徑的，一律走大型電玩/Softlist 共用介面！
             string scannerType = (config.ScannerType ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(scannerType) &&
+                string.Equals((config.PlatformRole ?? string.Empty).Trim(), "RaineRoot", StringComparison.OrdinalIgnoreCase))
+            {
+                scannerType = "Raine";
+            }
+            if (string.IsNullOrWhiteSpace(scannerType) &&
+                string.Equals((config.PlatformRole ?? string.Empty).Trim(), "FBNeoRoot", StringComparison.OrdinalIgnoreCase))
+            {
+                scannerType = "FBNeo";
+            }
             bool isGeneralPlatform =
                 scannerType.Equals("General", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals((config.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase);
@@ -155,10 +168,16 @@ namespace QuickPlayCSharp.UI
             bool isSoftlistPlatform = !isGeneralPlatform &&
                 SoftlistPlatformResolver.Resolve(config).IsSoftlist;
 
+            bool isRaineScanner = scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+            bool isFBNeoScanner = scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
+            IsRaineScan = isRaineScanner;
+            IsFBNeoScan = isFBNeoScanner;
             bool isArcadeScanner =
                 scannerType.Equals("MAME", StringComparison.OrdinalIgnoreCase) ||
                 scannerType.Equals("HBMAME", StringComparison.OrdinalIgnoreCase) ||
-                scannerType.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+                scannerType.Equals("Softlist", StringComparison.OrdinalIgnoreCase) ||
+                isRaineScanner ||
+                isFBNeoScanner;
 
             // 舊設定檔可能沒有 ScannerType，透過既有 Softlist 辨識結果保留相容性。
             bool isLegacyArcadeScanner =
@@ -185,9 +204,35 @@ namespace QuickPlayCSharp.UI
                 {
                     TabArcade.Header = LocalizationManager.GetString("ASW_TabSoftlistScan");
                 }
+                else if (isRaineScanner)
+                {
+                    TabArcade.Header = LocalizationManager.GetString("ASW_TabRaineScan");
+                }
+                else if (isFBNeoScanner)
+                {
+                    TabArcade.Header = LocalizationManager.GetString("ASW_TabFBNeoScan");
+                }
                 else
                 {
                     TabArcade.Header = LocalizationManager.GetString("ASW_TabArcade");
+                }
+
+                // Raine / FBNeo 僅掃描 ZIP，隱藏 CHD 設定；「缺檔仍列入」只屬於 Raine。
+                PanelIncludeMissingRoms.Visibility = isRaineScanner ? Visibility.Visible : Visibility.Collapsed;
+                if (isRaineScanner || isFBNeoScanner)
+                {
+                    PanelChdPath.Visibility = Visibility.Collapsed;
+                    PanelChdExtension.Visibility = Visibility.Collapsed;
+                    PanelChdMode.Visibility = Visibility.Collapsed;
+                }
+                if (isRaineScanner)
+                {
+                    TxtRomOrganizationLabel.Text = LocalizationManager.GetString("ASW_RomOrganizationRaine");
+                    RadGroupByMameName.Content = LocalizationManager.GetString("ASW_GroupByRaineName");
+                }
+                else if (isFBNeoScanner)
+                {
+                    RadGroupByMameName.Content = LocalizationManager.GetString("ASW_GroupByFBNeoName");
                 }
 
                 // 1. 設定模擬器選單
@@ -197,6 +242,8 @@ namespace QuickPlayCSharp.UI
                 // 將設定檔的路徑匯入全域變數
                 ArcadeRomDirectories = config.ScanDirectories ?? new List<string>();
                 ArcadeChdDirectories = config.ChdDirectories ?? new List<string>();
+                if (isRaineScanner || isFBNeoScanner)
+                    ArcadeChdDirectories = new List<string>();
 
                 // 顯示在 UI 上 (供使用者確認)
                 TxtRomPathDisplay.Text = string.Join("; ", ArcadeRomDirectories);
@@ -224,6 +271,12 @@ namespace QuickPlayCSharp.UI
                 else
                 {
                     TxtChdExtDisplay.Text = ".chd";
+                }
+
+                if (isRaineScanner || isFBNeoScanner)
+                {
+                    TxtChdPathDisplay.Text = string.Empty;
+                    TxtChdExtDisplay.Text = string.Empty;
                 }
             }
             else
@@ -592,7 +645,7 @@ namespace QuickPlayCSharp.UI
 
                 RomScanMode = RadMerge.IsChecked == true ? 0 : (RadNonMerge.IsChecked == true ? 1 : 2);
                 IsMergeType = RomScanMode == 0;
-                IsChdMergeType = (RadChdMerge.IsChecked == true);
+                IsChdMergeType = !IsRaineScan && !IsFBNeoScan && (RadChdMerge.IsChecked == true);
                 AutoGroupMode = RadGroupByPlatformBasicData.IsChecked == true ? 1 : (RadNoAutoGroup.IsChecked == true ? 2 : 0);
 
                 SelectedEmulator = emu_arcade;

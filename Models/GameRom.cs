@@ -26,6 +26,13 @@ namespace QuickPlayCSharp.Models
             get => _mameName;
             set => SetProperty(ref _mameName, value, nameof(MameName));
         }
+        // Raine -romcheck 的檢查結果；OK / BAD / Skipped。MAME 與其他模組維持空值。
+        private string _raineCheckStatus = string.Empty;
+        public string RaineCheckStatus
+        {
+            get => _raineCheckStatus;
+            set => SetProperty(ref _raineCheckStatus, value ?? string.Empty, nameof(RaineCheckStatus));
+        }
         private string _extension = string.Empty;
         public string Extension
         {

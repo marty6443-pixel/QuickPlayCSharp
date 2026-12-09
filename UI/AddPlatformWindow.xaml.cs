@@ -326,7 +326,12 @@ namespace QuickPlayCSharp.UI
 
                     CboArcadeType.IsEnabled = false;
                     TxtRomDir.Text = string.Join(";", existingConfig.ScanDirectories);
-                    TxtChdDir.Text = string.Join(";", existingConfig.ChdDirectories);
+                    TxtChdDir.Text =
+                        string.Equals(existingConfig.PlatformRole, "RaineRoot", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existingConfig.PlatformRole, "FBNeoRoot", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(existingConfig.ScannerType, "FBNeo", StringComparison.OrdinalIgnoreCase)
+                            ? string.Empty
+                            : string.Join(";", existingConfig.ChdDirectories);
                     TxtSoftlistXmlDirectory.Text = existingConfig.SoftlistXmlDirectory ?? string.Empty;
                     GridSoftlistXmlDirectory.Visibility =
                         string.Equals(existingConfig.PlatformRole, "SoftlistRoot", StringComparison.OrdinalIgnoreCase) ||
@@ -360,6 +365,12 @@ namespace QuickPlayCSharp.UI
                     if (string.Equals(existingConfig.ScannerType, "General", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(existingConfig.PlatformRole, "General", StringComparison.OrdinalIgnoreCase))
                         visibleArcadeType = "General";
+                    else if (string.Equals(existingConfig.PlatformRole, "RaineRoot", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(existingConfig.ScannerType, "Raine", StringComparison.OrdinalIgnoreCase))
+                        visibleArcadeType = "Raine";
+                    else if (string.Equals(existingConfig.PlatformRole, "FBNeoRoot", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(existingConfig.ScannerType, "FBNeo", StringComparison.OrdinalIgnoreCase))
+                        visibleArcadeType = "FBNeo";
                     var arcadeTypeItem = CboArcadeType.Items.Cast<ComboBoxItem>()
                         .FirstOrDefault(i => string.Equals(i.Tag?.ToString() ?? i.Content?.ToString(), visibleArcadeType, StringComparison.OrdinalIgnoreCase));
                     if (arcadeTypeItem != null) CboArcadeType.SelectedItem = arcadeTypeItem;
@@ -838,6 +849,8 @@ namespace QuickPlayCSharp.UI
                 SelectedCategory = "大型電玩";
                 string selectedPlatformKind = (CboArcadeType.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? (CboArcadeType.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "MAME";
                 bool isSoftlistKind = selectedPlatformKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+                bool isRaineKind = selectedPlatformKind.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+                bool isFbNeoKind = selectedPlatformKind.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
                 bool isGeneralKind = selectedPlatformKind.Equals("General", StringComparison.OrdinalIgnoreCase);
                 PlatformBaseName = isSoftlistKind ? "Softlist" : (isGeneralKind ? string.Empty : "Arcade");
                 if (isGeneralKind)
@@ -903,9 +916,12 @@ namespace QuickPlayCSharp.UI
                 }
                 else
                 {
-                    // MAME 類型使用自由平台名稱；留空時預設為 MAME。
+                    // MAME / Raine / FBNeo 類型使用自由平台名稱；留空時使用各自的預設名稱。
+                    string defaultPlatformName = isRaineKind ? "Raine" : (isFbNeoKind ? "FBNeo" : "MAME");
                     PlatformName = _isNewPlatform
-                        ? (string.IsNullOrWhiteSpace(TxtArcadePlatformSuffix.Text) ? "MAME" : TxtArcadePlatformSuffix.Text.Trim())
+                        ? (string.IsNullOrWhiteSpace(TxtArcadePlatformSuffix.Text)
+                            ? defaultPlatformName
+                            : TxtArcadePlatformSuffix.Text.Trim())
                         : (_existingConfig?.PlatformName ?? TxtArcadePlatformSuffix.Text.Trim());
                     if (_isNewPlatform && !ValidatePlatformSuffix(PlatformName))
                         return;
@@ -913,7 +929,8 @@ namespace QuickPlayCSharp.UI
                 }
                 if (!isGeneralKind)
                 {
-                    PlatformRole = isSoftlistKind ? "SoftlistRoot" : "ArcadeRoot";
+                    PlatformRole = isSoftlistKind ? "SoftlistRoot" :
+                        (isRaineKind ? "RaineRoot" : (isFbNeoKind ? "FBNeoRoot" : "ArcadeRoot"));
                     ParentPlatformName = string.Empty;
                     SelectedPlatformIcon = CboPlatformIcon_Arcade.SelectedItem?.ToString() ?? "series.ico";
                 }
@@ -924,8 +941,9 @@ namespace QuickPlayCSharp.UI
                     SoftlistXmlDirectory = isSoftlistKind ? TxtSoftlistXmlDirectory.Text.Trim() : (_existingConfig?.SoftlistXmlDirectory ?? string.Empty);
                     RomDirectories = TxtRomDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
                     RomExtensions = new List<string> { ".zip" };
-                    ChdDirectories = TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
-                    ChdExtensions = new List<string> { ".chd" };
+                    ChdDirectories = (isRaineKind || isFbNeoKind) ? new List<string>() :
+                        TxtChdDir.Text.Split(';').Select(d => d.Trim()).Where(d => Directory.Exists(d)).ToList();
+                    ChdExtensions = (isRaineKind || isFbNeoKind) ? new List<string>() : new List<string> { ".chd" };
                 }
             }
             else if (GeneralPlatform.SelectedIndex == 2) // 第三頁：Softlist 平台
@@ -1348,7 +1366,11 @@ namespace QuickPlayCSharp.UI
 
             string selectedKind = CboArcadeType.SelectedItem is ComboBoxItem item ? item.Tag?.ToString() ?? item.Content?.ToString() ?? "MAME" : "MAME";
             bool isSoftlistKind = selectedKind.Equals("Softlist", StringComparison.OrdinalIgnoreCase);
+            bool isRaineKind = selectedKind.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+            bool isFbNeoKind = selectedKind.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
             bool isGeneralKind = selectedKind.Equals("General", StringComparison.OrdinalIgnoreCase);
+            if (GridArcadeChdDirectory != null)
+                GridArcadeChdDirectory.Visibility = (isRaineKind || isFbNeoKind) ? Visibility.Collapsed : Visibility.Visible;
             if (PnlArcadeGeneralPaths != null)
                 PnlArcadeGeneralPaths.Visibility = isGeneralKind ? Visibility.Visible : Visibility.Collapsed;
             if (PnlArcadeScannerPaths != null)

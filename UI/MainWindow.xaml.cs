@@ -1992,6 +1992,21 @@ namespace QuickPlayCSharp.UI
             public string MessInfoPath { get; set; } = string.Empty;
         }
 
+        // Raine 使用獨立的說明檔路徑設定，但 DAT 區段格式與 MAME 相同，
+        // 因此只分離設定，不另建解析器。
+        public class RaineTextConfig
+        {
+            public string HistoryPath { get; set; } = string.Empty;
+            public string CommandPath { get; set; } = string.Empty;
+        }
+
+        // FBNeo 使用共用格式的 history.dat 與 command.dat，設定與 MAME / Raine 分開保存。
+        public class FBNeoTextConfig
+        {
+            public string HistoryPath { get; set; } = string.Empty;
+            public string CommandPath { get; set; } = string.Empty;
+        }
+
         public class ImageEditorConfig
         {
             public string EditorPath { get; set; } = string.Empty;
@@ -5824,6 +5839,8 @@ namespace QuickPlayCSharp.UI
             public bool IsGroupParent { get; set; }
             public bool IsGroupChild { get; set; }
             public bool IsSoftlist { get; set; }
+            public bool IsRaine { get; set; }
+            public bool IsFBNeo { get; set; }
             public string DisplayMargin { get; set; } = string.Empty;
             public string AlternativeName { get; set; } = string.Empty;
             public string GameType { get; set; } = string.Empty;
@@ -5841,7 +5858,9 @@ namespace QuickPlayCSharp.UI
 
         private static GameDataDiagnosticRow ToGameDataDiagnosticRow(
             GameRom r,
-            ISet<string>? softlistPlatformNames = null) => new GameDataDiagnosticRow
+            ISet<string>? softlistPlatformNames = null,
+            ISet<string>? rainePlatformNames = null,
+            ISet<string>? fbneoPlatformNames = null) => new GameDataDiagnosticRow
         {
             Platform = r.Platform ?? string.Empty,
             RomName = r.RomName ?? string.Empty,
@@ -5852,6 +5871,8 @@ namespace QuickPlayCSharp.UI
             IsGroupChild = r.IsGroupChild,
             IsSoftlist = r.IsSoftlist ||
                 (!string.IsNullOrWhiteSpace(r.Platform) && softlistPlatformNames != null && softlistPlatformNames.Contains(r.Platform.Trim())),
+            IsRaine = !string.IsNullOrWhiteSpace(r.Platform) && rainePlatformNames != null && rainePlatformNames.Contains(r.Platform.Trim()),
+            IsFBNeo = !string.IsNullOrWhiteSpace(r.Platform) && fbneoPlatformNames != null && fbneoPlatformNames.Contains(r.Platform.Trim()),
             DisplayMargin = r.DisplayMargin ?? string.Empty,
             AlternativeName = r.AlternativeName ?? string.Empty,
             GameType = r.GameType ?? string.Empty,
@@ -5882,12 +5903,32 @@ namespace QuickPlayCSharp.UI
         {
             if (string.IsNullOrWhiteSpace(platform)) return false;
             string value = platform.Trim();
-            // Softlist 必須依平台 metadata / GameRom.IsSoftlist 判斷，不可依名稱推測。
+            // Softlist / Raine 依平台 metadata 判斷，不可依可見名稱推測。
             return value.Contains("MAME", StringComparison.OrdinalIgnoreCase) ||
                    value.Equals("Arcade", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static List<string> CheckGameDataRows(IReadOnlyList<GameDataDiagnosticRow> rows, string sourceLabel)
+        private HashSet<string> GetRainePlatformNamesForDiagnostic()
+        {
+            return (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .Where(p => p != null && string.Equals(GetPlatformScannerType(p), "Raine", StringComparison.OrdinalIgnoreCase))
+                .Select(p => (p.PlatformName ?? string.Empty).Trim())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private HashSet<string> GetFBNeoPlatformNamesForDiagnostic()
+        {
+            return (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .Where(p => p != null && string.Equals(GetPlatformScannerType(p), "FBNeo", StringComparison.OrdinalIgnoreCase))
+                .Select(p => (p.PlatformName ?? string.Empty).Trim())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static List<string> CheckGameDataRows(
+            IReadOnlyList<GameDataDiagnosticRow> rows,
+            string sourceLabel)
         {
             var issues = new List<string>();
 
@@ -5907,7 +5948,7 @@ namespace QuickPlayCSharp.UI
             // MAME / Arcade 與依平台 metadata 識別的 Softlist，可能有合法的同路徑多名稱資料，不得套用此修復規則。
             foreach (var duplicateChildGroup in rows
                 .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.Platform) &&
-                            !r.IsSoftlist && !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
+                            !r.IsSoftlist && !r.IsRaine && !r.IsFBNeo && !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                             !string.IsNullOrWhiteSpace(r.RomPath))
                 .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1))
@@ -5921,7 +5962,7 @@ namespace QuickPlayCSharp.UI
 
             // 同平台同 RomFileName 的項目可以存在多個實體路徑；但若 13 個基本資料欄位不同，列為警告。
             foreach (var duplicateGroup in rows
-                .Where(r => !string.IsNullOrWhiteSpace(r.Platform) && !string.IsNullOrWhiteSpace(r.RomFileName) && !r.IsGroupParent && !r.IsSoftlist && !IsKnownMultiNamePlatformForDiagnostic(r.Platform))
+                .Where(r => !string.IsNullOrWhiteSpace(r.Platform) && !string.IsNullOrWhiteSpace(r.RomFileName) && !r.IsGroupParent && !r.IsSoftlist && !r.IsRaine && !r.IsFBNeo && !IsKnownMultiNamePlatformForDiagnostic(r.Platform))
                 .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomFileName ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1))
             {
@@ -5993,8 +6034,10 @@ namespace QuickPlayCSharp.UI
 
                 // 僅在 UI 執行緒複製欄位；群組索引與檢查放到背景，避免卡住初始化 / F5。
                 HashSet<string> softlistPlatformNames = GetSoftlistPlatformNamesForDiagnostic();
+                HashSet<string> rainePlatformNames = GetRainePlatformNamesForDiagnostic();
+                HashSet<string> fbneoPlatformNames = GetFBNeoPlatformNamesForDiagnostic();
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
-                    .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
+                    .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames, rainePlatformNames, fbneoPlatformNames)).ToList();
 
                 int parentCount = rows.Count(r => r.IsGroupParent);
                 int childCount = rows.Count(r => r.IsGroupChild);
@@ -6089,6 +6132,8 @@ namespace QuickPlayCSharp.UI
                 string reportPath = Path.Combine(AppDataPathManager.LogsDirectory, "GameData_Health_log.txt");
                 string appVersion = QuickPlayCSharp.UI.AboutWindow.AppVersion;
                 HashSet<string> softlistPlatformNames = GetSoftlistPlatformNamesForDiagnostic();
+                HashSet<string> rainePlatformNames = GetRainePlatformNamesForDiagnostic();
+                HashSet<string> fbneoPlatformNames = GetFBNeoPlatformNamesForDiagnostic();
 
                 List<GameRom> FindDuplicateChildRoms()
                 {
@@ -6096,6 +6141,8 @@ namespace QuickPlayCSharp.UI
                         .Where(r => r != null && r.IsGroupChild &&
                                     !string.IsNullOrWhiteSpace(r.Platform) &&
                                     !(r.IsSoftlist || softlistPlatformNames.Contains(r.Platform.Trim())) &&
+                                    !rainePlatformNames.Contains(r.Platform.Trim()) &&
+                                    !fbneoPlatformNames.Contains(r.Platform.Trim()) &&
                                     !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                                     !string.IsNullOrWhiteSpace(r.RomPath))
                         .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
@@ -6107,10 +6154,10 @@ namespace QuickPlayCSharp.UI
                 async Task<string> BuildAndWriteReportAsync()
                 {
                     var memoryRows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
-                        .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
+                        .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames, rainePlatformNames, fbneoPlatformNames)).ToList();
                     //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][Snapshot] RowCount={memoryRows.Count}; ReportPath={reportPath}");
                     var reportStopwatch = Stopwatch.StartNew();
-                    string reportText = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion, softlistPlatformNames));
+                    string reportText = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion, softlistPlatformNames, rainePlatformNames, fbneoPlatformNames));
                     //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][ReportBuilt] ElapsedMs={reportStopwatch.ElapsedMilliseconds}; Errors={GetDiagnosticReportCount(reportText, "異常數量：")}; Warnings={GetDiagnosticReportCount(reportText, "警告數量：")}");
                     Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
                     await File.WriteAllTextAsync(reportPath, reportText, new UTF8Encoding(true));
@@ -6275,6 +6322,8 @@ namespace QuickPlayCSharp.UI
                     .Where(r => r != null && r.IsGroupChild &&
                                 !string.IsNullOrWhiteSpace(r.Platform) &&
                                 !(r.IsSoftlist || softlistPlatformNames.Contains(r.Platform.Trim())) &&
+                                !rainePlatformNames.Contains(r.Platform.Trim()) &&
+                                !fbneoPlatformNames.Contains(r.Platform.Trim()) &&
                                 !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                                 !string.IsNullOrWhiteSpace(r.RomPath))
                     .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
@@ -6572,7 +6621,9 @@ namespace QuickPlayCSharp.UI
             List<GameDataDiagnosticRow> memoryRows,
             string baseDirectory,
             string appVersion,
-            ISet<string> softlistPlatformNames)
+            ISet<string> softlistPlatformNames,
+            ISet<string> rainePlatformNames,
+            ISet<string> fbneoPlatformNames)
         {
             var reportStopwatch = Stopwatch.StartNew();
             var issues = new List<string>();
@@ -6590,7 +6641,7 @@ namespace QuickPlayCSharp.UI
                     if (cached == null) issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDiskNull"), LocalizationManager.GetString("DiagSeverityError")));
                     else
                     {
-                        diskRows = cached.Where(r => r != null).Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
+                        diskRows = cached.Where(r => r != null).Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames, rainePlatformNames, fbneoPlatformNames)).ToList();
                         string diskSourceName = LocalizationManager.GetString("DiagReportSourceDisk");
                         int diskMarginMismatchCount = diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
                         issues.AddRange(CheckGameDataRows(diskRows, diskSourceName));
@@ -8792,6 +8843,12 @@ namespace QuickPlayCSharp.UI
             // General 平台即使殘留 DeviceXmlPath，也不能被重新分類為 Softlist。
             if (string.Equals((config.PlatformRole ?? string.Empty).Trim(), "General", StringComparison.OrdinalIgnoreCase))
                 return "General";
+
+            // RaineRoot / FBNeoRoot 是獨立的大型電玩模組，不可因 PlatformBaseName=Arcade 被回推成 MAME。
+            if (string.Equals((config.PlatformRole ?? string.Empty).Trim(), "RaineRoot", StringComparison.OrdinalIgnoreCase))
+                return "Raine";
+            if (string.Equals((config.PlatformRole ?? string.Empty).Trim(), "FBNeoRoot", StringComparison.OrdinalIgnoreCase))
+                return "FBNeo";
 
             // Softlist 必須優先於舊 Arcade 名稱／分類判斷。
             if (SoftlistPlatformResolver.Resolve(config).IsSoftlist)
@@ -11636,23 +11693,27 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuEmu);
 
-                // MAME / HBMAME 掃描模組提供「分析 MAME 基本資料」，不依平台顯示名稱判斷。
+                // MAME / HBMAME / Raine / FBNeo 掃描模組提供各自的基本資料分析功能，不依平台顯示名稱判斷。
                 // 不依賴 TreeViewItem.Header.ToString()，因為 Header 實際上是 StackPanel。
+                string contextScannerType = contextPlatformConfig != null
+                    ? GetPlatformScannerType(contextPlatformConfig)
+                    : string.Empty;
+                bool isRaineRootContext = contextScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+                bool isFBNeoRootContext = contextScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
                 bool isArcadeRootContext = contextPlatformConfig != null &&
-                    targetFamilyIsMame(GetPlatformScannerType(contextPlatformConfig));
+                    (targetFamilyIsMame(contextScannerType) || isRaineRootContext || isFBNeoRootContext);
 
                 if (isArcadeRootContext)
                 {
-                    string contextScannerType = GetPlatformScannerType(contextPlatformConfig!);
                     string analyzeHeader = LocalizationManager.GetString("AnalyzeMameMenu")
                         .Replace("MAME", contextScannerType, StringComparison.OrdinalIgnoreCase);
-                    var mnuMame = new MenuItem { Header = analyzeHeader };
-                    mnuMame.Click += (s, e) =>
+                    var mnuAnalyzeBasicData = new MenuItem { Header = analyzeHeader };
+                    mnuAnalyzeBasicData.Click += (s, e) =>
                     {
                         item.IsSelected = true;
                         BtnOpenMameParser_Click(s, e);
                     };
-                    menu.Items.Add(mnuMame);
+                    menu.Items.Add(mnuAnalyzeBasicData);
 
                     var mnuScan = new MenuItem { Header = LocalizationManager.GetString("ScanRomMenu") };
                     mnuScan.Click += (s, e) =>
@@ -11706,24 +11767,32 @@ namespace QuickPlayCSharp.UI
                 };
                 menu.Items.Add(mnuImageSettings);
 
-                // Arcade 平台維持原有設定入口；Softlist 則統一放在第二層 Root，
-                // 同一個 Root 底下所有第四層 Device 共用該 Root 的說明檔路徑設定。
-                // 不再於第四層 Device 顯示此選項，避免每個 Device 各自設定。
-                bool isArcadePlatform = contextPlatformConfig != null &&
-                    targetFamilyIsMame(GetPlatformScannerType(contextPlatformConfig));
+                // MAME / HBMAME 與 Raine 各自設定說明檔位置；
+                // Raine 只設定自己的 history.dat、command.dat。
+                // Reuse the contextScannerType declared above for the basic-data menu.
+                bool isArcadePlatform = targetFamilyIsMame(contextScannerType);
+                bool isRainePlatform = contextScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+                bool isFBNeoPlatform = contextScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
 
-                if (isArcadePlatform)
+                if (isArcadePlatform || isRainePlatform || isFBNeoPlatform)
                 {
-                    var mnuMameTextSettings = new MenuItem
+                    var mnuTextSettings = new MenuItem
                     {
-                        Header = LocalizationManager.GetString("MameSoftlistTextLocation")
+                        Header = LocalizationManager.GetString(
+                            isFBNeoPlatform ? "FBNeoTextLocation" :
+                            isRainePlatform ? "RaineTextLocation" : "MameSoftlistTextLocation")
                     };
-                    mnuMameTextSettings.Click += (s, e) =>
+                    mnuTextSettings.Click += (s, e) =>
                     {
                         item.IsSelected = true;
-                        OpenMameTextSettingsForPlatform(contextPlatformConfig!.PlatformName);
+                        if (isFBNeoPlatform)
+                            OpenFBNeoTextSettingsForPlatform(contextPlatformConfig!.PlatformName);
+                        else if (isRainePlatform)
+                            OpenRaineTextSettingsForPlatform(contextPlatformConfig!.PlatformName);
+                        else
+                            OpenMameTextSettingsForPlatform(contextPlatformConfig!.PlatformName);
                     };
-                    menu.Items.Add(mnuMameTextSettings);
+                    menu.Items.Add(mnuTextSettings);
                 }
 
                 var mnuClearList = new MenuItem { Header = LocalizationManager.GetString("ClearListMenu") };
@@ -15868,6 +15937,247 @@ namespace QuickPlayCSharp.UI
             return "English";
         }
 
+        /// <summary>
+        /// 使用 Raine 原生 -romcheck 檢查 ZIP；BAD 僅記錄，不阻止後續 GPC ZIP 比對。
+        /// Raine 的 -rp 一次只能指定一個目錄，因此逐一執行各 ROM 目錄並合併結果；
+        /// 同一遊戲只要任一目錄回報 OK，最終狀態即為 OK。
+        /// </summary>
+        private const string RaineDummyZipMarkerSuffix = ".gpc-dummy";
+
+        /// <summary>
+        /// 判斷 ZIP 是否為 GPC 為缺檔遊戲建立的空白佔位檔。
+        /// 使用 sidecar marker 並核對檔案長度與時間，避免把使用者後來替換的正式 ZIP 誤判為 dummy。
+        /// </summary>
+        private static bool IsRaineDummyZip(string zipPath)
+        {
+            if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
+                return false;
+
+            string markerPath = zipPath + RaineDummyZipMarkerSuffix;
+            if (!File.Exists(markerPath))
+                return false;
+
+            try
+            {
+                var info = new FileInfo(zipPath);
+                string marker = File.ReadAllText(markerPath).Trim();
+                string expected = $"GPC_RAINE_DUMMY_V1|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+                if (string.Equals(marker, expected, StringComparison.Ordinal))
+                    return true;
+
+                // 正式 ZIP 已被替換時，清除過期標記。
+                try { File.Delete(markerPath); } catch { }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 搜尋 Raine ZIP 時優先使用正式 ZIP；若只有 GPC dummy ZIP，才回傳 dummy 路徑。
+        /// </summary>
+        private static string FindRaineZipInDirectories(
+            IEnumerable<string> directories,
+            string fileName,
+            Dictionary<string, bool> dummyZipCache)
+        {
+            string firstDummyPath = string.Empty;
+
+            foreach (string directory in directories ?? Enumerable.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                    continue;
+
+                string candidate = Path.Combine(directory, fileName);
+                if (!File.Exists(candidate))
+                    continue;
+
+                string cacheKey;
+                try { cacheKey = Path.GetFullPath(candidate); }
+                catch { cacheKey = candidate; }
+
+                if (!dummyZipCache.TryGetValue(cacheKey, out bool isDummy))
+                {
+                    isDummy = IsRaineDummyZip(candidate);
+                    dummyZipCache[cacheKey] = isDummy;
+                }
+
+                if (isDummy)
+                {
+                    if (string.IsNullOrEmpty(firstDummyPath))
+                        firstDummyPath = candidate;
+                    continue;
+                }
+
+                return candidate;
+            }
+
+            return firstDummyPath;
+        }
+
+        /// <summary>
+        /// 在第一個可寫入的 ROM 目錄建立正確檔名的空白 ZIP，並寫入 sidecar 標記。
+        /// 已存在的正式 ZIP 不會被覆蓋。
+        /// </summary>
+        private static string CreateDummyRaineZip(
+            IEnumerable<string> romDirectories,
+            string archiveName,
+            out bool created)
+        {
+            created = false;
+
+            if (string.IsNullOrWhiteSpace(archiveName) ||
+                !string.Equals(archiveName, Path.GetFileName(archiveName), StringComparison.Ordinal) ||
+                archiveName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                return string.Empty;
+
+            string zipFileName = archiveName + ".zip";
+
+            foreach (string directory in romDirectories ?? Enumerable.Empty<string>())
+            {
+                if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                    continue;
+
+                string zipPath = Path.Combine(directory, zipFileName);
+                if (File.Exists(zipPath))
+                    return zipPath;
+
+                try
+                {
+                    using (var stream = new FileStream(zipPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+                    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: false))
+                    {
+                        // 空 ZIP 即可阻止 Raine 在啟動遊戲時將不存在的 ZIP 當成可下載目標。
+                    }
+
+                    var info = new FileInfo(zipPath);
+                    string markerPath = zipPath + RaineDummyZipMarkerSuffix;
+                    string marker = $"GPC_RAINE_DUMMY_V1|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+                    File.WriteAllText(markerPath, marker, new UTF8Encoding(false));
+
+                    created = true;
+                    GpcDebug.WriteLine($"[RaineRomScan] Created dummy ZIP: {zipPath}");
+                    return zipPath;
+                }
+                catch (IOException) when (File.Exists(zipPath))
+                {
+                    // 若建立時剛好有其他程序產生同名 ZIP，沿用該檔案。
+                    return zipPath;
+                }
+                catch (Exception ex)
+                {
+                    try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                    try { if (File.Exists(zipPath + RaineDummyZipMarkerSuffix)) File.Delete(zipPath + RaineDummyZipMarkerSuffix); } catch { }
+                    GpcDebug.WriteLine($"[RaineRomScan] Failed to create dummy ZIP '{zipPath}': {ex.Message}");
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private async Task<Dictionary<string, string>> RunRaineRomCheckAsync(
+            Emulator emulator,
+            IEnumerable<string> romDirectories,
+            RomScanProgressWindow progressWindow,
+            List<string> outputLines,
+            int expectedGameCount)
+        {
+            if (emulator == null || string.IsNullOrWhiteSpace(emulator.ExecutablePath) || !File.Exists(emulator.ExecutablePath))
+                throw new FileNotFoundException("所選 Raine 模擬器執行檔不存在，無法執行 -romcheck。", emulator?.ExecutablePath);
+
+            var paths = (romDirectories ?? Enumerable.Empty<string>())
+                .Where(path => !string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (paths.Count == 0)
+                throw new DirectoryNotFoundException("沒有可供 Raine -romcheck 使用的有效 ROM 目錄。");
+
+            var statuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var outputLock = new object();
+            var statusLock = new object();
+
+            foreach (string romPath in paths)
+            {
+                if (progressWindow.CancelRequested)
+                    throw new OperationCanceledException("使用者取消 Raine ROM 檢查。");
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = emulator.ExecutablePath,
+                    WorkingDirectory = Path.GetDirectoryName(emulator.ExecutablePath) ?? AppDomain.CurrentDomain.BaseDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                startInfo.ArgumentList.Add("-rp");
+                startInfo.ArgumentList.Add(romPath);
+                startInfo.ArgumentList.Add("-verbose");
+                startInfo.ArgumentList.Add("-romcheck");
+
+                using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+                var outputDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var errorDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                void ParseOutput(string? line)
+                {
+                    if (line == null) return;
+                    lock (outputLock) outputLines.Add(line);
+                    if (string.IsNullOrWhiteSpace(line)) return;
+
+                    // Raine CheckGame() 格式：main_name | long_name | OK/BAD
+                    Match summary = Regex.Match(line,
+                        @"^\s*(?<name>[^|\s]+)\s*\|\s*(?<title>.*?)\s*\|\s*(?<status>OK|BAD)\s*$",
+                        RegexOptions.IgnoreCase);
+                    if (!summary.Success) return;
+
+                    string gameName = summary.Groups["name"].Value.Trim();
+                    string status = summary.Groups["status"].Value.Trim().ToUpperInvariant();
+                    int goodCount;
+                    int badCount;
+                    int processedCount;
+                    lock (statusLock)
+                    {
+                        if (!statuses.TryGetValue(gameName, out string? oldStatus) ||
+                            (!oldStatus.Equals("OK", StringComparison.OrdinalIgnoreCase) && status == "OK"))
+                            statuses[gameName] = status;
+                        processedCount = statuses.Count;
+                        goodCount = statuses.Count(pair => pair.Value == "OK");
+                        badCount = statuses.Count(pair => pair.Value == "BAD");
+                    }
+                    progressWindow.SetCurrent(gameName);
+                    progressWindow.SetCounts(processedCount, goodCount, badCount);
+                }
+
+                process.OutputDataReceived += (_, e) => { if (e.Data == null) outputDone.TrySetResult(true); else ParseOutput(e.Data); };
+                process.ErrorDataReceived += (_, e) =>
+                {
+                    if (e.Data == null) errorDone.TrySetResult(true);
+                    else { lock (outputLock) outputLines.Add("[stderr] " + e.Data); }
+                };
+                progressWindow.CancelRequestedChanged += (_, _) =>
+                {
+                    try { if (!process.HasExited) process.Kill(true); } catch { }
+                };
+
+                if (!process.Start())
+                    throw new InvalidOperationException("無法啟動 Raine 執行 -romcheck。");
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                await Task.WhenAll(process.WaitForExitAsync(), outputDone.Task, errorDone.Task);
+                if (progressWindow.CancelRequested)
+                    throw new OperationCanceledException("使用者取消 Raine ROM 檢查。");
+                if (process.ExitCode != 0)
+                    GpcDebug.WriteLine($"[RaineRomCheck] Process exit code={process.ExitCode}; RomPath={romPath}");
+            }
+
+            // 未在輸出中出現的遊戲標記為 UNKNOWN；同樣不阻止 ZIP 比對。
+            GpcDebug.WriteLine($"[RaineRomCheck] Platform scan; Paths={paths.Count}; GamesReported={statuses.Count}; OK={statuses.Count(p => p.Value == "OK")}; BAD={statuses.Count(p => p.Value == "BAD")}; Expected={expectedGameCount}");
+            return statuses;
+        }
+
         private async Task<HashSet<string>> RunNativeRomVerificationAsync(
             Emulator emulator,
             IEnumerable<string> romDirectories,
@@ -16193,11 +16503,16 @@ namespace QuickPlayCSharp.UI
             // 🎯 判斷是否為第四層 Softlist 裝置平台
             bool isSoftlistDevice = !string.IsNullOrEmpty(targetPlatformConfig.DeviceXmlPath);
             // 只有 ScannerType 為 MAME / HBMAME 才走 MAME XML 掃描。
-            // 其他大型電玩平台（例如未來的 FBNeo、Raine）保留各自的掃描模組。
-            bool isArcadeMamePlatform = targetFamilyIsMame(GetPlatformScannerType(targetPlatformConfig));
+            // FBNeo 與 Raine 使用各自的專屬 ROM 掃描模組。
+            string activeScannerType = GetPlatformScannerType(targetPlatformConfig);
+            bool isArcadeMamePlatform = targetFamilyIsMame(activeScannerType);
+            bool isRainePlatform = activeScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+            bool isFBNeoPlatform = activeScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
 
             var isArcade = isArcadeMamePlatform && !isSoftlistDevice && !isSoftlistRootOrCategory;
-            GpcDebug.WriteLine($"[GPC-PERF][ScanBranch] kind={(isArcade ? "MAME" : "GeneralOrSoftlist")}, platform={currentPlatform}, softlist={isSoftlistDevice}, folders={advancedScanWin.TargetScanDirectories?.Count ?? 0}, extensions={advancedScanWin.FilteredExtensions?.Count ?? 0}, romCountBefore={_allScannedRoms.Count}");
+            var isRaineArcade = isRainePlatform && !isSoftlistDevice && !isSoftlistRootOrCategory;
+            var isFBNeoArcade = isFBNeoPlatform && !isSoftlistDevice && !isSoftlistRootOrCategory;
+            GpcDebug.WriteLine($"[GPC-PERF][ScanBranch] kind={(isArcade ? "MAME" : (isRaineArcade ? "Raine" : (isFBNeoArcade ? "FBNeo" : "GeneralOrSoftlist")))}, platform={currentPlatform}, softlist={isSoftlistDevice}, folders={advancedScanWin.TargetScanDirectories?.Count ?? 0}, extensions={advancedScanWin.FilteredExtensions?.Count ?? 0}, romCountBefore={_allScannedRoms.Count}");
 
             List<string> activeFoldersToScan =
                 advancedScanWin.TargetScanDirectories ?? new List<string>();
@@ -16215,7 +16530,7 @@ namespace QuickPlayCSharp.UI
                 advancedScanWin.FilteredExtensions ?? new List<string>();
             RomScanProgressWindow? scanProgressWindow = sharedProgressWindow;
             bool ownsScanProgressWindow = false;
-            if (scanProgressWindow == null && (isArcade || isSoftlistDevice))
+            if (scanProgressWindow == null && (isArcade || isRaineArcade || isFBNeoArcade || isSoftlistDevice))
             {
                 scanProgressWindow = new RomScanProgressWindow { Owner = dialogOwner ?? this };
                 scanProgressWindow.Show();
@@ -16524,6 +16839,7 @@ namespace QuickPlayCSharp.UI
                                         AlternativeName = rom.AlternativeName ?? string.Empty,
                                         RomPath = rom.RomPath ?? string.Empty,
                                         MameName = rom.MameName ?? string.Empty,
+                                        RaineCheckStatus = rom.RaineCheckStatus ?? string.Empty,
                                         RomFileName = pInfo.Name ?? string.Empty,
                                         PublishYear = rom.PublishYear ?? string.Empty,
                                         Company = rom.Company ?? string.Empty,
@@ -16664,9 +16980,10 @@ namespace QuickPlayCSharp.UI
 
                     TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusSoftlistScanComplete"), foundCount);
                 }
-                else if (isArcade)
+                else if (isArcade || isRaineArcade || isFBNeoArcade)
                 {
-                    // MAME 同樣先快照並清空目前平台的舊掃描結果，再載入資料庫及掃描。
+                    // MAME / Raine / FBNeo 共用 GPC 遊戲資料整理與群組流程；
+                    // 各模組使用自己的資料庫與 ROM 掃描器，FBNeo 由 GPC 自行驗證 ZIP 內容。
                     // 若掃描失敗，外層 catch 會還原本平台快照。
                     scanPlatformBackup = _allScannedRoms
                         .Where(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase))
@@ -16674,45 +16991,142 @@ namespace QuickPlayCSharp.UI
                     _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, currentPlatform, StringComparison.OrdinalIgnoreCase));
                     scanPlatformRemovedForRebuild = true;
 
-                    string dbPath = GetMameDatabasePath(currentPlatform ?? "Arcade");
+                    string dbPath = PlatformDatabaseManager.GetDatabasePath(
+                        currentPlatform ?? "Arcade", isRaineArcade ? "Raine" : (isFBNeoArcade ? "FBNeo" : activeScannerType));
                     if (!File.Exists(dbPath))
                     {
-                        CustomPlatformConfig? missingDbConfig = (_customPlatforms ?? new List<CustomPlatformConfig>()).FirstOrDefault(p =>
-                            string.Equals(p.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase));
-                        string scanTypeLabel = missingDbConfig == null
-                            ? "MAME"
-                            : GetPlatformScannerType(missingDbConfig);
+                        string scanTypeLabel = isRaineArcade ? "Raine" : (isFBNeoArcade ? "FBNeo" : activeScannerType);
                         throw new FileNotFoundException(
                             $"找不到平台「{currentPlatform}」專屬的 {scanTypeLabel} 分析資料庫。請先開啟「分析 {scanTypeLabel} 基本資料」建立資料庫。\n{dbPath}",
                             dbPath);
                     }
 
-                    var dbRoot = await Task.Run(() => System.Text.Json.JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath)));
-                    if (dbRoot == null)
-                        throw new InvalidDataException($"平台「{currentPlatform}」的 MAME 資料庫內容無法讀取。");
-
-                    // 舊版資料庫若未標示 PlatformName，僅允許 Arcade 沿用；
-                    // 新版資料庫若平台名稱不符，立即阻止誤用其他 MAME 資料庫。
-                    if (!string.IsNullOrWhiteSpace(dbRoot.PlatformName) &&
-                        !string.Equals(dbRoot.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                    List<MameGameInfo> mameGames;
+                    List<FBNeoGameInfo> fbneoGames = new List<FBNeoGameInfo>();
+                    Dictionary<string, int> fbneoMaxPlayersByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    Dictionary<string, string> fbneoCommentsByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    Dictionary<string, FBNeoScanResult> fbneoScanResults = new Dictionary<string, FBNeoScanResult>(StringComparer.OrdinalIgnoreCase);
+                    Dictionary<string, string> raineCheckStatuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    List<string> raineCheckOutput = new List<string>();
+                    if (isRaineArcade)
                     {
-                        throw new InvalidDataException(
-                            $"MAME 資料庫平台不符。預期：{currentPlatform}；實際：{dbRoot.PlatformName}");
-                    }
-                    if (string.IsNullOrWhiteSpace(dbRoot.PlatformName) &&
-                        !string.Equals(currentPlatform, "Arcade", StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidDataException(
-                            $"平台「{currentPlatform}」不能使用未標示平台名稱的舊版資料庫。請重新建立專屬資料庫。");
-                    }
+                        var raineRoot = await Task.Run(() => JsonSerializer.Deserialize<RaineDbRoot>(File.ReadAllText(dbPath)));
+                        if (raineRoot == null)
+                            throw new InvalidDataException($"平台「{currentPlatform}」的 Raine 資料庫內容無法讀取。");
+                        if (!string.Equals(raineRoot.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException($"Raine 資料庫平台不符。預期：{currentPlatform}；實際：{raineRoot.PlatformName}");
 
-                    var mameGames = dbRoot.Games ?? new List<MameGameInfo>();
+                        // 只在掃描流程內投影成 MAME 共用資料形狀，實際 Raine JSON 仍維持 RaineDbRoot。
+                        // 這讓 ZIP 配對、Parent/Clone 群組、平台基本資料匯入及名稱過濾共用同一套程式。
+                        mameGames = (raineRoot.Games ?? new List<RaineGameInfo>()).Select(g => new MameGameInfo
+                        {
+                            Name = g.Name,
+                            Title = g.Title,
+                            Company = g.Company,
+                            Year = g.Year,
+                            Language = g.Language,
+                            ParentName = g.ParentName,
+                            Source = g.Source,
+                            Status = g.Status,
+                            IsBios = false,
+                            IsDevice = false,
+                            IsMechanical = false,
+                            IsRunnable = true,
+                            IsAllNoDump = false,
+                            Roms = (g.Roms ?? new List<RaineRomInfo>()).Select(r => new MameGameInfo.RomInfo
+                            {
+                                Name = r.Name,
+                                Status = "good"
+                            }).ToList()
+                        }).ToList();
+
+                        if (!advancedScanWin.IsQuickMode)
+                        {
+                            scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_RaineChecking"), "Raine -romcheck");
+                            raineCheckStatuses = await RunRaineRomCheckAsync(
+                                assignedEmu, advancedScanWin.ArcadeRomDirectories,
+                                scanProgressWindow!, raineCheckOutput, mameGames.Count);
+                            foreach (var game in mameGames)
+                            {
+                                if (!raineCheckStatuses.ContainsKey(game.Name))
+                                    raineCheckStatuses[game.Name] = "UNKNOWN";
+                            }
+                        }
+                        else
+                        {
+                            foreach (var game in mameGames)
+                                raineCheckStatuses[game.Name] = "Skipped";
+                        }
+                    }
+                    else if (isFBNeoArcade)
+                    {
+                        var fbneoRoot = await Task.Run(() => JsonSerializer.Deserialize<FBNeoDbRoot>(File.ReadAllText(dbPath)));
+                        if (fbneoRoot == null)
+                            throw new InvalidDataException($"平台「{currentPlatform}」的 FBNeo 資料庫內容無法讀取。");
+                        if (!string.Equals(fbneoRoot.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException($"FBNeo 資料庫平台不符。預期：{currentPlatform}；實際：{fbneoRoot.PlatformName}");
+                        if (!fbneoRoot.RomStatusAvailable)
+                            throw new InvalidDataException(LocalizationManager.GetString("FBNeoDbRequiresRebuild"));
+
+                        fbneoGames = fbneoRoot.Games ?? new List<FBNeoGameInfo>();
+                        fbneoMaxPlayersByName = fbneoGames
+                            .GroupBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g =>
+                            {
+                                var extras = g.First().ExtraInfo ?? new List<FBNeoExtraInfo>();
+                                var preferredExtra = extras.FirstOrDefault(e => e.WorkingStatus > 0 && e.MaxPlayers > 0)
+                                    ?? extras.FirstOrDefault(e => e.MaxPlayers > 0);
+                                return Math.Max(1, preferredExtra?.MaxPlayers ?? 1);
+                            }, StringComparer.OrdinalIgnoreCase);
+                        fbneoCommentsByName = fbneoGames
+                            .GroupBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                            .ToDictionary(g => g.Key, g => g.First().Comment ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                        // 只在 GPC 共用群組整理階段投影成 MameGameInfo；實際掃描及驗證由 FBNeoScanner 獨立執行。
+                        mameGames = fbneoGames.Select(g => new MameGameInfo
+                        {
+                            Name = g.Name,
+                            Title = g.Description,
+                            Company = g.Manufacturer,
+                            Year = g.Year,
+                            ParentName = g.CloneOf,
+                            Source = g.RomOf,
+                            IsBios = g.IsBios,
+                            IsDevice = false,
+                            IsMechanical = false,
+                            IsRunnable = true,
+                            IsAllNoDump = false,
+                            Roms = (g.Roms ?? new List<FBNeoRomInfo>()).Select(r => new MameGameInfo.RomInfo
+                            {
+                                Name = r.Name,
+                                Status = r.Status
+                            }).ToList()
+                        }).ToList();
+                    }
+                    else
+                    {
+                        var dbRoot = await Task.Run(() => JsonSerializer.Deserialize<MameDbRoot>(File.ReadAllText(dbPath)));
+                        if (dbRoot == null)
+                            throw new InvalidDataException($"平台「{currentPlatform}」的 MAME 資料庫內容無法讀取。");
+                        if (!string.IsNullOrWhiteSpace(dbRoot.PlatformName) &&
+                            !string.Equals(dbRoot.PlatformName, currentPlatform, StringComparison.OrdinalIgnoreCase))
+                        {
+                            throw new InvalidDataException(
+                                $"MAME 資料庫平台不符。預期：{currentPlatform}；實際：{dbRoot.PlatformName}");
+                        }
+                        if (string.IsNullOrWhiteSpace(dbRoot.PlatformName) &&
+                            !string.Equals(currentPlatform, "Arcade", StringComparison.OrdinalIgnoreCase))
+                        {
+                            throw new InvalidDataException(
+                                $"平台「{currentPlatform}」不能使用未標示平台名稱的舊版資料庫。請重新建立專屬資料庫。");
+                        }
+                        mameGames = dbRoot.Games ?? new List<MameGameInfo>();
+                    }
 
                     // 1. 建立高效率 O(1) 字典快取
                     var mameGameDict = mameGames.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
                     HashSet<string>? verifiedMame = null;
                     var mameVerificationErrors = new List<string>();
-                    if (!advancedScanWin.IsQuickMode)
+                    if (!isRaineArcade && !isFBNeoArcade && !advancedScanWin.IsQuickMode)
                     {
                         scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Verifying"), "MAME");
                         var mameRomStatuses = mameGames.ToDictionary(
@@ -16736,11 +17150,67 @@ namespace QuickPlayCSharp.UI
                     // Arcade 與每個 MAME 衍生平台使用獨立遺漏清單，避免互相覆蓋。
                     string safePlatformLogName = Uri.EscapeDataString(currentPlatform ?? string.Empty);
                     string lostFilePath = Path.Combine(
-                        platformLogFolder, $"mame_lost_{safePlatformLogName}.log");
+                        platformLogFolder, $"{(isRaineArcade ? "raine" : (isFBNeoArcade ? "fbneo" : "mame"))}_lost_{safePlatformLogName}.log");
                     List<string> lostlist = new List<string>();
-                    lostlist.AddRange(mameVerificationErrors.Select(e => "[MAME Verify] " + e));
+                    // 同一個 Parent ZIP 可能被多個 Clone 共用；快取 dummy 判斷，避免重複讀取 sidecar。
+                    var raineDummyZipCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                    if (isRaineArcade)
+                    {
+                        lostlist.AddRange(raineCheckStatuses
+                            .Where(pair => pair.Value.Equals("BAD", StringComparison.OrdinalIgnoreCase))
+                            .Select(pair => $"[Raine -romcheck] {pair.Key}: BAD (仍繼續 ZIP 比對)"));
+                        if (!advancedScanWin.IsQuickMode)
+                        {
+                            string raineCheckLogPath = Path.Combine(platformLogFolder, $"raine_romcheck_{safePlatformLogName}.log");
+                            await File.WriteAllLinesAsync(raineCheckLogPath, raineCheckOutput);
+                        }
+                    }
+                    else if (!isFBNeoArcade)
+                    {
+                        lostlist.AddRange(mameVerificationErrors.Select(e => "[MAME Verify] " + e));
+                    }
 
                     List<GameRom> platformRoms = new List<GameRom>();
+
+                    // FBNeo 專屬掃描器：依三種 ROM 模式讀取 ZIP 內部檔名、Size 與 CRC32。
+                    // 快速模式只確認所需 ZIP 是否存在；完整模式會驗證所有非 nodump ROM。
+                    if (isFBNeoArcade)
+                    {
+                        scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_FBNeoScanning"));
+                        var fbneoProgress = new Progress<FBNeoScanProgress>(p =>
+                        {
+                            scanProgressWindow?.SetCurrent(p.CurrentGame);
+                            scanProgressWindow?.SetCounts(p.Processed, p.Found, Math.Max(0, p.Processed - p.Found));
+                            if (p.Total > 0)
+                                scanProgressWindow?.SetDeterminateProgress(p.Processed * 100.0 / p.Total);
+                        });
+                        using var fbneoScanCancellation = new CancellationTokenSource();
+                        EventHandler? fbneoCancelHandler = null;
+                        if (scanProgressWindow != null)
+                        {
+                            fbneoCancelHandler = (_, _) => fbneoScanCancellation.Cancel();
+                            scanProgressWindow.CancelRequestedChanged += fbneoCancelHandler;
+                            if (scanProgressWindow.CancelRequested)
+                                fbneoScanCancellation.Cancel();
+                        }
+                        try
+                        {
+                            fbneoScanResults = await FBNeoScanner.ScanAsync(
+                                fbneoGames,
+                                advancedScanWin.ArcadeRomDirectories,
+                                advancedScanWin.RomScanMode,
+                                advancedScanWin.IsQuickMode,
+                                fbneoProgress,
+                                fbneoScanCancellation.Token);
+                        }
+                        finally
+                        {
+                            if (scanProgressWindow != null && fbneoCancelHandler != null)
+                                scanProgressWindow.CancelRequestedChanged -= fbneoCancelHandler;
+                        }
+                        int fbneoFound = fbneoScanResults.Values.Count(r => r.Found);
+                        GpcDebug.WriteLine($"[FBNeoScanner] Platform={currentPlatform}; Mode={advancedScanWin.RomScanMode}; Quick={advancedScanWin.IsQuickMode}; Games={fbneoGames.Count(g => !g.IsBios)}; Found={fbneoFound}; Missing={fbneoScanResults.Count - fbneoFound}");
+                    }
 
                     // 3. 第一階段：依 Merge / Non-Merge / Mix 模式配對
                     scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Matching"));
@@ -16753,7 +17223,7 @@ namespace QuickPlayCSharp.UI
                         scanProgressWindow?.SetCurrent(game.Name);
 
                         bool specialNoRom = game.NoROMDISK || game.IsAllNoDump;
-                        if (verifiedMame != null && !specialNoRom && !verifiedMame.Contains(game.Name))
+                        if (!isRaineArcade && verifiedMame != null && !specialNoRom && !verifiedMame.Contains(game.Name))
                         {
                             lostlist.Add($"{game.Name} - MAME 驗證未通過或未回報 OK");
                             scanProgressWindow?.SetCounts(mameProcessed, foundCount, Math.Max(0, mameProcessed - foundCount));
@@ -16761,63 +17231,168 @@ namespace QuickPlayCSharp.UI
                         }
 
                         string foundPath = "";
-                        string targetName = advancedScanWin.RomScanMode == 0 && !string.IsNullOrEmpty(game.Source)
-                            ? game.Source : game.Name;
-
-                        if (game.NoROMDISK)
+                        if (isFBNeoArcade)
                         {
-                            foundPath = assignedEmu.ExecutablePath;
-                        }
-                        else if (string.IsNullOrEmpty(game.DiskName))
-                        {
-                            foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
-                            if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
-                                foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
-                            if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
+                            if (fbneoScanResults.TryGetValue(game.Name, out FBNeoScanResult? fbneoResult) && fbneoResult.Found)
                             {
-                                foundPath = assignedEmu.ExecutablePath;
+                                foundPath = fbneoResult.RomPath;
+                            }
+                            else
+                            {
+                                string reason = fbneoScanResults.TryGetValue(game.Name, out fbneoResult)
+                                    ? fbneoResult.Detail
+                                    : "沒有取得掃描結果";
+                                lostlist.Add($"{game.Name} - {reason}");
                             }
                         }
                         else
                         {
-                            foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
-                            if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
-                                foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
+                            string targetName = advancedScanWin.RomScanMode == 0 && !string.IsNullOrEmpty(game.Source)
+                                ? game.Source : game.Name;
 
-                            if (string.IsNullOrEmpty(foundPath))
+                            if (game.NoROMDISK)
                             {
-                                List<string> targetChdPaths = new List<string>();
-                                foreach (var baseDir in advancedScanWin.ArcadeChdDirectories)
-                                {
-                                    string subFolder = advancedScanWin.RomScanMode == 2
-                                        ? game.Name
-                                        : (advancedScanWin.RomScanMode == 0 && advancedScanWin.IsChdMergeType && !string.IsNullOrEmpty(game.Source)
-                                            ? game.Source
-                                            : game.Name);
-
-                                    string fullChdPath = Path.Combine(baseDir, subFolder);
-                                    if (Directory.Exists(fullChdPath))
-                                    {
-                                        targetChdPaths.Add(fullChdPath);
-                                    }
-                                }
-
-                                foundPath = FindFileInDirectories(targetChdPaths, $"{game.DiskName}.chd");
+                                foundPath = assignedEmu.ExecutablePath;
+                            }
+                            else if (string.IsNullOrEmpty(game.DiskName))
+                            {
+                                foundPath = isRaineArcade
+                                    ? FindRaineZipInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip", raineDummyZipCache)
+                                    : FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
                                 if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
-                                {
-                                    var mergeChdPaths = advancedScanWin.ArcadeChdDirectories
-                                        .Select(d => Path.Combine(d, game.Source)).Where(Directory.Exists).ToList();
-                                    foundPath = FindFileInDirectories(mergeChdPaths, $"{game.DiskName}.chd");
-                                }
+                                    foundPath = isRaineArcade
+                                        ? FindRaineZipInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip", raineDummyZipCache)
+                                        : FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
                                 if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
                                 {
                                     foundPath = assignedEmu.ExecutablePath;
                                 }
                             }
+                            else
+                            {
+                                foundPath = isRaineArcade
+                                    ? FindRaineZipInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip", raineDummyZipCache)
+                                    : FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{targetName}.zip");
+                                if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
+                                    foundPath = isRaineArcade
+                                        ? FindRaineZipInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip", raineDummyZipCache)
+                                        : FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{game.Source}.zip");
+
+                                if (string.IsNullOrEmpty(foundPath))
+                                {
+                                    List<string> targetChdPaths = new List<string>();
+                                    foreach (var baseDir in advancedScanWin.ArcadeChdDirectories)
+                                    {
+                                        string subFolder = advancedScanWin.RomScanMode == 2
+                                            ? game.Name
+                                            : (advancedScanWin.RomScanMode == 0 && advancedScanWin.IsChdMergeType && !string.IsNullOrEmpty(game.Source)
+                                                ? game.Source
+                                                : game.Name);
+
+                                        string fullChdPath = Path.Combine(baseDir, subFolder);
+                                        if (Directory.Exists(fullChdPath))
+                                        {
+                                            targetChdPaths.Add(fullChdPath);
+                                        }
+                                    }
+
+                                    foundPath = FindFileInDirectories(targetChdPaths, $"{game.DiskName}.chd");
+                                    if (string.IsNullOrEmpty(foundPath) && advancedScanWin.RomScanMode == 2 && !string.IsNullOrWhiteSpace(game.Source))
+                                    {
+                                        var mergeChdPaths = advancedScanWin.ArcadeChdDirectories
+                                            .Select(d => Path.Combine(d, game.Source)).Where(Directory.Exists).ToList();
+                                        foundPath = FindFileInDirectories(mergeChdPaths, $"{game.DiskName}.chd");
+                                    }
+                                    if (string.IsNullOrEmpty(foundPath) && game.IsAllNoDump)
+                                    {
+                                        foundPath = assignedEmu.ExecutablePath;
+                                    }
+                                }
+                        }
+                        }
+
+                        bool isMissingRaineZip = false;
+                        if (isRaineArcade)
+                        {
+                            if (!string.IsNullOrEmpty(foundPath))
+                            {
+                                string dummyCacheKey;
+                                try { dummyCacheKey = Path.GetFullPath(foundPath); }
+                                catch { dummyCacheKey = foundPath; }
+
+                                if (raineDummyZipCache.TryGetValue(dummyCacheKey, out bool cachedDummy) && cachedDummy)
+                                    isMissingRaineZip = true;
+                                else if (IsRaineDummyZip(foundPath))
+                                {
+                                    raineDummyZipCache[dummyCacheKey] = true;
+                                    isMissingRaineZip = true;
+                                }
+                            }
+                            else
+                            {
+                                isMissingRaineZip = true;
+                            }
+
+                            if (isMissingRaineZip)
+                            {
+                                // 即使建立 dummy ZIP，Lost Log 仍記錄該遊戲原本缺少 ZIP。
+                                lostlist.Add(game.Name);
+
+                                if (advancedScanWin.IncludeMissingRoms && string.IsNullOrEmpty(foundPath))
+                                {
+                                    bool dummyCreated;
+                                    // targetName 原本宣告於前面的掃描分支區塊內，這裡已超出其作用範圍。
+                                    // 依相同 Merge / Non-Merge / Mix 規則重新計算 Raine Dummy ZIP 名稱。
+                                    string raineDummyArchiveName =
+                                        advancedScanWin.RomScanMode == 0 && !string.IsNullOrEmpty(game.Source)
+                                            ? game.Source
+                                            : game.Name;
+                                    string dummyPath = CreateDummyRaineZip(
+                                        advancedScanWin.ArcadeRomDirectories,
+                                        raineDummyArchiveName,
+                                        out dummyCreated);
+
+                                    if (!string.IsNullOrWhiteSpace(dummyPath))
+                                    {
+                                        foundPath = dummyPath;
+                                        string dummyCacheKey;
+                                        try { dummyCacheKey = Path.GetFullPath(dummyPath); }
+                                        catch { dummyCacheKey = dummyPath; }
+                                        raineDummyZipCache[dummyCacheKey] = dummyCreated || IsRaineDummyZip(dummyPath);
+                                    }
+                                }
+
+                                if (!advancedScanWin.IncludeMissingRoms)
+                                    foundPath = string.Empty;
+                            }
                         }
 
                         if (!string.IsNullOrEmpty(foundPath))
                         {
+                            string gameRaineCheckStatus = string.Empty;
+                            if (isRaineArcade && raineCheckStatuses.TryGetValue(game.Name, out string? foundRaineStatus))
+                                gameRaineCheckStatus = foundRaineStatus ?? string.Empty;
+
+                            // 未勾選「ROM 有缺仍列入」時，Raine -romcheck 回報 BAD 的遊戲不加入清單；
+                            // BAD 已在 raine_lost log 記錄。快速模式為 Skipped，仍依 ZIP 是否存在決定。
+                            if (isRaineArcade &&
+                                !advancedScanWin.IncludeMissingRoms &&
+                                gameRaineCheckStatus.Equals("BAD", StringComparison.OrdinalIgnoreCase))
+                            {
+                                scanProgressWindow?.SetCounts(mameProcessed, foundCount, Math.Max(0, mameProcessed - foundCount));
+                                continue;
+                            }
+
+                            int fbneoMaxPlayers = 1;
+                            string fbneoComment = string.Empty;
+                            if (isFBNeoArcade)
+                            {
+                                if (fbneoMaxPlayersByName.TryGetValue(game.Name, out int mappedMaxPlayers))
+                                    fbneoMaxPlayers = Math.Max(1, mappedMaxPlayers);
+                                if (fbneoCommentsByName.TryGetValue(game.Name, out string? foundComment))
+                                    fbneoComment = foundComment ?? string.Empty;
+                            }
+
                             var newRom = new GameRom
                             {
                                 RomName = advancedScanWin.FilterRegionNameFromGameTitle
@@ -16826,9 +17401,12 @@ namespace QuickPlayCSharp.UI
                                 AlternativeName = game.AlternativeName,
                                 RomPath = foundPath,
                                 MameName = game.Name,
+                                RaineCheckStatus = gameRaineCheckStatus,
                                 RomFileName = !string.IsNullOrEmpty(game.ParentName) ? game.ParentName : game.Name,
                                 PublishYear = game.Year,
                                 Company = game.Company,
+                                Comment = fbneoComment,
+                                MaxPlayers = fbneoMaxPlayers,
                                 Language = !string.IsNullOrWhiteSpace(game.Language)
                                     ? game.Language
                                     : InferLanguageFromGameName(game.Title),
@@ -16838,12 +17416,15 @@ namespace QuickPlayCSharp.UI
                             };
 
                             platformRoms.Add(newRom);
-                            foundCount++;
+                            // Dummy ZIP 僅用來保留遊戲列表與阻止 Raine 自動下載，不計入實際找到的 ROM 數量。
+                            if (!isMissingRaineZip)
+                                foundCount++;
                             scanProgressWindow?.SetCounts(mameProcessed, foundCount, Math.Max(0, mameProcessed - foundCount));
                         }
                         else
                         {
-                            lostlist.Add(game.Name);
+                            if (!isRaineArcade && !isFBNeoArcade)
+                                lostlist.Add(game.Name);
                             scanProgressWindow?.SetCounts(mameProcessed, foundCount, Math.Max(0, mameProcessed - foundCount));
                         }
                     }
@@ -16924,6 +17505,7 @@ namespace QuickPlayCSharp.UI
                                         AlternativeName = rom.AlternativeName ?? string.Empty,
                                         RomPath = rom.RomPath ?? string.Empty,
                                         MameName = rom.MameName ?? string.Empty,
+                                        RaineCheckStatus = rom.RaineCheckStatus ?? string.Empty,
                                         RomFileName = pInfo.Name ?? string.Empty,
                                         PublishYear = rom.PublishYear,
                                         Company = rom.Company ?? string.Empty,
@@ -17063,6 +17645,11 @@ namespace QuickPlayCSharp.UI
                     scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Done"));
                     int missingCount = totalDbCount - foundCount;
                     TxtStatus.Text = string.Format(LocalizationManager.GetString("StatusScanSummary"), totalDbCount, foundCount, missingCount);
+                    if (isRaineArcade)
+                    {
+                        int raineBadCount = raineCheckStatuses.Count(p => p.Value.Equals("BAD", StringComparison.OrdinalIgnoreCase));
+                        TxtStatus.Text += $"；Raine -romcheck BAD：{raineBadCount}";
+                    }
                     string cleanPlatformName = (currentPlatform ?? string.Empty).Replace("-SL", "", StringComparison.OrdinalIgnoreCase);
 
                     if (!suppressSummary)
@@ -19936,6 +20523,7 @@ namespace QuickPlayCSharp.UI
                 RomName = rom.RomName,
                 AlternativeName = rom.AlternativeName,
                 MameName = rom.MameName,
+                RaineCheckStatus = rom.RaineCheckStatus,
                 PublishYear = rom.PublishYear,
                 Company = rom.Company,
                 GameType = rom.GameType,
@@ -30235,7 +30823,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     .Replace("%ROMNOEXT%", romNoExtPath)
                     .Replace("%ROM%", fullRomPath)
                     .Replace("%ROMNAME%", pureRomName)
-                    .Replace("%ROMMAMENAME%", romMame);
+                    .Replace("%ROMMAMENAME%", romMame)
+                    .Replace("%ROMRAINENAME%", romMame)
+                    .Replace("%ROMFBNEONAME%", romMame);
             }
 
             // 模擬器基本參數空白時，不自動傳入 ROM 路徑；只有明確設定的參數才會傳給模擬器。
@@ -37674,14 +38264,24 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string selectedName = selectedNode.Tag!.ToString()!.Substring("PLAT_".Length);
                 var config = (_customPlatforms ?? new List<CustomPlatformConfig>()).FirstOrDefault(p =>
                     string.Equals(p.PlatformName, selectedName, StringComparison.OrdinalIgnoreCase));
-                if (config != null && targetFamilyIsMame(GetPlatformScannerType(config)))
+                if (config != null)
                 {
-                    platformName = selectedName;
-                    scannerType = GetPlatformScannerType(config);
+                    string selectedScannerType = GetPlatformScannerType(config);
+                    if (targetFamilyIsMame(selectedScannerType) ||
+                        selectedScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                        selectedScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        platformName = selectedName;
+                        scannerType = selectedScannerType;
+                    }
                 }
             }
 
-            var parserWin = new MameXmlParserWindow(platformName, scannerType);
+            Window parserWin = scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase)
+                ? new RaineXmlParserWindow(platformName)
+                : scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase)
+                    ? new FBNeoXmlParserWindow(platformName)
+                    : new MameXmlParserWindow(platformName, scannerType);
             parserWin.Owner = this;
             parserWin.ShowDialog();
         }
@@ -39344,9 +39944,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                     string romFileNameWithoutExt = string.Empty;
 
-                    bool isArcadePlatform = !string.IsNullOrEmpty(currentPlatformName) &&
-                        (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
-                         currentPlatformName.Contains("Arcade"));
+                    var previewPlatformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                        .FirstOrDefault(p => string.Equals(
+                            p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase));
+                    string previewScannerType = previewPlatformConfig == null
+                        ? string.Empty
+                        : GetPlatformScannerType(previewPlatformConfig);
+                    bool isArcadePlatform = targetFamilyIsMame(previewScannerType) ||
+                        previewScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(currentPlatformName) &&
+                         (currentPlatformName.Equals("Arcade", StringComparison.OrdinalIgnoreCase) ||
+                          currentPlatformName.Contains("Arcade")));
 
                     if (isArcadePlatform && !string.IsNullOrEmpty(selectedGame!.MameName))
                     {
@@ -40901,31 +41509,62 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         "BuildManualTabAndRestoreSelection",
                         $"tabs={GameImageTabControl.Items.Count}, selectedTab={selectedTabHeader}");
 
-                    // 2. 🎯 MAME / History 結構化快取
-                    var mameTextPlatformName = ResolveMameTextConfigPlatformName(currentPlatformName);
-                    var mameConfig = LoadMameTextConfig(mameTextPlatformName);
+                    // 2. 🎯 MAME / Raine 說明檔結構化快取
+                    var currentPreviewPlatformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                        .FirstOrDefault(p => string.Equals(
+                            p.PlatformName, currentPlatformName, StringComparison.OrdinalIgnoreCase));
+                    string currentPreviewScanner = currentPreviewPlatformConfig == null
+                        ? string.Empty
+                        : GetPlatformScannerType(currentPreviewPlatformConfig);
+                    bool isRainePlatform = currentPreviewScanner.Equals("Raine", StringComparison.OrdinalIgnoreCase);
+                    bool isFBNeoPlatform = currentPreviewScanner.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
 
-                    string datsDir =
-                        Path.Combine(
-                            AppDataPathManager.DataDirectory);
+                    string datsDir = AppDataPathManager.DataDirectory;
+                    string mameInfoPath = string.Empty;
+                    string historyPath = string.Empty;
+                    string commandPath = string.Empty;
 
-                    string mameInfoPath =
-                        (!string.IsNullOrEmpty(mameConfig.MameInfoPath) &&
-                         File.Exists(mameConfig.MameInfoPath))
+                    if (isFBNeoPlatform)
+                    {
+                        var fbneoConfig = LoadFBNeoTextConfig(currentPlatformName);
+                        historyPath = !string.IsNullOrWhiteSpace(fbneoConfig.HistoryPath) &&
+                                      File.Exists(fbneoConfig.HistoryPath)
+                            ? fbneoConfig.HistoryPath
+                            : string.Empty;
+                        commandPath = !string.IsNullOrWhiteSpace(fbneoConfig.CommandPath) &&
+                                      File.Exists(fbneoConfig.CommandPath)
+                            ? fbneoConfig.CommandPath
+                            : string.Empty;
+                    }
+                    else if (isRainePlatform)
+                    {
+                        var raineConfig = LoadRaineTextConfig(currentPlatformName);
+                        historyPath = !string.IsNullOrWhiteSpace(raineConfig.HistoryPath) &&
+                                      File.Exists(raineConfig.HistoryPath)
+                            ? raineConfig.HistoryPath
+                            : string.Empty;
+                        commandPath = !string.IsNullOrWhiteSpace(raineConfig.CommandPath) &&
+                                      File.Exists(raineConfig.CommandPath)
+                            ? raineConfig.CommandPath
+                            : string.Empty;
+                    }
+                    else
+                    {
+                        var mameTextPlatformName = ResolveMameTextConfigPlatformName(currentPlatformName);
+                        var mameConfig = LoadMameTextConfig(mameTextPlatformName);
+                        mameInfoPath = !string.IsNullOrEmpty(mameConfig.MameInfoPath) &&
+                                       File.Exists(mameConfig.MameInfoPath)
                             ? mameConfig.MameInfoPath
                             : Path.Combine(datsDir, "mameinfo.dat");
-
-                    string historyPath =
-                        (!string.IsNullOrEmpty(mameConfig.HistoryPath) &&
-                         File.Exists(mameConfig.HistoryPath))
+                        historyPath = !string.IsNullOrEmpty(mameConfig.HistoryPath) &&
+                                      File.Exists(mameConfig.HistoryPath)
                             ? mameConfig.HistoryPath
                             : Path.Combine(datsDir, "history.dat");
-
-                    string commandPath =
-                        (!string.IsNullOrEmpty(mameConfig.CommandPath) &&
-                         File.Exists(mameConfig.CommandPath))
+                        commandPath = !string.IsNullOrEmpty(mameConfig.CommandPath) &&
+                                      File.Exists(mameConfig.CommandPath)
                             ? mameConfig.CommandPath
                             : Path.Combine(datsDir, "command.dat");
+                    }
 
                     if (_datStructuredCache == null)
                     {
@@ -40939,6 +41578,29 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     // 原本的 DAT Parser
                     // history.dat / mameinfo.dat / command.dat 都繼續使用
                     // ============================================================
+
+                    string[] ReadDatLines(string datPath)
+                    {
+                        byte[] bytes = File.ReadAllBytes(datPath);
+                        // 優先以嚴格 UTF-8 讀取；若檔案含有 Windows-1252 位元組，
+                        // 則改用 1252，避免 command.dat 中的長破折號變成替代字元。
+                        int offset = bytes.Length >= 3 &&
+                                     bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+                            ? 3 : 0;
+                        try
+                        {
+                            string utf8 = new System.Text.UTF8Encoding(false, true)
+                                .GetString(bytes, offset, bytes.Length - offset);
+                            return utf8.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                        }
+                        catch (System.Text.DecoderFallbackException)
+                        {
+                            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+                            string ansi = System.Text.Encoding.GetEncoding(1252)
+                                .GetString(bytes, offset, bytes.Length - offset);
+                            return ansi.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                        }
+                    }
 
                     string GetRawDatContent(
                         string datPath,
@@ -40959,7 +41621,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                             try
                             {
-                                var lines = File.ReadAllLines(datPath);
+                                var lines = ReadDatLines(datPath);
 
                                 var currentKeys =
                                     new List<string>();
@@ -41615,8 +42277,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         // mameinfo.dat
                         // --------------------------------------------------------
 
-                        string c1 =
-                            GetCachedDatContentWithParent(
+                        string c1 = isRainePlatform
+                            ? string.Empty
+                            : GetCachedDatContentWithParent(
                                 mameInfoPath,
                                 lookupKey,
                                 parentKey);
@@ -44631,6 +45294,133 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
                 SaveMameTextConfig(configPlatformName, config);
                 TxtStatus.Text = LocalizationManager.GetString("StatusMamePathSaved");
+                UpdateRightPanelPreview();
+            }
+        }
+
+        private static string GetRaineTextConfigPath(string platformName)
+        {
+            string safePlatformName = Uri.EscapeDataString(
+                string.IsNullOrWhiteSpace(platformName) ? "Raine" : platformName.Trim());
+            string directory = Path.Combine(AppDataPathManager.DataDirectory, "raine_text_configs");
+            return Path.Combine(directory, safePlatformName + ".json");
+        }
+
+        private RaineTextConfig LoadRaineTextConfig(string platformName)
+        {
+            string path = GetRaineTextConfigPath(platformName);
+            try
+            {
+                if (File.Exists(path))
+                    return System.Text.Json.JsonSerializer.Deserialize<RaineTextConfig>(File.ReadAllText(path))
+                        ?? new RaineTextConfig();
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"讀取 Raine 說明檔設定失敗：platform={platformName}; {ex}");
+            }
+            return new RaineTextConfig();
+        }
+
+        private void SaveRaineTextConfig(string platformName, RaineTextConfig config)
+        {
+            try
+            {
+                string path = GetRaineTextConfigPath(platformName);
+                string? directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    Directory.CreateDirectory(directory);
+                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(
+                    config, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show($"儲存 Raine 說明檔設定失敗：{ex.Message}");
+            }
+        }
+
+        private void OpenRaineTextSettingsForPlatform(string platformName)
+        {
+            var config = LoadRaineTextConfig(platformName);
+            var win = new MameTextSettingsWindow(
+                string.Empty,
+                config.HistoryPath,
+                config.CommandPath,
+                string.Empty,
+                platformName,
+                isRaine: true);
+            win.Title = LocalizationManager.GetString("MTS_RaineTitle");
+            win.Owner = this;
+
+            if (win.ShowDialog() == true)
+            {
+                config.HistoryPath = win.HistoryPath;
+                config.CommandPath = win.CommandPath;
+                SaveRaineTextConfig(platformName, config);
+                TxtStatus.Text = LocalizationManager.GetString("StatusRainePathSaved");
+                UpdateRightPanelPreview();
+            }
+        }
+
+        private static string GetFBNeoTextConfigPath(string platformName)
+        {
+            string safePlatformName = Uri.EscapeDataString(
+                string.IsNullOrWhiteSpace(platformName) ? "FBNeo" : platformName.Trim());
+            string directory = Path.Combine(AppDataPathManager.DataDirectory, "fbneo_text_configs");
+            return Path.Combine(directory, safePlatformName + ".json");
+        }
+
+        private FBNeoTextConfig LoadFBNeoTextConfig(string platformName)
+        {
+            string path = GetFBNeoTextConfigPath(platformName);
+            try
+            {
+                if (File.Exists(path))
+                    return System.Text.Json.JsonSerializer.Deserialize<FBNeoTextConfig>(File.ReadAllText(path))
+                        ?? new FBNeoTextConfig();
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"讀取 FBNeo 說明檔設定失敗：platform={platformName}; {ex}");
+            }
+            return new FBNeoTextConfig();
+        }
+
+        private void SaveFBNeoTextConfig(string platformName, FBNeoTextConfig config)
+        {
+            try
+            {
+                string path = GetFBNeoTextConfigPath(platformName);
+                string? directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    Directory.CreateDirectory(directory);
+                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(
+                    config, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show($"儲存 FBNeo 說明檔設定失敗：{ex.Message}");
+            }
+        }
+
+        private void OpenFBNeoTextSettingsForPlatform(string platformName)
+        {
+            var config = LoadFBNeoTextConfig(platformName);
+            var win = new MameTextSettingsWindow(
+                string.Empty,
+                config.HistoryPath,
+                config.CommandPath,
+                string.Empty,
+                platformName,
+                isFBNeo: true);
+            win.Owner = this;
+
+            if (win.ShowDialog() == true)
+            {
+                config.HistoryPath = win.HistoryPath;
+                config.CommandPath = win.CommandPath;
+                SaveFBNeoTextConfig(platformName, config);
+                TxtStatus.Text = LocalizationManager.GetString("StatusFBNeoPathSaved");
                 UpdateRightPanelPreview();
             }
         }
@@ -59531,13 +60321,15 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // Phase 7 疑難排解期間預設開啟診斷輸出；確認效能問題修正後再評估是否關閉。
-    public static readonly bool Enabled = true;
+    // 正式環境測試版預設關閉所有 GpcDebug 訊息。
+    // 如需重新啟用，請在專案定義 GPC_DEBUG 編譯常數。
+    public const bool Enabled = false;
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,
         "Logs", "GPC_Debug.log");
 
+    [System.Diagnostics.Conditional("GPC_DEBUG")]
     public static void WriteLine(string? message)
     {
         if (!Enabled || string.IsNullOrWhiteSpace(message))
