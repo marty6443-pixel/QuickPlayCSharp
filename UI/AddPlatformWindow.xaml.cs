@@ -1000,9 +1000,14 @@ namespace QuickPlayCSharp.UI
                 SelectedCategory = "大型電玩";
                 SelectedPlatformIcon = CboPlatformIcon_Softlist.SelectedItem?.ToString() ?? "series.ico";
 
-                RomDirectories = new List<string>();
+                // 第三層分類不直接保存 ROM / CHD 路徑；但編輯第二層 Root 時，
+                // 上方已從 Root 路徑欄位讀取設定，必須保留，不能在此清空。
+                if (!editingSoftlistRoot)
+                {
+                    RomDirectories = new List<string>();
+                    ChdDirectories = new List<string>();
+                }
                 RomExtensions = new List<string> { ".zip" };
-                ChdDirectories = new List<string>();
                 ChdExtensions = new List<string> { ".chd" };
             }
             else if (GeneralPlatform.SelectedIndex == 3) // 🌟 第四頁：裝置平台設定

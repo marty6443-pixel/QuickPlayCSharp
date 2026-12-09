@@ -5823,6 +5823,7 @@ namespace QuickPlayCSharp.UI
             public string GroupId { get; set; } = string.Empty;
             public bool IsGroupParent { get; set; }
             public bool IsGroupChild { get; set; }
+            public bool IsSoftlist { get; set; }
             public string DisplayMargin { get; set; } = string.Empty;
             public string AlternativeName { get; set; } = string.Empty;
             public string GameType { get; set; } = string.Empty;
@@ -5838,7 +5839,9 @@ namespace QuickPlayCSharp.UI
             public string ParentAnchorKey => !string.IsNullOrWhiteSpace(RomFileName) ? RomFileName : RomPath;
         }
 
-        private static GameDataDiagnosticRow ToGameDataDiagnosticRow(GameRom r) => new GameDataDiagnosticRow
+        private static GameDataDiagnosticRow ToGameDataDiagnosticRow(
+            GameRom r,
+            ISet<string>? softlistPlatformNames = null) => new GameDataDiagnosticRow
         {
             Platform = r.Platform ?? string.Empty,
             RomName = r.RomName ?? string.Empty,
@@ -5847,6 +5850,8 @@ namespace QuickPlayCSharp.UI
             GroupId = r.GroupId ?? string.Empty,
             IsGroupParent = r.IsGroupParent,
             IsGroupChild = r.IsGroupChild,
+            IsSoftlist = r.IsSoftlist ||
+                (!string.IsNullOrWhiteSpace(r.Platform) && softlistPlatformNames != null && softlistPlatformNames.Contains(r.Platform.Trim())),
             DisplayMargin = r.DisplayMargin ?? string.Empty,
             AlternativeName = r.AlternativeName ?? string.Empty,
             GameType = r.GameType ?? string.Empty,
@@ -5864,13 +5869,21 @@ namespace QuickPlayCSharp.UI
         private static string DiagnosticGroupKey(GameDataDiagnosticRow r) =>
             (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.GroupId ?? string.Empty).Trim();
 
+        private HashSet<string> GetSoftlistPlatformNamesForDiagnostic()
+        {
+            return (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .Where(p => p != null && SoftlistPlatformResolver.Resolve(p, _customPlatforms).IsSoftlist)
+                .Select(p => (p.PlatformName ?? string.Empty).Trim())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
         private static bool IsKnownMultiNamePlatformForDiagnostic(string platform)
         {
             if (string.IsNullOrWhiteSpace(platform)) return false;
             string value = platform.Trim();
+            // Softlist 必須依平台 metadata / GameRom.IsSoftlist 判斷，不可依名稱推測。
             return value.Contains("MAME", StringComparison.OrdinalIgnoreCase) ||
-                   value.Contains("Softlist", StringComparison.OrdinalIgnoreCase) ||
-                   value.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
                    value.Equals("Arcade", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -5891,10 +5904,10 @@ namespace QuickPlayCSharp.UI
             }
 
             // 一般平台才檢查同平台、同 RomPath 的重複 Child。
-            // MAME / Arcade 與 Softlist（含 -SL 平台）可能有合法的同路徑多名稱資料，不得套用此修復規則。
+            // MAME / Arcade 與依平台 metadata 識別的 Softlist，可能有合法的同路徑多名稱資料，不得套用此修復規則。
             foreach (var duplicateChildGroup in rows
                 .Where(r => r.IsGroupChild && !string.IsNullOrWhiteSpace(r.Platform) &&
-                            !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
+                            !r.IsSoftlist && !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                             !string.IsNullOrWhiteSpace(r.RomPath))
                 .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1))
@@ -5908,7 +5921,7 @@ namespace QuickPlayCSharp.UI
 
             // 同平台同 RomFileName 的項目可以存在多個實體路徑；但若 13 個基本資料欄位不同，列為警告。
             foreach (var duplicateGroup in rows
-                .Where(r => !string.IsNullOrWhiteSpace(r.Platform) && !string.IsNullOrWhiteSpace(r.RomFileName) && !r.IsGroupParent && !IsKnownMultiNamePlatformForDiagnostic(r.Platform))
+                .Where(r => !string.IsNullOrWhiteSpace(r.Platform) && !string.IsNullOrWhiteSpace(r.RomFileName) && !r.IsGroupParent && !r.IsSoftlist && !IsKnownMultiNamePlatformForDiagnostic(r.Platform))
                 .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomFileName ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1))
             {
@@ -5979,8 +5992,9 @@ namespace QuickPlayCSharp.UI
                 GpcDebug.WriteLine($"[GameDataDiagnostic][Lightweight][Start] Time={DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}; Thread={Environment.CurrentManagedThreadId}");
 
                 // 僅在 UI 執行緒複製欄位；群組索引與檢查放到背景，避免卡住初始化 / F5。
+                HashSet<string> softlistPlatformNames = GetSoftlistPlatformNamesForDiagnostic();
                 var rows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
-                    .Select(ToGameDataDiagnosticRow).ToList();
+                    .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
 
                 int parentCount = rows.Count(r => r.IsGroupParent);
                 int childCount = rows.Count(r => r.IsGroupChild);
@@ -6074,12 +6088,14 @@ namespace QuickPlayCSharp.UI
                 string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
                 string reportPath = Path.Combine(AppDataPathManager.LogsDirectory, "GameData_Health_log.txt");
                 string appVersion = QuickPlayCSharp.UI.AboutWindow.AppVersion;
+                HashSet<string> softlistPlatformNames = GetSoftlistPlatformNamesForDiagnostic();
 
                 List<GameRom> FindDuplicateChildRoms()
                 {
                     return (_allScannedRoms ?? new List<GameRom>())
                         .Where(r => r != null && r.IsGroupChild &&
                                     !string.IsNullOrWhiteSpace(r.Platform) &&
+                                    !(r.IsSoftlist || softlistPlatformNames.Contains(r.Platform.Trim())) &&
                                     !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                                     !string.IsNullOrWhiteSpace(r.RomPath))
                         .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
@@ -6091,10 +6107,10 @@ namespace QuickPlayCSharp.UI
                 async Task<string> BuildAndWriteReportAsync()
                 {
                     var memoryRows = (_allScannedRoms ?? new List<GameRom>()).Where(r => r != null)
-                        .Select(ToGameDataDiagnosticRow).ToList();
+                        .Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
                     //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][Snapshot] RowCount={memoryRows.Count}; ReportPath={reportPath}");
                     var reportStopwatch = Stopwatch.StartNew();
-                    string reportText = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion));
+                    string reportText = await Task.Run(() => BuildFullGameDataDiagnosticReport(memoryRows, baseDirectory, appVersion, softlistPlatformNames));
                     //GpcDebug.WriteLine($"[GameDataDiagnostic][Full][ReportBuilt] ElapsedMs={reportStopwatch.ElapsedMilliseconds}; Errors={GetDiagnosticReportCount(reportText, "異常數量：")}; Warnings={GetDiagnosticReportCount(reportText, "警告數量：")}");
                     Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
                     await File.WriteAllTextAsync(reportPath, reportText, new UTF8Encoding(true));
@@ -6258,6 +6274,7 @@ namespace QuickPlayCSharp.UI
                 int duplicateGroups = (_allScannedRoms ?? new List<GameRom>())
                     .Where(r => r != null && r.IsGroupChild &&
                                 !string.IsNullOrWhiteSpace(r.Platform) &&
+                                !(r.IsSoftlist || softlistPlatformNames.Contains(r.Platform.Trim())) &&
                                 !IsKnownMultiNamePlatformForDiagnostic(r.Platform) &&
                                 !string.IsNullOrWhiteSpace(r.RomPath))
                     .GroupBy(r => (r.Platform ?? string.Empty).Trim() + "\u001f" + (r.RomPath ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
@@ -6551,7 +6568,11 @@ namespace QuickPlayCSharp.UI
         }
 
 
-        private static string BuildFullGameDataDiagnosticReport(List<GameDataDiagnosticRow> memoryRows, string baseDirectory, string appVersion)
+        private static string BuildFullGameDataDiagnosticReport(
+            List<GameDataDiagnosticRow> memoryRows,
+            string baseDirectory,
+            string appVersion,
+            ISet<string> softlistPlatformNames)
         {
             var reportStopwatch = Stopwatch.StartNew();
             var issues = new List<string>();
@@ -6569,7 +6590,7 @@ namespace QuickPlayCSharp.UI
                     if (cached == null) issues.Add(string.Format(LocalizationManager.GetString("DiagIssueDiskNull"), LocalizationManager.GetString("DiagSeverityError")));
                     else
                     {
-                        diskRows = cached.Where(r => r != null).Select(ToGameDataDiagnosticRow).ToList();
+                        diskRows = cached.Where(r => r != null).Select(r => ToGameDataDiagnosticRow(r, softlistPlatformNames)).ToList();
                         string diskSourceName = LocalizationManager.GetString("DiagReportSourceDisk");
                         int diskMarginMismatchCount = diskRows.Count(r => !string.Equals((r.DisplayMargin ?? string.Empty).Trim(), r.IsGroupChild ? "24,0,0,0" : "0,0,0,0", StringComparison.Ordinal));
                         issues.AddRange(CheckGameDataRows(diskRows, diskSourceName));
@@ -33022,8 +33043,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 : string.Format(LocalizationManager.GetString("MainBatchGroupsCollapsed"), selectedParents.Count);
         }
 
-        // 自動展開統一入口：完整等待刷新結束，避免刷新尚未完成就解除防重入旗標。
-        // 此階段只增加診斷，不改變既有 ExecuteActualRefresh() 的刷新範圍。
+        // 自動展開統一入口：使用群組局部刷新，避免重建整棵平台樹。
+        // 完整等待刷新結束後才解除防重入旗標，避免刷新尚未完成時重複觸發。
         private async Task ExecuteAutoExpandSelectedGroupAsync(GameRom selectedParent, string trigger, string view)
         {
             if (selectedParent == null || _isAutoExpandingSelectedParent)
@@ -33071,8 +33092,12 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 Stopwatch refreshTimer = Stopwatch.StartNew();
                 GpcDebug.WriteLine(
                     $"[GroupAutoExpand][RefreshStart] trigger={trigger}; view={view}; " +
-                    $"updatePlatformTree=true; fullRefresh=true");
-                await ExecuteActualRefresh();
+                    $"updatePreview=false; updatePlatformTree=false; fullRefresh=false");
+                await ExecuteActualRefreshForGroupTargetAsync(
+                    selectedParent,
+                    updatePreview: false,
+                    updatePlatformTree: false,
+                    operation: "AutoExpandSelectedGroup");
                 GpcDebug.WriteLine(
                     $"[GroupAutoExpand][RefreshEnd] trigger={trigger}; view={view}; " +
                     $"elapsedMs={refreshTimer.ElapsedMilliseconds}; totalMs={totalTimer.ElapsedMilliseconds}");
