@@ -5613,7 +5613,7 @@ namespace QuickPlayCSharp.UI
                     // 同一平台、同一 RomFileName 的平台基本資料只允許一組。
                     // 若其餘 14 個欄位任一不同，保留第一筆並記錄警告；
                     // 清單中的重複 ROM 本身不會因此被刪除或合併。
-                    var rawPlatformGames = _allScannedRoms
+                    var rawPlatformGames = (_allScannedRoms ?? new List<GameRom>())
                         .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
                         .Where(r => !r.IsGroupParent)
                         .Select(r => new { Rom = r, Key = GetPlatformBasicDatabaseKey(r) })
@@ -5669,7 +5669,7 @@ namespace QuickPlayCSharp.UI
                         GpcConflictLog.WriteEntry(conflictDetails.ToString());
                     }
 
-                    var sourceGames = _allScannedRoms
+                    var sourceGames = (_allScannedRoms ?? new List<GameRom>())
                         .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
                         // Group Parent 是容器，不是實際遊戲；只用實際遊戲 / Child 建立基本資料。
                         .Where(r => !r.IsGroupParent)
@@ -5766,7 +5766,7 @@ namespace QuickPlayCSharp.UI
                     // 這裡直接從目前已經存在的 Group Parent + Child 取得完整群組定義，
                     // 因此第一次建立 Database 時 .groups.json 不會再是空的。
                     var capturedGroups = CaptureGeneralPlatformGroups(
-                        _allScannedRoms
+                        _allScannedRoms ?? new List<GameRom>()
                             .Where(r => string.Equals(
                                 r.Platform,
                                 platform.PlatformName,
@@ -60391,8 +60391,8 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // Phase 7 疑難排解期間預設開啟診斷輸出；確認效能問題修正後再評估是否關閉。
-    public static readonly bool Enabled = true;
+    // 正式使用版本預設關閉一般診斷輸出；需要排查問題時再暫時開啟。
+    public static readonly bool Enabled = false;
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,
