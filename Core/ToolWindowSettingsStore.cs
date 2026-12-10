@@ -130,11 +130,17 @@ namespace QuickPlayCSharp.Core
     public sealed class RaineToolWindowSettings
     {
         public string ExecutablePath { get; set; } = string.Empty;
+        public string TranslationListPath { get; set; } = string.Empty;
+        // 1=第二列，2=第三列；舊設定預設第二列。
+        public int TranslationColumn { get; set; } = 1;
     }
 
     public sealed class FBNeoToolWindowSettings
     {
         public string ExecutablePath { get; set; } = string.Empty;
+        public string TranslationListPath { get; set; } = string.Empty;
+        // 1=第二列，2=第三列；舊設定預設第二列。
+        public int TranslationColumn { get; set; } = 1;
     }
 
     public sealed class SoftlistAnalyzeWindowSettings

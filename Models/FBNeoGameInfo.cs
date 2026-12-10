@@ -26,6 +26,7 @@ namespace QuickPlayCSharp.Models
     {
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
+        public string AlternativeName { get; set; } = string.Empty; // .lst 遊戲名稱翻譯
         public string Year { get; set; } = string.Empty;
         public string Manufacturer { get; set; } = string.Empty;
         public string SourceFile { get; set; } = string.Empty;

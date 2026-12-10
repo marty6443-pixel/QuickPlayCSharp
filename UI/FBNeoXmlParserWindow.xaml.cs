@@ -32,13 +32,20 @@ namespace QuickPlayCSharp.UI
         {
             var settings = ToolWindowSettingsStore.Load<FBNeoToolWindowSettings>(_platformName, "fbneo");
             TxtFBNeoExePath.Text = settings?.ExecutablePath ?? string.Empty;
+            TxtTranslationListPath.Text = settings?.TranslationListPath ?? string.Empty;
+            RbTranslationColumn3.IsChecked = settings?.TranslationColumn == 2;
+            RbTranslationColumn2.IsChecked = settings?.TranslationColumn != 2;
+            if (!string.IsNullOrWhiteSpace(TxtTranslationListPath.Text) && File.Exists(TxtTranslationListPath.Text))
+                UpdateTranslationColumnOptions(TxtTranslationListPath.Text, showWarning: false);
         }
 
         private void SaveSettings()
         {
             ToolWindowSettingsStore.Save(_platformName, "fbneo", new FBNeoToolWindowSettings
             {
-                ExecutablePath = TxtFBNeoExePath.Text.Trim()
+                ExecutablePath = TxtFBNeoExePath.Text.Trim(),
+                TranslationListPath = TxtTranslationListPath.Text.Trim(),
+                TranslationColumn = RbTranslationColumn3.IsChecked == true ? 2 : 1
             });
         }
 
@@ -72,6 +79,31 @@ namespace QuickPlayCSharp.UI
             if (dialog.ShowDialog(this) == true) TxtFBNeoExePath.Text = dialog.FileName;
         }
 
+        private void BtnBrowseTranslationList_Click(object sender, RoutedEventArgs e)
+        {
+            string? selectedPath = PathBrowserHelper.BrowseFile(
+                TxtTranslationListPath.Text,
+                "遊戲名稱翻譯表 (*.lst)|*.lst|所有檔案 (*.*)|*.*",
+                "選擇遊戲名稱翻譯表");
+            if (selectedPath != null)
+            {
+                TxtTranslationListPath.Text = selectedPath;
+                UpdateTranslationColumnOptions(selectedPath, showWarning: true);
+            }
+        }
+
+        private void UpdateTranslationColumnOptions(string listPath, bool showWarning)
+        {
+            bool hasThirdColumn = GameNameTranslationListHelper.DetectColumnCount(listPath) >= 3;
+            RbTranslationColumn3.Visibility = hasThirdColumn ? Visibility.Visible : Visibility.Collapsed;
+            if (!hasThirdColumn)
+            {
+                RbTranslationColumn2.IsChecked = true;
+                if (showWarning)
+                    TopmostMessageBox.Show("此 .lst 檔只有一種翻譯名稱，將使用第二列。");
+            }
+        }
+
         private void BtnGenerate_Click(object sender, RoutedEventArgs e) => _ = GenerateDatabaseAsync();
         private void BtnCancel_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -85,6 +117,14 @@ namespace QuickPlayCSharp.UI
                 TopmostMessageBox.Show("請選擇有效的 FBNeo 執行檔。");
                 return;
             }
+
+            string translationListPath = TxtTranslationListPath.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(translationListPath) && !File.Exists(translationListPath))
+            {
+                TopmostMessageBox.Show("找不到指定的遊戲名稱翻譯表 (.lst)。");
+                return;
+            }
+            int translationColumn = RbTranslationColumn3.IsChecked == true ? 2 : 1;
 
             BtnGenerate.IsEnabled = false;
             PbParse.Visibility = Visibility.Visible;
@@ -103,6 +143,17 @@ namespace QuickPlayCSharp.UI
 
                 TxtParserStatus.Text = "正在解析 FBNeo 遊戲基本資料...";
                 var parsed = await Task.Run(() => ParseDatabase(listInfo, extraInfo));
+                if (!string.IsNullOrWhiteSpace(translationListPath))
+                {
+                    TxtParserStatus.Text = "正在套用遊戲名稱翻譯表...";
+                    var translations = await Task.Run(() =>
+                        GameNameTranslationListHelper.LoadTranslations(translationListPath, translationColumn));
+                    foreach (var game in parsed.Games)
+                    {
+                        if (translations.TryGetValue(game.Name, out string? translatedName))
+                            game.AlternativeName = translatedName;
+                    }
+                }
                 parsed.PlatformName = _platformName;
                 if (parsed.Games.Count == 0)
                     throw new InvalidDataException("listinfo 輸出中找不到任何 game 資料。");

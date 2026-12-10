@@ -17022,6 +17022,7 @@ namespace QuickPlayCSharp.UI
                         {
                             Name = g.Name,
                             Title = g.Title,
+                            AlternativeName = g.AlternativeName,
                             Company = g.Company,
                             Year = g.Year,
                             Language = g.Language,
@@ -17086,6 +17087,7 @@ namespace QuickPlayCSharp.UI
                         {
                             Name = g.Name,
                             Title = g.Description,
+                            AlternativeName = g.AlternativeName,
                             Company = g.Manufacturer,
                             Year = g.Year,
                             ParentName = g.CloneOf,
@@ -60321,19 +60323,13 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 使用 static readonly，避免 const false 讓編譯器將 if 區塊判定為不可達程式碼。
-    // 正式環境測試版預設關閉；定義 GPC_DEBUG 時才啟用診斷輸出。
-#if GPC_DEBUG
+    // Phase 7 疑難排解期間預設開啟診斷輸出；確認效能問題修正後再評估是否關閉。
     public static readonly bool Enabled = true;
-#else
-    public static readonly bool Enabled = false;
-#endif
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,
         "Logs", "GPC_Debug.log");
 
-    [System.Diagnostics.Conditional("GPC_DEBUG")]
     public static void WriteLine(string? message)
     {
         if (!Enabled || string.IsNullOrWhiteSpace(message))

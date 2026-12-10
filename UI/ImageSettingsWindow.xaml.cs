@@ -516,7 +516,7 @@ namespace QuickPlayCSharp
             TxtPlatformRootPath.Text = _currentConfig.PlatformImageRootPath ?? string.Empty;
             TxtPlatformDescription.Text = _currentConfig.PlatformDescription ?? string.Empty;
             TxtManualPdfPath.Text = _manualPdfPaths.TryGetValue(platformName, out var manualPdf) ? manualPdf : string.Empty;
-            if (isSoftlistDevice && ChkManualSoftlistDevicePaths.IsChecked != true)
+            if (isSoftlistDevice && ChkManualSoftlistDevicePaths?.IsChecked != true)
                 TxtManualPdfPath.Text = GetSoftlistDeviceInheritedManualPath(platformConfig);
             UpdateGameMediaTypeControls();
             UpdateSoftlistDevicePathControls();
