@@ -1314,14 +1314,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
     {
         string platform = GetField(fields, "Platform");
         string mameName = GetField(fields, "MameName");
-        bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-            platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
-        bool isSoftlistPlatform = GetFieldBoolean(fields, "IsSoftlist") ||
-            platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-            platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
-        bool isRainePlatform = !string.IsNullOrWhiteSpace(GetField(fields, "RaineCheckStatus"));
+        // MameName 是跨平台的遊戲內部識別名稱。同一個 ZIP 可包含多個遊戲，
+        // 因此不能只用 RomFileName / RomPath 區分；MameName 不同即為不同遊戲。
         string baseKey;
-        if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
+        if (!string.IsNullOrWhiteSpace(mameName))
             baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
         else
         {
@@ -1423,15 +1419,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
             int sortOrder = reader.GetInt32(1);
             string platform = ReadText("Platform");
             string mameName = ReadText("MameName");
-            bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
-            bool isSoftlistPlatform = ReadBool("IsSoftlist") ||
-                platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-                platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
-            bool isRainePlatform = !string.IsNullOrWhiteSpace(ReadText("RaineCheckStatus"));
-
+            // 必須與 BuildIdentityKey / BuildLoadedRomIdentityKey 完全一致：
+            // 所有平台一律優先使用 MameName，支援同一 ZIP 內的多個遊戲。
             string baseKey;
-            if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
+            if (!string.IsNullOrWhiteSpace(mameName))
                 baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
             else
             {
@@ -1682,15 +1673,10 @@ ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
     {
         string platform = rom.Platform ?? string.Empty;
         string mameName = rom.MameName ?? string.Empty;
-        bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-            platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
-        bool isSoftlistPlatform = rom.IsSoftlist ||
-            platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-            platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
-        bool isRainePlatform = !string.IsNullOrWhiteSpace(rom.RaineCheckStatus);
-
+        // MameName is the primary game identity for every platform, not only MAME.
+        // Multiple games may legitimately share one ROM archive path.
         string baseKey;
-        if ((isMamePlatform || isSoftlistPlatform || isRainePlatform) && !string.IsNullOrWhiteSpace(mameName))
+        if (!string.IsNullOrWhiteSpace(mameName))
             baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
         else if (!string.IsNullOrWhiteSpace(rom.RomFileName))
             baseKey = string.Concat("FILE\u001F", platform, "\u001F", rom.RomFileName, "\u001F", rom.RomPath ?? string.Empty);

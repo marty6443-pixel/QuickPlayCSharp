@@ -4920,6 +4920,9 @@ Vuoi creare il database?</value>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Completato</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>Per i dettagli, consultare Logs\PlatformDataConflict.log.</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>Durante la creazione dei dati di base dei giochi della piattaforma, sono stati rilevati elementi della stessa piattaforma con lo stesso RomFileName ma con altri dati di base differenti.</value>
   </data>
@@ -6048,5 +6051,45 @@ I dati della piattaforma con lo stesso nome verranno sovrascritti. Ogni ROM verr
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>Percorso documentazione FBNeo salvato.</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>Nome del file di backup</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>Inserisci un nome per il file di backup. Il nome predefinito mantiene il formato data e ora esistente. L’estensione .zip viene aggiunta automaticamente.</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>Il nome del file di backup non può essere vuoto.</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>Il file {0} esiste già. Scegli un altro nome.</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>Il file di backup {0} esiste già. Sostituirlo solo dopo la creazione corretta del nuovo backup?</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>Conferma rinomina</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>Rinominare il backup da "{0}" a "{1}"?</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>Impossibile rinominare il backup: {0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>Questo backup è stato creato con una versione precedente di GPC (backup: v{0}; versione attuale: v{1}). Dopo il ripristino la compatibilità potrebbe non essere ottimale e alcuni dati o impostazioni potrebbero richiedere modifiche. Procedere con cautela.
+
+Continuare il ripristino?</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>Non è stato possibile leggere le informazioni sulla versione del backup, quindi non è possibile verificare la compatibilità con la versione corrente di GPC. Procedere con cautela.
+
+Continuare il ripristino?</value>
   </data>
 </root>

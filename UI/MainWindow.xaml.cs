@@ -4091,12 +4091,17 @@ namespace QuickPlayCSharp.UI
 
             CustomPlatformConfig? platformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
                 .FirstOrDefault(p => string.Equals(p.PlatformName, rom.Platform, StringComparison.OrdinalIgnoreCase));
-            bool isMameScanner = platformConfig != null &&
-                targetFamilyIsMame(GetPlatformScannerType(platformConfig));
+            string scannerType = platformConfig == null
+                ? string.Empty
+                : GetPlatformScannerType(platformConfig);
+            bool isArcadeScanner =
+                targetFamilyIsMame(scannerType) ||
+                scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
 
-            // MAME / Softlist 必須以 MAME Short Name 作為唯一識別，
-            // 因為自動群組化時 Child 的 RomFileName 可能指向 Parent。
-            if (rom.IsSoftlist || isMameScanner)
+            // MAME / HBMAME / Raine / FBNeo / Softlist 一律使用各遊戲自己的 Short Name。
+            // Arcade Clone 的 RomFileName 可能指向 Parent，不能拿來當基本資料唯一鍵。
+            if (rom.IsSoftlist || isArcadeScanner)
                 return NormalizePlatformGameFileName(rom.MameName);
 
             return GetGeneralPlatformRomFileKey(rom);
@@ -5597,7 +5602,8 @@ namespace QuickPlayCSharp.UI
                 int platformCount = 0;
                 int gameCount = 0;
                 int conflictingDuplicateCount = 0;
-                var conflictingDuplicateWarnings = new List<string>();
+                var buildTimer = Stopwatch.StartNew();
+                GpcDebug.WriteLine($"[PlatformBasicDB][Build][Start] onlyPlatform={onlyPlatformName ?? "(all)"}; scannedRomCount={_allScannedRoms?.Count ?? 0}; platformCount={_customPlatforms?.Count ?? 0}");
 
                 foreach (var platform in (_customPlatforms ?? new List<CustomPlatformConfig>())
                     .Where(IsGeneralPlatformForBasicDatabase)
@@ -5625,8 +5631,42 @@ namespace QuickPlayCSharp.UI
                         var conflicts = records.Skip(1).Where(record => !PlatformBasicRecordsEqual(baseline, record)).ToList();
                         if (conflicts.Count == 0) continue;
                         conflictingDuplicateCount += conflicts.Count;
-                        conflictingDuplicateWarnings.Add(
-                            string.Format(LocalizationManager.GetString("PlatformDataConflictDetail"), platform.PlatformName, duplicateGroup.Key, conflicts.Count));
+                        var baselineSource = duplicateGroup.First();
+                        var conflictingSources = duplicateGroup.Skip(1)
+                            .Where(x =>
+                            {
+                                var candidate = ToPlatformBasicGameRecord(x.Rom);
+                                return candidate != null && !PlatformBasicRecordsEqual(baseline, candidate);
+                            })
+                            .Select(x => x.Rom)
+                            .ToList();
+
+                        var conflictDetails = new StringBuilder();
+                        conflictDetails.AppendLine(new string('=', 100));
+                        conflictDetails.AppendLine($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] 平台基本資料衝突");
+                        conflictDetails.AppendLine($"平台：{platform.PlatformName}");
+                        conflictDetails.AppendLine($"識別鍵（RomFileName）：{duplicateGroup.Key}");
+                        conflictDetails.AppendLine($"重複資料數：{records.Count}");
+                        conflictDetails.AppendLine($"衝突資料數：{conflicts.Count}");
+                        conflictDetails.AppendLine("保留的第一筆資料：");
+                        conflictDetails.AppendLine($"ROM：{baselineSource.Rom.RomName}");
+                        conflictDetails.AppendLine(System.Text.Json.JsonSerializer.Serialize(
+                            baseline,
+                            new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+
+                        for (int i = 0; i < conflicts.Count; i++)
+                        {
+                            conflictDetails.AppendLine($"未寫入的衝突資料 #{i + 1}：");
+                            if (i < conflictingSources.Count)
+                            {
+                                conflictDetails.AppendLine($"ROM：{conflictingSources[i].RomName}");
+                                conflictDetails.AppendLine($"ROM 路徑：{conflictingSources[i].RomPath}");
+                            }
+                            conflictDetails.AppendLine(System.Text.Json.JsonSerializer.Serialize(
+                                conflicts[i],
+                                new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                        }
+                        GpcConflictLog.WriteEntry(conflictDetails.ToString());
                     }
 
                     var sourceGames = _allScannedRoms
@@ -5658,6 +5698,12 @@ namespace QuickPlayCSharp.UI
                     var mergedRecords = new Dictionary<string, PlatformBasicGameRecord>(
                         StringComparer.OrdinalIgnoreCase);
 
+                    string platformScannerType = GetPlatformScannerType(platform);
+                    bool useArcadeShortName =
+                        targetFamilyIsMame(platformScannerType) ||
+                        platformScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase) ||
+                        platformScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase);
+
                     // 先加入目前清單資料；同檔名時以最新資料覆蓋舊資料。
                     foreach (var record in currentRecords)
                     {
@@ -5667,14 +5713,22 @@ namespace QuickPlayCSharp.UI
                     }
 
                     // 保留已從目前清單刪除、但舊基本資料庫仍有紀錄的遊戲。
+                    // 舊版 Raine / FBNeo 可能曾將 Clone 的 RomFileName 寫成 Parent 名稱；
+                    // 升級時改用該筆資料自己的 MameName 重新建立正確識別鍵。
                     foreach (var record in existingDatabase.Games ?? new List<PlatformBasicGameRecord>())
                     {
                         if (record == null)
                             continue;
 
-                        string key = NormalizePlatformGameFileName(record.RomFileName);
+                        string key = useArcadeShortName && !string.IsNullOrWhiteSpace(record.MameName)
+                            ? NormalizePlatformGameFileName(record.MameName)
+                            : NormalizePlatformGameFileName(record.RomFileName);
                         if (string.IsNullOrWhiteSpace(key))
                             continue;
+
+                        // 同時修正舊資料中的錯誤 Parent key，讓下次儲存正式完成遷移。
+                        if (useArcadeShortName && !string.IsNullOrWhiteSpace(record.MameName))
+                            record.RomFileName = key;
 
                         if (!mergedRecords.ContainsKey(key))
                             mergedRecords[key] = record;
@@ -5692,9 +5746,9 @@ namespace QuickPlayCSharp.UI
                             : existingDatabase.SoftlistSettings
                     };
 
-                    // DEBUG MARKED: GpcDebug.WriteLine(
-                        // DEBUG MARKED: $"[PlatformBasicDB][Build] Platform={platform.PlatformName}, SourceGames={sourceGames.Count}, " +
-                        // DEBUG MARKED: $"FirstKeys={string.Join(" | ", sourceGames.Take(10).Select(r => $"{r.RomName} => {r.RomFileName}"))}");
+                    GpcDebug.WriteLine(
+                        $"[PlatformBasicDB][Build] Platform={platform.PlatformName}, SourceGames={sourceGames.Count}, " +
+                        $"FirstKeys={string.Join(" | ", sourceGames.Take(10).Select(r => $"{r.RomName} => {r.RomFileName}"))}");
 
                     string path = GetPlatformBasicDatabasePath(platform.PlatformName);
                     string tempPath = path + ".tmp";
@@ -5744,9 +5798,9 @@ namespace QuickPlayCSharp.UI
 
                     SavePlatformGroupRecoveryDatabase(groupRecovery);
 
-                    // DEBUG MARKED: GpcDebug.WriteLine(
-                        // DEBUG MARKED: $"[PlatformBasicDB] Platform={platform.PlatformName}, Games={database.Games.Count}, Groups={groupRecovery.Groups.Count}, " +
-                        // DEBUG MARKED: $"GroupIds={string.Join(" | ", groupRecovery.Groups.Select(g => $"{g.GroupId}:{g.AnchorRomFileName}[{string.Join(",", g.MemberRomFileNames)}]"))}");
+                    GpcDebug.WriteLine(
+                        $"[PlatformBasicDB] Platform={platform.PlatformName}, Games={database.Games.Count}, Groups={groupRecovery.Groups.Count}, " +
+                        $"GroupIds={string.Join(" | ", groupRecovery.Groups.Select(g => $"{g.GroupId}:{g.AnchorRomFileName}[{string.Join(",", g.MemberRomFileNames)}]"))}");
 
                     platformCount++;
                     gameCount += database.Games.Count;
@@ -5756,22 +5810,28 @@ namespace QuickPlayCSharp.UI
                     string.Format(LocalizationManager.GetString("MainPlatformBaseDataCreated"), platformCount, gameCount) +
                     (conflictingDuplicateCount > 0 ? string.Format(LocalizationManager.GetString("PlatformDataConflictStatus"), conflictingDuplicateCount) : string.Empty);
 
-                if (conflictingDuplicateWarnings.Count > 0)
+                if (conflictingDuplicateCount > 0)
                 {
+                    // 訊息窗只顯示原因、數量與 Log 提示，避免大量衝突明細超出視窗範圍。
+                    // 完整衝突明細獨立寫入 Logs/PlatformDataConflict.log。
                     var warningText = new StringBuilder();
                     warningText.AppendLine(LocalizationManager.GetString("PlatformDataConflictHeader"));
                     warningText.AppendLine(string.Format(LocalizationManager.GetString("PlatformDataConflictCount"), conflictingDuplicateCount));
                     warningText.AppendLine(LocalizationManager.GetString("PlatformDataConflictPolicy"));
                     warningText.AppendLine();
-                    foreach (string warning in conflictingDuplicateWarnings.Take(100)) warningText.AppendLine(warning);
-                    if (conflictingDuplicateWarnings.Count > 100) warningText.AppendLine(string.Format(LocalizationManager.GetString("PlatformDataConflictMore"), conflictingDuplicateWarnings.Count - 100));
+                    warningText.AppendLine(LocalizationManager.GetString("PlatformDataConflictLogHint"));
                     TopmostMessageBox.Show(warningText.ToString(), LocalizationManager.GetString("DialogTitle003"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
 
+                if (conflictingDuplicateCount > 0)
+                    GpcConflictLog.WriteSummary(conflictingDuplicateCount, platformCount, gameCount);
+
+                GpcDebug.WriteLine($"[PlatformBasicDB][Build][Complete] platforms={platformCount}; games={gameCount}; conflicts={conflictingDuplicateCount}; elapsedMs={buildTimer.ElapsedMilliseconds}");
                 return true;
             }
             catch (Exception ex)
             {
+                GpcDebug.WriteLine($"[PlatformBasicDB][Build][Failed] onlyPlatform={onlyPlatformName ?? "(all)"}; exception={ex}");
                 TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformDataBuildError"), ex.Message), LocalizationManager.GetString("DialogTitle004"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
@@ -19463,6 +19523,7 @@ namespace QuickPlayCSharp.UI
 
             int alignedCount = 0;
             int unresolvedCount = 0;
+            GpcDebug.WriteLine($"[StartupNormalize][EmulatorReference][Start] romCount={_allScannedRoms.Count}; emulatorLookupCount={emuLookup.Count}");
 
             foreach (var rom in _allScannedRoms)
             {
@@ -19491,6 +19552,8 @@ namespace QuickPlayCSharp.UI
                     unresolvedCount++;
                 }
             }
+
+            GpcDebug.WriteLine($"[StartupNormalize][EmulatorReference][Complete] aligned={alignedCount}; unresolved={unresolvedCount}");
         }
 
 
@@ -19506,6 +19569,7 @@ namespace QuickPlayCSharp.UI
             const int maxSyncAttempts = 3;
             const int waitIntervalMs = 250;
             var totalTimer = Stopwatch.StartNew();
+            GpcDebug.WriteLine($"[Backup][RomCachePrepare][Start] sqlitePath={sqlitePath}; snapshotPath={snapshotPath}; useSqlite={_useSqliteRomCache}; dirty={_isDataDirty}; dirtyCount={_dirtyRomObjects.Count}; requiresFullSync={_romCacheRequiresFullSync}; trackingReady={_romTrackingReady}; busyEditing={_isEditingMode}; busyPreparingEdit={_isPreparingEditBackup}; busyScanning={_isScanningRoms}; busyScanProtection={_isRomScanningForDeltaProtection}; busySaving={_isSavingToDisk}");
 
             bool IsRomCacheBusy() =>
                 _isEditingMode ||
@@ -19568,11 +19632,13 @@ namespace QuickPlayCSharp.UI
                     // 而不是直接拒絕備份或複製正式資料庫。
                     if (HasUncommittedRomChanges())
                     {
+                        var syncTimer = Stopwatch.StartNew();
                         GpcDebug.WriteLine(
                             $"[rom_cache.sqlite] 備份前發現未提交變更，執行 Full Sync：attempt={attempt}/{maxSyncAttempts}, dirty={_isDataDirty}, dirtyCount={_dirtyRomObjects.Count}, requiresFullSync={_romCacheRequiresFullSync}, trackingReady={_romTrackingReady}");
                         onWaitingForWrite?.Invoke(sqlitePath);
 
                         bool saved = await SaveRomCacheToDiskAsync(fullSave: true, callerMemberName: "PrepareRomCacheForBackupAsync");
+                        GpcDebug.WriteLine($"[Backup][RomCachePrepare][SyncResult] success={saved}; elapsedMs={syncTimer.ElapsedMilliseconds}; dirty={_isDataDirty}; dirtyCount={_dirtyRomObjects.Count}; requiresFullSync={_romCacheRequiresFullSync}; trackingReady={_romTrackingReady}");
                         if (!saved)
                         {
                             GpcDebug.WriteLine(
@@ -19580,12 +19646,17 @@ namespace QuickPlayCSharp.UI
                             return false;
                         }
                     }
+                    else
+                    {
+                        GpcDebug.WriteLine($"[Backup][RomCachePrepare][SyncSkipped] reason=no-uncommitted-changes; elapsedMs={totalTimer.ElapsedMilliseconds}");
+                    }
 
                     if (!await WaitForIdleAsync("pre-snapshot"))
                         return false;
 
                     // Full Sync 完成後再取得同一把寫入鎖；鎖內再次檢查 Dirty，
                     // 避免同步與快照之間又有新變更插入。
+                    var lockWaitTimer = Stopwatch.StartNew();
                     bool lockAcquired = await _writeLock.WaitAsync(0);
                     if (!lockAcquired)
                     {
@@ -19613,6 +19684,7 @@ namespace QuickPlayCSharp.UI
                         }
                     }
 
+                    GpcDebug.WriteLine($"[Backup][RomCachePrepare][WriteLockAcquired] waitMs={lockWaitTimer.ElapsedMilliseconds}; attempt={attempt}");
                     bool retryAfterUnlock = false;
                     try
                     {
@@ -19626,7 +19698,9 @@ namespace QuickPlayCSharp.UI
                         {
                             // Online Backup API 可正確處理 WAL；ZIP 使用獨立快照，
                             // 不直接讀取可能變動中的正式資料庫及其 WAL/SHM。
+                            var snapshotTimer = Stopwatch.StartNew();
                             await Task.Run(() => RomCacheSqliteStore.CreateBackupSnapshot(sqlitePath, snapshotPath));
+                            GpcDebug.WriteLine($"[Backup][RomCachePrepare][SnapshotDuration] elapsedMs={snapshotTimer.ElapsedMilliseconds}; bytes={(File.Exists(snapshotPath) ? new FileInfo(snapshotPath).Length : 0)}");
                             GpcDebug.WriteLine(
                                 $"[rom_cache.sqlite] 備份一致性快照建立完成：{snapshotPath}, elapsedMs={totalTimer.ElapsedMilliseconds}, attempt={attempt}");
                             return true;
@@ -19718,17 +19792,10 @@ namespace QuickPlayCSharp.UI
         {
             string platform = rom.Platform ?? string.Empty;
             string mameName = rom.MameName ?? string.Empty;
-            // 必須與 RomCacheSqliteStore.BuildIdentityKey / BuildLoadedRomIdentityKey
-            // 使用相同判斷條件；識別鍵不能依賴 UI 平台設定，否則 IsSoftlist=false
-            // 的 Softlist 記錄會在 MainWindow 與 SQLite Store 之間得到不同結果。
-            bool isMamePlatform = string.Equals(platform, "Arcade", StringComparison.OrdinalIgnoreCase) ||
-                platform.Contains("MAME", StringComparison.OrdinalIgnoreCase);
-            bool isSoftlistPlatform = rom.IsSoftlist ||
-                platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase) ||
-                platform.Contains("Softlist", StringComparison.OrdinalIgnoreCase);
-
+            // 與 RomCacheSqliteStore 的識別規則一致：所有平台一律優先使用
+            // MameName，避免同一 ZIP 內不同遊戲因 RomFileName / RomPath 相同而碰撞。
             string baseKey;
-            if ((isMamePlatform || isSoftlistPlatform) && !string.IsNullOrWhiteSpace(mameName))
+            if (!string.IsNullOrWhiteSpace(mameName))
             {
                 baseKey = string.Concat("MAME_NAME\u001F", platform, "\u001F", mameName);
             }
@@ -19783,6 +19850,7 @@ namespace QuickPlayCSharp.UI
                     var seenRomObjects = new HashSet<GameRom>();
                     int identityChangedCount = 0;
                     long firstIdentityChangedRowId = 0;
+                    var identityChangeSamples = new List<string>(10);
                     foreach (var item in loadedRows)
                     {
                         if (item.Rom == null || item.RowId <= 0 || !seenRowIds.Add(item.RowId) || !seenRomObjects.Add(item.Rom))
@@ -19800,6 +19868,8 @@ namespace QuickPlayCSharp.UI
                             identityChangedCount++;
                             if (firstIdentityChangedRowId == 0)
                                 firstIdentityChangedRowId = item.RowId;
+                            if (identityChangeSamples.Count < 10)
+                                identityChangeSamples.Add($"RowId={item.RowId}; Platform={item.Rom.Platform}; RomName={item.Rom.RomName}; RomFileName={item.Rom.RomFileName}; SQLiteKey={item.IdentityKey}; MemoryKey={GetRomCacheIdentityBaseKey(item.Rom)}");
                         }
                     }
 
@@ -19817,8 +19887,10 @@ namespace QuickPlayCSharp.UI
                     {
                         _isDataDirty = true;
                         GpcDebug.WriteLine($"[RomCacheDiag] STARTUP IDENTITY NORMALIZATION marked dirty: count={identityChangedCount}, firstRowId={firstIdentityChangedRowId}; RowId mapping retained for SQLite Delta Update.");
+                        foreach (string sample in identityChangeSamples)
+                            GpcDebug.WriteLine($"[RomCacheDiag][StartupIdentitySample] {sample}");
                     }
-                    GpcDebug.WriteLine($"[GPC-PERF][RomCacheTracking] source=SqliteReadItems, rowCount={loadedRows.Count}, ready={_romTrackingReady}, identityChanged={identityChangedCount}");
+                    GpcDebug.WriteLine($"[GPC-PERF][RomCacheTracking] source=SqliteReadItems, rowCount={loadedRows.Count}, ready={_romTrackingReady}, identityChanged={identityChangedCount}, dirtyCount={_dirtyRomObjects.Count}, isDataDirty={_isDataDirty}, requiresFullSync={_romCacheRequiresFullSync}");
                     return;
                 }
 
@@ -19827,34 +19899,35 @@ namespace QuickPlayCSharp.UI
                 if (!RomCacheSqliteStore.IsValidDatabase(sqlitePath))
                     return;
 
-                var currentByBaseKey = new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
+                // 使用與 SQLite SyncFromItems 相同的清單順序建立 occurrence Identity。
+                // 相同 MameName 的重複資料仍會被保留並逐筆配對，不再把合法的
+                // 同 ZIP 多遊戲資料因 BaseKey 重複而直接判定為 Collision。
+                var currentByIdentity = new Dictionary<string, GameRom>(StringComparer.OrdinalIgnoreCase);
+                var currentOccurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (GameRom rom in _allScannedRoms)
                 {
                     string baseKey = GetRomCacheIdentityBaseKey(rom);
-                    // 重複識別鍵無法安全地對應到單一 RowId；寧可退回完整同步。
-                    if (!currentByBaseKey.TryAdd(baseKey, rom))
+                    currentOccurrences.TryGetValue(baseKey, out int occurrence);
+                    currentOccurrences[baseKey] = occurrence + 1;
+                    string identityKey = $"{baseKey}\u001F#{occurrence}";
+                    if (!currentByIdentity.TryAdd(identityKey, rom))
                         return;
                 }
 
                 var rows = RomCacheSqliteStore.ReadRowIdentities(sqlitePath);
-                var rowsByBaseKey = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
+                var rowsByIdentity = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
                 foreach (var row in rows)
                 {
-                    int suffix = row.IdentityKey.LastIndexOf("\u001F#", StringComparison.Ordinal);
-                    if (suffix < 0 || !row.IdentityKey.EndsWith("\u001F#0", StringComparison.Ordinal))
-                        return; // DB 內同一識別鍵有重複列，無法安全做物件到 RowId 的一對一映射。
-
-                    string baseKey = row.IdentityKey.Substring(0, suffix);
-                    if (!rowsByBaseKey.TryAdd(baseKey, row))
+                    if (!rowsByIdentity.TryAdd(row.IdentityKey, row))
                         return;
                 }
 
-                if (currentByBaseKey.Count != rowsByBaseKey.Count)
+                if (currentByIdentity.Count != rowsByIdentity.Count)
                     return;
 
-                foreach (var pair in currentByBaseKey)
+                foreach (var pair in currentByIdentity)
                 {
-                    if (!rowsByBaseKey.TryGetValue(pair.Key, out var row))
+                    if (!rowsByIdentity.TryGetValue(pair.Key, out var row))
                         return;
                     _romCacheRowIds[pair.Value] = row.RowId;
                     _romCacheSortOrders[pair.Value] = row.SortOrder;
@@ -20031,52 +20104,47 @@ namespace QuickPlayCSharp.UI
 
         private void RefreshRomCacheRowMappingAfterFullSync()
         {
-            // 完整同步成功後重新由資料庫識別鍵建立對照。重複鍵或任何不一致都會關閉局部寫入，
-            // 直到下一次可安全建立一對一映射；不以猜測的 RowId 寫入。
+            // SyncFromItems 依 _allScannedRoms 的順序產生 SortOrder 與 occurrence；
+            // ReadRowIdentities 也依 SortOrder / RowId 讀取，故以完整 occurrence Identity
+            // 一對一配對，允許不同 MameName 共用同一 ZIP，也不再要求 BaseKey 唯一。
             try
             {
                 string sqlitePath = GetRomCacheSqlitePath();
                 var rows = RomCacheSqliteStore.ReadRowIdentities(sqlitePath);
-                var rowByBaseKey = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
-
+                var rowByIdentity = new Dictionary<string, RomCacheSqliteStore.RomCacheRowIdentity>(StringComparer.OrdinalIgnoreCase);
                 foreach (var row in rows)
                 {
-                    int suffix = row.IdentityKey.LastIndexOf("\u001F#", StringComparison.Ordinal);
-                    if (suffix < 0 || !row.IdentityKey.EndsWith("\u001F#0", StringComparison.Ordinal))
+                    if (!rowByIdentity.TryAdd(row.IdentityKey, row))
                     {
                         _romTrackingReady = false;
                         _romCacheRequiresFullSync = true;
-                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=duplicate-or-invalid-identity; identity={row.IdentityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
-                        return;
-                    }
-
-                    if (!rowByBaseKey.TryAdd(row.IdentityKey.Substring(0, suffix), row))
-                    {
-                        _romTrackingReady = false;
-                        _romCacheRequiresFullSync = true;
-                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=duplicate-base-key; identity={row.IdentityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
+                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=duplicate-full-identity; identity={row.IdentityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
                         return;
                     }
                 }
 
-                if (rowByBaseKey.Count != _allScannedRoms.Count)
+                if (rowByIdentity.Count != _allScannedRoms.Count)
                 {
                     _romTrackingReady = false;
                     _romCacheRequiresFullSync = true;
-                    GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=row-count-mismatch; sqliteRows={rows.Count}; uniqueKeys={rowByBaseKey.Count}; romCount={_allScannedRoms.Count}");
+                    GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=row-count-mismatch; sqliteRows={rows.Count}; uniqueIdentities={rowByIdentity.Count}; romCount={_allScannedRoms.Count}");
                     return;
                 }
 
                 var newIds = new Dictionary<GameRom, long>();
                 var newOrders = new Dictionary<GameRom, int>();
+                var occurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (GameRom rom in _allScannedRoms)
                 {
-                    string key = GetRomCacheIdentityBaseKey(rom);
-                    if (!rowByBaseKey.TryGetValue(key, out var row))
+                    string baseKey = GetRomCacheIdentityBaseKey(rom);
+                    occurrences.TryGetValue(baseKey, out int occurrence);
+                    occurrences[baseKey] = occurrence + 1;
+                    string identityKey = $"{baseKey}\u001F#{occurrence}";
+                    if (!rowByIdentity.TryGetValue(identityKey, out var row))
                     {
                         _romTrackingReady = false;
                         _romCacheRequiresFullSync = true;
-                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=rom-key-not-found; key={key}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
+                        GpcDebug.WriteLine($"[RomCacheTracking][RebuildFailed] reason=rom-identity-not-found; identity={identityKey}; sqliteRows={rows.Count}; romCount={_allScannedRoms.Count}");
                         return;
                     }
                     newIds[rom] = row.RowId;
@@ -60356,6 +60424,40 @@ internal static class GpcDebug
 
 }
 
+
+/// <summary>
+/// 平台基本資料衝突專用記錄，不混入一般 GPC_Debug.log。
+/// </summary>
+internal static class GpcConflictLog
+{
+    private static readonly object _logLock = new object();
+    private static string LogPath => Path.Combine(
+        QuickPlayCSharp.Core.AppDataPathManager.LogsDirectory,
+        "PlatformDataConflict.log");
+
+    public static void WriteEntry(string content) => Append(content);
+
+    public static void WriteSummary(int conflictingRecordCount, int platformCount, int gameCount)
+    {
+        Append($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] 本次建立完成：衝突資料數={conflictingRecordCount}；平台數={platformCount}；基本資料數={gameCount}。");
+    }
+
+    private static void Append(string content)
+    {
+        try
+        {
+            lock (_logLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
+                File.AppendAllText(LogPath, content + Environment.NewLine, System.Text.Encoding.UTF8);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[GpcConflictLog][WriteFailed] {ex}");
+        }
+    }
+}
 
 
     internal static class ImageCompletenessMarkHelper

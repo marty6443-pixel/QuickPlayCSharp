@@ -4920,6 +4920,9 @@ Möchten Sie die Datenbank erstellen?</value>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Abgeschlossen</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>Weitere Details finden Sie in Logs\PlatformDataConflict.log.</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>Beim Erstellen der grundlegenden Spieldaten der Plattform wurden Einträge gefunden, die auf derselben Plattform denselben RomFileName, aber unterschiedliche sonstige grundlegende Daten aufweisen.</value>
   </data>
@@ -6048,5 +6051,45 @@ Daten einer gleichnamigen Plattform werden überschrieben. Jede ROM wird geprüf
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>FBNeo-Dokumentationspfad gespeichert.</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>Name der Sicherungsdatei</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>Geben Sie einen Namen für die Sicherungsdatei ein. Der Standardname verwendet weiterhin das bisherige Datums- und Uhrzeitformat. Die Erweiterung .zip wird automatisch hinzugefügt.</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>Der Name der Sicherungsdatei darf nicht leer sein.</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>Die Datei {0} ist bereits vorhanden. Bitte wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>Die Sicherungsdatei {0} ist bereits vorhanden. Soll sie erst ersetzt werden, nachdem die neue Sicherung erfolgreich erstellt wurde?</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>Umbenennen bestätigen</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>Soll die Sicherung von „{0}“ in „{1}“ umbenannt werden?</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>Die Sicherung konnte nicht umbenannt werden: {0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>Diese Sicherung wurde mit einer älteren GPC-Version erstellt (Sicherung: v{0}; aktuell: v{1}). Nach der Wiederherstellung ist die Kompatibilität möglicherweise nicht optimal; einige Daten oder Einstellungen müssen eventuell angepasst werden. Bitte mit Vorsicht fortfahren.
+
+Wiederherstellung fortsetzen?</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>Die Versionsinformationen dieser Sicherung konnten nicht gelesen werden. Die Kompatibilität mit der aktuellen GPC-Version kann nicht überprüft werden. Bitte mit Vorsicht fortfahren.
+
+Wiederherstellung fortsetzen?</value>
   </data>
 </root>

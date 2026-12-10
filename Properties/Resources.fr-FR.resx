@@ -4920,6 +4920,9 @@ Voulez-vous créer la base de données ?</value>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Terminé</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>Consultez Logs\PlatformDataConflict.log pour plus de détails.</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>Lors de la création des données de base des jeux de la plateforme, des éléments ayant le même RomFileName mais des informations de base différentes ont été détectés sur une même plateforme.</value>
   </data>
@@ -6048,5 +6051,45 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>Emplacement des documents FBNeo enregistré.</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>Nom du fichier de sauvegarde</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>Saisissez un nom de fichier de sauvegarde. Le nom par défaut conserve le format date-heure actuel. L’extension .zip est ajoutée automatiquement.</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>Le nom du fichier de sauvegarde ne peut pas être vide.</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>Le fichier {0} existe déjà. Veuillez choisir un autre nom.</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>Le fichier {0} existe déjà. Le remplacer uniquement après la création réussie de la nouvelle sauvegarde ?</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>Confirmer le renommage</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>Renommer la sauvegarde de « {0} » en « {1} » ?</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>Échec du renommage de la sauvegarde : {0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>Cette sauvegarde a été créée avec une ancienne version de GPC (sauvegarde : v{0} ; version actuelle : v{1}). La compatibilité après restauration peut ne pas être optimale et certaines données ou certains paramètres peuvent nécessiter des ajustements. Procédez avec prudence.
+
+Continuer la restauration ?</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>Les informations de version de cette sauvegarde sont illisibles ; la compatibilité avec la version actuelle de GPC ne peut pas être vérifiée. Procédez avec prudence.
+
+Continuer la restauration ?</value>
   </data>
 </root>

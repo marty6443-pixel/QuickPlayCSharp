@@ -4920,6 +4920,9 @@ Group Parent 是群组容器，并非独立游戏。建立数据库时以 Anchor
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>完成</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>详细信息请参阅 Logs\PlatformDataConflict.log。</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>建立平台基本游戏资料时，发现同一平台存在 RomFileName 相同、但其他基本资料不同的项目。</value>
   </data>
@@ -6048,5 +6051,45 @@ GPC 版本：{4}
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>FBNeo 说明文件位置已保存。</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>设置备份文件名</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>请输入备份文件名（默认使用原有的日期和时间格式）。程序会自动添加 .zip 扩展名。</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>备份文件名不能为空。</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>文件 {0} 已存在，请使用其他名称。</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>备份文件 {0} 已存在。确定要在新备份成功建立后替换它吗？</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>确认修改文件名</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>确定将备份文件名从“{0}”修改为“{1}”吗？</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>修改备份文件名失败：{0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>此备份由较旧的 GPC 版本建立（备份版本：v{0}；当前版本：v{1}）。还原后可能无法获得最佳兼容性，部分数据或设置可能需要调整。请谨慎使用。
+
+仍要继续还原吗？</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>无法读取此备份的版本信息，无法确认与当前 GPC 的兼容性。请谨慎使用。
+
+仍要继续还原吗？</value>
   </data>
 </root>

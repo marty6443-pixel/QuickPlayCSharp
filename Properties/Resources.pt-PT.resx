@@ -4920,6 +4920,9 @@ Pretende criar a base de dados?</value>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Concluído</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>Consulte Logs\PlatformDataConflict.log para obter detalhes.</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>Durante a criação dos dados básicos dos jogos da plataforma, foram encontrados itens na mesma plataforma com o mesmo RomFileName, mas com outros dados básicos diferentes.</value>
   </data>
@@ -6048,5 +6051,45 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>Localização da documentação FBNeo guardada.</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>Nome do ficheiro de cópia de segurança</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>Introduza um nome para o ficheiro de cópia de segurança. O nome predefinido mantém o formato de data e hora atual. A extensão .zip é adicionada automaticamente.</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>O nome do ficheiro de cópia de segurança não pode estar vazio.</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>O ficheiro {0} já existe. Escolha outro nome.</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>O ficheiro de cópia de segurança {0} já existe. Substituí-lo apenas depois de a nova cópia ser criada com sucesso?</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>Confirmar alteração do nome</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>Alterar o nome da cópia de segurança de “{0}” para “{1}”?</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>Falha ao alterar o nome da cópia de segurança: {0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>Esta cópia de segurança foi criada com uma versão anterior do GPC (cópia: v{0}; atual: v{1}). A compatibilidade após o restauro poderá não ser ideal e alguns dados ou definições poderão precisar de ajustes. Utilize com cuidado.
+
+Continuar o restauro?</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>Não foi possível ler as informações de versão desta cópia de segurança, pelo que não é possível verificar a compatibilidade com a versão atual do GPC. Utilize com cuidado.
+
+Continuar o restauro?</value>
   </data>
 </root>

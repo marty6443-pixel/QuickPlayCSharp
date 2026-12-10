@@ -4913,6 +4913,9 @@ Group Parent は独立したゲームではなく、グループのコンテナ�
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>完了</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>詳細は Logs\PlatformDataConflict.log を参照してください。</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>プラットフォーム基本ゲームデータベースの作成中に、同じプラットフォームで RomFileName が同一なのに、その他の基本情報が異なる項目が見つかりました。</value>
   </data>
@@ -6041,5 +6044,45 @@ GPC バージョン: {4}
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>FBNeo 説明ファイルの場所を保存しました。</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>バックアップファイル名</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>バックアップファイル名を入力してください。既定値は従来の日付と時刻の形式です。.zip 拡張子は自動的に追加されます。</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>確定</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>バックアップファイル名を空にすることはできません。</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>ファイル {0} は既に存在します。別の名前を指定してください。</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>バックアップファイル {0} は既に存在します。新しいバックアップの作成に成功した後で置き換えますか？</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>名前変更の確認</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>バックアップ名を「{0}」から「{1}」に変更しますか？</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>バックアップ名の変更に失敗しました：{0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>このバックアップは古い GPC バージョンで作成されています（バックアップ：v{0}、現在：v{1}）。復元後の互換性が最適でない可能性があり、一部のデータや設定の調整が必要になる場合があります。慎重に操作してください。
+
+復元を続行しますか？</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>バックアップのバージョン情報を読み取れないため、現在の GPC との互換性を確認できません。慎重に操作してください。
+
+復元を続行しますか？</value>
   </data>
 </root>

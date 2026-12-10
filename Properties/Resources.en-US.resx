@@ -4913,6 +4913,9 @@ Do you want to build the database?</value>
   <data name="PlatformDataBuildCompletedTitle" xml:space="preserve">
     <value>Completed</value>
   </data>
+  <data name="PlatformDataConflictLogHint" xml:space="preserve">
+    <value>See Logs\PlatformDataConflict.log for details.</value>
+  </data>
   <data name="PlatformDataConflictHeader" xml:space="preserve">
     <value>Conflicting platform records were found while building the platform base-game database: entries on the same platform share a RomFileName but have different basic data.</value>
   </data>
@@ -6126,5 +6129,45 @@ CHD path: {1}</value>
   </data>
   <data name="StatusFBNeoPathSaved" xml:space="preserve">
     <value>FBNeo documentation path saved.</value>
+  </data>
+  <data name="Bkp_NamePromptTitle" xml:space="preserve">
+    <value>Backup File Name</value>
+  </data>
+  <data name="Bkp_NamePromptMessage" xml:space="preserve">
+    <value>Enter a backup file name. The default uses the existing date-and-time format. The .zip extension is added automatically.</value>
+  </data>
+  <data name="Bkp_NameConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Bkp_NameCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Bkp_NameEmpty" xml:space="preserve">
+    <value>The backup file name cannot be empty.</value>
+  </data>
+  <data name="Bkp_NameAlreadyExists" xml:space="preserve">
+    <value>The file {0} already exists. Please choose another name.</value>
+  </data>
+  <data name="Bkp_NameOverwriteConfirm" xml:space="preserve">
+    <value>The backup file {0} already exists. Replace it only after the new backup is created successfully?</value>
+  </data>
+  <data name="Bkp_RenameConfirmTitle" xml:space="preserve">
+    <value>Confirm Rename</value>
+  </data>
+  <data name="Bkp_RenameConfirm" xml:space="preserve">
+    <value>Rename the backup from "{0}" to "{1}"?</value>
+  </data>
+  <data name="Bkp_RenameFailed" xml:space="preserve">
+    <value>Failed to rename the backup: {0}</value>
+  </data>
+  <data name="Bkp_OlderVersionWarning" xml:space="preserve">
+    <value>This backup was created by an older GPC version (backup: v{0}; current: v{1}). Compatibility may not be optimal after restoring, and some data or settings may need adjustment. Please proceed with caution.
+
+Continue restoring?</value>
+  </data>
+  <data name="Bkp_InvalidMetadataWarning" xml:space="preserve">
+    <value>The backup version information could not be read, so compatibility with the current GPC version cannot be verified. Please proceed with caution.
+
+Continue restoring?</value>
   </data>
 </root>
