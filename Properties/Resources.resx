@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -6169,5 +6169,209 @@ CHD 路徑：{1}</value>
     <value>無法讀取這份備份的版本資訊，無法確認與目前 GPC 的相容性。請謹慎使用。
 
 仍要繼續還原嗎？</value>
+  </data>
+  <data name="PlatformExportProgressTitle" xml:space="preserve">
+    <value>平台匯出進度</value>
+  </data>
+  <data name="PlatformExportPreparing" xml:space="preserve">
+    <value>正在準備匯出平台…</value>
+  </data>
+  <data name="PlatformExportCollecting" xml:space="preserve">
+    <value>正在整理遊戲資料與平台設定…</value>
+  </data>
+  <data name="PlatformExportCompressing" xml:space="preserve">
+    <value>正在壓縮並寫入 ZIP…</value>
+  </data>
+  <data name="PlatformImportProgressTitle" xml:space="preserve">
+    <value>平台匯入進度</value>
+  </data>
+  <data name="PlatformImportChecking" xml:space="preserve">
+    <value>正在檢查匯入檔案…</value>
+  </data>
+  <data name="PlatformImportValidating" xml:space="preserve">
+    <value>正在驗證 ZIP 與平台相容性…</value>
+  </data>
+  <data name="PlatformImportRestoring" xml:space="preserve">
+    <value>正在匯入遊戲資料與平台設定…</value>
+  </data>
+  <data name="PlatformImportRefreshing" xml:space="preserve">
+    <value>正在更新平台清單與畫面…</value>
+  </data>
+  <data name="SoftlistMediaWarningTitle" xml:space="preserve"><value>Softlist 媒體設定提醒</value></data>
+  <data name="SoftlistMediaWarningMessage" xml:space="preserve"><value>Softlist 第二層尚未完整設定各種圖檔位置或說明書位置，匯入後可能無法顯示圖片或說明書。仍要繼續匯入嗎？</value></data>
+  <data name="SoftlistLegacyIncompatible" xml:space="preserve"><value>此 Softlist 匯出檔與舊版 Softlist 不相容，請重新建立 Softlist 再匯入。</value></data>
+  <data name="MameScannerDatabaseSourceMismatch" xml:space="preserve"><value>匯出檔中的 MAME 分析資料庫與來源平台不一致。</value></data>
+  <data name="MameScannerDatabaseInvalid" xml:space="preserve"><value>匯入的 MAME 分析檔無法解析。</value></data>
+  <data name="SoftlistRootNotFound" xml:space="preserve"><value>找不到有效的 Softlist 第二層平台設定。</value></data>
+  <data name="SoftlistDeviceNotFound" xml:space="preserve"><value>找不到已建立的第四層平台：{0}</value></data>
+  <data name="FBNeoParserTitle" xml:space="preserve">
+    <value>FBNeo基本資料分析</value>
+  </data>
+  <data name="RaineParserTitle" xml:space="preserve">
+    <value>Raine基本資料分析</value>
+  </data>
+  <data name="ParserGenerateDatabase" xml:space="preserve">
+    <value>產生資料庫</value>
+  </data>
+  <data name="ParserCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="ParserFBNeoSettings" xml:space="preserve">
+    <value>FBNeo設定</value>
+  </data>
+  <data name="ParserRaineSettings" xml:space="preserve">
+    <value>Raine設定</value>
+  </data>
+  <data name="ParserExecutableLabel" xml:space="preserve">
+    <value>模擬器執行檔：</value>
+  </data>
+  <data name="ParserTranslationListLabel" xml:space="preserve">
+    <value>遊戲名稱翻譯表 (.lst)：</value>
+  </data>
+  <data name="ParserApplyColumnLabel" xml:space="preserve">
+    <value>套用的欄位：</value>
+  </data>
+  <data name="ParserSecondColumn" xml:space="preserve">
+    <value>第二列</value>
+  </data>
+  <data name="ParserThirdColumn" xml:space="preserve">
+    <value>第三列</value>
+  </data>
+  <data name="ParserVersionLabel" xml:space="preserve">
+    <value>版本：</value>
+  </data>
+  <data name="ParserNotCreated" xml:space="preserve">
+    <value>尚未建立</value>
+  </data>
+  <data name="ParserChooseFBNeoExe" xml:space="preserve">
+    <value>選擇 FBNeo 執行檔</value>
+  </data>
+  <data name="ParserChooseRaineExe" xml:space="preserve">
+    <value>選擇 Raine 執行檔</value>
+  </data>
+  <data name="ParserLstSingleColumnWarning" xml:space="preserve">
+    <value>此 .lst 檔只有一種翻譯名稱，將使用第二列。</value>
+  </data>
+  <data name="ParserInvalidFBNeoExe" xml:space="preserve">
+    <value>請選擇有效的 FBNeo 執行檔。</value>
+  </data>
+  <data name="ParserInvalidRaineExe" xml:space="preserve">
+    <value>請選擇有效的 Raine 執行檔。</value>
+  </data>
+  <data name="ParserMissingTranslationList" xml:space="preserve">
+    <value>找不到指定的遊戲名稱翻譯表 (.lst)。</value>
+  </data>
+  <data name="ParserDatabaseCreated" xml:space="preserve">
+    <value>{0} 基本資料庫建立完成。
+版本：{1}
+遊戲數量：{2:N0}</value>
+  </data>
+  <data name="ParserDatabaseFailed" xml:space="preserve">
+    <value>{0} 基本資料分析失敗：{1}</value>
+  </data>
+  <data name="PlatformTypeLabel" xml:space="preserve">
+    <value>平台種類</value>
+  </data>
+  <data name="SuggestedIconNameLabel" xml:space="preserve">
+    <value>建議圖示名：</value>
+  </data>
+  <data name="BackupNameColumn" xml:space="preserve">
+    <value>備份名稱</value>
+  </data>
+  <data name="BackupVersionColumn" xml:space="preserve">
+    <value>備份版本</value>
+  </data>
+  <data name="BackupTimeColumn" xml:space="preserve">
+    <value>備份時間</value>
+  </data>
+  <data name="SoftlistImageFolderPrompt" xml:space="preserve">
+    <value>請填Softlist圖檔資料夾放置位置</value>
+  </data>
+  <data name="CurrentPlatformPrefix" xml:space="preserve">
+    <value>目前平台：</value>
+  </data>
+  <data name="FilterRegionNameLabel" xml:space="preserve">
+    <value>遊戲名稱過濾掉地區名</value>
+  </data>
+<data name="SoftlistStructureMismatch" xml:space="preserve"><value>目前的平台結構與資料夾／勾選結果不一致，請先重新按下「建立平台結構」。
+
+{0}</value></data><data name="SoftlistNoStructureYet" xml:space="preserve"><value>尚未建立平台結構。</value></data><data name="SoftlistFolderSelectionChanged" xml:space="preserve"><value>資料夾或分析結果與上次建立的平台結構不同。</value></data><data name="SoftlistNoDeviceSelected" xml:space="preserve"><value>目前沒有勾選任何第四層 Softlist。</value></data><data name="SoftlistBrowseMameExeTitle" xml:space="preserve"><value>選擇 MAME 執行檔</value></data><data name="SoftlistExecutableFilter" xml:space="preserve"><value>執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*</value></data><data name="SoftlistAnalyzingStatus" xml:space="preserve"><value>正在執行 MAME -listxml，請稍候…</value></data><data name="SoftlistVersionAnalyzing" xml:space="preserve"><value>Softlist 版本：分析中…</value></data><data name="SoftlistAnalysisFailed" xml:space="preserve"><value>Softlist 分析失敗</value></data><data name="SoftlistBuildPhase" xml:space="preserve"><value>正在建立／整理第三層與第四層平台…</value></data><data name="SoftlistBuildPleaseWait" xml:space="preserve"><value>請稍候，完成後按下「確定」返回分析視窗。</value></data><data name="SoftlistStructureBuiltStatus" xml:space="preserve"><value>第一階段：第三層與第四層平台建立／整理完成。</value></data><data name="SoftlistStructureBuiltTitle" xml:space="preserve"><value>第三層與第四層平台建立／整理完成</value></data><data name="SoftlistStructureBuiltReturn" xml:space="preserve"><value>按下「確定」返回分析視窗；確認資料夾與勾選一致後，即可使用「自動掃描 ROM」。</value></data><data name="SoftlistMainWindowUnavailableBuild" xml:space="preserve"><value>無法取得主視窗，未執行平台建立。</value></data><data name="SoftlistMainWindowUnavailableScan" xml:space="preserve"><value>無法取得主視窗，未執行 ROM 掃描。</value></data><data name="SoftlistStructureValidationFailed" xml:space="preserve"><value>平台結構建立後檢查未通過：{0}</value></data><data name="ScanProgress_Busy" xml:space="preserve"><value>處理中…</value></data><data name="ScanProgress_Confirm" xml:space="preserve"><value>確定</value></data><data name="SoftlistVersionFailed" xml:space="preserve"><value>Softlist 版本：分析失敗</value></data><data name="SoftlistMameStartFailed" xml:space="preserve"><value>無法啟動 MAME。</value></data><data name="SoftlistMameNoXml" xml:space="preserve"><value>MAME -listxml 沒有產生資料。</value></data><data name="SoftlistVersionPrefix" xml:space="preserve"><value>Softlist 版本：{0}</value></data><data name="SoftlistCopyMatchedPlatforms" xml:space="preserve"><value>比對平台：{0}</value></data><data name="SoftlistCopyExcludedClones" xml:space="preserve"><value>排除 Clone：{0}</value></data><data name="SoftlistVersionUnknown" xml:space="preserve"><value>未知</value></data><data name="PlatformBasicPreparing" xml:space="preserve"><value>正在準備平台基本資料…</value></data><data name="PlatformBasicBuilding" xml:space="preserve"><value>正在建立平台基本資料（{0}/{1}）</value></data><data name="PlatformBasicPhaseRomList" xml:space="preserve"><value>平台 {0}/{1}：整理 ROM 清單</value></data><data name="PlatformBasicPhaseGameData" xml:space="preserve"><value>平台 {0}/{1}：整理遊戲基本資料</value></data><data name="PlatformBasicPhaseMerge" xml:space="preserve"><value>平台 {0}/{1}：讀取及合併既有資料</value></data><data name="PlatformBasicPhaseWrite" xml:space="preserve"><value>平台 {0}/{1}：寫入平台資料庫</value></data><data name="PlatformBasicPhaseGroupBuild" xml:space="preserve"><value>平台 {0}/{1}：建立群組恢復資料</value></data><data name="PlatformBasicPhaseGroupSave" xml:space="preserve"><value>平台 {0}/{1}：儲存群組恢復資料</value></data><data name="PlatformBasicCancelled" xml:space="preserve"><value>已取消平台基本資料建立</value></data><data name="PlatformBasicCompleted" xml:space="preserve"><value>平台基本資料建立完成</value></data><data name="PlatformBasicCompletedSummary" xml:space="preserve"><value>已完成平台：{0}；遊戲：{1}{2}</value></data><data name="PlatformBasicFailed" xml:space="preserve"><value>平台基本資料建立失敗</value></data><data name="AdvancedScanPlatformNoEmulator" xml:space="preserve"><value>平台 {0} 沒有可用的模擬器設定。</value></data><data name="AdvancedScanNoCoreSelected" xml:space="preserve"><value>尚未選擇模擬器核心。</value></data><data name="CurrentPlatformLabel" xml:space="preserve"><value>目前平台：{0}</value></data><data name="PlatformBasicRemainingNotProcessed" xml:space="preserve"><value>；其餘平台尚未處理</value></data><data name="BackupMetadataInvalid" xml:space="preserve"><value>GPC 版本資訊異常</value></data><data name="SoftlistRenameTitle" xml:space="preserve"><value>Softlist 更名</value></data><data name="SoftlistRenameInvalid" xml:space="preserve"><value>新名稱無效，或已經有同名平台。</value></data><data name="SoftlistRenameConflict" xml:space="preserve"><value>更名後會與既有平台名稱衝突，已取消。</value></data><data name="SoftlistRenameSuccess" xml:space="preserve"><value>Softlist 已重新命名為「{0}」。</value></data><data name="PlatformBasicPhaseDuplicate" xml:space="preserve"><value>平台 {0}/{1}：檢查重複資料</value></data><data name="SoftlistBuildThirdLevelProgress" xml:space="preserve"><value>正在建立／整理第三層平台（{0}/{1}）</value></data><data name="SoftlistBuildFourthLevelProgress" xml:space="preserve"><value>正在建立／整理第四層 Softlist（{0}/{1}）</value></data><data name="SoftlistUnselectedPhase" xml:space="preserve"><value>正在整理未勾選的平台…</value></data><data name="SoftlistUnselectedDetail" xml:space="preserve"><value>保留平台基本資料與群組恢復資料</value></data><data name="SoftlistSavingSettingsPhase" xml:space="preserve"><value>正在儲存平台設定…</value></data><data name="SoftlistSavingSettingsDetail" xml:space="preserve"><value>更新平台清單與 ROM 快取</value></data>
+  <data name="SoftlistBatchScanStatus" xml:space="preserve">
+    <value>Softlist ROM 批次掃描（{0}/{1}）：{2}</value>
+  </data>
+  <data name="RaineHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>儲存 Raine 說明檔設定失敗：{0}</value>
+  </data>
+  <data name="FBNeoHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>儲存 FBNeo 說明檔設定失敗：{0}</value>
+  </data>
+  <data name="WebImageDragDropAcquireFailed" xml:space="preserve">
+    <value>無法取得拖曳的網頁圖片：{0}</value>
+  </data>
+
+  <data name="SoftlistBasicImportDialogTitle" xml:space="preserve">
+    <value>匯入平台基本資料</value>
+  </data>
+  <data name="SoftlistBasicImportDescription" xml:space="preserve">
+    <value>找到以下平台的既有基本資料。請選擇要匯入的資料種類；所有項目預設不勾選。未選取的項目將使用 GPC 預設設定。</value>
+  </data>
+  <data name="SoftlistBasicImportMatchedPlatforms" xml:space="preserve">
+    <value>找到相符資料的平台</value>
+  </data>
+  <data name="SoftlistBasicImportCategories" xml:space="preserve">
+    <value>匯入種類（預設全部不勾選）</value>
+  </data>
+  <data name="SoftlistBasicImportEmulatorSettings" xml:space="preserve">
+    <value>模擬器設定</value>
+  </data>
+  <data name="SoftlistBasicImportXmlSettings" xml:space="preserve">
+    <value>XML 設定與位置</value>
+  </data>
+  <data name="SoftlistBasicImportRomPaths" xml:space="preserve">
+    <value>ROM 路徑</value>
+  </data>
+  <data name="SoftlistBasicImportChdPaths" xml:space="preserve">
+    <value>CHD 路徑</value>
+  </data>
+  <data name="SoftlistBasicImportPlatformImageDescription" xml:space="preserve">
+    <value>平台圖片與文字說明</value>
+  </data>
+  <data name="SoftlistBasicImportGameImageLocations" xml:space="preserve">
+    <value>遊戲圖片位置</value>
+  </data>
+  <data name="SoftlistBasicImportManualLocations" xml:space="preserve">
+    <value>說明書位置</value>
+  </data>
+  <data name="SoftlistBasicImportConfirm" xml:space="preserve">
+    <value>確定</value>
+  </data>
+  <data name="SoftlistBasicImportSkip" xml:space="preserve">
+    <value>不匯入</value>
+  </data>
+
+  <data name="MenuRenameSoftlist" xml:space="preserve">
+    <value>重新命名 Softlist</value>
+  </data>
+
+  <data name="ParserStatusRunningListInfo" xml:space="preserve">
+    <value>正在執行 {0} -listinfo...</value>
+  </data>
+  <data name="ParserStatusRunningExtraInfo" xml:space="preserve">
+    <value>正在執行 {0} -listextrainfo...</value>
+  </data>
+  <data name="ParserStatusRunningGameInfo" xml:space="preserve">
+    <value>正在執行 {0} -gameinfo...</value>
+  </data>
+  <data name="ParserStatusParsingBasicData" xml:space="preserve">
+    <value>正在解析遊戲基本資料...</value>
+  </data>
+  <data name="ParserStatusApplyingNameTranslations" xml:space="preserve">
+    <value>正在套用遊戲名稱翻譯表...</value>
+  </data>
+  <data name="ParserStatusDatabaseCreated" xml:space="preserve">
+    <value>完成：{0:N0} 款遊戲。</value>
+  </data>
+  <data name="ParserStatusDatabaseFailed" xml:space="preserve">
+    <value>資料庫建立失敗。</value>
   </data>
 </root>

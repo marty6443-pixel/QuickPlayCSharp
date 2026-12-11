@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -6169,5 +6169,209 @@ Continue restoring?</value>
     <value>The backup version information could not be read, so compatibility with the current GPC version cannot be verified. Please proceed with caution.
 
 Continue restoring?</value>
+  </data>
+  <data name="PlatformExportProgressTitle" xml:space="preserve">
+    <value>Platform Export Progress</value>
+  </data>
+  <data name="PlatformExportPreparing" xml:space="preserve">
+    <value>Preparing platform export…</value>
+  </data>
+  <data name="PlatformExportCollecting" xml:space="preserve">
+    <value>Collecting game data and platform settings…</value>
+  </data>
+  <data name="PlatformExportCompressing" xml:space="preserve">
+    <value>Compressing and writing ZIP…</value>
+  </data>
+  <data name="PlatformImportProgressTitle" xml:space="preserve">
+    <value>Platform Import Progress</value>
+  </data>
+  <data name="PlatformImportChecking" xml:space="preserve">
+    <value>Checking import file…</value>
+  </data>
+  <data name="PlatformImportValidating" xml:space="preserve">
+    <value>Validating ZIP and platform compatibility…</value>
+  </data>
+  <data name="PlatformImportRestoring" xml:space="preserve">
+    <value>Importing game data and platform settings…</value>
+  </data>
+  <data name="PlatformImportRefreshing" xml:space="preserve">
+    <value>Updating platform list and interface…</value>
+  </data>
+  <data name="SoftlistMediaWarningTitle" xml:space="preserve"><value>Softlist Media Settings Warning</value></data>
+  <data name="SoftlistMediaWarningMessage" xml:space="preserve"><value>The Softlist root does not have all image and manual locations configured. Images or manuals may not appear after import. Continue?</value></data>
+  <data name="SoftlistLegacyIncompatible" xml:space="preserve"><value>This Softlist export is not compatible with the legacy Softlist format. Re-create the Softlist before importing.</value></data>
+  <data name="MameScannerDatabaseSourceMismatch" xml:space="preserve"><value>The MAME analysis database in the export does not match the source platform.</value></data>
+  <data name="MameScannerDatabaseInvalid" xml:space="preserve"><value>The imported MAME analysis file could not be parsed.</value></data>
+  <data name="SoftlistRootNotFound" xml:space="preserve"><value>A valid second-level Softlist platform configuration could not be found.</value></data>
+  <data name="SoftlistDeviceNotFound" xml:space="preserve"><value>The created fourth-level platform could not be found: {0}</value></data>
+  <data name="FBNeoParserTitle" xml:space="preserve">
+    <value>FBNeo Database Analysis</value>
+  </data>
+  <data name="RaineParserTitle" xml:space="preserve">
+    <value>Raine Database Analysis</value>
+  </data>
+  <data name="ParserGenerateDatabase" xml:space="preserve">
+    <value>Generate Database</value>
+  </data>
+  <data name="ParserCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ParserFBNeoSettings" xml:space="preserve">
+    <value>FBNeo Settings</value>
+  </data>
+  <data name="ParserRaineSettings" xml:space="preserve">
+    <value>Raine Settings</value>
+  </data>
+  <data name="ParserExecutableLabel" xml:space="preserve">
+    <value>Emulator executable:</value>
+  </data>
+  <data name="ParserTranslationListLabel" xml:space="preserve">
+    <value>Game name translation list (.lst):</value>
+  </data>
+  <data name="ParserApplyColumnLabel" xml:space="preserve">
+    <value>Apply column:</value>
+  </data>
+  <data name="ParserSecondColumn" xml:space="preserve">
+    <value>Second column</value>
+  </data>
+  <data name="ParserThirdColumn" xml:space="preserve">
+    <value>Third column</value>
+  </data>
+  <data name="ParserVersionLabel" xml:space="preserve">
+    <value>Version:</value>
+  </data>
+  <data name="ParserNotCreated" xml:space="preserve">
+    <value>Not created yet</value>
+  </data>
+  <data name="ParserChooseFBNeoExe" xml:space="preserve">
+    <value>Select FBNeo executable</value>
+  </data>
+  <data name="ParserChooseRaineExe" xml:space="preserve">
+    <value>Select Raine executable</value>
+  </data>
+  <data name="ParserLstSingleColumnWarning" xml:space="preserve">
+    <value>This .lst file contains only one translated name column. The second column will be used.</value>
+  </data>
+  <data name="ParserInvalidFBNeoExe" xml:space="preserve">
+    <value>Please select a valid FBNeo executable.</value>
+  </data>
+  <data name="ParserInvalidRaineExe" xml:space="preserve">
+    <value>Please select a valid Raine executable.</value>
+  </data>
+  <data name="ParserMissingTranslationList" xml:space="preserve">
+    <value>The specified game-name translation list (.lst) was not found.</value>
+  </data>
+  <data name="ParserDatabaseCreated" xml:space="preserve">
+    <value>{0} database created successfully.
+Version: {1}
+Games: {2:N0}</value>
+  </data>
+  <data name="ParserDatabaseFailed" xml:space="preserve">
+    <value>{0} database analysis failed: {1}</value>
+  </data>
+  <data name="PlatformTypeLabel" xml:space="preserve">
+    <value>Platform type</value>
+  </data>
+  <data name="SuggestedIconNameLabel" xml:space="preserve">
+    <value>Suggested icon name:</value>
+  </data>
+  <data name="BackupNameColumn" xml:space="preserve">
+    <value>Backup name</value>
+  </data>
+  <data name="BackupVersionColumn" xml:space="preserve">
+    <value>Backup version</value>
+  </data>
+  <data name="BackupTimeColumn" xml:space="preserve">
+    <value>Backup time</value>
+  </data>
+  <data name="SoftlistImageFolderPrompt" xml:space="preserve">
+    <value>Specify the folder containing Softlist images</value>
+  </data>
+  <data name="CurrentPlatformPrefix" xml:space="preserve">
+    <value>Current platform:</value>
+  </data>
+  <data name="FilterRegionNameLabel" xml:space="preserve">
+    <value>Filter region names from game titles</value>
+  </data>
+<data name="SoftlistStructureMismatch" xml:space="preserve"><value>The current platform structure does not match the folders or selections. Select ‘Build Platform Structure’ again first.
+
+{0}</value></data><data name="SoftlistNoStructureYet" xml:space="preserve"><value>The platform structure has not been created yet.</value></data><data name="SoftlistFolderSelectionChanged" xml:space="preserve"><value>The folders or analysis results differ from the last created platform structure.</value></data><data name="SoftlistNoDeviceSelected" xml:space="preserve"><value>No fourth-level Softlist items are selected.</value></data><data name="SoftlistBrowseMameExeTitle" xml:space="preserve"><value>Select MAME Executable</value></data><data name="SoftlistExecutableFilter" xml:space="preserve"><value>Executable files (*.exe)|*.exe|All files (*.*)|*.*</value></data><data name="SoftlistAnalyzingStatus" xml:space="preserve"><value>Running MAME -listxml. Please wait…</value></data><data name="SoftlistVersionAnalyzing" xml:space="preserve"><value>Softlist version: Analyzing…</value></data><data name="SoftlistAnalysisFailed" xml:space="preserve"><value>Softlist Analysis Failed</value></data><data name="SoftlistBuildPhase" xml:space="preserve"><value>Creating or organizing third- and fourth-level platforms…</value></data><data name="SoftlistBuildPleaseWait" xml:space="preserve"><value>Please wait. When finished, select ‘OK’ to return to the analysis window.</value></data><data name="SoftlistStructureBuiltStatus" xml:space="preserve"><value>Phase 1: Third- and fourth-level platforms have been created/organized.</value></data><data name="SoftlistStructureBuiltTitle" xml:space="preserve"><value>Third- and Fourth-Level Platforms Created/Organized</value></data><data name="SoftlistStructureBuiltReturn" xml:space="preserve"><value>Select ‘OK’ to return to the analysis window. After confirming that folders and selections match, you can use ‘Auto Scan ROM’.</value></data><data name="SoftlistMainWindowUnavailableBuild" xml:space="preserve"><value>The main window is unavailable. Platform creation was not started.</value></data><data name="SoftlistMainWindowUnavailableScan" xml:space="preserve"><value>The main window is unavailable. ROM scanning was not started.</value></data><data name="SoftlistStructureValidationFailed" xml:space="preserve"><value>The platform structure validation failed after creation: {0}</value></data><data name="ScanProgress_Busy" xml:space="preserve"><value>Processing…</value></data><data name="ScanProgress_Confirm" xml:space="preserve"><value>OK</value></data><data name="SoftlistVersionFailed" xml:space="preserve"><value>Softlist version: Analysis failed</value></data><data name="SoftlistMameStartFailed" xml:space="preserve"><value>Unable to start MAME.</value></data><data name="SoftlistMameNoXml" xml:space="preserve"><value>MAME -listxml did not produce any data.</value></data><data name="SoftlistVersionPrefix" xml:space="preserve"><value>Softlist version: {0}</value></data><data name="SoftlistCopyMatchedPlatforms" xml:space="preserve"><value>Matched platforms: {0}</value></data><data name="SoftlistCopyExcludedClones" xml:space="preserve"><value>Excluded clones: {0}</value></data><data name="SoftlistVersionUnknown" xml:space="preserve"><value>Unknown</value></data><data name="PlatformBasicPreparing" xml:space="preserve"><value>Preparing platform basic data…</value></data><data name="PlatformBasicBuilding" xml:space="preserve"><value>Building platform basic data ({0}/{1})</value></data><data name="PlatformBasicPhaseRomList" xml:space="preserve"><value>Platform {0}/{1}: organizing ROM list</value></data><data name="PlatformBasicPhaseGameData" xml:space="preserve"><value>Platform {0}/{1}: organizing game basic data</value></data><data name="PlatformBasicPhaseMerge" xml:space="preserve"><value>Platform {0}/{1}: reading and merging existing data</value></data><data name="PlatformBasicPhaseWrite" xml:space="preserve"><value>Platform {0}/{1}: writing platform database</value></data><data name="PlatformBasicPhaseGroupBuild" xml:space="preserve"><value>Platform {0}/{1}: building group recovery data</value></data><data name="PlatformBasicPhaseGroupSave" xml:space="preserve"><value>Platform {0}/{1}: saving group recovery data</value></data><data name="PlatformBasicCancelled" xml:space="preserve"><value>Platform basic data creation cancelled</value></data><data name="PlatformBasicCompleted" xml:space="preserve"><value>Platform basic data creation completed</value></data><data name="PlatformBasicCompletedSummary" xml:space="preserve"><value>Platforms completed: {0}; games: {1}{2}</value></data><data name="PlatformBasicFailed" xml:space="preserve"><value>Platform basic data creation failed</value></data><data name="AdvancedScanPlatformNoEmulator" xml:space="preserve"><value>Platform {0} has no available emulator configuration.</value></data><data name="AdvancedScanNoCoreSelected" xml:space="preserve"><value>No emulator core has been selected.</value></data><data name="CurrentPlatformLabel" xml:space="preserve"><value>Current platform: {0}</value></data><data name="PlatformBasicRemainingNotProcessed" xml:space="preserve"><value>; remaining platforms were not processed</value></data><data name="BackupMetadataInvalid" xml:space="preserve"><value>GPC version information is invalid</value></data><data name="SoftlistRenameTitle" xml:space="preserve"><value>Rename Softlist</value></data><data name="SoftlistRenameInvalid" xml:space="preserve"><value>The new name is invalid or a platform with that name already exists.</value></data><data name="SoftlistRenameConflict" xml:space="preserve"><value>The new name conflicts with an existing platform. Renaming was cancelled.</value></data><data name="SoftlistRenameSuccess" xml:space="preserve"><value>Softlist has been renamed to “{0}”.</value></data><data name="PlatformBasicPhaseDuplicate" xml:space="preserve"><value>Platform {0}/{1}: checking duplicate data</value></data><data name="SoftlistBuildThirdLevelProgress" xml:space="preserve"><value>Creating/organizing third-level platforms ({0}/{1})</value></data><data name="SoftlistBuildFourthLevelProgress" xml:space="preserve"><value>Creating/organizing fourth-level Softlist items ({0}/{1})</value></data><data name="SoftlistUnselectedPhase" xml:space="preserve"><value>Organizing unselected platforms…</value></data><data name="SoftlistUnselectedDetail" xml:space="preserve"><value>Preserving platform basic data and group recovery data</value></data><data name="SoftlistSavingSettingsPhase" xml:space="preserve"><value>Saving platform settings…</value></data><data name="SoftlistSavingSettingsDetail" xml:space="preserve"><value>Updating platform list and ROM cache</value></data>
+  <data name="SoftlistBatchScanStatus" xml:space="preserve">
+    <value>Softlist ROM batch scan ({0}/{1}): {2}</value>
+  </data>
+  <data name="RaineHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>Failed to save Raine history file settings: {0}</value>
+  </data>
+  <data name="FBNeoHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>Failed to save FBNeo history file settings: {0}</value>
+  </data>
+  <data name="WebImageDragDropAcquireFailed" xml:space="preserve">
+    <value>Unable to retrieve the dragged web image: {0}</value>
+  </data>
+
+  <data name="SoftlistBasicImportDialogTitle" xml:space="preserve">
+    <value>Import Platform Basic Data</value>
+  </data>
+  <data name="SoftlistBasicImportDescription" xml:space="preserve">
+    <value>Existing basic data was found for the platforms below. Select the data categories to import. All items are unchecked by default. Unselected items will use GPC default settings.</value>
+  </data>
+  <data name="SoftlistBasicImportMatchedPlatforms" xml:space="preserve">
+    <value>Platforms with matching data</value>
+  </data>
+  <data name="SoftlistBasicImportCategories" xml:space="preserve">
+    <value>Import categories (none selected by default)</value>
+  </data>
+  <data name="SoftlistBasicImportEmulatorSettings" xml:space="preserve">
+    <value>Emulator settings</value>
+  </data>
+  <data name="SoftlistBasicImportXmlSettings" xml:space="preserve">
+    <value>XML settings and location</value>
+  </data>
+  <data name="SoftlistBasicImportRomPaths" xml:space="preserve">
+    <value>ROM paths</value>
+  </data>
+  <data name="SoftlistBasicImportChdPaths" xml:space="preserve">
+    <value>CHD paths</value>
+  </data>
+  <data name="SoftlistBasicImportPlatformImageDescription" xml:space="preserve">
+    <value>Platform images and text description</value>
+  </data>
+  <data name="SoftlistBasicImportGameImageLocations" xml:space="preserve">
+    <value>Game image locations</value>
+  </data>
+  <data name="SoftlistBasicImportManualLocations" xml:space="preserve">
+    <value>Manual locations</value>
+  </data>
+  <data name="SoftlistBasicImportConfirm" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="SoftlistBasicImportSkip" xml:space="preserve">
+    <value>Do not import</value>
+  </data>
+
+  <data name="MenuRenameSoftlist" xml:space="preserve">
+    <value>Rename Softlist</value>
+  </data>
+
+  <data name="ParserStatusRunningListInfo" xml:space="preserve">
+    <value>Running {0} -listinfo...</value>
+  </data>
+  <data name="ParserStatusRunningExtraInfo" xml:space="preserve">
+    <value>Running {0} -listextrainfo...</value>
+  </data>
+  <data name="ParserStatusRunningGameInfo" xml:space="preserve">
+    <value>Running {0} -gameinfo...</value>
+  </data>
+  <data name="ParserStatusParsingBasicData" xml:space="preserve">
+    <value>Parsing game basic data...</value>
+  </data>
+  <data name="ParserStatusApplyingNameTranslations" xml:space="preserve">
+    <value>Applying game name translations...</value>
+  </data>
+  <data name="ParserStatusDatabaseCreated" xml:space="preserve">
+    <value>Completed: {0:N0} games.</value>
+  </data>
+  <data name="ParserStatusDatabaseFailed" xml:space="preserve">
+    <value>Database creation failed.</value>
   </data>
 </root>

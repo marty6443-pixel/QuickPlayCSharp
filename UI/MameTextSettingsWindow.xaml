@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.MameTextSettingsWindow"
+<Window x:Class="QuickPlayCSharp.UI.MameTextSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -20,7 +20,7 @@
 
         <TextBlock x:Name="TxtCurrentPlatform"
                    Grid.Row="0"
-                   Text="目前平台: "
+                   Text="{loc:Loc CurrentPlatformPrefix}"
                    FontSize="14"
                    FontWeight="Bold"
                    Foreground="#FF005BB7"

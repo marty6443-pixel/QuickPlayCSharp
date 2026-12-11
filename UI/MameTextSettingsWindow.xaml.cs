@@ -19,7 +19,7 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
             _isRaine = isRaine;
             _isFBNeo = isFBNeo;
-            TxtCurrentPlatform.Text = $"目前平台: {platformName}";
+            TxtCurrentPlatform.Text = string.Format(LocalizationManager.GetString("CurrentPlatformLabel"), platformName);
             if (_isRaine || _isFBNeo)
             {
                 TxtMameInfoLabel.Visibility = Visibility.Collapsed;

@@ -20,8 +20,8 @@ namespace QuickPlayCSharp.UI
             InitializeComponent();
             _platformName = string.IsNullOrWhiteSpace(platformName) ? "Raine" : platformName.Trim();
             _jsonPath = PlatformDatabaseManager.GetDatabasePath(_platformName, "Raine");
-            TxtCurrentPlatform.Text = $"目前平台: {_platformName}";
-            Title = $"Raine基本資料分析 - {_platformName}";
+            TxtCurrentPlatform.Text = string.Format(LocalizationManager.GetString("CurrentPlatformLabel"), _platformName);
+            Title = $"{LocalizationManager.GetString("RaineParserTitle")} - {_platformName}";
             LoadSettings();
             LoadExistingDbInfo();
         }
@@ -53,7 +53,7 @@ namespace QuickPlayCSharp.UI
             try
             {
                 var db = JsonSerializer.Deserialize<RaineDbRoot>(File.ReadAllText(_jsonPath));
-                if (db != null) TxtRaineVersion.Text = string.IsNullOrWhiteSpace(db.RaineVersion) ? "尚未建立" : db.RaineVersion;
+                if (db != null) TxtRaineVersion.Text = string.IsNullOrWhiteSpace(db.RaineVersion) ? LocalizationManager.GetString("ParserNotCreated") : db.RaineVersion;
             }
             catch (Exception ex)
             {
@@ -65,7 +65,7 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new OpenFileDialog
             {
-                Title = "選擇 Raine 執行檔",
+                Title = LocalizationManager.GetString("ParserChooseRaineExe"),
                 Filter = "Raine 執行檔 (raine.exe)|raine.exe|執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
                 CheckFileExists = true
             };
@@ -97,7 +97,7 @@ namespace QuickPlayCSharp.UI
             {
                 RbTranslationColumn2.IsChecked = true;
                 if (showWarning)
-                    TopmostMessageBox.Show("此 .lst 檔只有一種翻譯名稱，將使用第二列。");
+                    TopmostMessageBox.Show(LocalizationManager.GetString("ParserLstSingleColumnWarning"));
             }
         }
 
@@ -111,14 +111,14 @@ namespace QuickPlayCSharp.UI
             if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath) ||
                 !string.Equals(Path.GetExtension(exePath), ".exe", StringComparison.OrdinalIgnoreCase))
             {
-                TopmostMessageBox.Show("請選擇有效的 Raine 執行檔。");
+                TopmostMessageBox.Show(LocalizationManager.GetString("ParserInvalidRaineExe"));
                 return;
             }
 
             string translationListPath = TxtTranslationListPath.Text.Trim();
             if (!string.IsNullOrWhiteSpace(translationListPath) && !File.Exists(translationListPath))
             {
-                TopmostMessageBox.Show("找不到指定的遊戲名稱翻譯表 (.lst)。");
+                TopmostMessageBox.Show(LocalizationManager.GetString("ParserMissingTranslationList"));
                 return;
             }
             int translationColumn = RbTranslationColumn3.IsChecked == true ? 2 : 1;
@@ -126,15 +126,15 @@ namespace QuickPlayCSharp.UI
             BtnGenerate.IsEnabled = false;
             PbParse.Visibility = Visibility.Visible;
             TxtParserStatus.Visibility = Visibility.Visible;
-            TxtParserStatus.Text = "正在執行 Raine -gameinfo...";
+            TxtParserStatus.Text = string.Format(LocalizationManager.GetString("ParserStatusRunningGameInfo"), "Raine");
             try
             {
                 string output = await RunGameInfoAsync(exePath);
-                TxtParserStatus.Text = "正在解析遊戲基本資料...";
+                TxtParserStatus.Text = LocalizationManager.GetString("ParserStatusParsingBasicData");
                 var parsed = await Task.Run(() => ParseGameInfo(output));
                 if (!string.IsNullOrWhiteSpace(translationListPath))
                 {
-                    TxtParserStatus.Text = "正在套用遊戲名稱翻譯表...";
+                    TxtParserStatus.Text = LocalizationManager.GetString("ParserStatusApplyingNameTranslations");
                     var translations = await Task.Run(() =>
                         GameNameTranslationListHelper.LoadTranslations(translationListPath, translationColumn));
                     foreach (var game in parsed.Games)
@@ -155,14 +155,14 @@ namespace QuickPlayCSharp.UI
                 File.Move(tempPath, _jsonPath, overwrite: true);
 
                 TxtRaineVersion.Text = parsed.RaineVersion;
-                TxtParserStatus.Text = $"完成：{parsed.Games.Count:N0} 款遊戲。";
-                TopmostMessageBox.Show($"Raine 基本資料庫建立完成。\n版本：{parsed.RaineVersion}\n遊戲數量：{parsed.Games.Count:N0}");
+                TxtParserStatus.Text = string.Format(LocalizationManager.GetString("ParserStatusDatabaseCreated"), parsed.Games.Count);
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ParserDatabaseCreated"), "Raine", parsed.RaineVersion, parsed.Games.Count));
                 Close();
             }
             catch (Exception ex)
             {
-                TxtParserStatus.Text = "資料庫建立失敗。";
-                TopmostMessageBox.Show($"Raine 基本資料分析失敗：{ex.Message}", "Raine基本資料分析",
+                TxtParserStatus.Text = LocalizationManager.GetString("ParserStatusDatabaseFailed");
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ParserDatabaseFailed"), "Raine", ex.Message), LocalizationManager.GetString("RaineParserTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

@@ -62,7 +62,7 @@ namespace QuickPlayCSharp.UI
                     BackupMetadataInfo metadata = ReadBackupMetadata(file);
                     string displayDate = metadata.BackupDate?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
                         ?? File.GetCreationTime(file).ToString("yyyy-MM-dd HH:mm:ss");
-                    string versionText = metadata.IsValid ? $"GPC v{metadata.GpcVersion}" : "GPC 版本資訊異常";
+                    string versionText = metadata.IsValid ? $"GPC v{metadata.GpcVersion}" : LocalizationManager.GetString("BackupMetadataInvalid");
 
                     BackupListBox.Items.Add(new BackupItem
                     {

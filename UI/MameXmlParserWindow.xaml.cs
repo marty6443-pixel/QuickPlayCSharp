@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using QuickPlayCSharp.Core;
 using QuickPlayCSharp.Models;
 using System.Diagnostics;
@@ -26,7 +26,7 @@ namespace QuickPlayCSharp.UI
             _platformName = string.IsNullOrWhiteSpace(platformName) ? "Arcade" : platformName.Trim();
             _scannerType = string.IsNullOrWhiteSpace(scannerType) ? "MAME" : scannerType.Trim();
             _jsonPath = GetMameDatabasePath(_platformName, _scannerType);
-            TxtCurrentPlatform.Text = $"目前平台: {_platformName}";
+            TxtCurrentPlatform.Text = string.Format(LocalizationManager.GetString("CurrentPlatformLabel"), _platformName);
             LoadToolWindowSettings();
             Title = $"{LocalizationManager.GetString("Mame_Title").Replace("MAME", _scannerType, StringComparison.OrdinalIgnoreCase)} - {_platformName}";
             TxtXmlPath.ToolTip = LocalizationManager.GetString("Mame_ExeToolTip");

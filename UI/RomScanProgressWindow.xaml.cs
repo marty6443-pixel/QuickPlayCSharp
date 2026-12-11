@@ -23,7 +23,7 @@ namespace QuickPlayCSharp.UI
             Dispatcher.Invoke(() =>
             {
                 BtnCancel.IsEnabled = false;
-                BtnCancel.Content = "處理中…";
+                BtnCancel.Content = LocalizationManager.GetString("ScanProgress_Busy");
             });
         }
 
@@ -43,7 +43,7 @@ namespace QuickPlayCSharp.UI
                 BarProgress.Maximum = 100;
                 BarProgress.Value = 100;
                 BtnCancel.IsEnabled = true;
-                BtnCancel.Content = "確定";
+                BtnCancel.Content = LocalizationManager.GetString("ScanProgress_Confirm");
                 BtnCancel.IsDefault = true;
             });
         }

@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.BackupManagerWindow"
+<Window x:Class="QuickPlayCSharp.UI.BackupManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -32,9 +32,9 @@
                         <ColumnDefinition Width="1.1*"/>
                         <ColumnDefinition Width="1.7*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="備份名稱" FontWeight="Bold"/>
-                    <TextBlock Grid.Column="1" Text="備份版本" FontWeight="Bold"/>
-                    <TextBlock Grid.Column="2" Text="備份時間" FontWeight="Bold"/>
+                    <TextBlock Grid.Column="0" Text="{loc:Loc BackupNameColumn}" FontWeight="Bold"/>
+                    <TextBlock Grid.Column="1" Text="{loc:Loc BackupVersionColumn}" FontWeight="Bold"/>
+                    <TextBlock Grid.Column="2" Text="{loc:Loc BackupTimeColumn}" FontWeight="Bold"/>
                 </Grid>
             </Border>
 

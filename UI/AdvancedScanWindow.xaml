@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
+<Window x:Class="QuickPlayCSharp.UI.AdvancedScanWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -13,7 +13,7 @@
 
         <TextBlock x:Name="TxtCurrentPlatform"
                    Grid.Row="0"
-                   Text="目前平台: "
+                   Text="{loc:Loc CurrentPlatformPrefix}"
                    FontSize="14"
                    FontWeight="Bold"
                    Foreground="#FF005BB7"
@@ -274,7 +274,7 @@
                     </StackPanel>
                     <!-- 8. 掃描遊戲名稱地區過濾 -->
                     <StackPanel Grid.Row="9" Margin="0,12,0,0">
-                        <CheckBox x:Name="ChkFilterRegionName" Content="遊戲名稱過濾掉地區名" IsChecked="False" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="ChkFilterRegionName" Content="{loc:Loc FilterRegionNameLabel}" IsChecked="False" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </TabItem>

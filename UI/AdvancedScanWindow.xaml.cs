@@ -98,7 +98,7 @@ namespace QuickPlayCSharp.UI
             selected ??= platformEmulators.FirstOrDefault();
 
             if (selected == null)
-                throw new InvalidOperationException($"平台 {config.PlatformName} 沒有可用的模擬器設定。");
+                throw new InvalidOperationException(string.Format(LocalizationManager.GetString("AdvancedScanPlatformNoEmulator"), config.PlatformName));
 
             SelectedEmulator = selected;
             if (CboEmulatorArcade != null)
@@ -118,7 +118,7 @@ namespace QuickPlayCSharp.UI
         public AdvancedScanBatchOptions CreateBatchOptions()
         {
             if (SelectedEmulator == null)
-                throw new InvalidOperationException("尚未選擇模擬器核心。");
+                throw new InvalidOperationException(LocalizationManager.GetString("AdvancedScanNoCoreSelected"));
 
             return new AdvancedScanBatchOptions
             {
@@ -144,7 +144,7 @@ namespace QuickPlayCSharp.UI
 
             string category = config.Category ?? string.Empty;
             string platName = config.PlatformName ?? string.Empty;
-            TxtCurrentPlatform.Text = $"目前平台: {platName}";
+            TxtCurrentPlatform.Text = string.Format(LocalizationManager.GetString("CurrentPlatformLabel"), platName);
 
             // 🎯【全方位大型電玩與 Softlist 判定】：只要是大類叫大型電玩、或者平台名稱結尾是 -SL、或者是 Softlist 容器、或是具備裝置 XML 路徑的，一律走大型電玩/Softlist 共用介面！
             string scannerType = (config.ScannerType ?? string.Empty).Trim();

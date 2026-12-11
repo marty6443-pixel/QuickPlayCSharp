@@ -150,7 +150,7 @@ namespace QuickPlayCSharp.UI
         private void RefreshAutoScanAvailability(bool showWarning)
         {
             bool consistent = false;
-            string reason = "尚未建立平台結構。";
+            string reason = LocalizationManager.GetString("SoftlistNoStructureYet");
             string currentSignature = BuildCurrentStructureSignature();
 
             if (!_structureNeedsRebuild &&
@@ -164,7 +164,7 @@ namespace QuickPlayCSharp.UI
                      !string.IsNullOrWhiteSpace(_lastStructureSignature) &&
                      !string.Equals(currentSignature, _lastStructureSignature, StringComparison.OrdinalIgnoreCase))
             {
-                reason = "資料夾或分析結果與上次建立的平台結構不同。";
+                reason = LocalizationManager.GetString("SoftlistFolderSelectionChanged");
                 _structureNeedsRebuild = true;
             }
 
@@ -174,14 +174,14 @@ namespace QuickPlayCSharp.UI
             bool hasSelectedSoftlist = _platforms.Any(p => p.IsChecked &&
                 (p.Lists ?? new List<SoftlistAnalyzeListSettings>()).Any(x => x.IsChecked));
             if (!hasSelectedSoftlist && consistent)
-                reason = "目前沒有勾選任何第四層 Softlist。";
+                reason = LocalizationManager.GetString("SoftlistNoDeviceSelected");
 
             BtnAutoScan.IsEnabled = consistent && !_structureNeedsRebuild && hasSelectedSoftlist;
             if (showWarning && !BtnAutoScan.IsEnabled)
             {
                 _structureNeedsRebuild = true;
                 SaveSettings();
-                MessageBox.Show($"目前的平台結構與資料夾／勾選結果不一致，請先重新按下「建立平台結構」。\n\n{reason}",
+                MessageBox.Show(string.Format(LocalizationManager.GetString("SoftlistStructureMismatch"), reason),
                     LocalizationManager.GetString("SoftlistAnalyzeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -190,8 +190,8 @@ namespace QuickPlayCSharp.UI
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "選擇 MAME 執行檔",
-                Filter = "執行檔 (*.exe)|*.exe|所有檔案 (*.*)|*.*",
+                Title = LocalizationManager.GetString("SoftlistBrowseMameExeTitle"),
+                Filter = LocalizationManager.GetString("SoftlistExecutableFilter"),
                 CheckFileExists = true,
                 FileName = TxtMameExecutable.Text
             };
@@ -213,8 +213,8 @@ namespace QuickPlayCSharp.UI
             MarkStructureDirty();
             _version = string.Empty;
             _excludedCloneCount = 0;
-            _status = "正在執行 MAME -listxml，請稍候...";
-            TxtVersion.Text = "Softlist 版本：分析中...";
+            _status = LocalizationManager.GetString("SoftlistAnalyzingStatus");
+            TxtVersion.Text = LocalizationManager.GetString("SoftlistVersionAnalyzing");
             TxtStatus.Text = _status;
             SaveSettings();
             IsEnabled = false;
@@ -228,12 +228,12 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
-                _version = "Softlist 版本：分析失敗";
+                _version = LocalizationManager.GetString("SoftlistVersionFailed");
                 _status = ex.Message;
                 TxtVersion.Text = _version;
                 TxtStatus.Text = _status;
                 SaveSettings();
-                MessageBox.Show(ex.Message, "Softlist 分析失敗", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(ex.Message, LocalizationManager.GetString("SoftlistAnalysisFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally { IsEnabled = true; }
         }
@@ -252,14 +252,14 @@ namespace QuickPlayCSharp.UI
                 CreateNoWindow = true
             };
             using var process = new Process { StartInfo = psi };
-            if (!process.Start()) throw new InvalidOperationException("無法啟動 MAME。");
+            if (!process.Start()) throw new InvalidOperationException(LocalizationManager.GetString("SoftlistMameStartFailed"));
             Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
             Task<string> errorTask = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
             string output = await outputTask;
             string error = await errorTask;
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(output))
-                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error) ? "MAME -listxml 沒有產生資料。" : error.Trim());
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(error) ? LocalizationManager.GetString("SoftlistMameNoXml") : error.Trim());
             return output.TrimStart('\uFEFF');
         }
 
@@ -271,7 +271,7 @@ namespace QuickPlayCSharp.UI
                 doc.Load(reader);
 
             string version = doc.DocumentElement?.GetAttribute("build") ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(version)) version = "未知";
+            if (string.IsNullOrWhiteSpace(version)) version = LocalizationManager.GetString("SoftlistVersionUnknown");
             var candidates = new List<SoftlistAnalyzeCandidateSettings>();
             int excludedCloneCount = 0;
             XmlNodeList? machineNodes = doc.SelectNodes("/mame/machine");
@@ -299,7 +299,7 @@ namespace QuickPlayCSharp.UI
             var matchedPlatforms = MatchMapping(candidates);
             Dispatcher.Invoke(() =>
             {
-                _version = "Softlist 版本：" + version;
+                _version = string.Format(LocalizationManager.GetString("SoftlistVersionPrefix"), version);
                 _excludedCloneCount = excludedCloneCount;
                 _candidates.Clear();
                 _candidates.AddRange(candidates.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase));
@@ -479,8 +479,8 @@ namespace QuickPlayCSharp.UI
             }
             var output = new StringBuilder();
             output.AppendLine(_version);
-            output.AppendLine($"比對平台：{_platforms.Count}");
-            output.AppendLine($"排除 Clone：{_excludedCloneCount}");
+            output.AppendLine(string.Format(LocalizationManager.GetString("SoftlistCopyMatchedPlatforms"), _platforms.Count));
+            output.AppendLine(string.Format(LocalizationManager.GetString("SoftlistCopyExcludedClones"), _excludedCloneCount));
             output.AppendLine();
             foreach (var platform in _platforms)
             {
@@ -511,7 +511,7 @@ namespace QuickPlayCSharp.UI
 
             if (Owner is not MainWindow mainWindow)
             {
-                MessageBox.Show("無法取得主視窗，未執行平台建立。", LocalizationManager.GetString("SoftlistAnalyzeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationManager.GetString("SoftlistMainWindowUnavailableBuild"), LocalizationManager.GetString("SoftlistAnalyzeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -531,7 +531,7 @@ namespace QuickPlayCSharp.UI
 
             SetAnalysisControlsEnabled(false);
             var progressWindow = new RomScanProgressWindow { Owner = this };
-            progressWindow.SetPhase("正在建立／整理第三層與第四層平台…", "請稍候，完成後按下「確定」返回分析視窗。");
+            progressWindow.SetPhase(LocalizationManager.GetString("SoftlistBuildPhase"), LocalizationManager.GetString("SoftlistBuildPleaseWait"));
             progressWindow.SetBusy();
             progressWindow.Show();
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
@@ -547,17 +547,17 @@ namespace QuickPlayCSharp.UI
                 {
                     _structureNeedsRebuild = true;
                     BtnAutoScan.IsEnabled = false;
-                    throw new InvalidOperationException("平台結構建立後檢查未通過：" + reason);
+                    throw new InvalidOperationException(string.Format(LocalizationManager.GetString("SoftlistStructureValidationFailed"), reason));
                 }
 
-                TxtStatus.Text = "第一階段：第三層與第四層平台建立／整理完成。";
+                TxtStatus.Text = LocalizationManager.GetString("SoftlistStructureBuiltStatus");
                 _status = TxtStatus.Text;
                 SaveSettings();
                 RefreshAutoScanAvailability(showWarning: false);
 
                 progressWindow.MarkCompleted(
-                    "第三層與第四層平台建立／整理完成",
-                    "按下「確定」返回分析視窗；確認資料夾與勾選一致後，即可使用「自動掃描 ROM」。");
+                    LocalizationManager.GetString("SoftlistStructureBuiltTitle"),
+                    LocalizationManager.GetString("SoftlistStructureBuiltReturn"));
                 await progressWindow.WaitForClosedAsync();
             }
             catch (Exception ex)
@@ -582,7 +582,7 @@ namespace QuickPlayCSharp.UI
 
             if (Owner is not MainWindow mainWindow)
             {
-                MessageBox.Show("無法取得主視窗，未執行 ROM 掃描。", LocalizationManager.GetString("SoftlistAnalyzeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(LocalizationManager.GetString("SoftlistMainWindowUnavailableScan"), LocalizationManager.GetString("SoftlistAnalyzeTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

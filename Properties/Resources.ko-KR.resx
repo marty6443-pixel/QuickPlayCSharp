@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -6084,5 +6084,239 @@ GPC 버전: {4}
     <value>백업 버전 정보를 읽을 수 없어 현재 GPC와의 호환성을 확인할 수 없습니다. 주의해서 사용하세요.
 
 복원을 계속하시겠습니까?</value>
+  </data>
+  <data name="PlatformExportProgressTitle" xml:space="preserve">
+    <value>플랫폼 내보내기 진행 상황</value>
+  </data>
+  <data name="PlatformExportPreparing" xml:space="preserve">
+    <value>플랫폼 내보내기를 준비하는 중…</value>
+  </data>
+  <data name="PlatformExportCollecting" xml:space="preserve">
+    <value>게임 데이터 및 플랫폼 설정을 정리하는 중…</value>
+  </data>
+  <data name="PlatformExportCompressing" xml:space="preserve">
+    <value>ZIP 압축 및 기록 중…</value>
+  </data>
+  <data name="PlatformImportProgressTitle" xml:space="preserve">
+    <value>플랫폼 가져오기 진행 상황</value>
+  </data>
+  <data name="PlatformImportChecking" xml:space="preserve">
+    <value>가져오기 파일을 확인하는 중…</value>
+  </data>
+  <data name="PlatformImportValidating" xml:space="preserve">
+    <value>ZIP 및 플랫폼 호환성을 검사하는 중…</value>
+  </data>
+  <data name="PlatformImportRestoring" xml:space="preserve">
+    <value>게임 데이터 및 플랫폼 설정을 가져오는 중…</value>
+  </data>
+  <data name="PlatformImportRefreshing" xml:space="preserve">
+    <value>플랫폼 목록과 화면을 업데이트하는 중…</value>
+  </data>
+
+  <data name="ScanProgress_BatchStopAfterCurrent" xml:space="preserve"><value>현재 플랫폼 완료 후 중지</value></data>
+  <data name="ScanProgress_BatchStopping" xml:space="preserve"><value>현재 플랫폼을 마친 후 중지…</value></data>
+  <data name="ScanProgress_BatchStopRequested" xml:space="preserve"><value>중지 요청됨. 현재 플랫폼을 완료하는 중…</value></data>
+  <data name="ScanProgress_BatchPreparing" xml:space="preserve"><value>Softlist 일괄 검색 준비 중…</value></data>
+  <data name="ScanProgress_BatchPlatform" xml:space="preserve"><value>플랫폼 {0}/{1}: {2}</value></data>
+  <data name="ScanProgress_BatchPaths" xml:space="preserve"><value>ROM 경로: {0}
+CHD 경로: {1}</value></data>
+  <data name="ScanProgress_BatchCounts" xml:space="preserve"><value>플랫폼: {0}/{1}    성공: {2}    실패: {3}    시작 안 함: {4}</value></data>
+  <data name="ScanProgress_BatchComplete" xml:space="preserve"><value>Softlist 일괄 검색 완료</value></data>
+  <data name="ScanProgress_BatchStopped" xml:space="preserve"><value>현재 플랫폼 완료; 일괄 검색 중지됨</value></data>
+  <data name="ScanProgress_BatchSummaryTotal" xml:space="preserve"><value>전체 플랫폼: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryProcessed" xml:space="preserve"><value>처리됨: {0}</value></data>
+  <data name="ScanProgress_BatchSummarySucceeded" xml:space="preserve"><value>성공: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryFailed" xml:space="preserve"><value>실패: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryNotStarted" xml:space="preserve"><value>시작 안 함: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryRoms" xml:space="preserve"><value>성공한 플랫폼의 총 ROM: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryElapsed" xml:space="preserve"><value>총 소요 시간: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryFailedPlatforms" xml:space="preserve"><value>실패한 플랫폼:</value></data>
+  <data name="ScanProgress_BatchSummaryNotStartedPlatforms" xml:space="preserve"><value>시작하지 않은 플랫폼:</value></data>
+  <data name="ScanProgress_BatchSummaryFailureLine" xml:space="preserve"><value>- {0}: {1}</value></data>
+  <data name="ScanProgress_BatchSummaryPlatformLine" xml:space="preserve"><value>- {0}</value></data>
+  <data name="ScanProgress_BatchSummaryRomLine" xml:space="preserve"><value>- {0}: ROM {1}개</value></data>
+  <data name="ScanProgress_BatchNoTargets" xml:space="preserve"><value>4단계 Softlist가 선택되지 않았습니다. 검색할 ROM 플랫폼이 없습니다.</value></data>
+  <data name="ScanProgress_BatchScanningPlatform" xml:space="preserve"><value>플랫폼 검색 중 ({0}/{1}): {2}</value></data>
+  <data name="ScanProgress_BatchSummaryRomCounts" xml:space="preserve"><value>플랫폼별 ROM 수:</value></data>
+  <data name="ScanProgress_BatchStatusStopped" xml:space="preserve"><value>Softlist 일괄 검색 중지: 성공 {0}, 실패 {1}, 시작 안 함 {2}.</value></data>
+  <data name="ScanProgress_BatchStatusComplete" xml:space="preserve"><value>Softlist 일괄 검색 완료: 성공 {0}, 실패 {1}.</value></data>
+  <data name="ScanProgress_BatchGenericFailure" xml:space="preserve"><value>검색이 완료되지 않았습니다. 플랫폼 경로, 에뮬레이터 설정 및 로그를 확인하세요.</value></data>
+  <data name="ScanProgress_BatchStopBeforeStart" xml:space="preserve"><value>플랫폼이 시작되기 전에 중지 요청됨.</value></data>
+  <data name="SoftlistMediaWarningTitle" xml:space="preserve"><value>Softlist 미디어 설정 경고</value></data>
+  <data name="SoftlistMediaWarningMessage" xml:space="preserve"><value>Softlist 루트의 이미지 및 매뉴얼 경로 설정이 완전하지 않습니다. 가져온 후 이미지나 매뉴얼이 표시되지 않을 수 있습니다. 계속하시겠습니까?</value></data>
+  <data name="SoftlistLegacyIncompatible" xml:space="preserve"><value>이 Softlist 내보내기 파일은 이전 Softlist 형식과 호환되지 않습니다. Softlist를 다시 만든 후 가져오세요.</value></data>
+  <data name="MameScannerDatabaseSourceMismatch" xml:space="preserve"><value>내보내기 파일의 MAME 분석 데이터베이스가 원본 플랫폼과 일치하지 않습니다.</value></data>
+  <data name="MameScannerDatabaseInvalid" xml:space="preserve"><value>가져온 MAME 분석 파일을 구문 분석할 수 없습니다.</value></data>
+  <data name="SoftlistRootNotFound" xml:space="preserve"><value>유효한 2단계 Softlist 플랫폼 설정을 찾을 수 없습니다.</value></data>
+  <data name="SoftlistDeviceNotFound" xml:space="preserve"><value>생성된 4단계 플랫폼을 찾을 수 없습니다: {0}</value></data>
+  <data name="FBNeoParserTitle" xml:space="preserve">
+    <value>FBNeo 기본 정보 분석</value>
+  </data>
+  <data name="RaineParserTitle" xml:space="preserve">
+    <value>Raine 기본 정보 분석</value>
+  </data>
+  <data name="ParserGenerateDatabase" xml:space="preserve">
+    <value>데이터베이스 생성</value>
+  </data>
+  <data name="ParserCancel" xml:space="preserve">
+    <value>취소</value>
+  </data>
+  <data name="ParserFBNeoSettings" xml:space="preserve">
+    <value>FBNeo 설정</value>
+  </data>
+  <data name="ParserRaineSettings" xml:space="preserve">
+    <value>Raine 설정</value>
+  </data>
+  <data name="ParserExecutableLabel" xml:space="preserve">
+    <value>에뮬레이터 실행 파일:</value>
+  </data>
+  <data name="ParserTranslationListLabel" xml:space="preserve">
+    <value>게임 이름 번역 목록 (.lst):</value>
+  </data>
+  <data name="ParserApplyColumnLabel" xml:space="preserve">
+    <value>적용할 열:</value>
+  </data>
+  <data name="ParserSecondColumn" xml:space="preserve">
+    <value>두 번째 열</value>
+  </data>
+  <data name="ParserThirdColumn" xml:space="preserve">
+    <value>세 번째 열</value>
+  </data>
+  <data name="ParserVersionLabel" xml:space="preserve">
+    <value>버전:</value>
+  </data>
+  <data name="ParserNotCreated" xml:space="preserve">
+    <value>아직 생성되지 않음</value>
+  </data>
+  <data name="ParserChooseFBNeoExe" xml:space="preserve">
+    <value>FBNeo 실행 파일 선택</value>
+  </data>
+  <data name="ParserChooseRaineExe" xml:space="preserve">
+    <value>Raine 실행 파일 선택</value>
+  </data>
+  <data name="ParserLstSingleColumnWarning" xml:space="preserve">
+    <value>.lst 파일에 번역 이름 열이 하나뿐이므로 두 번째 열을 사용합니다.</value>
+  </data>
+  <data name="ParserInvalidFBNeoExe" xml:space="preserve">
+    <value>올바른 FBNeo 실행 파일을 선택하세요.</value>
+  </data>
+  <data name="ParserInvalidRaineExe" xml:space="preserve">
+    <value>올바른 Raine 실행 파일을 선택하세요.</value>
+  </data>
+  <data name="ParserMissingTranslationList" xml:space="preserve">
+    <value>지정한 게임 이름 번역 목록(.lst)을 찾을 수 없습니다.</value>
+  </data>
+  <data name="ParserDatabaseCreated" xml:space="preserve">
+    <value>{0} 기본 데이터베이스가 생성되었습니다.
+버전: {1}
+게임 수: {2:N0}</value>
+  </data>
+  <data name="ParserDatabaseFailed" xml:space="preserve">
+    <value>{0} 기본 정보 분석 실패: {1}</value>
+  </data>
+  <data name="PlatformTypeLabel" xml:space="preserve">
+    <value>플랫폼 유형</value>
+  </data>
+  <data name="SuggestedIconNameLabel" xml:space="preserve">
+    <value>권장 아이콘 이름:</value>
+  </data>
+  <data name="BackupNameColumn" xml:space="preserve">
+    <value>백업 이름</value>
+  </data>
+  <data name="BackupVersionColumn" xml:space="preserve">
+    <value>백업 버전</value>
+  </data>
+  <data name="BackupTimeColumn" xml:space="preserve">
+    <value>백업 시간</value>
+  </data>
+  <data name="SoftlistImageFolderPrompt" xml:space="preserve">
+    <value>Softlist 이미지 폴더 위치를 지정하세요</value>
+  </data>
+  <data name="CurrentPlatformPrefix" xml:space="preserve">
+    <value>현재 플랫폼:</value>
+  </data>
+  <data name="FilterRegionNameLabel" xml:space="preserve">
+    <value>게임 제목에서 지역명 필터링</value>
+  </data>
+<data name="SoftlistStructureMismatch" xml:space="preserve"><value>현재 플랫폼 구조가 폴더 또는 선택 항목과 일치하지 않습니다. 먼저 '플랫폼 구조 만들기'를 다시 실행하세요.
+
+{0}</value></data><data name="SoftlistNoStructureYet" xml:space="preserve"><value>플랫폼 구조가 아직 생성되지 않았습니다。</value></data><data name="SoftlistFolderSelectionChanged" xml:space="preserve"><value>폴더 또는 분석 결과가 마지막으로 만든 플랫폼 구조와 다릅니다.</value></data><data name="SoftlistNoDeviceSelected" xml:space="preserve"><value>선택된 4단계 Softlist 항목이 없습니다.</value></data><data name="SoftlistBrowseMameExeTitle" xml:space="preserve"><value>MAME 실행 파일 선택</value></data><data name="SoftlistExecutableFilter" xml:space="preserve"><value>실행 파일 (*.exe)|*.exe|모든 파일 (*.*)|*.*</value></data><data name="SoftlistAnalyzingStatus" xml:space="preserve"><value>MAME -listxml 실행 중입니다. 잠시 기다려 주세요…</value></data><data name="SoftlistVersionAnalyzing" xml:space="preserve"><value>Softlist 버전: 분석 중…</value></data><data name="SoftlistAnalysisFailed" xml:space="preserve"><value>Softlist 분석 실패</value></data><data name="SoftlistBuildPhase" xml:space="preserve"><value>3단계 및 4단계 플랫폼을 만들거나 정리하는 중…</value></data><data name="SoftlistBuildPleaseWait" xml:space="preserve"><value>기다려 주세요. 완료되면 '확인'을 눌러 분석 창으로 돌아가세요.</value></data><data name="SoftlistStructureBuiltStatus" xml:space="preserve"><value>1단계: 3단계 및 4단계 플랫폼 생성/정리가 완료되었습니다.</value></data><data name="SoftlistStructureBuiltTitle" xml:space="preserve"><value>3단계 및 4단계 플랫폼 생성/정리 완료</value></data><data name="SoftlistStructureBuiltReturn" xml:space="preserve"><value>'확인'을 눌러 분석 창으로 돌아가세요. 폴더와 선택 항목이 일치하는지 확인한 후 'ROM 자동 스캔'을 사용할 수 있습니다.</value></data><data name="SoftlistMainWindowUnavailableBuild" xml:space="preserve"><value>기본 창을 가져올 수 없어 플랫폼 만들기를 실행하지 않았습니다.</value></data><data name="SoftlistMainWindowUnavailableScan" xml:space="preserve"><value>기본 창을 가져올 수 없어 ROM 스캔을 실행하지 않았습니다.</value></data><data name="SoftlistStructureValidationFailed" xml:space="preserve"><value>플랫폼 구조 생성 후 검증에 실패했습니다: {0}</value></data><data name="ScanProgress_Busy" xml:space="preserve"><value>처리 중…</value></data><data name="ScanProgress_Confirm" xml:space="preserve"><value>확인</value></data><data name="SoftlistVersionFailed" xml:space="preserve"><value>Softlist 버전: 분석 실패</value></data><data name="SoftlistMameStartFailed" xml:space="preserve"><value>MAME을 시작할 수 없습니다.</value></data><data name="SoftlistMameNoXml" xml:space="preserve"><value>MAME -listxml에서 데이터가 생성되지 않았습니다.</value></data><data name="SoftlistVersionPrefix" xml:space="preserve"><value>Softlist 버전: {0}</value></data><data name="SoftlistCopyMatchedPlatforms" xml:space="preserve"><value>일치한 플랫폼: {0}</value></data><data name="SoftlistCopyExcludedClones" xml:space="preserve"><value>제외된 클론: {0}</value></data><data name="SoftlistVersionUnknown" xml:space="preserve"><value>알 수 없음</value></data><data name="PlatformBasicPreparing" xml:space="preserve"><value>플랫폼 기본 데이터 준비 중…</value></data><data name="PlatformBasicBuilding" xml:space="preserve"><value>플랫폼 기본 데이터 생성 중({0}/{1})</value></data><data name="PlatformBasicPhaseRomList" xml:space="preserve"><value>플랫폼 {0}/{1}: ROM 목록 정리 중</value></data><data name="PlatformBasicPhaseGameData" xml:space="preserve"><value>플랫폼 {0}/{1}: 게임 기본 데이터 정리 중</value></data><data name="PlatformBasicPhaseMerge" xml:space="preserve"><value>플랫폼 {0}/{1}: 기존 데이터 읽기 및 병합 중</value></data><data name="PlatformBasicPhaseWrite" xml:space="preserve"><value>플랫폼 {0}/{1}: 플랫폼 데이터베이스 기록 중</value></data><data name="PlatformBasicPhaseGroupBuild" xml:space="preserve"><value>플랫폼 {0}/{1}: 그룹 복구 데이터 생성 중</value></data><data name="PlatformBasicPhaseGroupSave" xml:space="preserve"><value>플랫폼 {0}/{1}: 그룹 복구 데이터 저장 중</value></data><data name="PlatformBasicCancelled" xml:space="preserve"><value>플랫폼 기본 데이터 생성이 취소되었습니다</value></data><data name="PlatformBasicCompleted" xml:space="preserve"><value>플랫폼 기본 데이터 생성 완료</value></data><data name="PlatformBasicCompletedSummary" xml:space="preserve"><value>완료된 플랫폼: {0}; 게임: {1}{2}</value></data><data name="PlatformBasicFailed" xml:space="preserve"><value>플랫폼 기본 데이터 생성 실패</value></data><data name="AdvancedScanPlatformNoEmulator" xml:space="preserve"><value>플랫폼 {0}에 사용 가능한 에뮬레이터 설정이 없습니다.</value></data><data name="AdvancedScanNoCoreSelected" xml:space="preserve"><value>에뮬레이터 코어가 선택되지 않았습니다.</value></data><data name="CurrentPlatformLabel" xml:space="preserve"><value>현재 플랫폼: {0}</value></data><data name="PlatformBasicRemainingNotProcessed" xml:space="preserve"><value>; 나머지 플랫폼은 처리되지 않았습니다</value></data><data name="BackupMetadataInvalid" xml:space="preserve"><value>GPC 버전 정보가 올바르지 않습니다</value></data><data name="SoftlistRenameTitle" xml:space="preserve"><value>Softlist 이름 변경</value></data><data name="SoftlistRenameInvalid" xml:space="preserve"><value>새 이름이 잘못되었거나 같은 이름의 플랫폼이 이미 있습니다.</value></data><data name="SoftlistRenameConflict" xml:space="preserve"><value>변경할 이름이 기존 플랫폼과 충돌하여 이름 변경이 취소되었습니다.</value></data><data name="SoftlistRenameSuccess" xml:space="preserve"><value>Softlist 이름이 '{0}'(으)로 변경되었습니다.</value></data><data name="PlatformBasicPhaseDuplicate" xml:space="preserve"><value>플랫폼 {0}/{1}: 중복 데이터 확인 중</value></data><data name="SoftlistBuildThirdLevelProgress" xml:space="preserve"><value>3단계 플랫폼 생성/정리 중({0}/{1})</value></data><data name="SoftlistBuildFourthLevelProgress" xml:space="preserve"><value>4단계 Softlist 항목 생성/정리 중({0}/{1})</value></data><data name="SoftlistUnselectedPhase" xml:space="preserve"><value>선택하지 않은 플랫폼 정리 중…</value></data><data name="SoftlistUnselectedDetail" xml:space="preserve"><value>플랫폼 기본 데이터 및 그룹 복구 데이터 유지</value></data><data name="SoftlistSavingSettingsPhase" xml:space="preserve"><value>플랫폼 설정 저장 중…</value></data><data name="SoftlistSavingSettingsDetail" xml:space="preserve"><value>플랫폼 목록 및 ROM 캐시 업데이트</value></data>
+  <data name="SoftlistBatchScanStatus" xml:space="preserve">
+    <value>Softlist ROM 일괄 검색 ({0}/{1}): {2}</value>
+  </data>
+  <data name="RaineHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>Raine 기록 파일 설정을 저장하지 못했습니다: {0}</value>
+  </data>
+  <data name="FBNeoHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>FBNeo 기록 파일 설정을 저장하지 못했습니다: {0}</value>
+  </data>
+  <data name="WebImageDragDropAcquireFailed" xml:space="preserve">
+    <value>드래그한 웹 이미지를 가져올 수 없습니다: {0}</value>
+  </data>
+
+  <data name="SoftlistBasicImportDialogTitle" xml:space="preserve">
+    <value>플랫폼 기본 데이터 가져오기</value>
+  </data>
+  <data name="SoftlistBasicImportDescription" xml:space="preserve">
+    <value>아래 플랫폼에서 기존 기본 데이터를 찾았습니다. 가져올 데이터 종류를 선택하세요. 모든 항목은 기본적으로 선택되지 않습니다. 선택하지 않은 항목에는 GPC 기본 설정이 사용됩니다.</value>
+  </data>
+  <data name="SoftlistBasicImportMatchedPlatforms" xml:space="preserve">
+    <value>일치하는 데이터가 있는 플랫폼</value>
+  </data>
+  <data name="SoftlistBasicImportCategories" xml:space="preserve">
+    <value>가져오기 항목(기본적으로 모두 선택 안 함)</value>
+  </data>
+  <data name="SoftlistBasicImportEmulatorSettings" xml:space="preserve">
+    <value>에뮬레이터 설정</value>
+  </data>
+  <data name="SoftlistBasicImportXmlSettings" xml:space="preserve">
+    <value>XML 설정 및 위치</value>
+  </data>
+  <data name="SoftlistBasicImportRomPaths" xml:space="preserve">
+    <value>ROM 경로</value>
+  </data>
+  <data name="SoftlistBasicImportChdPaths" xml:space="preserve">
+    <value>CHD 경로</value>
+  </data>
+  <data name="SoftlistBasicImportPlatformImageDescription" xml:space="preserve">
+    <value>플랫폼 이미지 및 텍스트 설명</value>
+  </data>
+  <data name="SoftlistBasicImportGameImageLocations" xml:space="preserve">
+    <value>게임 이미지 위치</value>
+  </data>
+  <data name="SoftlistBasicImportManualLocations" xml:space="preserve">
+    <value>매뉴얼 위치</value>
+  </data>
+  <data name="SoftlistBasicImportConfirm" xml:space="preserve">
+    <value>확인</value>
+  </data>
+  <data name="SoftlistBasicImportSkip" xml:space="preserve">
+    <value>가져오지 않음</value>
+  </data>
+
+  <data name="MenuRenameSoftlist" xml:space="preserve">
+    <value>Softlist 이름 바꾸기</value>
+  </data>
+
+  <data name="ParserStatusRunningListInfo" xml:space="preserve">
+    <value>{0} -listinfo 실행 중...</value>
+  </data>
+  <data name="ParserStatusRunningExtraInfo" xml:space="preserve">
+    <value>{0} -listextrainfo 실행 중...</value>
+  </data>
+  <data name="ParserStatusRunningGameInfo" xml:space="preserve">
+    <value>{0} -gameinfo 실행 중...</value>
+  </data>
+  <data name="ParserStatusParsingBasicData" xml:space="preserve">
+    <value>게임 기본 데이터 분석 중...</value>
+  </data>
+  <data name="ParserStatusApplyingNameTranslations" xml:space="preserve">
+    <value>게임 이름 번역 목록 적용 중...</value>
+  </data>
+  <data name="ParserStatusDatabaseCreated" xml:space="preserve">
+    <value>완료: 게임 {0:N0}개.</value>
+  </data>
+  <data name="ParserStatusDatabaseFailed" xml:space="preserve">
+    <value>데이터베이스 생성에 실패했습니다.</value>
   </data>
 </root>

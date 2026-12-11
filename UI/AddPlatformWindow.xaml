@@ -1,4 +1,4 @@
-﻿<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
+<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -36,7 +36,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台種類" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{loc:Loc PlatformTypeLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBox x:Name="TxtPlatformName" Grid.Column="1" Padding="4,3" ToolTip="{loc:Loc APW_PlatformNameTip}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
 
@@ -111,7 +111,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="平台種類" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                        <TextBlock Text="{loc:Loc PlatformTypeLabel}" VerticalAlignment="Center" Margin="0,0,8,8"/>
                         <ComboBox x:Name="CboArcadeType" Grid.Column="1" Padding="5,3" SelectedIndex="0" SelectionChanged="CboArcadeType_SelectionChanged" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,8">
                             <ComboBoxItem Content="MAME" Tag="MAME" VerticalContentAlignment="Center"/>
                             <ComboBoxItem Content="Softlist" Tag="Softlist" VerticalContentAlignment="Center"/>
@@ -280,7 +280,7 @@
                     </Grid>
                     <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="建議圖示名:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{loc:Loc SuggestedIconNameLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBlock x:Name="TxtSuggestedIconName_Softlist" Grid.Column="1" VerticalAlignment="Center"/>
                     </Grid>
                     <Grid Margin="0,0,0,8">
@@ -381,7 +381,7 @@
                         <Button Grid.Column="2" Content="{loc:Loc APW_Refresh}" Height="25" Margin="5,0,0,0" Click="BtnRefreshIcons_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                         <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="建議圖示名:" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="7"/>
+                    <TextBlock Text="{loc:Loc SuggestedIconNameLabel}" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="7"/>
                     <TextBlock x:Name="TxtSuggestedIconName_Device" Grid.Column="1" Grid.Row="7" VerticalAlignment="Center"/>
                     <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="8" TextWrapping="Wrap"/>
                     <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="8" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>

@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -6084,5 +6084,239 @@ GPC バージョン: {4}
     <value>バックアップのバージョン情報を読み取れないため、現在の GPC との互換性を確認できません。慎重に操作してください。
 
 復元を続行しますか？</value>
+  </data>
+  <data name="PlatformExportProgressTitle" xml:space="preserve">
+    <value>プラットフォームのエクスポート進行状況</value>
+  </data>
+  <data name="PlatformExportPreparing" xml:space="preserve">
+    <value>プラットフォームのエクスポートを準備しています…</value>
+  </data>
+  <data name="PlatformExportCollecting" xml:space="preserve">
+    <value>ゲームデータとプラットフォーム設定を整理しています…</value>
+  </data>
+  <data name="PlatformExportCompressing" xml:space="preserve">
+    <value>ZIP を圧縮して書き込んでいます…</value>
+  </data>
+  <data name="PlatformImportProgressTitle" xml:space="preserve">
+    <value>プラットフォームのインポート進行状況</value>
+  </data>
+  <data name="PlatformImportChecking" xml:space="preserve">
+    <value>インポートファイルを確認しています…</value>
+  </data>
+  <data name="PlatformImportValidating" xml:space="preserve">
+    <value>ZIP とプラットフォームの互換性を検証しています…</value>
+  </data>
+  <data name="PlatformImportRestoring" xml:space="preserve">
+    <value>ゲームデータとプラットフォーム設定をインポートしています…</value>
+  </data>
+  <data name="PlatformImportRefreshing" xml:space="preserve">
+    <value>プラットフォーム一覧と画面を更新しています…</value>
+  </data>
+
+  <data name="ScanProgress_BatchStopAfterCurrent" xml:space="preserve"><value>現在のプラットフォーム完了後に停止</value></data>
+  <data name="ScanProgress_BatchStopping" xml:space="preserve"><value>現在のプラットフォーム完了後に停止…</value></data>
+  <data name="ScanProgress_BatchStopRequested" xml:space="preserve"><value>停止要求を受け付けました。現在のプラットフォームを完了しています…</value></data>
+  <data name="ScanProgress_BatchPreparing" xml:space="preserve"><value>Softlist 一括スキャンを準備中…</value></data>
+  <data name="ScanProgress_BatchPlatform" xml:space="preserve"><value>プラットフォーム {0}/{1}: {2}</value></data>
+  <data name="ScanProgress_BatchPaths" xml:space="preserve"><value>ROM パス: {0}
+CHD パス: {1}</value></data>
+  <data name="ScanProgress_BatchCounts" xml:space="preserve"><value>プラットフォーム: {0}/{1}    成功: {2}    失敗: {3}    未開始: {4}</value></data>
+  <data name="ScanProgress_BatchComplete" xml:space="preserve"><value>Softlist 一括スキャンが完了しました</value></data>
+  <data name="ScanProgress_BatchStopped" xml:space="preserve"><value>現在のプラットフォームが完了しました。一括スキャンを停止しました</value></data>
+  <data name="ScanProgress_BatchSummaryTotal" xml:space="preserve"><value>プラットフォーム合計: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryProcessed" xml:space="preserve"><value>処理済み: {0}</value></data>
+  <data name="ScanProgress_BatchSummarySucceeded" xml:space="preserve"><value>成功: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryFailed" xml:space="preserve"><value>失敗: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryNotStarted" xml:space="preserve"><value>未開始: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryRoms" xml:space="preserve"><value>成功したプラットフォームの ROM 合計: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryElapsed" xml:space="preserve"><value>合計時間: {0}</value></data>
+  <data name="ScanProgress_BatchSummaryFailedPlatforms" xml:space="preserve"><value>失敗したプラットフォーム:</value></data>
+  <data name="ScanProgress_BatchSummaryNotStartedPlatforms" xml:space="preserve"><value>未開始のプラットフォーム:</value></data>
+  <data name="ScanProgress_BatchSummaryFailureLine" xml:space="preserve"><value>- {0}: {1}</value></data>
+  <data name="ScanProgress_BatchSummaryPlatformLine" xml:space="preserve"><value>- {0}</value></data>
+  <data name="ScanProgress_BatchSummaryRomLine" xml:space="preserve"><value>- {0}: ROM {1} 件</value></data>
+  <data name="ScanProgress_BatchNoTargets" xml:space="preserve"><value>第4階層の Softlist が選択されていません。スキャンする ROM プラットフォームがありません。</value></data>
+  <data name="ScanProgress_BatchScanningPlatform" xml:space="preserve"><value>プラットフォームをスキャン中 ({0}/{1}): {2}</value></data>
+  <data name="ScanProgress_BatchSummaryRomCounts" xml:space="preserve"><value>プラットフォーム別 ROM 数:</value></data>
+  <data name="ScanProgress_BatchStatusStopped" xml:space="preserve"><value>Softlist 一括スキャン停止: 成功 {0}、失敗 {1}、未開始 {2}。</value></data>
+  <data name="ScanProgress_BatchStatusComplete" xml:space="preserve"><value>Softlist 一括スキャン完了: 成功 {0}、失敗 {1}。</value></data>
+  <data name="ScanProgress_BatchGenericFailure" xml:space="preserve"><value>スキャンが完了しませんでした。プラットフォームのパス、エミュレーター設定、ログを確認してください。</value></data>
+  <data name="ScanProgress_BatchStopBeforeStart" xml:space="preserve"><value>プラットフォーム開始前に停止が要求されました。</value></data>
+  <data name="SoftlistMediaWarningTitle" xml:space="preserve"><value>Softlist メディア設定の警告</value></data>
+  <data name="SoftlistMediaWarningMessage" xml:space="preserve"><value>Softlist ルートの画像・マニュアルの場所が完全に設定されていません。インポート後に表示されない場合があります。続行しますか？</value></data>
+  <data name="SoftlistLegacyIncompatible" xml:space="preserve"><value>この Softlist エクスポートは旧形式と互換性がありません。Softlist を再作成してからインポートしてください。</value></data>
+  <data name="MameScannerDatabaseSourceMismatch" xml:space="preserve"><value>エクスポート内の MAME 分析データベースが元のプラットフォームと一致しません。</value></data>
+  <data name="MameScannerDatabaseInvalid" xml:space="preserve"><value>インポートした MAME 分析ファイルを解析できませんでした。</value></data>
+  <data name="SoftlistRootNotFound" xml:space="preserve"><value>有効な第2階層 Softlist プラットフォーム設定が見つかりません。</value></data>
+  <data name="SoftlistDeviceNotFound" xml:space="preserve"><value>作成済みの第4階層プラットフォームが見つかりません: {0}</value></data>
+  <data name="FBNeoParserTitle" xml:space="preserve">
+    <value>FBNeo 基本データ解析</value>
+  </data>
+  <data name="RaineParserTitle" xml:space="preserve">
+    <value>Raine 基本データ解析</value>
+  </data>
+  <data name="ParserGenerateDatabase" xml:space="preserve">
+    <value>データベースを生成</value>
+  </data>
+  <data name="ParserCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="ParserFBNeoSettings" xml:space="preserve">
+    <value>FBNeo 設定</value>
+  </data>
+  <data name="ParserRaineSettings" xml:space="preserve">
+    <value>Raine 設定</value>
+  </data>
+  <data name="ParserExecutableLabel" xml:space="preserve">
+    <value>エミュレーター実行ファイル：</value>
+  </data>
+  <data name="ParserTranslationListLabel" xml:space="preserve">
+    <value>ゲーム名翻訳リスト (.lst)：</value>
+  </data>
+  <data name="ParserApplyColumnLabel" xml:space="preserve">
+    <value>適用する列：</value>
+  </data>
+  <data name="ParserSecondColumn" xml:space="preserve">
+    <value>2列目</value>
+  </data>
+  <data name="ParserThirdColumn" xml:space="preserve">
+    <value>3列目</value>
+  </data>
+  <data name="ParserVersionLabel" xml:space="preserve">
+    <value>バージョン：</value>
+  </data>
+  <data name="ParserNotCreated" xml:space="preserve">
+    <value>未作成</value>
+  </data>
+  <data name="ParserChooseFBNeoExe" xml:space="preserve">
+    <value>FBNeo 実行ファイルを選択</value>
+  </data>
+  <data name="ParserChooseRaineExe" xml:space="preserve">
+    <value>Raine 実行ファイルを選択</value>
+  </data>
+  <data name="ParserLstSingleColumnWarning" xml:space="preserve">
+    <value>.lst ファイルには翻訳名の列が1つしかないため、2列目を使用します。</value>
+  </data>
+  <data name="ParserInvalidFBNeoExe" xml:space="preserve">
+    <value>有効な FBNeo 実行ファイルを選択してください。</value>
+  </data>
+  <data name="ParserInvalidRaineExe" xml:space="preserve">
+    <value>有効な Raine 実行ファイルを選択してください。</value>
+  </data>
+  <data name="ParserMissingTranslationList" xml:space="preserve">
+    <value>指定されたゲーム名翻訳リスト (.lst) が見つかりません。</value>
+  </data>
+  <data name="ParserDatabaseCreated" xml:space="preserve">
+    <value>{0} 基本データベースを作成しました。
+バージョン：{1}
+ゲーム数：{2:N0}</value>
+  </data>
+  <data name="ParserDatabaseFailed" xml:space="preserve">
+    <value>{0} 基本データの解析に失敗しました：{1}</value>
+  </data>
+  <data name="PlatformTypeLabel" xml:space="preserve">
+    <value>プラットフォームの種類</value>
+  </data>
+  <data name="SuggestedIconNameLabel" xml:space="preserve">
+    <value>推奨アイコン名：</value>
+  </data>
+  <data name="BackupNameColumn" xml:space="preserve">
+    <value>バックアップ名</value>
+  </data>
+  <data name="BackupVersionColumn" xml:space="preserve">
+    <value>バックアップ バージョン</value>
+  </data>
+  <data name="BackupTimeColumn" xml:space="preserve">
+    <value>バックアップ日時</value>
+  </data>
+  <data name="SoftlistImageFolderPrompt" xml:space="preserve">
+    <value>Softlist の画像フォルダーを指定してください</value>
+  </data>
+  <data name="CurrentPlatformPrefix" xml:space="preserve">
+    <value>現在のプラットフォーム：</value>
+  </data>
+  <data name="FilterRegionNameLabel" xml:space="preserve">
+    <value>ゲーム名から地域名を除外</value>
+  </data>
+<data name="SoftlistStructureMismatch" xml:space="preserve"><value>現在のプラットフォーム構造がフォルダーまたは選択内容と一致しません。先に「プラットフォーム構造を作成」を再実行してください。
+
+{0}</value></data><data name="SoftlistNoStructureYet" xml:space="preserve"><value>プラットフォーム構造はまだ作成されていません。</value></data><data name="SoftlistFolderSelectionChanged" xml:space="preserve"><value>フォルダーまたは分析結果が、前回作成したプラットフォーム構造と異なります。</value></data><data name="SoftlistNoDeviceSelected" xml:space="preserve"><value>第4階層のSoftlistが選択されていません。</value></data><data name="SoftlistBrowseMameExeTitle" xml:space="preserve"><value>MAME実行ファイルを選択</value></data><data name="SoftlistExecutableFilter" xml:space="preserve"><value>実行ファイル (*.exe)|*.exe|すべてのファイル (*.*)|*.*</value></data><data name="SoftlistAnalyzingStatus" xml:space="preserve"><value>MAME -listxml を実行中です。お待ちください…</value></data><data name="SoftlistVersionAnalyzing" xml:space="preserve"><value>Softlist バージョン：解析中…</value></data><data name="SoftlistAnalysisFailed" xml:space="preserve"><value>Softlist の分析に失敗しました</value></data><data name="SoftlistBuildPhase" xml:space="preserve"><value>第3・第4階層のプラットフォームを作成／整理しています…</value></data><data name="SoftlistBuildPleaseWait" xml:space="preserve"><value>お待ちください。完了したら「OK」を選択して分析ウィンドウに戻ります。</value></data><data name="SoftlistStructureBuiltStatus" xml:space="preserve"><value>第1段階：第3・第4階層のプラットフォーム作成／整理が完了しました。</value></data><data name="SoftlistStructureBuiltTitle" xml:space="preserve"><value>第3・第4階層のプラットフォーム作成／整理が完了</value></data><data name="SoftlistStructureBuiltReturn" xml:space="preserve"><value>「OK」を選択して分析ウィンドウに戻ります。フォルダーと選択内容が一致していることを確認すると、「ROM自動スキャン」を使用できます。</value></data><data name="SoftlistMainWindowUnavailableBuild" xml:space="preserve"><value>メインウィンドウを取得できないため、プラットフォームの作成は実行されませんでした。</value></data><data name="SoftlistMainWindowUnavailableScan" xml:space="preserve"><value>メインウィンドウを取得できないため、ROMスキャンは実行されませんでした。</value></data><data name="SoftlistStructureValidationFailed" xml:space="preserve"><value>作成後のプラットフォーム構造の検証に失敗しました：{0}</value></data><data name="ScanProgress_Busy" xml:space="preserve"><value>処理中…</value></data><data name="ScanProgress_Confirm" xml:space="preserve"><value>OK</value></data><data name="SoftlistVersionFailed" xml:space="preserve"><value>Softlist バージョン：解析失敗</value></data><data name="SoftlistMameStartFailed" xml:space="preserve"><value>MAMEを起動できません。</value></data><data name="SoftlistMameNoXml" xml:space="preserve"><value>MAME -listxml がデータを生成しませんでした。</value></data><data name="SoftlistVersionPrefix" xml:space="preserve"><value>Softlist バージョン：{0}</value></data><data name="SoftlistCopyMatchedPlatforms" xml:space="preserve"><value>一致したプラットフォーム：{0}</value></data><data name="SoftlistCopyExcludedClones" xml:space="preserve"><value>除外したクローン：{0}</value></data><data name="SoftlistVersionUnknown" xml:space="preserve"><value>不明</value></data><data name="PlatformBasicPreparing" xml:space="preserve"><value>プラットフォーム基本データを準備中…</value></data><data name="PlatformBasicBuilding" xml:space="preserve"><value>プラットフォーム基本データを作成中（{0}/{1}）</value></data><data name="PlatformBasicPhaseRomList" xml:space="preserve"><value>プラットフォーム {0}/{1}：ROM一覧を整理中</value></data><data name="PlatformBasicPhaseGameData" xml:space="preserve"><value>プラットフォーム {0}/{1}：ゲーム基本データを整理中</value></data><data name="PlatformBasicPhaseMerge" xml:space="preserve"><value>プラットフォーム {0}/{1}：既存データを読み込み・統合中</value></data><data name="PlatformBasicPhaseWrite" xml:space="preserve"><value>プラットフォーム {0}/{1}：プラットフォームデータベースを書き込み中</value></data><data name="PlatformBasicPhaseGroupBuild" xml:space="preserve"><value>プラットフォーム {0}/{1}：グループ復元データを作成中</value></data><data name="PlatformBasicPhaseGroupSave" xml:space="preserve"><value>プラットフォーム {0}/{1}：グループ復元データを保存中</value></data><data name="PlatformBasicCancelled" xml:space="preserve"><value>プラットフォーム基本データの作成をキャンセルしました</value></data><data name="PlatformBasicCompleted" xml:space="preserve"><value>プラットフォーム基本データの作成が完了しました</value></data><data name="PlatformBasicCompletedSummary" xml:space="preserve"><value>完了したプラットフォーム：{0}；ゲーム：{1}{2}</value></data><data name="PlatformBasicFailed" xml:space="preserve"><value>プラットフォーム基本データの作成に失敗しました</value></data><data name="AdvancedScanPlatformNoEmulator" xml:space="preserve"><value>プラットフォーム {0} に利用可能なエミュレーター設定がありません。</value></data><data name="AdvancedScanNoCoreSelected" xml:space="preserve"><value>エミュレーターコアが選択されていません。</value></data><data name="CurrentPlatformLabel" xml:space="preserve"><value>現在のプラットフォーム：{0}</value></data><data name="PlatformBasicRemainingNotProcessed" xml:space="preserve"><value>；残りのプラットフォームは未処理です</value></data><data name="BackupMetadataInvalid" xml:space="preserve"><value>GPCバージョン情報が無効です</value></data><data name="SoftlistRenameTitle" xml:space="preserve"><value>Softlist の名前変更</value></data><data name="SoftlistRenameInvalid" xml:space="preserve"><value>新しい名前が無効か、同じ名前のプラットフォームが既に存在します。</value></data><data name="SoftlistRenameConflict" xml:space="preserve"><value>変更後の名前が既存のプラットフォームと競合するため、名前の変更をキャンセルしました。</value></data><data name="SoftlistRenameSuccess" xml:space="preserve"><value>Softlist の名前を「{0}」に変更しました。</value></data><data name="PlatformBasicPhaseDuplicate" xml:space="preserve"><value>プラットフォーム {0}/{1}：重複データを確認中</value></data><data name="SoftlistBuildThirdLevelProgress" xml:space="preserve"><value>第3階層のプラットフォームを作成／整理中（{0}/{1}）</value></data><data name="SoftlistBuildFourthLevelProgress" xml:space="preserve"><value>第4階層のSoftlistを作成／整理中（{0}/{1}）</value></data><data name="SoftlistUnselectedPhase" xml:space="preserve"><value>未選択のプラットフォームを整理中…</value></data><data name="SoftlistUnselectedDetail" xml:space="preserve"><value>プラットフォーム基本データとグループ復元データを保持</value></data><data name="SoftlistSavingSettingsPhase" xml:space="preserve"><value>プラットフォーム設定を保存中…</value></data><data name="SoftlistSavingSettingsDetail" xml:space="preserve"><value>プラットフォーム一覧とROMキャッシュを更新</value></data>
+  <data name="SoftlistBatchScanStatus" xml:space="preserve">
+    <value>Softlist ROM 一括スキャン（{0}/{1}）：{2}</value>
+  </data>
+  <data name="RaineHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>Raine の履歴ファイル設定の保存に失敗しました：{0}</value>
+  </data>
+  <data name="FBNeoHelpFileSettingsSaveFailed" xml:space="preserve">
+    <value>FBNeo の履歴ファイル設定の保存に失敗しました：{0}</value>
+  </data>
+  <data name="WebImageDragDropAcquireFailed" xml:space="preserve">
+    <value>ドラッグした Web 画像を取得できません：{0}</value>
+  </data>
+
+  <data name="SoftlistBasicImportDialogTitle" xml:space="preserve">
+    <value>プラットフォーム基本データのインポート</value>
+  </data>
+  <data name="SoftlistBasicImportDescription" xml:space="preserve">
+    <value>以下のプラットフォームに既存の基本データが見つかりました。インポートするデータの種類を選択してください。すべての項目は既定で未選択です。選択されていない項目には GPC の既定設定が使用されます。</value>
+  </data>
+  <data name="SoftlistBasicImportMatchedPlatforms" xml:space="preserve">
+    <value>一致するデータが見つかったプラットフォーム</value>
+  </data>
+  <data name="SoftlistBasicImportCategories" xml:space="preserve">
+    <value>インポートする項目（既定ではすべて未選択）</value>
+  </data>
+  <data name="SoftlistBasicImportEmulatorSettings" xml:space="preserve">
+    <value>エミュレーター設定</value>
+  </data>
+  <data name="SoftlistBasicImportXmlSettings" xml:space="preserve">
+    <value>XML 設定と場所</value>
+  </data>
+  <data name="SoftlistBasicImportRomPaths" xml:space="preserve">
+    <value>ROM のパス</value>
+  </data>
+  <data name="SoftlistBasicImportChdPaths" xml:space="preserve">
+    <value>CHD のパス</value>
+  </data>
+  <data name="SoftlistBasicImportPlatformImageDescription" xml:space="preserve">
+    <value>プラットフォーム画像とテキスト説明</value>
+  </data>
+  <data name="SoftlistBasicImportGameImageLocations" xml:space="preserve">
+    <value>ゲーム画像の場所</value>
+  </data>
+  <data name="SoftlistBasicImportManualLocations" xml:space="preserve">
+    <value>マニュアルの場所</value>
+  </data>
+  <data name="SoftlistBasicImportConfirm" xml:space="preserve">
+    <value>確定</value>
+  </data>
+  <data name="SoftlistBasicImportSkip" xml:space="preserve">
+    <value>インポートしない</value>
+  </data>
+
+  <data name="MenuRenameSoftlist" xml:space="preserve">
+    <value>Softlist の名前を変更</value>
+  </data>
+
+  <data name="ParserStatusRunningListInfo" xml:space="preserve">
+    <value>{0} -listinfo を実行中...</value>
+  </data>
+  <data name="ParserStatusRunningExtraInfo" xml:space="preserve">
+    <value>{0} -listextrainfo を実行中...</value>
+  </data>
+  <data name="ParserStatusRunningGameInfo" xml:space="preserve">
+    <value>{0} -gameinfo を実行中...</value>
+  </data>
+  <data name="ParserStatusParsingBasicData" xml:space="preserve">
+    <value>ゲーム基本データを解析中...</value>
+  </data>
+  <data name="ParserStatusApplyingNameTranslations" xml:space="preserve">
+    <value>ゲーム名翻訳リストを適用中...</value>
+  </data>
+  <data name="ParserStatusDatabaseCreated" xml:space="preserve">
+    <value>完了：{0:N0} 件のゲーム。</value>
+  </data>
+  <data name="ParserStatusDatabaseFailed" xml:space="preserve">
+    <value>データベースの作成に失敗しました。</value>
   </data>
 </root>
