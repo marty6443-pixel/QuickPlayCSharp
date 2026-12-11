@@ -1968,6 +1968,7 @@ namespace QuickPlayCSharp.UI
             public bool HasScannerDatabase { get; set; }
             public byte[]? MameToolSettingsBytes { get; set; }
             public byte[]? SoftlistToolSettingsBytes { get; set; }
+            public byte[]? TextConfigBytes { get; set; }
         }
         // ⭕ 用來記錄轉生前，使用者到底點在左邊樹狀圖的哪一個節點 Tag 上
         private string _savedTargetTag = string.Empty;
@@ -2005,6 +2006,16 @@ namespace QuickPlayCSharp.UI
         {
             public string HistoryPath { get; set; } = string.Empty;
             public string CommandPath { get; set; } = string.Empty;
+        }
+
+
+        // 平台說明檔路徑設定統一以平台為單位保存於 dats/platforms，並隨平台匯出／匯入。
+        private sealed class PlatformTextConfigBundle
+        {
+            public string ScannerType { get; set; } = string.Empty;
+            public MameTextConfig? Mame { get; set; }
+            public RaineTextConfig? Raine { get; set; }
+            public FBNeoTextConfig? FBNeo { get; set; }
         }
 
         public class ImageEditorConfig
@@ -5488,7 +5499,7 @@ namespace QuickPlayCSharp.UI
             return null;
         }
 
-        private void MenuBuildPlatformBasicGameData_Click(object sender, RoutedEventArgs e)
+        private async void MenuBuildPlatformBasicGameData_Click(object sender, RoutedEventArgs e)
         {
             string message = LocalizationManager.GetString("PlatformDataBuildConfirm");
 
@@ -5497,7 +5508,7 @@ namespace QuickPlayCSharp.UI
             if (result != MessageBoxResult.OK)
                 return;
 
-            if (BuildPlatformBasicGameDataCore())
+            if (await BuildPlatformBasicGameDataCoreAsync())
             {
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("DialogBodyPlatformDataCreated"),
@@ -5507,7 +5518,7 @@ namespace QuickPlayCSharp.UI
             }
         }
 
-        private void BuildPlatformBasicGameDataForPlatform(string platformName)
+        private async void BuildPlatformBasicGameDataForPlatform(string platformName)
         {
             if (string.IsNullOrWhiteSpace(platformName)) return;
             var config = (_customPlatforms ?? new List<CustomPlatformConfig>()).FirstOrDefault(p =>
@@ -5521,7 +5532,7 @@ namespace QuickPlayCSharp.UI
                 MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK)
                 return;
 
-            if (BuildPlatformBasicGameDataCore(platformName))
+            if (await BuildPlatformBasicGameDataCoreAsync(platformName))
                 TopmostMessageBox.Show(
                     LocalizationManager.GetString("DialogBodyPlatformDataCreated"),
                     LocalizationManager.GetString("PlatformDataBuildCompletedTitle"),
@@ -5529,9 +5540,10 @@ namespace QuickPlayCSharp.UI
         }
 
         // 備份流程可直接呼叫此方法，不再重複詢問，也不顯示成功訊息。
-        public bool BuildPlatformBasicGameDataForBackup()
+        // 與手動建立共用進度視窗及非阻塞流程。
+        public Task<bool> BuildPlatformBasicGameDataForBackupAsync(Window? progressOwner = null)
         {
-            return BuildPlatformBasicGameDataCore();
+            return BuildPlatformBasicGameDataCoreAsync(progressOwner: progressOwner);
         }
 
         private static bool PlatformBasicRecordsEqual(PlatformBasicGameRecord a, PlatformBasicGameRecord b)
@@ -5592,8 +5604,9 @@ namespace QuickPlayCSharp.UI
             return bundle;
         }
 
-        private bool BuildPlatformBasicGameDataCore(string? onlyPlatformName = null)
+        private async Task<bool> BuildPlatformBasicGameDataCoreAsync(string? onlyPlatformName = null, Window? progressOwner = null)
         {
+            RomScanProgressWindow? progressWindow = null;
             try
             {
                 string folder = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
@@ -5603,22 +5616,62 @@ namespace QuickPlayCSharp.UI
                 int gameCount = 0;
                 int conflictingDuplicateCount = 0;
                 var buildTimer = Stopwatch.StartNew();
-                GpcDebug.WriteLine($"[PlatformBasicDB][Build][Start] onlyPlatform={onlyPlatformName ?? "(all)"}; scannedRomCount={_allScannedRoms?.Count ?? 0}; platformCount={_customPlatforms?.Count ?? 0}");
 
-                foreach (var platform in (_customPlatforms ?? new List<CustomPlatformConfig>())
+                // 一次建立平台索引，避免每個平台都重新掃描整份 ROM 清單。
+                var scannedRoms = _allScannedRoms ?? new List<GameRom>();
+                var scannedByPlatform = scannedRoms
+                    .Where(r => r != null)
+                    .GroupBy(r => r.Platform ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
+
+                var targetPlatforms = (_customPlatforms ?? new List<CustomPlatformConfig>())
                     .Where(IsGeneralPlatformForBasicDatabase)
                     .Where(p => string.IsNullOrWhiteSpace(onlyPlatformName) ||
-                        string.Equals(p.PlatformName, onlyPlatformName, StringComparison.OrdinalIgnoreCase)))
+                        string.Equals(p.PlatformName, onlyPlatformName, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                GpcDebug.WriteLine($"[PlatformBasicDB][Build][Start] onlyPlatform={onlyPlatformName ?? "(all)"}; scannedRomCount={scannedRoms.Count}; platformCount={targetPlatforms.Count}");
+
+                progressWindow = new RomScanProgressWindow { Owner = progressOwner ?? this };
+                progressWindow.SetPhase("正在準備平台基本資料…");
+                progressWindow.SetCounts(0, 0, 0);
+                progressWindow.Show();
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+
+                int currentPlatformIndex = 0;
+                foreach (var platform in targetPlatforms)
                 {
+                    if (progressWindow.CancelRequested)
+                        break;
+
+                    currentPlatformIndex++;
+                    progressWindow.SetPhase($"正在建立平台基本資料（{currentPlatformIndex}/{targetPlatforms.Count}）");
+                    progressWindow.SetCurrent(platform.PlatformName);
+                    progressWindow.SetCounts(currentPlatformIndex - 1, platformCount, 0);
+                    progressWindow.SetDeterminateProgress(targetPlatforms.Count > 0 ? (currentPlatformIndex - 1) * 100.0 / targetPlatforms.Count : 0);
+                    await Task.Yield();
+
+                    var platformRoms = scannedByPlatform.TryGetValue(platform.PlatformName, out var matchedPlatformRoms)
+                        ? matchedPlatformRoms
+                        : new List<GameRom>();
+
+                    // 平台內的資料整理、比對、序列化與檔案寫入可能耗時很久，
+                    // 移至背景執行緒，避免長時間占用 WPF UI 執行緒。
+                    // 進度視窗的更新方法會自行 Dispatcher.Invoke 回 UI 執行緒。
+                    await Task.Run(() =>
+                    {
+                        progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：整理 ROM 清單");
+
                     // 同一平台、同一 RomFileName 的平台基本資料只允許一組。
                     // 若其餘 14 個欄位任一不同，保留第一筆並記錄警告；
                     // 清單中的重複 ROM 本身不會因此被刪除或合併。
-                    var rawPlatformGames = (_allScannedRoms ?? new List<GameRom>())
-                        .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
+                    var rawPlatformGames = platformRoms
                         .Where(r => !r.IsGroupParent)
                         .Select(r => new { Rom = r, Key = GetPlatformBasicDatabaseKey(r) })
                         .Where(x => !string.IsNullOrWhiteSpace(x.Key))
                         .ToList();
+
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：檢查重複資料");
 
                     foreach (var duplicateGroup in rawPlatformGames
                         .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
@@ -5669,8 +5722,9 @@ namespace QuickPlayCSharp.UI
                         GpcConflictLog.WriteEntry(conflictDetails.ToString());
                     }
 
-                    var sourceGames = (_allScannedRoms ?? new List<GameRom>())
-                        .Where(r => string.Equals(r.Platform, platform.PlatformName, StringComparison.OrdinalIgnoreCase))
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：整理遊戲基本資料");
+
+                    var sourceGames = platformRoms
                         // Group Parent 是容器，不是實際遊戲；只用實際遊戲 / Child 建立基本資料。
                         .Where(r => !r.IsGroupParent)
                         .Select(r => new
@@ -5693,6 +5747,8 @@ namespace QuickPlayCSharp.UI
                         .Select(ToPlatformBasicGameRecord)
                         .Where(g => g != null && !string.IsNullOrWhiteSpace(g.RomFileName))
                         .ToList();
+
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：讀取及合併既有資料");
 
                     var existingDatabase = LoadPlatformBasicGameDatabase(platform.PlatformName);
                     var mergedRecords = new Dictionary<string, PlatformBasicGameRecord>(
@@ -5750,6 +5806,8 @@ namespace QuickPlayCSharp.UI
                         $"[PlatformBasicDB][Build] Platform={platform.PlatformName}, SourceGames={sourceGames.Count}, " +
                         $"FirstKeys={string.Join(" | ", sourceGames.Take(10).Select(r => $"{r.RomName} => {r.RomFileName}"))}");
 
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：寫入平台資料庫");
+
                     string path = GetPlatformBasicDatabasePath(platform.PlatformName);
                     string tempPath = path + ".tmp";
                     string json = System.Text.Json.JsonSerializer.Serialize(
@@ -5762,16 +5820,12 @@ namespace QuickPlayCSharp.UI
                     else
                         File.Move(tempPath, path);
 
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：建立群組恢復資料");
+
                     // 同一次「建立平台基本遊戲資料」也建立 / 重建 Group Recovery。
                     // 這裡直接從目前已經存在的 Group Parent + Child 取得完整群組定義，
                     // 因此第一次建立 Database 時 .groups.json 不會再是空的。
-                    var capturedGroups = CaptureGeneralPlatformGroups(
-                        _allScannedRoms ?? new List<GameRom>()
-                            .Where(r => string.Equals(
-                                r.Platform,
-                                platform.PlatformName,
-                                StringComparison.OrdinalIgnoreCase))
-                            .ToList());
+                    var capturedGroups = CaptureGeneralPlatformGroups(platformRoms);
 
                     var groupRecovery = new PlatformGroupRecoveryDatabase
                     {
@@ -5796,6 +5850,8 @@ namespace QuickPlayCSharp.UI
                         });
                     }
 
+                    progressWindow.SetPhase($"平台 {currentPlatformIndex}/{targetPlatforms.Count}：儲存群組恢復資料");
+
                     SavePlatformGroupRecoveryDatabase(groupRecovery);
 
                     GpcDebug.WriteLine(
@@ -5804,7 +5860,17 @@ namespace QuickPlayCSharp.UI
 
                     platformCount++;
                     gameCount += database.Games.Count;
+                    progressWindow.SetCounts(currentPlatformIndex, platformCount, 0);
+                    progressWindow.SetDeterminateProgress(targetPlatforms.Count > 0 ? currentPlatformIndex * 100.0 / targetPlatforms.Count : 100);
+                    });
                 }
+
+                bool wasCancelled = progressWindow.CancelRequested;
+                progressWindow.MarkCompleted(
+                    wasCancelled ? "已取消平台基本資料建立" : "平台基本資料建立完成",
+                    $"已完成平台：{platformCount}；遊戲：{gameCount}" + (wasCancelled ? "；其餘平台尚未處理" : string.Empty));
+                progressWindow.CloseWithoutCancellation();
+                progressWindow = null;
 
                 TxtStatus.Text =
                     string.Format(LocalizationManager.GetString("MainPlatformBaseDataCreated"), platformCount, gameCount) +
@@ -5831,9 +5897,27 @@ namespace QuickPlayCSharp.UI
             }
             catch (Exception ex)
             {
+                try
+                {
+                    if (progressWindow != null)
+                    {
+                        progressWindow.MarkCompleted("平台基本資料建立失敗", ex.Message);
+                        progressWindow.CloseWithoutCancellation();
+                        progressWindow = null;
+                    }
+                }
+                catch { }
+
                 GpcDebug.WriteLine($"[PlatformBasicDB][Build][Failed] onlyPlatform={onlyPlatformName ?? "(all)"}; exception={ex}");
                 TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformDataBuildError"), ex.Message), LocalizationManager.GetString("DialogTitle004"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
+            }
+            finally
+            {
+                if (progressWindow != null)
+                {
+                    try { progressWindow.CloseWithoutCancellation(); } catch { }
+                }
             }
         }
 
@@ -8852,6 +8936,11 @@ namespace QuickPlayCSharp.UI
                             ?? JsonSerializer.SerializeToUtf8Bytes(new SoftlistAnalyzeWindowSettings());
                         AddBytesToZip(archive, "platform/tool_settings/softlist.json", softlistToolSettings);
 
+                        // 說明檔路徑設定隨平台匯出；實際 history/command DAT 檔案仍由使用者自行管理。
+                        byte[]? textConfigBytes = CreatePlatformTextConfigExport(platformName, scannerTypeForExport);
+                        if (textConfigBytes != null)
+                            AddBytesToZip(archive, "platform/text_config.json", textConfigBytes);
+
                         // 只有大型電玩中使用專屬掃描資料庫的模組才隨平台匯出 DB。
                         if (string.Equals(platformConfig.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
                             PlatformDatabaseManager.IsDatabaseScanner(scannerTypeForExport))
@@ -9072,6 +9161,15 @@ namespace QuickPlayCSharp.UI
                     stream.CopyTo(memory);
                     result.SoftlistToolSettingsBytes = memory.ToArray();
                     using (JsonDocument.Parse(result.SoftlistToolSettingsBytes)) { }
+                }
+                ZipArchiveEntry? textConfigEntry = archive.GetEntry("platform/text_config.json");
+                if (textConfigEntry != null)
+                {
+                    using Stream stream = textConfigEntry.Open();
+                    using MemoryStream memory = new MemoryStream();
+                    stream.CopyTo(memory);
+                    result.TextConfigBytes = memory.ToArray();
+                    using (JsonDocument.Parse(result.TextConfigBytes)) { }
                 }
 
                 PlatformExportManifest? manifest = result.Manifest;
@@ -9795,6 +9893,8 @@ namespace QuickPlayCSharp.UI
                     ToolWindowSettingsStore.WritePlatformSettings(targetPlatformName, "mame", validation.MameToolSettingsBytes);
                 if (validation.SoftlistToolSettingsBytes != null)
                     ToolWindowSettingsStore.WritePlatformSettings(targetPlatformName, "softlist", validation.SoftlistToolSettingsBytes);
+                if (validation.TextConfigBytes != null)
+                    ApplyImportedPlatformTextConfig(targetPlatformName, targetScannerType, validation.TextConfigBytes);
                 InvalidatePlatformImageConfigCache();
                 _globalConfigCache.Remove(targetPlatformName);
 
@@ -11124,6 +11224,7 @@ namespace QuickPlayCSharp.UI
                         customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, childName, StringComparison.OrdinalIgnoreCase));
                         _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, childName, StringComparison.OrdinalIgnoreCase));
                         ToolWindowSettingsStore.DeletePlatformSettings(childName);
+                        DeletePlatformTextConfigFiles(childName);
                     }
                     continue;
                 }
@@ -11137,6 +11238,7 @@ namespace QuickPlayCSharp.UI
                     customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, name, StringComparison.OrdinalIgnoreCase));
                     _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, name, StringComparison.OrdinalIgnoreCase));
                     ToolWindowSettingsStore.DeletePlatformSettings(name);
+                    DeletePlatformTextConfigFiles(name);
                 }
             }
 
@@ -15702,6 +15804,7 @@ namespace QuickPlayCSharp.UI
                                     // 刪除平台設定時，刻意保留平台基本資料（.json）及群組恢復資料（.groups.json）。
                                     // 使用者日後重新建立同名平台時，仍可沿用長期累積的資料。
                                     ToolWindowSettingsStore.DeletePlatformSettings(removedName);
+                                    DeletePlatformTextConfigFiles(removedName);
 
                                     // 只清除名稱完全相符的舊式 cache；不移除去掉 -SL 後的別名檔。
                                     string legacyCachePath = Path.Combine(
@@ -15739,7 +15842,10 @@ namespace QuickPlayCSharp.UI
 
                                 // 平台名稱變更時，工具視窗設定檔也必須同步更名。
                                 if (!string.Equals(originalPlatformName, editWin.PlatformName, StringComparison.OrdinalIgnoreCase))
+                                {
                                     ToolWindowSettingsStore.RenamePlatformSettings(originalPlatformName, editWin.PlatformName);
+                                    RenamePlatformTextConfigFiles(originalPlatformName, editWin.PlatformName);
+                                }
 
                                 // 🌟【更新一般與共用欄位】
                                 targetConfig.Category = editWin.SelectedCategory;
@@ -45368,12 +45474,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private static string GetRaineTextConfigPath(string platformName)
+        private static string GetPlatformTextConfigFilePath(string platformName, string moduleSuffix)
+        {
+            string safePlatformName = Uri.EscapeDataString(
+                string.IsNullOrWhiteSpace(platformName) ? "Platform" : platformName.Trim());
+            string directory = Path.Combine(AppDataPathManager.DataDirectory, "platforms");
+            return Path.Combine(directory, safePlatformName + "." + moduleSuffix + ".json");
+        }
+
+        private static string GetRaineTextConfigPath(string platformName) =>
+            GetPlatformTextConfigFilePath(platformName, "raine-text");
+
+        private static string GetLegacyRaineTextConfigPath(string platformName)
         {
             string safePlatformName = Uri.EscapeDataString(
                 string.IsNullOrWhiteSpace(platformName) ? "Raine" : platformName.Trim());
-            string directory = Path.Combine(AppDataPathManager.DataDirectory, "raine_text_configs");
-            return Path.Combine(directory, safePlatformName + ".json");
+            return Path.Combine(AppDataPathManager.DataDirectory, "raine_text_configs", safePlatformName + ".json");
         }
 
         private RaineTextConfig LoadRaineTextConfig(string platformName)
@@ -45384,10 +45500,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (File.Exists(path))
                     return System.Text.Json.JsonSerializer.Deserialize<RaineTextConfig>(File.ReadAllText(path))
                         ?? new RaineTextConfig();
+
+                string legacyPath = GetLegacyRaineTextConfigPath(platformName);
+                if (File.Exists(legacyPath))
+                {
+                    var migrated = System.Text.Json.JsonSerializer.Deserialize<RaineTextConfig>(File.ReadAllText(legacyPath))
+                        ?? new RaineTextConfig();
+                    SaveRaineTextConfig(platformName, migrated);
+                    TryDeleteLegacyTextConfigFile(legacyPath);
+                    return migrated;
+                }
             }
             catch (Exception ex)
             {
-                GpcDebug.WriteLine($"讀取 Raine 說明檔設定失敗：platform={platformName}; {ex}");
+                GpcDebug.WriteLine($"讀取／遷移 Raine 說明檔設定失敗：platform={platformName}; {ex}");
             }
             return new RaineTextConfig();
         }
@@ -45432,12 +45558,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
-        private static string GetFBNeoTextConfigPath(string platformName)
+        private static string GetFBNeoTextConfigPath(string platformName) =>
+            GetPlatformTextConfigFilePath(platformName, "fbneo-text");
+
+        private static string GetLegacyFBNeoTextConfigPath(string platformName)
         {
             string safePlatformName = Uri.EscapeDataString(
                 string.IsNullOrWhiteSpace(platformName) ? "FBNeo" : platformName.Trim());
-            string directory = Path.Combine(AppDataPathManager.DataDirectory, "fbneo_text_configs");
-            return Path.Combine(directory, safePlatformName + ".json");
+            return Path.Combine(AppDataPathManager.DataDirectory, "fbneo_text_configs", safePlatformName + ".json");
         }
 
         private FBNeoTextConfig LoadFBNeoTextConfig(string platformName)
@@ -45448,10 +45576,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 if (File.Exists(path))
                     return System.Text.Json.JsonSerializer.Deserialize<FBNeoTextConfig>(File.ReadAllText(path))
                         ?? new FBNeoTextConfig();
+
+                string legacyPath = GetLegacyFBNeoTextConfigPath(platformName);
+                if (File.Exists(legacyPath))
+                {
+                    var migrated = System.Text.Json.JsonSerializer.Deserialize<FBNeoTextConfig>(File.ReadAllText(legacyPath))
+                        ?? new FBNeoTextConfig();
+                    SaveFBNeoTextConfig(platformName, migrated);
+                    TryDeleteLegacyTextConfigFile(legacyPath);
+                    return migrated;
+                }
             }
             catch (Exception ex)
             {
-                GpcDebug.WriteLine($"讀取 FBNeo 說明檔設定失敗：platform={platformName}; {ex}");
+                GpcDebug.WriteLine($"讀取／遷移 FBNeo 說明檔設定失敗：platform={platformName}; {ex}");
             }
             return new FBNeoTextConfig();
         }
@@ -45541,12 +45679,14 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return name;
         }
 
-        private static string GetMameTextConfigPath(string platformName)
+        private static string GetMameTextConfigPath(string platformName) =>
+            GetPlatformTextConfigFilePath(platformName, "mame-text");
+
+        private static string GetLegacyMameTextConfigPath(string platformName)
         {
             string safePlatformName = Uri.EscapeDataString(
                 string.IsNullOrWhiteSpace(platformName) ? "Arcade" : platformName.Trim());
-            string directory = Path.Combine(AppDataPathManager.DataDirectory, "mame_text_configs");
-            return Path.Combine(directory, safePlatformName + ".json");
+            return Path.Combine(AppDataPathManager.DataDirectory, "mame_text_configs", safePlatformName + ".json");
         }
 
         private MameTextConfig LoadMameTextConfig(string platformName)
@@ -45558,6 +45698,16 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     string json = File.ReadAllText(path);
                     return System.Text.Json.JsonSerializer.Deserialize<MameTextConfig>(json) ?? new MameTextConfig();
+                }
+
+                string legacyPlatformPath = GetLegacyMameTextConfigPath(platformName);
+                if (File.Exists(legacyPlatformPath))
+                {
+                    var migrated = System.Text.Json.JsonSerializer.Deserialize<MameTextConfig>(File.ReadAllText(legacyPlatformPath))
+                        ?? new MameTextConfig();
+                    SaveMameTextConfig(platformName, migrated);
+                    TryDeleteLegacyTextConfigFile(legacyPlatformPath);
+                    return migrated;
                 }
 
                 // 舊版全域設定只遷移至 Arcade；原始檔保留作為安全備份。
@@ -45602,6 +45752,106 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     MessageBoxImage.Error);
             }
         }
+        private static void TryDeleteLegacyTextConfigFile(string legacyPath)
+        {
+            try
+            {
+                if (File.Exists(legacyPath))
+                    File.Delete(legacyPath);
+                string? directory = Path.GetDirectoryName(legacyPath);
+                if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory) &&
+                    !Directory.EnumerateFileSystemEntries(directory).Any())
+                    Directory.Delete(directory);
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine($"清理舊版說明檔設定失敗：path={legacyPath}; {ex.Message}");
+            }
+        }
+
+        private byte[]? CreatePlatformTextConfigExport(string platformName, string scannerType)
+        {
+            var bundle = new PlatformTextConfigBundle { ScannerType = scannerType };
+            if (scannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase))
+                bundle.FBNeo = LoadFBNeoTextConfig(platformName);
+            else if (scannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase))
+                bundle.Raine = LoadRaineTextConfig(platformName);
+            else if (targetFamilyIsMame(scannerType))
+                bundle.Mame = LoadMameTextConfig(ResolveMameTextConfigPlatformName(platformName));
+            else
+                return null;
+
+            return JsonSerializer.SerializeToUtf8Bytes(bundle, new JsonSerializerOptions { WriteIndented = true });
+        }
+
+        private void ApplyImportedPlatformTextConfig(string targetPlatformName, string targetScannerType, byte[] bytes)
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            PlatformTextConfigBundle? bundle = JsonSerializer.Deserialize<PlatformTextConfigBundle>(bytes, options);
+            if (bundle == null) return;
+
+            if (targetScannerType.Equals("FBNeo", StringComparison.OrdinalIgnoreCase))
+                SaveFBNeoTextConfig(targetPlatformName, bundle.FBNeo ?? new FBNeoTextConfig());
+            else if (targetScannerType.Equals("Raine", StringComparison.OrdinalIgnoreCase))
+                SaveRaineTextConfig(targetPlatformName, bundle.Raine ?? new RaineTextConfig());
+            else if (targetFamilyIsMame(targetScannerType))
+                SaveMameTextConfig(ResolveMameTextConfigPlatformName(targetPlatformName), bundle.Mame ?? new MameTextConfig());
+        }
+
+        private static void DeletePlatformTextConfigFiles(string platformName)
+        {
+            string[] paths =
+            {
+                GetPlatformTextConfigFilePath(platformName, "mame-text"),
+                GetPlatformTextConfigFilePath(platformName, "raine-text"),
+                GetPlatformTextConfigFilePath(platformName, "fbneo-text"),
+                GetLegacyMameTextConfigPath(platformName),
+                GetLegacyRaineTextConfigPath(platformName),
+                GetLegacyFBNeoTextConfigPath(platformName)
+            };
+            foreach (string path in paths)
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    string? directory = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory) &&
+                        !Directory.EnumerateFileSystemEntries(directory).Any())
+                        Directory.Delete(directory);
+                }
+                catch (Exception ex) { GpcDebug.WriteLine($"刪除平台說明檔設定失敗：{path}; {ex.Message}"); }
+            }
+        }
+
+        private static void RenamePlatformTextConfigFiles(string oldPlatformName, string newPlatformName)
+        {
+            var moves = new[]
+            {
+                (GetPlatformTextConfigFilePath(oldPlatformName, "mame-text"), GetPlatformTextConfigFilePath(newPlatformName, "mame-text")),
+                (GetPlatformTextConfigFilePath(oldPlatformName, "raine-text"), GetPlatformTextConfigFilePath(newPlatformName, "raine-text")),
+                (GetPlatformTextConfigFilePath(oldPlatformName, "fbneo-text"), GetPlatformTextConfigFilePath(newPlatformName, "fbneo-text")),
+                (GetLegacyMameTextConfigPath(oldPlatformName), GetPlatformTextConfigFilePath(newPlatformName, "mame-text")),
+                (GetLegacyRaineTextConfigPath(oldPlatformName), GetPlatformTextConfigFilePath(newPlatformName, "raine-text")),
+                (GetLegacyFBNeoTextConfigPath(oldPlatformName), GetPlatformTextConfigFilePath(newPlatformName, "fbneo-text"))
+            };
+            foreach (var move in moves)
+            {
+                try
+                {
+                    if (!File.Exists(move.Item1)) continue;
+                    string? directory = Path.GetDirectoryName(move.Item2);
+                    if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+                    if (File.Exists(move.Item2)) File.Delete(move.Item2);
+                    File.Move(move.Item1, move.Item2);
+                    string? oldDirectory = Path.GetDirectoryName(move.Item1);
+                    if (!string.IsNullOrWhiteSpace(oldDirectory) && Directory.Exists(oldDirectory) &&
+                        !Directory.EnumerateFileSystemEntries(oldDirectory).Any())
+                        Directory.Delete(oldDirectory);
+                }
+                catch (Exception ex) { GpcDebug.WriteLine($"更名平台說明檔設定失敗：{move.Item1} -> {move.Item2}; {ex.Message}"); }
+            }
+        }
+
         private async void BtnGameNameSettings_Click(
             object sender,
             RoutedEventArgs e)

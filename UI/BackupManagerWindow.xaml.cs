@@ -385,13 +385,11 @@ namespace QuickPlayCSharp.UI
                 if (buildBasicDataResult == MessageBoxResult.Yes)
                 {
                     SetBackupStatus(LocalizationManager.GetString("Bkp_StatusBuildingBasicData"));
-                    // BuildPlatformBasicGameDataForBackup 會讀取主視窗的遊戲資料與平台集合；
-                    // 這些資料可能與 WPF 綁定 / CollectionView 有關，不可直接從背景執行緒存取，
-                    // 否則會發生「呼叫執行緒無法存取此物件」例外。此處回到 UI 執行緒執行，
-                    // ZIP 壓縮仍維持背景執行，避免再次觸發跨執行緒例外。
+                    // 建立基本資料時顯示進度視窗，並以非阻塞方式逐平台處理；
+                    // 進度視窗以備份管理視窗為 Owner，確保在 ShowDialog 情境下仍顯示於最前方。
                     var basicDataTimer = Stopwatch.StartNew();
                     GpcDebug.WriteLine("[Backup][PlatformBasicDB] build-start");
-                    bool basicDataBuilt = _mainWindow.BuildPlatformBasicGameDataForBackup();
+                    bool basicDataBuilt = await _mainWindow.BuildPlatformBasicGameDataForBackupAsync(this);
                     GpcDebug.WriteLine($"[Backup][PlatformBasicDB] build-finish success={basicDataBuilt}; elapsedMs={basicDataTimer.ElapsedMilliseconds}");
                     if (!basicDataBuilt)
                     {

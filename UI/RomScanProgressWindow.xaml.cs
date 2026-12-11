@@ -53,6 +53,12 @@ namespace QuickPlayCSharp.UI
             Dispatcher.Invoke(() =>
             {
                 _batchMode = true;
+
+                // 批次掃描完成摘要包含多行統計資訊，使用較大的視窗避免底部文字被裁切。
+                // 此尺寸只套用於批次模式，不影響一般單一 ROM 掃描視窗。
+                Width = 620;
+                Height = 440;
+
                 TxtBatchProgress.Visibility = Visibility.Visible;
                 TxtBatchPaths.Visibility = Visibility.Visible;
                 TxtBatchCounts.Visibility = Visibility.Visible;
