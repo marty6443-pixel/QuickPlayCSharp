@@ -27,10 +27,10 @@ GPC v1.0.0 provides separate packages for the following Windows versions and arc
 
 | Operating System | Download Package |
 |---|---|
-| Windows 10/11 (64-bit) | [GamePowerCenter-v1.0.0-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-x64.zip) |
-| Windows 10/11 (32-bit) | [GamePowerCenter-v1.0.0-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-x86.zip) |
-| Windows 7 (64-bit) | [GamePowerCenter-v1.0.0-win7-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-win7-x64.zip) |
-| Windows 7 (32-bit) | [GamePowerCenter-v1.0.0-win7-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.0/GamePowerCenter-v1.0.0-win7-x86.zip) |
+| Windows 10/11 (64-bit) | [GamePowerCenter-v1.0.0-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-x64.zip) |
+| Windows 10/11 (32-bit) | [GamePowerCenter-v1.0.0-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-x86.zip) |
+| Windows 7 (64-bit) | [GamePowerCenter-v1.0.0-win7-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-win7-x64.zip) |
+| Windows 7 (32-bit) | [GamePowerCenter-v1.0.0-win7-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-win7-x86.zip) |
 
 **Important:** Please download the package that matches your Windows version and system architecture.
 
