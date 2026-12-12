@@ -12210,7 +12210,13 @@ namespace QuickPlayCSharp.UI
                         item.IsSelected = true;
                         await RenameSoftlistRootAsync(contextPlatformConfig.PlatformName);
                     };
-                    menu.Items.Add(mnuRenameSoftlist);
+                    // 保留重新命名功能的程式碼與事件處理，但不加入右鍵選單。
+
+                    // Softlist Root 的基本操作順序比照 MAME。
+                    int exportMenuIndex = menu.Items.IndexOf(mnuExportSoftlist);
+                    object exportMenuItem = menu.Items[exportMenuIndex];
+                    menu.Items.RemoveAt(exportMenuIndex);
+                    menu.Items.Insert(2, exportMenuItem);
                 }
 
                 if (contextSoftlistResolution?.PlatformLayer == SoftlistPlatformResolver.Layer.Root &&
@@ -12275,6 +12281,16 @@ namespace QuickPlayCSharp.UI
                         BuildPlatformBasicGameDataForPlatform(contextPlatformConfig.PlatformName);
                     };
                     menu.Items.Add(mnuBuildBasic);
+                    int buildMenuIndex = menu.Items.IndexOf(mnuBuildBasic);
+                    object buildMenuItem = menu.Items[buildMenuIndex];
+                    menu.Items.RemoveAt(buildMenuIndex);
+                    menu.Items.Insert(4, buildMenuItem);
+
+                    // MAME 的順序是圖片／說明書位置在前，說明檔位置在後。
+                    // 隱藏 Softlist 重新命名項目後，集合索引相應調整。
+                    object imageSettingsMenuItem = menu.Items[7];
+                    menu.Items.RemoveAt(7);
+                    menu.Items.Insert(6, imageSettingsMenuItem);
                 }
 
                 // Softlist 第二層容器與第三層 Software List 節點不是一般平台匯入／匯出目標。
