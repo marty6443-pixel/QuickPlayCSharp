@@ -9928,8 +9928,13 @@ namespace QuickPlayCSharp.UI
                             if (string.IsNullOrWhiteSpace(resolvedPath)) continue;
                             NormalizeGameRomNameSemantics(rom);
                             rom.Platform = newName;
-                            rom.RomPath = Path.GetDirectoryName(resolvedPath) ?? string.Empty;
-                            rom.RomFileName = Path.GetFileNameWithoutExtension(resolvedPath);
+                            // Softlist 的 RomPath 與一般平台相同，必須保存完整檔案路徑。
+                            // 原本只保存資料夾，匯入整個 Softlist 階層後清單便會遺失檔名。
+                            rom.RomPath = resolvedPath;
+                            // RomFileName 優先保留 Softlist XML 的內部 short name；
+                            // 僅在舊資料沒有值時，才以實際檔名補足。
+                            if (string.IsNullOrWhiteSpace(rom.RomFileName))
+                                rom.RomFileName = Path.GetFileNameWithoutExtension(resolvedPath);
                             rom.Extension = Path.GetExtension(resolvedPath);
                             rom.IsFileMissing = false;
                             rom.IsNameExchanged = false;
@@ -17347,15 +17352,31 @@ namespace QuickPlayCSharp.UI
                         softProcessed++;
                         scanProgressWindow?.SetCurrent(soft.Name);
                         string foundPath = "";
-                        if (verifiedSoftlist != null && !verifiedSoftlist.Contains(soft.Name ?? string.Empty))
+                        Emulator softlistEmulator = ResolveSoftlistEmulatorForCompatibility(
+                            targetPlatformConfig,
+                            fileNameWithoutExt,
+                            soft.Compatibility,
+                            soft.Title,
+                            soft.Name,
+                            assignedEmu);
+
+                        if (verifiedSoftlist != null &&
+                            !soft.NoROMDISK &&
+                            !soft.IsAllNoDump &&
+                            !verifiedSoftlist.Contains(soft.Name ?? string.Empty))
                         {
                             lostList.Add($"{soft.Name} - MAME 驗證未通過或未回報 OK");
                             scanProgressWindow?.SetCounts(softProcessed, foundCount, lostList.Count);
                             continue;
                         }
 
-                        // 核心判斷邏輯
-                        if (string.IsNullOrEmpty(soft.DiskName))
+                        // NoROMDISK：直接使用此遊戲所指派的模擬器執行檔。
+                        // 其他情況仍照原本規則搜尋 ZIP / CHD。
+                        if (soft.NoROMDISK)
+                        {
+                            foundPath = softlistEmulator.ExecutablePath;
+                        }
+                        else if (string.IsNullOrEmpty(soft.DiskName))
                         {
                             // 先找自身代號的 zip
                             foundPath = FindFileInDirectories(advancedScanWin.ArcadeRomDirectories, $"{soft.Name}.zip");
@@ -17413,6 +17434,12 @@ namespace QuickPlayCSharp.UI
                             }
                         }
 
+                        // IsAllNoDump：只有 ROM / CHD 搜尋均失敗時才回退到模擬器執行檔。
+                        if (string.IsNullOrEmpty(foundPath) && soft.IsAllNoDump)
+                        {
+                            foundPath = softlistEmulator.ExecutablePath;
+                        }
+
                         // 配對成功後的處理
                         if (!string.IsNullOrEmpty(foundPath))
                         {
@@ -17430,13 +17457,7 @@ namespace QuickPlayCSharp.UI
                                 Language = InferLanguageFromGameName(
                                     !string.IsNullOrWhiteSpace(soft.Title) ? soft.Title : soft.Name),
                                 Platform = currentPlatform ?? string.Empty,
-                                Emulator = ResolveSoftlistEmulatorForCompatibility(
-                                    targetPlatformConfig,
-                                    fileNameWithoutExt,
-                                    soft.Compatibility,
-                                    soft.Title,
-                                    soft.Name,
-                                    assignedEmu),
+                                Emulator = softlistEmulator,
                                 IsSoftlist = true,
                                 SoftlistPlatform = fileNameWithoutExt ?? string.Empty,
                             };
@@ -17931,9 +17952,26 @@ namespace QuickPlayCSharp.UI
                         string foundPath = "";
                         if (isFBNeoArcade)
                         {
-                            if (fbneoScanResults.TryGetValue(game.Name, out FBNeoScanResult? fbneoResult) && fbneoResult.Found)
+                            bool fbneoNoRomDisk = game.Roms == null || game.Roms.Count == 0;
+                            bool fbneoAllNoDump = game.Roms != null &&
+                                !game.Roms.Any(r => !string.Equals(
+                                    r.Status,
+                                    "nodump",
+                                    StringComparison.OrdinalIgnoreCase));
+
+                            if (fbneoNoRomDisk)
+                            {
+                                // NoROMDISK 優先於 ZIP 掃描結果，直接指定模擬器執行檔。
+                                foundPath = assignedEmu.ExecutablePath;
+                            }
+                            else if (fbneoScanResults.TryGetValue(game.Name, out FBNeoScanResult? fbneoResult) && fbneoResult.Found)
                             {
                                 foundPath = fbneoResult.RomPath;
+                            }
+                            else if (fbneoAllNoDump)
+                            {
+                                // IsAllNoDump：先完成原本 ZIP 掃描，失敗才回退至執行檔。
+                                foundPath = assignedEmu.ExecutablePath;
                             }
                             else
                             {
@@ -40007,6 +40045,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     {
                         software.DiskName = diskElem.Attribute("name")?.Value ?? string.Empty;
                     }
+
+                    // 與 MAME XML parser 使用相同的兩項 Criteria。
+                    bool hasSoftlistRom = sw.Descendants().Any(e =>
+                        e.Name.LocalName.Equals("rom", StringComparison.OrdinalIgnoreCase));
+                    bool hasSoftlistDisk = sw.Descendants().Any(e =>
+                        e.Name.LocalName.Equals("disk", StringComparison.OrdinalIgnoreCase));
+                    software.NoROMDISK = !hasSoftlistRom && !hasSoftlistDisk;
+                    software.IsAllNoDump = !sw.Descendants()
+                        .Where(e => e.Name.LocalName.Equals("rom", StringComparison.OrdinalIgnoreCase))
+                        .Any(e => !string.Equals(
+                            e.Attribute("status")?.Value ?? "good",
+                            "nodump",
+                            StringComparison.OrdinalIgnoreCase));
+
                     list.Add(software);
                 }
             }

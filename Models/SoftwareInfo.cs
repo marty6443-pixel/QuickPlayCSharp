@@ -22,6 +22,9 @@ namespace QuickPlayCSharp.Models
         // MAME Softlist XML 的 sharedfeat name="compatibility" value。
         public string Compatibility { get; set; } = string.Empty;
         public string DiskName { get; set; } = string.Empty; // 🌟 儲存從 <disk name="..."> 解析出來的名稱
+        // 與 MAME GameInfo 使用相同定義：完全沒有 ROM/Disk；或所有 ROM 均為 nodump。
+        public bool NoROMDISK { get; set; } = false;
+        public bool IsAllNoDump { get; set; } = false;
         public List<SoftwareRomInfo> Roms { get; set; } = new List<SoftwareRomInfo>();
     }
 
