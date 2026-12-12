@@ -23,7 +23,7 @@ Browse your collection through a visual card-based interface with game artwork a
 
 ### Supported Operating Systems
 
-GPC v1.0.0 provides separate packages for the following Windows versions and architectures:
+GPC v1.0.1 provides separate packages for the following Windows versions and architectures:
 
 | Operating System | Download Package |
 |---|---|
