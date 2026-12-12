@@ -85,7 +85,64 @@ internal static class RomCacheSqliteStore
         }
     }
 
-    public static bool IsValidDatabase(string path)
+    // 啟動前先以順序讀取方式預熱 SQLite 主資料庫與 WAL，讓 Windows
+    // 將檔案頁面放入系統檔案快取，避免 HDD 冷啟動時 quick_check 產生大量隨機讀取。
+    // 使用固定大小緩衝區，不將整個資料庫載入 Managed Heap；預讀失敗只記錄警告，
+    // 不阻止後續 SQLite 驗證，實際資料一致性仍由 SQLite 自己負責。
+    public static void PreloadDatabaseFilesForStartup(string databasePath)
+    {
+        var totalTimer = Stopwatch.StartNew();
+        long totalBytes = 0;
+        int successCount = 0;
+        int failureCount = 0;
+        string[] paths = { databasePath, databasePath + "-wal" };
+
+        foreach (string path in paths)
+        {
+            if (!File.Exists(path))
+                continue;
+
+            var fileTimer = Stopwatch.StartNew();
+            long bytesRead = 0;
+            try
+            {
+                // 允許 SQLite 以正常分享模式開啟資料庫；預讀本身不取得寫入鎖。
+                using var stream = new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: 4 * 1024 * 1024,
+                    options: FileOptions.SequentialScan);
+                byte[] buffer = new byte[4 * 1024 * 1024];
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                    bytesRead += read;
+
+                totalBytes += bytesRead;
+                successCount++;
+                double mb = bytesRead / 1024d / 1024d;
+                double mbPerSecond = fileTimer.Elapsed.TotalSeconds > 0
+                    ? mb / fileTimer.Elapsed.TotalSeconds
+                    : 0;
+                QuickPlayCSharp.UI.GpcDebug.WriteLine(
+                    $"[GPC-PERF][SqlitePreload] file={Path.GetFileName(path)}; status=Completed; bytes={bytesRead}; elapsedMs={fileTimer.ElapsedMilliseconds}; throughputMBps={mbPerSecond:F2}");
+            }
+            catch (Exception ex)
+            {
+                failureCount++;
+                QuickPlayCSharp.UI.GpcDebug.WriteLine(
+                    $"[GPC-PERF][SqlitePreload] file={Path.GetFileName(path)}; status=Failed; bytesRead={bytesRead}; elapsedMs={fileTimer.ElapsedMilliseconds}; type={ex.GetType().FullName}; message={ex.Message}");
+            }
+        }
+
+        QuickPlayCSharp.UI.GpcDebug.WriteLine(
+            $"[GPC-PERF][SqlitePreloadTotal] totalBytes={totalBytes}; elapsedMs={totalTimer.ElapsedMilliseconds}; successFiles={successCount}; failedFiles={failureCount}");
+    }
+
+    // 正常啟動使用 quick_check(1) 做快速結構驗證；建立、遷移、備份等
+    // 資料庫生命週期操作仍使用完整 integrity_check。
+    public static bool IsValidDatabase(string path, bool fullIntegrityCheck = true)
     {
         var validationTimer = Stopwatch.StartNew();
         string validationStage = "Precheck";
@@ -142,11 +199,16 @@ internal static class RomCacheSqliteStore
                 connection.Open();
                 connectionOpenMs = stageTimer.ElapsedMilliseconds;
 
-                validationStage = "IntegrityCheck";
+                validationStage = fullIntegrityCheck ? "IntegrityCheck" : "QuickCheck";
                 stageTimer.Restart();
                 using (var integrity = connection.CreateCommand())
                 {
-                    integrity.CommandText = "PRAGMA integrity_check;";
+                    // quick_check(1) 仍檢查資料庫頁面與 B-tree 結構，
+                    // 但省略完整 integrity_check 中較昂貴的索引一致性交叉檢查。
+                    // 正常啟動採快速檢查；建立／遷移／備份等重要操作保留完整檢查。
+                    integrity.CommandText = fullIntegrityCheck
+                        ? "PRAGMA integrity_check;"
+                        : "PRAGMA quick_check(1);";
                     if (!string.Equals(Convert.ToString(integrity.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
                     {
                         integrityCheckMs = stageTimer.ElapsedMilliseconds;
@@ -204,7 +266,7 @@ internal static class RomCacheSqliteStore
                 long databaseFileBytes = 0;
                 try { if (File.Exists(path)) databaseFileBytes = new FileInfo(path).Length; } catch { }
                 QuickPlayCSharp.UI.GpcDebug.WriteLine(
-                    $"[GPC-PERF][SqliteValidationDetail] totalMs={validationTimer.ElapsedMilliseconds}; databaseFileBytes={databaseFileBytes}; connectionOpenMs={connectionOpenMs}; integrityCheckMs={integrityCheckMs}; schemaVersionMs={schemaVersionMs}; romCountMs={romCountMs}; metadataCountMs={metadataCountMs}; matchingFirstChanceExceptions={matchingFirstChanceExceptions}; finalStage={validationStage}");
+                    $"[GPC-PERF][SqliteValidationDetail] totalMs={validationTimer.ElapsedMilliseconds}; validationMode={(fullIntegrityCheck ? "FullIntegrityCheck" : "QuickCheck")}; databaseFileBytes={databaseFileBytes}; connectionOpenMs={connectionOpenMs}; integrityCheckMs={integrityCheckMs}; schemaVersionMs={schemaVersionMs}; romCountMs={romCountMs}; metadataCountMs={metadataCountMs}; matchingFirstChanceExceptions={matchingFirstChanceExceptions}; finalStage={validationStage}");
             }
         }
         finally

@@ -6989,6 +6989,11 @@ namespace QuickPlayCSharp.UI
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             var perfTimer = Stopwatch.StartNew();
+            bool startupWindowGuardReleased = false;
+            // 初次啟動資料、平台與 UI 狀態全部載入完成前，禁止操作主視窗。
+            // LoadingWindow 是獨立視窗，仍可正常顯示進度與接受系統繪製。
+            IsEnabled = false;
+            GpcDebug.WriteLine("[GPC-PERF][StartupWindowGuard] phase=Disabled; reason=InitialLoading");
             try
             {
             var startupTimer = Stopwatch.StartNew();
@@ -7033,6 +7038,14 @@ namespace QuickPlayCSharp.UI
                 loader.Close();
             }
 
+            // 進度視窗關閉代表初始資料與 UI 狀態還原已完成，從此刻開始允許操作主視窗。
+            if (!_windowClosingOrClosed && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+            {
+                IsEnabled = true;
+                startupWindowGuardReleased = true;
+                GpcDebug.WriteLine("[GPC-PERF][StartupWindowGuard] phase=Enabled; reason=LoadingWindowClosed");
+            }
+
             // 等初始化與載入視窗流程完成後再提示，避免警告被啟動流程中的狀態文字覆蓋。
             phaseTimer.Restart();
             await RunLightweightGameDataDiagnosticAsync();
@@ -7046,6 +7059,12 @@ namespace QuickPlayCSharp.UI
             }
             finally
             {
+                // 無論初始化正常完成或發生例外，都避免主視窗永久停留在停用狀態。
+                if (!startupWindowGuardReleased && !_windowClosingOrClosed && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
+                {
+                    IsEnabled = true;
+                    GpcDebug.WriteLine("[GPC-PERF][StartupWindowGuard] phase=Enabled; reason=InitialLoadingAborted");
+                }
                 GpcDebug.WriteLine($"[GPC-PERF][Startup] elapsedMs={perfTimer.ElapsedMilliseconds}, romCount={_allScannedRoms?.Count ?? 0}");
             }
         }
@@ -7218,7 +7237,13 @@ namespace QuickPlayCSharp.UI
             string legacySqlitePath = GetLegacyRomCacheSqlitePath();
             _useSqliteRomCache = true;
             List<RomCacheSqliteStore.LoadedRomCacheItem>? loadedRomRecords = null;
-            bool sqliteValid = await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath));
+            bool sqliteValid = await Task.Run(() =>
+            {
+                // 先順序預讀主資料庫與 WAL，再執行 SQLite quick_check；預讀失敗會記錄，
+                // 但不會略過 SQLite 自身驗證，也不會阻斷啟動。
+                RomCacheSqliteStore.PreloadDatabaseFilesForStartup(sqlitePath);
+                return RomCacheSqliteStore.IsValidDatabase(sqlitePath, fullIntegrityCheck: false);
+            });
             GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=ResolveAndValidateSqlite elapsedMs={phaseTimer.ElapsedMilliseconds}, sqliteValid={sqliteValid}, sqliteExists={File.Exists(sqlitePath)}, legacyExists={File.Exists(legacySqlitePath)}");
             phaseTimer.Restart();
 
@@ -7252,7 +7277,8 @@ namespace QuickPlayCSharp.UI
 
             GpcDebug.WriteLine($"[GPC-PERF][StartupDetail] phase=ValidateOrCreateOrMigrateSqlite elapsedMs={phaseTimer.ElapsedMilliseconds}, sqliteValidInitially={sqliteValid}");
             phaseTimer.Restart();
-            // 正常啟動時，前面的 IsValidDatabase 已執行完整 integrity_check、SchemaVersion 與 RomCount 驗證。
+            // 正常啟動時，前面的 IsValidDatabase 已執行 quick_check(1)、SchemaVersion 與 RomCount 驗證。
+            // 完整 integrity_check 保留給資料庫建立、遷移、備份及診斷等重要操作。
             // 只有資料庫原先不存在、需要建立或從舊版遷移的路徑，才在此再次驗證。
             if (!sqliteValid && !await Task.Run(() => RomCacheSqliteStore.IsValidDatabase(sqlitePath)))
                 throw new IOException("rom_data.sqlite3 驗證失敗，已停止載入，避免切換至不完整資料來源。");
@@ -20001,10 +20027,29 @@ namespace QuickPlayCSharp.UI
                     }
                 }
 
-                // 🎯【排序鍵統一重建】
-                // 名稱、公司、類型、平台、模擬器等任何欄位修改後，
-                // 都重新計算 Parent / Child 的全部 Sort*，避免排序鍵殘留舊值。
-                RebuildAllSortWeights();
+                // 遊戲名稱只影響 SortWeight，不需要重建全部 ROM 的所有排序欄位。
+                // 一般遊戲／Child 僅更新目前項目；若修改 Group Parent 名稱，
+                // 則同步更新同平台、同 GroupId 的 Child 排序鍵，維持 Parent + Child 群組順序。
+                RebuildEditSessionSortWeights(new[] { editingRom });
+
+                if (editingRom.IsGroupParent &&
+                    !string.IsNullOrWhiteSpace(editingRom.GroupId))
+                {
+                    string parentPlatform = editingRom.Platform ?? string.Empty;
+                    string parentGroupId = editingRom.GroupId!;
+
+                    foreach (GameRom child in _allScannedRoms.Where(r =>
+                        r.IsGroupChild &&
+                        string.Equals(r.Platform ?? string.Empty, parentPlatform, StringComparison.Ordinal) &&
+                        string.Equals(r.GroupId ?? string.Empty, parentGroupId, StringComparison.Ordinal)))
+                    {
+                        child.SortWeight = BuildSortWeight(
+                            child.RomName,
+                            child.Platform,
+                            editingRom.RomName ?? string.Empty);
+                        child.DisplayMargin = "24,0,0,0";
+                    }
+                }
             }
             if (e.Column.Header?.ToString() == "檔案路徑" && e.Row.Item is GameRom pathEditingRom)
             {
@@ -61145,13 +61190,18 @@ RoutedEventArgs e)
 /// </summary>
 internal static class GpcDebug
 {
-    // 正式使用版本預設關閉一般診斷輸出；需要排查問題時再暫時開啟。
+    // 僅在明確定義 GPC_DEBUG 時啟用診斷輸出；正式 Release 不會保留診斷呼叫。
+#if GPC_DEBUG
+    public static readonly bool Enabled = true;
+#else
     public static readonly bool Enabled = false;
+#endif
     private static readonly object _logLock = new object();
     private static string LogPath => Path.Combine(
         AppDomain.CurrentDomain.BaseDirectory,
         "Logs", "GPC_Debug.log");
 
+    [System.Diagnostics.Conditional("GPC_DEBUG")]
     public static void WriteLine(string? message)
     {
         if (!Enabled || string.IsNullOrWhiteSpace(message))
