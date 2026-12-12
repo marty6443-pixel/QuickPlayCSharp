@@ -10362,6 +10362,27 @@ namespace QuickPlayCSharp.UI
 
                 importedCount = importedRoms.Count;
                 ApplyGeneralPlatformNameExchangePolicy(importedRoms);
+
+                // Softlist 匯入時，名稱交換會改變 RomName；必須同步重建 SortWeight，
+                // 否則畫面會沿用匯入前（標準名稱順序）的排序鍵，直到下次啟動清洗資料才恢復正常。
+                // 只重建本次匯入平台，避免影響其他平台的排序欄位。
+                if (isSoftlistRootImport || isSoftlistDeviceImport)
+                {
+                    RebuildSortWeightsForScope(importedRoms);
+                    bool sortWeightPersisted = await ReplaceScannedPlatformInSqliteAsync(targetPlatformName);
+                    if (!sortWeightPersisted)
+                    {
+                        report.Add("Softlist SortWeight 已於記憶體重建，但 SQLite 更新失敗；下次啟動時會再次重建。");
+                        GpcDebug.WriteLine(
+                            $"[PlatformImport] Softlist SortWeight SQLite update failed; Platform={targetPlatformName}; GameCount={importedRoms.Count}");
+                    }
+                    else
+                    {
+                        GpcDebug.WriteLine(
+                            $"[PlatformImport] Softlist SortWeight rebuilt and persisted; Platform={targetPlatformName}; GameCount={importedRoms.Count}");
+                    }
+                }
+
                 LogImportStage("ApplyNameExchangePolicy");
 
                 try
