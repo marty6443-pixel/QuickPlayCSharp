@@ -21,6 +21,7 @@
     <Product>GamePowerCenter</Product>
     <Description>GamePowerCenter - 復古遊戲管理前端</Description>
     <LangVersion>latest</LangVersion>
+    <!-- GPC global diagnostic logging is disabled for this release. -->
   </PropertyGroup>
 
   <!-- .NET 6 is selected only for an explicit Windows 7 compatibility build. -->
@@ -101,5 +102,6 @@
       <LogicalName>GamePowerCenter.Data.SoftlistMapping.json</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+
 
 </Project>

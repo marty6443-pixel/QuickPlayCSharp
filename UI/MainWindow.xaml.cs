@@ -3632,6 +3632,7 @@ namespace QuickPlayCSharp.UI
         public MainWindow()
         {
             var constructorTimer = Stopwatch.StartNew();
+            GpcDebug.WriteLine($"[GPC_DEBUG][Enabled] GPC global diagnostic logging is active; assembly={System.Reflection.Assembly.GetExecutingAssembly().GetName().Version}; baseDirectory={AppDomain.CurrentDomain.BaseDirectory}");
             GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=Begin; framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}; os={Environment.OSVersion}; process64Bit={Environment.Is64BitProcess}");
             InitializeComponent();
             GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=InitializeComponent elapsedMs={constructorTimer.ElapsedMilliseconds}");
@@ -8323,6 +8324,130 @@ namespace QuickPlayCSharp.UI
             return ResolveCustomIconPath(iconRef, "series", defaultIcon);
         }
 
+        // 群組建立／解散不會改變平台結構、圖示或系列定義，只會改變各節點遊戲數。
+        // 因此在群組專用刷新流程中保留既有 TreeView，僅更新數字，避免重建數百個節點與圖示。
+        private void RefreshPlatformTreeViewCountsOnly()
+        {
+            if (PlatformTreeView == null || _allScannedRoms == null)
+                return;
+
+            var platformCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var seriesCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            int favoriteCount = 0;
+            int allGamesCount = 0;
+
+            foreach (var rom in _allScannedRoms)
+            {
+                if (rom == null)
+                    continue;
+
+                if (rom.IsFavorite && !rom.IsGroupParent)
+                    favoriteCount++;
+
+                if (rom.IsGroupChild)
+                    continue;
+
+                allGamesCount++;
+                string platform = rom.Platform ?? string.Empty;
+                if (platformCounts.TryGetValue(platform, out int count))
+                    platformCounts[platform] = count + 1;
+                else
+                    platformCounts[platform] = 1;
+
+                string series = rom.Series ?? string.Empty;
+                if (!string.IsNullOrEmpty(series))
+                {
+                    if (seriesCounts.TryGetValue(series, out int seriesCount))
+                        seriesCounts[series] = seriesCount + 1;
+                    else
+                        seriesCounts[series] = 1;
+                }
+            }
+
+            void SetNodeCount(TreeViewItem node, int count)
+            {
+                if (node.Header is not StackPanel stack)
+                    return;
+
+                var textBlock = stack.Children.OfType<TextBlock>().FirstOrDefault();
+                if (textBlock == null)
+                    return;
+
+                string tag = node.Tag?.ToString() ?? string.Empty;
+                if (tag == "FAVORITE_GAMES")
+                    textBlock.Text = string.Format(LocalizationManager.GetString("MainFavoritesCount"), favoriteCount);
+                else if (tag == "ALL_GAMES")
+                    textBlock.Text = string.Format(LocalizationManager.GetString("MainAllGamesCount"), allGamesCount);
+                else
+                {
+                    string current = textBlock.Text ?? string.Empty;
+                    int suffixStart = current.LastIndexOf(" (", StringComparison.Ordinal);
+                    if (suffixStart >= 0 && current.EndsWith(")", StringComparison.Ordinal))
+                        textBlock.Text = current.Substring(0, suffixStart) + $" ({count})";
+                }
+            }
+
+            // 回傳此節點底下實際平台名稱集合；Softlist root/category 與分類節點
+            // 以其葉節點平台加總，避免重複計算同一平台。
+            HashSet<string> UpdateNode(TreeViewItem node)
+            {
+                var descendantPlatforms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var childObject in node.Items)
+                {
+                    if (childObject is TreeViewItem child)
+                    {
+                        var childPlatforms = UpdateNode(child);
+                        descendantPlatforms.UnionWith(childPlatforms);
+                    }
+                }
+
+                string tag = node.Tag?.ToString() ?? string.Empty;
+                int count = 0;
+
+                if (tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                {
+                    string platformName = tag.Substring(5);
+                    if (node.Items.Count == 0)
+                    {
+                        descendantPlatforms.Add(platformName);
+                        if (platformCounts.TryGetValue(platformName, out int platformCount))
+                            count = platformCount;
+                    }
+                    else
+                    {
+                        foreach (string name in descendantPlatforms)
+                            if (platformCounts.TryGetValue(name, out int descendantCount))
+                                count += descendantCount;
+                    }
+                    SetNodeCount(node, count);
+                }
+                else if (tag.StartsWith("CAT_", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (string name in descendantPlatforms)
+                        if (platformCounts.TryGetValue(name, out int categoryCount))
+                            count += categoryCount;
+                    SetNodeCount(node, count);
+                }
+                else if (tag.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase))
+                {
+                    string seriesName = tag.Substring(7);
+                    if (seriesCounts.TryGetValue(seriesName, out int seriesCount))
+                        count = seriesCount;
+                    SetNodeCount(node, count);
+                }
+                else if (tag == "FAVORITE_GAMES")
+                    SetNodeCount(node, favoriteCount);
+                else if (tag == "ALL_GAMES")
+                    SetNodeCount(node, allGamesCount);
+
+                return descendantPlatforms;
+            }
+
+            foreach (var rootObject in PlatformTreeView.Items)
+                if (rootObject is TreeViewItem root)
+                    UpdateNode(root);
+        }
+
         private void UpdatePlatformTreeView()
         {
             // ====================================================================
@@ -11048,6 +11173,83 @@ namespace QuickPlayCSharp.UI
         /// 套用 Softlist 分析視窗的勾選結果：勾選者建立／校正，不勾選者移除平台設定。
         /// 平台基本資料與群組恢復資料永遠不在此流程刪除。
         /// </summary>
+        private static string PrepareSoftlistBatchScanLog()
+        {
+            string logDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
+            Directory.CreateDirectory(logDirectory);
+
+            string logPath = Path.Combine(logDirectory, "SoftlistBatchScan.log");
+            if (File.Exists(logPath))
+                File.Delete(logPath);
+
+            return logPath;
+        }
+
+        private static void WriteSoftlistBatchScanLog(
+            string logPath,
+            string rootPlatform,
+            IReadOnlyList<CustomPlatformConfig> targets,
+            IReadOnlyList<(string Platform, bool Success, int RomCount, string Error)> results,
+            bool stoppedByUser,
+            DateTime startedAt,
+            TimeSpan elapsed,
+            Exception? batchException = null)
+        {
+            try
+            {
+                var log = new StringBuilder();
+                log.AppendLine("GamePowerCenter - Softlist Batch Scan Log");
+                log.AppendLine($"開始時間：{startedAt:yyyy-MM-dd HH:mm:ss}");
+                log.AppendLine($"完成／記錄時間：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                log.AppendLine($"根平台：{rootPlatform}");
+                log.AppendLine($"目標平台數：{targets.Count}");
+                log.AppendLine($"已處理：{results.Count}");
+                log.AppendLine($"成功：{results.Count(x => x.Success)}");
+                log.AppendLine($"失敗：{results.Count(x => !x.Success)}");
+                log.AppendLine($"未開始：{Math.Max(0, targets.Count - results.Count)}");
+                log.AppendLine($"使用者中止：{(stoppedByUser ? "是" : "否")}");
+                log.AppendLine($"總耗時：{elapsed:hh\\:mm\\:ss}");
+                log.AppendLine();
+
+                var resultLookup = results
+                    .GroupBy(x => x.Platform, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
+
+                log.AppendLine("平台掃描明細");
+                log.AppendLine(new string('-', 72));
+                foreach (var target in targets)
+                {
+                    if (resultLookup.TryGetValue(target.PlatformName ?? string.Empty, out var result))
+                    {
+                        log.AppendLine($"平台：{result.Platform}");
+                        log.AppendLine($"結果：{(result.Success ? "成功" : "失敗")}");
+                        log.AppendLine($"ROM 數量：{result.RomCount}");
+                        if (!result.Success)
+                            log.AppendLine($"失敗原因：{(string.IsNullOrWhiteSpace(result.Error) ? "未提供錯誤訊息" : result.Error)}");
+                    }
+                    else
+                    {
+                        log.AppendLine($"平台：{target.PlatformName}");
+                        log.AppendLine("結果：未開始");
+                        log.AppendLine($"原因：{(stoppedByUser ? "使用者要求停止批次掃描。" : "批次掃描尚未執行到此平台。")}");
+                    }
+                    log.AppendLine(new string('-', 72));
+                }
+
+                if (batchException != null)
+                {
+                    log.AppendLine("批次未預期例外");
+                    log.AppendLine(batchException.ToString());
+                }
+
+                File.WriteAllText(logPath, log.ToString(), new UTF8Encoding(true));
+            }
+            catch (Exception logException)
+            {
+                GpcDebug.WriteLine($"[SoftlistBatchScan][LogWriteFailure] {logException}");
+            }
+        }
+
         public async Task<bool> ExecuteSoftlistAutoScanAsync(
             CustomPlatformConfig rootConfig,
             IReadOnlyList<SoftlistAnalyzePlatformSettings> selections,
@@ -11098,6 +11300,9 @@ namespace QuickPlayCSharp.UI
                 return false;
             AdvancedScanBatchOptions batchOptions = settingsWindow.CreateBatchOptions();
 
+            // 每次真正開始批次前，只清除本功能專用的上一份 Log。
+            string batchLogPath = PrepareSoftlistBatchScanLog();
+
             var progressWindow = new RomScanProgressWindow { Owner = dialogOwner };
             progressWindow.EnableBatchMode();
             progressWindow.SetBatchCounts(0, targets.Count, 0, 0, targets.Count);
@@ -11109,6 +11314,7 @@ namespace QuickPlayCSharp.UI
             int succeeded = 0;
             int failed = 0;
             bool stoppedByUser = false;
+            DateTime batchStartedAt = DateTime.Now;
             var batchTimer = Stopwatch.StartNew();
 
             try
@@ -11181,6 +11387,8 @@ namespace QuickPlayCSharp.UI
 
                 int notStarted = targets.Count - results.Count;
                 batchTimer.Stop();
+                WriteSoftlistBatchScanLog(
+                    batchLogPath, root.PlatformName, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed);
                 RefreshListKeepSearchMode();
 
                 int totalRoms = results.Where(x => x.Success).Sum(x => x.RomCount);
@@ -11230,8 +11438,11 @@ namespace QuickPlayCSharp.UI
                     : string.Format(LocalizationManager.GetString("ScanProgress_BatchStatusComplete"), succeeded, failed);
                 return !stoppedByUser && failed == 0;
             }
-            catch
+            catch (Exception batchException)
             {
+                batchTimer.Stop();
+                WriteSoftlistBatchScanLog(
+                    batchLogPath, root.PlatformName, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed, batchException);
                 progressWindow.CloseWithoutCancellation();
                 throw;
             }
@@ -34169,8 +34380,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     BuildGroupIndex();
                     LogGroupCreatePhase("BuildGroupIndex");
 
-                    RebuildAllSortWeights();
-                    LogGroupCreatePhase("RebuildAllSortWeights");
+                    // 群組建立只會改變新 Parent 與本次選取的 Child；
+                    // 不必為 23 萬筆 ROM 全面重算排序欄位。
+                    RebuildSortWeightsForScope(selectedRoms.Append(groupParent).ToList());
+                    LogGroupCreatePhase("RebuildChangedGroupSortWeights");
 
                     // 建立群組完成後一律展開 Parent，並在唯一一次 Full Save 前
                     // 完成展開狀態與 Child 可見狀態設定，避免為了展開而重複儲存。
@@ -34333,7 +34546,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     RemovePlatformGroupRecovery(parentRom.Platform, parentRom.GroupId);
 
                     BuildGroupIndex();
-                    RebuildAllSortWeights();
+                    // 解散群組只影響該群組的 Child；只重建這些資料的排序欄位。
+                    RebuildSortWeightsForScope(children);
 
                     // 手動解除群組後，Child → 一般 Game 是「實際快取狀態」的變更。
                     // F5 時無法靠 Delta 把舊 Child Key 轉成新的 Game Key。
@@ -38221,8 +38435,8 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (updatePlatformTree)
             {
                 phaseTimer.Restart();
-                UpdatePlatformTreeView();
-                LogPhase("UpdatePlatformTreeView");
+                RefreshPlatformTreeViewCountsOnly();
+                LogPhase("RefreshPlatformTreeViewCountsOnly");
             }
             else
             {
