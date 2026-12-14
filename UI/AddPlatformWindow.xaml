@@ -1,4 +1,4 @@
-<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
+﻿<Window x:Class="QuickPlayCSharp.UI.AddPlatformWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:QuickPlayCSharp.Core"
@@ -281,7 +281,8 @@
                     <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <TextBlock Text="{loc:Loc SuggestedIconNameLabel}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="TxtSuggestedIconName_Softlist" Grid.Column="1" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtSuggestedIconName_Softlist" Grid.Column="1" VerticalAlignment="Center"
+                                   PreviewMouseLeftButtonDown="SuggestedIconName_PreviewMouseLeftButtonDown" Cursor="Hand"/>
                     </Grid>
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -382,7 +383,8 @@
                         <Button Grid.Column="3" Content="{loc:Loc APW_OpenIconFolder}" Height="25" Margin="5,0,0,0" Click="BtnOpenPlatformIconFolder_Click" VerticalAlignment="Center" VerticalContentAlignment="Center"/>
                     </Grid>
                     <TextBlock Text="{loc:Loc SuggestedIconNameLabel}" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="7"/>
-                    <TextBlock x:Name="TxtSuggestedIconName_Device" Grid.Column="1" Grid.Row="7" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtSuggestedIconName_Device" Grid.Column="1" Grid.Row="7" VerticalAlignment="Center"
+                               PreviewMouseLeftButtonDown="SuggestedIconName_PreviewMouseLeftButtonDown" Cursor="Hand"/>
                     <TextBlock Text="{loc:Loc APW_OnlineImageSearchName}" VerticalAlignment="Center" Margin="0,8,10,0" Grid.Row="8" TextWrapping="Wrap"/>
                     <TextBox x:Name="TxtOnlineImageSearchPlatformName_Device" Height="25" Grid.Column="1" Grid.Row="8" VerticalContentAlignment="Center" Margin="0,8,0,0" ToolTip="{loc:Loc APW_OnlineImageSearchTip}" VerticalAlignment="Center"/>
                 </Grid>

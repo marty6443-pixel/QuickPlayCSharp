@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5986,7 +5986,7 @@ GPC 버전: {4}
     <value>분석 결과를 클립보드에 복사했습니다.</value>
   </data>
   <data name="SoftlistMappingCompareStatus" xml:space="preserve">
-    <value>비교 완료: 3단계 플랫폼 {0}개, 4단계 XML {1}개. 존재하지 않는 XML은 숨겼습니다. 제외된 Clone: {2}</value>
+    <value>비교 완료: 3단계 플랫폼 {0}개, 4단계 XML {1}개. 존재하지 않는 XML은 숨겼습니다.</value>
   </data>
   <data name="SoftlistSelectAllButton" xml:space="preserve">
     <value>모두 선택</value>
@@ -6318,5 +6318,14 @@ CHD 경로: {1}</value></data>
   </data>
   <data name="ParserStatusDatabaseFailed" xml:space="preserve">
     <value>데이터베이스 생성에 실패했습니다.</value>
+  </data>
+  <data name="SoftlistFirstEmulatorMustBeMameWarning" xml:space="preserve">
+    <value>각 Softlist 루트의 첫 번째 에뮬레이터 설정은 MAME 실행 파일을 사용해야 합니다. 다음 플랫폼은 이 조건을 충족하지 않습니다: {0}. 경고일 뿐이며 저장은 계속됩니다.</value>
+  </data>
+  <data name="SoftlistBasicImportSelectAll" xml:space="preserve">
+    <value>전체 선택</value>
+  </data>
+  <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
+    <value>전체 선택 해제</value>
   </data>
 </root>

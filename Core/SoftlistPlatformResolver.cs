@@ -39,6 +39,26 @@ namespace QuickPlayCSharp.Core
 
         public static Resolution Resolve(CustomPlatformConfig? platform, IReadOnlyCollection<CustomPlatformConfig>? platforms = null)
         {
+            Dictionary<string, CustomPlatformConfig> lookup = new Dictionary<string, CustomPlatformConfig>(StringComparer.OrdinalIgnoreCase);
+            if (platforms != null)
+            {
+                foreach (CustomPlatformConfig item in platforms)
+                {
+                    string key = (item.PlatformName ?? string.Empty).Trim();
+                    if (key.Length > 0 && !lookup.ContainsKey(key))
+                        lookup[key] = item;
+                }
+            }
+            return ResolveWithLookup(platform, platforms == null ? null : lookup);
+        }
+
+        /// <summary>
+        /// Resolves Softlist metadata using a prebuilt platform lookup. Callers that
+        /// resolve many platforms should build the lookup once and reuse it.
+        /// </summary>
+        public static Resolution ResolveWithLookup(CustomPlatformConfig? platform,
+            IReadOnlyDictionary<string, CustomPlatformConfig>? platformLookup)
+        {
             if (platform == null)
                 return new Resolution { Version = Architecture.NotSoftlist };
 
@@ -61,41 +81,30 @@ namespace QuickPlayCSharp.Core
             if (hasRole)
             {
                 Layer metadataLayer = RoleToLayer(role);
-
-                // 只有明確的 SoftlistRoot / SoftlistCategory / SoftlistDevice
-                // 才屬於新版 Softlist。General、ArcadeRoot 等其他平台角色
-                // 不可因為 Role 非空就被誤判成 Softlist。
                 if (metadataLayer == Layer.Unknown)
                     return new Resolution { Version = Architecture.NotSoftlist };
 
                 string anomaly = string.Empty;
-                if (metadataLayer == Layer.Unknown)
-                    anomaly = $"PlatformRole 值不受辨識：{role}";
-                else if (metadataLayer != Layer.Root && string.IsNullOrWhiteSpace(parentName))
+                if (metadataLayer != Layer.Root && string.IsNullOrWhiteSpace(parentName))
                     anomaly = "新版 Softlist 子平台缺少 ParentPlatformName";
                 else if (metadataLayer == Layer.Root && !string.IsNullOrWhiteSpace(parentName))
                     anomaly = "SoftlistRoot 不應設定 ParentPlatformName";
-                else if (metadataLayer != Layer.Root && platforms != null &&
-                         !platforms.Any(p => string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase)))
+                else if (metadataLayer != Layer.Root && platformLookup != null && !platformLookup.ContainsKey(parentName))
                     anomaly = $"ParentPlatformName 指向不存在的平台：{parentName}";
                 else if (metadataLayer == Layer.Device && string.IsNullOrWhiteSpace(deviceXml))
                     anomaly = "SoftlistDevice 缺少 DeviceXmlPath";
                 else if (metadataLayer == Layer.Category && !string.IsNullOrWhiteSpace(deviceXml))
                     anomaly = "SoftlistCategory 不應設定 DeviceXmlPath";
-                else if (metadataLayer != Layer.Root && platforms != null)
+                else if (metadataLayer != Layer.Root && platformLookup != null &&
+                         platformLookup.TryGetValue(parentName, out CustomPlatformConfig? parent))
                 {
-                    CustomPlatformConfig? parent = platforms.FirstOrDefault(p =>
-                        string.Equals(p.PlatformName, parentName, StringComparison.OrdinalIgnoreCase));
-                    if (parent != null)
-                    {
-                        Layer expectedParentLayer = metadataLayer == Layer.Category ? Layer.Root : Layer.Category;
-                        Resolution parentResolution = Resolve(parent, null);
-                        if (parentResolution.PlatformLayer != expectedParentLayer ||
-                            parentResolution.Version != Architecture.Modern)
-                            anomaly = metadataLayer == Layer.Category
-                                ? "SoftlistCategory 的父平台不是新版 SoftlistRoot"
-                                : "SoftlistDevice 的父平台不是新版 SoftlistCategory";
-                    }
+                    Layer expectedParentLayer = metadataLayer == Layer.Category ? Layer.Root : Layer.Category;
+                    Resolution parentResolution = ResolveWithLookup(parent, null);
+                    if (parentResolution.PlatformLayer != expectedParentLayer ||
+                        parentResolution.Version != Architecture.Modern)
+                        anomaly = metadataLayer == Layer.Category
+                            ? "SoftlistCategory 的父平台不是新版 SoftlistRoot"
+                            : "SoftlistDevice 的父平台不是新版 SoftlistCategory";
                 }
 
                 return new Resolution
@@ -109,18 +118,17 @@ namespace QuickPlayCSharp.Core
                 };
             }
 
-            // Legacy recognition is used only when PlatformRole is empty.
             if (legacyRootName || legacyCategoryName || legacyDeviceName || scannerIsSoftlist || !string.IsNullOrWhiteSpace(deviceXml))
             {
                 Layer layer = legacyRootName ? Layer.Root :
                               legacyDeviceName || !string.IsNullOrWhiteSpace(deviceXml) ? Layer.Device :
                               legacyCategoryName ? Layer.Category : Layer.Unknown;
-                string legacyParent = ResolveLegacyParent(platform, layer, platforms);
+                string legacyParent = ResolveLegacyParentWithLookup(platform, layer, platformLookup);
                 string anomaly = string.Empty;
                 if (layer == Layer.Unknown)
                     anomaly = "舊版 Softlist 平台缺少可辨識的層級資訊";
-                else if (layer != Layer.Root && !string.IsNullOrWhiteSpace(legacyParent) && platforms != null &&
-                         !platforms.Any(p => string.Equals(p.PlatformName, legacyParent, StringComparison.OrdinalIgnoreCase)))
+                else if (layer != Layer.Root && !string.IsNullOrWhiteSpace(legacyParent) && platformLookup != null &&
+                         !platformLookup.ContainsKey(legacyParent))
                     anomaly = $"舊版父平台無法在現有平台清單中確認：{legacyParent}";
 
                 return new Resolution
@@ -147,6 +155,21 @@ namespace QuickPlayCSharp.Core
         public static string GetDisplayName(CustomPlatformConfig? platform,
             IReadOnlyCollection<CustomPlatformConfig>? platforms = null)
         {
+            Dictionary<string, CustomPlatformConfig> lookup = new Dictionary<string, CustomPlatformConfig>(StringComparer.OrdinalIgnoreCase);
+            if (platforms != null)
+            {
+                foreach (CustomPlatformConfig item in platforms)
+                {
+                    string key = (item.PlatformName ?? string.Empty).Trim();
+                    if (key.Length > 0 && !lookup.ContainsKey(key)) lookup[key] = item;
+                }
+            }
+            return GetDisplayNameWithLookup(platform, platforms == null ? null : lookup);
+        }
+
+        public static string GetDisplayNameWithLookup(CustomPlatformConfig? platform,
+            IReadOnlyDictionary<string, CustomPlatformConfig>? platformLookup)
+        {
             if (platform == null)
                 return string.Empty;
 
@@ -154,7 +177,7 @@ namespace QuickPlayCSharp.Core
             if (fullName.Length == 0)
                 return string.Empty;
 
-            Resolution resolution = Resolve(platform, platforms);
+            Resolution resolution = ResolveWithLookup(platform, platformLookup);
             if (!resolution.IsSoftlist)
                 return fullName;
 
@@ -227,14 +250,14 @@ namespace QuickPlayCSharp.Core
             return Layer.Unknown;
         }
 
-        private static string ResolveLegacyParent(CustomPlatformConfig platform, Layer layer,
-            IReadOnlyCollection<CustomPlatformConfig>? platforms)
+        private static string ResolveLegacyParentWithLookup(CustomPlatformConfig platform, Layer layer,
+            IReadOnlyDictionary<string, CustomPlatformConfig>? platformLookup)
         {
             string configuredParent = (platform.ParentPlatformName ?? string.Empty).Trim();
             if (!string.IsNullOrWhiteSpace(configuredParent))
             {
-                if (platforms != null && !platforms.Any(p => string.Equals(p.PlatformName, configuredParent, StringComparison.OrdinalIgnoreCase)) &&
-                    layer == Layer.Device && platforms.Any(p => string.Equals(p.PlatformName, configuredParent + "-SL", StringComparison.OrdinalIgnoreCase)))
+                if (platformLookup != null && !platformLookup.ContainsKey(configuredParent) &&
+                    layer == Layer.Device && platformLookup.ContainsKey(configuredParent + "-SL"))
                     return configuredParent + "-SL";
                 return configuredParent;
             }
@@ -252,16 +275,13 @@ namespace QuickPlayCSharp.Core
 
             if (layer == Layer.Category || layer == Layer.Device)
             {
-                if (platforms != null)
-                {
-                    CustomPlatformConfig? root = platforms.FirstOrDefault(p =>
-                        string.Equals(p.PlatformName, "Softlist", StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(p.ScannerType, "Softlist", StringComparison.OrdinalIgnoreCase));
-                    if (root != null) return root.PlatformName;
-                }
+                if (platformLookup != null && platformLookup.TryGetValue("Softlist", out CustomPlatformConfig? root) &&
+                    string.Equals(root.ScannerType, "Softlist", StringComparison.OrdinalIgnoreCase))
+                    return root.PlatformName;
                 return "Softlist";
             }
             return string.Empty;
         }
+
     }
 }

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5986,7 +5986,7 @@ GPC バージョン: {4}
     <value>分析結果をクリップボードにコピーしました。</value>
   </data>
   <data name="SoftlistMappingCompareStatus" xml:space="preserve">
-    <value>照合完了：第3階層プラットフォーム {0} 件、第4階層 XML {1} 件。不存在する XML は非表示です。除外した Clone：{2}</value>
+    <value>照合完了：第3階層プラットフォーム {0} 件、第4階層 XML {1} 件。不存在する XML は非表示です。</value>
   </data>
   <data name="SoftlistSelectAllButton" xml:space="preserve">
     <value>すべて選択</value>
@@ -6318,5 +6318,14 @@ CHD パス: {1}</value></data>
   </data>
   <data name="ParserStatusDatabaseFailed" xml:space="preserve">
     <value>データベースの作成に失敗しました。</value>
+  </data>
+  <data name="SoftlistFirstEmulatorMustBeMameWarning" xml:space="preserve">
+    <value>各 Softlist ルートの最初のエミュレーター設定には MAME 実行ファイルを指定する必要があります。次のプラットフォームは条件を満たしていません：{0}。これは警告のみで、保存は続行されます。</value>
+  </data>
+  <data name="SoftlistBasicImportSelectAll" xml:space="preserve">
+    <value>すべて選択</value>
+  </data>
+  <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
+    <value>すべて選択解除</value>
   </data>
 </root>

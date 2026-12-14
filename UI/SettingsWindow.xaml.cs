@@ -407,6 +407,32 @@ namespace QuickPlayCSharp.UI
         {
             if (_hasChanges)
             {
+                // 新版 Softlist Root 的第一組模擬器設定必須指向 MAME 執行檔。
+                // 以 ExecutablePath 判斷，不依賴使用者自訂的 EmulatorName。
+                // 此處只提出提醒，不阻止儲存。
+                var invalidSoftlistRoots = _allPlatforms
+                    .Where(platform =>
+                    {
+                        var resolution = SoftlistPlatformResolver.Resolve(platform, _allPlatforms);
+                        return resolution.Version == SoftlistPlatformResolver.Architecture.Modern &&
+                               resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+                    })
+                    .Where(platform => !IsMameExecutable(
+                        platform.Emulators?.FirstOrDefault()?.ExecutablePath))
+                    .Select(platform => platform.PlatformName)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .ToList();
+
+                if (invalidSoftlistRoots.Count > 0)
+                {
+                    string platformNames = string.Join(Environment.NewLine, invalidSoftlistRoots);
+                    TopmostMessageBox.Show(
+                        string.Format(LocalizationManager.GetString("SoftlistFirstEmulatorMustBeMameWarning"), platformNames),
+                        LocalizationManager.GetString("DialogTitleNotice"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+
                 try
                 {
                     this.DialogResult = true; // 物理引導 MainWindow 執行 JSON 實體檔案覆寫
@@ -416,6 +442,18 @@ namespace QuickPlayCSharp.UI
                     // 防止重複指派時的異常兜底
                 }
             }
+        }
+
+        private static bool IsMameExecutable(string? executablePath)
+        {
+            if (string.IsNullOrWhiteSpace(executablePath))
+                return false;
+
+            string executableName = System.IO.Path.GetFileNameWithoutExtension(executablePath.Trim());
+            return executableName.Equals("mame", StringComparison.OrdinalIgnoreCase) ||
+                   executableName.Equals("mame64", StringComparison.OrdinalIgnoreCase) ||
+                   executableName.StartsWith("mame_", StringComparison.OrdinalIgnoreCase) ||
+                   executableName.StartsWith("mame-", StringComparison.OrdinalIgnoreCase);
         }
 
         private string TmuArgsFix() => TxtEmuArgs.Text.Trim();

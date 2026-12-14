@@ -86,6 +86,21 @@ namespace QuickPlayCSharp.Core
             File.Move(tempPath, path);
         }
 
+        public static void DeletePlatformToolSettings(string platformName, string settingsType)
+        {
+            string path = GetPlatformSettingsPath(platformName, settingsType);
+            if (File.Exists(path)) File.Delete(path);
+
+            // 相容舊版存放於 dats 根目錄的 Softlist 分析設定。
+            if (settingsType.Equals("softlist", StringComparison.OrdinalIgnoreCase))
+            {
+                string encodedPlatform = Uri.EscapeDataString((platformName ?? string.Empty).Trim());
+                string legacyPath = Path.Combine(AppDataPathManager.DataRootDirectory,
+                    $"softlist_analyze_settings_{encodedPlatform}.json");
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
+            }
+        }
+
         public static void DeletePlatformSettings(string platformName)
         {
             foreach (string type in new[] { "mame", "softlist", "raine", "fbneo" })
@@ -188,6 +203,7 @@ namespace QuickPlayCSharp.Core
         public string MachineName { get; set; } = string.Empty;
         public bool IsChecked { get; set; } = true;
         public List<string> MatchedMachines { get; set; } = new();
+        public List<string> MachineCandidates { get; set; } = new();
     }
 }
 

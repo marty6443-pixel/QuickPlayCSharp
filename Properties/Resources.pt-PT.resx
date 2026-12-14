@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5993,7 +5993,7 @@ Os dados da plataforma com o mesmo nome serão substituídos. Cada ROM será ver
     <value>Resultados copiados para a área de transferência.</value>
   </data>
   <data name="SoftlistMappingCompareStatus" xml:space="preserve">
-    <value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos. Clones excluídos: {2}</value>
+    <value>Comparação concluída: {0} plataformas de nível 3 e {1} XML de nível 4. Os XML inexistentes estão ocultos.</value>
   </data>
   <data name="SoftlistSelectAllButton" xml:space="preserve">
     <value>Selecionar tudo</value>
@@ -6325,5 +6325,14 @@ Jogos: {2:N0}</value>
   </data>
   <data name="ParserStatusDatabaseFailed" xml:space="preserve">
     <value>Falha ao criar a base de dados.</value>
+  </data>
+  <data name="SoftlistFirstEmulatorMustBeMameWarning" xml:space="preserve">
+    <value>A primeira configuração do emulador de cada raiz Softlist tem de utilizar um executável MAME. As seguintes plataformas não cumprem este requisito: {0}. É apenas um aviso; a gravação continuará.</value>
+  </data>
+  <data name="SoftlistBasicImportSelectAll" xml:space="preserve">
+    <value>Selecionar tudo</value>
+  </data>
+  <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
+    <value>Desselecionar tudo</value>
   </data>
 </root>

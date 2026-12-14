@@ -35,6 +35,8 @@ namespace QuickPlayCSharp.Core
         public string DevicePlatformName { get; set; } = string.Empty;
         // 依 XML sharedfeat compatibility 選擇的 MAME Machine。
         public List<SoftlistMachineVariantMapping> MachineVariants { get; set; } = new();
+        // Excel 正式 Mapping 中該 XML 的完整 Machine 候選清單。
+        public List<string> MachineCandidates { get; set; } = new();
     }
 
     public sealed class SoftlistMachineVariantMapping

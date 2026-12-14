@@ -747,6 +747,50 @@ namespace QuickPlayCSharp.UI
         }
 
 
+        private void SuggestedIconName_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Alt) != ModifierKeys.Alt ||
+                sender is not TextBlock suggestedTextBlock)
+            {
+                return;
+            }
+
+            string fileName = Path.GetFileName(suggestedTextBlock.Text?.Trim() ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(fileName))
+                return;
+
+            try
+            {
+                // 不論下拉選單是否有此圖示，都先複製完整檔名（含 .ico）到剪貼簿。
+                Clipboard.SetText(fileName);
+
+                ComboBox? targetComboBox = suggestedTextBlock.Name switch
+                {
+                    nameof(TxtSuggestedIconName_Softlist) => CboPlatformIcon_Softlist,
+                    nameof(TxtSuggestedIconName_Device) => CboPlatformIcon_Device,
+                    _ => null
+                };
+
+                // 只有下拉選單確實存在該檔案時才更改平台專屬圖示。
+                if (targetComboBox != null)
+                {
+                    string? matchingIcon = targetComboBox.Items
+                        .Cast<object>()
+                        .Select(item => item?.ToString())
+                        .FirstOrDefault(item => string.Equals(item, fileName, StringComparison.OrdinalIgnoreCase));
+
+                    if (matchingIcon != null)
+                        targetComboBox.SelectedItem = matchingIcon;
+                }
+
+                e.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("取得建議圖示名稱失敗: " + ex.Message);
+            }
+        }
+
         private static string FormatSuggestedIconName(string? iconName)
         {
             if (string.IsNullOrWhiteSpace(iconName))

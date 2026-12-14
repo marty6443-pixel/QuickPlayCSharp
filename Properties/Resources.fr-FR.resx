@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5993,7 +5993,7 @@ Les données de la plateforme portant le même nom seront remplacées. Chaque RO
     <value>Résultats copiés dans le presse-papiers.</value>
   </data>
   <data name="SoftlistMappingCompareStatus" xml:space="preserve">
-    <value>Comparaison terminée : {0} plateformes de niveau 3 et {1} XML de niveau 4. Les XML absents sont masqués. Clones exclus : {2}</value>
+    <value>Comparaison terminée : {0} plateformes de niveau 3 et {1} XML de niveau 4. Les XML absents sont masqués.</value>
   </data>
   <data name="SoftlistSelectAllButton" xml:space="preserve">
     <value>Tout sélectionner</value>
@@ -6325,5 +6325,14 @@ Jeux : {2:N0}</value>
   </data>
   <data name="ParserStatusDatabaseFailed" xml:space="preserve">
     <value>Échec de la création de la base de données.</value>
+  </data>
+  <data name="SoftlistFirstEmulatorMustBeMameWarning" xml:space="preserve">
+    <value>La première configuration d’émulateur de chaque racine Softlist doit utiliser un exécutable MAME. Les plateformes suivantes ne respectent pas cette règle : {0}. Il s’agit uniquement d’un avertissement ; l’enregistrement continuera.</value>
+  </data>
+  <data name="SoftlistBasicImportSelectAll" xml:space="preserve">
+    <value>Tout sélectionner</value>
+  </data>
+  <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
+    <value>Tout désélectionner</value>
   </data>
 </root>

@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -5986,7 +5986,7 @@ GPC 版本：{4}
     <value>分析結果已複製到剪貼簿。</value>
   </data>
   <data name="SoftlistMappingCompareStatus" xml:space="preserve">
-    <value>比對完成：{0} 個第三層平台、{1} 個第四層 XML；已隱藏不存在的 XML。排除 Clone：{2}</value>
+    <value>比對完成：{0} 個第三層平台、{1} 個第四層 XML；已隱藏不存在的 XML。</value>
   </data>
   <data name="SoftlistSelectAllButton" xml:space="preserve">
     <value>全選</value>
@@ -6373,5 +6373,14 @@ CHD 路徑：{1}</value>
   </data>
   <data name="ParserStatusDatabaseFailed" xml:space="preserve">
     <value>資料庫建立失敗。</value>
+  </data>
+  <data name="SoftlistFirstEmulatorMustBeMameWarning" xml:space="preserve">
+    <value>Softlist 第二層平台的第一個模擬器設定必須使用 MAME 執行檔。以下平台目前不符合此規則：{0}。這只是提醒，仍會繼續儲存。</value>
+  </data>
+  <data name="SoftlistBasicImportSelectAll" xml:space="preserve">
+    <value>全選</value>
+  </data>
+  <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
+    <value>全不選</value>
   </data>
 </root>

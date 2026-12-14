@@ -280,6 +280,14 @@ namespace QuickPlayCSharp.UI
             new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, HashSet<string>> _softlistChildDeviceIndex =
             new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, CustomPlatformConfig> _softlistPlatformLookup =
+            new Dictionary<string, CustomPlatformConfig>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, SoftlistPlatformResolver.Resolution> _softlistResolutionLookup =
+            new Dictionary<string, SoftlistPlatformResolver.Resolution>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<CustomPlatformConfig>> _softlistCategoriesByParent =
+            new Dictionary<string, List<CustomPlatformConfig>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<CustomPlatformConfig>> _softlistDevicesByParent =
+            new Dictionary<string, List<CustomPlatformConfig>>(StringComparer.OrdinalIgnoreCase);
         // ⭕ 用來持久化紀錄最後選擇遊戲的路徑檔（放到軟體執行目錄下）
         private readonly string _lastSelectedRomPathFile = Path.Combine(AppDataPathManager.DataDirectory, "last_selected_rom.txt");
         // ⭕ 連續按鍵搜尋緩衝區
@@ -4170,21 +4178,42 @@ namespace QuickPlayCSharp.UI
         private CustomPlatformConfig? FindSoftlistPlatformConfig(string? platformName)
         {
             if (string.IsNullOrWhiteSpace(platformName)) return null;
-            return (_customPlatforms ?? new List<CustomPlatformConfig>())
-                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            EnsureSoftlistIndex();
+            return _softlistPlatformLookup.TryGetValue(platformName.Trim(), out var config) ? config : null;
         }
 
-        private bool IsSoftlistRootPlatformName(string? platformName) =>
-            SoftlistPlatformResolver.IsSoftlistRoot(FindSoftlistPlatformConfig(platformName), _customPlatforms);
+        private bool IsSoftlistRootPlatformName(string? platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return false;
+            EnsureSoftlistIndex();
+            return _softlistResolutionLookup.TryGetValue(platformName.Trim(), out var resolution) &&
+                   resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
+        }
 
-        private bool IsSoftlistCategoryPlatformName(string? platformName) =>
-            SoftlistPlatformResolver.IsSoftlistCategory(FindSoftlistPlatformConfig(platformName), _customPlatforms);
+        private bool IsSoftlistCategoryPlatformName(string? platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return false;
+            EnsureSoftlistIndex();
+            return _softlistResolutionLookup.TryGetValue(platformName.Trim(), out var resolution) &&
+                   resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
+        }
 
-        private bool IsSoftlistDevicePlatformName(string? platformName) =>
-            SoftlistPlatformResolver.IsSoftlistDevice(FindSoftlistPlatformConfig(platformName), _customPlatforms);
+        private bool IsSoftlistDevicePlatformName(string? platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName)) return false;
+            EnsureSoftlistIndex();
+            return _softlistResolutionLookup.TryGetValue(platformName.Trim(), out var resolution) &&
+                   resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
+        }
 
-        private string GetSoftlistParentPlatformName(CustomPlatformConfig config) =>
-            SoftlistPlatformResolver.ResolveParentName(config, _customPlatforms);
+        private string GetSoftlistParentPlatformName(CustomPlatformConfig config)
+        {
+            EnsureSoftlistIndex();
+            string key = (config.PlatformName ?? string.Empty).Trim();
+            return key.Length > 0 && _softlistResolutionLookup.TryGetValue(key, out var resolution)
+                ? resolution.ParentPlatformName
+                : string.Empty;
+        }
 
         private string GetDisplayPlatformName(GameRom? rom)
         {
@@ -4213,64 +4242,104 @@ namespace QuickPlayCSharp.UI
             var timer = Stopwatch.StartNew();
             _softlistDescendantIndex.Clear();
             _softlistChildDeviceIndex.Clear();
+            _softlistPlatformLookup.Clear();
+            _softlistResolutionLookup.Clear();
+            _softlistCategoriesByParent.Clear();
+            _softlistDevicesByParent.Clear();
 
             var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
 
-            // 先建立第三層 -> 第四層索引。
-            foreach (var category in platforms.Where(p => IsSoftlistCategoryPlatformName(p.PlatformName)))
+            var lookupTimer = Stopwatch.StartNew();
+            // Pass 1: 建立名稱查找表，後續父平台解析不再反覆掃描整份平台清單。
+            foreach (CustomPlatformConfig platform in platforms)
             {
-                string categoryName = (category.PlatformName ?? string.Empty).Trim();
-                if (categoryName.Length == 0)
-                    continue;
-
-                _softlistChildDeviceIndex[categoryName] =
-                    BuildSoftlistChildDevicePlatformNames(categoryName);
+                string name = (platform.PlatformName ?? string.Empty).Trim();
+                if (name.Length > 0 && !_softlistPlatformLookup.ContainsKey(name))
+                    _softlistPlatformLookup[name] = platform;
             }
 
-            // 再建立第二層 -> 第三層及第四層的完整索引。
-            foreach (var root in platforms.Where(p => IsSoftlistRootPlatformName(p.PlatformName)))
+            lookupTimer.Stop();
+            long lookupElapsedMs = lookupTimer.ElapsedMilliseconds;
+            var resolveTimer = Stopwatch.StartNew();
+            // Pass 2: 每個平台只解析一次 Softlist 層級，並依 Parent 分組。
+            foreach (CustomPlatformConfig platform in platforms)
             {
-                string rootName = (root.PlatformName ?? string.Empty).Trim();
-                if (rootName.Length == 0)
-                    continue;
+                string name = (platform.PlatformName ?? string.Empty).Trim();
+                if (name.Length == 0) continue;
 
-                _softlistDescendantIndex[rootName] =
-                    BuildSoftlistDescendantPlatformNames(rootName);
+                var resolution = SoftlistPlatformResolver.ResolveWithLookup(platform, _softlistPlatformLookup);
+                _softlistResolutionLookup[name] = resolution;
+
+                if (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category)
+                {
+                    string parent = resolution.ParentPlatformName ?? string.Empty;
+                    if (parent.Length == 0) continue;
+                    if (!_softlistCategoriesByParent.TryGetValue(parent, out var categories))
+                        _softlistCategoriesByParent[parent] = categories = new List<CustomPlatformConfig>();
+                    categories.Add(platform);
+                }
+                else if (resolution.PlatformLayer == SoftlistPlatformResolver.Layer.Device)
+                {
+                    string parent = resolution.ParentPlatformName ?? string.Empty;
+                    if (parent.Length == 0) continue;
+                    if (!_softlistDevicesByParent.TryGetValue(parent, out var devices))
+                        _softlistDevicesByParent[parent] = devices = new List<CustomPlatformConfig>();
+                    devices.Add(platform);
+                }
             }
 
+            resolveTimer.Stop();
+            long resolveElapsedMs = resolveTimer.ElapsedMilliseconds;
+            var hierarchyTimer = Stopwatch.StartNew();
+            // Pass 3: 建立第三層子 Device 及第二層完整後代索引。
+            foreach (var pair in _softlistDevicesByParent)
+            {
+                var names = pair.Value
+                    .Select(p => (p.PlatformName ?? string.Empty).Trim())
+                    .Where(n => n.Length > 0)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                _softlistChildDeviceIndex[pair.Key] = names;
+            }
+
+            foreach (var platform in platforms)
+            {
+                string rootName = (platform.PlatformName ?? string.Empty).Trim();
+                if (rootName.Length == 0 ||
+                    !_softlistResolutionLookup.TryGetValue(rootName, out var resolution) ||
+                    resolution.PlatformLayer != SoftlistPlatformResolver.Layer.Root)
+                    continue;
+
+                var descendants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (_softlistCategoriesByParent.TryGetValue(rootName, out var categories))
+                {
+                    foreach (var category in categories)
+                    {
+                        string categoryName = (category.PlatformName ?? string.Empty).Trim();
+                        if (categoryName.Length == 0) continue;
+
+                        if (_softlistDevicesByParent.TryGetValue(categoryName, out var devices) && devices.Count > 0)
+                        {
+                            foreach (var device in devices)
+                            {
+                                string deviceName = (device.PlatformName ?? string.Empty).Trim();
+                                if (deviceName.Length > 0) descendants.Add(deviceName);
+                            }
+                        }
+                        else
+                        {
+                            descendants.Add(categoryName);
+                        }
+                    }
+                }
+                _softlistDescendantIndex[rootName] = descendants;
+            }
+
+            hierarchyTimer.Stop();
+            long hierarchyElapsedMs = hierarchyTimer.ElapsedMilliseconds;
             _softlistIndexDirty = false;
             timer.Stop();
             GpcDebug.WriteLine(
-                $"[GPC-PERF][SoftlistIndex] phase=Rebuild; elapsedMs={timer.ElapsedMilliseconds}; rootCount={_softlistDescendantIndex.Count}; categoryCount={_softlistChildDeviceIndex.Count}; platformCount={platforms.Count}");
-        }
-
-        private HashSet<string> BuildSoftlistDescendantPlatformNames(string rootPlatformName)
-        {
-            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
-            foreach (var category in platforms.Where(p => IsSoftlistCategoryPlatformName(p.PlatformName) &&
-                string.Equals(GetSoftlistParentPlatformName(p), rootPlatformName, StringComparison.OrdinalIgnoreCase)))
-            {
-                if (!string.IsNullOrWhiteSpace(category.PlatformName))
-                    result.Add(category.PlatformName);
-                foreach (var device in platforms.Where(p => IsSoftlistDevicePlatformName(p.PlatformName) &&
-                    string.Equals(GetSoftlistParentPlatformName(p), category.PlatformName, StringComparison.OrdinalIgnoreCase)))
-                {
-                    if (!string.IsNullOrWhiteSpace(device.PlatformName))
-                        result.Add(device.PlatformName);
-                }
-            }
-            return result;
-        }
-
-        private HashSet<string> BuildSoftlistChildDevicePlatformNames(string categoryPlatformName)
-        {
-            var platforms = _customPlatforms ?? new List<CustomPlatformConfig>();
-            return platforms.Where(p => IsSoftlistDevicePlatformName(p.PlatformName) &&
-                    string.Equals(GetSoftlistParentPlatformName(p), categoryPlatformName, StringComparison.OrdinalIgnoreCase))
-                .Select(p => p.PlatformName ?? string.Empty)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                $"[GPC-PERF][SoftlistIndex] phase=Rebuild; elapsedMs={timer.ElapsedMilliseconds}; lookupMs={lookupElapsedMs}; resolveAndGroupMs={resolveElapsedMs}; hierarchyMs={hierarchyElapsedMs}; rootCount={_softlistDescendantIndex.Count}; categoryCount={_softlistChildDeviceIndex.Count}; platformCount={platforms.Count}; lookupCount={_softlistPlatformLookup.Count}; resolvedCount={_softlistResolutionLookup.Count}; groupedCategoryCount={_softlistCategoriesByParent.Count}; groupedDeviceParentCount={_softlistDevicesByParent.Count}");
         }
 
         private HashSet<string> GetSoftlistDescendantPlatformNames(string rootPlatformName)
@@ -7236,6 +7305,10 @@ namespace QuickPlayCSharp.UI
             // 若正式資料庫不存在，只允許從仍可用的舊版 SQLite 遷移；不讀取舊 JSON 主快取。
             string sqlitePath = GetRomCacheSqlitePath();
             string legacySqlitePath = GetLegacyRomCacheSqlitePath();
+            long sqliteFileBytes = File.Exists(sqlitePath) ? new FileInfo(sqlitePath).Length : 0L;
+            long sqliteWalBytes = File.Exists(sqlitePath + "-wal") ? new FileInfo(sqlitePath + "-wal").Length : 0L;
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][SqliteStartupInput] dbPath={sqlitePath}; dbBytes={sqliteFileBytes}; walBytes={sqliteWalBytes}; legacyExists={File.Exists(legacySqlitePath)}; platformCount={_customPlatforms?.Count ?? 0}; seriesCount={_customSeries?.Count ?? 0}");
             _useSqliteRomCache = true;
             List<RomCacheSqliteStore.LoadedRomCacheItem>? loadedRomRecords = null;
             bool sqliteValid = await Task.Run(() =>
@@ -7415,6 +7488,9 @@ namespace QuickPlayCSharp.UI
         {
             var restoreTimer = Stopwatch.StartNew();
             var restoreStepTimer = Stopwatch.StartNew();
+            // 保存這次啟動應恢復的平台 Tag，並在所有資料／清單還原完成後再次確認選取與可視位置。
+            // 這與使用者點擊展開箭頭時保留目前選取是兩件事，不能互相影響。
+            string startupRestoreTargetTag = "ALL_GAMES";
             GpcDebug.WriteLine($"[GPC-PERF][StartupRestore] phase=Begin");
             // 3. 焦點還原與最後 UI 設定
             _isRestoringState = true; // 🔒 保持上鎖
@@ -7486,6 +7562,7 @@ namespace QuickPlayCSharp.UI
                     }
                 }
                 catch { }
+                startupRestoreTargetTag = string.IsNullOrWhiteSpace(targetTag) ? "ALL_GAMES" : targetTag;
                 GpcDebug.WriteLine($"[GPC-PERF][StartupRestore] phase=ReadSavedUiState elapsedMs={restoreStepTimer.ElapsedMilliseconds}, targetTag={targetTag}, hasSavedSelection={hasSavedSelectionState}, selectionType={savedSelectionType}, hasSavedPath={!string.IsNullOrEmpty(savedPath)}");
                 restoreStepTimer.Restart();
 
@@ -8109,6 +8186,22 @@ namespace QuickPlayCSharp.UI
             while (_isRestoringState)
                 await Task.Delay(20);
 
+            // 所有資料載入與還原工作完成後，再將左側樹狀圖定位到上次選擇的平台。
+            // PreviewMouseLeftButtonDown 的展開箭頭保留選取邏輯只作用於使用者點擊，
+            // 不應阻止這個啟動／F5 還原動作。
+            if (PlatformTreeView != null && !string.IsNullOrWhiteSpace(startupRestoreTargetTag))
+            {
+                bool restoredTreeSelection = RestoreTreeViewSelectionByTag(
+                    PlatformTreeView.Items,
+                    startupRestoreTargetTag);
+                TreeViewItem? restoredTreeItem = FindTreeViewItemByTag(
+                    PlatformTreeView.Items,
+                    startupRestoreTargetTag);
+                restoredTreeItem?.BringIntoView();
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][StartupRestore] phase=FinalizePlatformTreeSelection targetTag={startupRestoreTargetTag}; restored={restoredTreeSelection}; found={restoredTreeItem != null}");
+            }
+
             // 啟動還原期間可能因 TreeView、DataGrid SelectionChanged 與 Parent/Child
             // 最後定位而多次要求更新右側預覽。前面先全部延後，待真正選取狀態穩定後只建立一次。
             if (_windowClosingOrClosed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
@@ -8450,6 +8543,11 @@ namespace QuickPlayCSharp.UI
 
         private void UpdatePlatformTreeView()
         {
+            var treeBuildTimer = Stopwatch.StartNew();
+            // 使用本次重建的安全快照，避免清單在初始化／重建期間為 null 時產生警告。
+            List<GameRom> scannedRoms = _allScannedRoms ?? new List<GameRom>();
+            int treeRomCountAtStart = scannedRoms.Count;
+            int treePlatformCountAtStart = _customPlatforms?.Count ?? 0;
             // ====================================================================
             // 🔒【TreeView 重建保護】
             //
@@ -8474,8 +8572,8 @@ namespace QuickPlayCSharp.UI
                 // ====================================================================
                 if (_isSearching && !string.IsNullOrEmpty(_currentSearchKeyword))
                 {
-                    int favoriteCount = _allScannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
-                    int allGamesCount = _allScannedRoms.Count(r => !r.IsGroupChild);
+                    int favoriteCount = scannedRoms.FindAll(r => r.IsFavorite && !r.IsGroupParent).Count;
+                    int allGamesCount = scannedRoms.Count(r => !r.IsGroupChild);
 
                     foreach (var rootItem in PlatformTreeView.Items)
                     {
@@ -8507,13 +8605,14 @@ namespace QuickPlayCSharp.UI
                 // 改成一次掃描後 O(1) 查詢，保留原本排除 Group Child 的計數規則。
                 // ====================================================================
                 var safePlatforms = _customPlatforms ?? new List<CustomPlatformConfig>();
+                EnsureSoftlistIndex();
 
                 var platformGameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 var seriesGameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 int indexedFavoriteCount = 0;
                 int indexedAllGamesCount = 0;
 
-                foreach (var rom in _allScannedRoms)
+                foreach (var rom in scannedRoms)
                 {
                     if (rom.IsFavorite && !rom.IsGroupParent)
                         indexedFavoriteCount++;
@@ -8625,16 +8724,28 @@ namespace QuickPlayCSharp.UI
         };
 
                 bool IsSoftlistRootConfig(CustomPlatformConfig p) =>
-                    SoftlistPlatformResolver.IsSoftlistRoot(p, safePlatforms);
+                    _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r) &&
+                    r.PlatformLayer == SoftlistPlatformResolver.Layer.Root;
 
                 bool IsSoftlistCategoryConfig(CustomPlatformConfig p) =>
-                    SoftlistPlatformResolver.IsSoftlistCategory(p, safePlatforms);
+                    _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r) &&
+                    r.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
 
                 bool IsSoftlistDeviceConfig(CustomPlatformConfig p) =>
-                    SoftlistPlatformResolver.IsSoftlistDevice(p, safePlatforms);
+                    _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r) &&
+                    r.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
 
                 string GetLegacySoftlistParent(CustomPlatformConfig p) =>
-                    SoftlistPlatformResolver.ResolveParentName(p, safePlatforms);
+                    _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r)
+                        ? r.ParentPlatformName : string.Empty;
+
+                List<CustomPlatformConfig> GetSoftlistCategories(string parentName) =>
+                    _softlistCategoriesByParent.TryGetValue(parentName, out var items)
+                        ? items : new List<CustomPlatformConfig>();
+
+                List<CustomPlatformConfig> GetSoftlistDevices(string parentName) =>
+                    _softlistDevicesByParent.TryGetValue(parentName, out var items)
+                        ? items : new List<CustomPlatformConfig>();
 
                 var softlistRootConfigs = safePlatforms
                     .Where(p => string.Equals(p.Category, "大型電玩", StringComparison.OrdinalIgnoreCase) &&
@@ -8648,16 +8759,12 @@ namespace QuickPlayCSharp.UI
                 foreach (var rootConfig in softlistRootConfigs)
                 {
                     string rootName = rootConfig.PlatformName ?? string.Empty;
-                    var rootCategories = safePlatforms.Where(p =>
-                        IsSoftlistCategoryConfig(p) &&
-                        string.Equals(GetLegacySoftlistParent(p), rootName, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var rootCategories = GetSoftlistCategories(rootName);
 
                     foreach (var categoryConfig in rootCategories)
                     {
                         string categoryName = categoryConfig.PlatformName ?? string.Empty;
-                        var devices = safePlatforms.Where(p =>
-                            IsSoftlistDeviceConfig(p) &&
-                            string.Equals(GetLegacySoftlistParent(p), categoryName, StringComparison.OrdinalIgnoreCase)).ToList();
+                        var devices = GetSoftlistDevices(categoryName);
 
                         if (devices.Count == 0)
                             allSoftlistCountableNames.Add(categoryName);
@@ -8714,24 +8821,12 @@ namespace QuickPlayCSharp.UI
                         {
                             string rootName = rootConfig.PlatformName ?? string.Empty;
 
-                            var childCategories = safePlatforms
-                                .Where(p => IsSoftlistCategoryConfig(p) &&
-                                    string.Equals(GetLegacySoftlistParent(p), rootName, StringComparison.OrdinalIgnoreCase))
+                            var childCategories = GetSoftlistCategories(rootName)
                                 .OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase)
                                 .ToList();
 
-                            var rootDescendantNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                            foreach (var categoryConfig in childCategories)
-                            {
-                                var categoryDevices = safePlatforms.Where(p =>
-                                    IsSoftlistDeviceConfig(p) &&
-                                    string.Equals(GetLegacySoftlistParent(p), categoryConfig.PlatformName, StringComparison.OrdinalIgnoreCase)).ToList();
-                                if (categoryDevices.Count == 0)
-                                    rootDescendantNames.Add(categoryConfig.PlatformName ?? string.Empty);
-                                else
-                                    foreach (var deviceConfig in categoryDevices)
-                                        rootDescendantNames.Add(deviceConfig.PlatformName ?? string.Empty);
-                            }
+                            // EnsureSoftlistIndex 已預先計算 Root 的完整後代，直接重用，不再逐層掃描全部平台。
+                            var rootDescendantNames = GetSoftlistDescendantPlatformNames(rootName);
 
                             int rootGameCount = CountConfiguredPlatforms(rootDescendantNames);
                             string rootIconPath = ResolvePlatformIconPath(rootConfig.PlatformIcon);
@@ -8751,9 +8846,7 @@ namespace QuickPlayCSharp.UI
                             foreach (var categoryConfig in childCategories)
                             {
                                 string categoryPlatformName = categoryConfig.PlatformName ?? string.Empty;
-                                var childDevices = safePlatforms
-                                    .Where(p => IsSoftlistDeviceConfig(p) &&
-                                        string.Equals(GetLegacySoftlistParent(p), categoryPlatformName, StringComparison.OrdinalIgnoreCase))
+                                var childDevices = GetSoftlistDevices(categoryPlatformName)
                                     .OrderBy(p => p.PlatformName, StringComparer.OrdinalIgnoreCase)
                                     .ToList();
 
@@ -8765,7 +8858,7 @@ namespace QuickPlayCSharp.UI
                                 // 新版依 ParentPlatformName 取局部名稱，保留使用者自行輸入的 -SL；
                                 // 舊版才沿用歷史命名規則移除舊式 -SL。
                                 string categoryDisplayName =
-                                    SoftlistPlatformResolver.GetDisplayName(categoryConfig, safePlatforms);
+                                    SoftlistPlatformResolver.GetDisplayNameWithLookup(categoryConfig, _softlistPlatformLookup);
 
                                 string categoryIconPath = ResolvePlatformIconPath(categoryConfig.PlatformIcon);
                                 string categoryIconUri = !string.IsNullOrEmpty(categoryIconPath)
@@ -8783,7 +8876,7 @@ namespace QuickPlayCSharp.UI
                                     // 模擬器管理下拉選單及左側平台樹共用此方法，
                                     // 避免同一 Device 在不同位置顯示不同名稱。
                                     string deviceName =
-                                        SoftlistPlatformResolver.GetDisplayName(deviceConfig, safePlatforms);
+                                        SoftlistPlatformResolver.GetDisplayNameWithLookup(deviceConfig, _softlistPlatformLookup);
 
                                     int deviceCount = GetPlatformGameCount(deviceConfig.PlatformName);
                                     string deviceIconPath = ResolvePlatformIconPath(deviceConfig.PlatformIcon);
@@ -8953,6 +9046,8 @@ namespace QuickPlayCSharp.UI
                 // 從這裡開始，真正的使用者 TreeView 點擊才恢復正常處理。
                 // ====================================================================
                 _isRebuildingPlatformTreeView = false;
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][PlatformTreeBuild] elapsedMs={treeBuildTimer.ElapsedMilliseconds}; romCount={treeRomCountAtStart}; configuredPlatformCount={treePlatformCountAtStart}; rootNodeCount={PlatformTreeView?.Items.Count ?? 0}; searching={_isSearching}");
 
                 // DEBUG MARKED: //GpcDebug.WriteLine(
                 // DEBUG MARKED: //   "🔓 UpdatePlatformTreeView 完成，解除 TreeView 重建鎖定");
@@ -9918,14 +10013,27 @@ namespace QuickPlayCSharp.UI
                 child.PlatformName = targetRootName + "-" + suffix;
                 child.Category = importedRoot.Category;
                 child.ScannerType = "Softlist";
+                child.Emulators ??= new List<Emulator>();
+                foreach (Emulator emulator in child.Emulators)
+                    emulator.Platform = child.PlatformName;
                 if (string.Equals(child.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase))
+                {
                     child.ParentPlatformName = targetRootName;
+                    // 第三層只負責分類，不保存模擬器設定或執行模擬器。
+                    child.Emulators.Clear();
+                    child.DefaultEmulatorId = string.Empty;
+                }
                 else if (string.Equals(child.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase))
                 {
                     string oldParent = child.ParentPlatformName ?? string.Empty;
                     string parentSuffix = oldParent.StartsWith(sourceRootName + "-", StringComparison.OrdinalIgnoreCase)
                         ? oldParent.Substring(sourceRootName.Length + 1) : oldParent;
                     child.ParentPlatformName = targetRootName + "-" + parentSuffix;
+                    // 第四層保留封裝內自己的全部 Machine 候選設定與執行模擬器選擇。
+                    // 若 DefaultEmulatorId 指向不存在的設定，清空無效關聯，不自動改選第一個。
+                    if (!string.IsNullOrWhiteSpace(child.DefaultEmulatorId) &&
+                        !child.Emulators.Any(e => string.Equals(e.Id.ToString(), child.DefaultEmulatorId, StringComparison.OrdinalIgnoreCase)))
+                        child.DefaultEmulatorId = string.Empty;
                 }
 
                 PlatformImageConfig media = ClonePlatformImageConfig(entry.ImageConfig ?? new PlatformImageConfig());
@@ -9952,13 +10060,6 @@ namespace QuickPlayCSharp.UI
                     {
                         child.ScanDirectories = new List<string>();
                         child.ChdDirectories = new List<string>();
-                        child.Emulators = (importedRoot.Emulators ?? new List<Emulator>()).Select(e =>
-                        {
-                            var clone = JsonSerializer.Deserialize<Emulator>(JsonSerializer.Serialize(e)) ?? e;
-                            clone.Platform = child.PlatformName;
-                            return clone;
-                        }).ToList();
-                        child.DefaultEmulatorId = importedRoot.DefaultEmulatorId;
                     }
                     else if (string.Equals(child.PlatformRole, "SoftlistDevice", StringComparison.OrdinalIgnoreCase))
                     {
@@ -9969,13 +10070,6 @@ namespace QuickPlayCSharp.UI
                         string chdRoot = importedRoot.ChdDirectories?.FirstOrDefault() ?? string.Empty;
                         child.ScanDirectories = string.IsNullOrWhiteSpace(romRoot) ? new List<string>() : new List<string> { Path.Combine(romRoot, xmlName) };
                         child.ChdDirectories = string.IsNullOrWhiteSpace(chdRoot) ? new List<string>() : new List<string> { Path.Combine(chdRoot, xmlName) };
-                        child.Emulators = (importedRoot.Emulators ?? new List<Emulator>()).Select(e =>
-                        {
-                            var clone = JsonSerializer.Deserialize<Emulator>(JsonSerializer.Serialize(e)) ?? e;
-                            clone.Platform = child.PlatformName;
-                            return clone;
-                        }).ToList();
-                        child.DefaultEmulatorId = importedRoot.DefaultEmulatorId;
                     }
                 }
 
@@ -10229,13 +10323,8 @@ namespace QuickPlayCSharp.UI
                         importedPlatformConfig.DeviceXmlPath = Path.Combine(softlistRootForImport.SoftlistXmlDirectory, xmlName + ".xml");
                         importedPlatformConfig.ScanDirectories = string.IsNullOrWhiteSpace(softlistRootForImport.ScanDirectories?.FirstOrDefault()) ? new List<string>() : new List<string> { Path.Combine(softlistRootForImport.ScanDirectories[0], xmlName) };
                         importedPlatformConfig.ChdDirectories = string.IsNullOrWhiteSpace(softlistRootForImport.ChdDirectories?.FirstOrDefault()) ? new List<string>() : new List<string> { Path.Combine(softlistRootForImport.ChdDirectories[0], xmlName) };
-                        importedPlatformConfig.Emulators = (softlistRootForImport.Emulators ?? new List<Emulator>()).Select(e =>
-                        {
-                            var clone = JsonSerializer.Deserialize<Emulator>(JsonSerializer.Serialize(e)) ?? e;
-                            clone.Platform = targetPlatformName;
-                            return clone;
-                        }).ToList();
-                        importedPlatformConfig.DefaultEmulatorId = softlistRootForImport.DefaultEmulatorId;
+                        // 單一第四層匯入必須保留封裝內自己的 Machine 候選設定與執行模擬器選擇；
+                        // Root 只提供 XML／ROM／CHD 路徑及媒體繼承，不可用 Root 模擬器清單覆蓋。
                         PlatformImageConfig importedRootMedia = LoadRawPlatformImageConfig(softlistRootForImport.PlatformName);
                         importedImageConfig.TypeDetails = importedRootMedia.TypeDetails ?? new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase);
                         importedImageConfig.ImageTypes = importedRootMedia.ImageTypes ?? new List<string>();
@@ -11388,7 +11477,7 @@ namespace QuickPlayCSharp.UI
                 int notStarted = targets.Count - results.Count;
                 batchTimer.Stop();
                 WriteSoftlistBatchScanLog(
-                    batchLogPath, root.PlatformName, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed);
+                    batchLogPath, root.PlatformName ?? string.Empty, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed);
                 RefreshListKeepSearchMode();
 
                 int totalRoms = results.Where(x => x.Success).Sum(x => x.RomCount);
@@ -11442,7 +11531,7 @@ namespace QuickPlayCSharp.UI
             {
                 batchTimer.Stop();
                 WriteSoftlistBatchScanLog(
-                    batchLogPath, root.PlatformName, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed, batchException);
+                    batchLogPath, root.PlatformName ?? string.Empty, targets, results, stoppedByUser, batchStartedAt, batchTimer.Elapsed, batchException);
                 progressWindow.CloseWithoutCancellation();
                 throw;
             }
@@ -11450,6 +11539,7 @@ namespace QuickPlayCSharp.UI
 
         private sealed class SoftlistBasicDataImportOptions
         {
+            public HashSet<string> SelectedPlatforms { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public bool EmulatorSettings { get; set; }
             public bool XmlSettings { get; set; }
             public bool RomPaths { get; set; }
@@ -11470,14 +11560,15 @@ namespace QuickPlayCSharp.UI
             var window = new Window
             {
                 Title = LocalizationManager.GetString("SoftlistBasicImportDialogTitle"),
-                Width = 540,
-                Height = 490,
-                MinWidth = 500,
-                MinHeight = 440,
+                Width = 560,
+                Height = 560,
+                MinWidth = 520,
+                MinHeight = 500,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.CanResize,
-                ShowInTaskbar = false
+                ShowInTaskbar = false,
+                Topmost = true
             };
 
             var rootPanel = new DockPanel { Margin = new Thickness(16) };
@@ -11490,9 +11581,48 @@ namespace QuickPlayCSharp.UI
             DockPanel.SetDock(description, Dock.Top);
             rootPanel.Children.Add(description);
 
-            var platformsBox = new GroupBox { Header = LocalizationManager.GetString("SoftlistBasicImportMatchedPlatforms"), Margin = new Thickness(0, 0, 0, 12), Padding = new Thickness(8) };
-            var platformList = new ListBox { MaxHeight = 110, ItemsSource = matchedPlatforms };
-            platformsBox.Content = platformList;
+            var platformsPanel = new DockPanel();
+            var platformButtons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 0, 0, 6)
+            };
+            var selectAllButton = new Button
+            {
+                Content = LocalizationManager.GetString("SoftlistBasicImportSelectAll"),
+                MinWidth = 72,
+                Margin = new Thickness(3, 0, 3, 0)
+            };
+            var selectNoneButton = new Button
+            {
+                Content = LocalizationManager.GetString("SoftlistBasicImportSelectNone"),
+                MinWidth = 72,
+                Margin = new Thickness(3, 0, 3, 0)
+            };
+            var platformList = new ListBox
+            {
+                MaxHeight = 150,
+                MinHeight = 90,
+                ItemsSource = matchedPlatforms,
+                SelectionMode = SelectionMode.Extended
+            };
+            platformList.SelectAll();
+            selectAllButton.Click += (_, _) => platformList.SelectAll();
+            selectNoneButton.Click += (_, _) => platformList.UnselectAll();
+            platformButtons.Children.Add(selectAllButton);
+            platformButtons.Children.Add(selectNoneButton);
+            DockPanel.SetDock(platformButtons, Dock.Top);
+            platformsPanel.Children.Add(platformButtons);
+            platformsPanel.Children.Add(platformList);
+
+            var platformsBox = new GroupBox
+            {
+                Header = LocalizationManager.GetString("SoftlistBasicImportMatchedPlatforms"),
+                Margin = new Thickness(0, 0, 0, 12),
+                Padding = new Thickness(8),
+                Content = platformsPanel
+            };
             DockPanel.SetDock(platformsBox, Dock.Top);
             rootPanel.Children.Add(platformsBox);
 
@@ -11520,6 +11650,12 @@ namespace QuickPlayCSharp.UI
             DockPanel.SetDock(buttons, Dock.Bottom);
             rootPanel.Children.Add(buttons);
             window.Content = rootPanel;
+            window.ContentRendered += (_, _) =>
+            {
+                window.Topmost = true;
+                window.Activate();
+                window.Focus();
+            };
 
             bool? result = window.ShowDialog();
             if (result != true)
@@ -11527,6 +11663,9 @@ namespace QuickPlayCSharp.UI
 
             return new SoftlistBasicDataImportOptions
             {
+                SelectedPlatforms = new HashSet<string>(
+                    platformList.SelectedItems.Cast<string>(),
+                    StringComparer.OrdinalIgnoreCase),
                 EmulatorSettings = emulator.IsChecked == true,
                 XmlSettings = xml.IsChecked == true,
                 RomPaths = rom.IsChecked == true,
@@ -11545,10 +11684,43 @@ namespace QuickPlayCSharp.UI
         {
             if (options.EmulatorSettings)
             {
-                target.Emulators = (source.PlatformConfig.Emulators ?? new List<Emulator>())
-                    .Select(e => JsonSerializer.Deserialize<Emulator>(JsonSerializer.Serialize(e)) ?? e)
-                    .Select(e => { e.Platform = target.PlatformName; return e; }).ToList();
-                target.DefaultEmulatorId = source.PlatformConfig.DefaultEmulatorId;
+                // 以設定名稱比對：同名設定保留目前 GPC 預設／平台設定，不由舊基本資料覆蓋。
+                // 僅新增目前不存在的名稱，並將匯入的執行模擬器重新對應到實際設定 ID。
+                var targetEmulators = (target.Emulators ?? new List<Emulator>()).ToList();
+                var sourceEmulators = source.PlatformConfig.Emulators ?? new List<Emulator>();
+                var targetByName = targetEmulators
+                    .Where(e => !string.IsNullOrWhiteSpace(e.EmulatorName))
+                    .GroupBy(e => e.EmulatorName.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                foreach (var sourceEmulator in sourceEmulators)
+                {
+                    string emulatorName = (sourceEmulator.EmulatorName ?? string.Empty).Trim();
+                    if (string.IsNullOrWhiteSpace(emulatorName) || targetByName.ContainsKey(emulatorName))
+                        continue;
+
+                    var clone = JsonSerializer.Deserialize<Emulator>(JsonSerializer.Serialize(sourceEmulator)) ?? sourceEmulator;
+                    clone.Platform = target.PlatformName;
+                    targetEmulators.Add(clone);
+                    targetByName[emulatorName] = clone;
+                }
+
+                target.Emulators = targetEmulators;
+
+                var sourceDefault = sourceEmulators.FirstOrDefault(e =>
+                    string.Equals(e.Id.ToString(), source.PlatformConfig.DefaultEmulatorId, StringComparison.OrdinalIgnoreCase));
+                string sourceDefaultName = sourceDefault?.EmulatorName?.Trim() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(sourceDefaultName) &&
+                    targetByName.TryGetValue(sourceDefaultName, out var mappedDefault))
+                {
+                    target.DefaultEmulatorId = mappedDefault.Id.ToString();
+                }
+                else if (!string.IsNullOrWhiteSpace(target.DefaultEmulatorId) &&
+                         !targetEmulators.Any(e => string.Equals(
+                             e.Id.ToString(), target.DefaultEmulatorId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    target.DefaultEmulatorId = string.Empty;
+                }
             }
             if (options.XmlSettings)
             {
@@ -11701,61 +11873,39 @@ namespace QuickPlayCSharp.UI
             List<Emulator> CreateDeviceEmulators(
                 string targetPlatformName,
                 SoftlistXmlMapping mapping,
-                IEnumerable<Emulator> candidateEmulators,
-                out string defaultEmulatorId)
+                IEnumerable<Emulator> candidateEmulators)
             {
-                // 優先使用 Softlist Root 原本的第一組模擬器設定；
-                // 若 Root 沒有設定，才使用匯入後第四層平台現有的第一組設定。
-                var sourceEmulators = (root.Emulators ?? new List<Emulator>())
-                    .Where(e => string.IsNullOrWhiteSpace(e.SoftlistCompatibility))
-                    .ToList();
+                // 每個 Machine 候選都建立一整組模擬器設定；不在建立結構時選定執行模擬器。
+                var sourceEmulators = (root.Emulators ?? new List<Emulator>()).ToList();
                 if (sourceEmulators.Count == 0)
-                {
-                    var candidates = (candidateEmulators ?? Enumerable.Empty<Emulator>()).ToList();
-                    sourceEmulators = candidates.Where(e => string.IsNullOrWhiteSpace(e.SoftlistCompatibility)).ToList();
-                    if (sourceEmulators.Count == 0 && candidates.Count > 0)
-                        sourceEmulators.Add(candidates[0]);
-                }
+                    sourceEmulators = (candidateEmulators ?? Enumerable.Empty<Emulator>()).ToList();
+
+                var machineNames = (mapping.MachineCandidates ?? new List<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (machineNames.Count == 0 && !string.IsNullOrWhiteSpace(mapping.MachineName))
+                    machineNames.Add(mapping.MachineName);
 
                 var result = new List<Emulator>();
-                defaultEmulatorId = root.DefaultEmulatorId ?? string.Empty;
-
-                if (mapping.MachineVariants != null && mapping.MachineVariants.Count > 0 && sourceEmulators.Count > 0)
+                foreach (string machineName in machineNames)
                 {
-                    // 僅以 Root 的第一組模擬器設定建立三個地區版本；其餘模擬器設定照舊保留。
-                    Emulator source = sourceEmulators[0];
-                    foreach (var variant in mapping.MachineVariants.Where(v =>
-                        !string.IsNullOrWhiteSpace(v.Compatibility) && !string.IsNullOrWhiteSpace(v.MachineName)))
+                    foreach (Emulator source in sourceEmulators)
                     {
-                        Emulator clone = CloneEmulator(source, targetPlatformName, variant.MachineName);
-                        clone.Id = Guid.NewGuid();
-                        string sourceName = source.EmulatorName ?? string.Empty;
+                        Emulator clone = CloneEmulator(source, targetPlatformName, machineName);
+                        string baseName = (source.EmulatorName ?? string.Empty).Trim();
                         if (!string.IsNullOrWhiteSpace(source.SoftlistMachineName) &&
-                            sourceName.EndsWith($" ({source.SoftlistMachineName})", StringComparison.OrdinalIgnoreCase))
+                            baseName.EndsWith($" ({source.SoftlistMachineName})", StringComparison.OrdinalIgnoreCase))
                         {
-                            sourceName = sourceName.Substring(0, sourceName.Length - source.SoftlistMachineName.Length - 3);
+                            baseName = baseName.Substring(0, baseName.Length - source.SoftlistMachineName.Length - 3);
                         }
-                        clone.EmulatorName = $"{sourceName} ({variant.MachineName})";
-                        clone.SoftlistCompatibility = variant.Compatibility.Trim().ToUpperInvariant();
-                        clone.SoftlistMachineName = variant.MachineName.Trim();
+                        clone.Id = Guid.NewGuid();
+                        clone.EmulatorName = $"{baseName} ({machineName})";
+                        clone.SoftlistCompatibility = string.Empty;
+                        clone.SoftlistMachineName = machineName;
                         result.Add(clone);
                     }
-
-                    foreach (Emulator additionalSource in sourceEmulators.Skip(1))
-                        result.Add(CloneEmulator(additionalSource, targetPlatformName, mapping.MachineName));
-
-                    Emulator? defaultVariant = result.FirstOrDefault(e =>
-                        string.Equals(e.SoftlistCompatibility, "NTSC-U", StringComparison.OrdinalIgnoreCase));
-                    if (defaultVariant == null)
-                        defaultVariant = result.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.SoftlistCompatibility));
-                    if (defaultVariant != null)
-                        defaultEmulatorId = defaultVariant.Id.ToString();
                 }
-                else
-                {
-                    result = sourceEmulators.Select(e => CloneEmulator(e, targetPlatformName, mapping.MachineName)).ToList();
-                }
-
                 return result;
             }
 
@@ -11818,17 +11968,34 @@ namespace QuickPlayCSharp.UI
                 category.ChdDirectories = new List<string>();
                 category.AllowedExtensions = new List<string> { ".zip" };
                 category.ChdExtensions = new List<string> { ".chd" };
-                category.Emulators = (root.Emulators ?? new List<Emulator>()).Select(e => CloneEmulator(e, categoryName, mappedMachineName)).ToList();
-                category.DefaultEmulatorId = root.DefaultEmulatorId;
+                // 第三層只負責分類與顯示，不建立模擬器設定，也不指定執行模擬器。
+                category.Emulators = new List<Emulator>();
+                category.DefaultEmulatorId = string.Empty;
                 category.SoftlistXmlDirectory = string.Empty;
 
                 var categoryImage = LoadSinglePlatformConfig(rootPlatformName) ?? new PlatformImageConfig { PlatformName = categoryName };
                 categoryImage = ClonePlatformImageConfig(categoryImage);
                 categoryImage.PlatformName = categoryName;
                 string categoryRelativeName = GetRelativeSoftlistName(categoryName, rootPlatformName);
-                if (importOptions.AnySelected && savedEntryByRelativeName.TryGetValue(categoryRelativeName, out var savedCategoryEntry))
-                    ApplySoftlistImportedSettings(category, categoryImage, savedCategoryEntry, importOptions);
-                SavePlatformImageConfigAtomic(categoryImage);
+                if (importOptions.AnySelected &&
+                    savedEntryByRelativeName.TryGetValue(categoryRelativeName, out var savedCategoryEntry) &&
+                    importOptions.SelectedPlatforms.Contains(savedCategoryEntry.PlatformName ?? string.Empty))
+                {
+                    // 第三層不管理模擬器設定；其餘平台基本資料仍可照使用者勾選匯入。
+                    var categoryImportOptions = new SoftlistBasicDataImportOptions
+                    {
+                        EmulatorSettings = false,
+                        XmlSettings = importOptions.XmlSettings,
+                        RomPaths = importOptions.RomPaths,
+                        ChdPaths = importOptions.ChdPaths,
+                        PlatformImageAndDescription = importOptions.PlatformImageAndDescription,
+                        GameImageLocations = importOptions.GameImageLocations,
+                        ManualLocations = importOptions.ManualLocations
+                    };
+                    ApplySoftlistImportedSettings(category, categoryImage, savedCategoryEntry, categoryImportOptions);
+                }
+                // 不為新建第三層複製一份 Root 媒體設定；避免移除 Softlist 後重建時，
+                // 又把舊圖檔／說明書設定寫回子平台。需要匯入自訂媒體設定時才另行保存。
 
                 // 第四層選取資料存放在 Lists；僅建立使用者勾選的 XML。
                 foreach (var listSelection in (selection.Lists ?? new List<SoftlistAnalyzeListSettings>())
@@ -11879,52 +12046,22 @@ namespace QuickPlayCSharp.UI
                     device.ChdDirectories = string.IsNullOrWhiteSpace(chdRoot) ? new List<string>() : new List<string> { Path.Combine(chdRoot, xmlMap.XmlName) };
                     device.AllowedExtensions = new List<string> { ".zip" };
                     device.ChdExtensions = new List<string> { ".chd" };
-                    device.Emulators = (root.Emulators ?? new List<Emulator>())
-                        .Select(e => CloneEmulator(e, deviceName, xmlMap.MachineName)).ToList();
-                    device.DefaultEmulatorId = root.DefaultEmulatorId;
+                    device.Emulators = CreateDeviceEmulators(deviceName, xmlMap, device.Emulators);
+                    device.DefaultEmulatorId = string.Empty;
 
-                    // 圖片與說明書沿用第二層 Root 的媒體設定；Softlist Device 的
-                    // LoadSinglePlatformConfig 會依 DeviceXmlPath 自動追加第四層名稱。
-                    var rootMedia = LoadSinglePlatformConfig(rootPlatformName);
-                    if (rootMedia != null)
-                    {
-                        SavePlatformImageConfigAtomic(new PlatformImageConfig
-                        {
-                            PlatformName = deviceName,
-                            DefaultGameMediaType = rootMedia.DefaultGameMediaType,
-                            ImageTypes = rootMedia.ImageTypes?.ToList() ?? new List<string>(),
-                            TypeDetails = rootMedia.TypeDetails?.ToDictionary(
-                                pair => pair.Key,
-                                pair => new ImageTypeDetail
-                                {
-                                    TypeName = pair.Value.TypeName,
-                                    ReadSourceType = pair.Value.ReadSourceType,
-                                    FolderPath = pair.Value.FolderPath,
-                                    ZipPath = pair.Value.ZipPath
-                                }, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase),
-                            PlatformImageRootPath = rootMedia.PlatformImageRootPath,
-                            PlatformDescription = rootMedia.PlatformDescription,
-                            ManualPdfPath = rootMedia.ManualPdfPath,
-                            UseCustomMediaPaths = false
-                        });
-                    }
+                    // 第四層媒體設定由 LoadSinglePlatformConfig 動態繼承 Root；
+                    // 不建立重複的 platform_image_configs.json 項目，避免刪除後重建又殘留舊路徑。
 
                     string deviceRelativeName = GetRelativeSoftlistName(deviceName, rootPlatformName);
-                    if (importOptions.AnySelected && savedEntryByRelativeName.TryGetValue(deviceRelativeName, out var savedDeviceEntry))
+                    if (importOptions.AnySelected &&
+                        savedEntryByRelativeName.TryGetValue(deviceRelativeName, out var savedDeviceEntry) &&
+                        importOptions.SelectedPlatforms.Contains(savedDeviceEntry.PlatformName ?? string.Empty))
                     {
                         var deviceImage = LoadRawPlatformImageConfig(deviceName);
                         ApplySoftlistImportedSettings(device, deviceImage, savedDeviceEntry, importOptions);
                         SavePlatformImageConfigAtomic(deviceImage);
                     }
 
-                    // 匯入設定可能覆蓋模擬器清單，因此在匯入完成後再依 Mapping
-                    // 從目前第一組模擬器設定產生地區變體，確保三組設定不會被匯入流程蓋掉。
-                    if (xmlMap.MachineVariants != null && xmlMap.MachineVariants.Count > 0)
-                    {
-                        device.Emulators = CreateDeviceEmulators(
-                            deviceName, xmlMap, device.Emulators, out string generatedDefaultEmulatorId);
-                        device.DefaultEmulatorId = generatedDefaultEmulatorId;
-                    }
                 }
             }
 
@@ -11951,6 +12088,7 @@ namespace QuickPlayCSharp.UI
                         _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, childName, StringComparison.OrdinalIgnoreCase));
                         ToolWindowSettingsStore.DeletePlatformSettings(childName);
                         DeletePlatformTextConfigFiles(childName);
+                        DeletePlatformImageConfigs(new[] { childName });
                     }
                     continue;
                 }
@@ -11966,6 +12104,15 @@ namespace QuickPlayCSharp.UI
                     ToolWindowSettingsStore.DeletePlatformSettings(name);
                     DeletePlatformTextConfigFiles(name);
                 }
+                DeletePlatformImageConfigs(descendants);
+            }
+
+            // 使用者將 Softlist 全部移除時，Root 本身仍保留，但清除這次 Softlist 專用的
+            // 圖檔／說明書設定與分析視窗快照，避免下次重建時重新帶入舊路徑。
+            if (desiredPlatformNames.Count == 0)
+            {
+                DeletePlatformImageConfigs(new[] { rootPlatformName });
+                ToolWindowSettingsStore.DeletePlatformToolSettings(rootPlatformName, "softlist");
             }
 
             // 本次批次建立／移除第三層與第四層後，標記索引過期；
@@ -12183,6 +12330,56 @@ namespace QuickPlayCSharp.UI
 
             // 設定存檔後立即淘汰整份 JSON 快照及各平台有效設定快取。
             InvalidatePlatformImageConfigCache();
+        }
+
+        private void DeletePlatformImageConfigs(IEnumerable<string> platformNames)
+        {
+            var names = new HashSet<string>(
+                (platformNames ?? Enumerable.Empty<string>())
+                    .Where(name => !string.IsNullOrWhiteSpace(name)),
+                StringComparer.OrdinalIgnoreCase);
+            if (names.Count == 0)
+                return;
+
+            string path = Path.Combine(AppDataPathManager.DataDirectory, "platform_image_configs.json");
+            if (!File.Exists(path))
+                return;
+
+            string tempPath = path + ".softlist-delete.tmp";
+            List<PlatformImageConfig> configs;
+            try
+            {
+                configs = JsonSerializer.Deserialize<List<PlatformImageConfig>>(
+                    File.ReadAllText(path),
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new List<PlatformImageConfig>();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidDataException("無法讀取既有平台圖檔設定，為避免誤刪其他平台資料，已取消 Softlist 媒體設定清理。", ex);
+            }
+
+            int removed = configs.RemoveAll(config =>
+                config != null && names.Contains(config.PlatformName ?? string.Empty));
+            if (removed == 0)
+                return;
+
+            try
+            {
+                File.WriteAllText(tempPath, JsonSerializer.Serialize(configs, new JsonSerializerOptions { WriteIndented = true }));
+                if (File.Exists(path))
+                    File.Replace(tempPath, path, null);
+                else
+                    File.Move(tempPath, path);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+
+            // 同步淘汰 JSON 快照與有效媒體設定快取，避免重建同名平台時讀回舊設定。
+            InvalidatePlatformImageConfigCache();
+            GpcDebug.WriteLine($"[SoftlistMediaConfig] Removed platform image/manual settings; platformCount={names.Count}; configCount={removed}");
         }
 
         private static void SavePlatformBasicGameDatabaseAtomic(string platformName, PlatformBasicGameDatabase database)
@@ -16572,6 +16769,7 @@ namespace QuickPlayCSharp.UI
                                     // 使用者日後重新建立同名平台時，仍可沿用長期累積的資料。
                                     ToolWindowSettingsStore.DeletePlatformSettings(removedName);
                                     DeletePlatformTextConfigFiles(removedName);
+                                    DeletePlatformImageConfigs(new[] { removedName });
 
                                     // 只清除名稱完全相符的舊式 cache；不移除去掉 -SL 後的別名檔。
                                     string legacyCachePath = Path.Combine(
@@ -17539,17 +17737,31 @@ namespace QuickPlayCSharp.UI
                     var softlistVerificationErrors = new List<string>();
                     if (!advancedScanWin.IsQuickMode)
                     {
-                        scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Verifying"), fileNameWithoutExt);
-                        var softlistRomStatuses = softwareList.ToDictionary(
-                            g => g.Name,
-                            g => (IReadOnlyDictionary<string, string>)g.Roms
-                                .Where(r => !string.IsNullOrWhiteSpace(r.Name))
-                                .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
-                                .ToDictionary(group => group.Key, group => group.First().Status ?? string.Empty, StringComparer.OrdinalIgnoreCase),
-                            StringComparer.OrdinalIgnoreCase);
-                        verifiedSoftlist = await RunNativeRomVerificationAsync(
-                            assignedEmu, advancedScanWin.ArcadeRomDirectories.Concat(advancedScanWin.ArcadeChdDirectories),
-                            true, fileNameWithoutExt, scanProgressWindow!, softlistVerificationErrors, softlistRomStatuses);
+                        // 沒有任何有效 ROM／CHD 搜尋目錄時，不應在 MAME 驗證階段直接判定整個 Softlist 失敗。
+                        // 無 ROM 的 Software 仍需進入後續 XML 比對，並以模擬器執行檔作為 NoRom 項目的檔案位置；
+                        // 像 pc98_hdd 這類以 Disk/HDD 為主的清單，也必須允許繼續解析及掃描。
+                        bool hasSoftlistMediaSearchPath = advancedScanWin.ArcadeRomDirectories
+                            .Concat(advancedScanWin.ArcadeChdDirectories)
+                            .Any(path => !string.IsNullOrWhiteSpace(path) && Directory.Exists(path));
+
+                        if (hasSoftlistMediaSearchPath)
+                        {
+                            scanProgressWindow?.SetPhase(LocalizationManager.GetString("ScanProgress_Verifying"), fileNameWithoutExt);
+                            var softlistRomStatuses = softwareList.ToDictionary(
+                                g => g.Name,
+                                g => (IReadOnlyDictionary<string, string>)g.Roms
+                                    .Where(r => !string.IsNullOrWhiteSpace(r.Name))
+                                    .GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                                    .ToDictionary(group => group.Key, group => group.First().Status ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+                                StringComparer.OrdinalIgnoreCase);
+                            verifiedSoftlist = await RunNativeRomVerificationAsync(
+                                assignedEmu, advancedScanWin.ArcadeRomDirectories.Concat(advancedScanWin.ArcadeChdDirectories),
+                                true, fileNameWithoutExt, scanProgressWindow!, softlistVerificationErrors, softlistRomStatuses);
+                        }
+                        else
+                        {
+                            GpcDebug.WriteLine($"[SoftlistScan][VerificationSkipped] Platform={currentPlatform}; XML={fileNameWithoutExt}; Reason=No valid ROM/CHD search directories. Continue XML metadata matching.");
+                        }
                     }
 
                     // 1. 建立高效率 O(1) 字典快取
@@ -40070,22 +40282,59 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 }
             }
 
+            var cacheLoadTimer = Stopwatch.StartNew();
+            long totalCacheBytes = 0;
+            long totalCacheReadMs = 0;
+            int cacheFilesFound = 0;
+            int cacheFilesLoaded = 0;
+            int cacheParseFailures = 0;
+            int cachedRomCount = 0;
+            var slowCacheFiles = new List<(string Name, long ElapsedMs, long Bytes, int RomCount)>();
+
             foreach (var name in targetNames.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 string cachePath = Path.Combine(AppDataPathManager.DataRootDirectory, $"cache_{name}.json");
-                if (File.Exists(cachePath))
+                if (!File.Exists(cachePath))
+                    continue;
+
+                cacheFilesFound++;
+                var fileInfo = new FileInfo(cachePath);
+                long fileBytes = fileInfo.Exists ? fileInfo.Length : 0L;
+                totalCacheBytes += fileBytes;
+                var fileTimer = Stopwatch.StartNew();
+                try
                 {
-                    try
+                    string json = await File.ReadAllTextAsync(cachePath);
+                    var roms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(json);
+                    if (roms != null)
                     {
-                        string json = await File.ReadAllTextAsync(cachePath);
-                        var roms = System.Text.Json.JsonSerializer.Deserialize<List<GameRom>>(json);
-                        if (roms != null)
-                        {
-                            _memoryCache[name] = roms;
-                        }
+                        _memoryCache[name] = roms;
+                        cachedRomCount += roms.Count;
+                        cacheFilesLoaded++;
+                        slowCacheFiles.Add((name, fileTimer.ElapsedMilliseconds, fileBytes, roms.Count));
                     }
-                    catch { /* 略過解析失敗的檔案 */ }
                 }
+                catch (Exception ex)
+                {
+                    cacheParseFailures++;
+                    GpcDebug.WriteLine($"[GPC-PERF][MemoryCacheFile] status=FAILED; name={name}; bytes={fileBytes}; elapsedMs={fileTimer.ElapsedMilliseconds}; error={ex.Message}");
+                }
+                finally
+                {
+                    totalCacheReadMs += fileTimer.ElapsedMilliseconds;
+                }
+            }
+
+            slowCacheFiles = slowCacheFiles
+                .OrderByDescending(item => item.ElapsedMs)
+                .Take(15)
+                .ToList();
+            GpcDebug.WriteLine(
+                $"[GPC-PERF][MemoryCacheLoad] elapsedMs={cacheLoadTimer.ElapsedMilliseconds}; filesFound={cacheFilesFound}; filesLoaded={cacheFilesLoaded}; parseFailures={cacheParseFailures}; totalFileBytes={totalCacheBytes}; totalFileReadMs={totalCacheReadMs}; cachedRomCount={cachedRomCount}; memoryCacheEntries={_memoryCache.Count}");
+            foreach (var item in slowCacheFiles)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-PERF][MemoryCacheSlowFile] name={item.Name}; elapsedMs={item.ElapsedMs}; bytes={item.Bytes}; romCount={item.RomCount}");
             }
         }
         private static string GetSoftlistDevicePlatformName(SoftlistXmlMapping mapping)
@@ -48757,6 +49006,31 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            // 保留樹狀圖目前的水平位置，避免點選長名稱節點時 WPF 自動水平捲動。
+            // 點擊展開/收合箭頭時，也保留原本的平台選取狀態。
+            if (PlatformTreeView != null && e.OriginalSource is DependencyObject treeSource)
+            {
+                var treeScrollViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
+                double previousHorizontalOffset = treeScrollViewer?.HorizontalOffset ?? 0;
+                TreeViewItem? previousSelectedItem = PlatformTreeView.SelectedItem as TreeViewItem;
+                bool clickedExpander = FindVisualParent<ToggleButton>(treeSource) != null;
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (clickedExpander && previousSelectedItem != null &&
+                        !ReferenceEquals(PlatformTreeView.SelectedItem, previousSelectedItem))
+                    {
+                        previousSelectedItem.IsSelected = true;
+                    }
+
+                    var currentScrollViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
+                    if (currentScrollViewer != null &&
+                        Math.Abs(currentScrollViewer.HorizontalOffset - previousHorizontalOffset) > 0.5)
+                    {
+                        currentScrollViewer.ScrollToHorizontalOffset(previousHorizontalOffset);
+                    }
+                }), DispatcherPriority.Loaded);
+            }
             // =========================================================
             // ⭐ 卡片模式：再次點擊「目前已選中的相同平台」
             //    = 取消目前遊戲選取，回到平台層級預覽。
@@ -48792,6 +49066,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 RomDataGrid.SelectedItem is GameRom &&
                 e.OriginalSource is DependencyObject source &&
                 VisualUpwardSearch(source) is TreeViewItem clickedItem &&
+                PlatformTreeView != null &&
                 PlatformTreeView.SelectedItem is TreeViewItem currentTreeItem)
             {
                 string clickedTag = clickedItem.Tag?.ToString() ?? string.Empty;

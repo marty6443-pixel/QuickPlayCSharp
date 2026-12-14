@@ -1,4 +1,5 @@
 ﻿using QuickPlayCSharp.Core;
+using QuickPlayCSharp.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,7 +24,6 @@ namespace QuickPlayCSharp.UI
         private bool _isLoadingSettings;
         private string _version = string.Empty;
         private string _status = string.Empty;
-        private int _excludedCloneCount;
         private string _lastStructureSignature = string.Empty;
         private bool _structureNeedsRebuild = true;
         private bool _isBatchScanRunning;
@@ -41,12 +41,19 @@ namespace QuickPlayCSharp.UI
             var settings = ToolWindowSettingsStore.Load<SoftlistAnalyzeWindowSettings>(
                 rootConfig.PlatformName ?? "Softlist", "softlist");
             _isLoadingSettings = true;
+            bool clearedStaleExecutablePath = false;
             if (settings != null)
             {
-                TxtMameExecutable.Text = settings.ExecutablePath;
+                bool rootHasConfiguredExecutable = (rootConfig.Emulators ?? new List<Emulator>())
+                    .Any(emulator => !string.IsNullOrWhiteSpace(emulator.ExecutablePath));
+                // Root 已不再有模擬器執行檔設定時，不沿用工具視窗保存的舊路徑。
+                TxtMameExecutable.Text = rootHasConfiguredExecutable
+                    ? settings.ExecutablePath
+                    : string.Empty;
+                clearedStaleExecutablePath = !rootHasConfiguredExecutable &&
+                    !string.IsNullOrWhiteSpace(settings.ExecutablePath);
                 _version = settings.Version;
                 _status = settings.Status;
-                _excludedCloneCount = settings.ExcludedCloneCount;
                 _candidates.AddRange(settings.Candidates ?? new List<SoftlistAnalyzeCandidateSettings>());
                 _platforms.AddRange(settings.Platforms ?? new List<SoftlistAnalyzePlatformSettings>());
                 _lastAutoScanSelection.AddRange(settings.LastAutoScanSelection ?? new List<SoftlistAnalyzeSelectionSettings>());
@@ -64,12 +71,11 @@ namespace QuickPlayCSharp.UI
                     TxtStatus.Text = _status;
                 }
             }
-            else if (rootConfig.Emulators?.Count > 0)
-            {
-                var emulator = rootConfig.Emulators.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.ExecutablePath));
-                if (emulator != null) TxtMameExecutable.Text = emulator.ExecutablePath;
-            }
+            // 不從 Root 模擬器設定回填分析視窗路徑。
+            // Softlist 重置後分析執行檔欄位應保持空白，由使用者重新指定。
             _isLoadingSettings = false;
+            if (clearedStaleExecutablePath)
+                SaveSettings();
         }
 
         private void SaveSettings()
@@ -79,7 +85,6 @@ namespace QuickPlayCSharp.UI
                 ExecutablePath = TxtMameExecutable.Text.Trim(),
                 Version = _version,
                 Status = _status,
-                ExcludedCloneCount = _excludedCloneCount,
                 Candidates = _candidates,
                 Platforms = _platforms,
                 LastAutoScanSelection = _lastAutoScanSelection,
@@ -212,7 +217,6 @@ namespace QuickPlayCSharp.UI
             _platforms.Clear();
             MarkStructureDirty();
             _version = string.Empty;
-            _excludedCloneCount = 0;
             _status = LocalizationManager.GetString("SoftlistAnalyzingStatus");
             TxtVersion.Text = LocalizationManager.GetString("SoftlistVersionAnalyzing");
             TxtStatus.Text = _status;
@@ -222,7 +226,7 @@ namespace QuickPlayCSharp.UI
             {
                 string xml = await RunMameListXmlAsync(exe);
                 await Task.Run(() => PopulateTree(xml));
-                _status = string.Format(LocalizationManager.GetString("SoftlistMappingCompareStatus"), _platforms.Count, _platforms.Sum(p => p.Lists.Count), _excludedCloneCount);
+                _status = string.Format(LocalizationManager.GetString("SoftlistMappingCompareStatus"), _platforms.Count, _platforms.Sum(p => p.Lists.Count));
                 TxtStatus.Text = _status;
                 SaveSettings();
             }
@@ -273,7 +277,6 @@ namespace QuickPlayCSharp.UI
             string version = doc.DocumentElement?.GetAttribute("build") ?? string.Empty;
             if (string.IsNullOrWhiteSpace(version)) version = LocalizationManager.GetString("SoftlistVersionUnknown");
             var candidates = new List<SoftlistAnalyzeCandidateSettings>();
-            int excludedCloneCount = 0;
             XmlNodeList? machineNodes = doc.SelectNodes("/mame/machine");
             if (machineNodes != null) foreach (XmlNode machine in machineNodes)
             {
@@ -285,13 +288,6 @@ namespace QuickPlayCSharp.UI
                     ?? new List<string>();
                 if (lists.Count == 0) continue;
 
-                string cloneOf = machine.Attributes?["cloneof"]?.Value ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(cloneOf))
-                {
-                    excludedCloneCount++;
-                    continue;
-                }
-
                 string description = machine.SelectSingleNode("description")?.InnerText?.Trim() ?? name;
                 candidates.Add(new SoftlistAnalyzeCandidateSettings { Name = name, Description = description, IsChecked = true, Lists = lists });
             }
@@ -300,14 +296,13 @@ namespace QuickPlayCSharp.UI
             Dispatcher.Invoke(() =>
             {
                 _version = string.Format(LocalizationManager.GetString("SoftlistVersionPrefix"), version);
-                _excludedCloneCount = excludedCloneCount;
                 _candidates.Clear();
                 _candidates.AddRange(candidates.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase));
                 _platforms.Clear();
                 _platforms.AddRange(matchedPlatforms);
                 RenderTree();
                 int listCount = _platforms.Sum(p => p.Lists.Count);
-                _status = string.Format(LocalizationManager.GetString("SoftlistMappingCompareStatus"), _platforms.Count, listCount, _excludedCloneCount);
+                _status = string.Format(LocalizationManager.GetString("SoftlistMappingCompareStatus"), _platforms.Count, listCount);
                 TxtStatus.Text = _status;
                 SaveSettings();
             });
@@ -318,15 +313,13 @@ namespace QuickPlayCSharp.UI
             SoftlistMappingDatabase database = SoftlistMappingStore.Load();
             bool isHbmame = (_rootConfig.PlatformName ?? string.Empty).Contains("HBMAME", StringComparison.OrdinalIgnoreCase);
             string xmlDirectory = _rootConfig.SoftlistXmlDirectory ?? string.Empty;
-            var candidateLookup = candidates.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var result = new Dictionary<string, SoftlistAnalyzePlatformSettings>(StringComparer.OrdinalIgnoreCase);
 
             void AddMatch(string platformName, string platformMachineName, string platformIconName,
-                string xmlName, string xmlMachineName, string xmlIconName, string matchedMachine)
+                string xmlName, string xmlMachineName, string xmlIconName, IEnumerable<string> machineCandidates)
             {
                 if (string.IsNullOrWhiteSpace(platformName) || string.IsNullOrWhiteSpace(xmlName)) return;
-                // XML 不存在時完全不顯示該第四層，也不因此建立空的第三層候選。
+                // XML 不存在時不顯示該第四層；Excel 標記為「無」的資料不會進入正式 Mapping。
                 if (string.IsNullOrWhiteSpace(xmlDirectory) || !File.Exists(Path.Combine(xmlDirectory, xmlName + ".xml"))) return;
                 if (!result.TryGetValue(platformName, out var platform))
                 {
@@ -347,41 +340,42 @@ namespace QuickPlayCSharp.UI
                         XmlName = xmlName,
                         IconName = xmlIconName,
                         MachineName = xmlMachineName,
-                        IsChecked = true
+                        IsChecked = true,
+                        MachineCandidates = machineCandidates.Where(x => !string.IsNullOrWhiteSpace(x))
+                            .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
                     };
                     platform.Lists.Add(list);
                 }
-                if (!list.MatchedMachines.Contains(matchedMachine, StringComparer.OrdinalIgnoreCase))
-                    list.MatchedMachines.Add(matchedMachine);
+                foreach (string machine in machineCandidates.Where(x => !string.IsNullOrWhiteSpace(x)))
+                {
+                    if (!list.MatchedMachines.Contains(machine, StringComparer.OrdinalIgnoreCase))
+                        list.MatchedMachines.Add(machine);
+                }
             }
 
             if (isHbmame)
             {
+                // HBMAME 維持既有專用 Mapping，不受一般 Softlist Excel Mapping 影響。
                 foreach (var mapping in database.Hbmame)
                 {
-                    if (!candidateLookup.TryGetValue(mapping.MachineName, out var candidate) ||
-                        !candidate.Lists.Contains(mapping.XmlName, StringComparer.OrdinalIgnoreCase)) continue;
                     AddMatch(mapping.PlatformName, mapping.MachineName, mapping.PlatformIconName,
-                        mapping.XmlName, mapping.MachineName, mapping.SoftlistIconName, mapping.MachineName);
+                        mapping.XmlName, mapping.MachineName, mapping.SoftlistIconName,
+                        new[] { mapping.MachineName });
                 }
             }
             else
             {
-                foreach (var association in database.MachineXml)
+                // 一般 Softlist 直接使用 Excel 產生的 XML 對照與完整 Machine 候選，
+                // 不再依賴 Machine_XML 對照表來決定第四層是否存在。
+                foreach (var xmlMapping in database.Softlists)
                 {
-                    if (!candidateLookup.TryGetValue(association.MachineName, out var candidate) ||
-                        !candidate.Lists.Contains(association.XmlName, StringComparer.OrdinalIgnoreCase)) continue;
-
-                    var xmlMapping = database.Softlists.FirstOrDefault(x =>
-                        x.PlatformName.Equals(association.PlatformName, StringComparison.OrdinalIgnoreCase) &&
-                        x.XmlName.Equals(association.XmlName, StringComparison.OrdinalIgnoreCase));
-                    if (xmlMapping == null) continue;
                     var platformMapping = database.Platforms.FirstOrDefault(x =>
-                        x.PlatformName.Equals(association.PlatformName, StringComparison.OrdinalIgnoreCase));
+                        x.PlatformName.Equals(xmlMapping.PlatformName, StringComparison.OrdinalIgnoreCase));
                     if (platformMapping == null) continue;
 
                     AddMatch(platformMapping.PlatformName, platformMapping.MachineName, platformMapping.IconName,
-                        xmlMapping.XmlName, xmlMapping.MachineName, xmlMapping.IconName, association.MachineName);
+                        xmlMapping.XmlName, xmlMapping.MachineName, xmlMapping.IconName,
+                        xmlMapping.MachineCandidates ?? new List<string>());
                 }
             }
 
@@ -480,7 +474,6 @@ namespace QuickPlayCSharp.UI
             var output = new StringBuilder();
             output.AppendLine(_version);
             output.AppendLine(string.Format(LocalizationManager.GetString("SoftlistCopyMatchedPlatforms"), _platforms.Count));
-            output.AppendLine(string.Format(LocalizationManager.GetString("SoftlistCopyExcludedClones"), _excludedCloneCount));
             output.AppendLine();
             foreach (var platform in _platforms)
             {
