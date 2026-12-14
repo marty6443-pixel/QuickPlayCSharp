@@ -21,21 +21,21 @@
     <Product>GamePowerCenter</Product>
     <Description>GamePowerCenter - 復古遊戲管理前端</Description>
     <LangVersion>latest</LangVersion>
-    <!-- Temporary diagnostic build: enable GPC startup/performance logging. -->
+    <!-- Standard build: GPC diagnostic logging is disabled. -->
   </PropertyGroup>
 
   <!-- .NET 6 is selected only for an explicit Windows 7 compatibility build. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net6.0-windows7.0'">
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
     <InformationalVersion>1.0.2-windows7</InformationalVersion>
-    <DefineConstants>$(DefineConstants);GPC_WINDOWS7;GPC_DEBUG</DefineConstants>
+    <DefineConstants>$(DefineConstants);GPC_WINDOWS7</DefineConstants>
   </PropertyGroup>
 
   <!-- Main supported build for Windows 10/11. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.26100.0'">
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <InformationalVersion>1.0.2</InformationalVersion>
-    <DefineConstants>$(DefineConstants);GPC_DEBUG</DefineConstants>
+    <DefineConstants>$(DefineConstants)</DefineConstants>
   </PropertyGroup>
 
   <!-- Prevent WinForms global using pollution in the WPF project. -->

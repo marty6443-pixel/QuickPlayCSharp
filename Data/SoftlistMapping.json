@@ -2627,13 +2627,6 @@
       "isHbmame": false
     },
     {
-      "platformName": "SpecNext Ltd., Victor Trucco, Fabio Belavenuto ZX Spectrum Next:",
-      "machineName": "specnext_ks1",
-      "iconName": "specnext_ks1",
-      "source": "本次新增",
-      "isHbmame": false
-    },
-    {
       "platformName": "Spectravideo SVI",
       "machineName": "svi318",
       "iconName": "svi318",
@@ -4462,8 +4455,8 @@
     {
       "platformName": "Sinclair ZX Spectrum +3e",
       "xmlName": "specpls3_flop",
-      "iconName": "sp3e8bit",
-      "machineName": "sp3e8bit",
+      "iconName": "specpl3e",
+      "machineName": "specpl3e",
       "isHbmame": false,
       "devicePlatformName": "Sinclair ZX Spectrum +3e",
       "machineCandidates": [
@@ -16140,12 +16133,12 @@
       ]
     },
     {
-      "platformName": "SpecNext Ltd., Victor Trucco, Fabio Belavenuto ZX Spectrum Next:",
+      "platformName": "Sinclair ZX Spectrum",
       "xmlName": "specnext_sd",
       "iconName": "specnext_ks1",
       "machineName": "specnext_ks1",
       "isHbmame": false,
-      "devicePlatformName": "SpecNext Ltd., Victor Trucco, Fabio Belavenuto ZX Spectrum Next:",
+      "devicePlatformName": "Sinclair ZX Spectrum",
       "machineCandidates": [
         "specnext_ks1",
         "specnext_ks2",
@@ -16921,8 +16914,8 @@
     {
       "platformName": "IBM PC",
       "xmlName": "ibm5150_cass",
-      "iconName": "ibm5140",
-      "machineName": "ibm5140",
+      "iconName": "ibm5150",
+      "machineName": "ibm5150",
       "isHbmame": false,
       "devicePlatformName": "IBM PC",
       "machineCandidates": [
@@ -17088,8 +17081,8 @@
     {
       "platformName": "Tangerine Microtan 65",
       "xmlName": "mt65_snap",
-      "iconName": "micron",
-      "machineName": "micron",
+      "iconName": "mt65",
+      "machineName": "mt65",
       "isHbmame": false,
       "devicePlatformName": "Tangerine Microtan 65",
       "machineCandidates": [
@@ -17430,8 +17423,8 @@
     {
       "platformName": "Thomson MO5-MO6",
       "xmlName": "mo6_flop",
-      "iconName": "mo5nr",
-      "machineName": "mo5nr",
+      "iconName": "mo6",
+      "machineName": "mo6",
       "isHbmame": false,
       "devicePlatformName": "Thomson MO5-MO6",
       "machineCandidates": [
@@ -18097,8 +18090,8 @@
     {
       "platformName": "Video Technology Laser Mk1",
       "xmlName": "vz_snap",
-      "iconName": "fellow",
-      "machineName": "fellow",
+      "iconName": "laser110",
+      "machineName": "laser110",
       "isHbmame": false,
       "devicePlatformName": "Video Technology Laser Mk1",
       "machineCandidates": [
@@ -29231,6 +29224,30 @@
       "machineName": "megadriv",
       "xmlName": "megadriv",
       "platformName": "Sega Mega Drive / 32X",
+      "isHbmame": false
+    },
+    {
+      "machineName": "specnext_ks1",
+      "xmlName": "specnext_sd",
+      "platformName": "Sinclair ZX Spectrum",
+      "isHbmame": false
+    },
+    {
+      "machineName": "specnext_ks2",
+      "xmlName": "specnext_sd",
+      "platformName": "Sinclair ZX Spectrum",
+      "isHbmame": false
+    },
+    {
+      "machineName": "specnext_ks3",
+      "xmlName": "specnext_sd",
+      "platformName": "Sinclair ZX Spectrum",
+      "isHbmame": false
+    },
+    {
+      "machineName": "tbblue",
+      "xmlName": "specnext_sd",
+      "platformName": "Sinclair ZX Spectrum",
       "isHbmame": false
     }
   ],

@@ -765,6 +765,29 @@ namespace QuickPlayCSharp.UI
         private GameRom? _f5StartupSelectionTarget = null;
         private bool _f5StartupSelectionLock = false;
         private bool _isRebuildingPlatformTreeView = false;  // 🔒 重建 PlatformTreeView 時，暫時禁止 SelectedItemChanged 處理
+        private bool _isSyncingTreeSelectionFromGameList = false;  // 🔒 從遊戲列表同步左側平台時，禁止觸發平台切換流程
+        // 記錄目前右側遊戲清單實際來源的左側節點；不可由 GameRom.Platform 推算，因清單可能來自全部遊戲、分類或 Softlist 上層。
+        private string _gameListSourceTreeTag = "ALL_GAMES";
+        // TreeView 水平捲動診斷：只觀察，不改變既有捲動行為。
+        private ScrollViewer? _platformTreeDiagnosticScrollViewer;
+        private bool _platformTreeDiagnosticHandlersAttached;
+        private bool _platformTreeDiagnosticGeometryHandlersAttached;
+        private double _platformTreeLastHorizontalOffset = double.NaN;
+        private DateTime _platformTreeLastOffsetLogUtc = DateTime.MinValue;
+        // 追蹤 BringIntoView 與程式垂直定位的時間關係，協助判斷水平位移來源。
+        private DateTime _platformTreeLastBringIntoViewUtc = DateTime.MinValue;
+        private string _platformTreeLastBringIntoViewTarget = "(none)";
+        private string _platformTreeLastBringIntoViewTag = "(none)";
+        private int _platformTreeBringIntoViewSequence = 0;
+        private bool _platformTreeVerticalPositioningInProgress = false;
+        // WPF 在 ScrollViewer 自身成為 RequestBringIntoView 目標時，可能於 LayoutUpdated
+        // 內部先調整 HorizontalOffset，TreeView 層級的 Handled 攔截已經太晚。
+        // 記錄該次請求前的水平位置，若隨後發生自動水平位移，於下一個 Render 優先序還原。
+        private bool _platformTreeHorizontalRestorePending = false;
+        private double _platformTreeHorizontalRestoreOffset = double.NaN;
+        private DateTime _platformTreeHorizontalRestoreRequestUtc = DateTime.MinValue;
+        private ScrollViewer? _platformTreeHorizontalRestoreViewer;
+
         private bool _isSyncingCardImageType = false;  // 🔒 程式在同步卡片圖片種類時，禁止 SelectionChanged 啟動第二次圖片載入
 
         // ⌨️ F1~F12 原生訊息層快捷鍵防線。
@@ -3643,6 +3666,12 @@ namespace QuickPlayCSharp.UI
             GpcDebug.WriteLine($"[GPC_DEBUG][Enabled] GPC global diagnostic logging is active; assembly={System.Reflection.Assembly.GetExecutingAssembly().GetName().Version}; baseDirectory={AppDomain.CurrentDomain.BaseDirectory}");
             GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=Begin; framework={System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}; os={Environment.OSVersion}; process64Bit={Environment.Is64BitProcess}");
             InitializeComponent();
+            // 全域攔截 TreeView 節點的 WPF BringIntoView 請求，避免啟動還原、選取或展開時
+            // 由 ScrollViewer 自動改變水平 Offset。節點定位改由下方垂直專用方法處理。
+            PlatformTreeView.AddHandler(
+                FrameworkElement.RequestBringIntoViewEvent,
+                new RequestBringIntoViewEventHandler(PlatformTreeView_RequestBringIntoView),
+                true);
             GpcDebug.WriteLine($"[GPC-PERF][MainWindowConstructor] phase=InitializeComponent elapsedMs={constructorTimer.ElapsedMilliseconds}");
             ApplyPlatformUiCompatibility();
             EnsureExportDirectories();
@@ -3752,6 +3781,7 @@ namespace QuickPlayCSharp.UI
             _searchResetTimer = new System.Windows.Threading.DispatcherTimer();
             _searchResetTimer.Interval = TimeSpan.FromSeconds(1.0); // 緩衝時間可自由調整（如 1.0 秒或 0.8 秒）
             PlatformTreeView.PreviewMouseRightButtonDown += PlatformTreeView_PreviewMouseRightButtonDown;
+            Loaded += MainWindow_AttachPlatformTreeScrollDiagnostic;
             _searchResetTimer.Tick += (s, e) =>
             {
                 _searchPrefixBuffer = string.Empty; // 倒數結束，清空緩衝
@@ -3906,19 +3936,28 @@ namespace QuickPlayCSharp.UI
             return $"{name}{plat}";
         }
 
-        private string GetSortPlatformValue(string? platform)
+        private string GetSortPlatformValue(
+            string? platform,
+            Dictionary<string, string> sortPlatformCache)
         {
             if (string.IsNullOrWhiteSpace(platform))
                 return string.Empty;
 
+            // 同一個平台在大量 ROM 中會重複出現；每個不同的平台只解析一次。
+            // 使用 Ordinal 保留原始平台字串大小寫，避免快取改變 SortPlatform 的輸出。
+            if (sortPlatformCache.TryGetValue(platform, out string? cachedValue))
+                return cachedValue;
+
             // 只有舊版 Softlist 才移除命名後綴；新版即使名稱含 -SL 也必須保留原名。
             var config = FindSoftlistPlatformConfig(platform);
             var resolution = SoftlistPlatformResolver.Resolve(config, _customPlatforms);
-            if (resolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
-                platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase))
-                return platform.Substring(0, platform.Length - 3).TrimEnd();
+            string result = resolution.Version == SoftlistPlatformResolver.Architecture.Legacy &&
+                            platform.EndsWith("-SL", StringComparison.OrdinalIgnoreCase)
+                ? platform.Substring(0, platform.Length - 3).TrimEnd()
+                : platform;
 
-            return platform;
+            sortPlatformCache[platform] = result;
+            return result;
         }
 
         private static string NormalizeSortPropertyName(string? propertyName)
@@ -4027,6 +4066,10 @@ namespace QuickPlayCSharp.UI
                         EqualityComparer<(string Platform, string GroupId)>.Default);
             }
 
+            // SortPlatform 的解析結果只依平台名稱而定；同一批排序作業共用快取，
+            // 避免每筆 ROM 都重新搜尋平台設定並執行 Softlist 架構解析。
+            var sortPlatformCache = new Dictionary<string, string>(StringComparer.Ordinal);
+
             foreach (var rom in scope)
             {
                 if (rom == null)
@@ -4073,7 +4116,7 @@ namespace QuickPlayCSharp.UI
                 rom.SortLanguage = sortSource.Language ?? string.Empty;
                 rom.SortPublishYear = sortSource.PublishYear ?? string.Empty;
                 rom.SortCompany = sortSource.Company ?? string.Empty;
-                rom.SortPlatform = GetSortPlatformValue(sortSource.Platform);
+                rom.SortPlatform = GetSortPlatformValue(sortSource.Platform, sortPlatformCache);
                 rom.SortMaxPlayers = sortSource.MaxPlayers;
                 rom.SortRomPath = sortSource.RomPath ?? string.Empty;
                 rom.SortIs18Plus = sortSource.Is18Plus;
@@ -8197,7 +8240,7 @@ namespace QuickPlayCSharp.UI
                 TreeViewItem? restoredTreeItem = FindTreeViewItemByTag(
                     PlatformTreeView.Items,
                     startupRestoreTargetTag);
-                restoredTreeItem?.BringIntoView();
+                BringPlatformTreeItemIntoViewVertically(restoredTreeItem);
                 GpcDebug.WriteLine(
                     $"[GPC-PERF][StartupRestore] phase=FinalizePlatformTreeSelection targetTag={startupRestoreTargetTag}; restored={restoredTreeSelection}; found={restoredTreeItem != null}");
             }
@@ -8734,10 +8777,6 @@ namespace QuickPlayCSharp.UI
                 bool IsSoftlistDeviceConfig(CustomPlatformConfig p) =>
                     _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r) &&
                     r.PlatformLayer == SoftlistPlatformResolver.Layer.Device;
-
-                string GetLegacySoftlistParent(CustomPlatformConfig p) =>
-                    _softlistResolutionLookup.TryGetValue((p.PlatformName ?? string.Empty).Trim(), out var r)
-                        ? r.ParentPlatformName : string.Empty;
 
                 List<CustomPlatformConfig> GetSoftlistCategories(string parentName) =>
                     _softlistCategoriesByParent.TryGetValue(parentName, out var items)
@@ -13111,7 +13150,7 @@ namespace QuickPlayCSharp.UI
                         if (PlatformTreeView?.SelectedItem
                             is TreeViewItem selectedItem)
                         {
-                            selectedItem.BringIntoView();
+                            BringPlatformTreeItemIntoViewVertically(selectedItem);
                         }
                     }),
                     DispatcherPriority.Loaded);
@@ -13131,7 +13170,8 @@ namespace QuickPlayCSharp.UI
             // 忽略 WPF 自動產生的暫時性 SelectedItemChanged 事件
             // =========================================================
 
-            if (_isRebuildingPlatformTreeView)
+            if (_isRebuildingPlatformTreeView ||
+                _isSyncingTreeSelectionFromGameList)
             {
                 return;
             }
@@ -13450,6 +13490,11 @@ namespace QuickPlayCSharp.UI
             }
 
             string tagStr = selectedNode.Tag.ToString()!;
+            // 清單來源以載入清單時的左側節點為準，而非單筆遊戲的 Platform（Softlist 與全部遊戲尤其重要）。
+            string previousSourceTag = _gameListSourceTreeTag;
+            _gameListSourceTreeTag = tagStr;
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SYNC][SOURCE-CAPTURE] sourceTag={_gameListSourceTreeTag}; previousSourceTag={previousSourceTag}; selectedNodeHeader={selectedNode.Header}; preserveSelection={preserveSelection}; gameCount={RomDataGrid?.Items.Count ?? 0}; cardView={_isModernCardView}");
             var refreshTotalTimer = Stopwatch.StartNew();
 
             List<GameRom>? filteredScope = null;
@@ -13956,7 +14001,7 @@ namespace QuickPlayCSharp.UI
             // 這樣同一款遊戲若同時出現在多個檢視，就應該保留；
             // 若不在新的檢視中，才清除選取。
             GameRom? previousSelection =
-                _selectedGame ?? RomDataGrid.SelectedItem as GameRom;
+                _selectedGame ?? RomDataGrid?.SelectedItem as GameRom;
 
             // 手動切換檢視時，DataGrid / 卡片清單可能已先清除 SelectedItem，
             // 或短暫把同一群組的 Parent 當成選取項目。若先前明確選取的是 Child，
@@ -14170,7 +14215,7 @@ namespace QuickPlayCSharp.UI
                 var itemsSourceTimer = Stopwatch.StartNew();
                 try
                 {
-                    RomDataGrid.ItemsSource = view;
+                    RomDataGrid!.ItemsSource = view;
                 }
                 finally
                 {
@@ -14293,7 +14338,7 @@ namespace QuickPlayCSharp.UI
                     {
                         // 還原目標尚未出現在目前範圍時，維持真正的無選取狀態。
                         RomDataGrid.SelectedItem = null;
-                        RomDataGrid.SelectedIndex = -1;
+                        RomDataGrid!.SelectedIndex = -1;
                     }
                 }
                 else if (platformSwitchTarget != null && view.Contains(platformSwitchTarget))
@@ -14307,8 +14352,8 @@ namespace QuickPlayCSharp.UI
                 {
                     // 新 scope 不包含原本的遊戲：真正的無選取狀態。
                     RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
-                    RomDataGrid.UnselectAll();
+                    RomDataGrid!.SelectedIndex = -1;
+                    RomDataGrid!.UnselectAll();
                     _selectedGame = null;
                     _pendingPreviewRom = null;
                 }
@@ -14449,8 +14494,8 @@ namespace QuickPlayCSharp.UI
             // ====================================================================
             if (!preserveSelection)
             {
-                RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
+                RomDataGrid!.SelectedItem = null;
+                RomDataGrid!.SelectedIndex = -1;
             }
 
             // ====================================================================
@@ -14471,7 +14516,7 @@ namespace QuickPlayCSharp.UI
 
                         if (targetRom != null)
                         {
-                            RomDataGrid.SelectedItem = targetRom;
+                            RomDataGrid!.SelectedItem = targetRom;
                             DebugDataGridScrollIntoView(targetRom);
 
                             if (RomDataGrid.ItemContainerGenerator
@@ -14521,9 +14566,9 @@ namespace QuickPlayCSharp.UI
                             return;
                         }
 
-                        RomDataGrid.SelectedItem = null;
-                        RomDataGrid.SelectedIndex = -1;
-                        RomDataGrid.UnselectAll();
+                        RomDataGrid!.SelectedItem = null;
+                        RomDataGrid!.SelectedIndex = -1;
+                        RomDataGrid!.UnselectAll();
                         _selectedGame = null;
                         _pendingPreviewRom = null;
                     }
@@ -24878,6 +24923,10 @@ namespace QuickPlayCSharp.UI
                 CheckSelectedGameFileStatus(selectedRom);
                 _selectedGame = selectedRom;
 
+                // 使用者選取遊戲時，讓左側樹狀圖同步回遊戲所屬平台；
+                // 僅操作既有節點，不重建 TreeView、不刷新遊戲列表、不搶走鍵盤焦點。
+                SyncPlatformTreeSelectionToGame(selectedRom);
+
                 // 記憶的 Child 只在「目前明確選取的遊戲本身就是 Child」時有效。
                 // 一旦使用者改選 Parent 或一般遊戲，就必須覆蓋舊目標，
                 // 避免之後切回原平台時仍錯誤恢復先前的 Child。
@@ -25283,7 +25332,7 @@ namespace QuickPlayCSharp.UI
             _selectedGame = gridTarget;
 
             RomDataGrid.SelectedItem = null;
-            RomDataGrid.SelectedIndex = -1;
+            RomDataGrid!.SelectedIndex = -1;
 
             RomDataGrid.SelectedItem = gridTarget;
             RomDataGrid.SelectedIndex =
@@ -35588,7 +35637,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 // 立即刷新目前檢視及左側樹狀圖；不等待 SQLite 寫入完成。
                 var clearRefreshTimer = Stopwatch.StartNew();
                 RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
+                RomDataGrid!.SelectedIndex = -1;
                 RomDataGrid.Items.Refresh();
 
                 if (_isModernCardView)
@@ -36232,7 +36281,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     try
                     {
                         RomDataGrid.SelectedItem = null;
-                        RomDataGrid.SelectedIndex = -1;
+                        RomDataGrid!.SelectedIndex = -1;
                         _selectedGame = null;
                     }
                     finally
@@ -38268,7 +38317,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (RomDataGrid.Items.Count == 0)
             {
                 RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
+                RomDataGrid!.SelectedIndex = -1;
                 return;
             }
 
@@ -38276,7 +38325,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 string.IsNullOrEmpty(state.MameName))
             {
                 RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
+                RomDataGrid!.SelectedIndex = -1;
                 return;
             }
 
@@ -38307,7 +38356,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             else
             {
                 RomDataGrid.SelectedItem = null;
-                RomDataGrid.SelectedIndex = -1;
+                RomDataGrid!.SelectedIndex = -1;
             }
         }
 
@@ -40761,6 +40810,239 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return null;
         }
 
+        private void PlatformTreeView_RequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+        {
+            // 只要是 PlatformTreeView 範圍內的 BringIntoView 請求，一律先攔截。
+            DateTime requestUtc = DateTime.UtcNow;
+            int requestSequence = ++_platformTreeBringIntoViewSequence;
+            var diagnosticViewer = _platformTreeDiagnosticScrollViewer
+                ?? GetDescendantByType<ScrollViewer>(PlatformTreeView);
+            double horizontalBefore = diagnosticViewer?.HorizontalOffset ?? -1;
+            double verticalBefore = diagnosticViewer?.VerticalOffset ?? -1;
+            string rawTargetType = e.TargetObject?.GetType().FullName ?? "<null>";
+            string rawSourceType = e.OriginalSource?.GetType().FullName ?? "<null>";
+            bool handledBeforeSet = e.Handled;
+
+            e.Handled = true;
+
+            DependencyObject? target = e.TargetObject as DependencyObject
+                ?? e.OriginalSource as DependencyObject;
+            TreeViewItem? targetItem = target as TreeViewItem
+                ?? FindVisualParent<TreeViewItem>(target);
+            string resolvedTag = targetItem?.Tag?.ToString() ?? "(no-tree-item)";
+
+            // Debug4 已確認這種請求的 TargetObject 會直接是內部 ScrollViewer，
+            // 且其水平 Offset 會在此事件處理結束後、LayoutUpdated 期間由 WPF 改變。
+            // 僅對這種 ScrollViewer 自身請求記錄原始位置；不干涉使用者手動捲動。
+            if (target is ScrollViewer requestedScrollViewer && targetItem == null)
+            {
+                _platformTreeHorizontalRestoreViewer = requestedScrollViewer;
+                _platformTreeHorizontalRestoreOffset = requestedScrollViewer.HorizontalOffset;
+                _platformTreeHorizontalRestoreRequestUtc = requestUtc;
+                _platformTreeHorizontalRestorePending = true;
+            }
+
+            _platformTreeLastBringIntoViewUtc = requestUtc;
+            _platformTreeLastBringIntoViewTarget = rawTargetType;
+            _platformTreeLastBringIntoViewTag = resolvedTag;
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][BRING-HANDLER-BEGIN] seq={requestSequence}; targetType={rawTargetType}; sourceType={rawSourceType}; resolvedTag={resolvedTag}; horizontalBefore={horizontalBefore:0.##}; verticalBefore={verticalBefore:0.##}; handledBefore={handledBeforeSet}; handledAfter={e.Handled}");
+
+            if (targetItem == null)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][BRING-INTO-VIEW-BLOCKED] target={e.TargetObject?.GetType().FullName ?? "<null>"}; noTreeViewItem=True");
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SCROLL-DIAG][BRING-HANDLER-END] seq={requestSequence}; action=return-no-tree-item; horizontalAfter={diagnosticViewer?.HorizontalOffset ?? -1:0.##}; verticalAfter={diagnosticViewer?.VerticalOffset ?? -1:0.##}; handled={e.Handled}");
+                return;
+            }
+
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][BRING-HANDLER-END] seq={requestSequence}; action=schedule-vertical-only; tag={resolvedTag}; horizontalAfter={diagnosticViewer?.HorizontalOffset ?? -1:0.##}; verticalAfter={diagnosticViewer?.VerticalOffset ?? -1:0.##}; handled={e.Handled}");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (PlatformTreeView != null && targetItem.IsLoaded)
+                    BringPlatformTreeItemIntoViewVertically(targetItem);
+            }), DispatcherPriority.Loaded);
+        }
+
+        // TreeView 平台節點只允許自動垂直定位；水平 Offset 永遠由使用者控制。
+        // 不使用 TreeViewItem.BringIntoView()，因為 WPF 可能同時改變水平與垂直 Offset。
+        private void BringPlatformTreeItemIntoViewVertically(TreeViewItem? item)
+        {
+            if (item == null || PlatformTreeView == null)
+                return;
+
+            var beforeViewer = _platformTreeDiagnosticScrollViewer
+                ?? GetDescendantByType<ScrollViewer>(PlatformTreeView);
+            double horizontalBefore = beforeViewer?.HorizontalOffset ?? -1;
+            double verticalBefore = beforeViewer?.VerticalOffset ?? -1;
+            _platformTreeVerticalPositioningInProgress = true;
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][VERTICAL-POSITION-BEGIN] tag={item.Tag}; horizontal={horizontalBefore:0.##}; vertical={verticalBefore:0.##}");
+            try
+            {
+                PlatformTreeView.UpdateLayout();
+                item.UpdateLayout();
+                var scrollViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
+                if (scrollViewer == null)
+                    return;
+
+                System.Windows.Rect bounds = item.TransformToAncestor(scrollViewer)
+                    .TransformBounds(new System.Windows.Rect(new System.Windows.Point(0, 0), item.RenderSize));
+                double targetOffset = scrollViewer.VerticalOffset;
+                if (bounds.Top < 0)
+                    targetOffset += bounds.Top;
+                else if (bounds.Bottom > scrollViewer.ViewportHeight)
+                    targetOffset += bounds.Bottom - scrollViewer.ViewportHeight;
+                if (Math.Abs(targetOffset - scrollViewer.VerticalOffset) > 0.5)
+                    scrollViewer.ScrollToVerticalOffset(Math.Max(0, targetOffset));
+
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SCROLL-DIAG][VERTICAL-POSITION-END] tag={item.Tag}; horizontalBefore={horizontalBefore:0.##}; horizontalAfter={scrollViewer.HorizontalOffset:0.##}; verticalBefore={verticalBefore:0.##}; verticalAfter={scrollViewer.VerticalOffset:0.##}; horizontalDelta={scrollViewer.HorizontalOffset - horizontalBefore:0.##}");
+            }
+            catch (InvalidOperationException ex)
+            {
+                GpcDebug.WriteLine($"[GPC-TREE-SYNC][VERTICAL-FOCUS-ERROR] {ex.Message}");
+            }
+            finally
+            {
+                _platformTreeVerticalPositioningInProgress = false;
+            }
+        }
+
+        // 遊戲列表選取時，回到「目前右側清單的來源節點」，而不是遊戲本身所屬的第四層平台。
+        // 例如全部遊戲、Arcade、Softlist 第二／三／四層及一般平台，都以載入清單時記錄的 Tag 為準。
+        // 僅操作既有 TreeView 節點，不重建樹、不刷新右側清單，也不把鍵盤焦點從遊戲列表移走。
+        private void SyncPlatformTreeSelectionToGame(GameRom? game)
+        {
+            string currentTag = (PlatformTreeView?.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? "<none>";
+            string gamePlatform = game?.Platform ?? "<null>";
+            string targetTag = _gameListSourceTreeTag ?? string.Empty;
+
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SYNC][ENTER] game={(game == null ? "<null>" : game.MameName)}; gamePlatform={gamePlatform}; sourceTag={targetTag}; currentTreeTag={currentTag}; restoring={_isRestoringState}; initializing={_isInitializing}; rebuilding={_isRebuildingPlatformTreeView}; switchingView={_isSwitchingViewMode}; applyingFilter={_isApplyingSearchFilter}; scanning={_isScanningRoms}; saving={_isSavingToDisk}");
+
+            if (game == null)
+            {
+                GpcDebug.WriteLine("[GPC-TREE-SYNC][SKIP] reason=gameNull");
+                return;
+            }
+            if (PlatformTreeView == null)
+            {
+                GpcDebug.WriteLine("[GPC-TREE-SYNC][SKIP] reason=treeViewNull");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(targetTag))
+            {
+                GpcDebug.WriteLine("[GPC-TREE-SYNC][SKIP] reason=sourceTagEmpty");
+                return;
+            }
+            if (_isRestoringState || _isInitializing || _isRebuildingPlatformTreeView ||
+                _isSwitchingViewMode || _isApplyingSearchFilter || _isScanningRoms || _isSavingToDisk)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][SKIP] reason=blockedState; restoring={_isRestoringState}; initializing={_isInitializing}; rebuilding={_isRebuildingPlatformTreeView}; switchingView={_isSwitchingViewMode}; applyingFilter={_isApplyingSearchFilter}; scanning={_isScanningRoms}; saving={_isSavingToDisk}");
+                return;
+            }
+
+            bool alreadySelected = string.Equals(currentTag, targetTag, StringComparison.OrdinalIgnoreCase);
+
+            // 即使目前選取節點已是來源平台，也不能直接結束：使用者可能已將該節點捲出畫面。
+            // 因此每次選取遊戲都確認目標節點並要求 TreeView 對焦；只有節點不同時才改變選取狀態。
+            // 只搜尋目前已建立的節點；若節點不存在，不在遊戲選取事件中重建整棵樹。
+            var ancestors = new List<TreeViewItem>();
+            TreeViewItem? targetNode = null;
+
+            bool FindTarget(ItemCollection? items)
+            {
+                if (items == null)
+                    return false;
+
+                foreach (object obj in items)
+                {
+                    if (obj is not TreeViewItem item)
+                        continue;
+
+                    if (string.Equals(item.Tag?.ToString(), targetTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetNode = item;
+                        return true;
+                    }
+
+                    ancestors.Add(item);
+                    if (FindTarget(item.Items))
+                        return true;
+                    ancestors.RemoveAt(ancestors.Count - 1);
+                }
+
+                return false;
+            }
+
+            if (!FindTarget(PlatformTreeView.Items) || targetNode == null)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][NOT-FOUND] sourceTag={targetTag}; currentTreeTag={currentTag}; gamePlatform={gamePlatform}; rootItemCount={PlatformTreeView.Items.Count}; rebuildSkipped=True");
+                return;
+            }
+
+            // TreeView 的水平捲動位置完全由使用者控制。
+            // 後續 IsSelected / BringIntoView 只允許改變垂直可視位置，
+            // 不可因長平台名稱而自動推移 HorizontalOffset。
+            bool previousSyncState = _isSyncingTreeSelectionFromGameList;
+            try
+            {
+                _isSyncingTreeSelectionFromGameList = true;
+
+                foreach (TreeViewItem ancestor in ancestors)
+                    ancestor.IsExpanded = true;
+
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][SELECT-BEGIN] targetTag={targetTag}; targetHeader={targetNode.Header}; ancestorCount={ancestors.Count}; previousTreeTag={currentTag}; alreadySelected={alreadySelected}; focusRequested=True");
+
+                if (!alreadySelected)
+                    targetNode.IsSelected = true;
+
+                // 展開父節點後，等 WPF 完成 TreeView 的版面配置再對焦。
+                // 這可處理「節點仍被選取，但使用者已把它捲出可視範圍」的情況，
+                // 同時不呼叫 Focus()，避免把鍵盤焦點從右側遊戲列表移走。
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (PlatformTreeView == null ||
+                            !string.Equals(_gameListSourceTreeTag, targetTag, StringComparison.OrdinalIgnoreCase))
+                            return;
+
+                        PlatformTreeView.UpdateLayout();
+                        BringPlatformTreeItemIntoViewVertically(targetNode);
+
+                        string actualSelectedTag = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? "<none>";
+                        GpcDebug.WriteLine(
+                            $"[GPC-TREE-SYNC][FOCUS-END] requestedTag={targetTag}; actualSelectedTag={actualSelectedTag}; alreadySelected={alreadySelected}; gamePlatform={gamePlatform}");
+                    }
+                    catch (Exception focusEx)
+                    {
+                        GpcDebug.WriteLine(
+                            $"[GPC-TREE-SYNC][FOCUS-ERROR] sourceTag={targetTag}; exception={focusEx}");
+                    }
+                }), DispatcherPriority.Loaded);
+
+                string selectedTagAfterRequest = (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString() ?? "<none>";
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][SELECT-END] requestedTag={targetTag}; actualSelectedTag={selectedTagAfterRequest}; success={string.Equals(selectedTagAfterRequest, targetTag, StringComparison.OrdinalIgnoreCase)}; focusDeferred=True; gamePlatform={gamePlatform}");
+            }
+            catch (Exception ex)
+            {
+                GpcDebug.WriteLine(
+                    $"[GPC-TREE-SYNC][ERROR] sourceTag={targetTag}; currentTreeTag={currentTag}; exception={ex}");
+            }
+            finally
+            {
+                _isSyncingTreeSelectionFromGameList = previousSyncState;
+            }
+        }
+
         private bool SelectTreeViewItemByTag(ItemCollection items, string targetTag)
         {
             foreach (object obj in items)
@@ -40787,6 +41069,181 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
             return false;
         }
+        private void MainWindow_AttachPlatformTreeScrollDiagnostic(object? sender, RoutedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (PlatformTreeView == null)
+                    return;
+
+                var viewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
+                if (viewer == null)
+                {
+                    GpcDebug.WriteLine("[GPC-TREE-SCROLL-DIAG][ATTACH-FAILED] ScrollViewer not found");
+                    return;
+                }
+
+                if (!ReferenceEquals(_platformTreeDiagnosticScrollViewer, viewer))
+                {
+                    if (_platformTreeDiagnosticScrollViewer != null)
+                    {
+                        _platformTreeDiagnosticScrollViewer.ScrollChanged -= PlatformTreeDiagnosticScrollChanged;
+                        _platformTreeDiagnosticScrollViewer.RemoveHandler(
+                            RangeBase.ValueChangedEvent,
+                            new RoutedPropertyChangedEventHandler<double>(PlatformTreeDiagnosticScrollBarValueChanged));
+                        _platformTreeDiagnosticScrollViewer.SizeChanged -= PlatformTreeDiagnosticSizeChanged;
+                    }
+
+                    _platformTreeDiagnosticScrollViewer = viewer;
+                    viewer.ScrollChanged += PlatformTreeDiagnosticScrollChanged;
+                    // 觀察水平 ScrollBar 的 ValueChanged，確認 0 -> 58 是由哪個捲動控制項回報。
+                    viewer.AddHandler(
+                        RangeBase.ValueChangedEvent,
+                        new RoutedPropertyChangedEventHandler<double>(PlatformTreeDiagnosticScrollBarValueChanged),
+                        true);
+                    viewer.SizeChanged += PlatformTreeDiagnosticSizeChanged;
+                    _platformTreeLastHorizontalOffset = viewer.HorizontalOffset;
+                    GpcDebug.WriteLine($"[GPC-TREE-SCROLL-DIAG][ATTACHED] horizontalOffset={viewer.HorizontalOffset:0.##}; verticalOffset={viewer.VerticalOffset:0.##}; extentWidth={viewer.ExtentWidth:0.##}; viewportWidth={viewer.ViewportWidth:0.##}; viewerSize={viewer.ActualWidth:0.##}x{viewer.ActualHeight:0.##}");
+                }
+
+                if (!_platformTreeDiagnosticGeometryHandlersAttached)
+                {
+                    PlatformTreeView.SizeChanged += PlatformTreeDiagnosticSizeChanged;
+                    _platformTreeDiagnosticGeometryHandlersAttached = true;
+                }
+
+                if (!_platformTreeDiagnosticHandlersAttached)
+                {
+                    PlatformTreeView.AddHandler(
+                        FrameworkElement.RequestBringIntoViewEvent,
+                        new RequestBringIntoViewEventHandler(PlatformTreeDiagnosticRequestBringIntoView),
+                        true);
+                    _platformTreeDiagnosticHandlersAttached = true;
+                }
+            }), DispatcherPriority.Loaded);
+        }
+
+        private void PlatformTreeDiagnosticScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (Math.Abs(e.HorizontalChange) < 0.01)
+                return;
+            DateTime now = DateTime.UtcNow;
+            double oldOffset = _platformTreeLastHorizontalOffset;
+            double newOffset = e.HorizontalOffset;
+            _platformTreeLastHorizontalOffset = newOffset;
+
+            // ScrollViewer 自身的 RequestBringIntoView 已在 TreeView 層級攔截，
+            // 但 WPF ScrollViewer class handler 可能早已在事件到達此處前完成 MakeVisible。
+            // 若位移緊接著該請求發生，只還原請求前的 Offset；一般使用者捲動不受影響。
+            if (_platformTreeHorizontalRestorePending &&
+                ReferenceEquals(sender, _platformTreeHorizontalRestoreViewer))
+            {
+                double restoreOffset = _platformTreeHorizontalRestoreOffset;
+                double elapsedMs = (now - _platformTreeHorizontalRestoreRequestUtc).TotalMilliseconds;
+                if (elapsedMs >= 0 && elapsedMs <= 750 && Math.Abs(newOffset - restoreOffset) > 0.5)
+                {
+                    var restoreViewer = _platformTreeHorizontalRestoreViewer;
+                    _platformTreeHorizontalRestorePending = false;
+                    _platformTreeHorizontalRestoreViewer = null;
+                    if (restoreViewer != null)
+                    {
+                        string restoreViewerIdentity = $"0x{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(restoreViewer):X8}";
+                        GpcDebug.WriteLine(
+                            $"[GPC-TREE-SCROLL-DIAG][AUTO-HORIZONTAL-RESTORE-SCHEDULED] from={newOffset:0.##}; restoreTo={restoreOffset:0.##}; elapsedSinceScrollViewerBringMs={elapsedMs:0.##}; viewer={restoreViewerIdentity}");
+                        restoreViewer.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (!restoreViewer.IsLoaded)
+                                return;
+
+                            double beforeRestore = restoreViewer.HorizontalOffset;
+                            if (Math.Abs(beforeRestore - restoreOffset) > 0.5)
+                            {
+                                restoreViewer.ScrollToHorizontalOffset(restoreOffset);
+                                GpcDebug.WriteLine(
+                                    $"[GPC-TREE-SCROLL-DIAG][AUTO-HORIZONTAL-RESTORED] before={beforeRestore:0.##}; after={restoreViewer.HorizontalOffset:0.##}; target={restoreOffset:0.##}; viewer={restoreViewerIdentity}");
+                            }
+                        }), DispatcherPriority.Render);
+                    }
+                }
+                else if (elapsedMs > 750 || elapsedMs < 0)
+                {
+                    _platformTreeHorizontalRestorePending = false;
+                    _platformTreeHorizontalRestoreViewer = null;
+                }
+            }
+
+            double sinceBringMs = _platformTreeLastBringIntoViewUtc == DateTime.MinValue
+                ? -1
+                : (now - _platformTreeLastBringIntoViewUtc).TotalMilliseconds;
+            string stackTrace = Environment.StackTrace;
+            string dispatcherState = Dispatcher.CurrentDispatcher.HasShutdownStarted
+                ? "ShutdownStarted"
+                : Dispatcher.CurrentDispatcher.HasShutdownFinished ? "ShutdownFinished" : "Running";
+            string viewerIdentity = $"0x{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sender):X8}";
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][HORIZONTAL-CHANGED] old={oldOffset:0.##}; new={newOffset:0.##}; change={e.HorizontalChange:0.##}; vertical={e.VerticalOffset:0.##}; extentWidth={e.ExtentWidth:0.##}; viewportWidth={e.ViewportWidth:0.##}; source={e.OriginalSource?.GetType().FullName}; viewer={viewerIdentity}; sinceBringMs={sinceBringMs:0.##}; lastBringTarget={_platformTreeLastBringIntoViewTarget}; lastBringTag={_platformTreeLastBringIntoViewTag}; verticalPositioning={_platformTreeVerticalPositioningInProgress}; dispatcher={dispatcherState}");
+            GpcDebug.WriteLine($"[GPC-TREE-SCROLL-DIAG][HORIZONTAL-CHANGED-STACK] {stackTrace}");
+        }
+
+        private void PlatformTreeDiagnosticRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+        {
+            var target = e.TargetObject as DependencyObject ?? e.OriginalSource as DependencyObject;
+            string targetType = target?.GetType().FullName ?? "(null)";
+            string sourceType = e.OriginalSource?.GetType().FullName ?? "(null)";
+            TreeViewItem? targetItem = target == null ? null : FindVisualParent<TreeViewItem>(target);
+            string targetTag = targetItem?.Tag?.ToString() ?? "(no-tree-item)";
+            var viewer = _platformTreeDiagnosticScrollViewer;
+            string ancestors = DescribePlatformTreeVisualAncestors(target);
+            string targetRect = e.TargetRect.ToString();
+            string targetState = target is FrameworkElement targetElement
+                ? $"isLoaded={targetElement.IsLoaded}; isVisible={targetElement.IsVisible}; size={targetElement.ActualWidth:0.##}x{targetElement.ActualHeight:0.##}"
+                : "notFrameworkElement";
+
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][REQUEST-BRING-INTO-VIEW] targetType={targetType}; sourceType={sourceType}; targetTag={targetTag}; targetRect={targetRect}; targetState={targetState}; ancestors={ancestors}; horizontal={viewer?.HorizontalOffset ?? -1:0.##}; vertical={viewer?.VerticalOffset ?? -1:0.##}; handled={e.Handled}; verticalPositioning={_platformTreeVerticalPositioningInProgress}; viewer={(viewer == null ? "<null>" : $"0x{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(viewer):X8}")}");
+        }
+
+        private string DescribePlatformTreeVisualAncestors(DependencyObject? element)
+        {
+            var parts = new List<string>();
+            DependencyObject? current = element;
+            int depth = 0;
+            while (current != null && depth < 12)
+            {
+                string description = current.GetType().Name;
+                if (current is FrameworkElement frameworkElement)
+                    description += $"(name={frameworkElement.Name};size={frameworkElement.ActualWidth:0.##}x{frameworkElement.ActualHeight:0.##})";
+                if (current is TreeViewItem treeViewItem)
+                    description += $"(tag={treeViewItem.Tag})";
+                parts.Add(description);
+                current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : current is FrameworkContentElement contentElement ? contentElement.Parent : null;
+                depth++;
+            }
+            return string.Join(" > ", parts);
+        }
+
+        private void PlatformTreeDiagnosticScrollBarValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (e.OriginalSource is not ScrollBar scrollBar || scrollBar.Orientation != Orientation.Horizontal)
+                return;
+
+            var viewer = _platformTreeDiagnosticScrollViewer;
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][HORIZONTAL-SCROLLBAR-VALUE] old={e.OldValue:0.##}; new={e.NewValue:0.##}; scrollbarName={scrollBar.Name}; scrollbarSize={scrollBar.ActualWidth:0.##}x{scrollBar.ActualHeight:0.##}; min={scrollBar.Minimum:0.##}; max={scrollBar.Maximum:0.##}; viewport={scrollBar.ViewportSize:0.##}; viewerHorizontal={viewer?.HorizontalOffset ?? -1:0.##}; extentWidth={viewer?.ExtentWidth ?? -1:0.##}; viewportWidth={viewer?.ViewportWidth ?? -1:0.##}; viewer=0x{(viewer == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(viewer)):X8}");
+        }
+
+        private void PlatformTreeDiagnosticSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (sender is not FrameworkElement element)
+                return;
+
+            var viewer = _platformTreeDiagnosticScrollViewer;
+            GpcDebug.WriteLine(
+                $"[GPC-TREE-SCROLL-DIAG][SIZE-CHANGED] element={element.GetType().FullName}; name={element.Name}; old={e.PreviousSize.Width:0.##}x{e.PreviousSize.Height:0.##}; new={e.NewSize.Width:0.##}x{e.NewSize.Height:0.##}; viewerHorizontal={viewer?.HorizontalOffset ?? -1:0.##}; viewerVertical={viewer?.VerticalOffset ?? -1:0.##}; extentWidth={viewer?.ExtentWidth ?? -1:0.##}; viewportWidth={viewer?.ViewportWidth ?? -1:0.##}");
+        }
+
         private void PlatformTreeView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
             // 取得滑鼠右鍵點擊當下的目標 TreeViewItem
@@ -49006,30 +49463,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void PlatformTreeView_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            // 保留樹狀圖目前的水平位置，避免點選長名稱節點時 WPF 自動水平捲動。
-            // 點擊展開/收合箭頭時，也保留原本的平台選取狀態。
+            // 點擊展開/收合箭頭時，只保留原本的平台選取狀態；
+            // 水平位置不再透過事後還原，而是由 RequestBringIntoView 攔截器全程禁止自動變更。
             if (PlatformTreeView != null && e.OriginalSource is DependencyObject treeSource)
             {
-                var treeScrollViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
-                double previousHorizontalOffset = treeScrollViewer?.HorizontalOffset ?? 0;
+                var diagnosticViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
+                GpcDebug.WriteLine($"[GPC-TREE-SCROLL-DIAG][MOUSE-DOWN] horizontal={diagnosticViewer?.HorizontalOffset ?? -1:0.##}; vertical={diagnosticViewer?.VerticalOffset ?? -1:0.##}; sourceType={treeSource.GetType().FullName}");
                 TreeViewItem? previousSelectedItem = PlatformTreeView.SelectedItem as TreeViewItem;
                 bool clickedExpander = FindVisualParent<ToggleButton>(treeSource) != null;
 
-                Dispatcher.BeginInvoke(new Action(() =>
+                if (clickedExpander && previousSelectedItem != null)
                 {
-                    if (clickedExpander && previousSelectedItem != null &&
-                        !ReferenceEquals(PlatformTreeView.SelectedItem, previousSelectedItem))
+                    Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        previousSelectedItem.IsSelected = true;
-                    }
-
-                    var currentScrollViewer = GetDescendantByType<ScrollViewer>(PlatformTreeView);
-                    if (currentScrollViewer != null &&
-                        Math.Abs(currentScrollViewer.HorizontalOffset - previousHorizontalOffset) > 0.5)
-                    {
-                        currentScrollViewer.ScrollToHorizontalOffset(previousHorizontalOffset);
-                    }
-                }), DispatcherPriority.Loaded);
+                        if (!ReferenceEquals(PlatformTreeView.SelectedItem, previousSelectedItem))
+                            previousSelectedItem.IsSelected = true;
+                    }), DispatcherPriority.Loaded);
+                }
             }
             // =========================================================
             // ⭐ 卡片模式：再次點擊「目前已選中的相同平台」
@@ -49078,7 +49528,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 {
                     // 先清除 DataGrid 選取，避免右側仍被視為遊戲預覽。
                     RomDataGrid.SelectedItem = null;
-                    RomDataGrid.SelectedIndex = -1;
+                    RomDataGrid!.SelectedIndex = -1;
 
                     // 現代模式的跨模式選取狀態也一起清除。
                     _selectedGame = null;
@@ -50043,6 +50493,9 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     };
                 }
                 _selectedGame = selectedRom;
+
+                // 卡片模式與傳統資料模式共用相同的平台同步邏輯。
+                SyncPlatformTreeSelectionToGame(selectedRom);
 
                 // 卡片模式：選取尚未展開的 Parent 時自動展開群組。
                 if (_autoExpandSelectedGroupEnabled &&
@@ -59805,7 +60258,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     if (PlatformTreeView.SelectedItem is TreeViewItem selectedPlatformNode)
                     {
                         selectedPlatformNode.Focus();
-                        selectedPlatformNode.BringIntoView();
+                        BringPlatformTreeItemIntoViewVertically(selectedPlatformNode);
                     }
                     return;
                 }
