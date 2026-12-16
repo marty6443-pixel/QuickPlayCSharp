@@ -777,7 +777,14 @@
 
                         <TabControl x:Name="GameImageTabControl" Grid.Row="0" Margin="0" Visibility="Collapsed" AllowDrop="True" PreviewDragEnter="GameImageDrop_PreviewDragOver" PreviewDragOver="GameImageDrop_PreviewDragOver" Drop="GameImageTabControl_Drop"/>
 
-                        <Border x:Name="PlatformInfoPanel" Grid.Row="0" BorderBrush="#FFCCCCCC" BorderThickness="1" Background="White" Margin="0" Padding="5">
+                        <Border x:Name="PlatformInfoPanel" Grid.Row="0" BorderBrush="#FFCCCCCC" BorderThickness="1" Background="White" Margin="0" Padding="5"
+                                AllowDrop="True" PreviewDragOver="PlatformInfoPanel_PreviewDragOver" Drop="PlatformInfoPanel_Drop">
+                            <Border.ContextMenu>
+                                <ContextMenu Opened="PlatformInfoPanel_ContextMenu_Opened">
+                                    <MenuItem Header="{core:Loc PlatformContextSetImageDescription}" Click="PlatformContextSetImageDescription_Click"/>
+                                    <MenuItem Header="{core:Loc PlatformContextSearchDescription}" Click="PlatformContextSearchDescription_Click"/>
+                                </ContextMenu>
+                            </Border.ContextMenu>
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="*"/>

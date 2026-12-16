@@ -41356,6 +41356,244 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
         }
 
+
+        private string? GetSelectedPlatformForInfoPanel()
+        {
+            if (PlatformTreeView?.SelectedItem is not TreeViewItem node || node.Tag == null)
+                return null;
+
+            string tag = node.Tag.ToString() ?? string.Empty;
+            if (!tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            string platformName = tag.Substring("PLAT_".Length).Trim();
+            if (string.IsNullOrWhiteSpace(platformName) ||
+                !(_customPlatforms ?? new List<CustomPlatformConfig>()).Any(p =>
+                    string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase)))
+                return null;
+
+            return platformName;
+        }
+
+        private void PlatformInfoPanel_ContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            bool enabled = !_isModernCardView && GetCurrentSelectedGame() == null &&
+                           !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel());
+            if (sender is ContextMenu menu)
+            {
+                foreach (var item in menu.Items.OfType<MenuItem>())
+                    item.IsEnabled = enabled;
+            }
+        }
+
+        private void PlatformContextSetImageDescription_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetSelectedPlatformForInfoPanel() == null || GetCurrentSelectedGame() != null)
+                return;
+            BtnImageSettings_Click(this, new RoutedEventArgs());
+        }
+
+        private static string NormalizePlatformDescriptionPlainText(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return string.Empty;
+
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            var normalized = new List<string>(lines.Length);
+            foreach (string rawLine in lines)
+            {
+                string line = rawLine.Trim();
+                if (line.Length == 0)
+                {
+                    if (normalized.Count > 0 && normalized[normalized.Count - 1].Length > 0)
+                        normalized.Add(string.Empty);
+                    continue;
+                }
+
+                // Convert common Markdown headings, emphasis, code spans and list markers to plain text.
+                line = Regex.Replace(line, @"^#{1,6}\s*", string.Empty);
+                line = Regex.Replace(line, @"^[-+*]\s+", "・");
+                line = Regex.Replace(line, @"^\d+[.)、]\s*", match => match.Value);
+                line = line.Replace("**", string.Empty).Replace("__", string.Empty)
+                           .Replace("`", string.Empty);
+                line = Regex.Replace(line, @"(?<!\*)\*(?!\*)", string.Empty);
+                if (Regex.IsMatch(line, @"^[-_]{3,}$"))
+                    continue;
+
+                normalized.Add(line);
+            }
+
+            return string.Join(Environment.NewLine, normalized).Trim();
+        }
+
+        private async void PlatformContextSearchDescription_Click(object sender, RoutedEventArgs e)
+        {
+            string? platformName = GetSelectedPlatformForInfoPanel();
+            if (string.IsNullOrWhiteSpace(platformName) || GetCurrentSelectedGame() != null)
+                return;
+
+            var optionsWindow = new PlatformDescriptionSearchWindow(platformName) { Owner = this };
+            if (optionsWindow.ShowDialog() != true || optionsWindow.Result == null)
+                return;
+
+            if (_cachedGameAISettings == null)
+                LoadCachedGameAISettings();
+            if (_cachedGameAISettings == null)
+            {
+                TopmostMessageBox.Show(LocalizationManager.GetString("PlatformAiConfigMissing"),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string service = optionsWindow.Result.Service;
+            string requirements = string.Join("、", optionsWindow.Result.Requirements);
+            if (!string.IsNullOrWhiteSpace(optionsWindow.Result.AdditionalRequirements))
+                requirements += (requirements.Length > 0 ? "、" : string.Empty) + optionsWindow.Result.AdditionalRequirements;
+
+            string prompt = $@"請為電腦／遊戲模擬器平台「{platformName}」撰寫一份準確、易讀的平台介紹，使用語言：{optionsWindow.Result.LanguageName}。
+請依照以下需求項目組織內容：{requirements}。
+格式要求：請使用一般純文字格式，不要使用 Markdown 或其他標記語法。每個段落以簡短的小標題開頭，標題後加全形冒號，例如「歷史：」、「硬體配備：」、「軟體配備：」、「規格：」、「市場反應：」、「現況：」。標題獨立成行，內容接在下一行；段落之間空一行。不要輸出井字號（#）、星號（*）、反引號、Markdown 清單符號或分隔線。
+內容要求：區分已知事實與不確定資訊；不要捏造硬體規格、銷售數字、歷史日期或市場資料；若某項資訊缺乏可靠依據，請明確註明尚無法確認。只輸出可直接放入平台說明欄位的正文，不要加入搜尋過程或對使用者的稱呼。";
+
+            // 平台說明搜尋共用中央 AI API 呼叫核心。API 錯誤視窗會將使用者
+            // 的選擇寫入 _lastAliasApiErrorChoice；此流程必須讀取該選擇並重新呼叫，
+            // 否則「重試／切換 AI」雖然顯示成功，實際上只會再跳一次通用錯誤。
+            string originalService = _cachedGameAISettings.SelectedService;
+            string generated = string.Empty;
+            try
+            {
+                while (true)
+                {
+                    string apiKey = service == "Gemini" ? _cachedGameAISettings.GeminiKey :
+                                    service == "Groq" ? _cachedGameAISettings.GroqKey :
+                                    _cachedGameAISettings.OpenRouterKey;
+                    if (string.IsNullOrWhiteSpace(apiKey))
+                    {
+                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiKeyMissing"), service),
+                            LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    _cachedGameAISettings.SelectedService = service;
+                    _lastAliasApiErrorChoice = string.Empty;
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("PlatformAiSearching"), platformName, service);
+
+                    generated = await CallAIServiceAsync(prompt);
+
+                    string apiErrorChoice = _lastAliasApiErrorChoice;
+                    if (!string.IsNullOrWhiteSpace(apiErrorChoice))
+                    {
+                        if (string.Equals(apiErrorChoice, "RETRY", StringComparison.Ordinal))
+                            continue;
+
+                        if (string.Equals(apiErrorChoice, "CANCEL", StringComparison.Ordinal))
+                            return;
+
+                        if (apiErrorChoice == "Gemini" || apiErrorChoice == "Groq" || apiErrorChoice == "OpenRouter")
+                        {
+                            service = apiErrorChoice;
+                            continue;
+                        }
+                    }
+
+                    // API 呼叫成功且有內容才離開重試流程。
+                    if (!string.IsNullOrWhiteSpace(generated) &&
+                        !generated.StartsWith("錯誤：", StringComparison.OrdinalIgnoreCase) &&
+                        !generated.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                        break;
+
+                    // 非 HTTP API 錯誤（例如回傳空內容）也提供相同的重試／切換選項。
+                    string noResultChoice = ShowAliasSearchNoResultDialog(service);
+                    if (string.Equals(noResultChoice, "RETRY", StringComparison.Ordinal))
+                        continue;
+                    if (noResultChoice == "Gemini" || noResultChoice == "Groq" || noResultChoice == "OpenRouter")
+                    {
+                        service = noResultChoice;
+                        continue;
+                    }
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiSearchFailed"), ex.Message),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            finally
+            {
+                _cachedGameAISettings.SelectedService = originalService;
+            }
+
+            generated = NormalizePlatformDescriptionPlainText(generated);
+            if (string.IsNullOrWhiteSpace(generated) || generated.StartsWith("錯誤：", StringComparison.OrdinalIgnoreCase) ||
+                generated.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+            {
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiSearchFailed"), generated),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var resultWindow = new PlatformDescriptionResultWindow(generated) { Owner = this };
+            if (resultWindow.ShowDialog() != true)
+                return;
+
+            var settingsWindow = new ImageSettingsWindow(
+                _customPlatforms ?? new List<CustomPlatformConfig>(),
+                platformName,
+                ResetPlatformGameMediaTypesToDefault,
+                ScanImageExistenceForPlatformAfterSettingsSaveAsync,
+                initialPlatformDescription: resultWindow.Description)
+            { Owner = this };
+
+            if (settingsWindow.ShowDialog() == true)
+                UpdateRightPanelPreview();
+        }
+
+        private void PlatformInfoPanel_PreviewDragOver(object sender, DragEventArgs e)
+        {
+            bool canDrop = !_isModernCardView && GetCurrentSelectedGame() == null &&
+                           !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel()) &&
+                           e.Data.GetDataPresent(DataFormats.FileDrop) &&
+                           (e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>())
+                               .Any(path => IsSupportedLibraryImageFile(path));
+            e.Effects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void PlatformInfoPanel_Drop(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+            if (_isModernCardView || GetCurrentSelectedGame() != null)
+                return;
+
+            string? platformName = GetSelectedPlatformForInfoPanel();
+            if (string.IsNullOrWhiteSpace(platformName))
+                return;
+
+            string[] files = e.Data.GetDataPresent(DataFormats.FileDrop)
+                ? e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>()
+                : Array.Empty<string>();
+            string? imagePath = files.FirstOrDefault(IsSupportedLibraryImageFile);
+            if (string.IsNullOrWhiteSpace(imagePath))
+            {
+                TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var settingsWindow = new ImageSettingsWindow(
+                _customPlatforms ?? new List<CustomPlatformConfig>(),
+                platformName,
+                ResetPlatformGameMediaTypesToDefault,
+                ScanImageExistenceForPlatformAfterSettingsSaveAsync,
+                initialPlatformImagePath: imagePath)
+            { Owner = this };
+
+            if (settingsWindow.ShowDialog() == true)
+                UpdateRightPanelPreview();
+        }
+
         private void OpenSoftlistPlatformAppearanceSettings(string platformName)
         {
             var window = new ImageSettingsWindow(
@@ -41586,7 +41824,7 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 bool isClassicSeriesRoot =
                     PlatformTreeView.SelectedItem is TreeViewItem selectedTreeNode &&
                     string.Equals(selectedTreeNode.Tag?.ToString(), "MAIN_SERIES", StringComparison.OrdinalIgnoreCase);
-                bool showInfoPanel = !hasSelectedGame && !isClassicSeriesRoot && (platImageCfg != null || activeSeriesConfig != null);
+                bool showInfoPanel = !hasSelectedGame && !isClassicSeriesRoot && (isRealPlatform || activeSeriesConfig != null);
 
                 if (showInfoPanel)
                 {
@@ -41663,6 +41901,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                         {
                             TxtPlatformDescriptionView.Text = string.Empty;
                         }
+                    }
+                    else
+                    {
+                        // 尚未建立平台圖文設定時仍顯示空白平台面板，允許直接拖曳平台圖片或使用右鍵選單。
+                        GrpPlatformDesc.Header = LocalizationManager.GetString("PlatformDescriptionHeader");
+                        ImgPlatformLogo.Source = null;
+                        TxtPlatformDescriptionView.Text = string.Empty;
                     }
 
                     ImgPlatformLogo.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;

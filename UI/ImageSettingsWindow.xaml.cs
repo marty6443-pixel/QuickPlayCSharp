@@ -43,7 +43,7 @@ namespace QuickPlayCSharp
             ("DigitalNoManual", LocalizationManager.GetString("ImgSettingsDigitalNoManual"))
         };
 
-        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null, bool platformAppearanceOnly = false, bool softlistDevicePathSettings = false)
+        public ImageSettingsWindow(List<CustomPlatformConfig> platforms, string? initialPlatform = null, Action<string>? resetPlatformGamesToDefault = null, Func<string, Task>? scanMediaAfterSaveAsync = null, bool platformAppearanceOnly = false, bool softlistDevicePathSettings = false, string? initialPlatformImagePath = null, string? initialPlatformDescription = null)
         {
             InitializeComponent();
             _platforms = platforms ?? new List<CustomPlatformConfig>();
@@ -68,6 +68,11 @@ namespace QuickPlayCSharp
 
             LoadConfigs();
             InitializePlatforms(initialPlatform);
+
+            if (!string.IsNullOrWhiteSpace(initialPlatformImagePath))
+                TxtPlatformRootPath.Text = initialPlatformImagePath;
+            if (initialPlatformDescription != null)
+                TxtPlatformDescription.Text = initialPlatformDescription;
 
             if (_platformAppearanceOnly)
             {
