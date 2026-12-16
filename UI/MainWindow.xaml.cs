@@ -41432,7 +41432,47 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (string.IsNullOrWhiteSpace(platformName) || GetCurrentSelectedGame() != null)
                 return;
 
-            var optionsWindow = new PlatformDescriptionSearchWindow(platformName) { Owner = this };
+            var selectedPlatformConfigForAi = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            var selectedResolutionForAi = SoftlistPlatformResolver.Resolve(
+                selectedPlatformConfigForAi, _customPlatforms);
+            string aiPlatformName;
+
+            if (selectedResolutionForAi.PlatformLayer == SoftlistPlatformResolver.Layer.Root)
+            {
+                // Softlist 第二層 Root 可以直接使用自己的名稱，不需要剝除名稱。
+                aiPlatformName = selectedPlatformConfigForAi?.PlatformName?.Trim() ?? platformName;
+            }
+            else
+            {
+                aiPlatformName = SoftlistPlatformResolver.GetDisplayName(
+                    selectedPlatformConfigForAi, _customPlatforms);
+
+                // 第三層 Category 只傳自己的名稱，不帶第二層 Root 名稱。
+                // 第四層 Device 則傳「第三層名稱 - 第四層名稱」，
+                // 同樣不帶第二層 Root 名稱。
+                if (selectedResolutionForAi.PlatformLayer == SoftlistPlatformResolver.Layer.Device &&
+                    !string.IsNullOrWhiteSpace(selectedResolutionForAi.ParentPlatformName))
+                {
+                    var categoryConfigForAi = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                        .FirstOrDefault(p => string.Equals(
+                            p.PlatformName, selectedResolutionForAi.ParentPlatformName,
+                            StringComparison.OrdinalIgnoreCase));
+                    string categoryDisplayName = SoftlistPlatformResolver.GetDisplayName(
+                        categoryConfigForAi, _customPlatforms);
+                    if (string.IsNullOrWhiteSpace(categoryDisplayName))
+                        categoryDisplayName = selectedResolutionForAi.ParentPlatformName;
+
+                    if (!string.IsNullOrWhiteSpace(categoryDisplayName) &&
+                        !string.IsNullOrWhiteSpace(aiPlatformName))
+                        aiPlatformName = $"{categoryDisplayName} - {aiPlatformName}";
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(aiPlatformName))
+                aiPlatformName = platformName;
+
+            var optionsWindow = new PlatformDescriptionSearchWindow(aiPlatformName) { Owner = this };
             if (optionsWindow.ShowDialog() != true || optionsWindow.Result == null)
                 return;
 
@@ -41450,9 +41490,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (!string.IsNullOrWhiteSpace(optionsWindow.Result.AdditionalRequirements))
                 requirements += (requirements.Length > 0 ? "、" : string.Empty) + optionsWindow.Result.AdditionalRequirements;
 
-            string prompt = $@"請為電腦／遊戲模擬器平台「{platformName}」撰寫一份準確、易讀的平台介紹，使用語言：{optionsWindow.Result.LanguageName}。
-請依照以下需求項目組織內容：{requirements}。
-格式要求：請使用一般純文字格式，不要使用 Markdown 或其他標記語法。每個段落以簡短的小標題開頭，標題後加全形冒號，例如「歷史：」、「硬體配備：」、「軟體配備：」、「規格：」、「市場反應：」、「現況：」。標題獨立成行，內容接在下一行；段落之間空一行。不要輸出井字號（#）、星號（*）、反引號、Markdown 清單符號或分隔線。
+            string prompt = $@"請為電腦／遊戲模擬器平台「{aiPlatformName}」撰寫一份準確、易讀的平台介紹，使用語言：{optionsWindow.Result.LanguageName}。
+第一部分必須先撰寫平台整體簡介，作為文章開頭；簡介不需要任何標題，也不要加上「簡介：」或其他標題文字。簡介是固定必備內容，不列入使用者勾選的需求項目。
+簡介之後，再依照以下需求項目組織後續內容：{requirements}。
+格式要求：請使用一般純文字格式，不要使用 Markdown 或其他標記語法。簡介直接以正文開頭，不加標題；後續每個需求項目以簡短的小標題開頭，標題後加全形冒號，例如「歷史：」、「硬體配備：」、「軟體配備：」、「規格：」、「市場反應：」、「現況：」。標題獨立成行，內容接在下一行；段落之間空一行。不要輸出井字號（#）、星號（*）、反引號、Markdown 清單符號或分隔線。
+日期格式要求：所有日期中的數字一律使用阿拉伯數字（0-9），不可使用中文數字或國字數字。日期盡可能完整，優先寫出年、月、日，例如「1983年7月15日」；若可靠資料只確認到年月或年份，就只寫已確認的部分，不可自行推測或補造日期。避免只寫「80年代」等模糊年代，除非確實沒有更精確的可靠資料。
 內容要求：區分已知事實與不確定資訊；不要捏造硬體規格、銷售數字、歷史日期或市場資料；若某項資訊缺乏可靠依據，請明確註明尚無法確認。只輸出可直接放入平台說明欄位的正文，不要加入搜尋過程或對使用者的稱呼。";
 
             // 平台說明搜尋共用中央 AI API 呼叫核心。API 錯誤視窗會將使用者
@@ -41538,11 +41580,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (resultWindow.ShowDialog() != true)
                 return;
 
+            var selectedPlatformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            var selectedResolution = SoftlistPlatformResolver.Resolve(selectedPlatformConfig, _customPlatforms);
+            bool isSoftlistCategory = selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
+
+            // AI 搜尋第三層 Category 的平台說明時，必須像拖曳平台圖片一樣
+            // 使用第三層專屬外觀設定視窗，避免 ImageSettingsWindow 將 Category
+            // 隱藏後回退到第二層 Softlist Root，造成說明存錯平台。
             var settingsWindow = new ImageSettingsWindow(
                 _customPlatforms ?? new List<CustomPlatformConfig>(),
                 platformName,
                 ResetPlatformGameMediaTypesToDefault,
                 ScanImageExistenceForPlatformAfterSettingsSaveAsync,
+                platformAppearanceOnly: isSoftlistCategory,
                 initialPlatformDescription: resultWindow.Description)
             { Owner = this };
 
@@ -41582,11 +41633,20 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
+            var selectedPlatformConfig = (_customPlatforms ?? new List<CustomPlatformConfig>())
+                .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+            var selectedResolution = SoftlistPlatformResolver.Resolve(selectedPlatformConfig, _customPlatforms);
+            bool isSoftlistCategory = selectedResolution.PlatformLayer == SoftlistPlatformResolver.Layer.Category;
+
+            // Softlist 第三層 Category 的平台圖片／說明必須存到該 Category 自己，
+            // 不可因一般設定視窗隱藏 Category 而回退到第二層 Root，否則其下所有
+            // 第四層 Device 都會繼承同一張平台圖。Category 僅需設定外觀欄位。
             var settingsWindow = new ImageSettingsWindow(
                 _customPlatforms ?? new List<CustomPlatformConfig>(),
                 platformName,
                 ResetPlatformGameMediaTypesToDefault,
                 ScanImageExistenceForPlatformAfterSettingsSaveAsync,
+                platformAppearanceOnly: isSoftlistCategory,
                 initialPlatformImagePath: imagePath)
             { Owner = this };
 
@@ -46126,12 +46186,11 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                     DefaultGameMediaType = rootConfig.DefaultGameMediaType,
                     ImageTypes = rootConfig.ImageTypes?.ToList() ?? new List<string>(),
                     TypeDetails = new Dictionary<string, ImageTypeDetail>(StringComparer.OrdinalIgnoreCase),
-                    PlatformImageRootPath = !string.IsNullOrWhiteSpace(deviceConfig?.PlatformImageRootPath)
-                        ? deviceConfig.PlatformImageRootPath
-                        : rootConfig.PlatformImageRootPath,
-                    PlatformDescription = !string.IsNullOrWhiteSpace(deviceConfig?.PlatformDescription)
-                        ? deviceConfig.PlatformDescription
-                        : rootConfig.PlatformDescription,
+                    // 平台圖片與平台說明屬於各層平台本身，不沿用 Root 的外觀設定。
+                    // Device 只有在自己的 platform_image_configs 記錄中明確設定時才顯示；
+                    // Root 的圖庫資料夾與 TypeDetails 仍照既有規則供 Device 繼承。
+                    PlatformImageRootPath = deviceConfig?.PlatformImageRootPath ?? string.Empty,
+                    PlatformDescription = deviceConfig?.PlatformDescription ?? string.Empty,
                     // 說明書也與圖檔相同：Root 設定基底資料夾，Device 使用自己的子資料夾。
                     // 例如 D:\\emu\\MAME\\Manuals + nes → D:\\emu\\MAME\\Manuals\\nes。
                     ManualPdfPath = useDeviceCustomPaths
