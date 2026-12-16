@@ -1,0 +1,52 @@
+﻿<Window x:Class="QuickPlayCSharp.UI.PlatformDescriptionSearchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:QuickPlayCSharp.Core"
+        Title="{core:Loc PlatformContextSearchDescription}" Height="560" Width="520" MinHeight="500" MinWidth="460"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="TxtPlatformName" Grid.Row="0" FontWeight="Bold" FontSize="16" Margin="0,0,0,14" TextWrapping="Wrap"/>
+        <GroupBox Grid.Row="1" Header="AI API" Padding="10" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="RbGemini" Content="Google Gemini" GroupName="AiApi" IsChecked="True" Margin="0,0,20,0"/>
+                <RadioButton x:Name="RbGroq" Content="Groq" GroupName="AiApi" Margin="0,0,20,0"/>
+                <RadioButton x:Name="RbOpenRouter" Content="OpenRouter" GroupName="AiApi"/>
+            </StackPanel>
+        </GroupBox>
+        <Grid Grid.Row="2" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{core:Loc PlatformAiLanguage}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ComboBox x:Name="CmbLanguage" Grid.Column="1" Height="30" DisplayMemberPath="DisplayName" SelectedValuePath="CultureCode"/>
+        </Grid>
+        <GroupBox Grid.Row="3" Header="{core:Loc PlatformAiRequirements}" Padding="12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <CheckBox x:Name="ChkHistory" Content="{core:Loc PlatformAiHistory}" IsChecked="True" Margin="0,4"/>
+                    <CheckBox x:Name="ChkHardware" Content="{core:Loc PlatformAiHardware}" IsChecked="True" Margin="0,4"/>
+                    <CheckBox x:Name="ChkSoftware" Content="{core:Loc PlatformAiSoftware}" IsChecked="True" Margin="0,4"/>
+                    <CheckBox x:Name="ChkSpecifications" Content="{core:Loc PlatformAiSpecifications}" IsChecked="True" Margin="0,4"/>
+                    <CheckBox x:Name="ChkMarket" Content="{core:Loc PlatformAiMarket}" IsChecked="True" Margin="0,4"/>
+                    <CheckBox x:Name="ChkCurrent" Content="{core:Loc PlatformAiCurrent}" IsChecked="True" Margin="0,4"/>
+                </StackPanel>
+                <StackPanel Margin="0,14,0,0">
+                    <TextBlock Text="{core:Loc PlatformAiAdditional}" Margin="0,0,0,5"/>
+                    <TextBox x:Name="TxtAdditionalRequirements" Height="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </DockPanel>
+        </GroupBox>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="{core:Loc PlatformAiCancel}" Width="100" Height="32" Margin="0,0,8,0" IsCancel="True"/>
+            <Button x:Name="BtnStart" Content="{core:Loc PlatformAiStart}" Width="130" Height="32" IsDefault="True" Click="BtnStart_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

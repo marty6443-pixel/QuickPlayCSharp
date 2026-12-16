@@ -11950,14 +11950,16 @@ namespace QuickPlayCSharp.UI
 
             var desiredPlatformNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var desiredDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            int totalWork = selections.Count + selections.Sum(x => (x.Lists ?? new List<SoftlistAnalyzeListSettings>()).Count);
-            int completedWork = 0;
+            int totalThirdLevelWork = selections.Count;
+            int totalFourthLevelWork = selections.Sum(x => (x.Lists ?? new List<SoftlistAnalyzeListSettings>()).Count);
+            int completedThirdLevelWork = 0;
+            int completedFourthLevelWork = 0;
 
             foreach (var selection in selections)
             {
-                completedWork++;
+                completedThirdLevelWork++;
                 progressWindow?.SetPhase(
-                    string.Format(LocalizationManager.GetString("SoftlistBuildThirdLevelProgress"), completedWork, Math.Max(1, totalWork)),
+                    string.Format(LocalizationManager.GetString("SoftlistBuildThirdLevelProgress"), completedThirdLevelWork, Math.Max(1, totalThirdLevelWork)),
                     selection.PlatformName);
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 string mappedPlatformName;
@@ -12042,9 +12044,9 @@ namespace QuickPlayCSharp.UI
                     .Select(item => item.XmlName)
                     .Where(name => !string.IsNullOrWhiteSpace(name)))
                 {
-                    completedWork++;
+                    completedFourthLevelWork++;
                     progressWindow?.SetPhase(
-                        string.Format(LocalizationManager.GetString("SoftlistBuildFourthLevelProgress"), completedWork, Math.Max(1, totalWork)),
+                        string.Format(LocalizationManager.GetString("SoftlistBuildFourthLevelProgress"), completedFourthLevelWork, Math.Max(1, totalFourthLevelWork)),
                         $"{selection.PlatformName} / {listSelection}");
                     await Dispatcher.Yield(DispatcherPriority.Background);
 
@@ -12107,7 +12109,7 @@ namespace QuickPlayCSharp.UI
             progressWindow?.SetPhase(LocalizationManager.GetString("SoftlistUnselectedPhase"), LocalizationManager.GetString("SoftlistUnselectedDetail"));
             await Dispatcher.Yield(DispatcherPriority.Background);
 
-            // 清理未勾選的第三層與其第四層設定；只移除平台設定及 ROM 清單，絕不刪除基本資料。
+            // 清理未勾選的第三層與其第四層：刪除所有平台專屬資料，只保留平台基本資料 JSON。
             var categoryNames = customPlatforms.Where(p =>
                     string.Equals(p.ParentPlatformName, root.PlatformName, StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(p.PlatformRole, "SoftlistCategory", StringComparison.OrdinalIgnoreCase))
@@ -12124,10 +12126,7 @@ namespace QuickPlayCSharp.UI
                     {
                         if (desiredDeviceNames.Contains(childName)) continue;
                         customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, childName, StringComparison.OrdinalIgnoreCase));
-                        _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, childName, StringComparison.OrdinalIgnoreCase));
-                        ToolWindowSettingsStore.DeletePlatformSettings(childName);
-                        DeletePlatformTextConfigFiles(childName);
-                        DeletePlatformImageConfigs(new[] { childName });
+                        DeleteSoftlistPlatformDataExceptBasicData(childName);
                     }
                     continue;
                 }
@@ -12139,11 +12138,8 @@ namespace QuickPlayCSharp.UI
                 foreach (string name in descendants)
                 {
                     customPlatforms.RemoveAll(p => string.Equals(p.PlatformName, name, StringComparison.OrdinalIgnoreCase));
-                    _allScannedRoms.RemoveAll(r => string.Equals(r.Platform, name, StringComparison.OrdinalIgnoreCase));
-                    ToolWindowSettingsStore.DeletePlatformSettings(name);
-                    DeletePlatformTextConfigFiles(name);
+                    DeleteSoftlistPlatformDataExceptBasicData(name);
                 }
-                DeletePlatformImageConfigs(descendants);
             }
 
             // 使用者將 Softlist 全部移除時，Root 本身仍保留，但清除這次 Softlist 專用的
@@ -12164,6 +12160,35 @@ namespace QuickPlayCSharp.UI
             UpdatePlatformTreeView();
             await SaveRomCacheToDiskAsync(callerMemberName: "ApplySoftlistPlatformSelection");
             RefreshListKeepSearchMode();
+        }
+
+        // 移除未勾選的 Softlist 子平台時，清除所有平台專屬資料，唯獨保留平台基本資料（platforms/{name}.json）。
+        // ROM / 遊玩時間等資料由呼叫端同步從 _allScannedRoms 移除，並在結構建立結尾寫回 SQLite。
+        private void DeleteSoftlistPlatformDataExceptBasicData(string platformName)
+        {
+            if (string.IsNullOrWhiteSpace(platformName))
+                return;
+
+            ToolWindowSettingsStore.DeletePlatformSettings(platformName);
+            DeletePlatformTextConfigFiles(platformName);
+            DeletePlatformImageConfigs(new[] { platformName });
+
+            // 群組恢復資料不是平台基本資料，未勾選平台時一併清除。
+            string groupRecoveryPath = GetPlatformGroupRecoveryPath(platformName);
+            if (File.Exists(groupRecoveryPath))
+                File.Delete(groupRecoveryPath);
+
+            // 清除舊版每平台 JSON ROM 快取及本次執行階段快取。
+            string legacyCachePath = Path.Combine(
+                AppDataPathManager.DataRootDirectory,
+                $"cache_{platformName}.json");
+            if (File.Exists(legacyCachePath))
+                File.Delete(legacyCachePath);
+            _memoryCache.Remove(platformName);
+
+            // 清除該平台在記憶體中的 ROM、群組及遊玩時間資料；結尾的 SQLite Full Save 會同步刪除持久化資料。
+            _allScannedRoms.RemoveAll(r =>
+                string.Equals(r.Platform, platformName, StringComparison.OrdinalIgnoreCase));
         }
 
         public bool IsSoftlistPlatformStructureConsistent(
@@ -40388,9 +40413,21 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
         }
         private static string GetSoftlistDevicePlatformName(SoftlistXmlMapping mapping)
         {
-            return !string.IsNullOrWhiteSpace(mapping.DevicePlatformName)
-                ? mapping.DevicePlatformName.Trim()
-                : (mapping.XmlName ?? string.Empty).Trim();
+            string xmlName = (mapping.XmlName ?? string.Empty).Trim();
+            string mappedDeviceName = (mapping.DevicePlatformName ?? string.Empty).Trim();
+            string mappedPlatformName = (mapping.PlatformName ?? string.Empty).Trim();
+
+            // DevicePlatformName 若只是重複第三層平台名稱，不能拿來當第四層名稱：
+            // 同一第三層通常有多個 XML，會因此建立到同一個第四層設定，互相覆蓋
+            // DeviceXmlPath，最後驗證必然失敗。只有明確不同於第三層名稱的自訂值
+            // （例如 3DO 的 Photo CD）才保留；其餘以 XML 名稱確保每個清單唯一。
+            if (!string.IsNullOrWhiteSpace(mappedDeviceName) &&
+                !string.Equals(mappedDeviceName, mappedPlatformName, StringComparison.OrdinalIgnoreCase))
+            {
+                return mappedDeviceName;
+            }
+
+            return xmlName;
         }
 
         private static SoftlistXmlMapping? FindSoftlistXmlMapping(
