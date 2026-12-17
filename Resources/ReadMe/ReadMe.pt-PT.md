@@ -81,16 +81,17 @@ Arraste o manual PDF do jogo para a área de imagens à direita. O GPC cria auto
 
 # 3. Notas importantes
 
-- **MAME e Softlist:** os métodos de criação e configuração e os tipos de imagem predefinidos diferem dos restantes sistemas. Siga os procedimentos próprios.
-- **Base de dados MAME:** antes de analisar ROM, execute **Analisar MAME.xml**. Pode selecionar um XML gerado pelo executável MAME ou pedir ao GPC para criar diretamente a base de dados através do MAME. As outras duas fontes podem ficar vazias se não estiverem disponíveis, mas os tipos e idiomas dos jogos não serão obtidos.
-- **Informações externas MAME:** configure `mameinfo.dat`, `history.xml` e `command.dat`. A informação correspondente ao jogo selecionado será apresentada à direita.
-- **Configuração Softlist:** o primeiro nível cria apenas uma categoria. Entre na categoria e crie uma plataforma antes de analisar jogos. Antes da configuração, coloque o XML correspondente na pasta `hash` do diretório MAME.
-- **Imagens de disco e ferramentas externas:** nas definições do emulador pode configurar o carregamento de imagens de disco, a desmontagem ao fechar o jogo e a utilização de software para mapear o joystick para o teclado.
-- **Edição em lote:** selecione vários jogos e clique com o botão direito para alterar em conjunto tipo, idioma, empresa, 18+, emulador, tipo de suporte, estado de conclusão e série clássica.
-- **Importar dados QuickPlay:** importe os ficheiros INI exportados pelo QuickPlay para reutilizar os dados textuais existentes.
-- **Alterar o nome de uma plataforma:** exporte-a para ZIP, clique com o botão direito na árvore predefinida, selecione o ZIP e introduza o novo nome. Confirme que a nova plataforma está correta antes de eliminar a original.
-- **Gestão dos campos de dados:** em **Definições e gestão do sistema → Gestão de itens do modo de dados**, configure a apresentação, ocultação e ordem dos campos.
-- **Cópia de segurança e restauro:** faça cópias regulares para proteger a coleção contra erros ou incidentes.
+- **Diferenças de configuração entre MAME, Raine, FBNeo e Softlist:** A criação e configuração destes módulos diferem das restantes plataformas. Os tipos de imagem predefinidos também podem não ser iguais. Siga o procedimento específico de cada módulo.
+- **Criação das bases de dados de MAME, Raine e FBNeo:** Antes de analisar ROMs, execute **Analisar dados básicos** para criar a base de dados. Configure o executável principal e utilize o XML gerado por esse executável para criar a base de dados. Durante a análise do MAME, duas fontes de dados podem ficar em branco se não forem encontradas; nesse caso, não estarão disponíveis as informações de género e idioma dos jogos. Por fim, pode adicionar um ficheiro LST com títulos alternativos para obter nomes traduzidos.
+- **Informações externas de MAME, Raine e FBNeo:** Pode configurar `mameinfo.dat` (exclusivo do MAME), `history.xml` e `command.dat`. Se algum ficheiro contiver informações sobre o jogo selecionado, estas serão apresentadas na área de imagens à direita.
+- **Configuração do Softlist:** O primeiro nível do Softlist cria apenas categorias de jogos. Entre numa categoria e crie uma plataforma antes de analisar os jogos. Antes de configurar a plataforma, coloque os ficheiros XML correspondentes na pasta `hash` do diretório do MAME. O Softlist também permite analisar automaticamente, criar a estrutura das plataformas e analisar todas as ROMs. Abra **Analisar e analisar Softlist** e siga os passos **Analisar → Criar estrutura da plataforma → Analisar ROMs automaticamente**.
+- **Imagens de disco e ferramentas externas:** Se um jogo necessitar de uma imagem de disco, configure o respetivo carregamento nas definições do emulador. O GPC também permite desmontar a imagem quando o jogo termina e escolher se pretende utilizar software que mapeia o joystick para o teclado.
+- **Edição em lote dos dados dos jogos:** Selecione vários jogos e clique com o botão direito para alterar em lote o género, idioma, empresa, 18+, emulador de execução, tipo de suporte, estado de conclusão e série clássica.
+- **Importar dados do QuickPlay:** Importe ficheiros INI exportados pelo QuickPlay para reutilizar os dados de texto existentes sem os voltar a introduzir.
+- **Alterar o nome de uma plataforma:** Exporte primeiro a plataforma para um ZIP. Na árvore de plataformas predefinida, clique com o botão direito e selecione esse ZIP; introduza o novo nome para criar uma plataforma com o mesmo conteúdo. Confirme que a nova plataforma funciona corretamente antes de eliminar a original.
+- **Gestão dos campos de dados dos jogos:** Em **Definições e gestão do sistema → Gestão de itens do modo Dados**, configure a apresentação, ocultação e ordem dos campos.
+- **Dados básicos da plataforma:** O GPC valoriza os dados personalizados pelo utilizador. Execute regularmente **Criar dados básicos da plataforma** ou aceite a sua criação durante uma cópia de segurança. Assim, os dados personalizados podem ser restaurados automaticamente ao criar a estrutura de plataformas do Softlist ou ao analisar ROMs.
+- **Cópia de segurança e restauro:** O GPC disponibiliza funções de cópia de segurança e restauro. Faça cópias regularmente para evitar perder a coleção devido a erros de dados ou acontecimentos inesperados.
 
 ---
 
@@ -172,6 +173,14 @@ Quando todos os tipos de imagem necessários estiverem reunidos, o GPC pode apre
 O campo **Tipo de suporte do jogo** disponibiliza quatro opções adicionais além da predefinida. Escolha a opção correspondente à sua coleção. Esta definição afeta os tipos de imagem apresentados à direita no Modo de dados, o indicador de completude e as estatísticas relacionadas.
 
 ---
+
+## 4.18 Arrastar e largar
+
+Ao arrastar uma imagem de jogo para a área de imagens, o GPC muda automaticamente o nome do ficheiro de acordo com o tipo de imagem da área de destino e copia-o para a pasta correta. Ao arrastar um manual PDF, o GPC muda o nome do ficheiro e copia-o para a pasta correta; também copia a primeira página para a apresentar como imagem de capa. Se não houver nenhum jogo selecionado, uma imagem arrastada para a área será tratada como imagem da plataforma ou da série e colocada na janela de definições para confirmação.
+
+## 4.19 Criar descrições de plataformas com IA
+
+Quando não existe nenhum jogo selecionado, clique com o botão direito na área de imagens e escolha **Pesquisar descrição da plataforma (série)** para criar uma descrição da plataforma ou da série com recurso a IA.
 
 # 5. Feedback e suporte
 

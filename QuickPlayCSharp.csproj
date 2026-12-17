@@ -17,7 +17,7 @@
     <AssemblyVersion>1.0.2.0</AssemblyVersion>
     <FileVersion>1.0.2.0</FileVersion>
     <InformationalVersion>1.0.2</InformationalVersion>
-    <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>GamePowerCenter</Product>
     <Description>GamePowerCenter - 復古遊戲管理前端</Description>
     <LangVersion>latest</LangVersion>
