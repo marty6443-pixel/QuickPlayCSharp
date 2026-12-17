@@ -908,6 +908,7 @@ namespace QuickPlayCSharp
                 if (resetGamesToDefault)
                 {
                     var result = TopmostMessageBox.Show(
+                        this,
                         LocalizationManager.GetString("ImgSettingsIncompleteConfirm"),
                         LocalizationManager.GetString("ImgSettingsStandardTypesIncomplete"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
                     if (result != MessageBoxResult.Yes) return;
@@ -1025,6 +1026,7 @@ namespace QuickPlayCSharp
 
                         // 成功訊息顯示期間仍停用設定視窗；使用者按下確定後才重新啟用。
                         TopmostMessageBox.Show(
+                            this,
                             LocalizationManager.GetString("ImgSettingsSaveSuccess"),
                             LocalizationManager.GetString("ImgSettingsComplete"), MessageBoxButton.OK, MessageBoxImage.Information);
 
@@ -1039,19 +1041,20 @@ namespace QuickPlayCSharp
                             progressWindow.Close();
                         IsEnabled = originalEnabled;
                         TopmostMessageBox.Show(
+                            this,
                             string.Format(LocalizationManager.GetString("ImgSettingsSyncFailed"), scanEx.Message),
                             LocalizationManager.GetString("ImgSettingsSyncWarning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
 
-                TopmostMessageBox.Show(LocalizationManager.GetString("ImgSettingsSaveSuccess"), LocalizationManager.GetString("ImgSettingsComplete"), MessageBoxButton.OK, MessageBoxImage.Information);
+                TopmostMessageBox.Show(this, LocalizationManager.GetString("ImgSettingsSaveSuccess"), LocalizationManager.GetString("ImgSettingsComplete"), MessageBoxButton.OK, MessageBoxImage.Information);
                 this.DialogResult = true;
                 this.Close();
             }
             catch (Exception ex)
             {
-                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("ImgSettingsSaveFailed"), ex.Message), LocalizationManager.GetString("ImgSettingsError"), MessageBoxButton.OK, MessageBoxImage.Error);
+                TopmostMessageBox.Show(this, string.Format(LocalizationManager.GetString("ImgSettingsSaveFailed"), ex.Message), LocalizationManager.GetString("ImgSettingsError"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         private void BtnBrowseRootFile_Click(object sender, RoutedEventArgs e)

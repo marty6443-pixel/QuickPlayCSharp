@@ -19,13 +19,27 @@ namespace QuickPlayCSharp.UI
     {
         public PlatformDescriptionSearchOptions? Result { get; private set; }
 
-        public PlatformDescriptionSearchWindow(string platformName)
+        public PlatformDescriptionSearchWindow(string platformName, bool seriesMode = false)
         {
             InitializeComponent();
             Title = LocalizationManager.GetString("PlatformContextSearchDescription");
             TxtPlatformName.Text = $"{LocalizationManager.GetString("PlatformAiSearchTarget")}: {platformName}";
             CmbLanguage.ItemsSource = LocalizationManager.SupportedLanguages;
             TxtAdditionalRequirements.ToolTip = LocalizationManager.GetString("PlatformAiOtherPlaceholder");
+            if (seriesMode)
+            {
+                Title = LocalizationManager.GetString("SeriesAiSearchTitle");
+                ChkHistory.Content = LocalizationManager.GetString("SeriesAiWorks");
+                ChkHardware.Content = LocalizationManager.GetString("SeriesAiFeatures");
+                ChkSoftware.Content = LocalizationManager.GetString("SeriesAiCharacters");
+                ChkSpecifications.Content = LocalizationManager.GetString("SeriesAiReviews");
+                ChkMarket.Visibility = Visibility.Collapsed;
+                ChkCurrent.Visibility = Visibility.Collapsed;
+                ChkHistory.IsChecked = true;
+                ChkHardware.IsChecked = true;
+                ChkSoftware.IsChecked = true;
+                ChkSpecifications.IsChecked = true;
+            }
             CmbLanguage.SelectedValue = LocalizationManager.CurrentCultureCode;
             if (CmbLanguage.SelectedItem == null)
                 CmbLanguage.SelectedValue = "zh-TW";
@@ -34,12 +48,13 @@ namespace QuickPlayCSharp.UI
         private void BtnStart_Click(object sender, RoutedEventArgs e)
         {
             var requirements = new List<string>();
-            if (ChkHistory.IsChecked == true) requirements.Add("歷史");
-            if (ChkHardware.IsChecked == true) requirements.Add("硬體配備");
-            if (ChkSoftware.IsChecked == true) requirements.Add("軟體配備");
-            if (ChkSpecifications.IsChecked == true) requirements.Add("規格");
-            if (ChkMarket.IsChecked == true) requirements.Add("市場反應");
-            if (ChkCurrent.IsChecked == true) requirements.Add("現況");
+            bool seriesMode = ChkHistory.Content?.ToString()?.StartsWith(LocalizationManager.GetString("SeriesAiWorksPrefix"), StringComparison.Ordinal) == true;
+            if (ChkHistory.IsChecked == true) requirements.Add(seriesMode ? LocalizationManager.GetString("SeriesAiWorksRequirement") : LocalizationManager.GetString("PlatformAiHistory"));
+            if (ChkHardware.IsChecked == true) requirements.Add(seriesMode ? LocalizationManager.GetString("SeriesAiFeaturesRequirement") : LocalizationManager.GetString("PlatformAiHardware"));
+            if (ChkSoftware.IsChecked == true) requirements.Add(seriesMode ? LocalizationManager.GetString("SeriesAiCharactersRequirement") : LocalizationManager.GetString("PlatformAiSoftware"));
+            if (ChkSpecifications.IsChecked == true) requirements.Add(seriesMode ? LocalizationManager.GetString("SeriesAiReviewsRequirement") : LocalizationManager.GetString("PlatformAiSpecifications"));
+            if (!seriesMode && ChkMarket.IsChecked == true) requirements.Add(LocalizationManager.GetString("PlatformAiMarket"));
+            if (!seriesMode && ChkCurrent.IsChecked == true) requirements.Add(LocalizationManager.GetString("PlatformAiCurrent"));
             if (requirements.Count == 0 && string.IsNullOrWhiteSpace(TxtAdditionalRequirements.Text))
             {
                 MessageBox.Show(LocalizationManager.GetString("PlatformAiSelectRequirement"),

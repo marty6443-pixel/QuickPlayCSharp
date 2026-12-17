@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4598,7 +4598,7 @@ GPC はスキャン、編集、バックグラウンド書き込みの終了を�
     <value>参照...</value>
   </data>
   <data name="SW_Description" xml:space="preserve">
-    <value>シリーズの説明（複数行対応）:</value>
+    <value>シリーズの説明：</value>
   </data>
   <data name="SW_Save" xml:space="preserve">
     <value>保存</value>
@@ -6328,4 +6328,31 @@ CHD パス: {1}</value></data>
   <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
     <value>すべて選択解除</value>
   </data>
-<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ プラットフォーム画像と説明を設定</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 プラットフォームの説明を検索</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>対象プラットフォーム</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>出力言語</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>必要な項目</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>その他の要件（任意）</value></data><data name="PlatformAiStart" xml:space="preserve"><value>AI検索を開始</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>キャンセル</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>歴史</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>ハードウェア仕様</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>ソフトウェア構成</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>仕様</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>市場での評価</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>現在の状況</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>少なくとも1つの項目を選択するか、追加要件を入力してください。</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>AI設定が見つかりません。先にAPIキーを設定してください。</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>{0} APIキーが設定されていません。</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>{0} を使用して「{1}」を検索中...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI検索に失敗しました：{0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI検索結果</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>生成された説明を確認・編集してから確定してください。</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>確認して説明に反映</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>説明を空欄にはできません。</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>例：代表的なゲーム、販売数、技術的特徴</value></data></root>
+<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ プラットフォーム画像と説明を設定</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 プラットフォームの説明を検索</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>対象プラットフォーム</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>出力言語</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>必要な項目</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>その他の要件（任意）</value></data><data name="PlatformAiStart" xml:space="preserve"><value>AI検索を開始</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>キャンセル</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>歴史</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>ハードウェア仕様</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>ソフトウェア構成</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>仕様</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>市場での評価</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>現在の状況</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>少なくとも1つの項目を選択するか、追加要件を入力してください。</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>AI設定が見つかりません。先にAPIキーを設定してください。</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>{0} APIキーが設定されていません。</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>{0} を使用して「{1}」を検索中...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI検索に失敗しました：{0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI検索結果</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>生成された説明を確認・編集してから確定してください。</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>確認して説明に反映</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>説明を空欄にはできません。</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>例：代表的なゲーム、販売数、技術的特徴</value></data>
+  <data name="SeriesImageConfirmTitle" xml:space="preserve"><value>シリーズ代表画像の確認</value></data>
+  <data name="SeriesImageConfirmHint" xml:space="preserve"><value>この画像をシリーズの代表画像として設定するか確認してください。確認後に保存されます。</value></data>
+  <data name="SeriesImageConfirmSave" xml:space="preserve"><value>保存を確認</value></data>
+  <data name="SeriesDescriptionSaveConfirm" xml:space="preserve"><value>このシリーズ説明を保存しますか？</value></data>
+  <data name="SeriesAiSearchTitle" xml:space="preserve"><value>AIシリーズ説明検索</value></data>
+  <data name="SeriesAiWorks" xml:space="preserve"><value>代表作品一覧（発売日・対応プラットフォームを含む）</value></data>
+  <data name="SeriesAiFeatures" xml:space="preserve"><value>ゲームの特徴</value></data>
+  <data name="SeriesAiCharacters" xml:space="preserve"><value>主要キャラクター一覧</value></data>
+  <data name="SeriesAiReviews" xml:space="preserve"><value>ゲーム評価</value></data>
+  <data name="SeriesAiWorksPrefix" xml:space="preserve"><value>代表作品一覧</value></data>
+  <data name="SeriesAiWorksRequirement" xml:space="preserve"><value>代表作品一覧（各作品の完全な発売日と発売プラットフォームを可能な限り記載）</value></data>
+  <data name="SeriesAiFeaturesRequirement" xml:space="preserve"><value>ゲームの特徴</value></data>
+  <data name="SeriesAiCharactersRequirement" xml:space="preserve"><value>主要キャラクター一覧</value></data>
+  <data name="SeriesAiReviewsRequirement" xml:space="preserve"><value>ゲーム評価</value></data>
+<data name="PlatformAiReqHistory" xml:space="preserve"><value>歴史</value></data><data name="PlatformAiReqHardware" xml:space="preserve"><value>ハードウェア仕様</value></data><data name="PlatformAiReqSoftware" xml:space="preserve"><value>ソフトウェア構成</value></data><data name="PlatformAiReqSpecifications" xml:space="preserve"><value>仕様</value></data><data name="PlatformAiReqMarket" xml:space="preserve"><value>市場での評価</value></data><data name="PlatformAiReqCurrent" xml:space="preserve"><value>現在の状況</value></data><data name="PlatformAiPromptTemplate" xml:space="preserve"><value>コンピューター／ゲームエミュレーションプラットフォーム「{0}」について、正確で読みやすい紹介文を次の言語で作成してください：{1}。
+最初にプラットフォーム全体の概要を必ず記述してください。概要には見出しを付けず、ユーザーが選択した項目とは別の必須内容とします。
+概要の後に、次の要求項目に沿って内容を構成してください：{2}。
+書式：Markdownなどのマークアップを使わず、プレーンテキストのみを使用してください。概要から直接書き始め、見出しは付けません。以降の各項目は短い見出しとコロンで始め、見出しを独立した行に置き、本文は次の行に記述してください。段落間には空行を入れてください。ハッシュ記号、アスタリスク、バッククォート、Markdownのリスト記号、区切り線は使用しないでください。
+日付：日付の数字には必ずアラビア数字（0～9）を使用してください。可能な限り年・月・日まで記載してください。信頼できる資料で年月または年のみ確認できる場合は確認できた範囲だけを記載し、推測や捏造をしないでください。より正確な情報が存在しない場合を除き、曖昧な年代表現は避けてください。
+正確性：確認済みの事実と不確かな情報を区別してください。ハードウェア仕様、販売数、歴史上の日付、市場データを捏造しないでください。信頼できる根拠がない情報は確認できないと明記してください。プラットフォーム説明欄にそのまま使用できる本文のみを出力し、調査過程やユーザーへの呼びかけは含めないでください。</value></data><data name="SeriesAiPromptTemplate" xml:space="preserve"><value>ゲームシリーズ「{0}」について、正確で読みやすく、構成の整った紹介文を次の言語で作成してください：{1}。
+次の要求項目に沿って記述してください：{2}。
+代表作品：シリーズの重要作品を挙げ、信頼できる情報がある場合は各作品の完全な発売日（年・月・日）と発売されたプラットフォームをできるだけ記載してください。日付にはアラビア数字（0～9）を使用し、推測や捏造はしないでください。
+ゲームの特徴：シリーズに共通するゲームプレイ、世界観、システム、特徴的な要素を説明してください。
+主要キャラクター：重要なキャラクターと、その身分や役割の概要を挙げてください。
+ゲームの評価：各作品またはシリーズ全体の評価をまとめ、客観的事実と主観的な意見を区別してください。
+書式：Markdownを使わず、プレーンテキストのみを使用してください。見出しなしでシリーズ全体の概要から始めてください。以降の各項目は短い見出しとコロンで始め、見出しを独立した行に置き、段落間には空行を入れてください。シリーズ説明欄にそのまま使用できる本文のみを出力してください。
+正確性：作品、発売日、対応プラットフォーム、キャラクター、評価を捏造しないでください。確認できない情報は、その旨を明記してください。</value></data><data name="SeriesAiResultTitle" xml:space="preserve"><value>AI検索結果</value></data><data name="SeriesAiResultHint" xml:space="preserve"><value>AIが生成したシリーズ説明を確認し、必要に応じて編集してから確定してください。</value></data><data name="SeriesAiResultConfirm" xml:space="preserve"><value>確認してシリーズ説明に反映</value></data><data name="SeriesAiResultEmpty" xml:space="preserve"><value>シリーズ説明を空欄にすることはできません。</value></data></root>

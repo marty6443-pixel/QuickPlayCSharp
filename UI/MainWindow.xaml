@@ -781,8 +781,10 @@
                                 AllowDrop="True" PreviewDragOver="PlatformInfoPanel_PreviewDragOver" Drop="PlatformInfoPanel_Drop">
                             <Border.ContextMenu>
                                 <ContextMenu Opened="PlatformInfoPanel_ContextMenu_Opened">
-                                    <MenuItem Header="{core:Loc PlatformContextSetImageDescription}" Click="PlatformContextSetImageDescription_Click"/>
-                                    <MenuItem Header="{core:Loc PlatformContextSearchDescription}" Click="PlatformContextSearchDescription_Click"/>
+                                    <MenuItem x:Name="MenuSetSeriesImageDescription" Header="🖼️ 設定系列圖檔與系列說明" Click="SeriesContextSetImageDescription_Click" Visibility="Collapsed"/>
+                                    <MenuItem x:Name="MenuSearchSeriesDescription" Header="🔎 搜尋系列說明" Click="SeriesContextSearchDescription_Click" Visibility="Collapsed"/>
+                                    <MenuItem x:Name="MenuSetPlatformImageDescription" Header="{core:Loc PlatformContextSetImageDescription}" Click="PlatformContextSetImageDescription_Click"/>
+                                    <MenuItem x:Name="MenuSearchPlatformDescription" Header="{core:Loc PlatformContextSearchDescription}" Click="PlatformContextSearchDescription_Click"/>
                                 </ContextMenu>
                             </Border.ContextMenu>
                             <Grid>

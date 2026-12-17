@@ -101,6 +101,21 @@ namespace QuickPlayCSharp.Core
             File.WriteAllText(ConfigPath, json);
         }
 
+        public static string GetString(string key, string cultureCode)
+        {
+            CultureInfo culture = CultureInfo.GetCultureInfo(
+                string.IsNullOrWhiteSpace(cultureCode) ? CurrentCultureCode : cultureCode);
+            string value = ResourceManager.GetString(key, culture) ??
+                           ResourceManager.GetString(key, CultureInfo.GetCultureInfo(CurrentCultureCode)) ??
+                           $"!{key}!";
+
+#if GPC_WINDOWS7
+            return RemoveLeadingIcons(value);
+#else
+            return value;
+#endif
+        }
+
         public static string GetString(string key)
         {
             // UI 語言只會透過設定視窗儲存並重新啟動後變更。

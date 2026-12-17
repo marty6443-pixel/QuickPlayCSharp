@@ -41375,15 +41375,45 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             return platformName;
         }
 
+        private CustomSeriesConfig? GetSelectedSeriesForInfoPanel()
+        {
+            if (PlatformTreeView?.SelectedItem is not TreeViewItem node)
+                return null;
+            string tag = node.Tag?.ToString() ?? string.Empty;
+            if (!tag.StartsWith("SERIES_", StringComparison.OrdinalIgnoreCase))
+                return null;
+            string name = tag.Substring("SERIES_".Length);
+            return (_customSeries ?? new List<CustomSeriesConfig>())
+                .FirstOrDefault(s => string.Equals(s.SeriesName, name, StringComparison.OrdinalIgnoreCase));
+        }
+
         private void PlatformInfoPanel_ContextMenu_Opened(object sender, RoutedEventArgs e)
         {
-            bool enabled = !_isModernCardView && GetCurrentSelectedGame() == null &&
-                           !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel());
-            if (sender is ContextMenu menu)
-            {
-                foreach (var item in menu.Items.OfType<MenuItem>())
-                    item.IsEnabled = enabled;
-            }
+            bool baseEnabled = !_isModernCardView && GetCurrentSelectedGame() == null;
+            bool isSeries = GetSelectedSeriesForInfoPanel() != null;
+            bool isPlatform = !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel());
+            MenuSetSeriesImageDescription.Visibility = isSeries ? Visibility.Visible : Visibility.Collapsed;
+            MenuSearchSeriesDescription.Visibility = isSeries ? Visibility.Visible : Visibility.Collapsed;
+            MenuSetPlatformImageDescription.Visibility = isPlatform ? Visibility.Visible : Visibility.Collapsed;
+            MenuSearchPlatformDescription.Visibility = isPlatform ? Visibility.Visible : Visibility.Collapsed;
+            MenuSetSeriesImageDescription.IsEnabled = baseEnabled && isSeries;
+            MenuSearchSeriesDescription.IsEnabled = baseEnabled && isSeries;
+            MenuSetPlatformImageDescription.IsEnabled = baseEnabled && isPlatform;
+            MenuSearchPlatformDescription.IsEnabled = baseEnabled && isPlatform;
+        }
+
+        private async void SeriesContextSetImageDescription_Click(object sender, RoutedEventArgs e)
+        {
+            var config = GetSelectedSeriesForInfoPanel();
+            if (config == null || GetCurrentSelectedGame() != null)
+                return;
+            var window = new SeriesWindow(config, appearanceOnly: true) { Owner = this };
+            if (window.ShowDialog() != true)
+                return;
+            config.SeriesImagePath = window.SeriesImagePathResult;
+            config.SeriesDescription = window.SeriesDescriptionResult;
+            await SaveSeriesConfigToDisk();
+            UpdateRightPanelPreview();
         }
 
         private void PlatformContextSetImageDescription_Click(object sender, RoutedEventArgs e)
@@ -41486,16 +41516,27 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             }
 
             string service = optionsWindow.Result.Service;
-            string requirements = string.Join("、", optionsWindow.Result.Requirements);
+            string promptCulture = optionsWindow.Result.LanguageCode;
+            var platformRequirements = new List<string>();
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiHistory")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqHistory", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiHardware")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqHardware", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiSoftware")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqSoftware", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiSpecifications")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqSpecifications", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiMarket")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqMarket", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("PlatformAiCurrent")))
+                platformRequirements.Add(LocalizationManager.GetString("PlatformAiReqCurrent", promptCulture));
+            string requirements = string.Join(", ", platformRequirements);
             if (!string.IsNullOrWhiteSpace(optionsWindow.Result.AdditionalRequirements))
-                requirements += (requirements.Length > 0 ? "、" : string.Empty) + optionsWindow.Result.AdditionalRequirements;
+                requirements += (requirements.Length > 0 ? ", " : string.Empty) + optionsWindow.Result.AdditionalRequirements;
 
-            string prompt = $@"請為電腦／遊戲模擬器平台「{aiPlatformName}」撰寫一份準確、易讀的平台介紹，使用語言：{optionsWindow.Result.LanguageName}。
-第一部分必須先撰寫平台整體簡介，作為文章開頭；簡介不需要任何標題，也不要加上「簡介：」或其他標題文字。簡介是固定必備內容，不列入使用者勾選的需求項目。
-簡介之後，再依照以下需求項目組織後續內容：{requirements}。
-格式要求：請使用一般純文字格式，不要使用 Markdown 或其他標記語法。簡介直接以正文開頭，不加標題；後續每個需求項目以簡短的小標題開頭，標題後加全形冒號，例如「歷史：」、「硬體配備：」、「軟體配備：」、「規格：」、「市場反應：」、「現況：」。標題獨立成行，內容接在下一行；段落之間空一行。不要輸出井字號（#）、星號（*）、反引號、Markdown 清單符號或分隔線。
-日期格式要求：所有日期中的數字一律使用阿拉伯數字（0-9），不可使用中文數字或國字數字。日期盡可能完整，優先寫出年、月、日，例如「1983年7月15日」；若可靠資料只確認到年月或年份，就只寫已確認的部分，不可自行推測或補造日期。避免只寫「80年代」等模糊年代，除非確實沒有更精確的可靠資料。
-內容要求：區分已知事實與不確定資訊；不要捏造硬體規格、銷售數字、歷史日期或市場資料；若某項資訊缺乏可靠依據，請明確註明尚無法確認。只輸出可直接放入平台說明欄位的正文，不要加入搜尋過程或對使用者的稱呼。";
+            string prompt = string.Format(CultureInfo.InvariantCulture,
+                LocalizationManager.GetString("PlatformAiPromptTemplate", promptCulture),
+                aiPlatformName, optionsWindow.Result.LanguageName, requirements);
 
             // 平台說明搜尋共用中央 AI API 呼叫核心。API 錯誤視窗會將使用者
             // 的選擇寫入 _lastAliasApiErrorChoice；此流程必須讀取該選擇並重新呼叫，
@@ -41601,10 +41642,149 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 UpdateRightPanelPreview();
         }
 
+        private async void SeriesContextSearchDescription_Click(object sender, RoutedEventArgs e)
+        {
+            var seriesConfig = GetSelectedSeriesForInfoPanel();
+            if (seriesConfig == null || GetCurrentSelectedGame() != null)
+                return;
+            string seriesName = seriesConfig.SeriesName;
+            var optionsWindow = new PlatformDescriptionSearchWindow(seriesName, seriesMode: true) { Owner = this };
+            if (optionsWindow.ShowDialog() != true || optionsWindow.Result == null)
+                return;
+
+            if (_cachedGameAISettings == null)
+                LoadCachedGameAISettings();
+            if (_cachedGameAISettings == null)
+            {
+                TopmostMessageBox.Show(LocalizationManager.GetString("PlatformAiConfigMissing"),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string service = optionsWindow.Result.Service;
+            string promptCulture = optionsWindow.Result.LanguageCode;
+            var seriesRequirements = new List<string>();
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("SeriesAiWorksRequirement")))
+                seriesRequirements.Add(LocalizationManager.GetString("SeriesAiWorksRequirement", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("SeriesAiFeaturesRequirement")))
+                seriesRequirements.Add(LocalizationManager.GetString("SeriesAiFeaturesRequirement", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("SeriesAiCharactersRequirement")))
+                seriesRequirements.Add(LocalizationManager.GetString("SeriesAiCharactersRequirement", promptCulture));
+            if (optionsWindow.Result.Requirements.Contains(LocalizationManager.GetString("SeriesAiReviewsRequirement")))
+                seriesRequirements.Add(LocalizationManager.GetString("SeriesAiReviewsRequirement", promptCulture));
+            string requirements = string.Join(", ", seriesRequirements);
+            if (!string.IsNullOrWhiteSpace(optionsWindow.Result.AdditionalRequirements))
+                requirements += (requirements.Length > 0 ? ", " : string.Empty) + optionsWindow.Result.AdditionalRequirements;
+
+            string prompt = string.Format(CultureInfo.InvariantCulture,
+                LocalizationManager.GetString("SeriesAiPromptTemplate", promptCulture),
+                seriesName, optionsWindow.Result.LanguageName, requirements);
+
+            // 平台說明搜尋共用中央 AI API 呼叫核心。API 錯誤視窗會將使用者
+            // 的選擇寫入 _lastAliasApiErrorChoice；此流程必須讀取該選擇並重新呼叫，
+            // 否則「重試／切換 AI」雖然顯示成功，實際上只會再跳一次通用錯誤。
+            string originalService = _cachedGameAISettings.SelectedService;
+            string generated = string.Empty;
+            try
+            {
+                while (true)
+                {
+                    string apiKey = service == "Gemini" ? _cachedGameAISettings.GeminiKey :
+                                    service == "Groq" ? _cachedGameAISettings.GroqKey :
+                                    _cachedGameAISettings.OpenRouterKey;
+                    if (string.IsNullOrWhiteSpace(apiKey))
+                    {
+                        TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiKeyMissing"), service),
+                            LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    _cachedGameAISettings.SelectedService = service;
+                    _lastAliasApiErrorChoice = string.Empty;
+                    TxtStatus.Text = string.Format(LocalizationManager.GetString("PlatformAiSearching"), seriesName, service);
+
+                    generated = await CallAIServiceAsync(prompt);
+
+                    string apiErrorChoice = _lastAliasApiErrorChoice;
+                    if (!string.IsNullOrWhiteSpace(apiErrorChoice))
+                    {
+                        if (string.Equals(apiErrorChoice, "RETRY", StringComparison.Ordinal))
+                            continue;
+
+                        if (string.Equals(apiErrorChoice, "CANCEL", StringComparison.Ordinal))
+                            return;
+
+                        if (apiErrorChoice == "Gemini" || apiErrorChoice == "Groq" || apiErrorChoice == "OpenRouter")
+                        {
+                            service = apiErrorChoice;
+                            continue;
+                        }
+                    }
+
+                    // API 呼叫成功且有內容才離開重試流程。
+                    if (!string.IsNullOrWhiteSpace(generated) &&
+                        !generated.StartsWith("錯誤：", StringComparison.OrdinalIgnoreCase) &&
+                        !generated.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+                        break;
+
+                    // 非 HTTP API 錯誤（例如回傳空內容）也提供相同的重試／切換選項。
+                    string noResultChoice = ShowAliasSearchNoResultDialog(service);
+                    if (string.Equals(noResultChoice, "RETRY", StringComparison.Ordinal))
+                        continue;
+                    if (noResultChoice == "Gemini" || noResultChoice == "Groq" || noResultChoice == "OpenRouter")
+                    {
+                        service = noResultChoice;
+                        continue;
+                    }
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiSearchFailed"), ex.Message),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            finally
+            {
+                _cachedGameAISettings.SelectedService = originalService;
+            }
+
+            generated = NormalizePlatformDescriptionPlainText(generated);
+            if (string.IsNullOrWhiteSpace(generated) || generated.StartsWith("錯誤：", StringComparison.OrdinalIgnoreCase) ||
+                generated.StartsWith("Error:", StringComparison.OrdinalIgnoreCase))
+            {
+                TopmostMessageBox.Show(string.Format(LocalizationManager.GetString("PlatformAiSearchFailed"), generated),
+                    LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 第一階段：使用與平台 AI 搜尋相同的結果檢視視窗，
+            // 讓使用者閱讀／編輯 AI 產生的系列說明。
+            var resultWindow = new PlatformDescriptionResultWindow(generated, seriesMode: true) { Owner = this };
+            if (resultWindow.ShowDialog() != true)
+                return;
+
+            // 第二階段：將確認過的內容帶入既有「系列設定中心」，
+            // 由使用者按「確定儲存」完成最後確認。
+            var seriesSettingsWindow = new SeriesWindow(
+                seriesConfig,
+                initialDescription: resultWindow.Description)
+            { Owner = this };
+
+            if (seriesSettingsWindow.ShowDialog() != true)
+                return;
+
+            seriesConfig.SeriesImagePath = seriesSettingsWindow.SeriesImagePathResult;
+            seriesConfig.SeriesDescription = seriesSettingsWindow.SeriesDescriptionResult;
+            await SaveSeriesConfigToDisk();
+            UpdateRightPanelPreview();
+        }
+
         private void PlatformInfoPanel_PreviewDragOver(object sender, DragEventArgs e)
         {
             bool canDrop = !_isModernCardView && GetCurrentSelectedGame() == null &&
-                           !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel()) &&
+                           (GetSelectedSeriesForInfoPanel() != null || !string.IsNullOrWhiteSpace(GetSelectedPlatformForInfoPanel())) &&
                            e.Data.GetDataPresent(DataFormats.FileDrop) &&
                            (e.Data.GetData(DataFormats.FileDrop) as string[] ?? Array.Empty<string>())
                                .Any(path => IsSupportedLibraryImageFile(path));
@@ -41612,14 +41792,15 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             e.Handled = true;
         }
 
-        private void PlatformInfoPanel_Drop(object sender, DragEventArgs e)
+        private async void PlatformInfoPanel_Drop(object sender, DragEventArgs e)
         {
             e.Handled = true;
             if (_isModernCardView || GetCurrentSelectedGame() != null)
                 return;
 
+            var selectedSeries = GetSelectedSeriesForInfoPanel();
             string? platformName = GetSelectedPlatformForInfoPanel();
-            if (string.IsNullOrWhiteSpace(platformName))
+            if (selectedSeries == null && string.IsNullOrWhiteSpace(platformName))
                 return;
 
             string[] files = e.Data.GetDataPresent(DataFormats.FileDrop)
@@ -41630,6 +41811,25 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("MainDropSupportedImage"),
                     LocalizationManager.GetString("DialogTitleNotice"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (selectedSeries != null)
+            {
+                // 系列圖片拖曳使用既有「系列設定中心」作為最後確認視窗，
+                // 先帶入待設定圖片路徑；取消時不修改任何系列資料。
+                var seriesSettingsWindow = new SeriesWindow(
+                    selectedSeries,
+                    initialImagePath: imagePath)
+                { Owner = this };
+
+                if (seriesSettingsWindow.ShowDialog() != true)
+                    return;
+
+                selectedSeries.SeriesImagePath = seriesSettingsWindow.SeriesImagePathResult;
+                selectedSeries.SeriesDescription = seriesSettingsWindow.SeriesDescriptionResult;
+                await SaveSeriesConfigToDisk();
+                UpdateRightPanelPreview();
                 return;
             }
 

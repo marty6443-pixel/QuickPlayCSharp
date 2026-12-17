@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4598,7 +4598,7 @@ GPC는 검색, 편집 및 백그라운드 쓰기가 끝날 때까지 기다린 �
     <value>찾아보기...</value>
   </data>
   <data name="SW_Description" xml:space="preserve">
-    <value>시리즈 설명(여러 줄 지원):</value>
+    <value>시리즈 설명:</value>
   </data>
   <data name="SW_Save" xml:space="preserve">
     <value>저장</value>
@@ -6328,4 +6328,31 @@ CHD 경로: {1}</value></data>
   <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
     <value>전체 선택 해제</value>
   </data>
-<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ 플랫폼 이미지 및 설명 설정</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 플랫폼 설명 검색</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>대상 플랫폼</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>출력 언어</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>요청 항목</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>추가 요구사항(선택)</value></data><data name="PlatformAiStart" xml:space="preserve"><value>AI 검색 시작</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>취소</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>역사</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>하드웨어 사양</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>소프트웨어 구성</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>사양</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>시장 반응</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>현재 상태</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>항목을 하나 이상 선택하거나 추가 요구사항을 입력하세요.</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>AI 설정을 찾을 수 없습니다. 먼저 API 키를 설정하세요.</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>{0} API 키가 설정되지 않았습니다.</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>{1} 플랫폼을 {0}(으)로 검색 중...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI 검색 실패: {0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI 검색 결과</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>생성된 플랫폼 설명을 확인하고 수정한 후 확정하세요.</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>확인하고 설명에 적용</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>플랫폼 설명은 비워둘 수 없습니다.</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>예: 대표 게임, 판매량, 기술적 특징</value></data></root>
+<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ 플랫폼 이미지 및 설명 설정</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 플랫폼 설명 검색</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>대상 플랫폼</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>출력 언어</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>요청 항목</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>추가 요구사항(선택)</value></data><data name="PlatformAiStart" xml:space="preserve"><value>AI 검색 시작</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>취소</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>역사</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>하드웨어 사양</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>소프트웨어 구성</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>사양</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>시장 반응</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>현재 상태</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>항목을 하나 이상 선택하거나 추가 요구사항을 입력하세요.</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>AI 설정을 찾을 수 없습니다. 먼저 API 키를 설정하세요.</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>{0} API 키가 설정되지 않았습니다.</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>{1} 플랫폼을 {0}(으)로 검색 중...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI 검색 실패: {0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI 검색 결과</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>생성된 플랫폼 설명을 확인하고 수정한 후 확정하세요.</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>확인하고 설명에 적용</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>플랫폼 설명은 비워둘 수 없습니다.</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>예: 대표 게임, 판매량, 기술적 특징</value></data>
+  <data name="SeriesImageConfirmTitle" xml:space="preserve"><value>시리즈 대표 이미지 확인</value></data>
+  <data name="SeriesImageConfirmHint" xml:space="preserve"><value>이 이미지를 시리즈 대표 이미지로 사용할지 확인하세요. 확인한 후 저장됩니다.</value></data>
+  <data name="SeriesImageConfirmSave" xml:space="preserve"><value>저장 확인</value></data>
+  <data name="SeriesDescriptionSaveConfirm" xml:space="preserve"><value>이 시리즈 설명을 저장하시겠습니까?</value></data>
+  <data name="SeriesAiSearchTitle" xml:space="preserve"><value>AI 시리즈 설명 검색</value></data>
+  <data name="SeriesAiWorks" xml:space="preserve"><value>대표 작품 목록(출시일 및 플랫폼 포함)</value></data>
+  <data name="SeriesAiFeatures" xml:space="preserve"><value>게임 특징</value></data>
+  <data name="SeriesAiCharacters" xml:space="preserve"><value>주요 캐릭터 목록</value></data>
+  <data name="SeriesAiReviews" xml:space="preserve"><value>게임 평가</value></data>
+  <data name="SeriesAiWorksPrefix" xml:space="preserve"><value>대표 작품 목록</value></data>
+  <data name="SeriesAiWorksRequirement" xml:space="preserve"><value>대표 작품 목록(각 작품의 정확한 출시일과 출시 플랫폼을 가능한 한 기재)</value></data>
+  <data name="SeriesAiFeaturesRequirement" xml:space="preserve"><value>게임 특징</value></data>
+  <data name="SeriesAiCharactersRequirement" xml:space="preserve"><value>주요 캐릭터 목록</value></data>
+  <data name="SeriesAiReviewsRequirement" xml:space="preserve"><value>게임 평가</value></data>
+<data name="PlatformAiReqHistory" xml:space="preserve"><value>역사</value></data><data name="PlatformAiReqHardware" xml:space="preserve"><value>하드웨어 사양</value></data><data name="PlatformAiReqSoftware" xml:space="preserve"><value>소프트웨어 구성</value></data><data name="PlatformAiReqSpecifications" xml:space="preserve"><value>사양</value></data><data name="PlatformAiReqMarket" xml:space="preserve"><value>시장 반응</value></data><data name="PlatformAiReqCurrent" xml:space="preserve"><value>현재 상태</value></data><data name="PlatformAiPromptTemplate" xml:space="preserve"><value>컴퓨터／게임 에뮬레이션 플랫폼 “{0}”에 대한 정확하고 읽기 쉬운 소개를 다음 언어로 작성하세요: {1}.
+첫 부분에는 플랫폼 전체 소개를 반드시 작성하세요. 이 소개에는 제목을 붙이지 않으며, 사용자가 선택한 항목과 별개인 필수 내용입니다.
+소개 다음에는 다음 요청 항목에 따라 나머지 내용을 구성하세요: {2}.
+형식: Markdown이나 기타 마크업을 사용하지 말고 일반 텍스트만 사용하세요. 제목 없이 전체 소개로 바로 시작하세요. 이후 각 항목은 짧은 제목과 콜론으로 시작하고, 제목은 별도 줄에 배치하며 내용은 다음 줄에 작성하세요. 단락 사이에는 빈 줄을 넣으세요. 해시 기호, 별표, 백틱, Markdown 목록 기호, 구분선을 사용하지 마세요.
+날짜: 날짜의 모든 숫자는 아라비아 숫자(0-9)를 사용하세요. 가능한 한 연도, 월, 일을 모두 표시하세요. 신뢰할 수 있는 자료에서 연월 또는 연도만 확인되는 경우 확인된 범위만 작성하고 추측하거나 만들어내지 마세요. 더 정확한 정보가 없는 경우가 아니라면 모호한 시대 표현은 피하세요.
+정확성: 확인된 사실과 불확실한 정보를 구분하세요. 하드웨어 사양, 판매량, 역사적 날짜, 시장 데이터를 지어내지 마세요. 신뢰할 만한 근거가 없는 정보는 확인할 수 없다고 명시하세요. 플랫폼 설명란에 바로 사용할 수 있는 본문만 출력하고 조사 과정이나 사용자에게 말을 거는 문구는 포함하지 마세요.</value></data><data name="SeriesAiPromptTemplate" xml:space="preserve"><value>게임 시리즈 “{0}”에 대한 정확하고 읽기 쉬우며 체계적인 소개를 다음 언어로 작성하세요: {1}.
+다음 요청 항목을 다루세요: {2}.
+대표 작품: 시리즈의 주요 작품을 나열하고, 신뢰할 수 있는 정보가 있는 경우 각 작품의 전체 출시일(연도, 월, 일)과 출시 플랫폼을 가능한 한 제공하세요. 날짜에는 아라비아 숫자(0-9)를 사용하고 추측하거나 만들어내지 마세요.
+게임 특징: 시리즈에 공통되는 게임플레이, 세계관, 시스템 및 두드러진 특징을 설명하세요.
+주요 캐릭터: 중요한 캐릭터와 간단한 신원 또는 역할을 나열하세요.
+게임 평가: 개별 작품 또는 시리즈 전체의 평가를 정리하고 객관적 사실과 주관적 의견을 구분하세요.
+형식: Markdown 없이 일반 텍스트만 사용하세요. 제목 없이 시리즈 전체 소개로 시작하세요. 이후 각 항목은 짧은 제목과 콜론으로 시작하고 제목은 별도 줄에 배치하며 단락 사이에는 빈 줄을 넣으세요. 시리즈 설명란에 바로 사용할 수 있는 본문만 출력하세요.
+정확성: 작품, 출시일, 플랫폼, 캐릭터 또는 평가를 지어내지 마세요. 확인할 수 없는 정보는 명확히 표시하세요。</value></data><data name="SeriesAiResultTitle" xml:space="preserve"><value>AI 검색 결과</value></data><data name="SeriesAiResultHint" xml:space="preserve"><value>AI가 생성한 시리즈 설명을 확인하고 필요하면 수정한 후 확정하세요.</value></data><data name="SeriesAiResultConfirm" xml:space="preserve"><value>확인 후 시리즈 설명에 적용</value></data><data name="SeriesAiResultEmpty" xml:space="preserve"><value>시리즈 설명은 비워 둘 수 없습니다.</value></data></root>

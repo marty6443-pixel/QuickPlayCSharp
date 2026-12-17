@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -4598,7 +4598,7 @@ GPC 會先等待掃描、編輯及背景寫入結束，並嘗試同步尚未保�
     <value>瀏覽...</value>
   </data>
   <data name="SW_Description" xml:space="preserve">
-    <value>系列說明（支援換行）：</value>
+    <value>系列說明：</value>
   </data>
   <data name="SW_Save" xml:space="preserve">
     <value>確定儲存</value>
@@ -6383,4 +6383,31 @@ CHD 路徑：{1}</value>
   <data name="SoftlistBasicImportSelectNone" xml:space="preserve">
     <value>全不選</value>
   </data>
-<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ 設定平台圖檔與平台說明</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 搜尋平台說明</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>搜尋平台</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>搜尋語言</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>需求項目</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>其他需求（選填）</value></data><data name="PlatformAiStart" xml:space="preserve"><value>開始 AI 搜尋</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>取消</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>歷史</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>硬體配備</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>軟體配備</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>規格</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>市場反應</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>現況</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>請至少選擇一項需求或輸入其他需求。</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>找不到 AI 設定，請先設定 AI API 金鑰。</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>尚未設定 {0} API 金鑰。</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>正在搜尋平台「{0}」，使用 {1}...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI 搜尋失敗：{0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI 搜尋結果</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>請檢查 AI 產生的平台說明，可直接修改後再確認。</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>確認並帶入平台說明</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>平台說明不可為空白。</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>例如：代表性遊戲、銷售數量、技術特色</value></data></root>
+<data name="PlatformContextSetImageDescription" xml:space="preserve"><value>🖼️ 設定平台圖檔與平台說明</value></data><data name="PlatformContextSearchDescription" xml:space="preserve"><value>🔍 搜尋平台說明</value></data><data name="PlatformAiSearchTarget" xml:space="preserve"><value>搜尋平台</value></data><data name="PlatformAiLanguage" xml:space="preserve"><value>搜尋語言</value></data><data name="PlatformAiRequirements" xml:space="preserve"><value>需求項目</value></data><data name="PlatformAiAdditional" xml:space="preserve"><value>其他需求（選填）</value></data><data name="PlatformAiStart" xml:space="preserve"><value>開始 AI 搜尋</value></data><data name="PlatformAiCancel" xml:space="preserve"><value>取消</value></data><data name="PlatformAiHistory" xml:space="preserve"><value>歷史</value></data><data name="PlatformAiHardware" xml:space="preserve"><value>硬體配備</value></data><data name="PlatformAiSoftware" xml:space="preserve"><value>軟體配備</value></data><data name="PlatformAiSpecifications" xml:space="preserve"><value>規格</value></data><data name="PlatformAiMarket" xml:space="preserve"><value>市場反應</value></data><data name="PlatformAiCurrent" xml:space="preserve"><value>現況</value></data><data name="PlatformAiSelectRequirement" xml:space="preserve"><value>請至少選擇一項需求或輸入其他需求。</value></data><data name="PlatformAiConfigMissing" xml:space="preserve"><value>找不到 AI 設定，請先設定 AI API 金鑰。</value></data><data name="PlatformAiKeyMissing" xml:space="preserve"><value>尚未設定 {0} API 金鑰。</value></data><data name="PlatformAiSearching" xml:space="preserve"><value>正在搜尋平台「{0}」，使用 {1}...</value></data><data name="PlatformAiSearchFailed" xml:space="preserve"><value>AI 搜尋失敗：{0}</value></data><data name="PlatformAiResultTitle" xml:space="preserve"><value>AI 搜尋結果</value></data><data name="PlatformAiResultHint" xml:space="preserve"><value>請檢查 AI 產生的平台說明，可直接修改後再確認。</value></data><data name="PlatformAiConfirm" xml:space="preserve"><value>確認並帶入平台說明</value></data><data name="PlatformAiEmptyResult" xml:space="preserve"><value>平台說明不可為空白。</value></data><data name="PlatformAiOtherPlaceholder" xml:space="preserve"><value>例如：代表性遊戲、銷售數量、技術特色</value></data>
+  <data name="SeriesImageConfirmTitle" xml:space="preserve"><value>確認系列代表圖片</value></data>
+  <data name="SeriesImageConfirmHint" xml:space="preserve"><value>請確認這張圖片是否要設為系列代表圖片。確認後才會儲存。</value></data>
+  <data name="SeriesImageConfirmSave" xml:space="preserve"><value>確認儲存</value></data>
+  <data name="SeriesDescriptionSaveConfirm" xml:space="preserve"><value>是否確認儲存這份系列說明？</value></data>
+  <data name="SeriesAiSearchTitle" xml:space="preserve"><value>AI 系列說明搜尋</value></data>
+  <data name="SeriesAiWorks" xml:space="preserve"><value>代表作品列表（包含發行日期與主機平台）</value></data>
+  <data name="SeriesAiFeatures" xml:space="preserve"><value>遊戲特色</value></data>
+  <data name="SeriesAiCharacters" xml:space="preserve"><value>主要角色列表</value></data>
+  <data name="SeriesAiReviews" xml:space="preserve"><value>遊戲評價</value></data>
+  <data name="SeriesAiWorksPrefix" xml:space="preserve"><value>代表作品列表</value></data>
+  <data name="SeriesAiWorksRequirement" xml:space="preserve"><value>代表作品列表（每款作品盡量列出完整發行日期及推出的主機平台）</value></data>
+  <data name="SeriesAiFeaturesRequirement" xml:space="preserve"><value>遊戲特色</value></data>
+  <data name="SeriesAiCharactersRequirement" xml:space="preserve"><value>主要角色列表</value></data>
+  <data name="SeriesAiReviewsRequirement" xml:space="preserve"><value>遊戲評價</value></data>
+<data name="PlatformAiReqHistory" xml:space="preserve"><value>歷史</value></data><data name="PlatformAiReqHardware" xml:space="preserve"><value>硬體配備</value></data><data name="PlatformAiReqSoftware" xml:space="preserve"><value>軟體配備</value></data><data name="PlatformAiReqSpecifications" xml:space="preserve"><value>規格</value></data><data name="PlatformAiReqMarket" xml:space="preserve"><value>市場反應</value></data><data name="PlatformAiReqCurrent" xml:space="preserve"><value>現況</value></data><data name="PlatformAiPromptTemplate" xml:space="preserve"><value>請為電腦／遊戲模擬器平台「{0}」撰寫一份準確、易讀的平台介紹，使用語言：{1}。
+第一部分必須先撰寫平台整體簡介，作為文章開頭；簡介不需要任何標題，也不要加上「簡介：」或其他標題文字。簡介是固定必備內容，不列入使用者勾選的需求項目。
+簡介之後，再依照以下需求項目組織後續內容：{2}。
+格式要求：請使用一般純文字格式，不要使用 Markdown 或其他標記語法。簡介直接以正文開頭，不加標題；後續每個需求項目以簡短的小標題開頭，標題後加全形冒號。標題獨立成行，內容接在下一行；段落之間空一行。不要輸出井字號、星號、反引號、Markdown 清單符號或分隔線。
+日期格式要求：所有日期中的數字一律使用阿拉伯數字（0-9），不可使用中文數字或國字數字。日期盡可能完整，優先寫出年、月、日；若可靠資料只確認到年月或年份，就只寫已確認的部分，不可自行推測或補造日期。避免只寫模糊年代，除非確實沒有更精確的可靠資料。
+內容要求：區分已知事實與不確定資訊；不要捏造硬體規格、銷售數字、歷史日期或市場資料；若某項資訊缺乏可靠依據，請明確註明尚無法確認。只輸出可直接放入平台說明欄位的正文，不要加入搜尋過程或對使用者的稱呼。</value></data><data name="SeriesAiPromptTemplate" xml:space="preserve"><value>請為遊戲系列「{0}」撰寫準確、易讀且有條理的系列介紹，使用語言：{1}。
+請依照以下需求項目撰寫：{2}。
+代表作品列表：盡量列出系列中重要作品，並盡可能提供完整發行日期（年、月、日）及推出的主機平台。日期中的數字一律使用阿拉伯數字（0-9），不可使用中文數字；日期盡量完整，但不得推測或捏造。
+遊戲特色：說明系列共通玩法、世界觀、系統或辨識度高的特色。
+主要角色列表：列出重要角色及其簡要身分或定位。
+遊戲評價：整理各作品或整個系列的評價，區分客觀事實與主觀評論。
+格式要求：使用一般純文字，不要使用 Markdown。先以一段系列整體簡介開頭，不加標題；後續各項目以簡短小標題及全形冒號開頭，標題獨立成行，段落間空一行。只輸出可直接放入系列說明欄位的正文。
+內容要求：不可捏造作品、發售日期、發行平台、角色或評價；資料不確定時明確註明尚無法確認。</value></data><data name="SeriesAiResultTitle" xml:space="preserve"><value>AI 搜尋結果</value></data><data name="SeriesAiResultHint" xml:space="preserve"><value>請檢查 AI 產生的系列說明，可直接修改後再確認。</value></data><data name="SeriesAiResultConfirm" xml:space="preserve"><value>確認並帶入系列說明</value></data><data name="SeriesAiResultEmpty" xml:space="preserve"><value>系列說明不可為空白。</value></data></root>

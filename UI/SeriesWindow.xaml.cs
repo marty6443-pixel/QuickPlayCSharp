@@ -1,4 +1,4 @@
-using QuickPlayCSharp.Core;
+﻿using QuickPlayCSharp.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,11 +27,22 @@ namespace QuickPlayCSharp.UI
 
         public bool IsDeleted { get; private set; } = false;
 
-        public SeriesWindow(CustomSeriesConfig? existingConfig = null)
+        public SeriesWindow(CustomSeriesConfig? existingConfig = null, bool appearanceOnly = false, string? initialImagePath = null, string? initialDescription = null)
         {
             InitializeComponent();
             LoadIconList();
             UpdateIconPreview();
+
+            if (appearanceOnly)
+            {
+                Title = LocalizationManager.GetString("SeriesDescriptionHeader");
+                LblSeriesName.Visibility = Visibility.Collapsed;
+                TxtSeriesName.Visibility = Visibility.Collapsed;
+                LblSeriesIcon.Visibility = Visibility.Collapsed;
+                GridSeriesIcon.Visibility = Visibility.Collapsed;
+                BtnDelete.Visibility = Visibility.Collapsed;
+                ButtonGrid.Columns = 2;
+            }
 
             if (existingConfig != null)
             {
@@ -56,6 +67,13 @@ namespace QuickPlayCSharp.UI
                 // 新增模式
                 CboSeriesIcon.SelectedItem = "series.ico";
             }
+
+            // 拖曳圖片或 AI 搜尋結果可先帶入待確認內容，
+            // 最終仍由既有「系列設定中心」的「確定儲存」按鈕決定是否寫入。
+            if (initialImagePath != null)
+                TxtSeriesImagePath.Text = initialImagePath;
+            if (initialDescription != null)
+                TxtSeriesDescription.Text = initialDescription;
         }
 
         private void LoadIconList()
@@ -163,7 +181,7 @@ namespace QuickPlayCSharp.UI
 
         private void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(TxtSeriesName.Text))
+            if (string.IsNullOrWhiteSpace(TxtSeriesName.Text) && LblSeriesName.Visibility == Visibility.Visible)
             {
                 TopmostMessageBox.Show(LocalizationManager.GetString("SW_InvalidName"), LocalizationManager.GetString("SW_Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
