@@ -7861,6 +7861,12 @@ namespace QuickPlayCSharp.UI
 
                 // 找出對應節點並設定選中（但因為此時 _isRestoringState = true，事件會被我們的防護罩安全攔截不亂跑）
                 SelectTreeViewItemByTag(PlatformTreeView.Items, targetTag);
+
+                // 啟動 / F5 時固定收合 Softlist，不受「自動收合 Softlist」設定影響。
+                // 唯一例外是上次選取第三層（Category）或第四層（Device）平台，
+                // 此時只展開該選取項目所需的祖先層級，讓上次選取的平台保持可見。
+                ApplySoftlistStartupExpansion(targetTag);
+
                 GpcDebug.WriteLine($"[GPC-PERF][StartupRestore] phase=SelectTreeViewItemByTag elapsedMs={restoreStepTimer.ElapsedMilliseconds}, targetTag={targetTag}");
                 restoreStepTimer.Restart();
 
@@ -13444,6 +13450,78 @@ namespace QuickPlayCSharp.UI
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(RestoreFocus));
         }
 
+        private void ApplySoftlistStartupExpansion(string targetTag)
+        {
+            string selectedPlatformName = targetTag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase)
+                ? targetTag.Substring("PLAT_".Length).Trim()
+                : string.Empty;
+
+            bool selectedCategory = IsSoftlistCategoryPlatformName(selectedPlatformName);
+            bool selectedDevice = IsSoftlistDevicePlatformName(selectedPlatformName);
+
+            // 只有第三層 Category / 第四層 Device 的上次選取需要保留展開路徑。
+            // Softlist Root、一般平台、全部遊戲及分類等其他選取，一律收合 Softlist。
+            bool preserveSoftlistPath = selectedCategory || selectedDevice;
+            ApplySoftlistStartupExpansionRecursive(
+                PlatformTreeView.Items,
+                selectedPlatformName,
+                preserveSoftlistPath,
+                selectedDevice);
+
+            GpcDebug.WriteLine(
+                $"[SoftlistStartupExpansion] targetTag={targetTag}; selectedCategory={selectedCategory}; selectedDevice={selectedDevice}; preservePath={preserveSoftlistPath}");
+        }
+
+        private bool ApplySoftlistStartupExpansionRecursive(
+            ItemCollection items,
+            string selectedPlatformName,
+            bool preserveSoftlistPath,
+            bool selectedDevice)
+        {
+            bool containsSelectedNode = false;
+
+            foreach (object obj in items)
+            {
+                if (obj is not TreeViewItem item)
+                    continue;
+
+                string tag = item.Tag?.ToString() ?? string.Empty;
+                string platformName = tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase)
+                    ? tag.Substring("PLAT_".Length).Trim()
+                    : string.Empty;
+
+                bool isSelectedNode = platformName.Length > 0 &&
+                    string.Equals(platformName, selectedPlatformName, StringComparison.OrdinalIgnoreCase);
+                bool childContainsSelectedNode = item.Items.Count > 0 &&
+                    ApplySoftlistStartupExpansionRecursive(
+                        item.Items,
+                        selectedPlatformName,
+                        preserveSoftlistPath,
+                        selectedDevice);
+
+                bool nodeContainsSelectedNode = isSelectedNode || childContainsSelectedNode;
+                containsSelectedNode |= nodeContainsSelectedNode;
+
+                if (IsSoftlistRootPlatformName(platformName))
+                {
+                    // 第三層與第四層平台都需要展開 Softlist Root。
+                    item.IsExpanded = preserveSoftlistPath && nodeContainsSelectedNode;
+                }
+                else if (IsSoftlistCategoryPlatformName(platformName))
+                {
+                    // 只有選取第四層 Device 時，才需要展開其第三層 Category。
+                    item.IsExpanded = selectedDevice && nodeContainsSelectedNode;
+                }
+                else if (IsSoftlistDevicePlatformName(platformName))
+                {
+                    // Device 是目前可選取的最末層，不再展開其子節點。
+                    item.IsExpanded = false;
+                }
+            }
+
+            return containsSelectedNode;
+        }
+
         private void CollapseSoftlistTreeNodes(ItemCollection items)
         {
             foreach (var obj in items)
@@ -13462,14 +13540,20 @@ namespace QuickPlayCSharp.UI
                         .FirstOrDefault(p => string.Equals(p.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
 
                     bool autoCollapse = rootConfig?.AutoCollapseSoftlist ?? true;
-                    bool expandSecondLayer = autoCollapse && (rootConfig?.SoftlistCollapseOneLevel ?? false);
-                    item.IsExpanded = !autoCollapse || expandSecondLayer;
 
-                    foreach (TreeViewItem categoryItem in item.Items)
+                    // 只有啟用「自動收合 Softlist」時，切換到一般平台才調整樹狀節點狀態。
+                    // 未啟用時不應強制展開，也不應收合，保留使用者手動操作後的狀態。
+                    if (autoCollapse)
                     {
-                        categoryItem.IsExpanded = !autoCollapse && categoryItem.Items.Count > 0;
-                        foreach (TreeViewItem deviceItem in categoryItem.Items)
-                            deviceItem.IsExpanded = false;
+                        bool expandSecondLayer = rootConfig?.SoftlistCollapseOneLevel ?? false;
+                        item.IsExpanded = expandSecondLayer;
+
+                        foreach (TreeViewItem categoryItem in item.Items)
+                        {
+                            categoryItem.IsExpanded = false;
+                            foreach (TreeViewItem deviceItem in categoryItem.Items)
+                                deviceItem.IsExpanded = false;
+                        }
                     }
                     continue;
                 }
