@@ -23,12 +23,12 @@ Browse your collection through a visual card-based interface with game artwork a
 
 ### Supported Operating Systems
 
-GPC v1.0.1 provides separate packages for the following Windows versions and architectures:
+GPC v1.0.2 packages are available for Windows 10/11. The latest Windows 7 release remains v1.0.1:
 
 | Operating System | Download Package |
 |---|---|
-| Windows 10/11 (64-bit) | [GamePowerCenter-v1.0.1-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-x64.zip) |
-| Windows 10/11 (32-bit) | [GamePowerCenter-v1.0.1-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-x86.zip) |
+| Windows 10/11 (64-bit) | [GamePowerCenter-v1.0.2-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.2/GamePowerCenter-v1.0.2-x64.zip) |
+| Windows 10/11 (32-bit) | [GamePowerCenter-v1.0.2-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.2/GamePowerCenter-v1.0.2-x86.zip) |
 | Windows 7 (64-bit) | [GamePowerCenter-v1.0.1-win7-x64.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-win7-x64.zip) |
 | Windows 7 (32-bit) | [GamePowerCenter-v1.0.1-win7-x86.zip](https://github.com/marty6443-pixel/QuickPlayCSharp/releases/download/1.0.1/GamePowerCenter-v1.0.1-win7-x86.zip) |
 
@@ -104,12 +104,12 @@ Its platform structure includes:
 
 | Platform Category | Examples |
 |---|---|
-| Arcade | MAME, MAME Softlist |
+| Arcade | MAME, MAME Softlist, Raine, and FBNeo |
 | Home Consoles | NES, SNES and other console systems |
 | Handheld Consoles | Game Boy and other handheld systems |
 | PC | DOS games, Windows games, Steam, Epic and more |
 
-MAME and Softlist have dedicated configuration and scanning workflows.
+MAME, Raine, FBNeo, and Softlist have dedicated configuration and scanning workflows.
 
 ## 🚀 Getting Started
 
