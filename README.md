@@ -104,12 +104,12 @@ Its platform structure includes:
 
 | Platform Category | Examples |
 |---|---|
-| Arcade | MAME, MAME Softlist |
+| Arcade | MAME, MAME Softlist, Raine, and FBNeo |
 | Home Consoles | NES, SNES and other console systems |
 | Handheld Consoles | Game Boy and other handheld systems |
 | PC | DOS games, Windows games, Steam, Epic and more |
 
-MAME and Softlist have dedicated configuration and scanning workflows.
+MAME, Raine, FBNeo, and Softlist have dedicated configuration and scanning workflows.
 
 ## 🚀 Getting Started
 
