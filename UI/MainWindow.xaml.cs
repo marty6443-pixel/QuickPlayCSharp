@@ -50,6 +50,9 @@ namespace QuickPlayCSharp.UI
     public partial class MainWindow : Window
     {
         private const string ClassicSeriesDragDataFormat = "GamePowerCenter.GameRomList";
+        // Help 視窗採非模態顯示，保留單一實例，讓使用者可邊查看說明邊操作主視窗。
+        private Window? _helpWindow;
+        private TabControl? _helpTabs;
         private System.Windows.Point? _gameDragStartPoint;
         private bool _gameDragStarted;
         // ⬇️ 【新增】用來儲存完整掃描結果的全域清單
@@ -47282,6 +47285,23 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
 
         private void ShowHelpWindow(bool showReadMe)
         {
+            // 若 Help 視窗已開啟，直接切換分頁並帶到前景，不重複建立視窗。
+            if (_helpWindow != null)
+            {
+                if (_helpWindow.IsVisible)
+                {
+                    if (_helpTabs != null)
+                        _helpTabs.SelectedIndex = showReadMe ? 0 : 1;
+                    if (_helpWindow.WindowState == WindowState.Minimized)
+                        _helpWindow.WindowState = WindowState.Normal;
+                    _helpWindow.Activate();
+                    return;
+                }
+
+                _helpWindow = null;
+                _helpTabs = null;
+            }
+
             // Help 視窗以較適合 HD 螢幕的 800x600 DIP 為預設尺寸。
             // Owner 已在 MainWindow 啟動時依螢幕 WorkingArea 限制尺寸與位置，
             // 因此再以 Owner 的可用客戶區域作為 Help 視窗上限，確保對話框
@@ -47315,6 +47335,17 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var tabs = new TabControl();
+            _helpWindow = helpWindow;
+            _helpTabs = tabs;
+            helpWindow.Closed += (_, __) =>
+            {
+                if (ReferenceEquals(_helpWindow, helpWindow))
+                {
+                    _helpWindow = null;
+                    _helpTabs = null;
+                }
+            };
+
             var readMeTab = new TabItem { Header = LocalizationManager.GetString("ReadMe") };
             readMeTab.Content = CreateReadMeViewer();
 
@@ -47422,7 +47453,10 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             Grid.SetRow(footer, 1);
             root.Children.Add(footer);
             helpWindow.Content = root;
-            helpWindow.ShowDialog();
+            // Owner=this 讓 Help 視窗維持在 GPC 主視窗上方；Show() 則不阻擋主視窗操作。
+            // 不設定 Topmost，避免 Help 視窗蓋住其他應用程式。
+            helpWindow.Show();
+            helpWindow.Activate();
         }
 
 
