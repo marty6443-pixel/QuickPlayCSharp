@@ -41483,6 +41483,22 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             MenuSearchSeriesDescription.Visibility = isSeries ? Visibility.Visible : Visibility.Collapsed;
             MenuSetPlatformImageDescription.Visibility = isPlatform ? Visibility.Visible : Visibility.Collapsed;
             MenuSearchPlatformDescription.Visibility = isPlatform ? Visibility.Visible : Visibility.Collapsed;
+
+            PlatformImageConfig? platformImageConfig = isPlatform
+                ? LoadSinglePlatformConfig(GetSelectedPlatformForInfoPanel()!)
+                : null;
+            bool hasConfiguredPlatformImage =
+                !string.IsNullOrWhiteSpace(platformImageConfig?.PlatformImageRootPath);
+            MenuPreviewPlatformImage.Visibility = isPlatform && hasConfiguredPlatformImage
+                ? Visibility.Visible : Visibility.Collapsed;
+            MenuOpenPlatformImageFolder.Visibility = isPlatform && hasConfiguredPlatformImage
+                ? Visibility.Visible : Visibility.Collapsed;
+            MenuPreviewPlatformImage.IsEnabled = baseEnabled &&
+                File.Exists(platformImageConfig?.PlatformImageRootPath ?? string.Empty);
+            string platformImageFolder = Path.GetDirectoryName(
+                platformImageConfig?.PlatformImageRootPath ?? string.Empty) ?? string.Empty;
+            MenuOpenPlatformImageFolder.IsEnabled = baseEnabled && Directory.Exists(platformImageFolder);
+
             MenuSetSeriesImageDescription.IsEnabled = baseEnabled && isSeries;
             MenuSearchSeriesDescription.IsEnabled = baseEnabled && isSeries;
             MenuSetPlatformImageDescription.IsEnabled = baseEnabled && isPlatform;
@@ -41508,6 +41524,41 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
             if (GetSelectedPlatformForInfoPanel() == null || GetCurrentSelectedGame() != null)
                 return;
             BtnImageSettings_Click(this, new RoutedEventArgs());
+        }
+
+        private void PlatformContextPreviewImage_Click(object sender, RoutedEventArgs e)
+        {
+            string? platformName = GetSelectedPlatformForInfoPanel();
+            if (string.IsNullOrWhiteSpace(platformName) || GetCurrentSelectedGame() != null)
+                return;
+
+            PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+            string imagePath = config?.PlatformImageRootPath?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
+                return;
+
+            LaunchConfiguredImagePreview(imagePath, platformName, LocalizationManager.GetString("PlatformImageTypeName"));
+        }
+
+        private void PlatformContextOpenImageFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string? platformName = GetSelectedPlatformForInfoPanel();
+            if (string.IsNullOrWhiteSpace(platformName) || GetCurrentSelectedGame() != null)
+                return;
+
+            PlatformImageConfig? config = LoadSinglePlatformConfig(platformName);
+            string imagePath = config?.PlatformImageRootPath?.Trim() ?? string.Empty;
+            string folderPath = Path.GetDirectoryName(imagePath) ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+                return;
+
+            if (!ConfiguredFolderBrowser.OpenAndSelectFile(imagePath, out string errorMessage))
+            {
+                TopmostMessageBox.Show(
+                    string.Format(LocalizationManager.GetString("PlatformImageFolderOpenFailed"), errorMessage),
+                    LocalizationManager.GetString("PlatformContextOpenImageFolder"),
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private static string NormalizePlatformDescriptionPlainText(string? text)
