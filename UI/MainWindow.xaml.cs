@@ -8719,8 +8719,44 @@ namespace QuickPlayCSharp.UI
                 string? savedSelectedTag =
                     (PlatformTreeView.SelectedItem as TreeViewItem)?.Tag?.ToString();
 
-                // 關閉自動收合時，Softlist 在每次建立 TreeView（包含程式重啟）
-                // 都必須直接完整展開，不能沿用舊的 IsExpanded 狀態。
+                // 自動收合關閉時，TreeView 若因平台資料刷新而重建，必須保存
+                // 使用者手動設定的 Softlist Root / Category / Device 展開狀態。
+                // 以平台 Tag 為 Key，避免切換到其他平台時重設或遺失第四層狀態。
+                var savedSoftlistExpansionStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+                void CaptureSoftlistExpansionStates(ItemCollection items, bool captureCurrentBranch)
+                {
+                    foreach (object obj in items)
+                    {
+                        if (obj is not TreeViewItem item)
+                            continue;
+
+                        string tag = item.Tag?.ToString() ?? string.Empty;
+                        string platformName = tag.StartsWith("PLAT_", StringComparison.OrdinalIgnoreCase)
+                            ? tag.Substring("PLAT_".Length).Trim()
+                            : string.Empty;
+
+                        bool isSoftlistNode = IsSoftlistRootPlatformName(platformName) ||
+                                              IsSoftlistCategoryPlatformName(platformName) ||
+                                              IsSoftlistDevicePlatformName(platformName);
+
+                        bool branchShouldBeCaptured = captureCurrentBranch;
+                        if (IsSoftlistRootPlatformName(platformName))
+                        {
+                            var config = safePlatforms.FirstOrDefault(x =>
+                                string.Equals(x.PlatformName, platformName, StringComparison.OrdinalIgnoreCase));
+                            branchShouldBeCaptured = config != null && !config.AutoCollapseSoftlist;
+                        }
+
+                        if (isSoftlistNode && branchShouldBeCaptured)
+                            savedSoftlistExpansionStates[tag] = item.IsExpanded;
+
+                        if (item.Items.Count > 0)
+                            CaptureSoftlistExpansionStates(item.Items, branchShouldBeCaptured);
+                    }
+                }
+
+                CaptureSoftlistExpansionStates(PlatformTreeView.Items, false);
 
                 // ====================================================================
                 // 重要：
@@ -8891,6 +8927,18 @@ namespace QuickPlayCSharp.UI
                             bool rootCollapseOneLevel = rootConfig.SoftlistCollapseOneLevel;
                             rootNode.IsExpanded = !rootAutoCollapse || rootCollapseOneLevel;
 
+                            // 使用者收合 Softlist Root 後再次展開，一律只顯示第三層 Category。
+                            // 清除第三層原先的展開狀態，避免第四層 Device 隨 Root 一起全部展開。
+                            rootNode.Collapsed += (_, _) =>
+                            {
+                                foreach (TreeViewItem childCategory in rootNode.Items)
+                                {
+                                    childCategory.IsExpanded = false;
+                                    foreach (TreeViewItem childDevice in childCategory.Items)
+                                        childDevice.IsExpanded = false;
+                                }
+                            };
+
                             foreach (var categoryConfig in childCategories)
                             {
                                 string categoryPlatformName = categoryConfig.PlatformName ?? string.Empty;
@@ -8917,7 +8965,9 @@ namespace QuickPlayCSharp.UI
                                     $"{categoryDisplayName} ({categoryCount})",
                                     $"PLAT_{categoryPlatformName}",
                                     categoryIconUri);
-                                categoryNode.IsExpanded = !rootAutoCollapse && childDevices.Count > 0;
+                                // Root 展開時只顯示第三層；第四層 Device 預設保持收合。
+                                // 關閉自動收合設定不代表要把所有 Category / Device 全部展開。
+                                categoryNode.IsExpanded = false;
 
                                 foreach (var deviceConfig in childDevices)
                                 {
@@ -9067,6 +9117,31 @@ namespace QuickPlayCSharp.UI
                             }
                         }
                     }
+                }
+
+                // 自動收合關閉時，將重建前的手動展開狀態套回相同平台節點。
+                // 不論切換到大型電玩或其他平台，都不會因此展開、收合或重設 Softlist。
+                if (savedSoftlistExpansionStates.Count > 0)
+                {
+                    void RestoreSoftlistExpansionStates(ItemCollection items)
+                    {
+                        foreach (object obj in items)
+                        {
+                            if (obj is not TreeViewItem item)
+                                continue;
+
+                            string tag = item.Tag?.ToString() ?? string.Empty;
+                            if (savedSoftlistExpansionStates.TryGetValue(tag, out bool wasExpanded))
+                                item.IsExpanded = wasExpanded;
+
+                            if (item.Items.Count > 0)
+                                RestoreSoftlistExpansionStates(item.Items);
+                        }
+                    }
+
+                    RestoreSoftlistExpansionStates(PlatformTreeView.Items);
+                    GpcDebug.WriteLine(
+                        $"[SoftlistExpansionRestore] restoredNodeCount={savedSoftlistExpansionStates.Count}; reason=TreeViewRebuild; autoCollapseDisabled=true");
                 }
 
                 // ====================================================================
@@ -40981,13 +41056,13 @@ box_2d 使用 0～1000 的正規化座標，順序固定為：
                 return;
             }
 
+            // 平台樹的節點選取、展開及收合不應自動改變垂直捲動位置。
+            // 只有明確的「選取遊戲／同步遊戲清單來源平台」流程，才可透過
+            // BringPlatformTreeItemIntoViewVertically() 主動確保所屬平台可見。
+            // 此處攔截 WPF 原生請求後不再排程定位，避免點選大型電玩、Softlist、
+            // 家用主機或展開其他平台時，把目前節點拉到畫面頂端。
             GpcDebug.WriteLine(
-                $"[GPC-TREE-SCROLL-DIAG][BRING-HANDLER-END] seq={requestSequence}; action=schedule-vertical-only; tag={resolvedTag}; horizontalAfter={diagnosticViewer?.HorizontalOffset ?? -1:0.##}; verticalAfter={diagnosticViewer?.VerticalOffset ?? -1:0.##}; handled={e.Handled}");
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (PlatformTreeView != null && targetItem.IsLoaded)
-                    BringPlatformTreeItemIntoViewVertically(targetItem);
-            }), DispatcherPriority.Loaded);
+                $"[GPC-TREE-SCROLL-DIAG][BRING-HANDLER-END] seq={requestSequence}; action=blocked-no-auto-scroll; tag={resolvedTag}; horizontalAfter={diagnosticViewer?.HorizontalOffset ?? -1:0.##}; verticalAfter={diagnosticViewer?.VerticalOffset ?? -1:0.##}; handled={e.Handled}");
         }
 
         // TreeView 平台節點只允許自動垂直定位；水平 Offset 永遠由使用者控制。
